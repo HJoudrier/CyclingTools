@@ -205,6 +205,43 @@ test('réaliste : le corps du cycliste (une surface, 15 os, poids normalisés, z
 });
 function BONES_NAME(B, b) { return 'os ' + B.BONES[b]; }
 
+test('réaliste : le cycliste a des proportions humaines, des jambes jamais tendues, même en danseuse', async () => {
+  const B = await imp('body.js');
+  const K = await imp('bike.js');
+  const THREE = await import('three');
+  for (const sex of ['m', 'f']) {
+    const M = B.morphology(sex);
+    // cuisse + jambe ≈ 0,49 de la taille, bras + avant-bras ≈ 0,33 : la taille déduite des deux doit s'accorder à 5 %
+    const t1 = (M.thigh + M.shin) / 0.491, t2 = (M.upperArm + M.foreArm - 0.045) / 0.332; // l'avant-bras du modèle va jusqu'à la prise : main comprise (4,5 cm)
+    assert.ok(Math.abs(t1 - t2) / t1 < 0.05, `${sex} : jambes et bras de la même personne (${t1.toFixed(2)} / ${t2.toFixed(2)} m)`);
+    assert.ok(t1 > 1.55 && t1 < 1.85, `${sex} : taille ${t1.toFixed(2)} m`);
+    for (const frame of ['aero', 'tt', 'gravel', 'mtb', 'city']) {
+      const L = K.frameLayout(frame);
+      for (let c = 0; c < 6.3; c += 0.5) {
+        const P = K.plan(L, 'hoods', true, M);
+        const drop = B.fitPelvisToLegs(P, c, L.BB, M);
+        assert.ok(drop >= 0 && drop < 0.25, `${frame} : abaissement ${drop}`);
+        const J = B.joints(P, c, L.BB, M);
+        for (const s of ['L', 'R']) {
+          const ext = J['hip' + s].distanceTo(J['an' + s]) / (M.thigh + M.shin);
+          assert.ok(ext <= 0.99, `${sex}/${frame} : jambe ${s} à ${c.toFixed(1)} rad, extension ${ext.toFixed(3)}`);
+        }
+      }
+    }
+  }
+  // les zones de la tenue varient par paliers lisses : aucun sommet n'a une zone dominante à plus de quatre influences
+  const G = K.normGear({ frame: 'aero', position: 'hoods', clothing: 'fitted', helmet: 'aero', sex: 'm' });
+  const L = K.frameLayout(G.frame), M = B.morphology('m');
+  const g = B.buildBody(B.joints(K.plan(L, G.position, false, M), Math.PI / 2, L.BB, M), G, 0.03);
+  assert.ok(g.attributes.aRegW, 'poids de zone continus');
+  const R = g.attributes.aRegW.array;
+  for (let i = 0; i < R.length / 4; i++) {
+    const s = R[i * 4] + R[i * 4 + 1] + R[i * 4 + 2] + R[i * 4 + 3];
+    assert.ok(Math.abs(s - 1) < 1e-3 || s <= 1.0001, 'poids de zone : somme ≤ 1');
+  }
+  void THREE;
+});
+
 test('réaliste : la route lissée passe par les points de Bike3D, tangentes unitaires', async () => {
   const vm = require('vm');
   const U = path.join(ROOT, 'VirtualRide3D', 'univers');

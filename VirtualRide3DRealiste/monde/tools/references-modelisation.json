@@ -13,7 +13,7 @@
   "classe_de_cadre": { "classic": "route", "alu": "route", "endurance": "route", "climber": "route", "aero": "route", "tt": "chrono", "gravel": "gravel", "mtb": "vtt", "city": "ville" },
   "proportions_de_la_taille": {
     "_note": "longueur du segment / taille du corps",
-    "cuisse": 0.245, "jambe": 0.246, "bras": 0.186, "avant_bras": 0.146, "entre_epaules": 0.215, "entre_hanches": 0.105
+    "cuisse": 0.245, "jambe": 0.246, "bras": 0.186, "avant_bras": 0.146, "main_jusqu_a_la_prise_m": 0.045, "entre_epaules": 0.215, "entre_hanches": 0.105
   },
   "velo": {
     "route": {
@@ -80,6 +80,7 @@
       "angle_hanche_min_deg": { "min": 20, "max": 115, "unite": "°", "pourquoi": "buste-cuisse en haut de course : en dessous de 20°, le buste s'écrase sur la cuisse" },
       "angle_coude_deg": { "min": 100, "max": 176, "unite": "°", "critique": true, "pourquoi": "coude plié au repos ; 180° = bras verrouillé" },
       "bras_tendu_ratio": { "min": 0.70, "max": 1.0, "unite": "", "critique": true, "pourquoi": "distance épaule-main rapportée à bras + avant-bras : au-delà de 1,0 la main n'atteint pas le cintre" },
+      "descente_bassin_danseuse_m": { "min": 0, "max": 0.12, "unite": "m", "pourquoi": "de combien le bassin doit descendre, en danseuse, pour que la jambe ne soit pas tendue : au-delà, la pose en danseuse du plan est trop haute pour cette morphologie" },
       "ecartement_pedales_m": { "min": 0.18, "max": 0.25, "unite": "m", "pourquoi": "entraxe des pieds sur les pédales" }
     },
     "angle_dos_par_position": {

@@ -117,6 +117,21 @@ function mesurerCycliste(K, B, THREE, cadre, position, sexe) {
   r.angle_coude_deg = coudeMax;
   r.bras_tendu_ratio = bras;
   r.pied_pedale_max_m = pedalePied;
+  // en danseuse : la jambe sans ajustement du bassin (la cinématique inverse la plafonne et masque l'excès), puis avec
+  const stand = K.plan(L, position, true, M);
+  let brute = 0, chute = 0;
+  for (let c = 0; c < Math.PI * 2; c += Math.PI / 12) {
+    for (const sx of [-1, 1]) {
+      const sgn = -sx;
+      const ank = new THREE.Vector3(sx * 0.12, L.BB.y + sgn * Math.cos(c) * 0.17 + 0.075, L.BB.z + sgn * Math.sin(c) * 0.17 - 0.06);
+      const hip = new THREE.Vector3(sx * M.hipX + stand.pelvis.x, stand.pelvis.y - 0.03, stand.pelvis.z + 0.02);
+      brute = Math.max(brute, hip.distanceTo(ank) / (M.thigh + M.shin));
+    }
+    const P2 = { pelvis: stand.pelvis.clone(), shoulder: stand.shoulder.clone() };
+    chute = Math.max(chute, B.fitPelvisToLegs(P2, c, L.BB, M));
+  }
+  r.extension_jambe_danseuse_sans_ajustement = brute;
+  r.descente_bassin_danseuse_m = chute;
   r.ecartement_pedales_m = Math.abs(J0.pedalL.x - J0.pedalR.x);
   r.ecartement_hanches_m = Math.abs(J0.hipL.x - J0.hipR.x);
   r.ecartement_epaules_m = Math.abs(J0.shL.x - J0.shR.x);
@@ -128,7 +143,7 @@ function mesurerProportions(B, sexe, ref) {
   const P = ref.proportions_de_la_taille;
   const t = {
     cuisse: tailleDeduite(M.thigh, P.cuisse), jambe: tailleDeduite(M.shin, P.jambe),
-    bras: tailleDeduite(M.upperArm, P.bras), avant_bras: tailleDeduite(M.foreArm, P.avant_bras),
+    bras: tailleDeduite(M.upperArm, P.bras), avant_bras: tailleDeduite(M.foreArm - P.main_jusqu_a_la_prise_m, P.avant_bras),
   };
   const v = Object.values(t);
   const moy = v.reduce((a, b) => a + b, 0) / v.length;
