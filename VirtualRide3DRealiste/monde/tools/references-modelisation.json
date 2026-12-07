@@ -1,0 +1,96 @@
+{
+  "_lisez-moi": "Plages de référence pour juger la modélisation des vélos et des cyclistes (lues par tools/audit-modeles.js et par l'agent graphics-validator). Ce sont des ordres de grandeur courants de la géométrie des vélos et de l'anthropométrie (proportions de Drillis et Contini pour le corps), volontairement larges, à confirmer avec des fiches de fabricants pour un modèle précis. Une valeur hors plage est un INDICE à vérifier sur les captures de la vitrine, pas un verdict : le monde réaliste reprend exprès les cotes des cadres de Bike3D (voir tests/realiste.test.js), donc corriger une cote de cadre touche aussi la version cartoon et demande une décision de l'utilisateur. Un écart « critique » (genou tendu, bras qui n'atteint pas le cintre) est en revanche visible à l'écran quelle que soit la référence.",
+  "tolerance": 0.5,
+  "proportions_ecart_max": 0.08,
+  "positions_plausibles": {
+    "_note": "associations cadre / position qu'un cycliste adopte vraiment ; le jeu permet d'autres croisements (ex. position droite sur un vélo de chrono), audités avec --toutes",
+    "route": ["tops", "hoods", "hoods_bent", "drops", "forearms"],
+    "chrono": ["forearms", "tt", "tt_pro"],
+    "gravel": ["tops", "hoods", "hoods_bent", "drops"],
+    "vtt": ["upright"],
+    "ville": ["upright"]
+  },
+  "classe_de_cadre": { "classic": "route", "alu": "route", "endurance": "route", "climber": "route", "aero": "route", "tt": "chrono", "gravel": "gravel", "mtb": "vtt", "city": "ville" },
+  "proportions_de_la_taille": {
+    "_note": "longueur du segment / taille du corps",
+    "cuisse": 0.245, "jambe": 0.246, "bras": 0.186, "avant_bras": 0.146, "entre_epaules": 0.215, "entre_hanches": 0.105
+  },
+  "velo": {
+    "route": {
+      "empattement_m": { "min": 0.97, "max": 1.02, "unite": "m", "pourquoi": "empattement d'un vélo de route, tailles 52 à 60" },
+      "diametre_roue_m": { "min": 0.66, "max": 0.70, "unite": "m", "pourquoi": "700c avec pneu de 23 à 32 mm" },
+      "largeur_pneu_mm": { "min": 23, "max": 32, "unite": "mm", "pourquoi": "pneus de route" },
+      "chute_boitier_m": { "min": 0.062, "max": 0.080, "unite": "m", "pourquoi": "axe de roue au-dessus du boîtier de pédalier" },
+      "base_arriere_m": { "min": 0.405, "max": 0.435, "unite": "m", "pourquoi": "longueur des bases" },
+      "centre_avant_m": { "min": 0.58, "max": 0.63, "unite": "m", "pourquoi": "boîtier à l'axe de roue avant" },
+      "angle_selle_deg": { "min": 71.5, "max": 75.5, "unite": "°", "pourquoi": "tube de selle" },
+      "angle_direction_deg": { "min": 71, "max": 74.5, "unite": "°", "pourquoi": "tube de direction" },
+      "stack_m": { "min": 0.50, "max": 0.60, "unite": "m", "pourquoi": "du boîtier au haut de la douille" },
+      "reach_m": { "min": 0.37, "max": 0.41, "unite": "m", "pourquoi": "du boîtier au haut de la douille, à l'horizontale" },
+      "hauteur_selle_m": { "min": 0.65, "max": 0.77, "unite": "m", "pourquoi": "hauteur de selle au-dessus du boîtier (verticale)" },
+      "largeur_cintre_m": { "min": 0.38, "max": 0.44, "unite": "m", "pourquoi": "cintre de route" },
+      "longueur_totale_m": { "min": 1.62, "max": 1.85, "unite": "m", "pourquoi": "règlement UCI : 185 cm au plus" }
+    },
+    "chrono": {
+      "empattement_m": { "min": 0.95, "max": 1.02, "unite": "m", "pourquoi": "" },
+      "diametre_roue_m": { "min": 0.66, "max": 0.70, "unite": "m", "pourquoi": "" },
+      "chute_boitier_m": { "min": 0.060, "max": 0.080, "unite": "m", "pourquoi": "" },
+      "base_arriere_m": { "min": 0.395, "max": 0.430, "unite": "m", "pourquoi": "" },
+      "angle_selle_deg": { "min": 75, "max": 81, "unite": "°", "pourquoi": "tube de selle redressé des vélos de chrono" },
+      "angle_direction_deg": { "min": 71, "max": 75, "unite": "°", "pourquoi": "" },
+      "largeur_cintre_m": { "min": 0.36, "max": 0.46, "unite": "m", "pourquoi": "barre de base" },
+      "longueur_totale_m": { "min": 1.62, "max": 1.85, "unite": "m", "pourquoi": "règlement UCI : 185 cm au plus" }
+    },
+    "gravel": {
+      "empattement_m": { "min": 1.00, "max": 1.07, "unite": "m", "pourquoi": "" },
+      "diametre_roue_m": { "min": 0.68, "max": 0.73, "unite": "m", "pourquoi": "700c avec pneu de 35 à 50 mm" },
+      "largeur_pneu_mm": { "min": 35, "max": 52, "unite": "mm", "pourquoi": "" },
+      "chute_boitier_m": { "min": 0.065, "max": 0.090, "unite": "m", "pourquoi": "" },
+      "base_arriere_m": { "min": 0.415, "max": 0.445, "unite": "m", "pourquoi": "" },
+      "angle_selle_deg": { "min": 71.5, "max": 75.5, "unite": "°", "pourquoi": "" },
+      "angle_direction_deg": { "min": 69, "max": 73.5, "unite": "°", "pourquoi": "" },
+      "largeur_cintre_m": { "min": 0.40, "max": 0.50, "unite": "m", "pourquoi": "cintre évasé" }
+    },
+    "vtt": {
+      "empattement_m": { "min": 1.05, "max": 1.22, "unite": "m", "pourquoi": "" },
+      "diametre_roue_m": { "min": 0.69, "max": 0.78, "unite": "m", "pourquoi": "27,5 ou 29 pouces avec pneu large" },
+      "largeur_pneu_mm": { "min": 50, "max": 65, "unite": "mm", "pourquoi": "" },
+      "chute_boitier_m": { "min": 0.030, "max": 0.070, "unite": "m", "pourquoi": "" },
+      "base_arriere_m": { "min": 0.425, "max": 0.455, "unite": "m", "pourquoi": "" },
+      "angle_selle_deg": { "min": 72, "max": 77, "unite": "°", "pourquoi": "" },
+      "angle_direction_deg": { "min": 65, "max": 71, "unite": "°", "pourquoi": "" },
+      "largeur_cintre_m": { "min": 0.56, "max": 0.80, "unite": "m", "pourquoi": "cintre plat" }
+    },
+    "ville": {
+      "empattement_m": { "min": 1.02, "max": 1.12, "unite": "m", "pourquoi": "" },
+      "diametre_roue_m": { "min": 0.66, "max": 0.72, "unite": "m", "pourquoi": "" },
+      "largeur_pneu_mm": { "min": 28, "max": 47, "unite": "mm", "pourquoi": "" },
+      "chute_boitier_m": { "min": 0.050, "max": 0.085, "unite": "m", "pourquoi": "" },
+      "base_arriere_m": { "min": 0.43, "max": 0.48, "unite": "m", "pourquoi": "" },
+      "angle_selle_deg": { "min": 69, "max": 75, "unite": "°", "pourquoi": "" },
+      "angle_direction_deg": { "min": 68, "max": 73.5, "unite": "°", "pourquoi": "" },
+      "largeur_cintre_m": { "min": 0.52, "max": 0.68, "unite": "m", "pourquoi": "cintre de ville" }
+    }
+  },
+  "cycliste": {
+    "commun": {
+      "genou_extension_max_deg": { "min": 130, "max": 158, "unite": "°", "critique": true, "pourquoi": "angle intérieur du genou en bas de course : 25 à 40° de flexion ; au-delà de ~165° la jambe est tendue, le genou « claque »" },
+      "extension_jambe_max": { "min": 0.90, "max": 0.985, "unite": "", "critique": true, "pourquoi": "distance hanche-cheville rapportée à cuisse + jambe : 1,0 = jambe tendue, ce que la cinématique inverse masque en plafonnant" },
+      "genou_flexion_min_deg": { "min": 55, "max": 105, "unite": "°", "pourquoi": "angle du genou en haut de course" },
+      "angle_hanche_min_deg": { "min": 20, "max": 115, "unite": "°", "pourquoi": "buste-cuisse en haut de course : en dessous de 20°, le buste s'écrase sur la cuisse" },
+      "angle_coude_deg": { "min": 100, "max": 176, "unite": "°", "critique": true, "pourquoi": "coude plié au repos ; 180° = bras verrouillé" },
+      "bras_tendu_ratio": { "min": 0.70, "max": 1.0, "unite": "", "critique": true, "pourquoi": "distance épaule-main rapportée à bras + avant-bras : au-delà de 1,0 la main n'atteint pas le cintre" },
+      "ecartement_pedales_m": { "min": 0.18, "max": 0.25, "unite": "m", "pourquoi": "entraxe des pieds sur les pédales" }
+    },
+    "angle_dos_par_position": {
+      "upright": { "min": 40, "max": 88, "unite": "°", "pourquoi": "buste droit" },
+      "tops": { "min": 38, "max": 68, "unite": "°", "pourquoi": "mains en haut du cintre" },
+      "hoods": { "min": 28, "max": 58, "unite": "°", "pourquoi": "mains sur les cocottes" },
+      "hoods_bent": { "min": 28, "max": 58, "unite": "°", "pourquoi": "" },
+      "drops": { "min": 20, "max": 48, "unite": "°", "pourquoi": "mains en bas du cintre" },
+      "forearms": { "min": 12, "max": 42, "unite": "°", "pourquoi": "avant-bras posés" },
+      "tt": { "min": 5, "max": 32, "unite": "°", "pourquoi": "position de chrono" },
+      "tt_pro": { "min": 5, "max": 28, "unite": "°", "pourquoi": "position de chrono de coureur professionnel" }
+    }
+  }
+}

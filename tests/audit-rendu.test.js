@@ -89,3 +89,56 @@ test('audit rendu : les scènes et les appareils sont définis', () => {
   for (const p of Object.values(A.PROFILS)) assert.ok(p.viewport.width > 0 && p.viewport.height > 0);
   assert.ok(A.PROFILS['telephone-paysage'].isMobile && !A.PROFILS.pc.isMobile);
 });
+
+/* ---------- audit des modèles (vélos et cyclistes) ---------- */
+
+const M = require(path.join(TOOLS, 'audit-modeles.js'));
+const REF = JSON.parse(fs.readFileSync(path.join(TOOLS, 'references-modelisation.json'), 'utf8'));
+
+test('audit modèles : le fichier de références est complet et cohérent', () => {
+  const classes = new Set(Object.values(REF.classe_de_cadre));
+  for (const c of classes) assert.ok(REF.velo[c], 'plages du vélo : ' + c);
+  for (const [k, plages] of Object.entries(REF.velo)) {
+    for (const [m, r] of Object.entries(plages)) assert.ok(r.min < r.max, `${k}.${m} : min < max`);
+  }
+  for (const c of classes) assert.ok(REF.positions_plausibles[c].length > 0, 'positions plausibles : ' + c);
+  for (const [m, r] of Object.entries(REF.cycliste.commun)) assert.ok(r.min < r.max, m);
+  for (const [p, r] of Object.entries(REF.cycliste.angle_dos_par_position)) assert.ok(r.min < r.max, p);
+  assert.ok(REF.proportions_ecart_max > 0 && REF.proportions_ecart_max < 0.3);
+});
+
+test('audit modèles : plages, angle intérieur et taille déduite', () => {
+  const r = { min: 10, max: 20 };
+  assert.equal(M.jugerPlage(15, r, 0.5), 'ok');
+  assert.equal(M.jugerPlage(22, r, 0.5), 'ecart', 'dans la marge de 50 % de la largeur de plage');
+  assert.equal(M.jugerPlage(40, r, 0.5), 'hors');
+  assert.equal(M.jugerPlage(NaN, r), 'absent');
+  assert.equal(+M.tailleDeduite(0.45, 0.25).toFixed(6), 1.8);
+});
+
+test('audit modèles : l\'audit tourne sur le code réel et ne ment pas sur ce qui est mesurable', async () => {
+  const { res } = await M.audit({ cadres: ['aero', 'tt'], sexe: 'm' });
+  assert.ok(res.velos.aero && res.velos.tt, 'les deux cadres');
+  const v = (nom, cle) => res.velos[nom].verdict.find((x) => x.cle === cle);
+  // valeurs de construction connues de js/bike.js : roues de 0,68 m, chute de boîtier de 0,06 m, empattement de 1,07 m
+  assert.ok(Math.abs(v('aero', 'diametre_roue_m').valeur - 0.68) < 0.01);
+  assert.ok(Math.abs(v('aero', 'chute_boitier_m').valeur - 0.06) < 1e-9);
+  assert.ok(Math.abs(v('aero', 'empattement_m').valeur - 1.07) < 1e-9);
+  // la largeur de pneu est celle du pneu, pas celle du moyeu et de l'axe (qui font environ 100 mm)
+  const lp = v('aero', 'largeur_pneu_mm').valeur;
+  assert.ok(lp > 20 && lp < 45, 'largeur du pneu : ' + lp);
+  // un cycliste n'a jamais les segments de longueur différente d'un pas à l'autre
+  const ks = Object.keys(res.cyclistes);
+  assert.ok(ks.length > 0 && ks.every((k) => /^(aero|tt)\//.test(k)), 'seulement les cadres demandés');
+  assert.match(M.resume({ ref: REF, res }), /Proportions du corps/);
+});
+
+test('audit rendu : la vitrine se pilote par glisser, et la vue de départ ne bouge pas la caméra', () => {
+  const g0 = A.geste(A.VITRINE_VUES['trois-quarts']);
+  assert.ok(Math.abs(g0.dx) < 1e-9 && Math.abs(g0.dy) < 1e-9, 'vue de départ : aucun glissement');
+  const p = A.geste(A.VITRINE_VUES.profil);
+  // yaw de la vitrine : yaw = départ − dx × 0,008 ; de profil = π/2
+  assert.ok(Math.abs(-1.08 - p.dx * 0.008 - Math.PI / 2) < 1e-9);
+  assert.equal(Object.keys(A.VITRINE_VUES).length, 6);
+  for (const c of Object.values(A.VITRINE_CONFIGS)) assert.match(c.q, /frame=\w+&wheels=\w+/);
+});

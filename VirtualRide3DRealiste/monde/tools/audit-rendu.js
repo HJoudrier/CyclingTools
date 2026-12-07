@@ -15,8 +15,10 @@
  * vraie fluidité se vérifient sur l'appareil.
  *
  * Usage : node audit-rendu.js [--out DOSSIER] [--cible telephone|portable|pc] [--profils a,b] [--q a,b|toutes]
- *                             [--scenes jour,contrejour,pluie,nuit|toutes] [--cameras 3] [--echelle 0.5] [--limites mobile]
+ *                             [--scenes jour,contrejour,pluie,nuit|toutes] [--cameras 3] [--echelle 0.5] [--limites mobile] [--coureurs 24]
  *                             [--url http://hote:port] [--attente 5000]
+ *        ou : node audit-rendu.js --vitrine [--configs route,chrono,gravel,vtt,ville] [--out DOSSIER]
+ *             (le vélo et le cycliste de près, sous 6 angles, et le coût en triangles d'un coureur ; voir aussi audit-modeles.js)
  * Sans --url, il sert lui-même la racine du dépôt. Sans --out, il écrit dans le dossier temporaire du système (jamais dans le dépôt). */
 'use strict';
 const fs = require('fs');
@@ -289,6 +291,75 @@ function serve() {
   });
 }
 
+
+/* ---------- la vitrine : le vélo et le cycliste de près, sous plusieurs angles (sans toucher au jeu : souris et molette) ---------- */
+
+/** Équipements photographiés : un par famille de vélo ; la première est aussi photographiée en cycliste (f). */
+const VITRINE_CONFIGS = {
+  route: { q: 'frame=aero&wheels=c65&tire=road&position=hoods_bent&helmet=aero&clothing=fitted&glasses=sport&shoes=carbon&sex=m', sexes: ['m', 'f'] },
+  chrono: { q: 'frame=tt&wheels=disc&tire=race&position=tt_pro&helmet=tt&clothing=skinsuit_tt&glasses=shield&shoes=aero&sex=m', sexes: ['m'] },
+  gravel: { q: 'frame=gravel&wheels=gravel&tire=gravel&position=drops&helmet=road&clothing=fitted&glasses=sport&shoes=mtb&sex=m', sexes: ['m'] },
+  vtt: { q: 'frame=mtb&wheels=alu&tire=mtb&position=upright&helmet=city&clothing=loose&glasses=none&shoes=mtb&sex=m', sexes: ['m'] },
+  ville: { q: 'frame=city&wheels=alu&tire=training&position=upright&helmet=city&clothing=loose&glasses=none&shoes=flat&sex=m', sexes: ['m'] },
+};
+/* repère de la vitrine : yaw 0 = de face, π/2 = de profil, π = de dos ; la vue de départ est (yaw -1,08 ; pitch 0,18 ; distance 3,1) */
+const VITRINE_VUES = {
+  'trois-quarts': { yaw: -1.08, pitch: 0.18, zoom: 0 },
+  profil: { yaw: Math.PI / 2, pitch: 0.1, zoom: 0 },
+  face: { yaw: 0, pitch: 0.1, zoom: 0 },
+  dos: { yaw: Math.PI, pitch: 0.1, zoom: 0 },
+  'haut-trois-quarts': { yaw: -1.08, pitch: 0.18, zoom: 6 },
+  'haut-profil': { yaw: Math.PI / 2, pitch: 0.05, zoom: 6 },
+};
+
+/** Place la caméra de la vitrine : double-clic (vue de départ), glisser (yaw, pitch), molette (zoom). Rend les pixels de glissement. */
+function geste(vue) {
+  return { dx: (-1.08 - vue.yaw) / 0.008, dy: (vue.pitch - 0.18) / 0.006, molette: vue.zoom };
+}
+
+async function auditVitrine(browser, base, out, A) {
+  const noms = A.configs ? String(A.configs).split(',') : Object.keys(VITRINE_CONFIGS);
+  for (const n of noms) if (!VITRINE_CONFIGS[n]) { console.error('Équipement inconnu : ' + n + ' (' + Object.keys(VITRINE_CONFIGS).join(', ') + ')'); process.exit(2); }
+  const res = [];
+  for (const nom of noms) for (const sexe of VITRINE_CONFIGS[nom].sexes) {
+    const q = VITRINE_CONFIGS[nom].q.replace(/sex=m/, 'sex=' + sexe);
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+    await ctx.addInitScript(`(${glProbe.toString()})(false)`);
+    const page = await ctx.newPage();
+    const messages = [];
+    page.on('console', (m) => { if (m.type() === 'error') messages.push(m.text().slice(0, 240)); });
+    page.on('pageerror', (e) => messages.push('exception : ' + String(e.message).slice(0, 240)));
+    const cout = {};
+    for (const rider of [1, 0]) {   // avec puis sans le cycliste : la différence est le coût du corps
+      await page.goto(base + '/VirtualRide3DRealiste/monde/vitrine.html?' + q + '&rider=' + rider, { waitUntil: 'load' });
+      await page.waitForTimeout(4500);
+      const a = await page.evaluate(glSnapshot); await page.waitForTimeout(2500); const b = await page.evaluate(glSnapshot);
+      const g = reduceGl(a, b);
+      cout[rider ? 'avec' : 'sans'] = { appels: g.drawsPerFrame, triangles: g.trisPerFrame };
+    }
+    await page.goto(base + '/VirtualRide3DRealiste/monde/vitrine.html?' + q, { waitUntil: 'load' });
+    await page.waitForTimeout(4500);
+    const shots = [];
+    const box = await page.locator('#view').boundingBox();
+    for (const [vn, vue] of Object.entries(VITRINE_VUES)) {
+      const g = geste(vue);
+      await page.mouse.dblclick(box.x + 640, box.y + 400);
+      const x0 = box.x + 700, y0 = box.y + 300;
+      await page.mouse.move(x0, y0); await page.mouse.down();
+      await page.mouse.move(x0 + g.dx, y0 + g.dy, { steps: 8 }); await page.mouse.up();
+      for (let i = 0; i < g.molette; i++) await page.mouse.wheel(0, -100);
+      await page.waitForTimeout(900);
+      await page.addStyleTag({ content: '.tools,.hint{visibility:hidden!important}' });
+      const file = path.join(out, ['vitrine', nom, sexe, vn].join('_') + '.png');
+      fs.writeFileSync(file, await page.screenshot());
+      shots.push({ vue: vn, fichier: file });
+    }
+    res.push({ equipement: nom, sexe, url: q, cout: { avec_cycliste: cout.avec, velo_seul: cout.sans, cycliste_seul: { appels: cout.avec.appels - cout.sans.appels, triangles: cout.avec.triangles - cout.sans.triangles } }, captures: shots, messages });
+    await ctx.close();
+  }
+  return res;
+}
+
 /* ---------- exécution ---------- */
 
 function parseArgs(argv) {
@@ -322,6 +393,22 @@ async function main() {
   let base = A.url; let srv = null;
   if (!base) { const s = await serve(); base = s.base; srv = s.srv; }
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  if (A.vitrine) {
+    try {
+      const v = await auditVitrine(browser, base, out, A);
+      fs.writeFileSync(path.join(out, 'rapport-vitrine.json'), JSON.stringify({ date: new Date().toISOString(), avertissement: 'Vitrine : studio neutre, éclairage et ombres propres à la vitrine (pas ceux de la course). Le cycliste pédale en continu : la phase du pédalier varie d\'une capture à l\'autre.', resultats: v }, null, 2));
+      const L = ['Dossier : ' + out, 'Vitrine : le modèle seul, sous 6 angles (3/4, profil, face, dos, et deux vues rapprochées).'];
+      for (const r of v) {
+        L.push('', '## ' + r.equipement + ' · ' + r.sexe);
+        L.push('  coût par image (ombre portée de la vitrine comprise) : cycliste seul ' + Math.round(r.cout.cycliste_seul.triangles) + ' triangles / ' + Math.round(r.cout.cycliste_seul.appels) + ' appels ; vélo seul ' + Math.round(r.cout.velo_seul.triangles) + ' triangles / ' + Math.round(r.cout.velo_seul.appels) + ' appels');
+        for (const c of r.captures) L.push('  ' + c.vue + ' : ' + c.fichier);
+        if (r.messages.length) L.push('  console : ' + r.messages.slice(0, 4).join(' || '));
+      }
+      console.log(L.join('\n'));
+      fs.writeFileSync(path.join(out, 'synthese-vitrine.txt'), L.join('\n'));
+    } finally { await browser.close(); if (srv) srv.close(); }
+    return;
+  }
   const results = [];
   const aide = await (await browser.newContext()).newPage(); // page vierge pour mesurer les images
   try {
@@ -332,7 +419,7 @@ async function main() {
       const messages = [];
       page.on('console', (m) => { if (m.type() === 'error' || (m.type() === 'warning' && !/GPU stall|GL Driver Message/.test(m.text()))) messages.push(m.type() + ' : ' + m.text().slice(0, 240)); });
       page.on('pageerror', (e) => messages.push('exception : ' + String(e.message).slice(0, 240)));
-      const url = base + '/VirtualRide3DRealiste/monde/index.html?' + SCENES[sc].params + '&q=' + q + '&stats=1&scale=' + echelle;
+      const url = base + '/VirtualRide3DRealiste/monde/index.html?' + SCENES[sc].params + '&q=' + q + '&stats=1&scale=' + echelle + (A.coureurs ? '&n=' + (+A.coureurs) : '');
       const t0 = Date.now();
       await page.goto(url, { waitUntil: 'load' });
       let charge = true;
@@ -399,5 +486,5 @@ async function main() {
   fs.writeFileSync(path.join(out, 'synthese.txt'), lines.join('\n'));
 }
 
-module.exports = { PROFILS, SCENES, FORMAT_BYTES, bytesPerPixel, textureBytes, loadBudgets, evaluate, evaluateImage, listQualities, reduceGl };
+module.exports = { PROFILS, SCENES, VITRINE_CONFIGS, VITRINE_VUES, geste, FORMAT_BYTES, bytesPerPixel, textureBytes, loadBudgets, evaluate, evaluateImage, listQualities, reduceGl };
 if (require.main === module) main().catch((e) => { console.error(e); process.exit(1); });
