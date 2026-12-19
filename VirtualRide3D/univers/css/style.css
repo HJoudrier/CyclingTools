@@ -513,3 +513,35 @@ body.pyr #screen-loading { background: #cfe9fb; }
 .pyr-hud .ph-btns { display: flex; gap: 6px; margin-top: 8px; }
 .pyr-hud .ph-btns button { font: inherit; font-size: 18px; border: 2px solid var(--ink); border-radius: 10px; background: #fff; padding: 2px 10px; cursor: pointer; }
 @media (max-width: 600px) { .pyr-hud { left: 8px; top: 8px; min-width: 150px; font-size: 14px; } .pyr-hud .ph-main b { font-size: 34px; } }
+
+/* vue pilotée par Wattlas : bouton « VR » (le casque se lance d'un geste dans ce cadre) */
+.pyr-vr { position: fixed; right: 12px; bottom: 12px; z-index: 50; padding: 8px 14px; border: 0; border-radius: 10px; background: rgba(14, 17, 22, 0.7); color: #fff; font: 700 14px system-ui, sans-serif; cursor: pointer; }
+.pyr-vr.hidden { display: none; }
+
+/* Course 3D (Wattlas), mode équipe : marqueurs des coéquipiers au-dessus de leur tête (bridge.js, marks) ; un toucher pilote ce coureur */
+.pyr-marks { position: fixed; inset: 0; z-index: 30; pointer-events: none; overflow: hidden; }
+.pyr-marks[hidden], .pyr-mark[hidden] { display: none; }
+.pyr-mark { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 6px 6px; border: 0; background: none;
+  pointer-events: auto; cursor: pointer; touch-action: manipulation; transform-origin: 50% 100%; -webkit-tap-highlight-color: transparent; font: 800 11px/1 system-ui, sans-serif; color: #fff; }
+.pyr-mark .d { width: 16px; height: 16px; transform: rotate(45deg); border-radius: 3px; background: var(--tc, #d4202c); border: 2px solid #fff; box-shadow: 0 1px 5px rgba(0, 0, 0, 0.45); }
+.pyr-mark b { padding: 1px 5px; border-radius: 6px; background: rgba(14, 17, 22, 0.72); text-shadow: none; letter-spacing: 0.02em; }
+.pyr-mark .bars { display: grid; gap: 2px; width: 30px; }
+.pyr-mark .bars i { display: block; height: 3px; border-radius: 2px; min-width: 2px; }
+.pyr-mark .bars .e { background: #34b552; }
+.pyr-mark .bars .w { background: #e5484d; }
+.pyr-mark.act .d { background: #ffd23f; border-color: #111; }
+.pyr-mark.act b { background: #ffd23f; color: #111; }
+.pyr-mark.act .bars { display: none; }
+.pyr-mark.out { opacity: 0.45; }
+/* Course 3D (Wattlas), trajectoire manuelle : annonce du virage de l'aide à la trajectoire (bridge.js, drawGuide) */
+.pyr-turn { position: fixed; left: 0; top: 0; z-index: 29; padding: 3px 10px; border-radius: 999px; background: rgba(14, 17, 22, 0.78); color: #fff;
+  font: 800 13px/1.2 system-ui, sans-serif; white-space: nowrap; pointer-events: none; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35); border: 2px solid #ffd23f; }
+.pyr-turn[hidden] { display: none; }
+.pyr-turn.fast { background: #e5484d; border-color: #fff; }
+/* Course 3D : casque demandé depuis le menu, le navigateur veut un geste dans la vue (bridge.js, armVR) */
+.pyr-vrarm { position: fixed; left: 50%; top: 50%; z-index: 40; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 10px;
+  padding: 18px 20px; border-radius: 16px; background: rgba(14, 17, 22, 0.88); box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4); }
+.pyr-vrarm.hidden { display: none; }
+.pyr-vrarm button { font: 800 16px/1.2 system-ui, sans-serif; border: 0; border-radius: 12px; cursor: pointer; }
+.pyr-vrarm .go { padding: 14px 20px; background: #9b6bff; color: #fff; }
+.pyr-vrarm .no { padding: 6px 14px; background: transparent; color: rgba(255, 255, 255, 0.75); font-size: 13px; }

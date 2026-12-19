@@ -88,10 +88,13 @@
       game.setLoading(0, 'En attente du parcours de Wattlas…');
       window.addEventListener('message', (e) => this.onMessage(e));
       window.addEventListener('keydown', (e) => this.onKey(e), true);
+      window.addEventListener('keyup', (e) => this.onKeyUp(e), true);
+      this.buildVR();
       // le son ne démarre qu'après un geste (règle des navigateurs) ; une touche brève sur la vue change de caméra
       let down = null;
       window.addEventListener('pointerdown', (e) => {
         if (this.soundOn) game.sound.start();
+        if (this.embedded && !this.fsOn) this.post({ type: 'touch' }); // la page profite du geste pour passer en plein écran (téléphone)
         down = e.target === game.renderer.domElement ? { x: e.clientX, y: e.clientY, t: performance.now() } : null;
       });
       window.addEventListener('pointerup', (e) => {
@@ -133,7 +136,7 @@
 
     status(extra) {
       const g = this.game;
-      this.post(Object.assign({ type: 'status', state: this.ready ? 'ready' : 'building', seed: g.seed, cam: g.camIndex, sound: this.soundOn }, extra || {}));
+      this.post(Object.assign({ type: 'status', state: this.ready ? 'ready' : 'building', seed: g.seed, cam: g.camIndex, sound: this.soundOn, vr: !!(g.vr && g.vr.supported) }, extra || {}));
     },
 
     onMessage(e) {
@@ -157,6 +160,11 @@
       } else if (m.cmd === 'reroll') {
         // autre paysage autour du même parcours (pour soi : les autres joueurs gardent le leur)
         if (this.course && !g.building) this.build(this.course, (this.seed + 7919) % 1000000);
+      } else if (m.cmd === 'fs') {
+        this.fsOn = !!m.on; // la page est (ou a été) en plein écran : plus besoin de lui signaler les touchers
+      } else if (m.cmd === 'vr') {
+        // casque demandé depuis le menu de Course 3D : essai direct ; si le navigateur veut un geste dans ce cadre, une carte le demande
+        if (this.ready && g.vr && g.vr.supported && !g.vr.presenting) g.vr.enter({ quiet: true }).then((ok) => { if (!ok) this.armVR(true); });
       } else if (m.cmd === 'hud') {
         this.hudOn = m.on === undefined ? !this.hudOn : !!m.on;
         this.hud.classList.toggle('hidden', !this.hudOn || !this.ready);
@@ -306,6 +314,255 @@
       g.updateRide(dt);
       this.applyEnv(dt);
       if (this.hudOn) this.updateHud();
+      this.pollPad();
+      this.watchVR();
+      g.sound.breathe(dt, this.breathOf());
+    },
+
+    // ------------------------------------------------------------ Course 3D : immersion
+    // Respiration du coureur piloté : rythme d'après sa FC et son effort, halètement quand sa réserve anaérobie (W′) se vide.
+    breathOf() {
+      const F = this.fr;
+      if (!F || !F.fx || !F.fx.br || !this.timeK) return null;
+      const me = F.riders.find((o) => o.id === F.me);
+      if (!me || me.st || me.fin || num(me.v, 0) < 1) return null;
+      const hr = num(me.hr, 0), eff = clamp(num(me.P, 0) / this.cpW(), 0, 1.4), w = clamp(num(me.w, 1), 0, 1);
+      const byHr = hr > 0 ? clamp((hr - 70) / (185 - 70), 0, 1) : clamp(eff / 1.2, 0, 1);
+      const pant = clamp((0.4 - w) / 0.4, 0, 1);
+      return { rate: 15 + 35 * Math.max(byHr, eff / 1.4, pant * 0.9), level: clamp(0.25 + 0.55 * eff + 0.3 * pant, 0, 1), pant };
+    },
+
+    // après la caméra, à chaque image : ce qui se place d'après elle
+    overlay() {
+      this.drawGuide();
+      this.marks();
+    },
+
+    // Aide à la trajectoire (trajectoire manuelle) : des chevrons posés sur la route le long de la corde, tous les 4 m sur 80 m, colorés
+    // d'après ta vitesse et la vitesse conseillée (vert : ça passe ; jaune, orange, rouge : ralentis, freine) ; « Virage N km/h » au-dessus
+    // du virage annoncé. La trame porte {s0, pts : [d, y, v], corner : [d, v]} (steer.guide, calculé 5 fois par seconde).
+    drawGuide() {
+      const g = this.game, F = this.fr, G = F && F.guide;
+      const meO = F ? F.riders.find((o) => o.id === F.me) : null;
+      const on = !!(G && meO && this.ready && Array.isArray(G.pts) && G.pts.length && !meO.st && !meO.fin);
+      if (!on) { if (this.gd) { this.gd.mesh.visible = false; this.gd.label.hidden = true; } return; }
+      if (!this.gd) {
+        const sh = new THREE.Shape();
+        // chevron allongé, pointe vers l'avant (+y du dessin, +z après rotation) : 1,6 m de large, 2,8 m de long. La caméra de poursuite
+        // voit la route de très bas : la longueur s'écrase, la largeur reste ; plus petit, il ne serait qu'un trait
+        sh.moveTo(0, 1.8); sh.lineTo(0.8, 0.3); sh.lineTo(0.8, -1.0); sh.lineTo(0, 0.6); sh.lineTo(-0.8, -1.0); sh.lineTo(-0.8, 0.3); sh.closePath();
+        const geo = new THREE.ShapeGeometry(sh);
+        geo.rotateX(Math.PI / 2);
+        const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+        const mesh = new THREE.InstancedMesh(geo, mat, 24);
+        mesh.frustumCulled = false;
+        mesh.renderOrder = 5;
+        mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        const label = document.createElement('div');
+        label.className = 'pyr-turn';
+        label.hidden = true;
+        document.body.appendChild(label);
+        this.gd = { mesh, label, o: new THREE.Object3D(), c: new THREE.Color(), q: {}, v: new THREE.Vector3() };
+      }
+      const D = this.gd, mesh = D.mesh, route = g.route, q = D.q, o = D.o;
+      if (mesh.parent !== g.scene) g.scene.add(mesh);
+      mesh.visible = true;
+      const vNow = Math.max(0, num(meO.v, 0)), sNow = num(meO.s, 0), pts = G.pts, s0 = num(G.s0, 0);
+      // couleur d'après le rapport vitesse / vitesse conseillée : vert sous 90 %, rouge au-delà de 115 %
+      const tint = (vAdv) => { const t = clamp((vNow / Math.max(1, vAdv) - 0.9) / 0.25, 0, 1); return D.c.setHSL(0.33 * (1 - t), 1, 0.55 - 0.07 * t); };
+      let n = 0;
+      for (let i = 0; i < pts.length && n < mesh.count; i++) {
+        const [d, y, v] = pts[i], s = s0 + d;
+        if (s < sNow + 2.5) continue; // sous le coureur ou déjà dépassé
+        const p = pts[i - 1] || pts[i], nx = pts[i + 1] || pts[i];
+        const slope = (nx[0] - p[0]) > 0 ? (nx[1] - p[1]) / (nx[0] - p[0]) : 0;
+        route.sample(this.toS(s), q);
+        o.position.set(q.x + q.rx * y, q.y + 0.12, q.z + q.rz * y); // au-dessus de la chaussée (bombée), comme les marquages peints
+        o.rotation.set(-Math.atan(q.grade || 0), Math.atan2(q.tx + q.rx * slope, q.tz + q.rz * slope), 0, 'YXZ');
+        o.scale.setScalar(1);
+        o.updateMatrix();
+        mesh.setMatrixAt(n, o.matrix);
+        mesh.setColorAt(n, tint(v));
+        n++;
+      }
+      // les chevrons inutilisés : à l'échelle zéro
+      o.scale.setScalar(0); o.updateMatrix();
+      for (let i = n; i < mesh.count; i++) mesh.setMatrixAt(i, o.matrix);
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      // « Virage N km/h » au-dessus du virage annoncé (pas en VR)
+      const L = D.label, c = G.corner;
+      const cs = c ? s0 + c[0] : 0;
+      if (!c || cs < sNow - 5 || (g.vr && g.vr.presenting)) { L.hidden = true; return; }
+      const near = pts.reduce((a, p) => (Math.abs(s0 + p[0] - cs) < Math.abs(s0 + a[0] - cs) ? p : a), pts[0]);
+      route.sample(this.toS(cs), q);
+      const v = D.v.set(q.x + q.rx * near[1], q.y + 1.2, q.z + q.rz * near[1]).project(g.camera);
+      if (!(v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1)) { L.hidden = true; return; }
+      L.hidden = false;
+      // « freine ! » : quand tu vas déjà plus vite que la vitesse conseillée là où tu es (le premier chevron devant toi)
+      const ahead = pts.find((p) => s0 + p[0] >= sNow + 1.5) || pts[pts.length - 1];
+      const kmh = Math.round(c[1] * 3.6), fast = vNow > ahead[2] * 1.03;
+      const text = 'Virage ' + kmh + ' km/h' + (fast ? ' · freine !' : '');
+      if (L.textContent !== text) L.textContent = text;
+      L.classList.toggle('fast', fast);
+      L.style.transform = 'translate(' + ((v.x + 1) / 2 * window.innerWidth).toFixed(1) + 'px,' + ((1 - v.y) / 2 * window.innerHeight).toFixed(1) + 'px) translate(-50%, -100%)';
+    },
+
+    // Marqueurs des coéquipiers (mode équipe) au-dessus de leur tête : losange aux couleurs de l'équipe, initiales, aérobie et anaérobie ;
+    // le coureur piloté en jaune. Un toucher fait piloter ce coureur (message « pick »). Appelée après la caméra, à chaque image.
+    marks() {
+      const g = this.game, F = this.fr;
+      const on = !!(F && F.fx && F.fx.mk && this.ready && !(g.vr && g.vr.presenting) && F.riders.some((o) => o.own && o.id !== F.me));
+      if (!on) { if (this.mk) this.mk.layer.hidden = true; return; }
+      if (!this.mk) {
+        const layer = document.createElement('div');
+        layer.className = 'pyr-marks';
+        document.body.appendChild(layer);
+        this.mk = { layer, els: new Map(), v: new THREE.Vector3() };
+      }
+      const M = this.mk, P = g.peloton, cam = g.camera, W = window.innerWidth, H = window.innerHeight;
+      M.layer.hidden = false;
+      const pos = new Map();
+      if (P) P.riders.forEach((r) => { if (r.pid !== undefined && r.pos) pos.set(r.pid, r.pos); });
+      pos.set(F.me, g.cyclist.root.position);
+      const seen = new Set(), placed = [];
+      for (const o of F.riders) {
+        if (!o.own) continue;
+        const p = pos.get(o.id);
+        if (!p) continue;
+        seen.add(o.id);
+        let el = M.els.get(o.id);
+        if (!el) {
+          el = document.createElement('button');
+          el.type = 'button';
+          el.className = 'pyr-mark';
+          el.innerHTML = '<i class="d"></i><b></b><span class="bars"><i class="e"></i><i class="w"></i></span>';
+          el.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.post({ type: 'pick', id: el.dataset.id }); });
+          M.layer.appendChild(el);
+          M.els.set(o.id, el);
+          el.dataset.id = o.id;
+          el.querySelector('b').textContent = String(o.name || '?').split(/\s+/).filter(Boolean).map((x) => x[0]).slice(-2).join('').toUpperCase();
+          el.title = 'Piloter ' + String(o.name || 'ce coureur');
+          el.setAttribute('aria-label', el.title);
+        }
+        const act = o.id === F.me;
+        const dist = p.distanceTo(cam.position);
+        const v = M.v.copy(p);
+        v.y += act ? 2.25 : 2.05;
+        v.project(cam);
+        const vis = v.z < 1 && v.x > -1.05 && v.x < 1.05 && v.y > -1.05 && v.y < 1.05 && dist < 160 && !(act && dist < 4);
+        el.hidden = !vis;
+        if (!vis) continue;
+        const k = clamp(1.2 - dist / 70, 0.55, 1.1); // plus petit au loin
+        placed.push({ el, x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * H, k, dist });
+        el.style.setProperty('--tc', o.color || '#d4202c');
+        el.classList.toggle('act', act);
+        el.classList.toggle('out', !!(o.st || o.fin));
+        el.style.zIndex = String(1000 - Math.round(dist));
+        el.querySelector('.e').style.width = (clamp(num(o.e, 1), 0, 1) * 100).toFixed(0) + '%';
+        el.querySelector('.w').style.width = (clamp(num(o.w, 1), 0, 1) * 100).toFixed(0) + '%';
+      }
+      // coureurs groupés : les marqueurs qui se chevauchent forment une rangée serrée, centrée au-dessus du groupe ; deux rangées qui se
+      // touchent n'en font plus qu'une
+      for (const m of placed) { m.w = 40 * m.k; m.h = 44 * m.k; }
+      const rowOf = (gr) => {
+        const tot = gr.reduce((a, m) => a + m.w + 2, -2), cx = gr.reduce((a, m) => a + m.x, 0) / gr.length;
+        return { x0: cx - tot / 2, x1: cx + tot / 2, y: gr.length > 1 ? Math.min(...gr.map((m) => m.y)) : gr[0].y, h: Math.max(...gr.map((m) => m.h)) };
+      };
+      const groups = placed.map((m) => [m]);
+      for (let pass = 0; pass < 12 && groups.length > 1; pass++) {
+        const rows = groups.map(rowOf);
+        let hit = null;
+        for (let a = 0; a < rows.length && !hit; a++) {
+          for (let b = a + 1; b < rows.length; b++) {
+            const A = rows[a], B = rows[b];
+            if (A.x0 < B.x1 + 1 && B.x0 < A.x1 + 1 && Math.abs(A.y - B.y) < (A.h + B.h) / 2) { hit = [a, b]; break; }
+          }
+        }
+        if (!hit) break;
+        groups[hit[0]] = groups[hit[0]].concat(groups[hit[1]]).sort((a, b) => a.x - b.x);
+        groups.splice(hit[1], 1);
+      }
+      for (const gr of groups) {
+        const row = rowOf(gr);
+        let x = row.x0;
+        for (const m of gr) {
+          const px = gr.length > 1 ? x + m.w / 2 : m.x;
+          x += m.w + 2;
+          m.el.style.transform = 'translate(' + px.toFixed(1) + 'px,' + row.y.toFixed(1) + 'px) translate(-50%, -100%) scale(' + m.k.toFixed(2) + ')';
+        }
+      }
+      for (const [id, el] of M.els) if (!seen.has(id)) { el.remove(); M.els.delete(id); }
+    },
+
+    // ------------------------------------------------------------ manette et VR (trajectoire manuelle de Wattlas, steer-input.js)
+    // manette : quand cette vue a le focus, c'est elle qui la lit ; elle la relaie dans la disposition standard (au plus 30 fois par seconde)
+    pollPad() {
+      if (!this.hostWin || !navigator.getGamepads || (this.game.vr && this.game.vr.presenting)) return;
+      if (document.hasFocus && !document.hasFocus()) return;
+      let gp = null;
+      for (const p of navigator.getGamepads() || []) { if (p && p.connected !== false) { if (p.mapping === 'standard') { gp = p; break; } if (!gp) gp = p; } }
+      if (!gp) return;
+      const now = performance.now();
+      if (now - (this.padAt || 0) < 33) return;
+      this.padAt = now;
+      const val = (b) => (b ? Number(b.value) || (b.pressed ? 1 : 0) : 0);
+      this.post({ type: 'pad', src: 'gamepad', axes: Array.from(gp.axes || []).slice(0, 4), buttons: Array.from(gp.buttons || []).slice(0, 17).map(val) });
+    },
+
+    // contrôleurs VR (vr.js, état « pyr ») : la même disposition qu'une manette — stick gauche, stick droit, A B (main droite), X Y (main
+    // gauche), grips (LB, RB), gâchettes (LT : frein, RT : sprint), clic des sticks (L3, R3)
+    vrPad(pads) {
+      const now = performance.now();
+      if (!this.hostWin || now - (this.vrPadAt || 0) < 33) return;
+      this.vrPadAt = now;
+      const L = pads.left, R = pads.right;
+      const ax = (gp, i) => (gp && gp.axes && gp.axes.length > i ? Number(gp.axes[i]) || 0 : 0);
+      const bt = (gp, i) => (gp && gp.buttons && gp.buttons[i] ? Number(gp.buttons[i].value) || (gp.buttons[i].pressed ? 1 : 0) : 0);
+      const b = new Array(17).fill(0);
+      b[0] = bt(R, 4); b[1] = bt(R, 5); b[2] = bt(L, 4); b[3] = bt(L, 5);
+      b[4] = bt(L, 1); b[5] = bt(R, 1); b[6] = bt(L, 0); b[7] = bt(R, 0);
+      b[10] = bt(L, 3); b[11] = bt(R, 3);
+      this.post({ type: 'pad', src: 'vr', axes: [ax(L, 2), ax(L, 3), ax(R, 2), ax(R, 3)], buttons: b });
+    },
+
+    // carte « Touche ici pour passer dans le casque » : le casque ne se lance que d'un geste dans ce cadre (demande venue du menu)
+    armVR(on) {
+      if (!this.vrArm) {
+        const c = this.vrArm = document.createElement('div');
+        c.className = 'pyr-vrarm hidden';
+        c.innerHTML = '<button type="button" class="go">🥽 Touche ici pour passer dans le casque</button><button type="button" class="no">Annuler</button>';
+        c.querySelector('.go').addEventListener('click', (e) => { e.stopPropagation(); this.armVR(false); if (this.game.vr) this.game.vr.enter(); });
+        c.querySelector('.no').addEventListener('click', (e) => { e.stopPropagation(); this.armVR(false); });
+        c.addEventListener('pointerdown', (e) => e.stopPropagation());
+        document.body.appendChild(c);
+      }
+      this.vrArm.classList.toggle('hidden', !on);
+    },
+
+    // bouton « VR » de la vue ouverte dans une autre fenêtre (dans la page de jeu de Course 3D, le casque se lance depuis le menu, onglet
+    // Affichage) ; l'application est prévenue quand on le met ou l'enlève
+    buildVR() {
+      if (this.embedded || !this.hostWin) return;
+      const b = this.vrBtn = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pyr-vr hidden';
+      b.textContent = '🥽 VR';
+      b.title = 'Rouler dans le casque de réalité virtuelle (stick gauche : trajectoire, gâchette gauche : frein)';
+      b.addEventListener('click', (e) => { e.stopPropagation(); if (this.ready && this.game.vr) this.game.vr.enter(); });
+      document.body.appendChild(b);
+    },
+
+    watchVR() {
+      const vr = this.game.vr, on = !!(vr && vr.presenting);
+      if (this.vrBtn) this.vrBtn.classList.toggle('hidden', !(this.ready && vr && vr.supported && !on));
+      if (on && this.vrArm) this.armVR(false);
+      if (on !== !!this.vrWas) { this.vrWas = on; this.post({ type: 'vr', on }); }
+    },
+
+    onKeyUp(e) {
+      if (!this.ready || !this.hostWin) return;
+      if (/^(ArrowLeft|ArrowRight|KeyF)$/.test(e.code)) this.post({ type: 'keyup', key: e.key, code: e.code });
     },
 
     // position cible (abscisse Bike3D) d'un coureur : celle de l'image reçue, prolongée à sa vitesse depuis
@@ -334,7 +591,9 @@
         R.draft = clamp(num(meO.dr, 0), 0, 0.7);
         R.time = num(F.t, 0);
         R.half = this.halfAt(R.sT);
-        if (Number.isFinite(meO.y)) R.laneT = clamp(meO.y, -(R.half - 0.35), R.half - 0.35);
+        // trajectoire manuelle (free) : le joueur peut aller sur le bas-côté (1,5 m au-delà de la chaussée, steer.js VERGE)
+        const lim = meO.free ? R.half + 1.5 : R.half - 0.35;
+        if (Number.isFinite(meO.y)) R.laneT = clamp(meO.y, -lim, lim);
         else lanes.push(R);
         if (meO.fin && !this.finished) this.onFinish();
       }

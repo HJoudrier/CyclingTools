@@ -43,6 +43,7 @@
   let sound = false;
   const btn = {};
   const status = new Map(); // fenêtre → dernier état annoncé ('building', 'ready', 'error')
+  let vrOk = false;         // la vue de la page a un casque de réalité virtuelle (WebXR)
 
   /** L'écran de course montre-t-il la 3D ? C'est la page qui le dit (VirtualRide3D : oui, VirtualRide2D : la carte). */
   const on = () => typeof document !== 'undefined' && !!document.body && document.body.dataset.display === '3d';
@@ -217,7 +218,9 @@
 
   /**
    * Image de la course pour la vue. o : {course, cps, feed, t (temps de course), k (secondes de course par seconde réelle), run,
-   * me : {id, name, color, kind, s, y, v, P, w, dr, st, fin, cp}, others : [{id, name, color, kind, s, y, v, P, st, fin}]}.
+   * me : {id, name, color, kind, s, y, v, P, w, dr, st, fin, cp, hr, e, own}, others : [{id, name, color, kind, s, y, v, P, st, fin, own, e, w}],
+   * fx : réglages d'immersion de Course 3D {mk (marqueurs des coéquipiers), br (respiration)}, guide : aide à la trajectoire (steer.guide)}. own : coureur de ton équipe ; e : aérobie
+   * (glycogène, 0 à 1) ; w : anaérobie (W′, 0 à 1) ; hr : FC (bpm).
    * Fonction pure (testée) : rien n'est envoyé.
    */
   function frameMessage(o) {
@@ -230,10 +233,20 @@
       if (Number.isFinite(x.dr)) e.dr = r2(x.dr);
       if (x.st) e.st = true;
       if (x.fin) e.fin = true;
+      if (x.own) e.own = 1;
+      if (Number.isFinite(x.e)) e.e = r2(x.e);
+      if (Number.isFinite(x.hr)) e.hr = Math.round(x.hr);
       return e;
     };
     const riders = [rider(o.me)].concat((o.others || []).map(rider));
-    return { type: 'frame', t: r2(o.t || 0), k: o.k || 1, run: !!o.run, me: String(o.me.id), riders, env: o.sky ? skyEnv(o.course, o.me.s || 0, o.t || 0, o.sky) : o.course ? envAt(o.course, o.me.s || 0, o.t || 0) : {} };
+    const msg = { type: 'frame', t: r2(o.t || 0), k: o.k || 1, run: !!o.run, me: String(o.me.id), riders, env: o.sky ? skyEnv(o.course, o.me.s || 0, o.t || 0, o.sky) : o.course ? envAt(o.course, o.me.s || 0, o.t || 0) : {} };
+    if (o.fx) msg.fx = { mk: o.fx.mk ? 1 : 0, br: o.fx.br ? 1 : 0 };
+    // aide à la trajectoire : s0 (distance du coureur au calcul), points [d, y, v], virage annoncé [d, v]
+    if (o.guide && Array.isArray(o.guide.pts) && o.guide.pts.length) {
+      const p0 = o.guide.pts[0];
+      msg.guide = { s0: r2(p0.s - p0.d), pts: o.guide.pts.map((p) => [r2(p.d), r2(p.y), r2(p.v)]), corner: o.guide.corner ? [r2(o.guide.corner.d), r2(o.guide.corner.v)] : null };
+    }
+    return msg;
   }
 
   /**
@@ -276,6 +289,7 @@
       post(src, { type: 'cmd', cmd: 'sound', on: src === win ? true : sound });
     } else if (m.type === 'status') {
       status.set(src, String(m.state || ''));
+      if (frameEl && src === frameEl.contentWindow) vrOk = !!m.vr;
       if (m.state === 'error' && m.text) D.toast(`Vue 3D : ${String(m.text).slice(0, 160)}`, 'error');
       if (src !== win && typeof m.sound === 'boolean') sound = m.sound;
       render();
@@ -286,6 +300,24 @@
         key: m.key, code: String(m.code || ''), shiftKey: !!m.shift, ctrlKey: !!m.ctrl, altKey: !!m.alt, metaKey: !!m.meta,
         target: document.body, preventDefault() {},
       });
+    } else if (m.type === 'keyup') {
+      // touche relâchée dans la vue (trajectoire manuelle : ← → et F se tiennent enfoncées)
+      if (PYR.steerInput && typeof m.key === 'string' && m.key.length <= 20) PYR.steerInput.key(m.key, String(m.code || ''), false);
+    } else if (m.type === 'pad') {
+      // manette (la vue a le focus) ou contrôleurs VR, dans la disposition standard
+      if (PYR.steerInput) PYR.steerInput.padState(m);
+    } else if (m.type === 'touch') {
+      // un toucher dans la vue : le geste vaut aussi pour la page (plein écran sur téléphone)
+      if (PYR.hud3d && PYR.hud3d.gesture) PYR.hud3d.gesture();
+    } else if (m.type === 'pick') {
+      // marqueur d'un coéquipier touché dans la vue (Course 3D, mode équipe) : on pilote ce coureur
+      const G = PYR.tabGame && PYR.tabGame.state;
+      const r = G && G.team && typeof m.id === 'string' ? G.team.own.find((x) => String(x.id) === m.id) : null;
+      if (r && PYR.tabGame.switchRider(r.id) !== false && PYR.hud3d) PYR.hud3d.refresh();
+    } else if (m.type === 'vr') {
+      // casque mis ou retiré : la course continue même si le navigateur suspend les images de la page
+      if (PYR.tabGame && PYR.tabGame.setVrLoop) PYR.tabGame.setVrLoop(!!m.on);
+      if (PYR.steerInput) PYR.steerInput.vrOn = !!m.on;
     }
   }
 
@@ -295,7 +327,7 @@
     if (frameEl) return frameEl;
     frameEl = h('iframe', {
       class: 'v3d-frame', title: 'Vue 3D de la course', src: urlOf(false), hidden: true,
-      allow: 'autoplay; fullscreen; xr-spatial-tracking',
+      allow: 'autoplay; fullscreen; xr-spatial-tracking; gamepad',
     });
     $('.map-wrap').append(frameEl);
     return frameEl;
@@ -355,5 +387,16 @@
 
   if (typeof window !== 'undefined') window.addEventListener('message', onMessage);
 
-  PYR.view3d = { V, UNIVERSES, universe, urlOf, courseKey, courseMessage, surfaceKind, surfacesOf, frameMessage, envAt, skySettings, skyEnv, clockAt, publish, buttons, setStage, openWindow, command, get on() { return on(); } };
+  /** La vue 3D de la page est-elle construite et prête ('ready') ? Faux tant qu'elle se construit ; vrai aussi si elle a échoué (rien à attendre). */
+  function isReady() {
+    if (!on() || !frameEl || !frameEl.contentWindow) return true;
+    const s = status.get(frameEl.contentWindow);
+    return s === 'ready' || s === 'error';
+  }
+
+  /** Casque de réalité virtuelle : la vue de la page en a-t-elle un (WebXR), et l'y faire passer (Course 3D : menu, onglet Affichage). */
+  const vrSupported = () => vrOk && on() && stage;
+  function enterVR() { if (frameEl && frameEl.contentWindow) post(frameEl.contentWindow, { type: 'cmd', cmd: 'vr' }); }
+
+  PYR.view3d = { isReady, vrSupported, enterVR, V, UNIVERSES, universe, urlOf, courseKey, courseMessage, surfaceKind, surfacesOf, frameMessage, envAt, skySettings, skyEnv, clockAt, publish, buttons, setStage, openWindow, command, get on() { return on(); } };
 })(globalThis.PYR = globalThis.PYR || {});

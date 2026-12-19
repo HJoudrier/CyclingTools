@@ -121,14 +121,12 @@ function mesurerCycliste(K, B, THREE, cadre, position, sexe) {
   const stand = K.plan(L, position, true, M);
   let brute = 0, chute = 0;
   for (let c = 0; c < Math.PI * 2; c += Math.PI / 12) {
-    for (const sx of [-1, 1]) {
-      const sgn = -sx;
-      const ank = new THREE.Vector3(sx * 0.12, L.BB.y + sgn * Math.cos(c) * 0.17 + 0.075, L.BB.z + sgn * Math.sin(c) * 0.17 - 0.06);
-      const hip = new THREE.Vector3(sx * M.hipX + stand.pelvis.x, stand.pelvis.y - 0.03, stand.pelvis.z + 0.02);
-      brute = Math.max(brute, hip.distanceTo(ank) / (M.thigh + M.shin));
-    }
+    // la cheville visée par joints() (pied qui bascule sur la pédale, talon relevé en danseuse) : la distance hanche-cheville n'est
+    // pas plafonnée, seule la position du genou l'est
+    const Js = B.joints(stand, c, L.BB, M, { stand: 1 });
+    for (const s of ['L', 'R']) brute = Math.max(brute, Js['hip' + s].distanceTo(Js['an' + s]) / (M.thigh + M.shin));
     const P2 = { pelvis: stand.pelvis.clone(), shoulder: stand.shoulder.clone() };
-    chute = Math.max(chute, B.fitPelvisToLegs(P2, c, L.BB, M));
+    chute = Math.max(chute, B.fitPelvisToLegs(P2, c, L.BB, M, { stand: 1 }));
   }
   r.extension_jambe_danseuse_sans_ajustement = brute;
   r.descente_bassin_danseuse_m = chute;

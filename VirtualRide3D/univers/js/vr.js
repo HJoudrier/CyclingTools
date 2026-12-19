@@ -97,7 +97,8 @@
 
     // ------------------------------------------------------------ entrée / sortie
     // Doit être appelé depuis un clic (geste de l'utilisateur).
-    async enter() {
+    // o.quiet : pas de message en cas de refus (essai depuis le menu de Course 3D, sans geste dans ce cadre)
+    async enter(o) {
       if (this.session || !navigator.xr) return false;
       const r = this.renderer, g = this.game;
       g.sound.start(); // le son doit démarrer pendant le geste
@@ -106,7 +107,7 @@
         // mêmes options que le VRButton de three.js ; l'espace « local » (assis) est toujours fourni
         session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor', 'layers'] });
       } catch (e) {
-        g.showVRError('Impossible de démarrer la réalité virtuelle (' + e.message + ').');
+        if (!(o && o.quiet)) g.showVRError('Impossible de démarrer la réalité virtuelle (' + e.message + ').');
         return false;
       }
       r.xr.enabled = true;
@@ -156,7 +157,9 @@
       this.msg = null;
       // la sortie d'écran (bulle de vitesse, etc.) n'est pas visible dans le casque
       g.onVRChange(true);
-      this.toast('🥽 Mode immersif<small>Manette gauche : se déplacer · stick droit : puissance · gâchettes : à fond · grips : freins · A : vue · X : pause</small>', 4500);
+      this.toast(g.state === 'pyr'
+        ? '🥽 Mode immersif<small>Stick gauche : trajectoire (manuelle) · gâchette gauche : frein · gâchette droite : sprint · stick droit ↑ ↓ : effort · A : roues · B : manger · X : suivre les attaques · Y : rouler en tête</small>'
+        : '🥽 Mode immersif<small>Manette gauche : se déplacer · stick droit : puissance · gâchettes : à fond · grips : freins · A : vue · X : pause</small>', 4500);
     }
 
     _detach() {
@@ -222,6 +225,12 @@
     handleInput(dt) {
       const g = this.game, inp = g.input;
       this._readPads();
+      // vue pilotée par Wattlas : les contrôleurs sont relayés à l'application (trajectoire, frein, actions ; bridge.js vrPad)
+      if (g.state === 'pyr') {
+        if (g.ext && g.ext.vrPad) g.ext.vrPad(this.pads);
+        if (this._pressed('right', BTN.stick)) { this.comfort = !this.comfort; this.toast(this.comfort ? '🌀 Confort activé' : '🌀 Confort désactivé', 1500); }
+        return;
+      }
       const riding = g.state === 'ride' || g.state === 'countdown';
       // direction : stick gauche (ou stick droit s'il est poussé de côté)
       const lx = this._axis('left', 2), rx = this._axis('right', 2), ry = this._axis('right', 3);

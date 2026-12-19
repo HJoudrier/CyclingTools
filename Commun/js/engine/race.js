@@ -12,10 +12,11 @@
 (function (PYR) {
   'use strict';
 
+  const Steer = PYR.steer;
   const Sim = PYR.sim, Feed = PYR.feed, Dr = PYR.draft, Pel = PYR.peloton, Tac = PYR.tactics, Strat = PYR.strategy, Fu = PYR.fuel, Ph = PYR.physio, Cl = PYR.classif;
 
   // peloton : positions latérales et aspiration en deux dimensions (peloton.js) ; sans elle, tout le monde roule dans l'axe (une file)
-  const RULES = { events: false, form: false, fuel: false, physio: false, pullSec: 30, sprints: 0, kom: false, draft: true, peloton: false, strategy: false };
+  const RULES = { arcade: false, events: false, form: false, fuel: false, physio: false, pullSec: 30, sprints: 0, kom: false, draft: true, peloton: false, strategy: false };
   // modèle physiologique : la courbe record ne limite que les efforts de 20 min au plus, la durabilité vient de la couche lente
   const PHYSIO_REC_MAX = 1200;
   const PUNCTURE_KM = 250;  // une crevaison tous les 250 km en moyenne (asphalte, pneus route) ; revêtement et pneus la modulent
@@ -60,11 +61,15 @@
   /** Règles de course normalisées (sprints : nombre de sprints intermédiaires ; kom : grand prix de la montagne). */
   function normRules(x) {
     x = x || {};
+    // niveau Arcade (réglage game.realism, ou règle arcade d'un défi ou d'une course en direct) : seuls comptent l'intensité de l'effort,
+    // le glycogène (endurance) et le W′ (effort court) ; ni chaleur, ni courbe de puissance record, ni hydratation (fuel.js, sim.js)
+    const arcade = x.arcade === true || x.realism === 'arcade';
     return {
+      arcade,
       // durée d'un relais : de 5 à 300 s, 30 s par défaut ; 0 = aucune limite de durée (affichée « inf » dans l'interface)
-      events: !!x.events, form: !!x.form, fuel: !!x.fuel, pullSec: pullSecOf(x.pullSec),
-      // modèle physiologique (metabo.js) : il remplace l'énergie et l'hydratation simplifiées, avec l'alimentation seulement
-      physio: !!x.physio && !!x.fuel,
+      events: !!x.events, form: !!x.form, fuel: arcade || !!x.fuel, pullSec: pullSecOf(x.pullSec),
+      // modèle physiologique (metabo.js) : il remplace l'énergie et l'hydratation simplifiées, avec l'alimentation seulement (jamais en Arcade)
+      physio: !arcade && !!x.physio && !!x.fuel,
       sprints: Math.min(Cl.MAX_SPRINTS, Math.max(0, Math.floor(Number(x.sprints) || 0))), kom: !!x.kom,
       draft: x.draft !== false,   // aspiration : désactivée (false) pour les défis contre des coureurs virtuels en sortie réelle
       peloton: x.peloton === true && x.draft !== false, // seulement demandé explicitement : les anciens défis et courses restent en file
@@ -93,6 +98,15 @@
     };
   }
 
+  /** FC de repos et maximale du profil (carte athlète du modèle physiologique, sinon 208 − 0,7 × âge) : la FC simple de fuel.js s'y règle. */
+  function hrOf(rider) {
+    const p = (rider && rider.physio) || {}, age = Number(rider && rider.age) > 0 ? Number(rider.age) : 35;
+    return {
+      hrRest: Number(p.hrRest) > 0 ? Number(p.hrRest) : 55,
+      hrMax: Number(p.hrMax) > 0 ? Number(p.hrMax) : Math.round(208 - 0.7 * age),
+    };
+  }
+
   /** Le modèle physiologique est-il joué dans cette course ? */
   const physioOn = (race) => !!(race.rules.physio && race.rules.fuel && PYR.metabo);
 
@@ -107,8 +121,11 @@
    */
   function addRider(race, o) {
     const athlete = o.form ? Ph.scaleAthlete(o.athlete, o.form.cpK, o.form.wK) : o.athlete;
-    const phy = physioOn(race);
-    const ctx = Sim.createContext(race.course, o.setup, athlete, { margin: o.margin || 0, seed: race.gustSeed, smoothRec: true, recMax: phy ? PHYSIO_REC_MAX : 0 });
+    const phy = physioOn(race), arcade = !!race.rules.arcade;
+    // Arcade : pas de courbe de puissance record (seule la fenêtre d'une seconde reste : la puissance maximale), l'effort n'est limité que par le W′
+    const ctx = Sim.createContext(race.course, o.setup, athlete, arcade
+      ? { margin: o.margin || 0, seed: race.gustSeed, recMax: 1, flatEnv: true }
+      : { margin: o.margin || 0, seed: race.gustSeed, smoothRec: true, recMax: phy ? PHYSIO_REC_MAX : 0 });
     const st = Sim.initState(ctx, o.v0 || 0);
     st.capK = 1;
     // carte athlète à l'échelle du coureur du jour (forme, marge) : la PC et le W′ du simulateur sont ceux du modèle
@@ -121,7 +138,7 @@
       id: o.id, name: o.name, color: o.color, human: !!o.human, bot: o.bot || null,
       measured: !!o.measured, driven: !!o.driven, drive: null,
       setup: o.setup, athlete, form: o.form || null, ctx, st, cond: {},
-      fuel: race.rules.fuel ? Fu.create(o.setup.mRider, Object.assign({}, o.kit, { gutTraining: o.gut, physio: card, physioOpts: o.physioOpts })) : null,
+      fuel: race.rules.fuel ? Fu.create(o.setup.mRider, Object.assign({}, o.kit, { gutTraining: o.gut, physio: card, physioOpts: o.physioOpts, arcade }, hrOf(o.rider))) : null,
       penv: phy ? {} : null,  // environnement du modèle physiologique (réutilisé chaque seconde)
       tac: { mode: o.bot ? 'follow' : 'manual', cmd: o.cmd || 0, pull: 0, phase: null, since: 0, phaseT: 0, pulls: 0, target: null },
       draft: SOLO, savedW: 0, injuryK: 1, incident: null,
@@ -268,7 +285,7 @@
   }
 
   /** Déclenche un incident : crevaison (arrêt 25–50 s) ou chute (arrêt 15–45 s, W′ entamé, blessure). */
-  function incident(race, r, type) {
+  function incident(race, r, type, cause) {
     const st = r.st;
     if (type === 'puncture') {
       const dur = Math.round(25 + 25 * race.rnd());
@@ -277,10 +294,12 @@
     }
     const dur = Math.round(15 + 30 * race.rnd());
     const hurt = 0.01 + 0.04 * race.rnd();
-    r.incident = { type: 'crash', until: st.t + dur, dur, hurt };
+    r.incident = { type: 'crash', until: st.t + dur, dur, hurt, cause: cause || null };
     r.injuryK *= 1 - hurt;
     st.wbal *= 0.6;
-    return log(race, r, 'crash', { dur, hurt });
+    if (r.lat) r.lat.vy = 0;
+    // cause : 'verge' (bas-côté), 'offroad' (sortie de route), 'pileup' (sur un coureur tombé) — trajectoire manuelle, steer.js
+    return log(race, r, 'crash', cause ? { dur, hurt, cause } : { dur, hurt });
   }
 
   /**
@@ -343,20 +362,40 @@
     Sim.conditions(ctx, Math.min(st.s, race.course.length - 0.01), st.t, c);
     if (r.lat) Pel.applyLine(race.course, r); // peloton : la trajectoire (corde ou large) change le chemin parcouru et la vitesse en virage
     const d = view.info.get(r.id) || SOLO;
-    if (r.incident && st.t >= r.incident.until) { log(race, r, 'restart', { of: r.incident.type }); r.incident = null; }
+    if (r.incident && st.t >= r.incident.until) {
+      log(race, r, 'restart', { of: r.incident.type });
+      r.incident = null;
+      // trajectoire manuelle : on repart sur la chaussée, au bord
+      if (r.lat && r.lat.manual) { const e = Steer.edgeOf(race.course, st.s, r.lat.edgeMax); r.lat.y = (r.lat.y >= 0 ? 1 : -1) * Math.max(0, e - 0.3); r.lat.vy = 0; r.lat.stepY = r.lat.y; }
+    }
     if (!r.incident && race.rules.events && st.t > 5 && !r.measured && !r.driven) maybeIncident(race, r, d);
     r.draft = r.incident || r.driven ? SOLO : d;
     c.cdaK = r.draft.k;
     c.stopped = !!r.incident;
+    // trajectoire : manuelle (le frein du joueur, pas de freinage automatique ; roulement ×3 hors de la chaussée), ou large (Course 3D)
+    const man = !!(r.lat && r.lat.manual && !r.incident);
+    c.manual = man;
+    c.brakeIn = r.human && !r.incident ? Math.min(1, Math.max(0, Number(r.brakeIn) || 0)) : 0; // le frein du joueur (Course 3D : bouton Freiner, F)
+    c.vlimMul = 1;
+    if (man) {
+      if (Steer.zone(r.lat.y, Steer.edgeOf(race.course, st.s, r.lat.edgeMax)) !== 'road') c.crr *= 3;
+      if (st.t < (r.lat.slowUntil || 0)) c.vCap = Math.min(c.vCap, 8 / 3.6);
+    } else if (r.lat && r.lat.linePref === 'wide') {
+      // à l'extérieur du virage, le rayon est plus grand : on y passe un peu plus vite (le chemin est plus long, pathFactor)
+      const k = Math.abs(Steer.kappaAt(race.course, st.s)), hw = Pel.halfWidth(race.course, st.s);
+      if (k > 0 && Number.isFinite(hw)) c.vlimMul = Math.sqrt(1 + hw * k);
+    }
     if (r.penv && r.fuel && r.fuel.phy) {
       // modèle physiologique : signature effective (la chaleur agit par les températures du noyau et de la peau, pas par la météo)
       st.capK = r.injuryK * Fu.factor(r.fuel);
       st.wK = r.injuryK * Fu.wFactor(r.fuel);
-    } else st.capK = r.injuryK * (r.fuel ? Fu.factor(r.fuel) : 1) * (c.heatK || 1); // chaleur et grand froid (météo)
+    } else if (race.rules.arcade) st.capK = r.injuryK * (r.fuel ? Fu.factor(r.fuel) : 1); // Arcade : ni chaleur ni froid, seulement la fringale
+    else st.capK = r.injuryK * (r.fuel ? Fu.factor(r.fuel) : 1) * (c.heatK || 1); // chaleur et grand froid (météo)
 
     let Pcmd = 0;
     if (!c.stopped) {
-      if (r.bot) { if (race.rules.strategy) Strat.think(r, view, race); else Tac.think(r, view, race); }
+      // un ordre du joueur (mode équipe, Course 3D : giveOrder) suspend les décisions du coureur virtuel tant qu'il dure
+      if (r.bot && !r.order) { if (race.rules.strategy) Strat.think(r, view, race); else Tac.think(r, view, race); }
       // cycliste réel : ses watts mesurés (home-trainer) ; sur la route, ceux de son capteur
       Pcmd = r.driven ? (r.drive && Number.isFinite(r.drive.P) ? r.drive.P : 0) : r.measured ? Math.max(0, Number(r.tac.cmd) || 0) : Tac.command(r, view, race.rules);
       if (race.feed.length) {
@@ -376,6 +415,7 @@
       if (hit && r.human && hit.dv > 1.2 && race.onEvent) race.onEvent({ t: st.t, id: r.id, name: r.name, type: 'bump', other: hit.id });
     }
     crossings(race, r, s0, t0);
+    if (man && !r.incident) offRoad(race, r, s0);
     // ligne du sprint ou du sommet franchie : l'effort s'arrête là
     if (r.tac.target !== null && r.tac.target !== undefined && st.s >= r.tac.target) Tac.afterLine(r, st.t);
     if (r.fuel) {
@@ -398,11 +438,50 @@
     r.trace.P.push(P);
     r.lastP = P;
     r.lastPcmd = Pcmd;
+    // ordre ponctuel (attaquer, sprinter) terminé : l'ordre d'avant reprend, sinon le coureur revient à sa stratégie
+    if (r.order && r.order.once && r.tac.mode !== r.order.mode) {
+      const prev = r.order.prev;
+      r.order = null;
+      r.tac.nextThink = 0;
+      if (prev) giveOrder(race, r, prev);
+    }
     if (st.finished && !r.finished) {
       r.finished = true;
       r.time = st.tFinish;
       log(race, r, 'finish', { time: r.time });
     }
+  }
+
+  /**
+   * Trajectoire manuelle (steer.js) : conséquences de la position du joueur après la seconde. Sur le bas-côté, un risque de chute qui
+   * monte avec la vitesse ; hors de la route, la chute est probable (sinon on s'arrête presque au bord du bas-côté) ; sur un coureur tombé,
+   * la chute aussi. Indépendant de l'option « Incidents » : c'est le pilotage du joueur.
+   */
+  function offRoad(race, r, s0) {
+    const L = r.lat, st = r.st, v = st.v;
+    const edge = Steer.edgeOf(race.course, st.s, L.edgeMax), zn = Steer.zone(L.y, edge);
+    // un coureur tombé sur la trajectoire de la seconde
+    for (const o of race.riders) {
+      if (o === r || !o.incident || !o.lat || o.finished) continue;
+      if (o.st.s < s0 - 1 || o.st.s > st.s + 0.5) continue;
+      // au début ou à la fin de la seconde (le coureur tombé glisse vers le bord, le joueur se déplace)
+      const py = Number.isFinite(L.prevY) ? L.prevY : L.y, oy0 = Number.isFinite(o.lat.prevY) ? o.lat.prevY : o.lat.y;
+      if (Math.min(Math.abs(o.lat.y - L.y), Math.abs(oy0 - py), Math.abs(oy0 - L.y), Math.abs(o.lat.y - py)) > 0.6) continue;
+      if (race.rnd() < Steer.pileupRisk(v)) { incident(race, r, 'crash', 'pileup'); return; }
+    }
+    if (zn === 'road') { L.offT = 0; return; }
+    if (zn === 'verge') {
+      if (race.rnd() < Steer.vergeRisk(v)) { incident(race, r, 'crash', 'verge'); return; }
+      if (!L.offT) log(race, r, 'verge', {});
+      L.offT = (L.offT || 0) + 1;
+      return;
+    }
+    if (race.rnd() < Steer.exitRisk(v)) { incident(race, r, 'crash', 'offroad'); return; }
+    // sortie sans chute : on s'arrête presque, au bout du bas-côté
+    L.y = (L.y >= 0 ? 1 : -1) * (edge + Steer.VERGE);
+    L.vy = 0;
+    L.slowUntil = st.t + 3;
+    log(race, r, 'offroad', {});
   }
 
   /** Points de passage franchis pendant la seconde [t0, t0 + 1] (temps interpolé, comme l'arrivée). */
@@ -460,15 +539,61 @@
     return r;
   }
 
-  /** Rend un coureur piloté à la stratégie (il reprend son plan et sa tactique de coureur virtuel). */
-  function releaseControl(race, r) {
+  /**
+   * Rend un coureur piloté à la stratégie (il reprend son plan et sa tactique de coureur virtuel). Avec `keep` (Course 3D), il garde plutôt
+   * sa tactique et son effort du moment, sous forme d'ordre (giveOrder) : le joueur qui passe à un autre coureur ne change rien à celui-ci.
+   */
+  function releaseControl(race, r, keep) {
     if (!r.human || !r.botProfile) return r;
+    const mode = r.tac.mode, cmd = r.tac.cmd;
     r.bot = r.botProfile;
     r.botProfile = null;
     r.human = false;
     r.tac.nextThink = 0;
     if (r.lat) r.lat.roam = true;
     Tac.setMode(r, 'follow', r.st.t);
+    if (keep) {
+      const m = mode === 'attack' || mode === 'sprint' ? 'follow' : ORDER_MODES.includes(mode) ? mode : 'manual';
+      // l'effort ne compte que pour l'allure libre, « Rouler en tête » et le relais (sa puissance de tête)
+      const w = m === 'relay' ? r.tac.pull : cmd;
+      const pct = PCT_MODES.includes(m) && r.ctx.cp > 0 && Number(w) > 0 ? 100 * Number(w) / r.ctx.cp : null;
+      giveOrder(race, r, { mode: m, pct });
+    }
+    return r;
+  }
+
+  /**
+   * Ordres du joueur à un coureur virtuel de son équipe (mode équipe, Course 3D) : une tactique (ORDER_MODES : allure libre, dans les
+   * roues, suivre les attaques, relais, remonter en tête, rouler en tête, attaquer, sprinter) et un effort en % de sa PC (pct, la jauge
+   * de sa vignette : allure libre, rouler en tête, relais). L'ordre suspend la stratégie du coureur ; attaquer et sprinter sont ponctuels :
+   * une fois l'effort fini, l'ordre d'avant reprend (ou la stratégie). Renvoie l'ordre, ou null si le coureur ne peut pas en recevoir.
+   */
+  const ORDER_MODES = ['manual', 'follow', 'cover', 'relay', 'moveup', 'front', 'attack', 'sprint'];
+  const PCT_MODES = ['manual', 'front', 'relay'];   // ordres dont l'effort (pct) règle la puissance
+  const FRONT_PCT = 95;                             // « Rouler en tête » sans effort donné : 95 % de la PC
+  function giveOrder(race, r, o) {
+    if (!r || r.human || !r.bot || r.finished) return null;
+    o = o || {};
+    const t = r.st.t, mode = ORDER_MODES.includes(o.mode) ? o.mode : 'manual';
+    const once = mode === 'attack' || mode === 'sprint';
+    let pct = Number.isFinite(o.pct) ? Math.min(200, Math.max(0, o.pct)) : r.order && Number.isFinite(r.order.pct) ? r.order.pct : null;
+    if (mode === 'front' && !(pct > 0)) pct = FRONT_PCT;
+    const prev = once ? (r.order && !r.order.once ? r.order : r.order && r.order.prev) || null : null;
+    if (pct !== null) r.tac.cmd = pct / 100 * r.ctx.cp;
+    else if (mode === 'manual') r.tac.cmd = Math.round(r.lastP || 0);
+    if (mode !== r.tac.mode || once) Tac.setMode(r, mode, t, once ? Tac.lineFor(r, race.cps, mode) : undefined);
+    if (mode === 'relay' && pct !== null) r.tac.pull = r.tac.cmd;
+    r.order = { mode, pct, once, prev };
+    r.tac.nextThink = 0;
+    return r.order;
+  }
+
+  /** Lève l'ordre du joueur : le coureur virtuel reprend sa stratégie (son rôle dans l'équipe) dès la seconde suivante. */
+  function clearOrder(race, r) {
+    if (!r || !r.order) return r;
+    r.order = null;
+    r.tac.nextThink = 0;
+    if (r.bot) Tac.setMode(r, 'follow', r.st.t);
     return r;
   }
 
@@ -517,5 +642,5 @@
     return Cl.standings(race.cps, race.riders.map((r) => ({ id: r.id, splits: r.splits, s: r.st.s })));
   }
 
-  PYR.race = { RULES, PUNCTURE_KM, punctureRisk, takeFeed, BOT_NAMES, MAX_BOTS, palette, normRules, create, addRider, addBots, addPro, takeControl, releaseControl, incident, snapshot, step, runToEnd, results, standings, timeToExhaustion, np };
+  PYR.race = { RULES, PUNCTURE_KM, punctureRisk, takeFeed, BOT_NAMES, MAX_BOTS, palette, normRules, create, addRider, addBots, addPro, takeControl, releaseControl, ORDER_MODES, giveOrder, clearOrder, incident, snapshot, step, runToEnd, results, standings, timeToExhaustion, np };
 })(globalThis.PYR = globalThis.PYR || {});

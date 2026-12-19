@@ -509,16 +509,22 @@ test('cyclistes 3D : trois niveaux de détail, la même pose, une cycliste', { s
   assert.ok(!real.c.tail, 'pas de queue de cheval chez un homme');
   assert.ok(f.c.shoulderX < real.c.shoulderX);
   assert.ok(real.c.arms.every((a) => !a.shoulder), 'modèles fins : pas de boule à l\'épaule');
-  // les fessiers suivent les cuisses : angles opposés autour de leur moyenne, qui s'inversent au demi-tour de pédalier
+  // fessiers et cuisses : l'angle de chaque cuisse dans le repère du bassin (gauche, droite), qui s'échangent au demi-tour de pédalier ;
+  // la forme du bassin est dessinée pour le milieu du coup de pédale sur les cocottes
   const c = real.c;
   c.crank = 1;
   c.update(0, st);
-  const a1 = c.hipU.uHipA.value.clone();
+  const a1 = c.hipU.uHipA.value.clone(), tilt = c.pelvis.rotation.x;
+  assert.ok(Math.abs(a1.x - (c.legs[0].theta + tilt)) < 1e-9 && Math.abs(a1.y - (c.legs[1].theta + tilt)) < 1e-9 && c.legs[0].sx < 0, `angles des cuisses : ${a1.x.toFixed(3)}, ${a1.y.toFixed(3)}`);
+  assert.ok(Math.abs(a1.x - a1.y) > 0.2, 'une cuisse monte, l\'autre descend');
   c.crank = 1 + Math.PI;
   c.update(0, st);
   const a2 = c.hipU.uHipA.value;
-  assert.ok(Math.abs(a1.x + a1.y) < 1e-9 && Math.abs(a1.x) > 0.1, `écarts des cuisses : ${a1.x.toFixed(3)}, ${a1.y.toFixed(3)}`);
-  assert.ok(Math.abs(a2.x - a1.y) < 1e-6, 'au demi-tour, chaque fessier prend le mouvement de l\'autre');
+  assert.ok(Math.abs(a2.x - a1.y) < 1e-6 && Math.abs(a2.y - a1.x) < 1e-6, 'au demi-tour, chaque fessier prend le mouvement de l\'autre');
+  assert.equal(c.hipU.uHipD.value, B3D.anatomy.PELVIS.thigh);
+  let lo = 9, hi = -9;
+  for (let k = 0; k < 24; k++) { c.crank = k / 24 * Math.PI * 2; c.update(0, st); lo = Math.min(lo, c.hipU.uHipA.value.x); hi = Math.max(hi, c.hipU.uHipA.value.x); }
+  assert.ok(lo < B3D.anatomy.PELVIS.thigh - 0.2 && hi > B3D.anatomy.PELVIS.thigh + 0.2, 'assis : la cuisse passe de part et d\'autre de la forme dessinée');
   assert.ok(!simple.c.hipU, 'modèle simple : pas de fessiers animés');
   assert.ok(new C({ sex: 'f', detail: 'detailed' }).fem, 'sans équipement : le sexe du menu de Bike3D');
   assert.ok(!new C({ sex: 'f', gear: { sex: 'm' } }).fem, 'avec équipement : celui du profil');
@@ -526,6 +532,77 @@ test('cyclistes 3D : trois niveaux de détail, la même pose, une cycliste', { s
   const A = B3D.anatomy;
   assert.ok(A.headParts({ q: 2 }).straps.length > 0 && A.headParts({ q: 1 }).straps.length === 0);
   assert.ok(A.headParts({ q: 1, eyes: true }).marks.length > A.headParts({ q: 1, eyes: false }).marks.length);
+});
+
+test('cyclistes 3D : posture et pédalage d\'un coureur professionnel (hanches au-dessus de la selle, genou, cheville, rotule des hanches)', { skip: !hasBike3d && 'Bike3D absent' }, () => {
+  const B3D = bike3d(['js/race.js', 'js/peloton.js']), C = B3D.Cyclist, A = B3D.anatomy, K = A.SKEL;
+  const deg = (r) => r * 180 / Math.PI;
+  const V3 = B3D.toon.shared.uRider.value.constructor;
+  const st = { speed: 9, pedaling: true, standing: false, tuck: false, steer: 0 };
+  for (const detail of ['simple', 'realistic']) {
+    const c = new C({ gear: { frame: 'aero', wheels: 'c45', position: 'hoods' }, detail });
+    // les hanches (leur milieu : le plan de la position) sont au-dessus de la selle : les ischions sont posés dessus
+    const rise = c.plan.pelvis.y - c.saddle.y;
+    assert.ok(rise > 0.07 && rise < 0.1, `${detail} : hanches ${(rise * 100).toFixed(1)} cm au-dessus de la selle`);
+    // buste d'un coureur sur les cocottes : de 32 à 42° ; plus bas en bas du cintre ; presque à plat en contre-la-montre
+    const lean = (P) => deg(Math.atan2(P.shoulder.y - P.pelvis.y, P.shoulder.z - P.pelvis.z));
+    assert.ok(lean(c.plan) > 32 && lean(c.plan) < 42, `${detail} : buste à ${lean(c.plan).toFixed(1)}° sur les cocottes`);
+    assert.ok(lean(c._plan('drops', false)) < lean(c.plan) - 8, 'buste plus bas en bas du cintre');
+    assert.ok(Math.abs(c.plan.pelvis.distanceTo(c.plan.shoulder) - K.torso) < 1e-9, 'longueur du buste');
+    // en danseuse : les hanches plus haut et au-dessus du boîtier de pédalier
+    assert.ok(c.planStand.pelvis.y > c.plan.pelvis.y + 0.05 && Math.abs(c.planStand.pelvis.z - c.BB.z) < 0.06, 'danseuse : hanches au-dessus du pédalier');
+    // un tour de pédale : genou fléchi de 30 à 40° en bas, de 105 à 116° en haut ; la chaussure reste sur sa cale ; la cheville travaille
+    let kmin = 9, kmax = 0, pmin = 9, pmax = -9;
+    for (let k = 0; k < 48; k++) {
+      c.crank = k / 48 * Math.PI * 2;
+      c.update(0, st);
+      const leg = c.legs[0], hip = leg.hip, knee = leg.knee.position, shoe = leg.shoe.position;
+      const sgn = -leg.sx, pedal = new V3(leg.sx * 0.12, c.BB.y + sgn * Math.cos(c.crank) * K.crank, c.BB.z + sgn * Math.sin(c.crank) * K.crank);
+      assert.ok(Math.abs(shoe.distanceTo(pedal) - Math.hypot(K.shoeUp, K.shoeBack)) < 1e-9, 'la chaussure reste sur la pédale');
+      assert.ok(Math.abs(hip.distanceTo(knee) - K.thigh) < 1e-6, 'cuisse de longueur fixe');
+      const pitch = leg.shoe.rotation.x;
+      assert.ok(Math.abs(pitch - A.footPitch(c.crank + (sgn > 0 ? 0 : Math.PI), 0)) < 1e-9);
+      pmin = Math.min(pmin, pitch); pmax = Math.max(pmax, pitch);
+      // cheville : au-dessus et en arrière de l'axe de la pédale, tournée avec le pied
+      const ankle = new V3(), sc = new V3();
+      A.footPose(pedal, c.crank + (sgn > 0 ? 0 : Math.PI), 0, ankle, sc);
+      const a = hip.clone().sub(knee), b = ankle.clone().sub(knee), flex = Math.PI - a.angleTo(b);
+      kmin = Math.min(kmin, flex); kmax = Math.max(kmax, flex);
+    }
+    assert.ok(deg(kmin) > 30 && deg(kmin) < 40, `${detail} : genou fléchi de ${deg(kmin).toFixed(1)}° en bas du coup de pédale`);
+    assert.ok(deg(kmax) > 105 && deg(kmax) < 116, `${detail} : genou fléchi de ${deg(kmax).toFixed(1)}° en haut`);
+    assert.ok(deg(pmin) > 4 && deg(pmin) < 12 && deg(pmax) > 28 && deg(pmax) < 36, `cheville : pied incliné de ${deg(pmin).toFixed(0)} à ${deg(pmax).toFixed(0)}°`);
+  }
+  // le pied : presque à plat en poussant (3 heures), talon relevé en remontant (9-10 heures), plus haut en danseuse
+  assert.ok(A.footPitch(Math.PI / 2, 0) < A.footPitch(0, 0) && A.footPitch(1.5 * Math.PI, 0) > A.footPitch(Math.PI, 0));
+  assert.ok(A.footPitch(1, 1) > A.footPitch(1, 0) + 0.1);
+  // hauteur des hanches : là où le genou reste fléchi de SKEL.knee en bas du coup de pédale
+  const BB = new V3(0, 0.28, -0.08), saddle = new V3(0, 0.965, -0.29), hy = A.hipHeight(BB, saddle);
+  const ankle = new V3();
+  A.footPose(new V3(0, BB.y - K.crank, BB.z), Math.PI, 0, ankle, null);
+  const d = Math.hypot(hy - ankle.y, saddle.z + K.hipZ - ankle.z), flex = Math.PI - Math.acos((K.thigh * K.thigh + K.shin * K.shin - d * d) / (2 * K.thigh * K.shin));
+  assert.ok(Math.abs(flex - K.knee) < 1e-6, `flexion du genou en bas : ${deg(flex).toFixed(1)}°`);
+  // rotule des hanches : la racine de la cuisse (rayon 7,4 cm) est dans le bassin quel que soit l'angle de la cuisse
+  for (const fem of [false, true]) {
+    assert.ok(A.pelvisSDF(K.hipX, 0, 0, fem) < -0.07, 'l\'articulation de la hanche est au cœur du bassin');
+    for (let a = 0; a < Math.PI * 2; a += 0.3) for (const lat of [-0.5, 0, 0.5, 1]) {
+      const r = 0.07, x = K.hipX + r * lat * 0.7, y = r * Math.cos(a) * Math.sqrt(1 - lat * lat * 0.49), z = r * Math.sin(a) * Math.sqrt(1 - lat * lat * 0.49);
+      // (au-dessus de la selle : dessous, le bassin est aplati sur elle)
+      const yb = y * Math.cos(A.PELVIS.beta) - z * Math.sin(A.PELVIS.beta);
+      if (yb > A.PELVIS.saddle + 0.02) assert.ok(A.pelvisSDF(x, y, z, fem) < 0.004, `racine de la cuisse dans la rotule (${a.toFixed(1)}, ${lat})`);
+    }
+  }
+  assert.ok(A.HIP_FOLLOW > 0.2 && A.HIP_FOLLOW < 0.45, 'le bas des fessiers accompagne la cuisse discrètement');
+  // le peloton roule dans la même posture : mêmes hanches, mêmes pieds que le cycliste du joueur
+  const P = new B3D.Peloton({ add() {}, remove() {} }, { sStart: 0, sEnd: 1000 }, { seed: 1, race: null, roadHalf: 3 }, { count: 2, detail: 2, sex: 'm' });
+  P.route.sample = (s, q) => Object.assign(q, { x: 0, y: 0, z: 0, tx: 0, tz: 1, rx: 1, rz: 0, grade: 0, curv: 0 });
+  P.riders.forEach((r) => Object.assign(r, { s: 5, lat: 0, latV: 0, lean: 0, rock: 0, v: 0, power: 0, crank: Math.PI / 2 }));
+  P.render(0, { getWorldPosition: (v) => v.set(0, 1.5, -3), getWorldDirection: (v) => v.set(0, 0, 1) });
+  const shoeAt = (side) => { const m = P.legsL.shoe[side].mesh.instanceMatrix.array; return new V3(m[12], m[13], m[14]); };
+  const cy = new C({ gear: { frame: 'classic' }, detail: 'realistic' });
+  cy.crank = Math.PI / 2;
+  cy.update(0, st);
+  for (let side = 0; side < 2; side++) assert.ok(shoeAt(side).distanceTo(cy.legs[side].shoe.position) < 1e-6, 'peloton : les pieds au même endroit que ceux du joueur');
 });
 
 test('cyclistes 3D : anatomie (géométries valides, poitrine d\'une cycliste, fessiers, épaules, couleurs des membres)', { skip: !hasBike3d && 'Bike3D absent' }, () => {
@@ -549,44 +626,75 @@ test('cyclistes 3D : anatomie (géométries valides, poitrine d\'une cycliste, f
   };
   assert.ok(chest(true) > chest(false) + 0.2, `poitrine : ${chest(true).toFixed(2)} contre ${chest(false).toFixed(2)}`);
   assert.ok(A.headParts({ q: 1, fem: true }).tail.length > 0 && A.headParts({ q: 1, fem: false }).tail.length === 0);
-  // fessiers : une seule surface avec le bassin (pas deux boules), deux rondeurs séparées par un sillon étroit, qui se fondent dans
-  // le dos en haut ; plus pleines chez une cycliste ; reflet du lycra sur le cuissard
-  const at = (fem, v, x) => { // point du dos à la hauteur v et à x m du milieu (repère debout : +z devant)
-    let lo = 0, hi = Math.PI / 2;
-    for (let k = 0; k < 40; k++) { const a = (lo + hi) / 2; if (A.pelvisPoint(a, v, fem).x < x) lo = a; else hi = a; }
-    return A.pelvisPoint(lo, v, fem);
-  };
+  // fessiers : une seule surface qui prolonge le buste (le bas du maillot et son ourlet y sont peints), deux rondeurs séparées par un
+  // sillon étroit qui bombent derrière le prolongement du dos et se fondent dans le maillot en haut ; plus pleines et hanches plus
+  // larges chez une cycliste ; reflet du lycra sur le cuissard (repère du buste : y le long du dos, z vers la poitrine)
+  const back = (fem, x, y) => { let z = 0; while (z > -0.3 && A.pelvisSDF(x, y, z, fem) < 0) z -= 0.0005; return z; };
+  const side = (fem, y) => { let x = 0; while (x < 0.3 && A.pelvisSDF(x, y, -0.02, fem) < 0) x += 0.0005; return x; };
   for (const fem of [false, true]) {
-    const cheek = at(fem, 0.44, 0.07).z, cleft = at(fem, 0.44, 0).z, near = at(fem, 0.44, 0.03).z;
-    assert.ok(cheek < -0.11 && cheek > -0.13, `fessier en arrière sans excès : ${cheek.toFixed(3)} m`);
-    // de profil, pas de pointe : le fessier reste presque aussi saillant 4 cm au-dessus et au-dessous de son sommet
-    const prof = [];
-    for (let v = 0.02; v < 1; v += 0.01) prof.push({ y: A.pelvisPoint(0, v, fem).y, z: at(fem, v, 0.07).z });
-    const top = prof.reduce((m, p) => (p.z < m.z ? p : m));
-    const near4 = (dy) => prof.reduce((m, p) => (Math.abs(p.y - top.y - dy) < Math.abs(m.y - top.y - dy) ? p : m));
-    for (const dy of [-0.04, 0.04]) assert.ok(near4(dy).z - top.z < 0.012, `profil plein à ${dy * 100} cm du sommet : ${(near4(dy).z - top.z).toFixed(3)} m`);
-    assert.ok(cleft - cheek > 0.025, 'sillon entre les fessiers');
-    assert.ok(near - cheek < 0.012, 'sillon étroit : le fessier reste plein jusqu\'à 3 cm du milieu');
-    assert.ok(Math.abs(at(fem, 0.97, 0.02).z - at(fem, 0.97, 0).z) < 0.003, 'en haut, ni sillon ni bord : les fessiers se fondent dans le dos');
+    const cheek = back(fem, 0.07, -0.06), cleft = back(fem, 0, -0.06), near = back(fem, 0.03, -0.06);
+    assert.ok(cheek < back(fem, 0.07, 0.08) - 0.008, `les fessiers bombent derrière le dos : ${cheek.toFixed(3)} m`);
+    assert.ok(cheek > back(fem, 0.07, 0.08) - (fem ? 0.024 : 0.018), `sans excès : ${cheek.toFixed(3)} m`);
+    assert.ok(cleft - cheek > 0.005, 'sillon entre les fessiers');
+    assert.ok(near - cheek < 0.006, 'sillon étroit : le fessier reste plein jusqu\'à 3 cm du milieu');
+    assert.ok(Math.abs(back(fem, 0.02, 0.1) - back(fem, 0, 0.1)) < 0.004, 'en haut, ni sillon ni bord : le bassin se fond dans le maillot');
+    // (rotules des cuisses comprises ; le maillot fait 0,176 m de demi-largeur à la poitrine)
+    for (const y of [0.03, 0, -0.03, -0.06]) assert.ok(side(fem, y) < 0.176, `hanches pas plus larges que le maillot : ${side(fem, y).toFixed(3)} m`);
   }
-  assert.ok(at(true, 0.44, 0.07).z < at(false, 0.44, 0.07).z - 0.006, 'plus pleins chez une cycliste');
-  const seat = A.pelvisParts({ q: 2, fem: true });
+  assert.ok(back(true, 0.07, -0.06) < back(false, 0.07, -0.06) - 0.005, 'plus pleins chez une cycliste');
+  assert.ok(side(true, -0.03) > side(false, -0.03) + 0.005, 'hanches plus larges chez une cycliste');
+  // le bas du buste est caché dans le bassin (pas de marche entre le maillot et le cuissard), même quand il respire
+  for (const fem of [false, true]) {
+    const cy = new B3D.Cyclist({ gear: { sex: fem ? 'f' : 'm' }, detail: 'detailed' });
+    cy.update(0.016, { speed: 9, pedaling: true, standing: false, tuck: false, steer: 0 });
+    cy.root.updateMatrixWorld(true);
+    const inv = cy.pelvis.matrixWorld.clone().invert(), tp = cy.torso.geometry.attributes.position, v = cy.torso.position.clone();
+    let worst = -1;
+    for (let i = 0; i < tp.count; i++) {
+      v.fromBufferAttribute(tp, i).applyMatrix4(cy.torso.matrixWorld).applyMatrix4(inv);
+      if (v.y < 0) worst = Math.max(worst, A.pelvisSDF(v.x, v.y, v.z, fem));
+    }
+    assert.ok(worst < -0.005, `bas du buste dans le bassin : ${worst.toFixed(4)} m`);
+  }
+  // pièces : cuissard (reflet du lycra, mouvement des cuisses), ourlet et bas du maillot (teintés dans le peloton), trait du sillon
+  const seat = A.pelvisParts({ q: 2, fem: true, color: '#26232f', jersey: '#3d7be0', tint: true });
+  assert.equal(seat.length, 4);
   assert.equal(seat[0].sheen, 1, 'reflet du lycra sur le cuissard');
+  assert.ok(seat[1].tint && seat[2].tint && seat[2].color === '#3d7be0', 'ourlet et maillot teintés');
   assert.ok(B3D.toon.merge(seat).attributes.sheen, 'attribut de reflet dans la géométrie fusionnée');
-  // pédalage : le bas de chaque fessier suit sa cuisse (poids par sommet, signé par côté), le haut et le milieu ne bougent pas
+  const ymin = (g) => { g.computeBoundingBox(); return g.boundingBox.min.y; };
+  assert.ok(ymin(seat[2].geo) > A.PELVIS.hem[0] - 0.03, 'le maillot reste au-dessus de l\'ourlet');
+  assert.ok(A.pelvisParts({ q: 1, color: '#ff0000' }).slice(0, 3).every((p) => p.color === '#ff0000'), 'combinaison : tout à la couleur du cuissard');
+  // pédalage : le bas de chaque fessier suit sa cuisse (poids par sommet, signé par côté), le haut, le milieu et l'ourlet ne bougent pas
   const hw = seat[0].geo.attributes.hipW, pp = seat[0].geo.attributes.position;
-  let low = 0, high = 0, mid = 0;
+  const hem = new Set(), hp = seat[1].geo.attributes.position, pkey = (P, i) => P.getX(i).toFixed(5) + ',' + P.getY(i).toFixed(5) + ',' + P.getZ(i).toFixed(5);
+  for (let i = 0; i < hp.count; i++) hem.add(pkey(hp, i));
+  let low = 0, high = 0, mid = 0, seam = 0;
   for (let i = 0; i < hw.count; i++) {
     const w = hw.getX(i), x = pp.getX(i), y = pp.getY(i);
     if (w !== 0) assert.equal(Math.sign(w), Math.sign(x), 'chaque côté suit sa cuisse');
-    if (y < -0.1 && Math.abs(x) > 0.06) low = Math.max(low, Math.abs(w));
-    if (y > 0.1) high = Math.max(high, Math.abs(w));
+    if (y < -0.06 && Math.abs(x) > 0.06) low = Math.max(low, Math.abs(w));
+    if (y > 0.02) high = Math.max(high, Math.abs(w));
     if (Math.abs(x) < 0.002) mid = Math.max(mid, Math.abs(w));
+    if (hem.has(pkey(pp, i))) seam = Math.max(seam, Math.abs(w));
   }
   assert.ok(Math.abs(low - A.HIP_FOLLOW) < 0.05 && high < 0.01 && mid < 0.05, `poids : bas ${low.toFixed(2)}, haut ${high.toFixed(2)}, milieu ${mid.toFixed(2)}`);
-  // le bassin bascule avec le buste : plus en bas du cintre (buste couché) qu'en danseuse (buste relevé)
+  assert.equal(seam, 0, 'pas de fente à l\'ourlet : le bord du cuissard ne bouge pas');
+  // l'ourlet et le maillot ne suivent pas les cuisses ; tout le bassin (sillon compris) est marqué : hanche ouverte, il se déforme
+  for (const p of seat.slice(1)) {
+    const w = p.geo.attributes.hipW;
+    assert.equal(w.itemSize, 2);
+    for (let i = 0; i < w.count; i++) assert.ok(w.getX(i) === 0 && w.getY(i) === 1, 'ourlet, maillot et sillon : marqués, sans suivre les cuisses');
+  }
+  for (let i = 0; i < hw.count; i++) assert.equal(hw.getY(i), 1, 'cuissard : marqué');
+  const other = seat[3].geo.clone();
+  other.deleteAttribute('hipW');
+  const mg = B3D.toon.merge([seat[0], { geo: other, color: '#ffffff' }]).attributes.hipW;
+  assert.ok(mg.itemSize === 2 && mg.getY(mg.count - 1) === 0 && mg.getY(0) === 1, 'fusionné avec le reste (le vélo du peloton) : seul le bassin est marqué');
+  // le bassin tourne avec le buste : plus en bas du cintre (buste couché) qu'en danseuse (buste relevé)
   const V3 = B3D.toon.shared.uRider.value.constructor;
   assert.ok(A.pelvisPose(new V3(0, 0.45, 0.9)).tilt > A.pelvisPose(new V3(0, 0.9, 0.45)).tilt);
+  assert.ok(Math.abs(A.pelvisPose(new V3(0, 0.63, 0.78)).tilt - Math.atan2(0.78, 0.63)) < 1e-9, 'même angle que le buste');
   // épaules : le buste va jusqu'à l'attache des bras (pas de boule du deltoïde à côté)
   const shoulder = (fem) => A.torsoPoint({ x: 1, y: 0.69, z: 0 }, fem).x * 0.2; // côté du buste à hauteur des épaules (unité x : 0,2 m)
   assert.ok(shoulder(false) >= 0.19 && shoulder(true) >= 0.175, `largeur aux épaules : ${shoulder(false).toFixed(3)} m, ${shoulder(true).toFixed(3)} m`);
@@ -595,6 +703,106 @@ test('cyclistes 3D : anatomie (géométries valides, poitrine d\'une cycliste, f
   shorts.geo.computeBoundingBox(); skin.geo.computeBoundingBox();
   assert.equal(shorts.color, '#26232f');
   assert.ok(Math.abs(shorts.geo.boundingBox.max.y - 0.28) < 1e-6 && Math.abs(skin.geo.boundingBox.min.y - 0.28) < 1e-6);
+});
+
+test('cyclistes 3D : hanche ouverte (danseuse), la fesse ne recule pas avec la cuisse et ne fait pas de corniche dessus', { skip: !hasBike3d && 'Bike3D absent' }, () => {
+  const B3D = bike3d(['js/race.js', 'js/peloton.js']), A = B3D.anatomy, T = B3D.toon, C = B3D.Cyclist, V3 = T.shared.uRider.value.constructor;
+  // en danseuse, pédale droite en bas : la cuisse droite presque dans le prolongement du buste, la gauche levée
+  const c = new C({ gear: { frame: 'alu' }, detail: 'realistic' });
+  c.standT = 1; c.crank = 0.3;
+  c.update(0, { speed: 0, pedaling: false, standing: true, steer: 0 });
+  const a = [c.hipU.uHipA.value.x, c.hipU.uHipA.value.y], D = c.hipU.uHipD.value, piv = [c.hipU.uHipP.value.x, c.hipU.uHipP.value.y], tilt = c.pelvis.rotation.x;
+  assert.ok(D - a[1] > 0.8 && a[0] > D - 0.1, `cuisse droite ouverte de ${(D - a[1]).toFixed(2)} rad, gauche levée`);
+  const geo = T.merge(A.pelvisParts({ q: 2 })), P = geo.attributes.position, W = geo.attributes.hipW;
+  const pt = (i) => new V3(P.getX(i), P.getY(i), P.getZ(i)), w = (i) => [W.getX(i), W.getY(i)];
+  // les cuisses à la forme dessinée : le bassin ne bouge pas
+  for (let i = 0; i < P.count; i += 7) assert.ok(T.hipDeform(pt(i), w(i), [D, D], D, piv).distanceTo(pt(i)) < 1e-9);
+  // derrière la cuisse ouverte, dès la hanche et le long de la cuisse : ce qui dépasse de son axe est ramené vers elle (pas de corniche)
+  const u = [-Math.cos(a[1]), Math.sin(a[1])], nb = [-Math.sin(a[1]), -Math.cos(a[1])];
+  let raw = 0, def = 0, back = 0, lift = 0;
+  for (let i = 0; i < P.count; i++) {
+    const p = pt(i), q = T.hipDeform(p, w(i), a, D, piv);
+    if (p.x > 0.04 && (p.y - piv[0]) * u[0] + (p.z - piv[1]) * u[1] > -0.04) {
+      raw = Math.max(raw, (p.y - piv[0]) * nb[0] + (p.z - piv[1]) * nb[1]);
+      def = Math.max(def, (q.y - piv[0]) * nb[0] + (q.z - piv[1]) * nb[1]);
+      // la fesse ne recule pas avec la cuisse
+      lift = Math.max(lift, (q.y - p.y) * nb[0] + (q.z - p.z) * nb[1]);
+    }
+    // de profil : jusqu'où les fesses vont derrière l'axe des hanches (horizontalement, le buste incliné de tilt)
+    back = Math.max(back, -(q.y - piv[0]) * Math.sin(tilt) - (q.z - piv[1]) * Math.cos(tilt));
+  }
+  assert.ok(raw - def > 0.02 && def < 0.105, `derrière la cuisse : ${(def * 100).toFixed(1)} cm de son axe (forme dessinée : ${(raw * 100).toFixed(1)} cm)`);
+  assert.ok(lift < 1e-6, 'rien ne recule derrière la cuisse ouverte');
+  assert.ok(back < 0.135, `de profil, les fesses à ${(back * 100).toFixed(1)} cm derrière les hanches`);
+  // le bas du fessier de la cuisse levée l'accompagne (il tourne vers l'avant avec elle)
+  let moved = 0;
+  for (let i = 0; i < P.count; i++) if (W.getX(i) < -0.2) moved = Math.max(moved, T.hipDeform(pt(i), w(i), a, D, piv).distanceTo(pt(i)));
+  assert.ok(moved > 0.01, `le bas du fessier gauche suit sa cuisse : ${(moved * 100).toFixed(1)} cm`);
+  // le peloton : les angles des cuisses dans son repère, comme le cycliste du joueur
+  const Pl = new B3D.Peloton({ add() {}, remove() {} }, { sStart: 0, sEnd: 1000 }, { seed: 1, race: null, roadHalf: 3 }, { count: 2, detail: 2, sex: 'm' });
+  Pl.route.sample = (s, q) => Object.assign(q, { x: 0, y: 0, z: 0, tx: 0, tz: 1, rx: 1, rz: 0, grade: 0, curv: 0 });
+  Pl.riders.forEach((r) => Object.assign(r, { s: 5, lat: 0, latV: 0, lean: 0, rock: 0, v: 0, power: 0, crank: 1 }));
+  Pl.render(0, { getWorldPosition: (v) => v.set(0, 1.5, -3), getWorldDirection: (v) => v.set(0, 0, 1) });
+  const body = [...Pl.bodies.values()].find((b) => b.hip);
+  const cy = new C({ gear: { frame: 'classic' }, detail: 'realistic' });
+  cy.crank = 1;
+  cy.update(0, { speed: 0, pedaling: false, standing: false, steer: 0 });
+  const hx = body.hip.getX(0), hy = body.hip.getY(0);
+  assert.ok(Math.abs(hx - cy.legs[0].theta) < 0.02 && Math.abs(hy - cy.legs[1].theta) < 0.02, `peloton : les angles des cuisses (${hx.toFixed(3)}, ${hy.toFixed(3)} ; joueur : ${cy.legs[0].theta.toFixed(3)}, ${cy.legs[1].theta.toFixed(3)})`);
+});
+
+test('cyclistes 3D : visage (les yeux à mi-hauteur de la tête, un nez qui dépasse, des lunettes devant les yeux)', { skip: !hasBike3d && 'Bike3D absent' }, () => {
+  const B3D = bike3d(), A = B3D.anatomy, THREE = B3D.toon.shared.uRider.value.constructor;
+  for (const fem of [false, true]) {
+    const H = A.headParts({ q: 2, fem, eyes: true }), skull = H.skull[0].geo;
+    skull.computeBoundingBox();
+    const top = skull.boundingBox.max.y, chin = skull.boundingBox.min.y;
+    // les yeux : le point du visage où ils sont posés
+    const eye = A.headPoint(new THREE(0.33, 0.02, 0.94).normalize(), fem);
+    const mid = (top + chin) / 2;
+    assert.ok(Math.abs(eye.y - mid) < 0.02, `yeux à mi-hauteur : ${eye.y.toFixed(3)} contre ${mid.toFixed(3)}`);
+    // le bas du visage : du nez au menton, pas plus long que des yeux au sommet du crâne
+    assert.ok(eye.y - chin < (top - eye.y) * 1.15, `bas du visage : ${(eye.y - chin).toFixed(3)}, haut : ${(top - eye.y).toFixed(3)}`);
+    // le nez dépasse nettement du visage sous lui
+    const nose = H.features[0].geo;
+    nose.computeBoundingBox();
+    const tipZ = nose.boundingBox.max.z, below = A.headPoint(new THREE(0, -0.45, 0.9).normalize(), fem).z;
+    assert.ok(tipZ - below > 0.02, `nez : ${(tipZ - below).toFixed(3)} m devant la bouche`);
+    // les lunettes couvrent les yeux
+    const lens = A.glassesParts({ q: 2, fem, type: 'sport' })[0].geo;
+    lens.computeBoundingBox();
+    assert.ok(lens.boundingBox.min.y < eye.y - 0.006 && lens.boundingBox.max.y > eye.y + 0.006, 'verre devant les yeux');
+  }
+});
+
+test('Bike3D : instances triées par le champ de la caméra (les plus proches d\'abord, contour et version allégée selon la distance)', { skip: !hasBike3d && 'Bike3D absent' }, () => {
+  const B3D = bike3d(['js/props.js']), P = B3D.props, M = B3D.toon.tr;
+  const scene = { add() {}, remove() {} };
+  const culler = new P.InstanceCuller({ cell: 40 });
+  const pool = new P.InstancePool(scene, P.geometries().rock, { capacity: 16, outline: true, culler, lod: { geo: P.lowGeometry('bush'), dist: 200 } });
+  culler.outlineFar = 100;
+  const put = (x, z) => { const i = pool.alloc(); pool.set(i, M(x, 0, z)); return i; };
+  put(0, -30); put(0, -450); put(5, -130); put(400, 0);
+  const behind = put(0, 150);
+  // une caméra qui regarde vers -z depuis l'origine
+  const cam = new culler._cam.constructor(60, 16 / 9, 0.2, 2000);
+  cam.position.set(0, 2, 0);
+  assert.ok(culler.update(cam, false));
+  assert.equal(pool.mesh.count, 2, 'devant, près et à mi-distance : le modèle complet');
+  assert.equal(pool.far.count, 1, 'au loin : la version allégée');
+  assert.equal(pool.outline.count, 1, 'le contour seulement près');
+  assert.equal(pool.matrixAttr.array[14], -30, 'le plus proche d\'abord');
+  assert.ok(!culler.update(cam, false), 'rien n\'a bougé : pas de nouveau tri');
+  // la caméra se retourne : ce qui était derrière se dessine, plus ce qui était devant
+  cam.rotation.y = Math.PI;
+  assert.ok(culler.update(cam, false));
+  assert.equal(pool.mesh.count + pool.far.count, 2, 'derrière la caméra, et tout près (même hors du champ : ombres, coups d\'œil)');
+  // casque de réalité virtuelle : tout, sans tri par le champ
+  culler.update(cam, true);
+  assert.equal(pool.mesh.count + pool.far.count, 5);
+  pool.release(behind);
+  culler.update(cam, true);
+  assert.equal(pool.mesh.count + pool.far.count, 4, 'une instance libérée n\'est plus dessinée');
 });
 
 test('peloton 3D : modèle fin près de la caméra, simple au loin ; des coureuses', { skip: !hasBike3d && 'Bike3D absent' }, () => {

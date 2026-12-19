@@ -7,6 +7,7 @@
   const shared = {
     uTime: { value: 0 },
     uOutlineScale: { value: 0.0022 }, // épaisseur (m) par mètre de distance à la caméra
+    uOutlineFade: { value: new THREE.Vector2(1e6, 2e6) }, // distances (m) où le contour s'efface : au loin, le brouillard suffit
     uRider: { value: new THREE.Vector3(0, -1e5, 0) }, // position du coureur (le public s'excite à son passage)
     // météo : direction (x, z) et force (0..1,6) du vent, route mouillée, nuit, teinte d'ensemble (eau, panneaux)
     uWind: { value: new THREE.Vector3(0, 1, 0) },
@@ -240,6 +241,7 @@
         uMinW: { value: opts.minW !== undefined ? opts.minW : 0.006 },
         uMaxW: { value: opts.maxW !== undefined ? opts.maxW : 0.5 },
         uOutlineScale: shared.uOutlineScale,
+        uOutlineFade: shared.uOutlineFade,
         uTime: shared.uTime,
         uRider: shared.uRider,
         uWind: shared.uWind,
@@ -255,6 +257,7 @@
         'attribute vec3 outlineNormal;',
         hip ? HIP_PARS : '',
         'uniform float uWidth, uMinW, uMaxW, uOutlineScale, uTime;',
+        'uniform vec2 uOutlineFade;',
         'uniform vec3 uWind;',
         people ? PEOPLE_PARS + (phase ? '\n' + PHASE_PARS : '') : '',
         flap ? flap.pars : '',
@@ -272,7 +275,7 @@
         '  #endif',
         '  vec4 mvPosition = modelViewMatrix * p;',
         '  vec3 vn = normalize(mat3(modelViewMatrix) * n);',
-        '  float w = clamp(-mvPosition.z * uOutlineScale * uWidth, uMinW * uWidth, uMaxW);',
+        '  float w = clamp(-mvPosition.z * uOutlineScale * uWidth, uMinW * uWidth, uMaxW) * (1.0 - smoothstep(uOutlineFade.x, uOutlineFade.y, length(mvPosition.xyz)));',
         '  mvPosition.xyz += vn * w;',
         '  gl_Position = projectionMatrix * mvPosition;',
         '  #include <fog_vertex>',
@@ -359,7 +362,7 @@
     const hasSheen = prepared.some((p) => p.sheen !== 0);
     const sheen = hasSheen ? new Float32Array(vCount) : null;
     const hasHip = prepared.some((p) => p.g.attributes.hipW);
-    const hip = hasHip ? new Float32Array(vCount) : null;
+    const hip = hasHip ? new Float32Array(vCount * 2) : null;
     const hasArm = prepared.some((p) => p.arm !== 0);
     const arm = hasArm ? new Float32Array(vCount) : null;
     const hasWing = prepared.some((p) => p.wing !== 0);
@@ -379,7 +382,7 @@
         if (wing) wing[vo + i] = p.wing;
         if (glow) glow[vo + i] = p.glow;
         if (sheen) sheen[vo + i] = p.sheen;
-        if (hip && p.g.attributes.hipW) hip[vo + i] = p.g.attributes.hipW.getX(i);
+        if (hip && p.g.attributes.hipW) { hip[(vo + i) * 2] = p.g.attributes.hipW.getX(i); hip[(vo + i) * 2 + 1] = p.g.attributes.hipW.getY(i); }
       }
       if (p.idx) { for (let k = 0; k < p.idx.length; k++) index[io + k] = p.idx[k] + vo; io += p.idx.length; }
       else { for (let k = 0; k < p.cnt; k++) index[io + k] = vo + k; io += p.cnt; }
@@ -394,7 +397,7 @@
     if (wing) geo.setAttribute('wingSide', new THREE.BufferAttribute(wing, 1));
     if (glow) geo.setAttribute('glow', new THREE.BufferAttribute(glow, 1));
     if (sheen) geo.setAttribute('sheen', new THREE.BufferAttribute(sheen, 1));
-    if (hip) geo.setAttribute('hipW', new THREE.BufferAttribute(hip, 1));
+    if (hip) geo.setAttribute('hipW', new THREE.BufferAttribute(hip, 2));
     geo.setIndex(new THREE.BufferAttribute(index, 1));
     geo.computeBoundingSphere();
     return geo;
@@ -422,18 +425,18 @@
     return t;
   }
 
-  /* Reflet d'un tissu tendu (lycra du cuissard des cyclistes détaillés) sur les sommets marqués « sheen » (0..1) : un reflet en deux
-     paliers de la lumière principale et un liseré lumineux sur les bords tournés vers elle. L'ombrage toon aplatit un tissu sombre ;
-     le reflet en montre les formes, comme sur une photo. */
+  /* Reflet d'un tissu tendu (lycra du cuissard des cyclistes détaillés) sur les sommets marqués « sheen » (0..1) : un reflet doux et
+     discret de la lumière principale (pas une tache brillante) et un liseré lumineux sur les bords tournés vers elle. L'ombrage toon
+     aplatit un tissu sombre ; le reflet en montre les formes, comme sur une photo. */
   const SHEEN_FRAG = [
     '#if NUM_DIR_LIGHTS > 0',
     'if (vSheen > 0.0) {',
     '  vec3 shL = directionalLights[0].direction;',
     '  float shNL = max(dot(normal, shL), 0.0);',
-    '  float shS = pow(max(dot(normal, normalize(shL + geometryViewDir)), 0.0), 20.0) * step(0.001, shNL);',
-    '  float shB = 0.5 * smoothstep(0.22, 0.3, shS) + 0.5 * smoothstep(0.62, 0.7, shS);',
-    '  float shR = smoothstep(0.6, 0.78, 1.0 - max(dot(normal, geometryViewDir), 0.0)) * smoothstep(0.0, 0.3, shNL);',
-    '  outgoingLight += vSheen * (0.06 * shB + 0.03 * shR) * directionalLights[0].color;',
+    '  float shS = pow(max(dot(normal, normalize(shL + geometryViewDir)), 0.0), 24.0) * step(0.001, shNL);',
+    '  float shB = smoothstep(0.2, 0.9, shS);',
+    '  float shR = smoothstep(0.62, 0.85, 1.0 - max(dot(normal, geometryViewDir), 0.0)) * smoothstep(0.0, 0.3, shNL);',
+    '  outgoingLight += vSheen * (0.032 * shB + 0.022 * shR) * directionalLights[0].color;',
     '}',
     '#endif'
   ].join('\n');
@@ -452,13 +455,21 @@
     return m;
   }
 
-  /* Fessiers qui suivent les cuisses (cyclistes détaillés) : les sommets marqués hipW (signe : côté -x ou +x ; valeur : part du
-     mouvement de la cuisse) tournent autour de l'axe des hanches (uHipP : y, z dans le repère du maillage) de cette part de l'écart
-     d'angle de la cuisse de leur côté (uHipA, ou aHip par instance : gauche -x, droite +x ; + quand le genou monte), et se gonflent
-     quand la jambe pousse (contraction du grand fessier). Le pédalage part des fessiers. */
+  /* Fessiers et cuisses (cyclistes détaillés). Chaque cuisse a son angle dans le repère du maillage (uHipA, ou aHip par instance :
+     gauche -x, droite +x ; angle depuis -y vers +z, il grandit quand le genou monte) ; uHipD : l'angle de la cuisse pour lequel le
+     bassin est dessiné, uHipP : l'axe des hanches (y, z). Les sommets du bassin portent hipW : (x) part du mouvement de la cuisse que
+     suit le bas du fessier, signée par côté, (y) 1 sur le bassin (0 ailleurs : le vélo et le reste du coureur du peloton).
+     - Quand une cuisse remonte plus que l'autre, le bas de son fessier l'accompagne (rotation autour de l'axe des hanches).
+     - Quand la hanche s'ouvre au-delà de la forme dessinée (bas du coup de pédale, danseuse : la cuisse dans le prolongement du
+       buste), le fessier ne recule pas avec elle : ce qui dépasse derrière la cuisse, à partir de la hanche et le long de la cuisse,
+       est ramené vers elle (jusqu'à HIP.flat de l'excès au-delà de HIP.r de son axe, à HIP.open rad d'ouverture ; raccord doux sur
+       HIP.soft, rien ne bouge en deçà). Le fessier et l'arrière de la cuisse forment une seule courbe, sans corniche ni pli profond. */
+  const HIP = { flat: 0.65, open: 0.9, r: 0.072, soft: 0.015, side: 0.04, from: -0.12 };
+  const f_ = (v) => v.toFixed(4);
   const HIP_PARS = [
-    'attribute float hipW;',
+    'attribute vec2 hipW;',
     'uniform vec2 uHipP;',
+    'uniform float uHipD;',
     '#ifdef HIP_INSTANCED',
     'attribute vec2 aHip;',
     '#define HIP_A aHip',
@@ -469,14 +480,30 @@
     'vec3 hipRot(vec3 v, float a, vec2 piv) { vec2 p = v.yz - piv; float c = cos(a), s = sin(a); v.yz = piv + vec2(p.x * c - p.y * s, p.x * s + p.y * c); return v; }',
     'vec3 hipDir(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(v.x, v.y * c - v.z * s, v.y * s + v.z * c); }'
   ].join('\n');
-  // la normale d'abord (objectNormal ; n dans le contour), puis la position
+  // la normale d'abord (objectNormal ; n dans le contour), puis la position ; le même calcul que hipDeform
   const HIP_NORMAL = [
-    'float hipD_ = hipW < 0.0 ? HIP_A.x : HIP_A.y, hipK_ = abs(hipW);',
-    'float hipA_ = -hipD_ * hipK_;',
-    'float hipB_ = 0.05 * max(0.0, -hipD_) * hipK_ * (1.0 - hipK_) * 2.5;',
+    `float hipP_ = mix(HIP_A.x, HIP_A.y, smoothstep(${f_(-HIP.side)}, ${f_(HIP.side)}, position.x));`,
+    'vec2 hipU_ = vec2(-cos(hipP_), sin(hipP_)), hipN_ = vec2(-sin(hipP_), -cos(hipP_)), hipQ_ = position.yz - uHipP;',
+    `float hipS_ = ${f_(HIP.flat)} * hipW.y * smoothstep(0.0, ${f_(HIP.open)}, uHipD - hipP_) * smoothstep(${f_(HIP.from)}, 0.0, dot(hipQ_, hipU_));`,
+    `float hipE_ = max(0.0, dot(hipQ_, hipN_) - ${f_(HIP.r)}), hipH_ = hipE_ + ${f_(HIP.soft)};`,
+    'float hipF_ = -hipS_ * hipE_ * hipE_ / hipH_;',
+    `objectNormal.yz += hipN_ * dot(objectNormal.yz, hipN_) * (1.0 / (1.0 - hipS_ * hipE_ * (hipE_ + ${f_(2 * HIP.soft)}) / (hipH_ * hipH_)) - 1.0);`,
+    'float hipA_ = -max(0.0, (hipW.x < 0.0 ? HIP_A.x : HIP_A.y) - 0.5 * (HIP_A.x + HIP_A.y)) * abs(hipW.x);',
     'objectNormal = hipDir(objectNormal, hipA_);'
   ].join('\n');
-  const HIP_POS = 'transformed = hipRot(transformed, hipA_, uHipP) + normalize(objectNormal) * hipB_;';
+  const HIP_POS = 'transformed.yz += hipN_ * hipF_;\ntransformed = hipRot(transformed, hipA_, uHipP);';
+  /** Le calcul du shader en JavaScript (tests) : le point p (repère du maillage) de poids w = [x, y] de hipW, pour les angles des
+   *  cuisses a = [gauche, droite], la forme dessinée pour design, l'axe des hanches piv = [y, z]. Renvoie le point déplacé. */
+  function hipDeform(p, w, a, design, piv) {
+    const ss = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+    const ph = a[0] + (a[1] - a[0]) * ss(-HIP.side, HIP.side, p.x);
+    const uy = -Math.cos(ph), uz = Math.sin(ph), ny = -Math.sin(ph), nz = -Math.cos(ph), qy = p.y - piv[0], qz = p.z - piv[1];
+    const s = HIP.flat * w[1] * ss(0, HIP.open, design - ph) * ss(HIP.from, 0, qy * uy + qz * uz);
+    const e = Math.max(0, qy * ny + qz * nz - HIP.r), f = -s * e * e / (e + HIP.soft);
+    const ang = -Math.max(0, (w[0] < 0 ? a[0] : a[1]) - (a[0] + a[1]) / 2) * Math.abs(w[0]);
+    const y = p.y + ny * f - piv[0], z = p.z + nz * f - piv[1], c = Math.cos(ang), sn = Math.sin(ang);
+    return p.clone().set(p.x, piv[0] + y * c - z * sn, piv[1] + y * sn + z * c);
+  }
   function hipPatch(m, uniforms, instanced) {
     const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey;
     m.onBeforeCompile = (shader, renderer) => {
@@ -507,5 +534,5 @@
     return m;
   }
 
-  B3D.toon = { shared, snowPatch, sheenPatch, hipPatch, glowMat, gradientMap, terrainGradientMap, mat, instancedMat, outlineMat, computeOutlineNormals, addOutline, outlineAll, merge, tr, textTexture, _m };
+  B3D.toon = { shared, snowPatch, sheenPatch, hipPatch, HIP, hipDeform, glowMat, gradientMap, terrainGradientMap, mat, instancedMat, outlineMat, computeOutlineNormals, addOutline, outlineAll, merge, tr, textTexture, _m };
 })(typeof window !== 'undefined' ? window : globalThis);
