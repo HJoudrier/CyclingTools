@@ -1,0 +1,69 @@
+{
+  "_lisez-moi": "Budgets de rendu du monde réaliste, par classe d'appareil. Lus par tools/audit-rendu.js et par l'agent graphics-validator. Ce sont des points de départ à ajuster avec des mesures sur appareil, pas des vérités : une valeur dépassée se discute, elle ne se contourne pas en la changeant ici sans mesure. Les mesures sont faites à l'image (toutes les passes comprises : ombres en cascade, scène, post-traitement).",
+  "cibles": {
+    "telephone": {
+      "libelle": "Téléphone milieu de gamme (Adreno 610-650, Mali-G57/G77, Apple A13 et plus), Chrome Android et Safari iOS",
+      "images_par_seconde_visees": 30,
+      "limites": {
+        "appels_de_dessin_par_image": { "max": 250, "pourquoi": "le coût CPU d'un appel de dessin est 3 à 5 fois celui d'un PC ; l'instanciation et les imposteurs doivent porter le nombre" },
+        "triangles_par_image": { "max": 600000, "pourquoi": "toutes passes comprises : une cascade d'ombres redessine la scène" },
+        "passes_de_rendu_par_image": { "max": 8, "pourquoi": "chaque changement de cible de rendu force une écriture/lecture de la mémoire tuilée (GPU mobiles à rendu par tuiles)" },
+        "lectures_gpu_par_image": { "max": 0, "pourquoi": "readPixels bloque le pipeline ; un seul par image coûte plusieurs millisecondes sur mobile" },
+        "memoire_textures_et_tampons_mo": { "max": 256, "pourquoi": "Safari iOS et les Android 4 Go fermeront l'onglet bien avant 1 Go" },
+        "plus_grande_texture_px": { "max": 2048, "pourquoi": "ombres comprises ; 4096 n'est pas garanti partout et coûte 64 Mo en RGBA8" },
+        "echantillons_msaa_max": { "max": 2, "pourquoi": "le MSAA ×4 sur un tampon demi-flottant multiplie la bande passante ; préférer FXAA/SMAA ou le MSAA ×2 sur RGBA8" },
+        "pixels_internes_mpx": { "max": 1.0, "pourquoi": "environ 1 280 × 720 ; la résolution adaptative sert à descendre, pas à tenir le budget de base" },
+        "programmes_shader": { "max": 80, "pourquoi": "chaque programme se compile et se lie au chargement, avec des à-coups sur mobile" }
+      },
+      "interdits": {
+        "tampon_couleur_flottant_multi_echantillonne": "RGBA16F/RGBA32F avec MSAA : coûteux en bande passante, pas fiable sur tous les GPU mobiles",
+        "extensions_a_risque": ["EXT_float_blend", "OES_texture_float_linear"]
+      }
+    },
+    "portable": {
+      "libelle": "Console portable PC (Steam Deck, ROG Ally, Legion Go) ou tablette haut de gamme, navigateur de bureau",
+      "images_par_seconde_visees": 60,
+      "limites": {
+        "appels_de_dessin_par_image": { "max": 500, "pourquoi": "" },
+        "triangles_par_image": { "max": 2000000, "pourquoi": "" },
+        "passes_de_rendu_par_image": { "max": 14, "pourquoi": "" },
+        "lectures_gpu_par_image": { "max": 0, "pourquoi": "" },
+        "memoire_textures_et_tampons_mo": { "max": 768, "pourquoi": "mémoire partagée avec le processeur, 16 Go au plus" },
+        "plus_grande_texture_px": { "max": 4096, "pourquoi": "" },
+        "echantillons_msaa_max": { "max": 4, "pourquoi": "" },
+        "pixels_internes_mpx": { "max": 1.1, "pourquoi": "1 280 × 800 natif" },
+        "programmes_shader": { "max": 120, "pourquoi": "" }
+      },
+      "interdits": {
+        "tampon_couleur_flottant_multi_echantillonne": "",
+        "extensions_a_risque": []
+      }
+    },
+    "pc": {
+      "libelle": "PC ou console de salon avec carte graphique dédiée (référence actuelle du monde réaliste)",
+      "images_par_seconde_visees": 60,
+      "limites": {
+        "appels_de_dessin_par_image": { "max": 1500, "pourquoi": "" },
+        "triangles_par_image": { "max": 12000000, "pourquoi": "" },
+        "passes_de_rendu_par_image": { "max": 30, "pourquoi": "" },
+        "lectures_gpu_par_image": { "max": 0, "pourquoi": "" },
+        "memoire_textures_et_tampons_mo": { "max": 2048, "pourquoi": "" },
+        "plus_grande_texture_px": { "max": 4096, "pourquoi": "" },
+        "echantillons_msaa_max": { "max": 8, "pourquoi": "" },
+        "pixels_internes_mpx": { "max": 8.3, "pourquoi": "4K" },
+        "programmes_shader": { "max": 200, "pourquoi": "" }
+      },
+      "interdits": {
+        "tampon_couleur_flottant_multi_echantillonne": "",
+        "extensions_a_risque": []
+      }
+    }
+  },
+  "images": {
+    "_lisez-moi": "Seuils d'alerte sur les captures (indicatifs : ils signalent, ils ne jugent pas ; le jugement reste visuel).",
+    "luminance_moyenne": { "min": 0.12, "max": 0.62, "sauf_scenes": ["nuit"] },
+    "part_de_pixels_brules_max": 0.02,
+    "part_de_pixels_ecrases_max": 0.12,
+    "nettete_min": 6
+  }
+}

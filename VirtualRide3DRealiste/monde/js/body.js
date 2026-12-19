@@ -53,6 +53,30 @@ function ell(c, along, lateral, rx, ry, rz) {
 
 /** Articulations du cycliste pour une pose : pelvis, poitrine, base du cou, tête, épaules, coudes, poignets, hanches, genoux, chevilles,
  *  pointes de pied ; P : plan de position {pelvis, shoulder, hands[2], elbows?} ; crank : angle du pédalier ; morph : morphologie. */
+/** Pédale et cheville du côté sx (-1 gauche, 1 droite) pour un angle de pédalier. */
+function legTargets(sx, crank, BB) {
+  const sgn = -sx;
+  const pedal = V(sx * 0.12, BB.y + sgn * Math.cos(crank) * 0.17, BB.z + sgn * Math.sin(crank) * 0.17);
+  return { pedal, ankle: pedal.clone().add(V(0, 0.075, -0.06)) };
+}
+
+/** Abaisse le bassin et les épaules (P, en place) de ce qu'il faut pour que ni l'une ni l'autre jambe ne dépasse `maxExt` de sa longueur
+ *  (cuisse + jambe) : sans cela, en danseuse, la cinématique inverse plafonne la distance et le tibia ne rejoint plus la cheville.
+ *  Rend l'abaissement (m). */
+export function fitPelvisToLegs(P, crank, BB, morph, maxExt = 0.985) {
+  const Lmax = (morph.thigh + morph.shin) * maxExt;
+  let drop = 0;
+  for (const sx of [-1, 1]) {
+    const { ankle } = legTargets(sx, crank, BB);
+    const hx = sx * morph.hipX + P.pelvis.x, hy = P.pelvis.y - 0.03, hz = P.pelvis.z + 0.02;
+    const dx = hx - ankle.x, dz = hz - ankle.z;
+    const need = Math.sqrt(Math.max(0, Lmax * Lmax - dx * dx - dz * dz));
+    drop = Math.max(drop, hy - (ankle.y + need));
+  }
+  if (drop > 0) { P.pelvis.y -= drop; P.shoulder.y -= drop; }
+  return Math.max(0, drop);
+}
+
 export function joints(P, crank, BB, morph, opts = {}) {
   const J = {};
   const pelvis = P.pelvis.clone(), shoulder = P.shoulder.clone();
@@ -83,9 +107,7 @@ export function joints(P, crank, BB, morph, opts = {}) {
     J['hd' + s] = hand.clone().addScaledVector(fdir, 0.05);
   }
   for (const [s, sx] of [['L', -1], ['R', 1]]) {
-    const sgn = -sx;
-    const pedal = V(sx * 0.12, BB.y + sgn * Math.cos(crank) * 0.17, BB.z + sgn * Math.sin(crank) * 0.17);
-    const ankle = pedal.clone().add(V(0, 0.075, -0.06));
+    const { pedal, ankle } = legTargets(sx, crank, BB);
     const hip = V(sx * morph.hipX + pelvis.x, pelvis.y - 0.03, pelvis.z + 0.02);
     const knee = ik(hip, ankle, morph.thigh, morph.shin, V(sx * 0.1, 0.25, 1).normalize());
     J['hip' + s] = hip; J['kn' + s] = knee; J['an' + s] = ankle;
@@ -134,10 +156,13 @@ export function boneFrame(a, b, lat, out, yaw) {
 
 /* ---------------------------------------------------------------- morphologie et champ du corps */
 
+/* Longueurs des segments (m), d'une taille d'environ 1,75 m (homme) et 1,67 m (femme) : proportions de Drillis et Contini, avant-bras
+   mesuré jusqu'à la prise de la main (4,5 cm de plus que le poignet). Les jambes sont accordées à la hauteur de selle des cadres, qui
+   est celle de Bike3D (bike.js : selle à 0,965 m) : genou à ~150° en bas de course, jamais jambe tendue. */
 export function morphology(sex) {
   const f = sex === 'f';
   return {
-    f, shoulderX: f ? 0.168 : 0.19, hipX: f ? 0.1 : 0.092, upperArm: f ? 0.285 : 0.3, foreArm: f ? 0.27 : 0.285, thigh: f ? 0.44 : 0.46, shin: f ? 0.43 : 0.45,
+    f, shoulderX: f ? 0.168 : 0.19, hipX: f ? 0.1 : 0.092, upperArm: f ? 0.31 : 0.326, foreArm: f ? 0.29 : 0.30, thigh: f ? 0.415 : 0.43, shin: f ? 0.405 : 0.425,
     chestW: f ? 0.155 : 0.175, chestD: f ? 0.105 : 0.115, waistW: f ? 0.12 : 0.135, hipW: f ? 0.165 : 0.15, glute: f ? 0.098 : 0.088,
     armR: f ? 0.036 : 0.042, thighR: f ? 0.078 : 0.082, calfR: f ? 0.052 : 0.056, headS: f ? 0.95 : 1,
   };
@@ -147,7 +172,7 @@ export function morphology(sex) {
 function bodyPrims(J, M) {
   const P = [];
   const add = (bone, part, d, a, b, k) => P.push({ bone, part, d, a: a || null, b: b || null, k: k || 0.04 });
-  const cone = (bone, part, a, b, r1, r2, k) => add(bone, part, (x, y, z) => sdRoundCone(x, y, z, a, b, r1, r2), a, b, k);
+  const cone = (bone, part, a, b, r1, r2, k, axA, axB) => add(bone, part, (x, y, z) => sdRoundCone(x, y, z, a, b, r1, r2), axA || a, axB || b, k);
   const el = (bone, part, E, k, a, b) => add(bone, part, (x, y, z) => sdEllipsoidF(x, y, z, E), a, b, k);
   const lat = V(1, 0, 0);
   const tdir = J.neck.clone().sub(J.pelvis).normalize();
@@ -184,7 +209,7 @@ function bodyPrims(J, M) {
     el(fa, 'farmM', ell(elb.clone().lerp(wr, 0.3), wr.clone().sub(elb), lat, M.armR * 0.85, 0.08, M.armR * 0.8), 0.03, elb, wr);
     // main fermée sur le cintre
     el(hb, 'hand', ell(wr.clone().lerp(hd, 0.55), hd.clone().sub(wr), lat, 0.03, 0.055, 0.038), 0.02, wr, hd);
-    cone(hb, 'hand', wr.clone().lerp(hd, 0.4), hd.clone().add(V(0, -0.025, 0)), 0.022, 0.018, 0.02, wr, hd);
+    cone(hb, 'hand', wr.clone().lerp(hd, 0.4), hd.clone().add(V(0, -0.025, 0)), 0.022, 0.018, 0.02, wr, hd);   // paramètre le long de wr → hd, comme l'ellipsoïde
   }
   // jambes : cuisse (quadriceps, vaste interne), genou, mollet, cheville
   for (const [s, sx] of [['L', -1], ['R', 1]]) {
@@ -282,6 +307,8 @@ function accessoryPrims(J, M, gear) {
   const shell = (x, y, z) => {
     const E = ell(H.clone().add(V(0, 0.02, -0.005).multiplyScalar(hs)), V(0, 1, 0.15), lat, 0.098 * hs, 0.11 * hs, 0.135 * hs);
     let d = sdEllipsoidF(x, y, z, E);
+    // casque aéro : la queue prolonge la coque vers la nuque (union douce, puis creusée avec elle)
+    if (helmet === 'aero') d = smin(d, sdRoundCone(x, y, z, H.clone().add(V(0, 0.03, -0.07)), H.clone().add(V(0, -0.005, -0.2)), 0.07 * hs, 0.012), 0.05);
     d = Math.max(d, -(d + 0.018));                     // coque de 18 mm
     d = Math.max(d, (H.y - 0.005 * hs) - y + 0.25 * (z - H.z) * 0);          // coupé sous la ligne des tempes
     if (helmet === 'road' || helmet === 'city') {
@@ -310,21 +337,20 @@ function accessoryPrims(J, M, gear) {
     // visière
     P.push({ bone: B.head, region: REGION.LENS, d: (x, y, z) => {
       const E = ell(H.clone().add(V(0, 0.0, 0.035)), V(0, 1, 0.2), lat, 0.105, 0.075, 0.1);
-      let d = sdEllipsoidF(x, y, z, E); d = Math.max(d, -(d + 0.004));
+      let d = sdEllipsoidF(x, y, z, E); d = Math.max(d, -(d + 0.007));
       return Math.max(d, z - H.z - 0.115 < 0 ? H.z + 0.06 - z : -1, y - (H.y + 0.035), (H.y - 0.06) - y);
     } });
   } else {
     P.push({ bone: B.head, region: REGION.HELMET, d: shell });
-    if (helmet === 'aero') P.push({ bone: B.head, region: REGION.HELMET, d: (x, y, z) => sdRoundCone(x, y, z, H.clone().add(V(0, 0.07, -0.03)), H.clone().add(V(0, 0.05, -0.16)), 0.06, 0.03) });
     // jugulaire
-    for (const sx of [-1, 1]) P.push({ bone: B.head, region: REGION.STRAP, d: (x, y, z) => sdRoundCone(x, y, z, H.clone().add(V(sx * 0.072, 0.0, 0.0)), H.clone().add(V(sx * 0.03, -0.1, 0.05)), 0.0045, 0.0045) });
+    for (const sx of [-1, 1]) P.push({ bone: B.head, region: REGION.STRAP, d: (x, y, z) => sdRoundCone(x, y, z, H.clone().add(V(sx * 0.072, 0.0, 0.0)), H.clone().add(V(sx * 0.03, -0.1, 0.05)), 0.0065, 0.0065) });
   }
   // lunettes : écran courbe devant les yeux
   if ((gear.glasses || 'sport') !== 'none' && helmet !== 'tt' && helmet !== 'none') {
     const big = gear.glasses === 'shield';
     P.push({ bone: B.head, region: REGION.LENS, d: (x, y, z) => {
       const E = ell(H.clone().add(V(0, 0.01, 0.008)), V(0, 1, 0.1), lat, 0.083, 0.08, 0.098);
-      let d = sdEllipsoidF(x, y, z, E); d = Math.max(d, -(d + 0.003));
+      let d = sdEllipsoidF(x, y, z, E); d = Math.max(d, -(d + 0.006));
       const top = H.y + (big ? 0.035 : 0.025), bot = H.y - (big ? 0.025 : 0.015);
       return Math.max(d, y - top, bot - y, (H.z + 0.04) - z);
     } });
@@ -348,26 +374,60 @@ function accessoryPrims(J, M, gear) {
 
 /* ---------------------------------------------------------------- assemblage */
 
-/** Zone du corps d'un sommet selon la tenue (manches, cuissard, chaussettes, gants). */
-function regionOf(part, t, gear) {
+/* Zones de la tenue : chaque sommet reçoit des POIDS continus (maillot, cuissard, peau, chaussette ou gant), qui passent de 0 à 1 sur
+   quelques centimètres de part et d'autre de la coupure (manche, ourlet du cuissard, col, chaussette, gant). Le fragment prend la zone
+   la plus présente : la frontière est l'isoligne des poids interpolés, une ligne lisse, et non la grille de 1 cm d'un choix binaire
+   par sommet. Les coupures des membres se mesurent le long de l'axe du membre (t × longueur), celles du tronc dans le repère du
+   buste (taille) et autour du cou (col). */
+const sstep = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+/** 0 → 1 de part et d'autre d'une coupure : d (m) est positif du côté « 1 », e la demi-largeur de la transition. */
+const soft = (d, e) => sstep(0.5 + d / (2 * e));
+const TRUNK = new Set(['chest', 'belly', 'trap', 'hips', 'glute', 'neck']);
+const SLOT_REGION = [REGION.JERSEY, REGION.SHORTS, REGION.SKIN, REGION.SOCK];
+
+/** Contexte du tronc pour les coupures : axe du buste, axe du cou. */
+function trunkFrame(J) {
+  const tdir = J.neck.clone().sub(J.pelvis).normalize();
+  const nd = J.head.clone().sub(J.neck).normalize();
+  return { pelvis: J.pelvis, tdir, nd, n0: J.neck.clone().addScaledVector(nd, -0.05) };
+}
+
+/** Poids [maillot, cuissard, peau, chaussette ou gant] d'un sommet de la primitive `part`, au point p, au paramètre t (0 → 1) sur un
+ *  axe de longueur `len`. e : demi-largeur de la transition (m). */
+function regionWeights(part, p, t, len, gear, Z, e) {
   const cl = gear.clothing || 'fitted';
+  const suit = cl === 'skinsuit' || cl === 'skinsuit_tt';
   const longSleeve = cl === 'skinsuit_tt';
   const sleeve = cl === 'loose' ? 0.65 : cl === 'aero' || cl === 'skinsuit' ? 0.85 : 0.55;
   const socks = { short: 0.12, classic: 0.3, aero: 0.42 }[gear.socks || 'classic'] ?? 0.3;
-  switch (part) {
-    case 'head': case 'nose': case 'neck': return REGION.SKIN;
-    case 'chest': case 'belly': case 'trap': return REGION.JERSEY;
-    case 'hips': case 'glute': return cl === 'skinsuit' || cl === 'skinsuit_tt' ? REGION.JERSEY : t > 0.55 ? REGION.JERSEY : REGION.SHORTS;
-    case 'delt': return REGION.JERSEY;
-    case 'uarm': case 'bicep': return longSleeve || t < sleeve ? REGION.JERSEY : REGION.SKIN;
-    case 'farm': case 'farmM': return longSleeve && t < 0.92 ? REGION.JERSEY : REGION.SKIN;
-    case 'hand': return t < 0.55 ? REGION.GLOVE : REGION.SKIN;
-    case 'thigh': case 'quad': case 'vast': return t < 0.84 ? REGION.SHORTS : REGION.SKIN;
-    case 'knee': return REGION.SKIN;
-    case 'shin': case 'calf': return t > 1 - socks ? REGION.SOCK : REGION.SKIN;
-    case 'foot': return REGION.SOCK;
-    default: return REGION.SKIN;
+  const w = [0, 0, 0, 0];
+  const cloth = suit ? 0 : 1;                                      // slot du tissu des jambes : cuissard, ou maillot pour une combinaison
+  if (TRUNK.has(part)) {
+    const s = p.clone().sub(Z.pelvis).dot(Z.tdir);
+    const q = p.clone().sub(Z.n0);
+    const dN = q.addScaledVector(Z.nd, -q.dot(Z.nd)).length();
+    const body = soft(dN - 0.066, e);                              // hors du col
+    const aboveWaist = suit ? 1 : soft(s - 0.09, e * 2.5);        // ourlet du maillot : fondu plus large, pour que la ligne ne suive pas la grille
+    w[0] = body * aboveWaist; w[1] = suit ? 0 : body * (1 - aboveWaist); w[2] = 1 - body;
+    return w;
   }
+  switch (part) {
+    case 'delt': w[0] = 1; break;
+    case 'uarm': case 'bicep': { const k = soft((t - (longSleeve ? 1.01 : sleeve)) * len, e); w[0] = 1 - k; w[2] = k; break; }
+    case 'farm': case 'farmM': { const k = longSleeve ? soft((t - 0.92) * len, e) : 1; w[0] = 1 - k; w[2] = k; break; }
+    case 'hand': { const g = 1 - soft((t - 0.55) * len, e); w[3] = g; w[2] = 1 - g; break; }
+    case 'thigh': case 'quad': case 'vast': {
+      const k = soft((t - 0.84) * len, e); w[cloth] = 1 - k; w[2] = k;
+      // la cuisse émerge du buste : au-dessus de l'ourlet du maillot elle prend la couleur du maillot, sinon la ligne d'intersection des
+      // deux surfaces dessine une dentelure noire dans le maillot
+      if (!suit) { const a = soft(p.clone().sub(Z.pelvis).dot(Z.tdir) - 0.09, e * 2.5) * (1 - soft((t - 0.22) * len, e)); w[0] += w[1] * a; w[1] *= 1 - a; }
+      break;
+    }
+    case 'shin': case 'calf': { const k = soft((t - (1 - socks)) * len, e); w[3] = k; w[2] = 1 - k; break; }
+    case 'foot': w[3] = 1; break;
+    default: w[2] = 1;
+  }
+  return w;
 }
 
 /**
@@ -385,6 +445,8 @@ export function buildBody(J, gear, h) {
     return d;
   };
   const box = new THREE.Box3(V(-0.42, 0.18, -0.55), V(0.42, 1.9, 0.75));
+  const Z = trunkFrame(J);
+  const seam = Math.max(0.012, h * 1.2);                           // demi-largeur de la transition des zones
   const parts = [];
   const meshOf = (sdf, regionFixed, boneFixed) => {
     const { pos, index } = surfaceNets(sdf, box, h);
@@ -431,16 +493,18 @@ export function buildBody(J, gear, h) {
         let s = 0;
         for (const b of order) s += wb[b];
         order.forEach((b, k) => { si[q + k] = b; sw[q + k] = s > 0 ? wb[b] / s : k === 0 ? 1 : 0; });
-        let t = 0;
+        let t = 0, len = 0;
         if (best.a && best.b) {
           const ax = best.b.x - best.a.x, ay = best.b.y - best.a.y, az = best.b.z - best.a.z;
+          len = Math.hypot(ax, ay, az);
           t = ((x - best.a.x) * ax + (y - best.a.y) * ay + (z - best.a.z) * az) / (ax * ax + ay * ay + az * az);
           t = Math.max(0, Math.min(1, t));
         }
-        const rg = regionOf(best.part, t, gear);
-        reg[vo + i] = rg;
-        const slot = rg === REGION.JERSEY ? 0 : rg === REGION.SHORTS ? 1 : rg === REGION.SKIN ? 2 : rg === REGION.SOCK ? 3 : -1;
-        if (slot >= 0) regW[(vo + i) * 4 + slot] = 1;
+        const rw = regionWeights(best.part, V(x, y, z), t, len, gear, Z, seam);
+        let top = 0;
+        for (let k = 1; k < 4; k++) if (rw[k] > rw[top]) top = k;
+        reg[vo + i] = SLOT_REGION[top];
+        for (let k = 0; k < 4; k++) regW[(vo + i) * 4 + k] = rw[k];
       } else {
         si[q] = p.boneFixed; sw[q] = 1;
         reg[vo + i] = p.regionFixed;

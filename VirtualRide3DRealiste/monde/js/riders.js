@@ -5,7 +5,7 @@
    ombres). Deux niveaux de détail : le corps fin près de la caméra, le corps simplifié au loin. Les vélos sont instanciés aussi : cadre
    à la couleur de l'équipe, roues et pédalier qui tournent. Le vélo s'incline dans les virages et suit la pente. */
 import * as THREE from 'three';
-import { joints, boneEnds, boneFrame, buildBody, restInverse, morphology, BONES, REGION } from './body.js';
+import { joints, boneEnds, boneFrame, buildBody, restInverse, morphology, fitPelvisToLegs, BONES, REGION } from './body.js';
 import { buildBike, plan, normGear, WHEEL_R } from './bike.js';
 
 const NB = BONES.length;
@@ -17,7 +17,7 @@ const BODY_VERT_PARS = /* glsl */`
 uniform sampler2D uBones;
 attribute vec4 aSkinI;
 attribute vec4 aSkinW;
-attribute vec4 aRegW;       // poids des zones (maillot, cuissard, peau, chaussette)
+attribute vec4 aRegW;       // poids des zones (maillot, cuissard, peau, chaussette ou gant)
 varying vec4 vRegW;
 attribute vec4 aRef;        // position de référence ; w : zone
 attribute vec3 aJersey;
@@ -67,7 +67,8 @@ vec3 bodyAlbedo() {
   // peau, maillot, cuissard, chaussette : la zone la plus présente au pixel (poids interpolés entre les sommets)
   if (R <= ${REGION.SOCK} && dot(vRegW, vec4(1.0)) > 0.01) {
     float m = max(max(vRegW.x, vRegW.y), max(vRegW.z, vRegW.w));
-    R = m == vRegW.x ? ${REGION.JERSEY} : m == vRegW.y ? ${REGION.SHORTS} : m == vRegW.z ? ${REGION.SKIN} : ${REGION.SOCK};
+    // le quatrième poids est la chaussette (jambes, sous 0,7 m dans la pose de référence) ou le gant (mains, au-dessus)
+    R = m == vRegW.x ? ${REGION.JERSEY} : m == vRegW.y ? ${REGION.SHORTS} : m == vRegW.z ? ${REGION.SKIN} : (vRef.y > 0.7 ? ${REGION.GLOVE} : ${REGION.SOCK});
   }
   bRough = 0.5; bMetal = 0.0; bCoat = 0.0; bSheen = 0.0;
   if (R == ${REGION.SKIN}) { bRough = 0.48; return vSkinTone; }
@@ -400,6 +401,8 @@ export class Riders {
     P.pelvis.y += bob; P.shoulder.y += bob;
     const sw = -Math.sin(a.crank) * 0.08 * st;
     P.pelvis.x += sw; P.shoulder.x += sw * 1.4;
+    // en danseuse, le bassin se lève de ce que la jambe permet (jamais jambe tendue ni pied décollé de la pédale)
+    if (st > 0.01) fitPelvisToLegs(P, a.crank, M.layout.BB, M.morph);
     const J = joints(P, a.crank, M.layout.BB, M.morph, { look: a.steer * 0.25 });
     const ends = boneEnds(J);
     const D = this.boneData, base = row * NB * 16;

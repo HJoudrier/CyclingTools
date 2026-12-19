@@ -348,15 +348,18 @@ function bikeStatic(L, gear) {
   // tige de selle et selle profilée
   const sad = L.saddle;
   g.tube([stTop.clone().add(V(0, -0.02, 0.006)), sad.clone().add(V(0, -0.03, 0.01))], 0.0135, 0.0135, aero ? MAT.carbon : MAT.carbon, 12, aero ? 2 : 1);
+  // selle : section aplatie (demi-largeur wdt de 7 cm à l'arrière, demi-épaisseur de 2,2 cm), dessus à la hauteur de selle du cadre
   const sp = [];
+  const SAD_T = 0.022;
   for (let i = 0; i <= 10; i++) {
     const tt = i / 10, z = sad.z - 0.12 + tt * 0.27;
-    const wdt = 0.072 * (1 - Math.pow(tt, 1.6)) + 0.016;
-    sp.push([z, wdt, sad.y + 0.012 * Math.sin(tt * Math.PI) - 0.008 * tt]);
+    const wdt = 0.054 * (1 - Math.pow(tt, 1.6)) + 0.016;
+    sp.push([z, wdt, sad.y - SAD_T + 0.01 * Math.sin(tt * Math.PI) - 0.008 * tt]);
   }
   for (let i = 0; i < sp.length - 1; i++) {
     const [z0, w0, y0] = sp[i], [z1, w1, y1] = sp[i + 1];
-    g.tube([V(0, y0, z0), V(0, y1, z1)], w0, w1, MAT.saddle, 14, 0.32 * 0.32 * 9.7, false);
+    // tube à section ovale : rayon moyen √(largeur × épaisseur), rapport épaisseur / largeur
+    g.tube([V(0, y0, z0), V(0, y1, z1)], Math.sqrt(w0 * SAD_T), Math.sqrt(w1 * SAD_T), MAT.saddle, 14, SAD_T / Math.sqrt(w0 * w1), true);
   }
   g.tube([V(-0.02, sad.y - 0.01, sad.z - 0.1), V(-0.02, sad.y - 0.015, sad.z + 0.11)], 0.0035, 0.0035, MAT.steel, 6);
   g.tube([V(0.02, sad.y - 0.01, sad.z - 0.1), V(0.02, sad.y - 0.015, sad.z + 0.11)], 0.0035, 0.0035, MAT.steel, 6);
