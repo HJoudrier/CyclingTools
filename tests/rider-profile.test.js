@@ -5,6 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');
 const { PYR } = require('./helpers.js');
+require(path.join(__dirname, '..', 'Commun/js/core/avatar.js'));
 require(path.join(__dirname, '..', 'Commun/js/core/store.js'));
 
 const store = PYR.store;
@@ -12,8 +13,10 @@ store.save = () => {};                       // pas de stockage local dans les t
 store.saveNow = () => {};
 
 const sample = () => ({
-  name: 'Camille', sex: 'f', birthDate: '', age: 41, weight: 58.5, height: 166, position: 'hoods', helmet: 'aero', clothing: 'aero',
+  name: 'Camille', avatar: 'data:image/png;base64,iVBORw0KGgo=', sex: 'f', birthDate: '', age: 41, weight: 58.5, height: 166, position: 'hoods', helmet: 'aero', clothing: 'aero',
   glasses: 'shield', socks: 'aero', shave: 'legs', gut: 0.5, ftp: 230, cp: 240, wPrime: 18.5, pmax: 1050, records: { 5: 800, 60: 450, 1200: 235 },
+  // catégorie (toile d'araignée de la page Athlète) et CdA du corps seul : route, sprint, contre-la-montre
+  division: 'cat2', cdaRoad: 0.32, cdaSprint: 0.29, cdaTT: 0.21,
   // carte athlète du modèle physiologique : quelques champs saisis, les autres vides (estimés)
   physio: Object.assign(Object.fromEntries(PYR.metabo.FIELDS.map((f) => [f.key, ''])), { cp1: 185, fI: 62, sweatNa: 70, heatAcc: 50 }),
 });
@@ -46,9 +49,12 @@ test('profil : un projet complet fournit aussi son cycliste', () => {
 
 test('profil : valeurs hors bornes ou inconnues corrigées, records inconnus abandonnés', () => {
   store.state.rider = sample();
-  store.importRider({ rider: { name: 'x'.repeat(80), sex: 'z', age: 500, weight: 'abc', height: 10, position: 'upright', ftp: 5000, cp: 5, wPrime: '', pmax: 9000, gut: 0.7, records: { 5: 99999, 7: 300, 60: -4, 300: 280 } } });
+  store.importRider({ rider: { name: 'x'.repeat(80), avatar: 'javascript:alert(1)', division: 'tour', cdaRoad: 5, cdaSprint: 'abc', cdaTT: 0.2134, sex: 'z', age: 500, weight: 'abc', height: 10, position: 'upright', ftp: 5000, cp: 5, wPrime: '', pmax: 9000, gut: 0.7, records: { 5: 99999, 7: 300, 60: -4, 300: 280 } } });
   const r = store.state.rider;
   assert.equal(r.name.length, 30);
+  assert.equal(r.avatar, '', 'photo : seule une image en adresse data: est gardée');
+  assert.equal(r.division, '', 'catégorie inconnue : estimée');
+  assert.deepEqual([r.cdaRoad, r.cdaSprint, r.cdaTT], ['', '', 0.213], 'CdA hors bornes ou illisible : estimé ; sinon arrondi au millième');
   assert.equal(r.sex, 'm');
   assert.equal(r.age, 99);
   assert.equal(r.weight, 72, 'valeur illisible : défaut');
