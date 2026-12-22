@@ -14,16 +14,17 @@ import { makeVegMaterial } from './veg-material.js';
 import { bakeImpostors, makeImpostorMaterial, ImpostorCell } from './impostor.js';
 import { rockGeometry, hayGeometry, makeRockMaterial } from './veg-rocks.js';
 import { Scatter } from './scatter.js';
-import { rng, cellSeed, hash2, patch, treeKind, understory } from './veg-rules.js';
+import { rng, cellSeed, hash2, patch, treeKind, understory, bloom, colony, ling } from './veg-rules.js';
 
 /** Réglages par qualité : distances des niveaux (m), pixels de l'atlas et des imposteurs, densification, début des bosquets. */
 export const VQ = [
   { lod: [13, 42, 92], atlas: 256, imp: 96, fill: 0.40, fine: 230, far: [950, 1150], clump: 40, blend: 0, shrubs: 0.5, motion: false },
   { lod: [26, 78, 160], atlas: 512, imp: 128, fill: 0.75, fine: 390, far: [1350, 1620], clump: 32, blend: 420, shrubs: 1, motion: true },
-  { lod: [42, 120, 230], atlas: 512, imp: 192, fill: 0.95, fine: 490, far: [1750, 2100], clump: 32, blend: 800, shrubs: 1.4, motion: true },
+  { lod: [42, 120, 230], atlas: 512, imp: 160, fill: 0.95, fine: 490, far: [1750, 2100], clump: 32, blend: 800, shrubs: 1.4, motion: true },
 ];
 const STRIDE = 10, CELL = 32;
 const SMALL = new Set(['vine', 'sapling']);   // pas d'imposteur
+const MATS = [['heath', 211], ['juniper', 223], ['rhodo', 227], ['tussock', 229]];   // coussins et touffes : essence, sel du tirage des colonies
 const FIELDS = 11;       // arbre : x, y, z, échelle, rotation, modèle, r, g, b, étirement, tirage
 
 /** Lecture bilinéaire et par sommet des tableaux d'une tuile. */
@@ -53,7 +54,7 @@ export class Vegetation {
     if (L.amb.id === 'automne') u.uAutumn.value = Math.max(u.uAutumn.value, 0.8);
     if (L.amb.id === 'hiver') u.uBare.value = Math.max(u.uBare.value, 0.9);
     this.coverNames = []; for (const [k, v] of Object.entries(window.B3D.Landscape.COVER)) this.coverNames[v] = k;
-    this.atlas = bakeVegAtlas(E.renderer, Q.atlas);
+    this.atlas = bakeVegAtlas(E.renderer, Q.atlas, { bloom: bloom(world.doy) });
     this.models = buildModels();
     this.list = Object.values(this.models).flat();
     this.list.forEach((m, i) => { m.index = i; });
@@ -236,13 +237,14 @@ export class Vegetation {
 
   // arbustes, jeunes arbres et touffes ligneuses des tuiles fines : lisières, landes, garrigue
   _under(slot, T, tree, seed) {
-    const d = T.d, st = 3.4, n = Math.floor(d.size / st), half = this.landscape.roadHalf, o = {}, c = { half, wet: 0, green: 1, flowers: 0, dry: 0, bare: 0, shade: 0 };
+    const d = T.d, st = 2.6, n = Math.floor(d.size / st), half = this.landscape.roadHalf, o = {}, c = { half, wet: 0, green: 1, flowers: 0, dry: 0, bare: 0, shade: 0 };
     const area = st * st * this.Q.shrubs;
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const r = rng(cellSeed(slot.tx * 64 + i, slot.tz * 64 + j, seed, 47)), x = d.x0 + (i + r()) * st, z = d.z0 + (j + r()) * st, k = T.k(x, z);
       const rd = T.lin(d.roadD, x, z);
       if (rd < half + 2.4 || d.under[k]) continue;
       c.cover = T.cover(k); c.alt = d.H[k]; c.slope = d.slope[k]; c.roadD = rd; c.north = Math.max(0, Math.min(1, -d.nor[k * 3 + 2] * 2));
+      c.ling = ling(x, z, c.alt, seed);
       understory(c, o);
       const pt = 0.35 + 1.3 * patch(x, z, 17, seed + 9);
       let p = r() / Math.max(0.05, area * pt);
@@ -250,7 +252,15 @@ export class Vegetation {
       if ((p -= o.bush) < 0) tree('bush', v, x, y, z, (0.55 + 0.75 * r()) * (rd < half + 5 ? 0.6 : 1), yaw, 1);
       else if ((p -= o.sapling) < 0) tree('sapling', v, x, y, z, 0.6 + 0.9 * r(), yaw, 1);
       else if ((p -= o.bushlow) < 0) tree('bushlow', v, x, y, z, 0.7 + 0.9 * r(), yaw, 1);
-      else if ((p -= o.heath) < 0) tree('heath', v, x, y, z, 0.7 + 1.1 * r(), yaw, 1);
+      else {
+        // coussins des landes et des alpages : chaque espèce en colonies, plus gros et plus serrés au cœur
+        p = r() / area;
+        for (const [kind, salt] of MATS) {
+          if (!o[kind]) continue;
+          const g = colony(x, z, seed + salt);
+          if ((p -= o[kind] * (0.03 + 3.4 * g)) < 0) { tree(kind, v, x, y, z, (0.45 + 0.75 * r()) * (0.7 + 0.8 * g), yaw, 1); break; }
+        }
+      }
     }
   }
 
@@ -289,11 +299,11 @@ export class Vegetation {
   /* ---------- image ---------- */
 
   update(dt, camera) {
-    // au plus deux tuiles préparées par image (les plus proches d'abord ; toutes pendant le chargement)
+    // une tuile préparée par image (les plus proches d'abord ; toutes pendant le chargement)
     if (this.queue.length) {
       const p = camera.position, dist = (q) => { const s = [128, 512, 2048][q.slot.level]; return Math.hypot((q.slot.tx + 0.5) * s - p.x, (q.slot.tz + 0.5) * s - p.z) - s * 0.7; };
       this.queue.sort((a, b) => dist(b) - dist(a));
-      const n = this.world.engine.frame < 2 ? this.queue.length : 2;
+      const n = this.world.engine.frame < 2 ? this.queue.length : 1;
       for (let k = 0; k < n && this.queue.length; k++) this._build(this.queue.pop());
     }
     camera.getWorldDirection(this._d);
@@ -333,7 +343,7 @@ export class Vegetation {
           const o = i * FIELDS, m = this.list[D[o + 5]], d = Math.hypot(D[o] - p.x, D[o + 1] - p.y, D[o + 2] - p.z);
           if (d > R) continue;
           // ombre : modèle simplifié près de la caméra, léger au-delà
-          if (d < r2) { const l = d < r0 * 1.6 ? 0 : 1, q = m.s[l]++; if (pass) put(m.shade[l], q, D, o); }
+          if (d < (m.height < 1.4 ? r0 * 1.6 : r2)) { const l = d < r0 * 1.6 ? 0 : 1, q = m.s[l]++; if (pass) put(m.shade[l], q, D, o); }
           if (!c.see) continue;
           if (d < r0 * 1.12 + M) { const q = m.c[0]++; if (pass) put(m.draw[0], q, D, o); }
           if (d > r0 * 0.88 - M && d < r1 * 1.12 + M) { const q = m.c[1]++; if (pass) put(m.draw[1], q, D, o); }

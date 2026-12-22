@@ -16,7 +16,7 @@ const PATCH = 4;
 export const GQ = [
   { dens: 80, R: 62, d0: 7, seg: [2, 1, 1], px: 256 },
   { dens: 190, R: 135, d0: 10, seg: [4, 2, 1, 1], px: 512 },
-  { dens: 300, R: 185, d0: 14, seg: [5, 3, 1, 1], px: 768 },
+  { dens: 250, R: 170, d0: 13, seg: [4, 2, 1, 1], px: 768 },
 ];
 /** Part des brins dessinés à la distance d. */
 export function density(d, d0) { return Math.min(1, Math.pow(d0 / Math.max(d, 0.1), 1.55)); }
@@ -44,9 +44,11 @@ vec2 rnd = h22(wp * 3.17 + aB.w * 7.0);
 float cl = vnoise(wp * 1.15), cl2 = vnoise(wp * 0.31 + 4.7), tuft = 0.55 + 0.9 * cl * (0.5 + cl2);
 float edge = 1.0 - smoothstep(0.62, 1.0, dist / uGQ.x);
 float alive = step(aB.z, keep) * step(rnd.x * 0.9 + 0.05, G.y * (0.55 + 0.75 * cl)) * step(0.01, edge);
-float hgt = G.z * tuft * (0.55 + 0.75 * rnd.y) * (0.25 + 0.75 * edge);
+float hgt = G.z * tuft * (0.55 + 0.75 * rnd.y) * (0.25 + 0.75 * edge) * smoothstep(0.35, 3.5, dist);   // écartée devant l'objectif
 // moins de brins au loin : plus larges, à couverture égale
 float wid = (0.0042 + 0.0050 * aB.w) * min(pow(1.0 / keep, 0.80), 11.0) * (0.75 + 0.5 * smoothstep(0.1, 0.5, G.z));
+vec4 gN = texture2D(tVGN, muv);
+float lift = 0.10 * (1.0 - smoothstep(1.0, 1.7, gN.z * 8.0));   // l'accotement de la route recouvre le bord du terrain
 float t = aT.x, ang = aB.w * 6.2831853 + cl2 * 5.0;
 vec2 dir = vec2(cos(ang), sin(ang));
 vec2 wk = (wp - uWakeO.xy) / uWakeO.z;
@@ -64,9 +66,9 @@ vec2 sd = vec2(-dir.y, dir.x);
 // de profil, le brin pivote un peu vers la caméra : il ne disparaît jamais
 vec2 vd = normalize(wp - uCamG.xz); sd = normalize(mix(sd, vec2(-vd.y, vd.x) * (dot(sd, vec2(-vd.y, vd.x)) < 0.0 ? -1.0 : 1.0), 0.35 + 0.5 * smoothstep(12.0, 60.0, dist)));
 float taper = 1.0 - t * t * 0.96;
-transformed = vec3(wp.x, G.x + uMapV.w - 0.015, wp.y) + bz * hgt + vec3(sd.x, 0.0, sd.y) * wid * aT.y * taper;
+transformed = vec3(wp.x, G.x + uMapV.w - 0.015 + lift, wp.y) + bz * hgt + vec3(sd.x, 0.0, sd.y) * wid * aT.y * taper;
 if (alive < 0.5) transformed = vec3(uCamG.x, -1.0e5, uCamG.z);
-vec2 gnx = texture2D(tVGN, muv).xy * 2.0 - 1.0; vec3 gn = vec3(gnx.x, sqrt(max(0.05, 1.0 - dot(gnx, gnx))), gnx.y);
+vec2 gnx = gN.xy * 2.0 - 1.0; vec3 gn = vec3(gnx.x, sqrt(max(0.05, 1.0 - dot(gnx, gnx))), gnx.y);
 vec3 bn = normalize(cross(vec3(sd.x, 0.0, sd.y), tg)); if (bn.y < 0.0) bn = -bn;
 vFar = smoothstep(0.12, 0.62, dist / uGQ.x);
 objectNormal = normalize(mix(bn * 0.55 + gn * 0.75, gn, vFar));
@@ -153,7 +155,7 @@ export class Grass {
         // normale arrondie d'un bord à l'autre du brin ; la même des deux côtés
         .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0;\nvec3 normal = normalize(vNormal + (viewMatrix * vec4(vGN, 0.0)).xyz * vSide.x);\nvec3 nonPerturbedNormal = normal;')
         .replace('#include <normal_fragment_maps>', '')
-        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nvegTrans = diffuseColor.rgb * vec3(1.5, 1.4, 0.55) * 0.8 * smoothstep(0.1, 0.9, vT) * (1.0 - 0.75 * vFar);\nmaterial.specularColor *= gOcc * (1.0 - 0.8 * vFar); material.specularColorBlended *= gOcc * (1.0 - 0.8 * vFar);')
+        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nvegTrans = diffuseColor.rgb * vec3(1.5, 1.4, 0.55) * 0.8 * smoothstep(0.1, 0.9, vT) * (1.0 - 0.75 * vFar);\nmaterial.specularColor *= gOcc * (1.0 - 0.8 * vFar); material.specularColorBlended *= gOcc * (1.0 - 0.8 * vFar); material.specularF90 *= 0.4 * gOcc;')
         .replace('#include <aomap_fragment>', 'reflectedLight.directDiffuse *= mix(0.55, 1.0, gOcc); reflectedLight.indirectDiffuse *= gOcc; reflectedLight.indirectSpecular *= gOcc * gOcc;');
     };
     m.customProgramCacheKey = () => 'herbe-2';

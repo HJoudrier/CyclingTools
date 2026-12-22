@@ -121,7 +121,7 @@ export class VegGround {
     for (let k = 0; k < V * V; k++) {
       const c = this.names[d.cover[k]];
       veg[k * 4] = grassHeight(c, d.roadD[k] - half, d.H[k]); veg[k * 4 + 1] = Math.min(50, d.roadD[k]); veg[k * 4 + 2] = d.under[k] ? 1 : 0;
-      veg[k * 4 + 3] = c === 'SHOULDER' ? 0.75 : c === 'BED' || c === 'SAND' || c === 'SNOW' ? 0 : c === 'ROCK' ? 0.5 : 1;
+      veg[k * 4 + 3] = c === 'SHOULDER' ? 1.9 : c === 'BED' || c === 'SAND' || c === 'SNOW' ? 0 : c === 'ROCK' ? 0.5 : 1;
     }
     // la géométrie partage les tampons du terrain : seul aVeg est neuf
     const g = new THREE.BufferGeometry();

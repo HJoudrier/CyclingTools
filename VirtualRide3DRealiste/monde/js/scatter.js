@@ -8,7 +8,7 @@ import { LAYER } from './veg-atlas.js';
 import { makeVegMaterial } from './veg-material.js';
 import { rockGeometry, logGeometry, stumpGeometry, makeRockMaterial } from './veg-rocks.js';
 import { BARK } from './textures.js';
-import { rng, cellSeed, patch, understory } from './veg-rules.js';
+import { rng, cellSeed, patch, understory, ling } from './veg-rules.js';
 import { TileReader } from './vegetation.js';
 
 const CELL = 16, F = 11;    // élément : x, y, z, échelle, rotation, couche, r, g, b, pente x, pente z
@@ -22,6 +22,7 @@ const PLANTS = {
   umbel: ['cross', LAYER.UMBEL, 0.85, 0.5], graminee: ['cross', LAYER.GRAMINEE, 0.70, 0.5], spike: ['cross', LAYER.SPIKE, 0.85, 0.5], rosette: ['cross', LAYER.ROSETTE, 0.24, 0.5],
   herb: ['cross', LAYER.HERB, 0.55, 0.6], straw: ['cross', LAYER.STRAW, 0.40, 0.5], reed: ['cross', LAYER.REED, 1.55, 0.4], ivy: ['mat', LAYER.IVY, 0.75, 0.6], branch: ['mat', LAYER.TWIGS, 1.0, 0.8],
 };
+/** Plantes et objets que ce module pose (les arbustes et coussins sont dans js/vegetation.js). */
 const KEYS = [...Object.keys(PLANTS), 'stone', 'boulder', 'log', 'stump'];
 
 /* ---------------------------------------------------------------- maillages des plantes */
@@ -63,7 +64,7 @@ export class Scatter {
     const plant = makeVegMaterial(Object.assign({ range: V4(Q.plant) }, common)).material, fern = makeVegMaterial(Object.assign({ range: V4(Q.fern) }, common)).material;
     const stone = makeRockMaterial({ engine: E, u, ground: W.tex.ground, layer: 4, tile: 1.3, moss: true, gain: 0.95, range: V4(Q.stone) });
     const block = makeRockMaterial({ engine: E, u, ground: W.tex.ground, layer: 4, tile: 2.6, moss: true, gain: 0.85, range: V4(Q.wood * 1.6) });
-    const wood = makeRockMaterial({ engine: E, u, bark: W.tex.bark, layer: BARK.PINE, tile: 1.4, moss: true, gain: 0.9, range: V4(Q.wood) });
+    const wood = makeRockMaterial({ engine: E, u, bark: W.tex.bark, layer: BARK.OAK, tile: 1.4, moss: true, gain: 0.9, range: V4(Q.wood) });
     const M = (geo, mat, r, cast) => { const m = veg._inst(geo, mat, 256); m.castShadow = !!cast; return { m, r }; };
     /** Familles : maillage instancié et rayon. */
     this.bins = {
@@ -111,6 +112,7 @@ export class Scatter {
       if (d.under[k] && cover !== 'BED') continue;
       const nz = d.nor[k * 3 + 2];
       c.cover = cover; c.alt = y; c.slope = d.slope[k]; c.roadD = rd; c.north = Math.max(0, Math.min(1, -nz * 2)); c.wet = 0.6 * patch(x, z, 31, seed + 3) * (1 - Math.min(1, c.slope));
+      c.ling = ling(x, z, y, seed);
       understory(c, o);
       let p = pick * MAX;
       for (let q2 = 0; q2 < KEYS.length; q2++) {

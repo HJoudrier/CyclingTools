@@ -5,8 +5,7 @@
    lumière qui traverse le houppier, saisons, ombres reçues et portées. */
 import * as THREE from 'three';
 import { KIND } from './gbuffer.js';
-import { GUST, DITHER, SEASON, TRANSMISSION } from './veg-material.js';
-import { ALPHA_CUT, LAYER, LAYERS } from './veg-atlas.js';
+import { BARK_GLSL, FAR_GAIN, GUST, DITHER, LODFADE, SEASON, TRANSMISSION } from './veg-material.js';
 
 /** Vues par côté de la grille octaédrique (36 directions : 20 sur l'horizon, 16 au-dessus). */
 export const FRAMES = 6;
@@ -53,15 +52,19 @@ export function bakeImpostors(renderer, list, atlas, bark, px) {
   const mat = new THREE.ShaderMaterial({
     uniforms: { uVA: { value: atlas.A }, uVN: { value: atlas.N }, uBA: { value: bark.A }, uOut: { value: 0 }, uS: { value: 1 }, uNdir: { value: new THREE.Vector3() }, uCy: { value: 0 }, uTone: { value: new THREE.Vector3(1, 1, 1) } },
     vertexShader: 'attribute vec4 aMat; varying vec2 vU; flat varying float vL; varying float vAo; varying vec3 vN, vP; uniform float uCy; void main() { vU = uv; vL = aMat.x; vAo = aMat.y; vN = normal; vP = position - vec3(0.0, uCy, 0.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: /* glsl */`
+    fragmentShader: BARK_GLSL + FAR_GAIN + /* glsl */`
       uniform highp sampler2DArray uVA, uVN, uBA; uniform float uOut, uS; uniform vec3 uNdir, uTone;
       varying vec2 vU; flat varying float vL; varying float vAo; varying vec3 vN, vP;
       void main() {
         vec3 c;
-        if (vL > -0.5) { vec4 a = texture(uVA, vec3(vU, floor(vL + 0.5))); if (a.a < ${ALPHA_CUT.toFixed(2)}) discard; c = a.rgb * a.rgb * mix(0.50, 1.0, vAo); }
-        else { vec4 a = texture(uBA, vec3(vU, floor(-vL - 0.5))); c = a.rgb * a.rgb * 1.7 * uTone * mix(0.45, 1.0, vAo); }
+        if (vL > -0.5) { vec4 a = texture(uVA, vec3(vU, floor(vL + 0.5))); if (a.a * farGain(vL) < 0.15 + 0.85 * fract(52.9829189 * fract(dot(gl_FragCoord.xy + vAo * 90.0, vec2(0.06711056, 0.00583715))))) discard; c = a.rgb * a.rgb * mix(0.50, 1.0, vAo); }
+        else { bool con; vec4 a = texture(uBA, barkUv(vU, floor(-vL - 0.5), con)); c = a.rgb * a.rgb * barkTone(con) * uTone * mix(0.45, 1.0, vAo); }
         if (uOut < 0.5) gl_FragColor = vec4(sqrt(clamp(c, 0.0, 1.0)), 1.0);
-        else gl_FragColor = vec4(normalize(vN) * 0.5 + 0.5, dot(vP, uNdir) / (2.0 * uS) + 0.5);
+        else {
+          // la normale du houppier garde l'orientation de chaque branche : l'ombre propre les détache
+          vec3 fn = cross(dFdx(vP), dFdy(vP)); fn *= (dot(fn, uNdir) < 0.0 ? -1.0 : 1.0) / max(length(fn), 1e-9);
+          gl_FragColor = vec4(normalize(normalize(vN) + fn * 0.75) * 0.5 + 0.5, dot(vP, uNdir) / (2.0 * uS) + 0.5);
+        }
       }`,
     side: THREE.DoubleSide, blending: THREE.NoBlending,
   });
@@ -106,7 +109,7 @@ export function bakeImpostors(renderer, list, atlas, bark, px) {
 
 /* ---------------------------------------------------------------- matériau */
 
-const VERT_PARS = GUST + OCT + /* glsl */`
+const VERT_PARS = GUST + LODFADE + OCT + /* glsl */`
 attribute vec4 iPos;       // centre du pied (m), échelle
 attribute vec4 iPar;       // cosinus et sinus de la rotation, couche + 100 × (0 feuillu, 1 persistant, 2 mélèze), étirement vertical
 attribute vec4 iTint;      // teinte, tirage 0–1
@@ -130,10 +133,7 @@ void impFrame(vec2 c, vec3 cam, vec3 v, float S, out vec4 f) {
 `;
 const VERT_MAIN = /* glsl */`
 {
-  float d = length(iPos.xyz - uCamV);
-  float inV = clamp((d - uRange.x) / max(uRange.y - uRange.x, 0.01), 0.0, 1.0), outV = 1.0 - clamp((d - uRange.z) / max(uRange.w - uRange.z, 0.01), 0.0, 1.0);
-  // chaque arbre a son seuil : une lisière d'arbres ne bascule pas d'un bloc
-  vFadeV = inV < 1.0 ? -inV : outV;
+  vFadeV = lodFade(length(iPos.xyz - uCamV), uRange, h12(iPos.xz * 0.713 + 1.7));   // même tirage que le modèle qu'il relaie
   float S = iBox.x, sc = iPos.w, hs = iPar.w;
   vec3 c = iPos.xyz + vec3(0.0, iBox.y * sc * hs, 0.0);
   // direction de la vue dans le repère de l'arbre (sans rotation ni échelle) ; dans les ombres, la vue du soleil
@@ -156,7 +156,7 @@ const VERT_MAIN = /* glsl */`
   impP = vec3(iPar.x * pO.x + iPar.y * pO.z, pO.y * hs, -iPar.y * pO.x + iPar.x * pO.z) * sc + c;
   float hh = max(impP.y - iPos.y, 0.0), gu = vegGust(iPos.xz, uTimeV), id = h12(iPos.xz * 0.37);
   if (iBox.w > 0.0) impP.xz += uWindV.xz * (0.0012 * hh * hh / (1.0 + 0.03 * hh)) * (0.10 + uWindV.y) * (0.75 * gu + 0.22 * (0.35 + gu) * sin(uTimeV * (1.15 + 0.5 * id) + id * 6.28));
-  if (inV <= 0.0 || outV <= 0.0 || (uShadowV > 0.5 && (inV < 0.5 || outV < 0.5))) impP = vec3(0.0, -1.0e5, 0.0);
+  if (vFadeV > 1.5 || (uShadowV > 0.5 && abs(vFadeV) < 0.5)) impP = vec3(0.0, -1.0e5, 0.0);
   vRot = vec4(iPar.x, iPar.y, mod(iPar.z, 100.0), floor(iPar.z / 100.0));
   vTintF = iTint; vShR = abs(iBox.w) * sc;
   transformed = impP;
@@ -193,30 +193,33 @@ export function makeImpostorMaterial(o) {
       .replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + TRANSMISSION)
       .replace('#include <map_fragment>', /* glsl */`
         if (vegFade(vFadeV, gl_FragCoord.xy)) discard;
-        vec4 iN;
+        vec4 iN; float deep;
         #ifdef IMP_BLEND
         {
-          vec3 w = vec3(vC2W.z, vC2W.w, 1.0 - vC2W.z - vC2W.w);
+          vec3 w = vec3(vC2W.z, vC2W.w, 1.0 - vC2W.z - vC2W.w); w = w * w * w; w /= w.x + w.y + w.z;   // la vue dominante garde son détail
           vec2 u0 = vF0.xy + vF0.zw * (texture(uIN, impUv(vC01.xy, vF0.xy)).a - 0.5);
           vec2 u1 = vF1.xy + vF1.zw * (texture(uIN, impUv(vC01.zw, vF1.xy)).a - 0.5);
           vec2 u2 = vF2.xy + vF2.zw * (texture(uIN, impUv(vC2W.xy, vF2.xy)).a - 0.5);
           impA = texture(uIA, impUv(vC01.xy, u0)) * w.x + texture(uIA, impUv(vC01.zw, u1)) * w.y + texture(uIA, impUv(vC2W.xy, u2)) * w.z;
           iN = texture(uIN, impUv(vC01.xy, u0)) * w.x + texture(uIN, impUv(vC01.zw, u1)) * w.y + texture(uIN, impUv(vC2W.xy, u2)) * w.z;
+          deep = w.x > w.y && w.x > w.z ? texture(uIN, impUv(vC01.xy, u0), 2.5).a : w.y > w.z ? texture(uIN, impUv(vC01.zw, u1), 2.5).a : texture(uIN, impUv(vC2W.xy, u2), 2.5).a;
         }
         #else
         {
           vec3 w = vec3(vC2W.z, vC2W.w, 1.0 - vC2W.z - vC2W.w);
           vec4 f = w.x > w.y && w.x > w.z ? vF0 : w.y > w.z ? vF1 : vF2;
           vec2 c = w.x > w.y && w.x > w.z ? vC01.xy : w.y > w.z ? vC01.zw : vC2W.xy;
-          impA = texture(uIA, impUv(c, f.xy)); iN = texture(uIN, impUv(c, f.xy));
+          impA = texture(uIA, impUv(c, f.xy)); iN = texture(uIN, impUv(c, f.xy)); deep = texture(uIN, impUv(c, f.xy), 2.5).a;
         }
         #endif
-        // couverture : franche de près, proportionnelle au loin (un houppier de quelques pixels reste à sa densité)
-        float al = clamp((impA.a - 0.42) / max(fwidth(impA.a), 0.20) + 0.5, 0.0, 1.0);
+        // couverture proportionnelle, tirée au pixel : le houppier reste ajouré et garde sa densité à toute distance
+        float al = clamp(impA.a * 1.3 - 0.08 + (vegNoise(gl_FragCoord.xy + vTintF.a * 71.0) - 0.5) * 0.5, 0.0, 1.0);
         if (uCover < 0.5) al = step(0.5, al);
         if (al < 0.03) discard;
         diffuseColor.a = al;
         vec3 ic = impA.rgb / max(impA.a, 0.02); ic *= ic;
+        // creux entre les branches : en retrait de la profondeur moyenne voisine, donc à l'ombre des rameaux de devant
+        ic *= mix(0.32, 1.30, smoothstep(-0.018, 0.014, iN.a - deep));
         // feuilles ou écorce : la couleur le dit (vert plus fort que le rouge)
         float leafI = smoothstep(1.02, 1.25, ic.g / max(ic.r, 1e-3));
         ic *= mix(vec3(1.0), vTintF.rgb, leafI);
@@ -232,7 +235,7 @@ export function makeImpostorMaterial(o) {
       .replace('#include <normal_fragment_maps>', '')
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
         vegTrans = diffuseColor.rgb * vec3(1.55, 1.45, 0.55) * 0.55 * leafI;
-        material.specularColor *= 0.45; material.specularColorBlended *= 0.45;`);
+        material.specularColor *= 0.45; material.specularColorBlended *= 0.45; material.specularF90 *= 0.2;`);
   };
   m.defines = Object.assign(m.defines || {}, o.blend ? { IMP_BLEND: 1 } : {});
   m.customProgramCacheKey = () => 'imposteur' + (o.blend ? '3' : '1');

@@ -127,10 +127,12 @@ class Sprig {
 
 /* ---------------------------------------------------------------- profils et branches */
 
-const ovate = (v) => Math.pow(Math.sin(Math.PI * Math.pow(v, 0.72)), 0.85) * (v < 0.08 ? 0.35 : 1);
-const lance = (v) => Math.pow(Math.sin(Math.PI * Math.pow(v, 0.85)), 0.9);
+// (l'arrondi peut rendre un sinus à peine négatif : une puissance n'y survivrait pas)
+const sinPos = (x) => Math.max(0, Math.sin(Math.PI * x));
+const ovate = (v) => Math.pow(sinPos(Math.pow(v, 0.72)), 0.85) * (v < 0.08 ? 0.35 : 1);
+const lance = (v) => Math.pow(sinPos(Math.pow(v, 0.85)), 0.9);
 const lobed = (v) => (0.32 + 0.68 * Math.sin(Math.PI * Math.pow(v, 0.9))) * (0.66 + 0.34 * Math.cos(v * Math.PI * 2 * 4 + Math.PI)) * (v < 0.1 ? 0.2 : 1) * (v > 0.97 ? 0.4 : 1);
-const delta = (v) => (v < 0.12 ? 0.05 : Math.pow(1 - (v - 0.12) / 0.88, 0.8) * Math.min(1, (v - 0.12) * 9));
+const delta = (v) => (v < 0.12 ? 0.05 : Math.pow(Math.max(0, 1 - (v - 0.12) / 0.88), 0.8) * Math.min(1, (v - 0.12) * 9));
 const BARK = [0.045, 0.034, 0.024];
 
 // tige courbe : de (x, y), angle a, longueur L, courbure b (rad), n points
@@ -173,7 +175,7 @@ function conifer(S, o) {
   const n = o.twigs || 15;
   for (let k = 0; k < n; k++) for (const side of [-1, 1]) {
     const f = 0.03 + 0.9 * (k + r() * 0.7) / n, p = at(main, f);
-    const L = (o.reach || 0.46) * Math.pow(Math.sin(Math.PI * Math.min(1, 0.2 + 0.78 * f)), 0.8) * (0.82 + r() * 0.3);
+    const L = (o.reach || 0.46) * Math.pow(sinPos(Math.min(1, 0.2 + 0.78 * f)), 0.8) * (0.82 + r() * 0.3);
     const t = curve(p[0], p[1], (r() - 0.5) * 0.06, side * (o.angle || 0.95) * (0.88 + r() * 0.25), L, -side * (o.bend === undefined ? 0.35 : o.bend), 5);
     S.stem(t, 0.008, 0.004, BARK);
     twigs.push([t, 0.8]);
@@ -241,6 +243,9 @@ function blades(S, n, h, w, c, spread, bend) {
   }
 }
 
+/** Rameaux d'une couche (géométrie), pour les essais. */
+export function sprigGeometry(l, o) { const S = new Sprig(4200 + l * 97); DRAW[l](S, o || {}); return S.geometry(); }
+
 const GREEN = [0.052, 0.098, 0.020], STEM = [0.070, 0.105, 0.030];
 
 /** Chaque couche : son dessin. */
@@ -249,7 +254,7 @@ const DRAW = {
   [LAYER.BEECH]: (S) => broadSpray(S, { len: 0.080, wid: 0.027, prof: ovate, per: 16, twigs: 10, col: [0.058, 0.112, 0.021] }),
   [LAYER.BIRCH]: (S) => broadSpray(S, { len: 0.060, wid: 0.024, prof: delta, segs: 6, per: 18, twigs: 11, reach: 0.44, hang: 0.5, col: [0.075, 0.128, 0.026], bark: [0.06, 0.04, 0.03] }),
   [LAYER.POPLAR]: (S) => broadSpray(S, { len: 0.072, wid: 0.032, prof: delta, segs: 6, per: 16, twigs: 10, angle: 0.65, reach: 0.42, col: [0.064, 0.108, 0.028] }),
-  [LAYER.SPRUCE]: (S) => conifer(S, { needle: 0.024, w: 0.0024, col: [0.021, 0.045, 0.014], tip: [0.044, 0.082, 0.022], twigs: 12, sub: 2, bend: 0.5 }),
+  [LAYER.SPRUCE]: (S) => conifer(S, { needle: 0.028, w: 0.0027, col: [0.021, 0.045, 0.014], tip: [0.044, 0.082, 0.022], twigs: 13, sub: 3, bend: 0.5 }),
   [LAYER.FIR]: (S) => conifer(S, { needle: 0.030, w: 0.0032, step: 0.0100, open: 1.25, round: 0.35, col: [0.018, 0.041, 0.017], tip: [0.034, 0.066, 0.024], twigs: 11, angle: 1.05, sub: 2 }),
   [LAYER.LARCH]: (S) => tufts(S, { shoots: 11, reach: 0.44, from: 0.08, knots: 9, per: 20, needle: 0.055, w: 0.0026, full: true, col: [0.066, 0.112, 0.030] }),
   [LAYER.PINE]: (S) => tufts(S, { shoots: 9, reach: 0.40, from: 0.5, knots: 5, per: 60, needle: 0.150, w: 0.0030, fan: 3.6, col: [0.034, 0.062, 0.022] }),
@@ -261,12 +266,12 @@ const DRAW = {
   [LAYER.BUSH]: (S) => broadSpray(S, { len: 0.075, wid: 0.028, prof: ovate, per: 15, twigs: 11, reach: 0.48, angle: 0.8, col: [0.046, 0.086, 0.018] }),
   [LAYER.TWIGS]: (S) => { const r = S.r, grow = (x, y, z, a, L, w, d) => { const t = curve(x, y, z, a, L, (r() - 0.5) * 0.5, 6); S.stem(t, w, w * 0.55, S.tint([0.060, 0.048, 0.036], 0.2)); if (d < 3) { const n = d === 0 ? 9 : 4; for (let k = 0; k < n; k++) { const p = at(t, 0.2 + 0.78 * (k + r() * 0.5) / n); grow(p[0], p[1], p[2] + (r() - 0.5) * 0.05, p[3] + (k % 2 ? 1 : -1) * (0.55 + r() * 0.35), L * (d === 0 ? 0.46 : 0.42) * (1 - 0.35 * k / n), w * 0.55, d + 1); } } }; grow(0, 0, 0, 0, 0.95, 0.020, 0); },
   [LAYER.VINE]: (S) => broadSpray(S, { len: 0.180, wid: 0.090, prof: (v) => lobed(v) * 1.05, segs: 14, per: 7, twigs: 8, reach: 0.44, col: [0.058, 0.105, 0.020] }),
-  [LAYER.DEADBOUGH]: (S) => conifer(S, { needle: 0.024, step: 0.034, col: [0.085, 0.050, 0.026], tip: [0.10, 0.065, 0.035], twigs: 13, sub: 2 }),
+  [LAYER.DEADBOUGH]: (S) => conifer(S, { needle: 0.028, step: 0.034, col: [0.085, 0.050, 0.026], tip: [0.10, 0.065, 0.035], twigs: 13, sub: 2 }),
   // fougère : fronde bipennée
-  [LAYER.FERN]: (S) => { const r = S.r, main = curve(0, 0, 0, 0, 0.98, 0.12, 14); S.stem(main, 0.014, 0.003, [0.085, 0.090, 0.030]); const N = 30; for (let k = 0; k < N; k++) for (const s of [-1, 1]) { const f = 0.14 + 0.85 * k / N, p = at(main, f), L = 0.40 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.30 + 0.70 * f)), 1.1) * (0.92 + r() * 0.14); const t = curve(p[0], p[1], 0, p[3] + s * 1.18, L, -s * 0.22, 6); const m = Math.max(4, Math.round(L / 0.021)); const c = S.tint([0.056, 0.110, 0.022], 0.2); for (let q = 0; q < m; q++) { const g = q / m, pp = at(t, g); for (const s2 of [-1, 1]) S.leaf(pp[0], pp[1], 0.004 * s2, pp[3] + s2 * 1.05, 0.052 * (1 - g * 0.8) * (0.55 + L * 1.6), 0.0095, lance, 3, c, { tilt: 0.15 + r() * 0.2, roll: s2 * 0.3 }); } } },
+  [LAYER.FERN]: (S) => { const r = S.r, main = curve(0, 0, 0, 0, 0.98, 0.12, 14); S.stem(main, 0.014, 0.003, [0.085, 0.090, 0.030]); const N = 30; for (let k = 0; k < N; k++) for (const s of [-1, 1]) { const f = 0.14 + 0.85 * k / N, p = at(main, f), L = 0.40 * Math.pow(sinPos(Math.min(1, 0.30 + 0.70 * f)), 1.1) * (0.92 + r() * 0.14); const t = curve(p[0], p[1], 0, p[3] + s * 1.18, L, -s * 0.22, 6); const m = Math.max(4, Math.round(L / 0.021)); const c = S.tint([0.056, 0.110, 0.022], 0.2); for (let q = 0; q < m; q++) { const g = q / m, pp = at(t, g); for (const s2 of [-1, 1]) S.leaf(pp[0], pp[1], 0.004 * s2, pp[3] + s2 * 1.05, 0.052 * (1 - g * 0.8) * (0.55 + L * 1.6), 0.0095, lance, 3, c, { tilt: 0.15 + r() * 0.2, roll: s2 * 0.3 }); } } },
   // myrtillier : petites tiges ramifiées, petites feuilles, baies
   [LAYER.MYRTLE]: (S) => { const r = S.r; stems(S, 9, 1.6, 0.74, 0.012, [0.070, 0.085, 0.030], (t) => { for (let k = 0; k < 6; k++) { const p = at(t, 0.3 + 0.7 * k / 6), b = curve(p[0], p[1], p[2], p[3] + (k % 2 ? 1 : -1) * 0.7, 0.22 * (0.8 + r() * 0.4), 0, 4); S.stem(b, 0.006, 0.004, [0.070, 0.085, 0.030]); for (let q = 0; q < 9; q++) { const pp = at(b, 0.1 + 0.9 * q / 9); S.leaf(pp[0], pp[1], pp[2] + (r() - 0.5) * 0.06, pp[3] + (q % 2 ? 1 : -1) * (0.7 + r() * 0.5), 0.070 * (0.7 + r() * 0.5), 0.022, ovate, 5, S.tint([0.050, 0.095, 0.024], 0.3), { roll: (r() - 0.5) * 1.4, tilt: (r() - 0.4) * 0.8 }); } if (r() < 0.5) S.ball(p[0] + (r() - 0.5) * 0.05, p[1] - 0.02, 0.06, 0.013, [0.018, 0.022, 0.060]); } }); },
-  [LAYER.HEATHER]: (S) => { const r = S.r; stems(S, 24, 1.9, 0.72, 0.008, [0.060, 0.048, 0.034], (t) => { for (let q = 0; q < 40; q++) { const f = 0.15 + 0.85 * q / 40, p = at(t, f); if (f < 0.5) S.needle(p[0], p[1], p[2], p[3] + (r() - 0.5) * 2.4, 0.032, 0.003, S.tint([0.050, 0.070, 0.024], 0.3), 0.2); else S.ball(p[0] + (r() - 0.5) * 0.034, p[1], p[2] + r() * 0.02, 0.0085, S.tint([0.300, 0.100, 0.240], 0.35)); } }); },
+  [LAYER.HEATHER]: (S, o) => { const r = S.r; stems(S, 24, 1.9, 0.72, 0.008, [0.075, 0.088, 0.034], (t) => { for (let q = 0; q < 40; q++) { const f = 0.15 + 0.85 * q / 40, p = at(t, f); if (f < 0.5) S.needle(p[0], p[1], p[2], p[3] + (r() - 0.5) * 2.4, 0.032, 0.003, S.tint([0.050, 0.070, 0.024], 0.3), 0.2); else S.ball(p[0] + (r() - 0.5) * 0.034, p[1], p[2] + r() * 0.02, 0.0085, S.tint(o.bloom ? [0.250, 0.092, 0.180] : [0.095, 0.112, 0.042], 0.35)); } }); },
   [LAYER.DAISY]: (S) => { const r = S.r; blades(S, 34, 0.42, 0.010, GREEN, 0.9); stems(S, 9, 1.5, 0.82, 0.007, STEM, (t) => { const p = at(t, 1); S.flower(p[0], p[1], 0.08 + r() * 0.05, 0.058 * (0.85 + r() * 0.3), 13, [0.62, 0.62, 0.58], [0.52, 0.33, 0.02], { flat: 0.45 + r() * 0.3 }); }); },
   [LAYER.BUTTERCUP]: (S) => { const r = S.r; blades(S, 30, 0.45, 0.011, GREEN, 0.9); stems(S, 11, 1.5, 0.85, 0.006, STEM, (t) => { const p = at(t, 1), q = at(t, 0.55); S.leaf(q[0], q[1], q[2], q[3] + (r() - 0.5) * 2, 0.10, 0.022, lobed, 8, S.tint(GREEN), {}); S.flower(p[0], p[1], 0.08, 0.040 * (0.85 + r() * 0.3), 5, [0.62, 0.42, 0.01], [0.45, 0.32, 0.02], { flat: 0.6 }); }); },
   [LAYER.POPPY]: (S) => { const r = S.r; blades(S, 30, 0.42, 0.011, [0.060, 0.100, 0.030], 0.9); stems(S, 7, 1.5, 0.85, 0.006, STEM, (t) => { const p = at(t, 1); if (r() < 0.25) S.ball(p[0], p[1], 0.05, 0.020, STEM, 1.4); else S.flower(p[0], p[1], 0.08, 0.075 * (0.85 + r() * 0.3), 4, [0.52, 0.026, 0.010], [0.015, 0.012, 0.012], { flat: 0.7, wid: 0.062, heart: 0.2 }); }); },
@@ -370,7 +375,7 @@ export function buildMips(A, N, s, mipsA, mipsN, l) {
 }
 
 /** Photographie toutes les couches : {A, N} (tableaux de textures), size : pixels par couche. */
-export function bakeVegAtlas(renderer, size) {
+export function bakeVegAtlas(renderer, size, o) {
   const rt = new THREE.WebGLRenderTarget(size, size, { samples: 4, type: THREE.UnsignedByteType, depthBuffer: true, generateMipmaps: false, minFilter: THREE.LinearFilter });
   const mat = new THREE.ShaderMaterial({ uniforms: { uOut: { value: 0 } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, blending: THREE.NoBlending });
   const cam = new THREE.OrthographicCamera(-0.5, 0.5, 1, 0, 0.1, 10);
@@ -381,9 +386,7 @@ export function bakeVegAtlas(renderer, size) {
   const prev = renderer.getRenderTarget(), clear = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
   renderer.setClearColor(0x000000, 0);
   for (let l = 0; l < LAYERS; l++) {
-    const S = new Sprig(4200 + l * 97);
-    DRAW[l](S);
-    const mesh = new THREE.Mesh(S.geometry(), mat);
+    const mesh = new THREE.Mesh(sprigGeometry(l, o), mat);
     mesh.frustumCulled = false;
     scene.add(mesh);
     for (const [out, buf] of [[0, bA], [1, bN]]) {

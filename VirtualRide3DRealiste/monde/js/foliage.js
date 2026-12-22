@@ -20,14 +20,14 @@ const UP = new V3(0, 1, 0);
 
 /** Essences : variantes, imposteur (0 : modèle proche seulement), persistant, générateur et ses paramètres. */
 export const KINDS = {
-  oak: { n: 2, gen: 'broad', layer: LAYER.OAK, bark: BARK.OAK, tone: [1, 1, 1], h: 15.5, wide: 0.40, base: 0.24, limbs: 10, sec: 7, per: 7, size: 1.55, lift: 0.55, apical: 0.35, lobes: 0.22, crook: 0.5 },
-  beech: { n: 2, gen: 'broad', layer: LAYER.BEECH, bark: BARK.OAK, tone: [1.25, 1.25, 1.3], h: 18, wide: 0.30, base: 0.26, limbs: 13, sec: 6, per: 7, size: 1.45, lift: 0.75, apical: 0.65, lobes: 0.15, crook: 0.25 },
+  oak: { n: 2, gen: 'broad', layer: LAYER.OAK, bark: BARK.OAK, tone: [1, 1, 1], h: 15.5, wide: 0.40, base: 0.24, limbs: 10, sec: 7, per: 9, size: 1.25, lift: 0.55, apical: 0.35, lobes: 0.22, crook: 0.5 },
+  beech: { n: 2, gen: 'broad', layer: LAYER.BEECH, bark: BARK.OAK, tone: [1.25, 1.25, 1.3], h: 18, wide: 0.30, base: 0.26, limbs: 16, sec: 6, per: 9, size: 1.15, lift: 0.75, apical: 0.65, lobes: 0.15, crook: 0.25 },
   spruce: { n: 3, gen: 'conifer', evergreen: true, layer: LAYER.SPRUCE, bark: BARK.PINE, tone: [0.75, 0.75, 0.8], h: 23, wide: 0.150, base: 0.08, whorl: 0.62, per: 6, size: 1.35, pend: 0.75, sag: 0.45 },
   fir: { n: 2, gen: 'conifer', evergreen: true, layer: LAYER.FIR, bark: BARK.PINE, tone: [0.9, 0.95, 1.05], h: 21, wide: 0.165, base: 0.10, whorl: 0.66, per: 6, size: 1.35, pend: 0.25, sag: 0.10, blunt: 0.7 },
   larch: { n: 2, gen: 'conifer', larch: true, layer: LAYER.LARCH, bark: BARK.PINE, tone: [0.95, 0.9, 0.9], h: 20, wide: 0.155, base: 0.18, whorl: 0.80, per: 5, size: 1.30, pend: 0.55, sag: 0.20 },
   pine: { n: 2, gen: 'broad', evergreen: true, layer: LAYER.PINE, bark: BARK.PINE, tone: [1.35, 1.1, 0.95], h: 17, wide: 0.24, base: 0.45, limbs: 12, sec: 5, per: 6, size: 1.25, lift: 0.35, apical: 0.7, lobes: 0.35, crook: 0.6, upward: 0.75, flat: 0.8 },
   parasol: { n: 1, gen: 'broad', evergreen: true, layer: LAYER.PINE, bark: BARK.PINE, tone: [1.35, 1.1, 0.95], h: 13, wide: 0.46, base: 0.62, limbs: 12, sec: 7, per: 6, size: 1.25, lift: 0.7, apical: 0.05, lobes: 0.12, crook: 0.35, upward: 0.8, flat: 0.42 },
-  poplar: { n: 2, gen: 'broad', layer: LAYER.POPLAR, bark: BARK.OAK, tone: [1.2, 1.2, 1.15], h: 23, wide: 0.085, base: 0.07, limbs: 34, sec: 3, per: 5, size: 1.30, lift: 1.15, apical: 1, lobes: 0.10, crook: 0.15, upward: 0.7, spindle: 1 },
+  poplar: { n: 2, gen: 'broad', layer: LAYER.POPLAR, bark: BARK.OAK, tone: [1.2, 1.2, 1.15], h: 23, wide: 0.085, base: 0.07, limbs: 28, sec: 4, per: 5, size: 0.98, lift: 1.15, apical: 1, lobes: 0.10, crook: 0.15, upward: 0.7, spindle: 1 },
   birch: { n: 2, gen: 'broad', layer: LAYER.BIRCH, bark: BARK.BIRCH, tone: [1, 1, 1], h: 14.5, wide: 0.21, base: 0.26, limbs: 17, sec: 4, per: 6, size: 1.15, lift: 0.85, apical: 0.95, lobes: 0.25, crook: 0.3, hang: 0.75 },
   cypress: { n: 1, gen: 'broad', evergreen: true, layer: LAYER.CYPRESS, bark: BARK.PINE, tone: [0.9, 0.9, 0.9], h: 13, wide: 0.075, base: 0.03, limbs: 44, sec: 2, per: 6, size: 0.95, lift: 1.25, apical: 1, lobes: 0.04, crook: 0.1, upward: 0.9, spindle: 1 },
   olive: { n: 1, gen: 'broad', evergreen: true, layer: LAYER.OLIVE, bark: BARK.OAK, tone: [1.3, 1.3, 1.25], h: 6, wide: 0.52, base: 0.26, limbs: 8, sec: 6, per: 6, size: 0.90, lift: 0.6, apical: 0.1, lobes: 0.3, crook: 0.9, stout: 2.2 },
@@ -38,7 +38,11 @@ export const KINDS = {
   sapling: { n: 2, near: true, gen: 'bush', layer: LAYER.BEECH, bark: BARK.OAK, tone: [1, 1, 1], h: 2.3, wide: 0.34, stems: 4, per: 9, size: 0.72 },
   bushlow: { n: 1, gen: 'bush', evergreen: true, layer: LAYER.OLIVE, bark: BARK.OAK, tone: [1, 1, 1], h: 0.75, wide: 0.85, stems: 9, per: 5, size: 0.48 },
   // coussin de bruyère et de callune : les landes en sont tapissées
-  heath: { n: 2, gen: 'bush', evergreen: true, layer: LAYER.HEATHER, bark: BARK.OAK, tone: [1, 1, 1], h: 0.50, wide: 1.5, stems: 9, per: 3, size: 0.62 },
+  heath: { n: 1, gen: 'bush', evergreen: true, layer: LAYER.HEATHER, bark: BARK.OAK, tone: [1, 1, 1], h: 0.50, wide: 1.5, stems: 9, per: 3, size: 0.62 },
+  // genévrier nain, myrtilles et rhododendrons, touffes de graminées : le tapis inégal des alpages et des landes
+  juniper: { n: 1, gen: 'bush', evergreen: true, layer: LAYER.FIR, bark: BARK.OAK, tone: [1.25, 1.25, 1.1], h: 0.62, wide: 1.7, stems: 11, per: 4, size: 0.60 },
+  rhodo: { n: 1, gen: 'bush', evergreen: true, layer: LAYER.MYRTLE, bark: BARK.OAK, tone: [1, 1, 1], h: 0.55, wide: 1.6, stems: 10, per: 3, size: 0.62 },
+  tussock: { n: 1, gen: 'tuft', evergreen: true, layer: LAYER.GRAMINEE, second: LAYER.STRAW, bark: BARK.OAK, tone: [1, 1, 1], h: 0.75 },
   vine: { n: 2, near: true, gen: 'vine', layer: LAYER.VINE, bark: BARK.OAK, tone: [0.9, 0.85, 0.8], h: 1.55 },
 };
 
@@ -126,7 +130,7 @@ const GEN = {
       for (let k = 0; k < 3; k++) { along(pts, 0.86 + k * 0.066, p, d); carry(p.clone(), d.clone(), 0.95); }
     }
     // cœur du houppier : quelques rameaux près des charpentières (pas de vide derrière la surface)
-    for (let k = 0; k < n * 3; k++) {
+    for (let k = 0; k < n * 6; k++) {
       const a = rnd() * 6.283, y = y0 + (H - y0) * (0.18 + rnd() * 0.75), r = env(a, y) * (0.25 + rnd() * 0.4);
       p.set(Math.cos(a) * r, y, Math.sin(a) * r);
       S.spray(p, sphere(rnd).addScaledVector(UP, 0.4), sphere(rnd), o.size * 1.15, o.size * 1.15, o.layer, new V3(0, y, 0), 0.4, rnd());
@@ -244,6 +248,16 @@ const GEN = {
     return S;
   },
 
+  /** Touffe de graminées : cartes en gerbe depuis la souche. */
+  tuft(o, rnd) {
+    const H = o.h * (0.85 + rnd() * 0.3), S = new Skeleton(H, new V3(0, H * 0.3, 0), new V3(H, H * 0.8, H)), piv = new V3();
+    for (let k = 0; k < 14; k++) {
+      const a = k * 2.4, l = 0.25 + 0.75 * (k / 13), d = new V3(Math.cos(a) * l, 1, Math.sin(a) * l), p = new V3(Math.cos(a) * 0.16 * l, -0.03, Math.sin(a) * 0.16 * l);
+      S.spray(p, d, new V3(Math.cos(a), 0.4, Math.sin(a)).addScaledVector(sphere(rnd), 0.6), H * 1.05, H * (0.85 + rnd() * 0.35), k % 3 ? o.layer : o.second, piv, 0.6, rnd());
+    }
+    return S;
+  },
+
   /** Cep de vigne palissé : souche tordue, feuillage en haie étroite le long du rang (axe z). */
   vine(o, rnd) {
     const H = o.h * (0.92 + rnd() * 0.16), S = new Skeleton(H, new V3(0, H * 0.72, 0), new V3(0.45, H * 0.5, 1.2));
@@ -312,12 +326,12 @@ function tube(B, l, sides, bark, ao, flare, step) {
     if (Math.abs(dir.dot(ref)) > 0.92) ref = new V3(0, 0, 1);
     u.crossVectors(dir, ref).normalize(); w.crossVectors(dir, u).normalize();
     if (k) len += p.distanceTo(pts[k - 1]);
-    const r = l.r0 + (l.r1 - l.r0) * Math.pow(t, 0.85), fl = flare ? Math.max(0, 1 - (p.y + 0.35) / (l.r0 * 5 + 0.35)) : 0;
+    const r = l.r0 + (l.r1 - l.r0) * Math.pow(t, 0.85), fl = flare ? Math.max(0, 1 - (p.y + 0.35) / (l.r0 * 3.5 + 0.35)) : 0;
     const a0 = ao ? ao.ao(p.x, p.y, p.z) : 1, base = B.p.length / 3;
     for (let s = 0; s <= sides; s++) {
       const a = (s / sides) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
       const nx = u.x * ca + w.x * sa, ny = u.y * ca + w.y * sa, nz = u.z * ca + w.z * sa;
-      const rr = r * (1 + fl * fl * (0.9 + 0.5 * Math.cos(a * 5)));
+      const rr = r * (1 + fl * fl * (0.42 + 0.30 * Math.cos(a * 5)));
       B.vert(p.x + nx * rr, p.y + ny * rr, p.z + nz * rr, nx, ny, nz, (s / sides) * reps * 0.7, len / 1.6, -1 - bark, a0, 0, l.ph, l.piv, l.w0 + (l.w1 - l.w0) * t);
     }
     if (prev >= 0) for (let s = 0; s < sides; s++) { const a = prev + s, b = base + s; B.i.push(a, b, a + 1, a + 1, b, b + 1); }
@@ -341,7 +355,7 @@ function card(B, S, s, k, fold, ao) {
     out.divide(S.rad).normalize();
     // normale gonflée : celle du volume du houppier, teintée de l'orientation de la carte
     nn.copy(nf); if (nn.dot(out) < 0) nn.negate();
-    nn.multiplyScalar(0.55).addScaledVector(out, 0.8 + 0.5 * depth).normalize();
+    nn.multiplyScalar(0.42).addScaledVector(out, 0.85 + 0.5 * depth).normalize();
     const a = ao.ao(q.x, q.y, q.z);
     B.vert(q.x, q.y, q.z, nn.x, nn.y, nn.z, x + 0.5, v, s.layer, a, (r ? 1 : 0.12) * (s.strand ? 1.6 : 1), s.ph, s.piv, s.wt * (r ? 1.1 : 1));
   }
@@ -351,8 +365,8 @@ function card(B, S, s, k, fold, ao) {
 /** Part des rameaux gardée et finesse des branches, par niveau de détail. */
 const LOD = [
   { keep: 1, sides: [11, 6, 4], step: [1, 1, 1], levels: 3, fold: true },
-  { keep: 0.36, keepC: 0.26, sides: [7, 3, 0], step: [1, 4, 1], levels: 2, fold: false },
-  { keep: 0.115, keepC: 0.115, sides: [4, 0, 0], step: [3, 1, 1], levels: 1, fold: false },
+  { keep: 0.42, keepC: 0.26, sides: [7, 3, 0], step: [1, 4, 1], levels: 2, fold: false },
+  { keep: 0.15, keepC: 0.115, sides: [4, 0, 0], step: [3, 1, 1], levels: 1, fold: false },
 ];
 
 function mesh(S, o, lod, density) {

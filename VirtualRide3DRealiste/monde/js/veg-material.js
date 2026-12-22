@@ -8,7 +8,12 @@
 import * as THREE from 'three';
 import { KIND } from './gbuffer.js';
 import { NOISE } from './glsl.js';
+import { BARK } from './textures.js';
 import { ALPHA_CUT, LAYER, LAYERS } from './veg-atlas.js';
+
+/** Gain de couverture d'un rameau vu de loin (feuilles plus petites qu'un pixel) : ramure serrée des résineux, ajourée des feuillus et du mélèze. */
+export const FAR_GAIN = `float farGain(float layer) { return layer > ${LAYER.SPRUCE - 0.5} && layer < ${LAYER.CYPRESS + 0.5} && abs(layer - ${LAYER.LARCH.toFixed(1)}) > 0.5 ? 1.5 : 1.05; }
+`;
 
 /** Rafales : champ de bruit qui avance avec le vent (0 : accalmie, 1 : rafale) ; uWindV = (direction x, force 0–1,6, direction z). */
 export const GUST = NOISE + /* glsl */`
@@ -49,6 +54,22 @@ bool vegFade(float f, vec2 px) { return f >= 1.0 ? false : f >= 0.0 ? vegNoise(p
 #endif
 `;
 
+/** Écorce d'une couche : celle des résineux est la même écorce fissurée, plus serrée et plus rousse (con). */
+export const BARK_GLSL = /* glsl */`
+vec3 barkUv(vec2 uv, float bl, out bool con) { con = bl == ${BARK.PINE.toFixed(1)}; return con ? vec3(uv * vec2(1.5, 1.25), ${BARK.OAK.toFixed(1)}) : vec3(uv, bl); }
+vec3 barkTone(bool con) { return con ? vec3(1.85, 1.38, 1.12) : vec3(1.7); }
+`;
+
+/** Fondu d'une instance entre deux niveaux : chacune a son seuil dans la bande (h : tirage), et ne trame que sur 3 % de la distance.
+ * R = (entrée x → y, sortie z → w) ; rend f pour vegFade (négatif : entrée), 2 si l'instance est absente. */
+export const LODFADE = /* glsl */`
+float lodFade(float d, vec4 R, float h) {
+  float a = mix(R.x, R.y, h), b = mix(R.z, R.w, h);
+  float i = clamp((d - a) / max(abs(a) * 0.03, 0.01) + 0.5, 0.0, 1.0), o = clamp((b - d) / max(b * 0.03, 0.01) + 0.5, 0.0, 1.0);
+  return i <= 0.0 || o <= 0.0 ? 2.0 : i < 1.0 ? -i : o;
+}
+`;
+
 /** Couleurs d'automne d'un feuillage : essence jaune, orange ou rousse selon l'arbre (r : tirage 0–1). */
 export const SEASON = /* glsl */`
 uniform float uAutumn;
@@ -77,14 +98,14 @@ void RE_Direct_Veg(const in IncidentLight directLight, const in vec3 geometryPos
 
 const DECID = Array.from({ length: LAYERS }, (_, l) => ([LAYER.OAK, LAYER.BEECH, LAYER.BIRCH, LAYER.POPLAR, LAYER.WILLOW, LAYER.FRUIT, LAYER.BUSH, LAYER.VINE].includes(l) ? 1 : l === LAYER.LARCH ? 2 : 0));
 
-const VERT_PARS = TREE_WIND + /* glsl */`
+const VERT_PARS = TREE_WIND + LODFADE + /* glsl */`
 attribute vec4 aMat, aPiv;
 uniform float uBare;
 uniform vec4 uRange;          // niveau de détail : fondu d'entrée (x → y) et de sortie (z → w), en mètres
 uniform vec3 uCamV;
 uniform float uDecid[${LAYERS}];
 varying vec2 vUvV; varying float vAoV; varying float vRandV; varying float vFadeV;
-flat varying float vLayV;
+flat varying float vLayV; flat varying float vCardV;
 #ifdef VEG_PLANT
 attribute float iLay;         // couche de l'atlas donnée par l'instance (plantes du sol)
 #define LAY_V (aMat.x > -0.5 ? iLay : aMat.x)
@@ -98,6 +119,7 @@ vec3 ipV = instanceMatrix[3].xyz;
 float s2V = dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz);
 vec3 wdV = vec3(dot(instanceMatrix[0].xyz, vec3(uWindV.x, 0.0, uWindV.z)), 0.0, dot(instanceMatrix[2].xyz, vec3(uWindV.x, 0.0, uWindV.z))) / max(s2V, 1e-4);
 vUvV = uv; vAoV = aMat.y; vLayV = LAY_V;
+vCardV = 0.80 + 0.42 * fract(aMat.w * 13.7);        // clarté propre à chaque rameau
 vRandV = h12(ipV.xz * 1.37 + 3.1);
 vec3 offV = treeWind(transformed, aPiv, aMat.z, aMat.w, ipV, wdV * sqrt(s2V), uTimeV);
 transformed += offV;
@@ -106,16 +128,21 @@ transformed += offV;
   float dec = LAY_V > -0.5 ? uDecid[int(LAY_V + 0.5)] : 0.0;
   if (dec > 0.5 && fract(aMat.w * 7.77 + vRandV) < uBare * (0.75 + 0.35 * vRandV)) transformed = aPiv.xyz;
   float dV = length(ipV - uCamV);
-  float inV = clamp((dV - uRange.x) / max(uRange.y - uRange.x, 0.01), 0.0, 1.0), outV = 1.0 - clamp((dV - uRange.z) / max(uRange.w - uRange.z, 0.01), 0.0, 1.0);
-  vFadeV = inV < 1.0 ? -inV : outV;
-  if (inV <= 0.0 || outV <= 0.0) transformed = vec3(0.0, -1.0e5, 0.0);
+  #ifdef VEG_PLANT
+  // les plantes du sol rapetissent avant de disparaître, et devant l'objectif (caméras posées dans l'herbe)
+  float gV = (1.0 - smoothstep(uRange.z, uRange.w, dV)) * smoothstep(0.9, 4.0, dV); vFadeV = 1.0; transformed *= gV;
+  if (gV <= 0.0) transformed = vec3(0.0, -1.0e5, 0.0);
+  #else
+  vFadeV = lodFade(dV, uRange, h12(ipV.xz * 0.713 + 1.7));
+  if (vFadeV > 1.5) transformed = vec3(0.0, -1.0e5, 0.0);
+  #endif
 }
 `;
-const FRAG_PARS = DITHER + /* glsl */`
+const FRAG_PARS = DITHER + BARK_GLSL + FAR_GAIN + /* glsl */`
 uniform highp sampler2DArray uVA, uVN, uBA, uBB;
 uniform float uDecid[${LAYERS}], uCover, uWetV, uSnowV;
 varying vec2 vUvV; varying float vAoV; varying float vRandV; varying float vFadeV;
-flat varying float vLayV;
+flat varying float vLayV; flat varying float vCardV;
 vec4 vegN;
 `;
 
@@ -150,6 +177,10 @@ export function makeVegMaterial(o) {
           vegN = texture(uVN, tc);
           // bord net à toutes les distances, réparti sur les échantillons du pixel
           float al = clamp((a.a - ${ALPHA_CUT.toFixed(2)}) / max(fwidth(a.a), 0.02) + 0.5, 0.0, 1.0);
+          // feuilles plus petites qu'un pixel : le rameau reste ajouré (couverture tirée au pixel), il ne devient pas une plaque
+          vec2 gx = dFdx(vUvV), gy = dFdy(vUvV);
+          float lv = 0.5 * log2(max(dot(gx, gx), dot(gy, gy)) * float(textureSize(uVA, 0).x * textureSize(uVA, 0).x) + 1e-9);
+          al = mix(al, clamp(a.a * farGain(vLayV) + (vegNoise(gl_FragCoord.xy + vCardV * 71.0) - 0.5) * 0.45, 0.0, 1.0), smoothstep(1.4, 3.2, lv));
           if (uCover < 0.5) al = step(0.5, al);
           if (al < 0.03) discard;
           diffuseColor.a = al;
@@ -158,18 +189,19 @@ export function makeVegMaterial(o) {
           if (vegDec > 0.5) c = seasonLeaf(c, vRandV, step(1.5, vegDec));
           // envers des feuilles : plus clair, plus mat
           if (!gl_FrontFacing) c = mix(c, vec3(dot(c, vec3(0.33))) * vec3(1.0, 1.12, 0.9), 0.22) * 1.12;
-          diffuseColor.rgb = c * vColor.rgb;
+          diffuseColor.rgb = c * vColor.rgb * vCardV;
           diffuseColor.rgb *= mix(0.50, 1.0, vAoV);
         } else {
           float bl = floor(-vLayV - 0.5);
-          vec4 a = texture(uBA, vec3(vUvV, bl));
-          vegN = texture(uBB, vec3(vUvV, bl));
-          diffuseColor.rgb = a.rgb * a.rgb * 1.7 * mix(vec3(1.0), vColor.rgb, 0.4) * mix(0.45, 1.0, vAoV);
+          bool con; vec3 bc = barkUv(vUvV, bl, con);
+          vec4 a = texture(uBA, bc);
+          vegN = texture(uBB, bc);
+          diffuseColor.rgb = a.rgb * a.rgb * barkTone(con) * mix(vec3(1.0), vColor.rgb, 0.4) * mix(0.45, 1.0, vAoV);
           diffuseColor.a = 1.0;
         }
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.82, 0.88), uSnowV * smoothstep(0.35, 0.8, normalize(vNormal * mat3(viewMatrix)).y) * (vegLeaf ? 0.75 * vAoV : 0.6));
         diffuseColor.rgb *= 1.0 - 0.25 * uWetV;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = (vegLeaf ? 0.62 : vegN.z) * (1.0 - 0.35 * uWetV);')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = (vegLeaf ? 0.66 : vegN.z) * (1.0 - 0.35 * uWetV);')
       .replace('#include <normal_fragment_begin>', /* glsl */`
         float faceDirection = gl_FrontFacing ? 1.0 : -1.0;
         vec3 normal = normalize(vNormal);
@@ -184,9 +216,10 @@ export function makeVegMaterial(o) {
         vec3 nonPerturbedNormal = normal;`)
       .replace('#include <normal_fragment_maps>', '')
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
-        vegTrans = vegLeaf ? diffuseColor.rgb * vec3(1.55, 1.45, 0.55) * vegN.z * (0.35 + 0.65 * vAoV) : vec3(0.0);
+        vegTrans = vegLeaf ? diffuseColor.rgb * (1.0 - 0.75 * smoothstep(0.16, 0.40, diffuseColor.b)) * vec3(1.55, 1.45, 0.55) * vegN.z * (0.35 + 0.65 * vAoV) : vec3(0.0);
         material.specularColor *= vegLeaf ? 0.9 * vAoV : 0.6;
-        material.specularColorBlended *= vegLeaf ? 0.9 * vAoV : 0.6;`)
+        material.specularColorBlended *= vegLeaf ? 0.9 * vAoV : 0.6;
+        material.specularF90 *= vegLeaf ? 0.25 * vAoV : 0.6;      // sans quoi la cime d'un houppier blanchit à contre-jour`)
       .replace('#include <aomap_fragment>', `
         { float oc = vAoV * (vegLeaf ? mix(0.6, 1.0, vegN.w) : vegN.w);
           reflectedLight.indirectDiffuse *= oc; reflectedLight.indirectSpecular *= oc * oc; reflectedLight.directDiffuse *= mix(0.72, 1.0, vAoV); }`);

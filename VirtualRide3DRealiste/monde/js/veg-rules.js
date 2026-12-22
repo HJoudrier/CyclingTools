@@ -21,6 +21,15 @@ export function patch(x, z, size, seed) {
   return (h(ix, iz) * (1 - u) + h(ix + 1, iz) * u) * (1 - v) + (h(ix, iz + 1) * (1 - u) + h(ix + 1, iz + 1) * u) * v;
 }
 
+/** Colonie (0–1) : taches de tailles variées aux contours nets, propres à chaque espèce (sel différent). */
+export function colony(x, z, seed) { return sm(0.50, 0.70, 0.52 * patch(x, z, 31, seed) + 0.32 * patch(x, z, 12, seed + 1) + 0.16 * patch(x, z, 4.5, seed + 2)); }
+
+/** Part de bruyère (0–1) d'un point de lande : par plaques, entre l'étage montagnard et le haut des alpages. */
+export function ling(x, z, alt, seed) { return sm(0.55, 0.68, 0.7 * patch(x, z, 44, seed + 61) + 0.3 * patch(x, z, 13, seed + 62)) * sm(300, 750, alt) * (1 - sm(2050, 2350, alt)); }
+
+/** La callune fleurit de la mi-juillet à septembre. doy : jour de l'année. */
+export function bloom(doy) { return doy >= 196 && doy <= 275; }
+
 /** Espèces posées par le fil du terrain (terrain-worker.js, SP). */
 export const SPECIES = ['broadleaf', 'spruce', 'pine', 'poplar', 'birch', 'cypress', 'olive', 'fruit', 'willow', 'bush', 'rock', 'hay', 'vine'];
 
@@ -48,7 +57,7 @@ export function treeKind(sp, h, c) {
  * c : {cover (nom), alt, slope, roadD, half, north, wet (0–1), green, flowers, dry, bare, shade (0–1 : couvert des arbres)}.
  * Rend un objet {plante: densité par m²} réutilisé (out).
  */
-export const PLANT_KEYS = ['fern', 'myrtle', 'herb', 'ivy', 'sapling', 'bush', 'bushlow', 'heath', 'log', 'stump', 'branch', 'stone', 'boulder', 'straw', 'graminee', 'daisy', 'buttercup', 'dandelion', 'bell', 'poppy', 'umbel', 'spike', 'rosette', 'heather', 'reed'];
+export const PLANT_KEYS = ['fern', 'myrtle', 'herb', 'ivy', 'sapling', 'bush', 'bushlow', 'heath', 'juniper', 'rhodo', 'tussock', 'log', 'stump', 'branch', 'stone', 'boulder', 'straw', 'graminee', 'daisy', 'buttercup', 'dandelion', 'bell', 'poppy', 'umbel', 'spike', 'rosette', 'heather', 'reed'];
 export function understory(c, out) {
   for (const k of PLANT_KEYS) out[k] = 0;
   const road = c.roadD - c.half, off = sm(0.9, 2.2, road);         // rien sur l'accotement même
@@ -63,13 +72,18 @@ export function understory(c, out) {
       break;
     case 'MEADOW': case 'ORCHARD':
       out.graminee = 0.34 * off; out.daisy = 0.20 * fl; out.buttercup = 0.16 * fl; out.dandelion = 0.10 * fl; out.bell = 0.10 * fl * (0.4 + high); out.poppy = 0.05 * fl * low; out.umbel = 0.05 * fl + 0.05 * edge * g; out.spike = 0.035 * fl * high;
-      out.rosette = 0.06; out.stone = 0.012; out.boulder = 0.0012; out.bush = 0.0012;
+      out.rosette = 0.06; out.tussock = 0.004; out.stone = 0.012; out.boulder = 0.0012; out.bush = 0.0012;
       break;
     case 'HEDGE': out.herb = 0.30; out.umbel = 0.08 * g; out.bush = 0.10; out.ivy = 0.10; out.graminee = 0.2; out.fern = 0.04; break;
     case 'FIELD': out.poppy = 0.03 * fl * low; out.stone = 0.03; break;
-    case 'ALPINE': out.graminee = 0.22; out.bell = 0.14 * fl; out.buttercup = 0.08 * fl; out.rosette = 0.10; out.heather = 0.07; out.heath = 0.006; out.stone = 0.14; out.boulder = 0.010; break;
-    case 'HEATH': out.heath = 0.055 + 0.05 * (c.north || 0); out.bush = 0.0016; out.heather = 0.80; out.myrtle = 0.30; out.graminee = 0.26; out.stone = 0.05; out.boulder = 0.004; out.straw = 0.10; out.sapling = 0.002; break;
-    case 'GARRIGUE': out.bushlow = 0.060; out.bush = 0.004; out.straw = 0.22; out.spike = 0.05 * fl; out.heather = 0.06; out.stone = 0.16; out.boulder = 0.006; break;
+    case 'ALPINE': out.graminee = 0.22; out.bell = 0.14 * fl; out.buttercup = 0.08 * fl; out.rosette = 0.10; out.heather = 0.07 * (c.ling || 0); out.juniper = 0.007; out.rhodo = 0.012 * (0.4 + (c.north || 0)); out.tussock = 0.022; out.stone = 0.14; out.boulder = 0.010; break;
+    case 'HEATH': {
+      const l = c.ling || 0, o = 1 - l;    // la bruyère par plaques ; ailleurs graminées, myrtilles, genévriers
+      out.heath = 0.13 * l; out.heather = 0.75 * l; out.juniper = 0.020 * o; out.rhodo = (0.020 + 0.05 * (c.north || 0)) * o; out.tussock = 0.05 * o; out.bush = 0.0016;
+      out.myrtle = 0.10 + 0.22 * o * (0.4 + (c.north || 0)); out.graminee = 0.20 + 0.45 * o; out.straw = 0.08 + 0.10 * o; out.rosette = 0.03 * o; out.bell = 0.04 * fl * o; out.stone = 0.05; out.boulder = 0.004; out.sapling = 0.002;
+      break;
+    }
+    case 'GARRIGUE': out.bushlow = 0.060; out.bush = 0.004; out.straw = 0.22; out.spike = 0.05 * fl; out.juniper = 0.006; out.tussock = 0.012; out.stone = 0.16; out.boulder = 0.006; break;
     case 'WETLAND': out.reed = 0.55; out.herb = 0.12; out.buttercup = 0.1 * fl; break;
     case 'ROCK': out.stone = 0.22; out.boulder = 0.022; out.rosette = 0.02 * steep; break;
     case 'SAND': out.stone = 0.25; out.boulder = 0.008; out.reed = 0.04; break;
@@ -89,6 +103,6 @@ export function understory(c, out) {
 /** Hauteur de l'herbe (m) : coupée au bord de la route, haute sur les talus, rase en alpage et sous les arbres. */
 export function grassHeight(cover, road, alt) {
   const base = cover === 'MEADOW' ? 0.36 : cover === 'ALPINE' ? 0.15 : cover === 'FOREST' ? 0.16 : cover === 'WETLAND' ? 0.62 : cover === 'HEATH' ? 0.24 : cover === 'VILLAGE' ? 0.07 : cover === 'FIELD' ? 0.42 : cover === 'GARRIGUE' ? 0.26 : cover === 'HEDGE' ? 0.45 : 0.28;
-  const mown = sm(0.9, 2.6, road);
-  return (0.07 + (base * (1 - 0.35 * sm(1000, 2000, alt)) - 0.07) * mown);
+  const mown = sm(0.6, 2.2, road);
+  return 0.11 + (base * (1 - 0.35 * sm(1000, 2000, alt)) - 0.11) * mown;
 }
