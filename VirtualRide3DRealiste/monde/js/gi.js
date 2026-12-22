@@ -48,7 +48,8 @@ export class GI {
     this.win = GI_SPACING.map(() => ({ x: 1e8, z: 1e8 }));
     this.slice = 0; this.turn = 0; this.seed = 0;
     this.last = { dir: new THREE.Vector3(), I: 0, env: null, jump: 9 };
-    this.cold = true;
+    this.cold = true;      // tout est à refaire (départ, téléportation)
+    this.warm = 0;         // lumière qui a sauté : tours complets restant à faire, un par image
     this.hook = (ctx) => this.compute(ctx);
     E.frameHooks.push(this.hook);
   }
@@ -59,7 +60,8 @@ export class GI {
     this.last.jump += dt;
   }
 
-  /** Calcul de l'image : tranche du cache de surface, puis une cascade ; tout d'un coup après un saut (départ, téléportation, heure changée). */
+  /** Calcul de l'image : tranche du cache de surface, puis une cascade ; tout d'un coup au départ ou après une téléportation ; quatre tours
+   *  complets, un par image, quand l'heure ou le temps a sauté. */
   compute() {
     const E = this.engine, env = E.scene.environment, A = this.world.atmo, cam = E.camera.position, L = this.last;
     if (!env || !this.world.terrain) return;
@@ -68,7 +70,7 @@ export class GI {
     const jump = (L.dir.dot(A.lightDir) < 0.998 && A.lightIntensity > 0.1) || Math.abs(Math.log((A.lightIntensity + 0.1) / (L.I + 0.1))) > 0.4;
     if (jump) L.jump = 0;
     const w0 = this.win[0], far = Math.hypot(cam.x / GI_SPACING[0] - w0.x - this.S.n / 2, cam.z / GI_SPACING[0] - w0.z - this.S.n / 2) > this.S.n / 2;
-    if (jump || far || (env !== L.env && L.jump < 4)) this.cold = true;
+    if (jump || far || (env !== L.env && L.jump < 4)) { if (far || E.cut) this.cold = true; else this.warm = 4; }
     L.dir.copy(A.lightDir); L.I = A.lightIntensity; L.env = env;
     const u = A.u, au = u.uAutumn ? u.uAutumn.value : 0;
     this.traceU.uLeaf.value.copy(LEAF).lerp(LEAF_AUTUMN, au * 0.6);
@@ -79,11 +81,15 @@ export class GI {
       this.hf.update(cam, 1e9);
       for (const w of this.win) w.x = w.z = 1e8;
       for (let it = 0; it < 4; it++) {
-        this._light(0, HF_N);
-        for (let c = 0; c < GI_CASCADES; c++) this._cascade(c, 1 / (it + 1));
+        this._round(it);
         this.read.uGiOn.value = 1;
       }
-      this.cold = false;
+      this.cold = false; this.warm = 0;
+      return;
+    }
+    if (this.warm) {
+      if (this.warm === 4) for (const w of this.win) w.x = w.z = 1e8;
+      this._round(4 - this.warm--);
       return;
     }
     const h = HF_N / this.S.slices;
@@ -92,6 +98,12 @@ export class GI {
     const c = ORDER[this.turn];
     this.turn = (this.turn + 1) % ORDER.length;
     this._cascade(c, HYST[c]);
+  }
+
+  // tour complet : tout le cache de surface, puis les trois cascades ; `it` tours déjà faits
+  _round(it) {
+    this._light(0, HF_N);
+    for (let c = 0; c < GI_CASCADES; c++) this._cascade(c, 1 / (it + 1));
   }
 
   _traceMaterial(env) {

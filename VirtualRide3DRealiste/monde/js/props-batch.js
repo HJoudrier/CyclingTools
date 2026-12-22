@@ -71,12 +71,12 @@ export class PropBatch {
   _select(camera, shadow) {
     const e = this._pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements, L = this.pl, m = this.mesh;
     for (let k = 0; k < 6; k++) { const a = k >> 1, s = k & 1 ? -1 : 1; let x = e[3] + s * e[a], y = e[7] + s * e[4 + a], z = e[11] + s * e[8 + a], w = e[15] + s * e[12 + a]; const l = 1 / Math.hypot(x, y, z); L[k * 4] = x * l; L[k * 4 + 1] = y * l; L[k * 4 + 2] = z * l; L[k * 4 + 3] = w * l; }
-    const S = this.sph, F = shadow ? this.cast2 : this.far2, starts = m._multiDrawStarts, counts = m._multiDrawCounts, ind = m._indirectTexture.image.data, c = this.cam, fine = !shadow || camera.right < 20;
+    const S = this.sph, F = shadow ? this.cast2 : this.far2, starts = m._multiDrawStarts, counts = m._multiDrawCounts, ind = m._indirectTexture.image.data, c = this.cam, fine = !shadow || camera.right < 20, csm = this.engine.csm;
     let n = 0;
     next: for (let q = 0; q < this.nNear; q++) {
       const i = this.near[q], x = S[i * 4], y = S[i * 4 + 1], z = S[i * 4 + 2], r = S[i * 4 + 3], d2 = (x - c.x) ** 2 + (y - c.y) ** 2 + (z - c.z) ** 2;
       if (d2 > F[i]) continue;
-      for (let k = 0; k < 24; k += 4) if (L[k] * x + L[k + 1] * y + L[k + 2] * z + L[k + 3] < -r) continue next;
+      if (shadow) { if (!(csm.mask(x, y, z, r) >> csm.current & 1)) continue; } else for (let k = 0; k < 24; k += 4) if (L[k] * x + L[k + 1] * y + L[k + 2] * z + L[k + 3] < -r) continue next;
       const l = i * 2 + (fine && d2 < this.lod2[i] ? 0 : 1);
       starts[n] = this.start[l]; counts[n] = this.count[l]; ind[n++] = i;
     }

@@ -19,7 +19,7 @@ export class Mixer {
     co.threshold.value = -20; co.knee.value = 14; co.ratio.value = 2.6; co.attack.value = 0.012; co.release.value = 0.22;
     const li = this.limit = C.createDynamicsCompressor();
     li.threshold.value = -5; li.knee.value = 0; li.ratio.value = 20; li.attack.value = 0.001; li.release.value = 0.09;
-    const trim = C.createGain(); trim.gain.value = 0.62;        // le compresseur de Web Audio compense de lui-même : on redonne de la marge
+    const trim = C.createGain(); trim.gain.value = 0.95;        // le compresseur de Web Audio compense de lui-même : on redonne de la marge
     this.sum = C.createGain();
     this.sum.connect(co); co.connect(li); li.connect(trim); trim.connect(this.master); this.master.connect(C.destination);
     this.bus = {};

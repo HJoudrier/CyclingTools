@@ -8,7 +8,7 @@ import * as BANK from './audio-bank.js';
 import { Mixer } from './audio-core.js';
 import { Scape } from './audio-scape.js';
 import { Music, intensity } from './music.js';
-import { tyreTone, windTone, freewheelRate, pickGear, cadence, mixTargets, clamp, smooth } from './audio-dsp.js';
+import { tyreTone, windTone, freewheelRate, pickGear, cadence, mixTargets, ZONES, clamp, smooth } from './audio-dsp.js';
 
 const RATE = 24000, HI = 44100;
 const MKEY = 'pyr.realiste.musique';
@@ -65,6 +65,7 @@ export class Sound {
       if (i === undefined) B[k] = b; else (B[k] = B[k] || [])[+i] = b;
       if (!this.given) await new Promise((r) => setTimeout(r, 8));
     }
+    for (const z of Object.keys(ZONES)) { mx.impulse(z); if (!this.given) await new Promise((r) => setTimeout(r, 8)); }
     const L = (buf, type, f, q) => mx.loop(buf, 'velo', type, f, q);
     this.wind = L(B.pink, 'lowpass', 500, 0.5); this.windHi = L(B.pink, 'bandpass', 1400, 0.6);
     this.roll = L(B.pink, 'bandpass', 600, 0.7); this.rumble = L(B.cobbles, 'lowpass', 900, 0.5); this.crunch = L(B.gravel, 'highpass', 700, 0.4);
@@ -94,7 +95,7 @@ export class Sound {
     /* vélo du joueur */
     const surf = world.surfaceAt(f.s), T = tyreTone(surf, v, wet, this.T), q = world.path.sample(f.s, this._q || (this._q = {}));
     set(this.roll, T.roll * 1.1); this.roll.f.frequency.setTargetAtTime(T.freq, t, 0.15);
-    set(this.rumble, T.rumble); this.rumble.src.playbackRate.setTargetAtTime(clamp(T.rumbleHz / 40, 0.15, 2.4), t, 0.1);
+    set(this.rumble, 0.42 * T.rumble); this.rumble.src.playbackRate.setTargetAtTime(clamp(T.rumbleHz / 40, 0.15, 2.4), t, 0.1);
     set(this.crunch, T.crunch * 1.5); this.crunch.src.playbackRate.setTargetAtTime(clamp(0.6 + v * 0.05, 0.6, 1.5), t, 0.2);
     set(this.hiss, T.hiss);
     const P = Number.isFinite(me.P) ? me.P : v > 1 ? 150 : 0, cp = me.cp || (D.course && Number(D.course.cp)) || 280, effort = P / cp, pedals = P > 15 && v > 0.5;

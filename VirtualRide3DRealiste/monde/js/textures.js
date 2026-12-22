@@ -646,8 +646,8 @@ function bake(renderer, size, src, tiles, reliefs) {
 }
 
 /** Calcule toutes les textures (quelques centaines de millisecondes) : {ground, road, bark}, chacune {A, B}. */
-export function bakeAll(renderer, quality) {
-  const big = quality === 'ultra' ? 2048 : 1024;
+export function bakeAll(renderer) {
+  const big = 1024;   // 2 mm par texel sur l'enrobé ; à 2048, 535 Mo de plus sans différence visible à hauteur de coureur
   return {
     ground: bake(renderer, big, GROUND_SRC, GROUND_TILE, GROUND_RELIEF),
     road: bake(renderer, big, ROAD_SRC, ROAD_TILE, ROAD_RELIEF),

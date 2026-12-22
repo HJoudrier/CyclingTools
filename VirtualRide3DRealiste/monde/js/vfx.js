@@ -77,15 +77,16 @@ export class Vfx {
     E.addTransparent(mesh);
   }
 
-  /** Une particule. k : recette (EFFECTS) ; (vx, vy, vz) s'ajoute à sa vitesse. */
-  _spawn(e, x, y, z, vx, vy, vz, sol, col, taille, alpha) {
+  /** Une particule. e : recette (EFFECTS) ; (vx, vy, vz) s'ajoute à sa vitesse. dt, bx, bz : la source avance ; naissance étalée sur l'image écoulée. */
+  _spawn(e, x, y, z, vx, vy, vz, sol, col, taille, alpha, dt, bx, bz) {
     const max = this.cfg.max, i = this.head, D = this.data, o = i * STRIDE, R = this.rnd;
     this.head = (i + 1) % max;
     if (this.dirtyN === 0) this.dirty0 = i;
     if (this.dirtyN < max) this.dirtyN++;
     const g = () => R() + R() - 1;      // loi triangulaire, −1 à 1
+    const ret = dt > 0 ? R() * dt : 0;
     const life = e.vie[0] + (e.vie[1] - e.vie[0]) * R(), c = col || (Array.isArray(e.col[0]) ? e.col[Math.floor(R() * e.col.length)] : e.col), s = taille * (0.75 + 0.5 * R());
-    D[o] = x + g() * e.pos; D[o + 1] = y + g() * e.pos * 0.6; D[o + 2] = z + g() * e.pos; D[o + 3] = this.time;
+    D[o] = x - bx * ret + g() * e.pos; D[o + 1] = y + g() * e.pos * 0.6; D[o + 2] = z - bz * ret + g() * e.pos; D[o + 3] = this.time - ret;
     D[o + 4] = vx + e.v[0] + g() * e.disp[0]; D[o + 5] = vy + e.v[1] + g() * e.disp[1]; D[o + 6] = vz + e.v[2] + g() * e.disp[2]; D[o + 7] = life;
     D[o + 8] = e.t0 * s; D[o + 9] = e.t1 * s; D[o + 10] = e.a * alpha; D[o + 11] = R();
     D[o + 12] = c[0]; D[o + 13] = c[1]; D[o + 14] = c[2]; D[o + 15] = e.kind;
@@ -100,13 +101,13 @@ export class Vfx {
     const O = opt || this._o0 || (this._o0 = {}), d = O.dir, k = this.cfg.k;
     const n0 = O.n || e.n, n = n0 > 6 ? Math.round(n0 * k) : n0;
     const sol = O.sol === undefined ? p.y - 0.05 : O.sol;
-    for (let i = 0; i < n; i++) this._spawn(e, p.x, p.y, p.z, d ? d.x : 0, d ? d.y : 0, d ? d.z : 0, sol, O.col || null, O.taille || 1, O.a === undefined ? 1 : O.a);
+    for (let i = 0; i < n; i++) this._spawn(e, p.x, p.y, p.z, d ? d.x : 0, d ? d.y : 0, d ? d.z : 0, sol, O.col || null, O.taille || 1, O.a === undefined ? 1 : O.a, O.dt || 0, O.bx || 0, O.bz || 0);
   }
 
   bidon(p, v, color, roadY) { this.debris.launch(p.x, p.y, p.z, v.x, v.y, v.z, color, roadY, this.rnd); }
 
   // naissances à cadence donnée (par seconde), avec le reste gardé d'une image à l'autre
-  _rate(st, key, rate, dt) { const a = (st[key] || 0) + rate * dt, n = Math.floor(a); st[key] = a - n; return Math.min(n, 12); }
+  _rate(st, key, rate, dt) { const a = (st[key] || 0) + rate * dt, n = Math.floor(a); st[key] = a - n; return Math.min(n, 16); }
 
   /* ---------------------------------------------------------------- oiseaux */
 
@@ -167,7 +168,7 @@ export class Vfx {
       let st = this.riders.get(o.id);
       if (!st) { st = { souffle: Math.random() * 2, surf: '', s: o.s }; this.riders.set(o.id, st); }
       const surf = W.surfaceAt(o.s), r = wheelRates(surf, v, wet, this.r);
-      O.sol = y; O.col = null; O.taille = 1; O.a = 1;
+      O.sol = y; O.col = null; O.taille = 1; O.a = 1; O.dt = dt; O.bx = q.tx * v; O.bz = q.tz * v;
       // roue arrière : les gouttes et les grains quittent le pneu vers le haut et l'avant (vitesse du vélo), puis l'air les freine
       const lod = o._d2 > 900 ? 0.5 : 1;
       p.x = x - q.tx * 0.62; p.z = z - q.tz * 0.62; p.y = y + 0.05;
@@ -194,6 +195,7 @@ export class Vfx {
       this._bottle(o, st, q, x, y, z, v);
       st.s = o.s;
     }
+    O.dt = O.bx = O.bz = 0;
   }
 
   // bidon vide jeté sur le bas-côté dans les 400 m qui suivent un ravitaillement (un coureur sur trois)
@@ -245,7 +247,7 @@ export class Vfx {
       if (ch) for (let i = 0; i < ch.length && L.length < 14; i++) if ((i * 7 + 3) % 5 < (W.season.snowy > 0.3 || W.doy > 290 || W.doy < 100 ? 4 : 1) && Math.hypot(ch[i].x - cam.x, ch[i].z - cam.z) < 260) L.push(ch[i]);
     }
     O.sol = -1e4; O.taille = 1; O.a = 1; d.x = d.y = d.z = 0;
-    for (const f of this.nearFlares) { O.n = this._rate(f.st, 'f', 7 * k * f.k, dt); if (O.n) { O.col = f.col; this.burst('fumigene', f, O); } }
+    for (const f of this.nearFlares) { O.n = this._rate(f.st, 'f', 9 * k * f.k, dt); if (O.n) { O.col = f.col; this.burst('fumigene', f, O); } }
     if (this.nearChimneys) for (const c of this.nearChimneys) { const st = c._st || (c._st = {}); O.n = this._rate(st, 'f', 1.6 * k, dt); if (O.n) { O.col = null; this.burst('cheminee', c, O); } }
   }
 

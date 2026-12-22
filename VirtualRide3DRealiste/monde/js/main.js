@@ -1,7 +1,7 @@
 /* Virtual Ride 3D Réaliste — démarrage de la vue : moteur, monde, caméras, coureurs ; pilotée par PaceYourRide (index.html?pyr, dans le
    cadre de l'écran de course ou une fenêtre à part : js/bridge.js), ou seule en démonstration (index.html : un parcours d'exemple de
    Bike3D et un petit peloton qui roule tout seul). Paramètres de l'adresse : q=moyenne|haute|ultra (qualité), demo=marmottes|hc|campagne,
-   hud=1 (compteur), stats=1 (images par seconde), cam=chase|tv|heli|rider|roadside|drone|auto, hour=14.5, wx=pluie|orage|neige|nuageux. */
+   hud=1 (compteur), stats=1 (images par seconde et temps de chaque passe), cam=chase|tv|heli|rider|roadside|drone|auto, hour=14.5, wx=pluie|orage|neige|nuageux. */
 import * as THREE from 'three';
 import { Engine, QUALITY } from './engine.js';
 import { World } from './world.js';
@@ -19,6 +19,7 @@ import { Bridge } from './bridge.js';
 import { Demo } from './demo.js';
 import { Pad } from './input.js';
 import { Sound } from './sound.js';
+import { Profiler, prepareShaders } from './perf.js';
 
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
@@ -48,6 +49,7 @@ const App = {
       return;
     }
     if (Q.get('scale')) { this.engine.autoScale = false; this.engine.scale = Math.max(0.3, Math.min(1, +Q.get('scale'))); this.engine._applyScale(); }
+    this.perf = new Profiler(this.engine);
     this.sound = new Sound();
     this.pad = new Pad();
     this.bindUi();
@@ -100,9 +102,12 @@ const App = {
     // on attend que le terrain proche soit prêt (la caméra est déjà à sa place)
     const focus = this.driver.focus();
     const t0 = performance.now();
+    let shaders = null;
     for (;;) {
       this.director.update(1 / 60, focus);
       world.update(1 / 60, E.camera);
+      // les programmes se compilent en parallèle pendant que le terrain se construit (js/perf.js) ; il faut le ciel et ses lumières en place
+      if (!shaders) { world.atmo.updateEnv(); shaders = prepareShaders(E); }
       const p = world.terrain.pendingNear(E.camera.position, 600);
       const f = p.total ? 1 - p.left / p.total : 0;
       this.progress(0.35 + 0.6 * f, 'Paysage : ' + Math.round(f * 100) + ' %');
@@ -111,9 +116,11 @@ const App = {
     }
     // une première image pour compiler les shaders avant de lever le rideau
     this.progress(0.97, 'Lumière…');
+    await shaders;
     world.atmo.updateEnv();
-    E.renderer.compile(E.scene, E.camera);
+    await prepareShaders(E);
     E.render(1 / 60);
+    world.loading = false;
     this.ready = true;
     $('loading').classList.add('done');
     return world;
@@ -121,9 +128,8 @@ const App = {
 
   disposeWorld() {
     const E = this.engine;
-    if (this.world) { this.world.terrain.dispose(); for (const x of this.world.systems) if (x.dispose) x.dispose(); }
-    E.surface.list.length = 0; E.frameHooks.length = 0;
-    for (const o of E.scene.children.slice()) if (o !== E.camera) E.scene.remove(o);
+    if (this.world) this.world.dispose();
+    E.renderer.renderLists.dispose();
     this.world = null;
   },
 
@@ -159,7 +165,7 @@ const App = {
       if (this._statsT < 0) {
         this._statsT = 0.5;
         const s = E.stats();
-        $('stats').textContent = `${s.fps} i/s · ${s.w}×${s.h} (${Math.round(s.scale * 100)} %)\n${s.calls} appels · ${(s.tris / 1e6).toFixed(2)} M triangles`;
+        $('stats').textContent = `${s.fps} i/s · ${s.w}×${s.h} (${Math.round(s.scale * 100)} %)\n${s.calls} appels · ${(s.tris / 1e6).toFixed(2)} M triangles\n${this.perf.text()}`;
       }
     }
   },
@@ -202,9 +208,10 @@ const App = {
     $('m-auto').checked = this.engine.autoScale;
     $('m-auto').addEventListener('change', (e) => { this.engine.autoScale = e.target.checked; if (!e.target.checked) { this.engine.scale = 1; this.engine._applyScale(); } });
     this._stats = Q.get('stats') === '1';
+    this.perf.set(this._stats);
     $('m-stats').checked = this._stats;
     $('stats').classList.toggle('hidden', !this._stats);
-    $('m-stats').addEventListener('change', (e) => { this._stats = e.target.checked; $('stats').classList.toggle('hidden', !this._stats); });
+    $('m-stats').addEventListener('change', (e) => { this._stats = e.target.checked; this.perf.set(this._stats); $('stats').classList.toggle('hidden', !this._stats); });
     window.addEventListener('keydown', (e) => {
       if (e.code === 'KeyF' && !e.ctrlKey && !e.metaKey && !e.altKey) { this.fullscreen(); e.preventDefault(); }
     });

@@ -147,8 +147,9 @@ export class Scatter {
     // cases manquantes, les plus proches d'abord, quelques-unes par image
     const R = gh !== null && p.y - gh > this.R ? 0 : this.R, C = Math.ceil(R / CELL), ci = Math.floor(p.x / CELL), cj = Math.floor(p.z / CELL);
     if (!this.order || this.order.C !== C) { this.order = []; this.order.C = C; for (let j = -C; j <= C; j++) for (let i = -C; i <= C; i++) if (Math.hypot(i, j) * CELL < R + CELL * 0.8) this.order.push([i, j]); this.order.sort((a, b) => Math.hypot(...a) - Math.hypot(...b)); }
-    let left = W.engine.frame < 2 || this.dirtyAll ? 400 : 2;
-    for (const [i, j] of this.order) {
+    let left = W.loading ? 400 : 2;
+    const B = W.budget, t0 = performance.now();
+    if (B.ready('plantes')) for (const [i, j] of this.order) {
       const key = (ci + i) + ',' + (cj + j);
       if (this.cells.has(key)) continue;
       const e = this._make(ci + i, cj + j);
@@ -156,6 +157,7 @@ export class Scatter {
       this.cells.set(key, e); this.dirty = true;
       if (--left <= 0) break;
     }
+    B.spent(t0);
     camera.getWorldDirection(this._d);
     if (!this.dirty && p.distanceToSquared(this.last) < 2 && this._d.dot(this.dir) > 0.9992) return;
     this.dirty = false; this.last.copy(p); this.dir.copy(this._d);

@@ -1,7 +1,8 @@
 /* Virtual Ride 3D Réaliste — le public au bord de la route : hommes et femmes, en short ou en pantalon, qui attendent, applaudissent,
    lèvent les bras, crient, agitent un drapeau ou une cloche, filment, sautent. Seize poses animées (une ligne chacune dans la texture des
    os), calculées une fois par image pour tout le public : chaque spectateur suit l'une d'elles, tiré de son rang (déterministe). Mêmes
-   maillages et même matériau que les coureurs (riders.js), deux niveaux de détail. */
+   maillages et même matériau que les coureurs (riders.js), trois niveaux de détail ; seuls ceux qui sont dans le champ sont dessinés, et leur
+   ombre ne va que dans les cascades où elle peut se voir (js/shadows.js). */
 import * as THREE from 'three';
 import { buildBody, restInverse, boneEnds, boneFrame, B, BONES } from './body.js';
 import { Flags } from './cloth.js';
@@ -9,7 +10,7 @@ import { V, clamp } from './rider-sdf.js';
 import { packTint } from './rider-shading.js';
 
 export const CROWD_ROWS = 16;
-const NEAR = 18, FAR = 260;          // m : corps détaillé, puis simplifié
+const NEAR = 18, MID = 48, FAR = 260;   // m : corps détaillé, simplifié, puis silhouette (quelques pixels par membre)
 const ACTS = ['attend', 'applaudit', 'drapeau', 'leve', 'attend', 'crie', 'filme', 'applaudit', 'cloche', 'saute', 'attend', 'applaudit', 'drapeau', 'leve', 'filme', 'crie'];
 const UP = [3, 9, 13, 5, 2, 12, 15, 1], CALM = [0, 1, 4, 6, 7, 8, 10, 11, 14, 12];   // poses des plus et des moins démonstratifs
 export const FLAG_ROWS = ACTS.map((a, i) => (a === 'drapeau' ? i : -1)).filter((i) => i >= 0);
@@ -79,19 +80,22 @@ export function crowdJoints(k, t) {
   return J;
 }
 
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _f = new THREE.Frustum(), _b = new THREE.Sphere();
 const hash = (i) => { let h = Math.imul(i + 1, 2654435761) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; return (h ^ (h >>> 13)) >>> 0; };
 
 export class Crowd {
   /** rows : {D (texture des os), W (flottants par ligne), first, setRow(ligne, état)} ; make(geo, cap) : lot instancié (riders.js). */
   constructor(world, group, U, list, make, rows) {
     this.world = world; this.list = list; this.rows = rows; this.t = 0; this.near = 0;
-    this.at = new THREE.Vector3(1e9, 0, 0);
+    this.at = new THREE.Vector3(1e9, 0, 0); this.dir = new THREE.Vector3();
     this.inv = restInverse(REST);
     this.models = [];
     for (const sex of ['m', 'f']) for (const trousers of [false, true]) {
       const J = standing(sex === 'f' ? 0.172 : 0.185), gear = { helmet: 'none', glasses: 'none', clothing: 'casual', trousers, socks: 'short', shoes: 'flat', sex, hair: sex === 'f' ? 'long' : 'short' };
-      this.models.push({ near: make(buildBody(J, gear, 0.026), 24), far: make(buildBody(J, gear, 0.05), 900) });
+      const M = { near: make(buildBody(J, gear, 0.026), 24), far: make(buildBody(J, gear, 0.05), 200), tiny: make(buildBody(J, gear, 0.085), 700) };
+      // ombre : le maillage simplifié dans la première cascade, la silhouette ensuite
+      M.shade = make.casters(M.far, M.tiny, 400); M.near.mesh.castShadow = false;
+      this.models.push(M);
     }
     this.flags = new Flags(world.engine, group, U, 160, rows.prev);
     this.flags.uRest.value.set(REST.hdR.x, REST.hdR.y, REST.hdR.z, 0);
@@ -114,10 +118,13 @@ export class Crowd {
       }
       this.posed = true;
     }
-    if (cam.distanceToSquared(this.at) < 36) return;
-    this.at.copy(cam);
+    // listes refaites quand la caméra a bougé d'un mètre et demi ou tourné de deux degrés
+    const E = this.world.engine, csm = E.csm, camera = E.camera, e = camera.matrixWorld.elements, turn = e[8] * this.dir.x + e[9] * this.dir.y + e[10] * this.dir.z;
+    if (cam.distanceToSquared(this.at) < 2.25 && turn > 0.9994 && this.fov === camera.fov && this.epoch === csm.epoch) return;
+    this.at.copy(cam); this.dir.set(e[8], e[9], e[10]); this.fov = camera.fov; this.epoch = csm.epoch;
+    _f.setFromProjectionMatrix(_m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const T = this.world.terrain;
-    for (const M of this.models) { M.near.begin(); M.far.begin(); }
+    for (const M of this.models) for (const k in M) M[k].begin();
     this.flags.begin();
     let near = 0, n = 0;
     for (let i = 0; i < this.list.length; i++) {
@@ -132,14 +139,20 @@ export class Crowd {
         c.gy = h - 0.14 * Math.min(1, Math.hypot((hx === null ? h : hx) - h, (hz === null ? h : hz) - h) / e);
         c.foot = !T.fineTile(c.x, c.z);
       }
+      const sun = csm.mask(c.x, c.gy + 1, c.z, 1.2, 1.5);
+      _b.center.set(c.x, c.gy + 1.1, c.z); _b.radius = 3.2 + 0.05 * Math.sqrt(d2);
+      const see = _f.intersectsSphere(_b);
+      n++;
+      if (!sun && !see) continue;
       if (!c.vals) this._cast(c, i);
-      const M = this.models[c.model], L = d2 < NEAR * NEAR && M.near.n < M.near.cap ? M.near : M.far;
+      const M = this.models[c.model], L = d2 < NEAR * NEAR && M.near.n < M.near.cap ? M.near : d2 < MID * MID && M.far.n < M.far.cap ? M.far : M.tiny;
       _q.setFromAxisAngle(_up, c.yaw);
       _m.compose(_p.set(c.x, c.gy, c.z), _q, _s.set(c.wide, c.tall, c.wide));
-      L.push(_m, c.vals); n++;
+      if (see) L.push(_m, c.vals);
+      M.shade.push(sun, _m, c.vals);
       if (c.flag) this.flags.push(_m, c.flag[0], c.vals.aWho[0], B.handR, c.phase, c.flag[1]);
     }
-    for (const M of this.models) { M.near.end(); M.far.end(); }
+    for (const M of this.models) for (const k in M) M[k].end();
     this.flags.end();
     this.active = n > 0; this.near = near;
   }
@@ -156,5 +169,5 @@ export class Crowd {
     c.flag = ACTS[row] === 'drapeau' ? FLAGS[(h >>> 10) % FLAGS.length] : null;
   }
 
-  batches() { return this.models.flatMap((M) => [M.near, M.far]); }
+  dispose() { for (const M of this.models) for (const k in M) M[k].dispose(); this.flags.dispose(); }
 }

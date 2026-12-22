@@ -346,12 +346,11 @@ export class Atmosphere {
     const S = this._lut, f = (v, n) => v.toFixed(n);
     const key = [f(S.sun.x, 3), f(S.sun.y, 3), f(S.sun.z, 3), f(S.moonK * 1e4, 1), f(S.mie, 2), f(S.alt, 2), f(S.veilK, 2), f(S.veil.g * 50, 1)].join();
     if (key !== this._lutKey || force) { this._lutKey = key; this.luts.render(S); }
-    // le soleil a sauté (changement d'heure) ou le temps a changé d'un coup : tout le ciel d'un seul tenant
-    const full = this._jump || this._cloudSun.distanceToSquared(this.sunDir) > 4e-4;
-    if (full) { this._cloudSun.copy(this.sunDir); this._envNow = true; }
-    this._jump = false;
-    this.clouds.render(this.u.uCam.value, full);
-    if (!full) this._cloudSun.lerp(this.sunDir, 0.1);
+    // le soleil a sauté (changement d'heure) ou le temps a changé d'un coup : tout le ciel est refait (sur quelques images, voir clouds.js)
+    const jump = !this.clouds.rush && (this._jump || this._cloudSun.distanceToSquared(this.sunDir) > 4e-4);
+    if (jump) { this._cloudSun.copy(this.sunDir); this._jump = false; }
+    if (this.clouds.render(this.u.uCam.value, jump)) this._envNow = true;
+    if (!jump && !this.clouds.rush) this._cloudSun.lerp(this.sunDir, 0.1);
   }
 
   /** Recalcule la carte d'environnement (PMREM) : ciel et nuages au-dessus, sol éclairé au-dessous. */

@@ -9,6 +9,7 @@ import { RoadPath, buildRoad, SURFACE_IDS, SURFACE_INFO } from './road.js';
 import { bakeAll } from './textures.js';
 import { GI } from './gi.js';
 import { Lights } from './lights.js';
+import { Budget } from './perf.js';
 import { doyOfAmbiance, season } from './astro.js';
 
 const B3D_BASE = new URL('../../../VirtualRide3D/univers/js/', import.meta.url).href;
@@ -25,7 +26,9 @@ export class World {
     this.engine = engine;
     this.Q = engine.Q;
     this.course = course;
+    this.loading = true;   // jusqu'à la première image : les constructions ne sont pas étalées
     this.opts = opts;
+    this.budget = new Budget([3, 4, 5][engine.Q.level]);   // temps par image laissé aux constructions (js/perf.js)
     this.systems = [];     // systèmes : { update(dt, camera), dispose?() }
   }
 
@@ -50,7 +53,7 @@ export class World {
     this.season = season(this.doy, route.lat0);
     prog(0.1, 'Textures (enrobé, herbe, roche…)');
     await frame();
-    this.tex = bakeAll(E.renderer, this.Q.tex >= 2048 ? 'ultra' : 'haute');
+    this.tex = bakeAll(E.renderer);
     E.setupShadows();
     this.atmo = new Atmosphere(E, { lat: route.lat0, lon: route.lon0, doy: this.doy, hour: num(this.opts.hour, 10.5) });
     E.attachAtmosphere(this.atmo);
@@ -145,10 +148,35 @@ export class World {
     if (csm) {
       csm.lightDirection.copy(A.lightDir).negate();
       for (const l of csm.lights) { l.color.copy(A.lightColor); l.intensity = A.lightIntensity; }
+      csm.aim();
     }
     this.engine.scene.environmentIntensity = A.envIntensity;
+    this.budget.begin(this.loading || this.engine.cut);
     this.terrain.update(camera.position);
     for (const s of this.systems) s.update(dt, camera);
+  }
+
+  /** Tout ce que ce monde a créé sur la carte graphique est rendu (changement de parcours). */
+  dispose() {
+    const E = this.engine;
+    this.ready = false;
+    if (this.terrain) this.terrain.dispose();
+    for (const s of this.systems) if (s.dispose) s.dispose();
+    if (this.atmo) this.atmo.dispose();
+    if (this.tex) for (const t of Object.values(this.tex)) for (const rt of t.rts) rt.dispose();
+    if (E.csm) { E.csm.dispose(); E.csm = null; }
+    // le reste : géométries, matériaux et textures de matériau des objets encore dans la scène
+    for (const o of E.scene.children.slice()) {
+      if (o === E.camera) continue;
+      o.traverse((x) => {
+        if (x.geometry) x.geometry.dispose();
+        for (const m of [].concat(x.material || [], x.customDepthMaterial || [])) { for (const k in m) if (m[k] && m[k].isTexture && k !== 'envMap') m[k].dispose(); m.dispose(); }
+        if (x.isInstancedMesh || x.isBatchedMesh) x.dispose();
+      });
+      E.scene.remove(o);
+    }
+    E.scene.environment = null;
+    E.surface.list.length = 0; E.frameHooks.length = 0;
   }
 }
 

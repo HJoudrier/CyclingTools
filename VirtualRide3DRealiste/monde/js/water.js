@@ -32,7 +32,7 @@ function waterMaterial(engine, u, cfg) {
       .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n' + EAU_REFLET)
       .replace('#include <opaque_fragment>', EAU_FINAL + '#include <opaque_fragment>\n' + EAU_FOND);
   };
-  m.customProgramCacheKey = () => 'eau-v2|' + cfg.ssr + cfg.detail;
+  m.customProgramCacheKey = () => 'eau-v3|' + cfg.ssr + cfg.detail;
   engine.prepare(m, { transparent: true });
   return m;
 }

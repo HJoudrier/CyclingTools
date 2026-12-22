@@ -20,7 +20,7 @@ import { rng, cellSeed, hash2, patch, treeKind, understory, bloom, colony, ling 
 export const VQ = [
   { lod: [13, 42, 92], atlas: 256, imp: 96, fill: 0.40, fine: 230, far: [950, 1150], clump: 40, blend: 0, shrubs: 0.5, motion: false },
   { lod: [26, 78, 160], atlas: 512, imp: 128, fill: 0.75, fine: 390, far: [1350, 1620], clump: 32, blend: 420, shrubs: 1, motion: true },
-  { lod: [42, 120, 230], atlas: 512, imp: 160, fill: 0.95, fine: 490, far: [1750, 2100], clump: 32, blend: 800, shrubs: 1.4, motion: true },
+  { lod: [42, 120, 230], atlas: 512, imp: 128, fill: 0.95, fine: 490, far: [1750, 2100], clump: 32, blend: 800, shrubs: 1.4, motion: true },
 ];
 const STRIDE = 10, CELL = 32;
 const SMALL = new Set(['vine', 'sapling']);   // pas d'imposteur
@@ -70,7 +70,8 @@ export class Vegetation {
     E.scene.add(this.group);
     for (const m of this.list) if (!m.clump) {
       m.draw = m.lods.map((g, i) => this._inst(g, this.lods[i].material, 32));
-      m.shade = [1, 2].map((i) => this._shadow(m.lods[i], this.lods[0].depth));
+      // ombres : un lot par cascade et par niveau ; la première cascade garde le modèle intermédiaire, les plus lointaines le plus léger
+      m.shade = E.csm.groups.map((g, c) => (c < 2 ? [1, 2] : [2]).map((i) => this._shadow(g, m.lods[i], this.lods[0].depth)));
     }
     // imposteurs : un matériau par couronne (tuiles fines, moyennes, horizon), avec ou sans mélange des trois vues
     const near = [r2 * (1 - F), r2 * (1 + F)], imp = (range) => {
@@ -83,6 +84,11 @@ export class Vegetation {
     this.lastPos = new THREE.Vector3(1e9, 0, 0); this.lastDir = new THREE.Vector3();
     this.frustum = new THREE.Frustum(); this._m = new THREE.Matrix4(); this._s = new THREE.Sphere(); this._d = new THREE.Vector3();
     this.dirty = true;
+    this._masks = new Uint8Array(4096);
+    // imposteurs : chaque tuile ne va que dans les cascades où son ombre peut se voir
+    E.csm.onCascade.push((i) => {
+      for (const t of this.tiles.values()) if (t.imp && t.level < 2) { const s = t.imp.geometry.boundingSphere, c = s.center; t.imp.mesh.castShadow = (E.csm.mask(c.x, c.y, c.z, s.radius) >> i & 1) === 1; }
+    });
     this.scatter = new Scatter(this);
     world.terrain.onTile((ev, slot) => {
       const key = slot.level + ':' + slot.tx + ',' + slot.tz;
@@ -102,12 +108,12 @@ export class Vegetation {
     return m;
   }
 
-  // porteur d'ombre seul : dessiné par la passe des ombres, vide dans la passe visible
-  _shadow(geo, depth) {
-    const m = this._inst(geo, this.lods[0].material, 32);
-    m.castShadow = true; m.receiveShadow = false; m.customDepthMaterial = depth; m.n = 0;
-    m.onBeforeShadow = function () { this.count = this.n; };
-    m.onAfterShadow = function () { this.count = 0; };
+  // porteur d'ombre seul, dans le groupe de sa cascade (js/shadows.js) : invisible dans la vue ; ni teinte ni ombre reçue
+  _shadow(group, geo, depth) {
+    const m = new THREE.InstancedMesh(geo, this.lods[0].material, 8);
+    m.count = 0; m.visible = false; m.castShadow = true; m.frustumCulled = false; m.matrixAutoUpdate = false; m.customDepthMaterial = depth;
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    group.add(m);
     return m;
   }
 
@@ -116,7 +122,7 @@ export class Vegetation {
     let cap = m.instanceMatrix.count; while (cap < n) cap *= 2;
     m.dispose();   // libère les anciens tampons d'instances
     m.instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(cap * 16), 16).setUsage(THREE.DynamicDrawUsage);
-    m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage);
+    if (m.instanceColor) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage);
   }
 
   /** Bosquets : une quinzaine d'arbres simplifiés fondus en un maillage, photographiés comme un seul arbre (HLOD). */
@@ -314,21 +320,21 @@ export class Vegetation {
     if (this.queue.length) {
       const p = camera.position, dist = (q) => { const s = [128, 512, 2048][q.slot.level]; return Math.hypot((q.slot.tx + 0.5) * s - p.x, (q.slot.tz + 0.5) * s - p.z) - s * 0.7; };
       this.queue.sort((a, b) => dist(b) - dist(a));
-      const n = this.world.engine.frame < 2 ? this.queue.length : 1;
-      for (let k = 0; k < n && this.queue.length; k++) this._build(this.queue.pop());
+      const n = this.world.loading ? this.queue.length : 1, B = this.world.budget;
+      if (B.ready('arbres')) { const t = performance.now(); for (let k = 0; k < n && this.queue.length; k++) this._build(this.queue.pop()); B.spent(t); }
     }
     camera.getWorldDirection(this._d);
-    if (this.dirty || camera.position.distanceToSquared(this.lastPos) > 2.2 || this._d.dot(this.lastDir) < 0.9992 || camera.fov !== this.lastFov) this._select(camera);
+    if (this.dirty || camera.position.distanceToSquared(this.lastPos) > 2.2 || this._d.dot(this.lastDir) < 0.9992 || camera.fov !== this.lastFov || this._epoch !== this.engine.csm.epoch) this._select(camera);
     this.scatter.update(dt, camera);
   }
 
-  /** Listes d'instances autour de la caméra : par essence et par niveau, cellules du champ seulement ; ombres sans élimination. */
+  /** Listes d'instances autour de la caméra : par essence et par niveau, cellules du champ seulement ; ombres : par cascade (js/shadows.js, mask). */
   _select(camera) {
-    const p = camera.position, [r0, r1, r2] = this.Q.lod, R = r2 * 1.12 + 2, M = 3;
-    this.dirty = false; this.lastPos.copy(p); this.lastDir.copy(this._d); this.lastFov = camera.fov;
+    const p = camera.position, [r0, r1, r2] = this.Q.lod, R = r2 * 1.12 + 2, M = 3, csm = this.engine.csm, NC = csm.cascades; let B = this._masks;
+    this.dirty = false; this.lastPos.copy(p); this.lastDir.copy(this._d); this.lastFov = camera.fov; this._epoch = csm.epoch;
     camera.updateMatrixWorld();
     this.frustum.setFromProjectionMatrix(this._m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    for (const m of this.list) if (m.draw) { m.c = [0, 0, 0]; m.s = [0, 0]; }
+    for (const m of this.list) if (m.draw) { m.c = m.c || [0, 0, 0]; m.s = m.s || m.shade.map((g) => g.map(() => 0)); m.c.fill(0); for (const s of m.s) s.fill(0); }
     const near = this._cells || (this._cells = []); near.length = 0;
     for (const t of this.tiles.values()) {
       const dt = Math.hypot(t.cx - p.x, t.cz - p.z) - t.half;
@@ -345,16 +351,23 @@ export class Vegetation {
     for (let pass = 0; pass < 2; pass++) {
       if (pass) for (const m of this.list) if (m.draw) {
         m.draw.forEach((d, i) => { this._need(d, m.c[i]); d.count = m.c[i]; d.visible = m.c[i] > 0; m.c[i] = 0; });
-        m.shade.forEach((d, i) => { this._need(d, m.s[i]); d.n = m.s[i]; d.count = 0; d.visible = m.s[i] > 0; m.s[i] = 0; });
+        m.shade.forEach((g, c) => g.forEach((d, i) => { const n = m.s[c][i]; this._need(d, n); d.count = n; d.visible = n > 0; if (n) d.instanceMatrix.needsUpdate = true; m.s[c][i] = 0; }));
       }
+      let j = 0;
       for (const c of near) {
         const D = c.t;
-        if (!pass) { this._s.center.set(c.x, c.y, c.z); this._s.radius = c.r + M; c.see = this.frustum.intersectsSphere(this._s); }
+        if (!pass) { this._s.center.set(c.x, c.y, c.z); this._s.radius = c.r + M; c.see = this.frustum.intersectsSphere(this._s); c.sun = c.d < r2 && csm.mask(c.x, c.y, c.z, c.r, 1.5) > 0; }
         for (let i = c.a; i < c.b; i++) {
           const o = i * FIELDS, m = this.list[D[o + 5]], d = Math.hypot(D[o] - p.x, D[o + 1] - p.y, D[o + 2] - p.z);
           if (d > R) continue;
           // ombre : modèle simplifié près de la caméra, léger au-delà
-          if (d < (m.height < 1.4 ? r0 * 1.6 : r2)) { const l = d < r0 * 1.6 ? 0 : 1, q = m.s[l]++; if (pass) put(m.shade[l], q, D, o); }
+          if (c.sun && d < (m.height < 1.4 ? r0 * 1.6 : r2)) {
+            if (!pass) {
+              if (j === B.length) { B = new Uint8Array(j * 2); B.set(this._masks); this._masks = B; }
+              const h = m.height * D[o + 3] * 0.55; B[j] = csm.mask(D[o], D[o + 1] + h, D[o + 2], Math.max(h, m.radius * D[o + 3]) + 0.3, 1.5);
+            }
+            for (let b = B[j++], k = 0; k < NC && b; k++, b >>= 1) if (b & 1) { const S = m.s[k], l = S.length > 1 && d >= r0 * 1.6 ? 1 : 0, q = S[l]++; if (pass) put(m.shade[k][l], q, D, o); }
+          }
           if (!c.see) continue;
           if (d < r0 * 1.12 + M) { const q = m.c[0]++; if (pass) put(m.draw[0], q, D, o); }
           if (d > r0 * 0.88 - M && d < r1 * 1.12 + M) { const q = m.c[1]++; if (pass) put(m.draw[1], q, D, o); }
@@ -362,7 +375,7 @@ export class Vegetation {
         }
       }
     }
-    for (const m of this.list) if (m.draw) for (const d of [...m.draw, ...m.shade]) if (d.visible) { d.instanceMatrix.needsUpdate = true; d.instanceColor.needsUpdate = true; }
+    for (const m of this.list) if (m.draw) for (const d of m.draw) if (d.visible) { d.instanceMatrix.needsUpdate = true; d.instanceColor.needsUpdate = true; }
     this._selectRocks(p);
   }
 
@@ -400,10 +413,10 @@ export class Vegetation {
 
 // matrice et teinte d'un arbre dans un maillage d'instances
 function put(mesh, k, D, o) {
-  const M = mesh.instanceMatrix.array, C = mesh.instanceColor.array, s = D[o + 3], c = Math.cos(D[o + 4]) * s, n = Math.sin(D[o + 4]) * s, q = k * 16;
+  const M = mesh.instanceMatrix.array, s = D[o + 3], c = Math.cos(D[o + 4]) * s, n = Math.sin(D[o + 4]) * s, q = k * 16;
   M[q] = c; M[q + 1] = 0; M[q + 2] = -n; M[q + 3] = 0; M[q + 4] = 0; M[q + 5] = s * D[o + 9]; M[q + 6] = 0; M[q + 7] = 0;
   M[q + 8] = n; M[q + 9] = 0; M[q + 10] = c; M[q + 11] = 0; M[q + 12] = D[o]; M[q + 13] = D[o + 1]; M[q + 14] = D[o + 2]; M[q + 15] = 1;
-  C[k * 3] = D[o + 6]; C[k * 3 + 1] = D[o + 7]; C[k * 3 + 2] = D[o + 8];
+  if (mesh.instanceColor) { const C = mesh.instanceColor.array; C[k * 3] = D[o + 6]; C[k * 3 + 1] = D[o + 7]; C[k * 3 + 2] = D[o + 8]; }
 }
 function putRock(mesh, k, D, o, f) {
   const M = mesh.instanceMatrix.array, C = mesh.instanceColor.array, s = D[o + 3] * f, c = Math.cos(D[o + 4]), n = Math.sin(D[o + 4]), q = k * 16, g = D[o + 6];

@@ -134,7 +134,7 @@ export class Scape {
       const ux = (cam.x - a.x) / Math.max(a.d, 0.5), uy = (cam.y - a.y) / Math.max(a.d, 0.5), uz = (cam.z - a.z) / Math.max(a.d, 0.5);
       const k = doppler((a.tx * ux + a.tz * uz) * sp, -(this.lv.x * ux + this.lv.y * uy + this.lv.z * uz));
       v.set(a.x, a.y, a.z, 1, a.d, 0, 0.12);
-      v.roll.g.gain.setTargetAtTime((T.roll + 0.6 * T.rumble + T.crunch + T.hiss) * 1.5, t, 0.1);
+      v.roll.g.gain.setTargetAtTime((T.roll + 0.3 * T.rumble + T.crunch + T.hiss) * 1.5, t, 0.1);
       v.roll.f.frequency.setTargetAtTime(T.freq * 1.35 * k, t, 0.06); v.roll.src.playbackRate.setTargetAtTime(k, t, 0.06);
       const libre = (o.P === undefined ? 100 : o.P) < 15 && sp > 2 ? 1 : 0;
       v.wheel.g.gain.setTargetAtTime(libre * 0.10, t, 0.04);

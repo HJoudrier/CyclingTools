@@ -51,6 +51,8 @@ test('étalonnage : les ambiances se partagent l\'image sans rupture', async () 
   assert.equal(top({ sunY: -0.4 }), 'nuit');
   assert.equal(top({ cover: 0.97, rain: 0.6 }), 'pluie');
   assert.equal(top({ cover: 0.97, snow: 1 }), 'neige');
+  assert.equal(top({ cover: 1, storm: 1, rain: 0.9 }), 'orage');
+  assert.ok(GRADES.orage.ev < GRADES.pluie.ev - 0.5, 'l\'orage reste menaçant : l\'exposition automatique ne le rattrape pas');
   let prev = null;
   for (let y = -0.5; y <= 1; y += 0.005) {
     const w = gradeWeights(Object.assign({}, base, { sunY: y, cover: 0.6 }));

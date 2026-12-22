@@ -33,7 +33,7 @@ export class Temporal {
     this.taa = engine.pass(TAA_FRAG, Object.assign({
       tColor: { value: null }, tHist: { value: null }, tHistZ: { value: null }, uOut: { value: new THREE.Vector2() }, uReset: { value: 1 }, uRatio: { value: 1 },
     }, this.exposure.uniforms), lite ? { defines: { LITE: 1 } } : {});
-    this.rcas = engine.pass(RCAS_FRAG, { tColor: { value: null }, uSharp: { value: 0.85 } });
+    this.rcas = engine.pass(RCAS_FRAG, { tColor: { value: null }, uSharp: { value: 0.95 } });
   }
 
   /** Gigue de l'image (pixels de rendu, −0,5 à 0,5) dans v ; false : pas de gigue. */

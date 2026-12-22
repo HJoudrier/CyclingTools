@@ -105,6 +105,8 @@ export class Flags {
 
   begin() { this.n = 0; }
 
+  dispose() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.mesh.customDepthMaterial.dispose(); this.mesh.dispose(); }
+
   push(matrix, cols, row, handCol, phase, vertical) {
     if (this.n >= this.cap) return;
     const k = this.n++;

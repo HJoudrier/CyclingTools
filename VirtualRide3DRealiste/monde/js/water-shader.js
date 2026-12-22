@@ -70,7 +70,7 @@ if (aEau.z < 1.5) {
 vEauP = transformed;
 `;
 
-export const eauPars = (ssrSteps, detail) => /* glsl */`
+export const eauPars = (ssrSteps, detail) => NOISE + /* glsl */`
 uniform sampler2D tClapot, tFlux, tOpaque;
 uniform vec2 uVentE;         // direction du vent (cos, sin)
 uniform float uTempsE, uPente, uGelE, uMoutons, uPluieE, uCaustique;
@@ -107,11 +107,12 @@ vec3 eauNormale(vec3 P, vec3 V, float dist) {
     vec2 l = (a.xy * w0 + b.xy * w1) * norme * force;
     eauVar = ((a.b - dot(a.xy, a.xy)) * w0 + (b.b - dot(b.xy, b.xy)) * w1) * force * force;
     // rides stationnaires des rapides : leur longueur d'onde est celle qui remonte le courant à sa vitesse (2π v² / g)
-    float ks = 9.81 / max(fl.x * fl.x, 0.9);
-    l.x += 0.22 * fx.a * cos(q.x * ks + 1.6 * vnoise(q * 0.5) * 6.28) * smoothstep(0.7, 2.0, fl.x) * (1.0 - smoothstep(60.0, 160.0, dist));
+    vec3 kr = vec3(5.2, 2.4, 1.1), pr = exp(-4.0 * pow(log(kr * max(fl.x * fl.x, 0.9) / 9.81), vec3(2.0)));
+    l.x += 0.16 * fx.a * fx.a * smoothstep(0.35, 0.7, vnoise(q * vec2(0.16, 0.5) + 4.0)) * dot(cos(q.x * kr + 2.4 * vnoise(q * 0.7) * 6.28), pr) * smoothstep(0.7, 2.0, fl.x) * (1.0 - smoothstep(60.0, 160.0, dist));
     s = vTan * l.x + vec2(-vTan.y, vTan.x) * l.y;
     m1 = a.a * w0 + b.a * w1;
-    ecume = fx.b;
+    // l'écume se rassemble en traînées et en paquets, entre lesquels l'eau reste sombre
+    ecume = fx.b * (0.22 + 0.62 * smoothstep(0.25, 0.75, 0.6 * vnoise(q * vec2(0.22, 0.75) - vec2(uTempsE * 0.12, 0.0)) + 0.4 * vnoise(q * vec2(0.6, 1.9))));
   } else {
     // lac : deux échelles de la même tuile, tournées l'une par rapport à l'autre, et des risées qui passent
     vec2 q = eauTourne(P.xz, uVentE), r2 = vec2(0.83, 0.56);
@@ -195,7 +196,7 @@ float eauBord = (1.0 - smoothstep(0.02, vEau.z > 1.5 ? 0.16 : 0.09, eauD0)) * (1
 
 // absorption (Beer-Lambert, par mètre) et lumière renvoyée par l'eau : lac de montagne clair à laiteux, mare trouble, rivière
 vec3 eauSig, eauVol;
-if (vEau.z > 1.5) { eauSig = vec3(0.50, 0.23, 0.29); eauVol = vec3(0.012, 0.032, 0.027); }
+if (vEau.z > 1.5) { eauSig = vec3(0.56, 0.31, 0.37); eauVol = vec3(0.012, 0.025, 0.020); }
 else if (vEau.z > 0.5) { eauSig = vec3(1.5, 1.15, 2.1); eauVol = vec3(0.030, 0.036, 0.014); }
 else { eauSig = mix(vec3(0.42, 0.13, 0.12), vec3(0.62, 0.30, 0.32), vEau.w); eauVol = mix(vec3(0.004, 0.022, 0.030), vec3(0.020, 0.068, 0.070), vEau.w); }
 float eauCosT = sqrt(1.0 - (1.0 - eauV.y * eauV.y) * 0.5625), eauCosL = sqrt(1.0 - (1.0 - uLightDir.y * uLightDir.y) * 0.5625);

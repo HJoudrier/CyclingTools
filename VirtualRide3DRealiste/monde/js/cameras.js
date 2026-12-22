@@ -2,9 +2,10 @@
    obturation : post/photo.js) :
      poursuite          22 mm, derrière le coureur : elle prend du retard quand il accélère, l'objectif s'ouvre avec la vitesse, le regard
                         entre dans le virage avant lui ;
-     moto TV            devant, de trois quarts, du côté où le soleil éclaire le visage ; 60 mm à f/2, fond flou ;
+     moto TV            devant, de trois quarts, du côté où le soleil éclaire le visage, là où aucun autre coureur ne cache le sujet ; elle se
+                        rapproche s'il le faut (28 à 72 mm, f/2,8) et garde le même cadrage ; fond légèrement flou ;
      hélicoptère        haut et loin, 55 mm, en lente rotation ;
-     vue cycliste       sur le casque, 15 mm, tremblée par la route, penchée dans les virages ;
+     vue cycliste       sur le casque, 14 mm : la route, et en bas le cintre et les mains ; tremblée par la route, penchée dans les virages ;
      bord de route      caméra posée au ras du bas-côté, qui suit le passage au téléobjectif, puis se replace plus loin ;
      drone              35 mm, au-dessus, qui précède ;
      réalisation        change de plan toutes les 9 à 18 secondes selon la course (sprint, descente, montagne).
@@ -29,12 +30,15 @@ export const CAMERAS = [
 /** Réglages de chaque caméra : focale (mm), ouverture, obturation (s), tremblement de l'opérateur (rad), distorsion. */
 const RIG = {
   chase: { mm: 22, f: 5.6, t: 1 / 240, hand: 0.0012, distort: 0 },
-  tv: { mm: 60, f: 2, t: 1 / 200, hand: 0.0022, distort: 0 },
+  tv: { mm: 60, f: 2.8, t: 1 / 240, hand: 0.0022, distort: 0 },
   heli: { mm: 55, f: 4, t: 1 / 120, hand: 0.0014, distort: 0 },
-  rider: { mm: 15, f: 8, t: 1 / 200, hand: 0.003, distort: 0.06 },
-  roadside: { mm: 85, f: 2.2, t: 1 / 160, hand: 0.0011, distort: 0 },
+  rider: { mm: 14, f: 8, t: 1 / 240, hand: 0.003, distort: 0.06 },
+  roadside: { mm: 85, f: 3.2, t: 1 / 160, hand: 0.0011, distort: 0 },
   drone: { mm: 32, f: 4, t: 1 / 100, hand: 0.0012, distort: 0 },
 };
+
+/** Places de la moto TV : avance (m), distance au bord de la chaussée (m, négative : dessus). */
+const TV_SPOTS = [[15, -0.5], [10, -0.4], [7, 0.1], [5, 0.7], [3.4, 1.1]];
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const _a = {}, _b = {};
@@ -62,6 +66,7 @@ export class Director {
     for (const k of ['back', 'lat', 'up', 'yaw', 'ahead', 'mm', 'focus', 'acc', 'v', 'lx', 'ly', 'lz', 'roll']) this.S[k] = new Spring();
     this._v = 0;
     this._los = 0; this._lift = 0;
+    this.tv = [15, 2.5]; this._spot = 0;                        // moto TV : avance et place en travers
   }
 
   get mode() { const m = CAMERAS[this.index].id; return m === 'auto' ? this.autoMode : m; }
@@ -80,11 +85,11 @@ export class Director {
     return h === null ? -1e9 : h;
   }
 
-  /** De combien (m) il faut lever le regard pour que le terrain ne passe pas entre deux points (0 : la vue est libre). */
-  blocked(ax, ay, az, bx, by, bz) {
+  /** De combien (m) il faut lever le point a pour que le terrain ne le sépare pas de b (0 : la vue est libre) ; trees : hauteur des arbres. */
+  blocked(ax, ay, az, bx, by, bz, trees = 0) {
     let m = 0;
     for (let i = 1; i < 12; i++) {
-      const k = i / 12, h = this.ground(ax + (bx - ax) * k, az + (bz - az) * k) + 0.5 - (ay + (by - ay) * k);
+      const k = i / 12, h = this.ground(ax + (bx - ax) * k, az + (bz - az) * k) + 0.5 + (k < 0.85 ? trees : 0) - (ay + (by - ay) * k);
       if (h > 0) m = Math.max(m, h / (1 - k));
     }
     return m;
@@ -108,26 +113,53 @@ export class Director {
     for (let k = 0; k < 30; k++) {
       // dernier recours : debout sur la ligne blanche (pont, muret, ravin)
       const onRoad = k >= 24, s = f.s + 32 + Math.max(0, f.v) * 2.5 + (onRoad ? (k - 24) * 12 : (k >> 1) * 11), side = (k & 1 ? -1 : 1) * this.side;
-      const b = P.sample(s, _b), half = this.world.halfAt(s), off = onRoad ? half - 0.1 : half + 1.3 + (k % 3) * 0.7, i = b.i;
+      const b = P.sample(s, _b), half = this.world.halfAt(s), off = onRoad ? half - 0.1 : half + 0.6 + (k % 3) * 0.6, i = b.i;
       const x = b.x + b.rx * side * off, z = b.z + b.rz * side * off, gy = onRoad ? b.y : this.ground(x, z);
       const drop = !onRoad && L && L.dropL ? (side < 0 ? L.dropL[i] : L.dropR[i]) : 0;
-      let c = k * 0.04 + Math.abs(gy - b.y) * 3 + (onRoad ? 7 : L ? 20 * at(L.bridgeMask, i) + 9 * at(side < 0 ? L.railL : L.railR, i) + (Math.abs(drop) > 1.2 ? 8 : 0) : 0);
-      const y = onRoad ? b.y + 1.55 : clamp(gy, b.y - 0.4, b.y + 1.2) + 0.75;
+      let c = k * 0.04 + Math.abs(gy - b.y) * 3 + (onRoad ? 5 : L ? 20 * at(L.bridgeMask, i) + 9 * at(side < 0 ? L.railL : L.railR, i) + (Math.abs(drop) > 1.2 ? 8 : 0) : 0);
+      const y = onRoad ? b.y + 1.55 : clamp(gy, b.y - 0.4, b.y + 1.2) + 1.35;   // au-dessus des herbes hautes
       for (const d of [-26, -14, 8]) { const q = P.sample(s + d, _a); c += Math.min(8, this.blocked(x, y, z, q.x, q.y + 1, q.z) * 4); }
-      if (!onRoad) c += this._trees(x, z) * 4;
+      if (!onRoad) {
+        // ni dans le public (on ne filmerait que des dos), ni dans un arbre
+        let n = 0;
+        for (const p of (this.world.roadside && this.world.roadside.crowd) || []) if (Math.abs(p.x - x) < 2.5 && Math.abs(p.z - z) < 2.5) n++;
+        c += this._trees(x, z) * 4 + Math.min(12, n * 4);
+      }
       if (c < bestC) { bestC = c; best = { s, x, y, z, side }; }
     }
     return best;
   }
 
-  /** Arbres et rochers à moins de 3 m d'un point (tuiles de végétation du terrain). */
+  /** Moto TV : la place (avance, côté) d'où l'on voit le coureur sans qu'un autre passe devant ; elle ne change que pour y gagner. */
+  _tvSpot(f, px, pz, fresh) {
+    const P = this.world.path, list = (this.world.riders && this.world.riders.list) || [];
+    let best = this.tv, bestC = 1e9;
+    for (let k = 0; k < TV_SPOTS.length * 2; k++) {
+      const ahead = TV_SPOTS[k >> 1][0], side = (k & 1 ? -1 : 1) * this.side;
+      const a = P.sample(f.s + ahead, _b), lat = side * (this.world.halfAt(f.s + ahead) + TV_SPOTS[k >> 1][1]);
+      const cx = a.x + a.rx * lat, cz = a.z + a.rz * lat, dx = px - cx, dz = pz - cz, l = Math.hypot(dx, dz);
+      let c = (k >> 1) * 0.5 + (k & 1) * 0.9 + (!fresh && this.tv[0] === ahead && this.tv[1] * lat > 0 ? -0.8 : 0);
+      for (const o of list) {
+        const ds = o.s - f.s;
+        if (Math.abs(ds) < 0.05 || ds < -2 || ds > ahead + 6) continue;
+        const q = P.sample(o.s, _a), ox = q.x + q.rx * (o.lat || 0) - cx, oz = q.z + q.rz * (o.lat || 0) - cz;
+        const t = (ox * dx + oz * dz) / l, off = Math.abs(ox * dz - oz * dx) / l;   // le long de la visée, et à côté
+        if (t > 0 && t < l - 0.6) c += 4 * clamp(1.6 - off / (0.45 + 0.3 * t / l), 0, 1.2) + (t < 3 && off < 1.4 ? 2 : 0);
+        if (Math.hypot(ox, oz) < 1.3) c += 6;
+      }
+      if (c < bestC) { bestC = c; best = [ahead, lat]; }
+    }
+    this.tv = best;
+  }
+
+  /** Arbres et rochers à moins de 4,5 m d'un point (tuiles de végétation du terrain). */
   _trees(x, z) {
     const levels = this.world.terrain.levels;
     let n = 0;
     for (const lv of levels || []) {
       const slot = lv.tiles.get(Math.floor(x / lv.size) + ',' + Math.floor(z / lv.size)), veg = slot && slot.ready && slot.data && slot.data.veg;
       if (!veg) continue;
-      for (let i = 0; i < veg.length; i += 10) { const dx = veg[i] - x, dz = veg[i + 2] - z; if (dx * dx + dz * dz < 9) n++; }
+      for (let i = 0; i < veg.length; i += 10) { const dx = veg[i] - x, dz = veg[i + 2] - z; if (dx * dx + dz * dz < 20) n++; }
       break;
     }
     return n;
@@ -179,26 +211,29 @@ export class Director {
       roll = clamp(curv * v * v * 0.006, -0.035, 0.035);
     } else if (mode === 'tv') {
       // moto devant, de trois quarts ; le coureur est aux deux tiers de l'image et roule vers le tiers vide
-      const ahead = go('ahead', 15.5 + 1.8 * sway(T * 0.11, 3) + clamp(ac * 0.8, -1.5, 1.5), 1.6);
-      const lat = go('lat', this.side * (Math.min(this.world.halfAt(f.s + ahead), 3.6) - 0.5) + 0.35 * sway(T * 0.17, 4), 1.6);
+      this._spot -= dt;
+      if (fresh || this._spot <= 0) { this._spot = 0.8; this._tvSpot(f, px, pz, fresh); }
+      const ahead = go('ahead', this.tv[0] + sway(T * 0.11, 3) + clamp(ac * 0.8, -1.2, 1.2), 1.3);
+      const lat = go('lat', this.tv[1] + 0.25 * sway(T * 0.17, 4), 1.3);
       const a = P.sample(f.s + ahead, _b);
       tgt.set(a.x + a.rx * lat, a.y + go('up', 1.45 + 0.2 * sway(T * 0.13, 5), 1.6), a.z + a.rz * lat);
-      _d.set(px - tgt.x, 0, pz - tgt.z).normalize();
-      const third = 0.75 * -this.side;   // décalage du regard, dans le plan de l'image
+      _d.set(px - tgt.x, 0, pz - tgt.z);
+      const dist = _d.length(), third = 0.045 * dist * -Math.sign(lat);   // décalage du regard, dans le plan de l'image
+      _d.divideScalar(dist);
       look.set(px + _d.z * -third, py + 0.95, pz + _d.x * third);
-      mm = R.mm + 6 * sway(T * 0.09, 6);
+      mm = clamp(dist * 5.2, 28, 72) + 3 * sway(T * 0.09, 6);
     } else if (mode === 'heli') {
       const ang = this.orbit + T * 0.045, r = 125;
       tgt.set(px + Math.cos(ang) * r, py + 72 + 6 * sway(T * 0.05, 7), pz + Math.sin(ang) * r);
       look.set(px + tx * 5, py + 1, pz + tz * 5);
       mm = R.mm + 8 * sway(T * 0.06, 8);
     } else if (mode === 'rider') {
-      // caméra sur le casque : devant le visage, elle suit la tête (penchée, tremblée par la route)
-      const a = P.sample(f.s + 0.42, _b), head = (f.head || 1.55) - 0.03;
+      // caméra sur le casque : elle suit la tête (penchée, tremblée par la route) et regarde la route, le cintre au bas de l'image
+      const a = P.sample(f.s + 0.04, _b), head = (f.head || 1.55) + 0.05;
       const lat = f.lat + Math.sin(f.lean || 0) * head;
       tgt.set(a.x + a.rx * lat, a.y + 0.04 + head * Math.cos(f.lean || 0), a.z + a.rz * lat);
-      const b = P.sample(f.s + go('ahead', 9 + v * 0.7, 3), _b);
-      look.set(px + go('lx', b.x + b.rx * f.lat * 0.5 - px, 5), py + go('ly', b.y - 0.55 - py, 4), pz + go('lz', b.z + b.rz * f.lat * 0.5 - pz, 5));
+      const b = P.sample(f.s + go('ahead', 7 + v * 0.35, 3), _b);
+      look.set(px + go('lx', b.x + b.rx * f.lat * 0.5 - px, 5), py + go('ly', b.y - 2.35 - py, 4), pz + go('lz', b.z + b.rz * f.lat * 0.5 - pz, 5));
       mm = R.mm - 1.5 * clamp((v - 10) / 10, 0, 1);
       roll = -(f.lean || 0) * 0.55;
     } else if (mode === 'roadside') {
@@ -217,9 +252,10 @@ export class Director {
 
     // ni sous le terrain ni sous la route ; le relief ne cache pas le coureur (vérifié quatre fois par seconde)
     const gy = this.ground(tgt.x, tgt.z);
-    if (tgt.y < gy + 0.55) tgt.y = gy + 0.55;
+    const clear = mode === 'heli' ? 45 : 0.55;
+    if (tgt.y < gy + clear) tgt.y = gy + clear;
     this._los -= dt;
-    if (fresh || this._los <= 0) { this._los = 0.25; this._lift = mode === 'rider' || mode === 'roadside' ? 0 : Math.min(60, this.blocked(tgt.x, tgt.y, tgt.z, px, py + 1.2, pz)); }
+    if (fresh || this._los <= 0) { this._los = 0.25; this._lift = mode === 'rider' || mode === 'roadside' ? 0 : Math.min(90, this.blocked(tgt.x, tgt.y, tgt.z, px, py + 1.2, pz, mode === 'heli' ? 18 : 0)); }
     tgt.y += fresh ? this.lift.set(this._lift) : this.lift.step(this._lift, 2, dt);
 
     const cam = this.cam, ph = this.photo;
@@ -240,7 +276,7 @@ export class Director {
     ph.focal = go('mm', mm, mode === 'roadside' ? 6 : 1.8);
     ph.aperture = R.f; ph.shutter = R.t; ph.distort = R.distort;
     ph.focus = Math.max(0.5, mode === 'rider' ? 12 : go('focus', Math.hypot(px - tgt.x, py + focusY - tgt.y, pz - tgt.z), 6));
-    const fov = fovOf(ph.focal), near = mode === 'rider' ? 0.08 : 0.25;
+    const fov = fovOf(ph.focal), near = mode === 'rider' ? 0.34 : 0.25;   // vue cycliste : rien des manches ni du buste, tout près de l'objectif
     if (Math.abs(cam.fov - fov) > 0.002 || cam.near !== near) { cam.fov = fov; cam.near = near; cam.updateProjectionMatrix(); }
     if (fresh) { this.cut = false; this.engine.cut = true; }
     return mode;

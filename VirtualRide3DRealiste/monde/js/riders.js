@@ -31,9 +31,11 @@ const BODY_ATTRS = [['aTint', 4], ['aWho', 3]], BIKE_ATTRS = [['aPaint', 4], ['a
 /* ---------------------------------------------------------------- lots instanciés */
 
 class Batch {
-  constructor(group, geo, mat, depth, cap, attrs) {
+  constructor(group, geo, mat, depth, cap, attrs, share) {
     this.cap = cap;
-    const g = geo.clone();
+    // share : tampons de sommets communs avec un autre lot (seuls les attributs d'instance sont propres au lot)
+    const g = share ? new THREE.BufferGeometry() : geo.clone();
+    if (share) { g.setIndex(geo.index); for (const k in geo.attributes) if (!geo.attributes[k].isInstancedBufferAttribute) g.setAttribute(k, geo.attributes[k]); g.boundingSphere = geo.boundingSphere; }
     this.attrs = {};
     for (const [name, size] of attrs) {
       const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * size), size);
@@ -58,11 +60,25 @@ class Batch {
     if (vals) for (const name in vals) { const a = this.attrs[name], v = vals[name]; for (let q = 0; q < a.itemSize; q++) a.array[k * a.itemSize + q] = v[q]; }
   }
   end() {
-    this.mesh.count = this.n;
+    this.mesh.count = this.n; this.mesh.visible = this.n > 0;
+    if (!this.n) return;
     this.mesh.instanceMatrix.needsUpdate = true;
     for (const a of Object.values(this.attrs)) a.needsUpdate = true;
   }
-  dispose(group) { group.remove(this.mesh); this.mesh.geometry.dispose(); this.mesh.dispose(); }
+  dispose() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); this.mesh.dispose(); }
+}
+
+/** Ombres d'un modèle : un petit lot par cascade (js/shadows.js), avec le maillage complet dans la première, celle du sujet, et le plus léger ensuite. */
+class Casters {
+  constructor(csm, near, far, mat, depth, cap, attrs) {
+    this.lots = csm.groups.map((g, i) => { const src = i ? far : near; return src ? new Batch(g, src.mesh.geometry, mat, depth, cap, attrs, true) : null; });
+    if (near) near.mesh.castShadow = false;
+    if (far) far.mesh.castShadow = false;
+  }
+  begin() { for (const l of this.lots) if (l) l.begin(); }
+  push(mask, matrix, vals) { for (let i = 0; mask; i++, mask >>= 1) if (mask & 1 && this.lots[i]) this.lots[i].push(matrix, vals); }
+  end() { for (const l of this.lots) if (l) l.end(); }
+  dispose() { for (const l of this.lots) if (l) l.dispose(); }
 }
 
 const TEAM_PATTERNS = [1, 2, 3, 4, 5, 6, 0, 2];
@@ -132,7 +148,7 @@ export class Riders {
     this.meKey = key;
     this.meGear = G;
     this._model('me|' + key, G, 1);
-    if (old) { for (const b of old.batches) b.dispose(this.group); this.models.delete(old.key); this.bodies.delete(old.key); }
+    if (old) { for (const b of old.batches) b.dispose(); this.models.delete(old.key); this.bodies.delete(old.key); }
   }
 
   /** Modèle (corps fin et simplifiés, vélo) d'un équipement, avec ses lots instanciés. */
@@ -155,25 +171,31 @@ export class Riders {
         hair = { rest, inv: ponytailInverse(rest) };
         fineGeo = mergeGeometries([fineGeo, ponytailGeometry(J, morph, COL.HAIR, me ? D.strands : 36)]);
       }
-      const midGeo = me ? null : buildBody(J, G, 0.021), coarseGeo = me ? null : buildBody(J, G, 0.036);
-      renameSkin(fineGeo); if (midGeo) renameSkin(midGeo); if (coarseGeo) renameSkin(coarseGeo);
+      const midGeo = me ? null : buildBody(J, G, 0.021), coarseGeo = buildBody(J, G, 0.036);   // joueur : le modèle léger ne sert qu'aux ombres
+      renameSkin(fineGeo); if (midGeo) renameSkin(midGeo); renameSkin(coarseGeo);
       const racing = G.position === 'hoods' || G.position === 'drops' || G.position === 'tops';
       BD = { morph, P, fineGeo, midGeo, coarseGeo, hair, restInv: restInverse(J), stand: plan(bike.layout, 'hoods', true, morph), tops: racing && bike.layout.F.bar !== 'flat' ? plan(bike.layout, 'tops', false, morph) : null };
       this.bodies.set(bodyKey, BD);
     }
     const { morph, fineGeo, midGeo, coarseGeo } = BD;
-    const far = me ? null : buildBike(G, true);
+    const far = buildBike(G, true);
     const bodyLot = (geo, n) => new Batch(this.group, geo, this.bodyMat, this.bodyDepth, n, BODY_ATTRS), bikeLot = (geo, n) => new Batch(this.group, geo, this.bikeMat, this.bikeDepth, n, BIKE_ATTRS);
     const M = {
       key, G, layout: bike.layout, morph, restInv: BD.restInv, hair: BD.hair, spokes: bike.spokes,
       plans: { seat: BD.P, stand: BD.stand, tops: BD.tops },
       fine: bodyLot(fineGeo, me ? 1 : D.near * 2),
       mid: midGeo ? bodyLot(midGeo, cap) : null,
-      coarse: coarseGeo ? bodyLot(coarseGeo, cap) : null,
-      bikeFar: far ? bikeLot(far.static, cap) : null,
+      coarse: bodyLot(coarseGeo, cap),
+      bikeFar: bikeLot(far.static, cap),
       bike: bikeLot(bike.static, cap), front: bikeLot(bike.front, cap), rear: bikeLot(bike.rear, cap), crank: bikeLot(bike.crank, cap),
     };
-    M.batches = [M.fine, M.mid, M.coarse, M.bike, M.bikeFar, M.front, M.rear, M.crank].filter(Boolean);
+    // ombres : le joueur garde son corps complet près de lui, les autres le modèle intermédiaire ; au-delà de la première cascade, modèles légers
+    const sh = (near, light, mat, depth, attrs) => new Casters(this.engine.csm, near, light, mat, depth, me ? 1 : 48, attrs), B = this.bodyMat, K = this.bikeMat;
+    M.fine.mesh.castShadow = false;
+    M.shBody = sh(me ? M.fine : M.mid, M.coarse, B, this.bodyDepth, BODY_ATTRS);
+    M.shBike = sh(M.bike, M.bikeFar, K, this.bikeDepth, BIKE_ATTRS);
+    M.shPart = [M.front, M.rear, M.crank].map((b) => sh(b, null, K, this.bikeDepth, BIKE_ATTRS));
+    M.batches = [M.fine, M.mid, M.coarse, M.bike, M.bikeFar, M.front, M.rear, M.crank, M.shBody, M.shBike, ...M.shPart].filter(Boolean);
     this.models.set(key, M);
     return M;
   }
@@ -288,6 +310,8 @@ export class Riders {
       const ax = this._p.copy(L.htTop).sub(L.htBot).normalize();
       T[o4 + ST.headY] = L.htBot.y; T[o4 + ST.headZ] = L.htBot.z; T[o4 + ST.axisY] = ax.y; T[o4 + ST.axisZ] = ax.z;
       T[o4 + ST.cadence] += ((S.cadence * 9.5493) - T[o4 + ST.cadence]) * (fresh ? 1 : 1 - Math.exp(-dt * 2));
+      // cascades où l'ombre du coureur peut se voir (js/shadows.js)
+      const sun = this.engine.csm.mask(x, y + 0.9, z, 1.2);
       /* --- niveau de détail : d'après la taille à l'écran, avec une marge ; l'ancien et le nouveau se fondent en un tiers de seconde --- */
       const V = a.body, K = a.bike, d = o._d;
       V.aWho[0] = row;
@@ -300,15 +324,17 @@ export class Riders {
         V.aWho[1] = Math.max(0.002, a.lodT); lots[a.lod].push(this._m, V);
         if (a.lodT < 1) { V.aWho[1] = -Math.max(0.002, a.lodT); lots[a.lodOld].push(this._m, V); }
       }
+      if (sun) M.shBody.push(sun, this._m, V);
       // vélo : cadre, roues, pédalier ; au loin, un seul maillage allégé (même fondu)
       const wasFar = !isMe && a.lodOld === 2, isFar = !isMe && a.lod === 2, blend = !isMe && wasFar !== isFar && a.lodT < 1 ? Math.max(0.002, a.lodT) : 1;
       const parts = T, pb = base + COL.PARTS * 16;
       const part = (lot, k, w, f) => {
         K.aPaint[3] = f; K.aPaint2[3] = row + 256 * k; lot.push(w, K);
+        if (sun) (k ? M.shPart[k - 1] : M.shBike).push(sun, w, K);
         if (fresh) _b.identity(); else _b.multiplyMatrices(_inv.copy(w).invert(), a.parts[k]);
         _b.toArray(parts, pb + k * 16); a.parts[k].copy(w);
       };
-      if (isFar || blend < 1) { K.aPaint[3] = isFar ? blend : -blend; K.aPaint2[3] = row; M.bikeFar.push(this._m, K); }
+      if (isFar || blend < 1) { K.aPaint[3] = isFar ? blend : -blend; K.aPaint2[3] = row; M.bikeFar.push(this._m, K); if (isFar && blend === 1) M.shBike.push(sun & ~1, this._m, K); }
       if (!isFar || blend < 1) {
         const f = isFar ? -blend : blend, w = this._m2;
         part(M.bike, PIECE.FRAME, this._m, f);
@@ -352,7 +378,17 @@ export class Riders {
   addCrowd(list) {
     if (!list || !list.length) return;
     const make = (geo, cap) => { renameSkin(geo); return new Batch(this.group, geo, this.bodyMat, this.bodyDepth, cap, BODY_ATTRS); };
+    make.casters = (near, far, cap) => new Casters(this.engine.csm, near, far, this.bodyMat, this.bodyDepth, cap, BODY_ATTRS);
     this.crowd = new Crowd(this.world, this.group, this.U, list, make, { D: this.boneData, W: ROW_W * 4, first: MAXR, prev: COL.PREV, skins: SKINS, state: (row, st) => this._state(row, st) });
+  }
+
+  dispose() {
+    for (const M of this.models.values()) for (const b of M.batches) b.dispose();
+    this.veil.dispose();
+    if (this.crowd) this.crowd.dispose();
+    this.boneTex.dispose(); this.U.uKit.value.dispose();
+    for (const m of [this.bodyMat, this.bodyDepth, this.bikeMat, this.bikeDepth]) m.dispose();
+    this.group.removeFromParent();
   }
 
   /** Position du joueur pour la caméra (vue cycliste : la tête). */

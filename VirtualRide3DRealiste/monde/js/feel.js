@@ -98,7 +98,7 @@ export class Feel {
 
   _splash(fx, me, q, k) {
     const v = me.v || 0, lat = me.lat || 0;
-    fx.burst('flaque', { x: q.x + q.rx * lat + q.tx * 0.4, y: q.y + 0.06, z: q.z + q.rz * lat + q.tz * 0.4 }, { n: Math.round(46 * k), sol: q.y, dir: { x: q.tx * v * 0.75, y: 0, z: q.tz * v * 0.75 } });
+    fx.burst('flaque', { x: q.x + q.rx * lat + q.tx * 0.4, y: q.y + 0.06, z: q.z + q.rz * lat + q.tz * 0.4 }, { n: Math.round(80 * k), sol: q.y, dir: { x: q.tx * v * 0.75, y: 0, z: q.tz * v * 0.75 } });
     this.kick(0.03, 0.12, 0.35 * k, 0.16);
     this.sound('flaque', k * Math.min(1, v / 10));
   }

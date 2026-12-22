@@ -297,6 +297,7 @@ export class Clouds {
     }, this.density), { defines: { STEPS: S.steps, LIGHT: S.light } });
     this.slice = -1;       // tranche suivante du tour en cours (−1 : tout refaire)
     this.cycle = 0;
+    this.rush = 0;         // tours pressés restant à faire après un saut d'heure ou de temps (4 tranches par image au lieu d'une)
     this._shKey = new THREE.Vector4(1e9, 0, 0, 0);
     this._shSun = new THREE.Vector3();
   }
@@ -330,19 +331,24 @@ export class Clouds {
     this.engine.draw(this.shadowMat, this.rtShadow);
   }
 
-  /** Avance le panorama d'une tranche (ou le refait tout entier : full). eye : position de la caméra. */
-  render(eye, full) {
-    const E = this.engine, S = this.S, U = this.march.uniforms, u = this.u, D = this.density;
-    if (this.slice < 0) full = true;
-    this._shadow(eye, full);
-    const n = full ? 2 : 1;   // un second tour : le bruit du premier s'atténue
+  /**
+   * Avance le panorama d'une tranche. eye : position de la caméra. jump : l'heure ou le temps a sauté ; tout est refait, d'un coup sur un
+   * changement de plan, sinon étalé sur 8 images (l'ancien ciel reste affiché jusqu'au bout du premier tour). Rend true quand un ciel neuf
+   * vient d'être terminé après un saut.
+   */
+  render(eye, jump) {
+    const E = this.engine, S = this.S, U = this.march.uniforms, u = this.u, D = this.density, full = this.slice < 0 || (jump && E.cut);
+    this._shadow(eye, full || jump);
+    if (full) this.rush = 0; else if (jump) { this.rush = 2; this.slice = 0; }
+    let fresh = full;
+    const n = full ? 2 : this.rush ? 4 : 1;   // d'un coup : un second tour, le bruit du premier s'atténue
     for (let k = 0; k < n; k++) {
       if (full || this.slice === 0) {
         // un tour garde les mêmes réglages du début à la fin : pas de couture entre les tranches
         U.uEyeP.value.copy(U.uEye.value); U.uOffP.value.copy(U.uOff.value); U.uAltP.value = this._alt || 0;
         U.uEye.value.copy(eye); U.uOff.value.copy(u.uCloudOff.value);
         this._alt = u.uCloudAlt.value;
-        U.uHist.value = full ? (k ? 0.5 : 0) : 0.62;
+        U.uHist.value = full ? (k ? 0.5 : 0) : this.rush ? 1 - this.rush / 2 : 0.62;
         U.uSeed.value = this.cycle++ % 64;
         U.tHist.value = this.rt[1].texture;
       }
@@ -352,10 +358,11 @@ export class Clouds {
       w.scissor.set(x0, 0, x1 - x0, S.h);
       E.draw(this.march, w);
       if (!full) this.slice++;
-      if (full || this.slice >= S.slices) { this.rt.push(this.rt.shift()); this.slice = 0; }   // [précédent, dernier, en cours]
+      if (full || this.slice >= S.slices) { this.rt.push(this.rt.shift()); this.slice = 0; if (this.rush && this.rush-- === 2) fresh = true; }   // [précédent, dernier, en cours]
     }
     u.tPanoA.value = this.rt[0].texture; u.tPanoB.value = this.rt[1].texture;
-    u.uPanoK.value = full ? 1 : this.slice / S.slices;
+    u.uPanoK.value = full || this.rush ? 1 : this.slice / S.slices;
+    return fresh && (full || this.rush === 1);
   }
 
   dispose() {

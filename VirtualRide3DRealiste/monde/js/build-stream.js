@@ -3,7 +3,8 @@
    - Près : une seule géométrie porte le niveau 0 (relief complet) puis le niveau 1 ; l'image et chaque cascade d'ombre choisissent leur
      plage d'indices (drawRange), donc un seul appel de dessin par îlot et par vue.
    - Plus loin : le niveau 1 seul. Au-delà : rien, sauf le bloc fusionné du village entier (niveau 2, HLOD), construit au chargement.
-   L'élimination hors champ est celle de three.js (sphère englobante de l'îlot), pour la vue comme pour chaque cascade. */
+   L'élimination hors champ est celle de three.js (sphère englobante de l'îlot) ; pour les ombres, chaque îlot ne va que dans les cascades
+   où son ombre peut se voir (js/shadows.js, mask). */
 import * as THREE from 'three';
 import { Geo } from './build-kit.js';
 
@@ -13,9 +14,11 @@ const DROP = 130;            // m : au-delà de la portée du niveau 0, avant d'
 const COARSE = 60;           // m : demi-côté d'une cascade à partir duquel l'ombre se contente du niveau 1
 
 export class Stream {
-  constructor(engine, group, mat) {
+  constructor(engine, group, mat, budget) {
+    this.budget = budget;   // temps de construction partagé avec la végétation (js/perf.js)
     this.engine = engine; this.group = group; this.mat = mat; this.T = TABLE[engine.Q.level];
     this.chunks = []; this.job = null; this.at = new THREE.Vector3(1e9, 0, 0); this._g = new Geo(1 << 16);
+    engine.csm.onCascade.push((i) => { for (const c of this.chunks) if (c.cast !== false && c.mesh.visible) { const g = c.mesh.geometry.boundingSphere; c.mesh.castShadow = !g || (engine.csm.mask(c.x + g.center.x, c.y + g.center.y, c.z + g.center.z, g.radius) >> i & 1) === 1; } });
   }
 
   /**
@@ -95,11 +98,13 @@ export class Stream {
       this.job = { c: this.next.c, level: this.next.level, pass: this.next.level, i: 0, n0: 0, g: this._g };
       this.next = null; this._g.nv = this._g.ni = 0;
     }
+    const B = this.budget; if (B && !B.ready('maisons')) return;
     const J = this.job, c = J.c, g = J.g, t = performance.now();
     do {
       if (J.i < c.parts.length) { g.lod = J.pass; c.parts[J.i++](g); } else if (J.pass === 0) { J.n0 = g.ni; J.pass = 1; J.i = 0; }
-      else { this._finish(c, g, J.level, J.n0); this.job = null; c.mesh.visible = c.on; this.at.x += 4; return; }
+      else { this._finish(c, g, J.level, J.n0); this.job = null; c.mesh.visible = c.on; this.at.x += 4; break; }
     } while (performance.now() - t < this.T.ms);
+    if (B) B.spent(t);
   }
 
   dispose() { for (const c of this.chunks) { c.mesh.geometry.dispose(); if (c.g1) c.g1.dispose(); } }

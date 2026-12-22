@@ -37,7 +37,7 @@ export class Roadside {
     this.textures = bakeBuildTextures(E.renderer, world.Q.level ? 1024 : 512);
     const signs = makeSigns(), o = { textures: this.textures, atlas: signs.texture, u: world.atmo.u };
     const site = new Site({ L, route, path: world.path, halfAt: (s) => world.halfAt(s) });
-    this.decor = { site, signs, plans: [], stream: new Stream(E, this.group, buildMaterial(E, o)), batch: new PropBatch(E, buildMaterial(E, o), signs) };
+    this.decor = { site, signs, plans: [], stream: new Stream(E, this.group, buildMaterial(E, o), world.budget), batch: new PropBatch(E, buildMaterial(E, o), signs) };
     for (const v of L.villages || []) this._village(v);
     this._lines();
     this._race();

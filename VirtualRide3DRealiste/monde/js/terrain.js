@@ -99,6 +99,11 @@ export class Terrain {
     this.listeners = [];
     this.ready = false;
     this.lastCam = new THREE.Vector3(1e9, 0, 0);
+    // ombre du relief proche : chaque tuile seulement dans les cascades où elle peut se voir (js/shadows.js)
+    const csm = this.engine.csm;
+    if (csm) csm.onCascade.push((i) => {
+      for (const l of [0, 1]) for (const s of this.levels[l].tiles.values()) if (s.mesh) { const c = s.sphere; s.mesh.castShadow = (csm.mask(c.x, c.y, c.z, c.r) >> i & 1) === 1; }
+    });
   }
 
   /** Lance les fils de calcul ; résout quand ils ont construit le paysage. */
@@ -209,6 +214,7 @@ export class Terrain {
     mesh.castShadow = m.level < 2;
     this.group.add(mesh);
     slot.mesh = mesh;
+    const b = g.boundingSphere; slot.sphere = { x: m.x0 + b.center.x, y: b.center.y, z: m.z0 + b.center.z, r: b.radius };
     slot.data = m;
     slot.ready = true;
   }

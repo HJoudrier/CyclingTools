@@ -10,6 +10,9 @@
    - PCSS : la pénombre grandit avec la distance de l'occulteur (disque de Vogel fixe : pas de grain) ; nette au contact, douce sous un arbre.
    - Au-delà et par-dessus : ombre du relief lointain (js/shadow-relief.js), jusqu'à 8 km.
    - Fondu entre cascades ; les cascades lointaines ne sont redessinées qu'une image sur deux à quatre.
+   - Élimination par cascade (`mask`) : un objet n'est dessiné que dans les cascades où son ombre peut être lue — pas dans la suivante quand
+     la précédente le contient tout entier, pas si son ombre tombe hors du champ, pas s'il est plus petit qu'un texel. Un système range
+     ses porteurs d'ombre dans `csm.groups[i]` (un groupe par cascade, invisible dans la vue), ou règle castShadow dans `csm.onCascade`.
    Pour une autre passe (rayons de lumière, particules) : insérer SHADOW_GLSL, ajouter csm.uniforms aux uniformes, appeler
    `csmShadowFast(positionVue)` (une seule lecture, sans pénombre) et `reliefShadow(positionMonde)`.
    Dans les matériaux éclairés, `gSunShadow` (0 à 1) donne l'ombre du soleil au pixel, après lights_fragment_begin. */
@@ -20,9 +23,10 @@ import { ReliefShadow, RELIEF_GLSL } from './shadow-relief.js';
 const TABLE = [
   { tile: 1536, n: 3, pcf: 6, search: 0, every: [1, 1, 3] },
   { tile: 2048, n: 4, pcf: 16, search: 8, every: [1, 1, 2, 4] },
-  { tile: 3072, n: 4, pcf: 22, search: 14, every: [1, 1, 2, 3] },
+  { tile: 2048, n: 4, pcf: 22, search: 14, every: [1, 1, 2, 3] },
 ];
 const MARGIN = 500;        // recul vers le soleil (m) : portée des objets qui font de l'ombre hors de la vue
+const REACH = 600;         // longueur d'ombre considérée pour l'élimination hors champ (m)
 
 export const SHADOW_GLSL = /* glsl */`
 #ifndef VR_SHADOW
@@ -129,6 +133,21 @@ const DIRECT = /* glsl */`
 }
 #elif`;
 
+/**
+ * Cascades (bits) où dessiner un porteur d'ombre. (u, v) : centre dans le plan de la lumière ; r : rayon ; P : par cascade [u, v, rayon, marge,
+ * texel, glissement par mètre de `slack`] ; solo : la cascade qui contient tout l'objet dispense des suivantes (le fondu commence à 85 % du rayon).
+ */
+export function cascadeMask(u, v, r, P, n, solo, slack) {
+  let m = 0;
+  for (let i = 0; i < n; i++) {
+    const o = i * 6, d = Math.max(Math.abs(u - P[o]), Math.abs(v - P[o + 1])), g = P[o + 3] + slack * P[o + 5];
+    if (d - r > P[o + 2] + g) continue;
+    if (r >= 0.7 * P[o + 4]) m |= 1 << i;
+    if (solo && d + r < 0.82 * P[o + 2] - g) break;
+  }
+  return m;
+}
+
 const _m = new THREE.Matrix4(), _r = new THREE.Matrix4(), _v = new THREE.Vector3(), _c = new THREE.Vector3(), _o = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _x = new THREE.Vector3();
 
 /** Rayon et distance du centre de la plus petite sphère qui contient la pyramide de vue jusqu'à la distance d (k : tangente de la demi-diagonale). */
@@ -177,6 +196,13 @@ class SunShadows {
     Object.assign(this.uniforms, this.relief.uniforms);
     this._rot = new THREE.Matrix4();       // repère de la lumière → monde
     this._inv = new THREE.Matrix4();
+    this._prism = new Float64Array(n * 6); // cascades de l'image, dans le plan de la lumière (voir cascadeMask)
+    this._side = new Float64Array(20);     // plans latéraux du champ : normale, distance, avancée le long de l'ombre
+    this.current = -1;                     // cascade en cours de dessin
+    this.epoch = 0;                        // change quand la lumière a tourné de plus de 0,5° : les listes d'ombre sont à refaire
+    this._mark = new THREE.Vector3();
+    this.onCascade = [];                   // fonctions (i) appelées avant le dessin de la cascade i
+    this.groups = Array.from({ length: n }, (_, i) => { const g = new THREE.Group(); g.name = 'ombres ' + i; g.visible = false; g.matrixAutoUpdate = false; engine.scene.add(g); return g; });
     this._ctr = [];                        // centre de chaque cascade (repère de la lumière, origine du monde), au dernier dessin
     for (let i = 0; i < n; i++) {
       const l = new THREE.DirectionalLight(0xffffff, 4);
@@ -189,7 +215,7 @@ class SunShadows {
       s.map = atlas;
       s.autoUpdate = false; s.needsUpdate = true;
       // three.js efface toute la cible avant chaque lumière : le découpage limite l'effacement à la tuile de la cascade
-      s.getFrameExtents = function () { atlas.scissor.set((i & 1) * T.tile, (i >> 1) * T.tile, T.tile, T.tile); return this._frameExtents; };
+      s.getFrameExtents = () => { this._enter(i); atlas.scissor.set((i & 1) * T.tile, (i >> 1) * T.tile, T.tile, T.tile); return s._frameExtents; };
       engine.scene.add(l, l.target);
       this.lights.push(l);
       this._ctr.push(new THREE.Vector3());
@@ -209,18 +235,59 @@ class SunShadows {
   /** Changement de taille ou de focale : tout est recalculé à la prochaine image. */
   updateFrustums() { this._all = true; }
 
-  /** Avant chaque image : place les cascades autour de la caméra et choisit celles qui sont redessinées. */
-  update() {
-    const E = this.engine, cam = E.camera, U = this.uniforms, n = this.cascades, T = this.T;
-    let all = this._all || E.cut;
-    this._all = false;
+  // three.js va dessiner la cascade i : seul son groupe de porteurs d'ombre est visible
+  _enter(i) {
+    this.current = i;
+    for (let k = 0; k < this.cascades; k++) this.groups[k].visible = k === i;
+    for (const f of this.onCascade) f(i);
+  }
+
+  /** Avant la mise à jour des systèmes : cascades de l'image à venir dans le plan de la lumière et bords du champ, que lit `mask`. */
+  aim() {
+    const E = this.engine, cam = E.camera, n = this.cascades, T = this.T, P = this._prism, L = this._side;
     if (this._dir.angleTo(this.lightDirection) > 0.0005) {
       this._dir.copy(this.lightDirection);
       this._rot.lookAt(_o, this._dir, _up);
       this._inv.copy(this._rot).invert();
-      all = true;
+      this._all = true;
+      if (this._mark.dot(this._dir) < 0.99996) { this._mark.copy(this._dir); this.epoch++; }
     }
     cam.updateMatrixWorld();
+    const kv = Math.tan(cam.fov * Math.PI / 360), k = kv * Math.hypot(1, cam.aspect);
+    const S = cascadeSpheres(n, E.photo ? E.photo.focus : 3.2 / kv, k, this.maxFar), e = this._inv.elements, w = cam.matrixWorld.elements;
+    for (let i = 0; i < n; i++) {
+      const c = S[i].c, x = w[12] - w[8] * c, y = w[13] - w[9] * c, z = w[14] - w[10] * c, o = i * 6;
+      P[o] = e[0] * x + e[4] * y + e[8] * z; P[o + 1] = e[1] * x + e[5] * y + e[9] * z; P[o + 2] = S[i].r;
+      P[o + 3] = 0.3 + (T.every[i] - 1) * (0.6 + 0.02 * c); P[o + 4] = 2 * S[i].r / T.tile; P[o + 5] = 1 + 0.027 * c;
+    }
+    const p = _m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).elements, D = this._dir;
+    for (let q = 0; q < 4; q++) {
+      const a = q >> 1, s = q & 1 ? -1 : 1, x = p[3] + s * p[a], y = p[7] + s * p[4 + a], z = p[11] + s * p[8 + a], l = 1 / Math.hypot(x, y, z), o = q * 5;
+      L[o] = x * l; L[o + 1] = y * l; L[o + 2] = z * l; L[o + 3] = (p[15] + s * p[12 + a]) * l;
+      L[o + 4] = Math.max(0, (L[o] * D.x + L[o + 1] * D.y + L[o + 2] * D.z) * REACH);
+    }
+    this._eye = cam.position;
+    this._low = D.y > -0.2;        // soleil bas : l'ombre d'un grand objet sort par le fond de sa cascade
+  }
+
+  /** Cascades (bits) où dessiner un porteur d'ombre : sphère (x, y, z, r) du monde ; slack : déplacement (m) permis à la caméra avant le prochain appel
+   *  (et rotation : 1,5° par mètre). */
+  mask(x, y, z, r, slack = 0) {
+    const L = this._side, E = this._eye, t = r + 1 + slack + 0.05 * (Math.abs(x - E.x) + Math.abs(y - E.y) + Math.abs(z - E.z));
+    // le volume d'ombre (la sphère, étirée dans le sens de la lumière) est-il tout entier d'un côté du champ ?
+    for (let o = 0; o < 20; o += 5) if (L[o] * x + L[o + 1] * y + L[o + 2] * z + L[o + 3] + L[o + 4] < -t) return 0;
+    const e = this._inv.elements;
+    return cascadeMask(e[0] * x + e[4] * y + e[8] * z, e[1] * x + e[5] * y + e[9] * z, r, this._prism, this.cascades, !this._low || r < 2, slack);
+  }
+
+  /** Avant chaque image : place les cascades autour de la caméra et choisit celles qui sont redessinées. */
+  update() {
+    const E = this.engine, cam = E.camera, U = this.uniforms, n = this.cascades, T = this.T;
+    this.aim();
+    this.current = -1;
+    for (const g of this.groups) g.visible = false;
+    const all = this._all || E.cut;
+    this._all = false;
     this.relief.update(_x.copy(this._dir).negate(), E.cut);
     const kv = Math.tan(cam.fov * Math.PI / 360), k = kv * Math.hypot(1, cam.aspect);
     const focus = E.photo ? E.photo.focus : 3.2 / kv;

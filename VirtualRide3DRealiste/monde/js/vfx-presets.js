@@ -25,15 +25,15 @@ export const KIND_IDS = Object.keys(KINDS);
 export const EFFECTS = {
   // roues
   gerbe: { nature: 'goutte', n: 5, v: [0, 0, 0], disp: [0.35, 0.5, 0.35], pos: 0.05, vie: [0.25, 0.6], t0: 0.0032, t1: 0.0024, a: 0.55, col: [0.9, 0.95, 1] },
-  brouillard: { nature: 'embrun', n: 1, v: [0, 0.3, 0], disp: [0.25, 0.2, 0.25], pos: 0.06, vie: [0.35, 0.7], t0: 0.10, t1: 0.55, a: 0.085, col: [0.92, 0.95, 1] },
-  poussiere: { nature: 'poussiere', n: 1, v: [0, 0.35, 0], disp: [0.4, 0.25, 0.4], pos: 0.08, vie: [1.0, 2.4], t0: 0.18, t1: 1.5, a: 0.16, col: [0.62, 0.55, 0.43] },
+  brouillard: { nature: 'embrun', n: 1, v: [0, 0.3, 0], disp: [0.25, 0.2, 0.25], pos: 0.07, vie: [0.3, 0.65], t0: 0.08, t1: 0.6, a: 0.05, col: [0.85, 0.9, 1] },
+  poussiere: { nature: 'poussiere', n: 1, v: [0, 0.35, 0], disp: [0.4, 0.25, 0.4], pos: 0.08, vie: [1.0, 2.4], t0: 0.18, t1: 1.7, a: 0.2, col: [0.62, 0.55, 0.43] },
   gravillons: { nature: 'gravillon', n: 1, v: [0, 1.4, 0], disp: [0.7, 0.8, 0.7], pos: 0.04, vie: [0.8, 1.6], t0: 0.006, t1: 0.006, a: 1, col: [0.45, 0.41, 0.34] },
   boue: { nature: 'boue', n: 2, v: [0, 1.1, 0], disp: [0.5, 0.7, 0.5], pos: 0.05, vie: [0.35, 0.8], t0: 0.007, t1: 0.007, a: 1, col: [0.085, 0.055, 0.032] },
-  flaque: { nature: 'goutte', n: 46, v: [0, 1.6, 0], disp: [1.3, 1.0, 1.3], pos: 0.16, vie: [0.3, 0.75], t0: 0.004, t1: 0.003, a: 0.6, col: [0.9, 0.95, 1] },
+  flaque: { nature: 'goutte', n: 80, v: [0, 1.6, 0], disp: [1.3, 1.0, 1.3], pos: 0.16, vie: [0.3, 0.75], t0: 0.0075, t1: 0.004, a: 0.75, col: [0.9, 0.95, 1] },
   // coureurs et public
   souffle: { nature: 'souffle', n: 2, v: [0, 0, 0], disp: [0.1, 0.08, 0.1], pos: 0.02, vie: [0.7, 1.3], t0: 0.05, t1: 0.42, a: 0.13, col: [0.95, 0.97, 1] },
   confettis: { nature: 'confetti', n: 320, v: [0, 8.5, 0], disp: [2.6, 2.4, 2.6], pos: 0.25, vie: [3.5, 6.5], t0: 0.022, t1: 0.022, a: 1, col: [[0.72, 0.03, 0.04], [0.85, 0.55, 0.03], [0.04, 0.17, 0.62], [0.85, 0.85, 0.82], [0.05, 0.42, 0.13], [0.7, 0.18, 0.45]] },
-  fumigene: { nature: 'fumee', n: 1, v: [0, 0.9, 0], disp: [0.3, 0.25, 0.3], pos: 0.05, vie: [3.2, 5.0], t0: 0.25, t1: 3.2, a: 0.42, col: [0.75, 0.12, 0.05] },
+  fumigene: { nature: 'fumee', n: 1, v: [0, 0.9, 0], disp: [0.3, 0.25, 0.3], pos: 0.05, vie: [3.5, 6.0], t0: 0.22, t1: 4.2, a: 0.34, col: [0.75, 0.12, 0.05] },
   // paysage
   cheminee: { nature: 'fumee', n: 1, v: [0, 1.0, 0], disp: [0.12, 0.2, 0.12], pos: 0.06, vie: [6, 10], t0: 0.35, t1: 4.2, a: 0.2, col: [0.52, 0.53, 0.56] },
   feuilles: { nature: 'feuille', n: 1, v: [0, -0.3, 0], disp: [0.6, 0.3, 0.6], pos: 1.5, vie: [5, 9], t0: 0.035, t1: 0.035, a: 1, col: [[0.42, 0.16, 0.02], [0.5, 0.27, 0.03], [0.3, 0.09, 0.02], [0.33, 0.28, 0.05]] },
@@ -60,7 +60,7 @@ export function wheelRates(surf, v, wet, out) {
     const k = (w - 0.3) / 0.7;
     if (soft) out.boue = 16 * k * f * (surf === 'grass' ? 0.5 : 1);
     out.gerbe = (soft ? 7 : 26) * k * (0.25 + f) * (v > 3 ? 1 : 0);
-    out.brouillard = 16 * k * f;
+    out.brouillard = 44 * k * f * f;
   } else if (loose) {
     const sec = 1 - w / 0.3;
     out.poussiere = (surf === 'gravel_hard' ? 13 : 9) * sec * (0.25 + 0.75 * f);

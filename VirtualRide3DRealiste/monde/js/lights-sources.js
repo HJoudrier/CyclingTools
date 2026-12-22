@@ -5,7 +5,8 @@
      en panneau, contre-jour froid) sur des mâts ;
    - phare du joueur (faisceau à coupure) et feux arrière rouges de tout le peloton.
    Allumage par cellule photoélectrique : chaque lampadaire s'allume à sa propre lumière du soir et monte en puissance en quelques secondes ;
-   sous l'orage aussi. Les coureurs allument leurs feux au crépuscule, sous la pluie et par temps d'orage. */
+   sous l'orage aussi. Les coureurs allument leurs feux au crépuscule, sous la pluie et par temps d'orage ; de jour, seules les diodes se
+   voient : le faisceau n'éclaire la route que si la lumière ambiante est faible (`beam`). */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { h12js } from './heightfield.js';
@@ -48,12 +49,22 @@ function mastGeometry() {
   return mergeGeometries(parts);
 }
 
+/**
+ * Part du faisceau des feux qui se voit au sol, d'après la hauteur du soleil (degrés) et l'orage (0 à 1). En plein jour, même couvert, le ciel
+ * éclaire la route cent fois plus qu'un phare de vélo ; sous un orage noir, l'équivalent d'un crépuscule vient plus tôt.
+ */
+export function beamShare(el, storm) {
+  const dusk = 3 + 9 * Math.max(0, Math.min(1, (storm - 0.6) / 0.4)), x = Math.max(0, Math.min(1, (dusk - el) / 6));
+  return x * x * (3 - 2 * x);
+}
+
 export class Sources {
   constructor(world, lights) {
     this.world = world; this.lights = lights; this.engine = world.engine;
     this.fixed = [];          // lampes fixes : { l (lumière), kind, seuil, on }
     this.built = false;
     this.lit = 0;             // feux des coureurs (0 à 1)
+    this.beam = 0;            // part du faisceau visible au sol : 0 de jour, 1 la nuit
     this._at = new THREE.Vector3(1e9, 0, 0);
     this._q = {}; this._m = new THREE.Matrix4(); this._e = new THREE.Euler(0, 0, 0, 'YXZ'); this._r = new THREE.Quaternion(); this._p = V(0, 0, 0); this._s = V(1, 1, 1); this._t = V(0, 0, 0);
     this.riders = new Map();  // feux par coureur
@@ -149,6 +160,7 @@ export class Sources {
       this._place(this.mastMesh, this.masts, camera.position);
     }
     const want = el < 3 || wet ? 1 : 0;
+    this.beam = beamShare(el, A.cur.storm);
     this.lit += Math.sign(want - this.lit) * Math.min(Math.abs(want - this.lit), jump ? 1 : dt);
   }
 
@@ -202,11 +214,11 @@ export class Sources {
         const p = this._led(n, mat, 0.86, -0.29, 3.2 * k, 0.05 * k, 0.03 * k), old = e.age === seen - 1;
         move.setXYZ(n++, old ? p.x - e.prev.x : 0, old ? p.y - e.prev.y : 0, old ? p.z - e.prev.z : 0);
         e.prev.copy(p); e.tail.position.copy(p);
-        e.tail.direction.set(0, -0.12, -1).transformDirection(mat); e.tail.position.addScaledVector(e.tail.direction, 0.05); e.tail.on = this.lit;
+        e.tail.direction.set(0, -0.12, -1).transformDirection(mat); e.tail.position.addScaledVector(e.tail.direction, 0.05); e.tail.on = this.lit * this.beam;
         if (e.head) {
           e.head.position.copy(this._led(n, mat, 0.85, 0.56, 2 * k, 2 * k, 2 * k));
           move.setXYZ(n, move.getX(n - 1), move.getY(n - 1), move.getZ(n - 1)); n++;
-          e.head.direction.set(0, -0.085, 1).transformDirection(mat); e.head.up.set(0, 1, 0).transformDirection(mat); e.head.on = this.lit;
+          e.head.direction.set(0, -0.085, 1).transformDirection(mat); e.head.up.set(0, 1, 0).transformDirection(mat); e.head.on = this.lit * this.beam;
         }
         e.age = seen;
       }

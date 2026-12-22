@@ -1,6 +1,7 @@
 /* Virtual Ride 3D Réaliste — moteur de rendu (WebGL 2, HDR en demi-flottants). Une image, dans l'ordre :
      1. ombres en cascade (CSM) ;
-     2. passe opaque (calque 0) : couleur HDR et G-buffer (js/gbuffer.js : normale, rugosité, vitesse, couleur de base), multi-échantillonnée ;
+     2. passe opaque (calque 0) : couleur HDR et G-buffer (js/gbuffer.js : normale, rugosité, vitesse, couleur de base), sans
+        multi-échantillonnage : une image décalée d'une fraction de pixel à chaque fois, l'étape 7 en fait la moyenne ;
      3. profondeur linéaire ;
      4. éclairage en espace écran (js/post/screenlight.js : occlusion ambiante, lumière indirecte, reflets, ombres de contact) ;
      5. composition : cet éclairage, l'ombre des nuages, puis la perspective atmosphérique (brouillard) ;
@@ -8,8 +9,9 @@
      7. accumulation temporelle et changement d'échelle (js/post/temporal.js), exposition ;
      8. objectif et étalonnage (js/post/lens.js : flou de mouvement, profondeur de champ, halo, courbe de tons, couleurs), puis l'écran.
    Conventions : l'image est en luminance de scène jusqu'à l'étape 7, puis exposée (gris moyen ≈ 0,18). `ctx` (contexte de l'image) porte
-   les textures et les matrices d'une passe à l'autre ; `shared` les uniformes communs. Qualités : moyenne, haute (défaut), ultra ; la
-   résolution de rendu s'adapte pour tenir 60 images par seconde. */
+   les textures et les matrices d'une passe à l'autre ; `shared` les uniformes communs. Qualités : moyenne, haute (défaut), ultra. La
+   résolution de rendu (W × H) est une part de celle de la sortie (outW × outH) : renderScale de la qualité, fois l'échelle dynamique
+   (js/post/dynres.js) qui suit le temps de la carte graphique pour tenir 60 images par seconde. */
 import * as THREE from 'three';
 import { SKY_LOOKUP, CLOUDS_GLSL, FOG_GLSL } from './atmosphere.js';
 import { KIND, GBUFFER_READ, DEPTH_READ, patchLit, patchUnlit } from './gbuffer.js';
@@ -18,11 +20,12 @@ import { SurfaceRegistry } from './surface.js';
 import { ScreenLight } from './post/screenlight.js';
 import { Temporal } from './post/temporal.js';
 import { Lens } from './post/lens.js';
+import { DynamicResolution } from './post/dynres.js';
 
 export const QUALITY = {
-  moyenne: { level: 0, label: 'Moyenne', msaa: 2, shadow: 2048, cascades: 3, shadowFar: 450, ao: true, aoHalf: true, bloom: true, maxDpr: 1, grass: 0.55, treeNear: 65, impostorFar: 1800, terrain: [300, 1200, 5000], tex: 1024, people: 0.5 },
-  haute: { level: 1, label: 'Haute', msaa: 4, shadow: 2048, cascades: 4, shadowFar: 800, ao: true, aoHalf: true, bloom: true, maxDpr: 1.25, grass: 1, treeNear: 95, impostorFar: 3000, terrain: [420, 1700, 7500], tex: 1024, people: 1 },
-  ultra: { level: 2, label: 'Ultra', msaa: 4, shadow: 4096, cascades: 4, shadowFar: 1300, ao: true, aoHalf: false, bloom: true, maxDpr: 2, grass: 1.7, treeNear: 140, impostorFar: 4500, terrain: [520, 2200, 10000], tex: 2048, people: 1.4 },
+  moyenne: { level: 0, label: 'Moyenne', renderScale: 0.77, shadow: 2048, cascades: 3, shadowFar: 450, ao: true, aoHalf: true, bloom: true, maxDpr: 1, grass: 0.55, treeNear: 65, impostorFar: 1800, terrain: [300, 1200, 5000], tex: 1024, people: 0.5 },
+  haute: { level: 1, label: 'Haute', renderScale: 1, shadow: 2048, cascades: 4, shadowFar: 800, ao: true, aoHalf: true, bloom: true, maxDpr: 1.25, grass: 1, treeNear: 95, impostorFar: 3000, terrain: [420, 1700, 7500], tex: 1024, people: 1 },
+  ultra: { level: 2, label: 'Ultra', renderScale: 1, shadow: 4096, cascades: 4, shadowFar: 1300, ao: true, aoHalf: false, bloom: true, maxDpr: 2, grass: 1.7, treeNear: 140, impostorFar: 4500, terrain: [520, 2200, 10000], tex: 2048, people: 1.4 },
 };
 
 /** Calques de rendu : passe opaque (défaut), passe transparente. */
@@ -108,6 +111,7 @@ export class Engine {
     this.white = new THREE.Color(1, 1, 1);
     this.cut = true;           // changement de plan : l'historique temporel est oublié
     this._fpsAcc = 0; this._fpsN = 0; this.fps = 60;
+    this.dynres = new DynamicResolution(this.gl);
     const M = () => ({ value: new THREE.Matrix4() }), T = () => ({ value: null });
     /** Uniformes communs à toutes les passes (à passer tels quels : leurs valeurs suivent l'image). */
     this.shared = {
@@ -196,10 +200,9 @@ export class Engine {
   }
 
   _buildTargets() {
-    const Q = this.Q;
     const depth = new THREE.DepthTexture(4, 4);
     depth.type = THREE.UnsignedIntType;
-    const rt = this.rtScene = new THREE.WebGLRenderTarget(4, 4, { count: 4, type: THREE.HalfFloatType, samples: Q.msaa, depthTexture: depth, depthBuffer: true, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    const rt = this.rtScene = new THREE.WebGLRenderTarget(4, 4, { count: 4, type: THREE.HalfFloatType, depthTexture: depth, depthBuffer: true, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
     const [c, n, v, a] = rt.textures;
     c.name = 'couleur'; n.name = 'normale'; v.name = 'vitesse'; a.name = 'albedo';
     n.type = 'UNSIGNED_INT_2_10_10_10_REV';   // sans constante three.js : le nom WebGL est repris tel quel
@@ -249,7 +252,7 @@ export class Engine {
   }
 
   _applyScale(force) {
-    const k = this.scale * (this.Q.renderScale || 1);
+    const k = this.scale * this.Q.renderScale;
     const W = Math.max(2, Math.round(this.outW * k)), H = Math.max(2, Math.round(this.outH * k));
     if (!force && W === this.W && H === this.H) return;
     this.W = W; this.H = H;
@@ -263,7 +266,8 @@ export class Engine {
     this.temporal.setSize(W, H, this.outW, this.outH);
     this.lens.setSize(this.outW, this.outH);
     if (this.csm) this.csm.updateFrustums();
-    this.cut = true;
+    // l'historique de l'accumulation est à la résolution de sortie : un changement d'échelle le garde (pas de saut à l'image)
+    if (force) this.cut = true;
   }
 
   _camera(dt) {
@@ -297,6 +301,7 @@ export class Engine {
     const r = this.renderer, cam = this.camera, ctx = this.ctx, scene = this.scene;
     this.time += dt;
     r.info.reset();
+    if (this.autoScale) this.dynres.begin();
     if (this.csm) this.csm.update();
     this._camera(dt);
     ctx.dt = dt; ctx.frame = this.frame; ctx.cut = this.cut;
@@ -327,6 +332,7 @@ export class Engine {
     ctx.tColor = this.rtHDR.texture;
     ctx.tColor = this.temporal.render(ctx);
     this.lens.render(ctx);
+    this.dynres.end();
     // projection sans gigue pour le reste du jeu (caméras, élimination)
     cam.updateProjectionMatrix();
     this.cut = false;
@@ -341,17 +347,13 @@ export class Engine {
     return b instanceof Uint16Array ? Array.from(b, THREE.DataUtils.fromHalfFloat) : Array.from(b);
   }
 
-  // résolution adaptative : vise 60 images par seconde, entre 60 % et 100 % de la résolution
+  // images par seconde (affichage), et résolution dynamique
   _trackFps(dt) {
     this._fpsAcc += dt; this._fpsN++;
-    if (this._fpsAcc < 1) return;
-    this.fps = this._fpsN / this._fpsAcc;
-    this._fpsAcc = 0; this._fpsN = 0;
+    if (this._fpsAcc >= 1) { this.fps = this._fpsN / this._fpsAcc; this._fpsAcc = 0; this._fpsN = 0; }
     if (!this.autoScale) return;
-    let s = this.scale;
-    if (this.fps < 52) s -= 0.06; else if (this.fps > 59 && s < 1) s += 0.03;
-    s = Math.max(0.6, Math.min(1, s));
-    if (Math.abs(s - this.scale) > 0.001) { this.scale = s; this._applyScale(); }
+    const s = this.dynres.update(dt);
+    if (s) { this.scale = s; this._applyScale(); }
   }
 
   stats() {

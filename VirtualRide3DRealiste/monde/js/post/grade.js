@@ -14,17 +14,18 @@ const LOG0 = Math.log2(EPS), LOGR = Math.log2(MAX + EPS) - LOG0;
  *  hautes lumières (multiplicateurs RVB). */
 export const GRADES = {
   matin: { k: 6900, ev: 0.3, contrast: 1.12, sat: 1.2, shadows: [0.95, 1.0, 1.09], lights: [1.05, 1.0, 0.93] },
-  midi: { k: 6600, ev: 0.4, contrast: 1.16, sat: 1.22, shadows: [0.97, 1.0, 1.05], lights: [1.015, 1.0, 0.98] },
+  midi: { k: 6600, ev: 0.5, contrast: 1.13, sat: 1.22, shadows: [0.97, 1.0, 1.05], lights: [1.015, 1.0, 0.98] },
   soir: { k: 7100, ev: 0.25, contrast: 1.12, sat: 1.22, shadows: [0.93, 0.98, 1.12], lights: [1.08, 1.0, 0.89] },
   nuit: { k: 5600, ev: 0, contrast: 1.1, sat: 0.9, shadows: [0.9, 0.98, 1.14], lights: [1.0, 1.0, 1.0] },
   couvert: { k: 6300, ev: 0.35, contrast: 1.14, sat: 1.12, shadows: [0.98, 1.0, 1.03], lights: [1.0, 1.0, 1.0] },
   pluie: { k: 5900, ev: 0.15, contrast: 1.12, sat: 0.98, shadows: [0.95, 1.0, 1.06], lights: [0.99, 1.0, 1.01] },
+  orage: { k: 5900, ev: -0.8, contrast: 1.2, sat: 0.92, shadows: [0.94, 1.0, 1.07], lights: [0.98, 1.0, 1.03] },
   neige: { k: 6100, ev: 0.35, contrast: 1.12, sat: 1.0, shadows: [0.95, 1.0, 1.07], lights: [1.0, 1.0, 1.01] },
 };
 
 const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-/** Poids de chaque ambiance (somme 1). c : {sunY (sinus de la hauteur du soleil), am (matin), cover, rain, snow} */
+/** Poids de chaque ambiance (somme 1). c : {sunY (sinus de la hauteur du soleil), am (matin), cover, storm, rain, snow} */
 export function gradeWeights(c, out = {}) {
   const night = 1 - sm(-0.16, -0.02, c.sunY), low = (1 - night) * (1 - sm(0.12, 0.42, c.sunY)), day = 1 - night - low;
   const grey = sm(0.5, 0.95, c.cover) * (1 - night) * 0.85, wet = Math.min(1, c.rain * 1.6), snow = Math.min(1, c.snow);
@@ -34,7 +35,8 @@ export function gradeWeights(c, out = {}) {
   out.soir = low * clear * (c.am ? 0 : 1);
   out.midi = day * clear;
   const g = 1 - night - (out.matin + out.soir + out.midi);
-  out.neige = g * snow; out.pluie = g * (1 - snow) * wet; out.couvert = g * (1 - snow) * (1 - wet);
+  const storm = (1 - snow) * sm(0.6, 0.95, c.storm || 0);
+  out.neige = g * snow; out.orage = g * storm; out.pluie = g * (1 - snow - storm) * wet; out.couvert = g * (1 - snow - storm) * (1 - wet);
   return out;
 }
 
@@ -110,7 +112,7 @@ export class Grade {
     this.texture = this.rt.texture;
     this.u = { uWB: { value: new THREE.Matrix3() }, uLook: { value: new THREE.Vector4(1, 1, 1, 0) }, uShadows: { value: new THREE.Vector3(1, 1, 1) }, uLights: { value: new THREE.Vector3(1, 1, 1) } };
     this.mat = engine.pass(LUT_FRAG, this.u);
-    this.cond = { sunY: 0.7, am: true, cover: 0, rain: 0, snow: 0 };
+    this.cond = { sunY: 0.7, am: true, cover: 0, storm: 0, rain: 0, snow: 0 };
     this.w = {}; this.last = {};
     this.t = 0;
   }
@@ -121,7 +123,7 @@ export class Grade {
     if (this.t > 0 && !cut) return;
     this.t = 0.5;
     const A = this.engine.atmo, c = this.cond;
-    if (A) { c.sunY = A.sunDir.y; c.am = A.sunDir.x > 0; c.cover = A.cur.cover; c.rain = A.u.uRain.value; c.snow = A.u.uSnow.value; }
+    if (A) { c.sunY = A.sunDir.y; c.am = A.sunDir.x > 0; c.cover = A.cur.cover; c.storm = A.cur.storm || 0; c.rain = A.u.uRain.value; c.snow = A.u.uSnow.value; }
     gradeWeights(c, this.w);
     let moved = false;
     for (const k in GRADES) if (!(Math.abs(this.w[k] - this.last[k]) < 0.005)) moved = true;
