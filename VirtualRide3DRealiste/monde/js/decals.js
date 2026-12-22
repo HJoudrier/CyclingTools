@@ -78,7 +78,7 @@ export function placeDecals(world) {
       if (s >= c.s1 - 25 || !paved(s) || vill(s) > 0.3) continue;
       const h = world.halfAt(s), word = rnd() < 0.72, rect = word ? words[Math.floor(rnd() * words.length)] : signs[Math.floor(rnd() * signs.length)];
       const hu = word ? Math.min(h - 0.5, 1.2 + rnd() * 1.0) : 0.4 + rnd() * 0.35;
-      add({ s, u: (rnd() - 0.5) * 2 * Math.max(0, h - hu - 0.35), hv: word ? hu * (0.36 + rnd() * 0.16) : hu * (1.1 + rnd() * 0.4), hu, rot: (rnd() - 0.5) * 0.16, kind: T.PAINT, a: 0.45 + rnd() * 0.5, rect, tint: cols[Math.floor(rnd() * cols.length)] });
+      add({ s, u: (rnd() - 0.5) * 2 * Math.max(0, h - hu - 0.35), hv: word ? hu * (0.36 + rnd() * 0.16) : hu * (1.1 + rnd() * 0.4), hu, rot: (rnd() - 0.5) * 0.16, kind: T.PAINT, a: 0.35 + rnd() * 0.45, rect, tint: cols[Math.floor(rnd() * cols.length)] });
     }
   }
   // lignes de la course
@@ -225,7 +225,7 @@ void roadDecals(vec2 uv2, float cellF, vec2 g1, vec2 g2, float px, inout vec3 al
       float path = 0.34 * (vnoise(vec2(al * 0.9, sd * 50.0)) - 0.5) + 0.12 * (vnoise(vec2(al * 4.1, sd * 80.0)) - 0.5);
       float hw = 0.030 + 0.016 * vnoise(vec2(al * 7.0, sd * 30.0)), w = max(0.004, px * 0.8);
       float m = smoothstep(hw + w, hw - w, abs(ac - path)) * smoothstep(L, L - 0.25, abs(al)) * min(1.0, hw / w);
-      alb = mix(alb, vec3(0.020, 0.020, 0.021), m * a * 0.9); rough = mix(rough, 0.42, m * a); tn = normalize(mix(tn, vec3(0.0, 0.0, 1.0), m * 0.7));
+      alb = mix(alb, vec3(0.020, 0.020, 0.021), m * a * 0.9); rough = mix(rough, 0.62, m * a); tn = normalize(mix(tn, vec3(0.0, 0.0, 1.0), m * 0.7));
       h = mix(h, 0.75, m);
     } else if (kd < 3.5) {
       // tache d'huile

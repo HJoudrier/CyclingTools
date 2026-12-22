@@ -419,7 +419,7 @@ vec4 fOak(vec2 uv) {
   float r1 = 1.0 - abs(pfbm(vec2(w.x * 3.0, w.y), 3.0, 4, 201.0)) * 2.4, r2 = 1.0 - abs(pfbm(vec2(w.x * 3.0, w.y), 6.0, 3, 202.0)) * 1.6;
   float h = clamp(0.65 * max(r1, 0.0) + 0.35 * r2, 0.0, 1.0);
   float cut = crackLine(pfbm(vec2(w.x * 2.0, w.y * 3.0), 3.0, 5, 203.0), 0.045) * smoothstep(0.4, 0.6, pvfbm(uv, 7.0, 3, 208.0));
-  return vec4(clamp(0.1 + 0.75 * h - 0.18 * cut + 0.12 * pn(uv, 24.0, 4, 204.0), 0.0, 1.0), cut, 0.0, 0.0);
+  return vec4(clamp(0.1 + 0.75 * h - 0.06 * cut + 0.12 * pn(uv, 24.0, 4, 204.0), 0.0, 1.0), cut, 0.0, 0.0);
 }
 void sOak(vec2 uv, vec4 f, float cv, out vec3 A, out float R) {
   A = mix(vec3(0.050, 0.041, 0.032), vec3(0.150, 0.132, 0.108), clamp(0.7 * f.x + 0.3 * pn(uv, 3.0, 4, 205.0), 0.0, 1.0));
@@ -442,14 +442,15 @@ void sBirch(vec2 uv, vec4 f, float cv, out vec3 A, out float R) {
 }
 // ---- résineux : plaques d'écorce en écailles, sillons rougeâtres
 vec4 fPine(vec2 uv) {
-  vec2 w = warp(uv, 6.0, 0.5, 222.0);
-  vec3 e = pvoronoiEdge(w * 9.0, 9.0, 1.0, 220.0);
-  float pl = smoothstep(0.0, 0.10, e.x + 0.03 * pfbm(uv, 30.0, 3, 223.0));
-  float flake = floor(3.0 * pn(w, 14.0, 3, 224.0)) / 3.0;
-  return vec4(clamp(pl * (0.50 + 0.28 * e.z + 0.22 * flake) + 0.10 * pn(uv, 40.0, 3, 221.0), 0.0, 1.0), e.z, pl, flake);
+  // écailles trois fois plus hautes que larges, sillons sinueux aux bords fondus, feuillets superposés
+  vec2 w = uv + vec2(0.045, 0.03) * vec2(pfbm(uv, 4.0, 5, 222.0), pfbm(uv, 4.0, 4, 225.0)) + 0.010 * vec2(pfbm(uv, 22.0, 3, 226.0), 0.0);
+  vec3 e = pvoronoiEdge(vec2(w.x * 3.0, w.y) * 5.0, 5.0, 1.0, 220.0), e2 = pvoronoiEdge(vec2(w.x * 3.0, w.y) * 11.0 + 0.4 * e.z, 11.0, 1.0, 227.0);
+  float n = pn(vec2(w.x * 3.0, w.y), 9.0, 4, 223.0), pl = smoothstep(0.02, 0.40, e.x + 0.22 * (n - 0.4));
+  float flake = 0.5 * e2.z + 0.5 * smoothstep(0.0, 0.25, e2.x);
+  return vec4(clamp(0.06 + pl * (0.34 + 0.20 * e.z + 0.22 * flake) + 0.20 * n, 0.0, 1.0), e.z, pl, flake);
 }
 void sPine(vec2 uv, vec4 f, float cv, out vec3 A, out float R) {
-  A = mix(vec3(0.105, 0.058, 0.036), mix(vec3(0.125, 0.092, 0.068), vec3(0.205, 0.150, 0.108), 0.5 * f.y + 0.5 * f.w), f.z);
+  A = mix(vec3(0.078, 0.047, 0.031), mix(vec3(0.105, 0.078, 0.058), vec3(0.172, 0.130, 0.098), 0.35 * f.y + 0.65 * f.w), f.z);
   A *= 1.0 + clamp(cv * 1.4, -0.5, 0.2);
   R = 0.9;
 }

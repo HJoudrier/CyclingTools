@@ -64,7 +64,7 @@ void roadShade() {
   float near = 1.0 - smoothstep(40.0, 110.0, dist);
   // bord de la chaussée : rongé par endroits
   float eN = vnoise(vec2(v * 0.55, u > 0.0 ? 3.0 : 9.0)), eF = near > 0.0 ? vnoise(vRUV * 7.0) : 0.5;
-  float edge = vHalf - 0.04 - (S == 2 ? 0.26 : 0.12) * smoothstep(0.52, 0.95, eN) + (eF - 0.5) * 0.10 * near;
+  float edge = vHalf - 0.04 - (S == 2 ? 0.26 : 0.12) * smoothstep(0.52, 0.95, eN) + ((eF - 0.5) * 0.17 + (vnoise(vRUV * 23.0) - 0.5) * 0.07) * near;
   // bord extérieur de l'accotement : déchiqueté, le terrain apparaît dessous
   if (au > vHalf + 0.62 + 0.5 * vnoise(vec2(v * 1.7, u > 0.0 ? 1.0 : 5.0)) + 0.08 * eF) discard;
   float verge = smoothstep(edge - 0.02 - px, edge + 0.03 + px, au);
@@ -130,15 +130,16 @@ void roadShade() {
       float ty = (tc - ti - 0.2 - 0.6 * h11(ti + 0.31)) * 17.0 + 0.7 * (vnoise(vec2(u * 0.9, ti)) - 0.5) + 0.16 * (vnoise(vec2(u * 5.0, ti)) - 0.5);
       float on = step(S == 1 ? 2.0 : 0.62 - 0.35 * age, tr), seal = step(0.80, tr), cw = mix(0.004, 0.032, seal), cw1 = max(cw, px * 0.6);
       float crack = smoothstep(cw1 * 1.6, cw1, abs(ty)) * on * min(1.0, cw / cw1);
-      alb = mix(alb, vec3(0.019), max(joint, crack) * 0.85); rough = mix(rough, 0.45, crack * seal); h -= 0.4 * max(joint, crack * (1.0 - seal));
+      alb = mix(alb, vec3(0.019), max(joint, crack) * 0.85); rough = mix(rough, 0.62, crack * seal); h -= 0.4 * max(joint, crack * (1.0 - seal));
     } else if (S == 5 || S == 6 || S == 7) {
       // chemins : ornières tassées, bande d'herbe au milieu
-      float mid = smoothstep(0.50, 0.18, au + 0.25 * (n2 - 0.5)) * (S == 7 ? 1.0 : 0.75) * smoothstep(0.30, 0.55, vnoise(vec2(u * 1.3, v * 0.35)));
+      float mid = smoothstep(0.62, 0.10, au + 0.30 * (n2 - 0.5) + 0.34 * (vnoise(vRUV * 3.3) - 0.5) + 0.16 * (vnoise(vRUV * 11.0) - 0.5)) * (S == 7 ? 1.0 : 0.75) * smoothstep(0.30, 0.55, vnoise(vec2(u * 1.3, v * 0.35)));
       float rut = exp(-pow((au - 0.85) / 0.32, 2.0));
       alb *= 1.0 - 0.14 * rut; ao *= 1.0 - 0.10 * rut; alb *= 0.86 + 0.28 * n1;
       if (mid > 0.02) {
         Lay G = layerFlat(0, vRP.xz, vRL.xz, dp1.xz, dp2.xz, N0, dist < 90.0, dist < 200.0);
-        float m = smoothstep(0.35, 0.65, mid + (G.h - h) * 0.6);
+        G.a *= tufts(vRP.xz, G.h, dist);
+        float m = smoothstep(0.30, 0.72, mid + (G.h - h) * 0.7);
         alb = mix(alb, G.a, m); rough = mix(rough, G.r, m); ao = mix(ao, G.o, m); h = mix(h, G.h, m);
       }
     }
@@ -167,6 +168,13 @@ void roadShade() {
       tn = normalize(mix(tn, vec3(0.0, 0.0, 1.0), pa * 0.45) + vec3(clamp(-gu * 0.0022, -0.45, 0.45) * near, 0.0));
     }
   }
+  // gravillons échappés de l'accotement, de plus en plus rares vers le milieu de la chaussée
+  float sg = smoothstep(edge - 1.0, edge, au) * (1.0 - smoothstep(25.0, 45.0, dist)) * (1.0 - verge);
+  if (paved && sg > 0.001) {
+    float k6 = 1.0 / GT[6]; vec4 G = texAg(uGA, vRL.xz * k6, 6.0, dp1.xz * k6, dp2.xz * k6);
+    float m = smoothstep(0.0, 0.05, G.a - mix(0.92, 0.46, sg * sg * (0.45 + 0.8 * eN)));
+    alb = mix(alb, G.rgb * 0.8, m); rough = mix(rough, 0.88, m); h = mix(h, 0.95, m); ao *= 1.0 - 0.25 * m * (1.0 - G.a);
+  }
   vec3 nw = normalize(Tw * tn.x + Bw * tn.y + N0 * tn.z);
   // accotements : gravillons au ras de l'enrobé, terre, puis l'herbe du terrain
   if (verge > 0.001) {
@@ -178,7 +186,7 @@ void roadShade() {
     a.a = mix(a.a * 0.62, vec3(0.105, 0.088, 0.064) * (0.55 + 0.9 * a.h), 0.25 + 0.6 * smoothstep(0.3, 0.7, n2 * 0.5 + eN * 0.5));
     float m = clamp((gT * 1.6 - 0.3 + (b.h - a.h) * 0.7) * 3.0, 0.0, 1.0);
     Lay g = layMix(a, b, m);
-    g.a *= (0.80 + 0.40 * (m2 * 0.45 + m1 * 0.35 + 0.1)) ;
+    g.a *= (0.62 + 0.76 * (m2 * 0.45 + m1 * 0.35 + 0.1)) * mix(1.0, tufts(vRP.xz, g.h, dist), m);
     // les gravillons débordent sur l'enrobé, l'enrobé s'effrite dans les gravillons
     float k = clamp((verge * 1.5 - 0.25 + (g.h - h) * 0.5) * 2.5, 0.0, 1.0) * smoothstep(0.0, 0.2, verge); k = mix(verge, k, near);
     alb = mix(alb, g.a, k); rough = mix(rough, g.r, k); ao = mix(ao, g.o, k); h = mix(h, g.h, k); nw = normalize(mix(nw, g.n, k)); metal *= 1.0 - k; rSun = mix(rSun, 1.0, k);
@@ -200,11 +208,12 @@ void roadShade() {
     alb *= mix(vec3(1.0), vec3(1.0 - por) * vec3(0.98, 1.0, 1.04), w * (1.0 - metal));
     rough = mix(rough, paved || stones ? 0.30 + 0.16 * h : 0.55, w * (1.0 - 0.7 * verge));
     // niveau d'eau : ornières, plis, pied du bombement ; le relief du grain en émerge
-    float basin = 0.50 * vnoise(vec2(u * 0.55 + 3.0, v * 0.16)) + 0.28 * vnoise(vec2(u * 1.7, v * 0.6)) + 0.16 * tracks + 0.22 * smoothstep(vHalf * 0.55, vHalf, au) * (1.0 - verge);
-    float level = smoothstep(0.50, 0.74, basin) * w * (paved || stones ? 1.0 : 0.85), film = smoothstep(h * 0.55 - 0.02, h * 0.55 + 0.16, level * 0.9);
+    vec2 bw = vRUV + 1.1 * vec2(vnoise(vRUV * 0.9 + 4.0), vnoise(vRUV * 0.9 + 31.0)) + 0.30 * vec2(vnoise(vRUV * 3.1 + 9.0), vnoise(vRUV * 3.1 + 47.0));   // contours sinueux
+    float basin = 0.46 * vnoise(vec2(bw.x * 0.60 + 3.0, bw.y * 0.26)) + 0.32 * vnoise(vec2(bw.x * 1.5, bw.y * 0.7)) + 0.16 * tracks + 0.13 * smoothstep(vHalf * 0.55, vHalf, au) * (1.0 - verge);
+    float level = smoothstep(0.55, 0.80, basin) * w * (paved || stones ? 1.0 : 0.85), film = smoothstep(h * 0.55 - 0.02, h * 0.55 + 0.16, level * 0.9);
     vec3 flat0 = N0;
     if (uRainR > 0.05 && dist < 45.0) { vec2 r = ripples(vRUV, uTimeR) * (0.10 * film + 0.03 * w) * min(1.0, uRainR * 1.6) * (1.0 - smoothstep(20.0, 45.0, dist)); flat0 = normalize(N0 + Tw * r.x + Bw * r.y); }
-    nw = normalize(mix(nw, flat0, max(film * 0.97, 0.30 * w))); rough = mix(rough, 0.045, film); alb *= 1.0 - 0.35 * film; ao = mix(ao, 1.0, film); rSun = mix(rSun, 1.0, film);
+    nw = normalize(mix(nw, flat0, max(film * 0.97, 0.30 * w))); rough = mix(rough, 0.07, film); alb *= 1.0 - 0.35 * film; ao = mix(ao, 1.0, film); rSun = mix(rSun, 1.0, film);
   }
   rNorm = nw; rAlb = max(alb, vec3(0.0)); rRough = clamp(rough, 0.035, 1.0); rAO = ao; rMetal = metal;
 }

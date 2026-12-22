@@ -134,6 +134,13 @@ Lay layerRock(int i, vec3 Q, vec3 dpx, vec3 dpy, vec3 N, float d, vec3 V, inout 
   if (t > 0.99) return layerBiplanar(i, Q, dpx, dpy, N, s0 * 5.0, true, 0.0, V, sun);
   return layMix(layerBiplanar(i, Q, dpx, dpy, N, s0, true, 0.0, V, sun), layerBiplanar(i, Q, dpx, dpy, N, s0 * 5.0, true, 0.0, V, sun), t);
 }
+// touffes de l'herbe rase : ombre entre les brins, coussins de 30 à 80 cm
+float tufts(vec2 p, float h, float d) {
+  float f = 1.0 - smoothstep(110.0, 320.0, d);
+  if (f <= 0.0) return 1.0;
+  float t = 0.6 * vnoise(p * 1.35) + 0.4 * vnoise(p * 3.9 + 7.0);
+  return mix(1.0, (0.66 + 0.72 * h) * (0.72 + 0.56 * t), f);
+}
 // strates à l'échelle de la montagne : bancs clairs et sombres, inclinés et ployés (−1..1) ; aa : épaisseur d'un pixel en altitude
 float strata(vec3 P, float bend, float aa) {
   float y = P.y + dot(P.xz, vec2(0.11, -0.07)) + 46.0 * bend;
@@ -180,8 +187,13 @@ void groundShade() {
   float relief = smoothstep(0.03, 0.25, abs(big) + abs(cav));    // versants érodés (nul près de la route)
   float str = strata(P, n4, length(vec2(dpx.y, dpy.y)));
   // bandes propres : l'herbe jaunit par plaques, la terre se montre sur les bosses
-  float dryP = w[0] * smoothstep(0.52, 0.80, 0.55 * n1 + 0.45 * n2) * 0.55;
-  w[0] -= dryP; w[1] += dryP;
+  float vg = w[0] + w[1], gs = w[0] / max(vg, 1e-3), mixd = smoothstep(0.03, 0.25, gs) * step(vStripe, 0.5), n0 = vnoise(P.xz / 2.3);
+  float green = smoothstep(0.18, 0.82, 0.45 * n1 + 0.35 * n3 + 0.20 * n2 - 0.22 * cav + 0.45 * (n0 - 0.5));
+  gs = clamp(gs + (green - 0.55) * 0.95 * mixd, 0.0, 1.0);
+  w[0] = vg * gs; w[1] = vg - w[0];
+  // plaques dénudées de l'herbe sèche : terre et cailloutis
+  float bare = w[1] * mixd * smoothstep(0.50, 0.68, 0.45 * n0 + 0.35 * n3 + 0.20 * (1.0 - n1) + 0.10 * cav) * 0.85;
+  w[1] -= bare; w[3] += bare * 0.55; w[8] += bare * (0.30 + 0.3 * sl); w[2] += bare * 0.10;
   // roche : là où la pente dépasse ce que l'herbe peut tenir ; les bancs durs ressortent, l'herbe s'accroche sur les vires
   float rk = smoothstep(0.70, 0.96, sl + (n1 - 0.5) * 0.28 + str * 0.22 + cav * 0.16);
   float gentle = w[4] * relief * smoothstep(0.80, 0.52, sl + str * 0.12 + (n3 - 0.5) * 0.25);
@@ -224,9 +236,10 @@ void groundShade() {
     hmax = max(hmax, H[k]);
   }
   // mélange par la hauteur : seules les couches proches du maximum comptent
+  float win = mix(0.22, 0.95, smoothstep(25.0, 140.0, dist));   // au loin, un pixel couvre plusieurs touffes : passage progressif
   vec3 alb = vec3(0.0), ns = vec3(0.0); float rough = 0.0, ao = 0.0, tot = 0.0, hh = 0.0, wr = 0.0, wv = 0.0;
   for (int k = 0; k < 3; k++) {
-    float b = max(H[k] - hmax + 0.22, 0.0);
+    float b = max(H[k] - hmax + win, 0.0);
     if (H[k] < -5.0 || b <= 0.0) continue;
     alb += S[k].a * b; ns += S[k].n * b; rough += S[k].r * b; ao += S[k].o * b; hh += S[k].h * b; tot += b;
     if (id[k] == 4 || id[k] == 8) wr += b;
@@ -250,7 +263,8 @@ void groundShade() {
   }
   // variations lentes de teinte et de clarté : prés plus ou moins gras, creux humides plus verts, bosses plus sèches
   float mac = n2 * 0.45 + n1 * 0.35 + n4 * 0.2;
-  alb *= 0.80 + 0.40 * mac;
+  alb *= mix(0.80 + 0.40 * mac, 0.62 + 0.76 * mac, wv);
+  alb *= mix(1.0, tufts(P.xz, hh, dist) * (0.78 + 0.44 * n0), wv);
   alb *= mix(vec3(1.0), mix(vec3(0.86, 1.02, 0.86), vec3(1.14, 1.0, 0.86), n4 * 0.6 + n3 * 0.4 + cav * 0.25), wv * 0.7);
   // creux : moins de ciel
   ao *= mix(1.0, 0.62 + 0.38 * smoothstep(-0.75, 0.15, cav), relief);
