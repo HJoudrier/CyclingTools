@@ -75,8 +75,8 @@ void main() {
   }
   float vis = uLightDir.y > 0.0 ? sunVis(p) : 1.0;
   float c = dot(rd, uLightDir), sh = vis * (1.0 - 0.8 * cloudDensity(p.xz + uLightDir.xz * (uCloudAlt - p.y) / max(uLightDir.y, 0.12)) * uCloudMap.w);
-  vec3 S = skyLut(normalize(vec3(rd.x, max(rd.y, 0.015), rd.z))) * uSunE * mix(0.55, 1.0, sh);
-  S += uLightColor * (phaseHG(c, 0.72) * 0.55 + phaseHG(c, 0.2) * 0.2) * sh;
+  vec3 S = skyLut(normalize(vec3(rd.x, max(rd.y, 0.015), rd.z))) * uSunE * mix(0.45, 1.0, sh);
+  S += uLightColor * (phaseHG(c, 0.72) * 0.8 + phaseHG(c, 0.2) * 0.25) * sh;
   S += vec3(0.8, 0.88, 1.0) * uFlash * 0.4;
   // phare du vélo
   if (uLampCol.r > 0.0) {

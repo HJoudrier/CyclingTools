@@ -44,10 +44,10 @@ async function lock() {
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const errs = new Map();
+  const note = (t) => { if (!/favicon|GPU stall/.test(t)) errs.set(t.slice(0, 1500), (errs.get(t.slice(0, 1500)) || 0) + 1); };
   const bye = async (code) => { await browser.close(); srv.close(); process.exit(code); };
   try {
     const page = await browser.newPage({ viewport: { width: VW, height: VH }, deviceScaleFactor: 1 });
-    const note = (t) => { if (!/favicon|GPU stall/.test(t)) errs.set(t.slice(0, 1500), (errs.get(t.slice(0, 1500)) || 0) + 1); };
     page.on('console', (m) => { if (m.type() === 'error' || /INVALID_|THREE\.WebGL.*(rror|Shader)|GL_/.test(m.text())) note(m.text()); });
     page.on('pageerror', (e) => note(String(e.stack || e)));
     const base = `http://127.0.0.1:${srv.address().port}/VirtualRide3DRealiste/monde/`;

@@ -93,7 +93,7 @@ void main() {
   // cirrus : bruit très étiré, tordu par un écoulement lent
   vec2 w = vec2(pf(vUv, 3.0, 31.0, 3), pf(vUv, 3.0, 35.0, 3)) * 0.16;
   float s = 0.0, a = 0.5; vec2 u = vUv + w;
-  for (int k = 0; k < 5; k++) { float f = exp2(float(k)); s += a * perlin3(vec3(u * vec2(1.0, 6.0), 0.5), 4.0 * f, 45.0 + float(k)); a *= 0.55; }
+  for (int k = 0; k < 5; k++) { float f = exp2(float(k)); s += a * perlin3(vec3(u * vec2(1.0, 3.0), 0.5), 4.0 * f, 45.0 + float(k)); a *= 0.55; }
   float b = clamp(0.5 + 1.1 * s, 0.0, 1.0), c = clamp(0.5 + 1.4 * pf(vUv + w * 0.5, 4.0, 61.0, 5), 0.0, 1.0);
   gl_FragColor = vec4(r, g, b, c);
 }
@@ -109,7 +109,7 @@ const float RE = 6.36e6;
 float remap(float v, float a, float b, float c, float d) { return c + (v - a) / (b - a) * (d - c); }
 vec2 cloudMap(vec2 q) {      // présence, hauteur du sommet
   vec4 w = textureLod(tWeather, q / ${WEATHER_TILE}.0, 0.0);
-  float t = 1.0 - uCloudCover, cov = smoothstep(t - 0.2, t + 0.3, w.r) * 0.86;
+  float t = 1.0 - uCloudCover, cov = smoothstep(t - 0.1, t + 0.28, w.r) * 0.88;
   cov = max(cov, uCl.w);
   return vec2(cov, mix(mix(0.4, 1.0, w.g), 1.0, uCl.z * uCl.z * 0.7) * (0.45 + 0.55 * cov));
 }
@@ -239,7 +239,7 @@ void main() {
     float tc = shell(9000.0 - min(uEye.y, 5000.0), d.y);
     vec2 q = (uEye.xz + d.xz * tc + uOff * 0.6) / 56000.0;
     vec4 w = textureLod(tWeather, q, 0.0), w2 = textureLod(tWeather, q * 3.7 + 0.31, 0.0);
-    float dens = smoothstep(0.42, 0.95, w.b * 0.75 + w2.b * 0.4 + (w.a - 0.5) * 0.5) * smoothstep(0.42, 0.8, w.a) * uCirrus;
+    float dens = smoothstep(0.42, 0.95, w.b * 0.55 + w2.b * 0.35 + w2.a * 0.25 + (w.a - 0.5) * 0.5) * smoothstep(0.42, 0.8, w.a) * uCirrus;
     float ac = 1.0 - exp(-dens * 0.9 * min(3.0, 1.0 / max(d.y, 0.2)));
     vec3 lc = uCloudSunE * (hg(cs, 0.75) * 0.5 + 0.085) + amb * 0.6;
     vec3 apc = exp(-tc * (vec3(2.2, 5.0, 12.0) * 1e-6 + uMieA * 0.35));

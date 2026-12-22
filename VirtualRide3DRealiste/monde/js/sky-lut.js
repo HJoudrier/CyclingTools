@@ -13,7 +13,7 @@ export const ATMO_GLSL = /* glsl */`
 const float Rg = 6360.0, Rt = 6460.0;
 const float HTOP = 1132.2543;   // sqrt(Rt² - Rg²)
 const vec3 bR = vec3(5.802, 13.558, 33.1) * 1e-3;
-const vec3 bO = vec3(0.650, 1.881, 0.085) * 1e-3;
+const vec3 bO = vec3(1.55, 1.40, 0.085) * 1e-3;   // ozone moyenné sur les bandes larges du rouge, du vert et du bleu : crépuscule bleu, pas violet
 const float bMs = 3.996e-3, bMe = 4.44e-3;
 const float HR = 8.0, HM = 1.2;
 uniform float uMie;   // densité de la brume (1 : temps clair)

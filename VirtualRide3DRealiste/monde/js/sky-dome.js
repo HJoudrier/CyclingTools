@@ -26,11 +26,11 @@ varying vec3 vDir;
 float bolt(vec3 d) {
   float az = atan(d.x, -d.z) - atan(uFlashDir.x, -uFlashDir.z);
   az = mod(az + 3.14159265, 6.28318530718) - 3.14159265;
-  float top = 0.30, y = d.y;
+  float top = 0.40, y = d.y;
   if (y > top || y < 0.0 || abs(az) > 0.25) return 0.0;
-  float s = (top - y) * 22.0 + uFlashSeed * 37.0, x = 0.0, a = 0.045;
-  for (int k = 0; k < 6; k++) { float i = floor(s), f = s - i; x += a * (mix(h11(i + float(k) * 13.7), h11(i + 1.0 + float(k) * 13.7), f) - 0.5); s *= 2.1; a *= 0.55; }
-  float px = fwidth(az) + 1e-5, w = max(0.0009, px * 0.8);
+  float s = (top - y) * 14.0 + uFlashSeed * 37.0, x = 0.0, a = 0.07;
+  for (int k = 0; k < 6; k++) { float i = floor(s), f = s - i; x += a * (mix(h11(i + float(k) * 13.7), h11(i + 1.0 + float(k) * 13.7), f) - 0.5); s *= 2.1; a *= 0.42; }
+  float px = fwidth(az) + 1e-5, w = max(0.0016, px);
   float b = exp(-pow((az - x) / w, 2.0)) * 1.4 + 0.012 / (1.0 + abs(az - x) * 160.0);
   // branche
   float y0 = 0.16 + 0.08 * h11(uFlashSeed * 3.1);
@@ -43,6 +43,7 @@ void main() {
   vec3 L = skyView(d) * uSunE;
   float above = smoothstep(-0.02, 0.005, d.y);
   vec4 cl = d.y > -0.017 ? skyPano(d) : vec4(0.0);
+  vec3 trait = vec3(0.0);     // éclair, devant les nuages
 #ifdef SKY_BODIES
   if (uNight > 0.3 && d.y > 0.0) L += milkyWay(d * uSkyRot) * 0.0045 * smoothstep(0.55, 1.0, uNight) * exp(-0.16 / (d.y + 0.06));
   // soleil : assombrissement du bord (Hestroffer, plus fort dans le bleu), aplati près de l'horizon
@@ -69,14 +70,13 @@ void main() {
       vec2 to = vec2(dot(uSun, mu), dot(uSun, mv)); to /= max(length(to), 1e-4);
       vec3 ls = vec3(to * abs(sin(ang)), -cos(ang));
       float lit = pow(smoothstep(-0.03, 0.35, dot(n, ls)), 0.8);
-      float seas = smoothstep(0.42, 0.62, vfbm(q * 1.7 + 5.3, 4)), rays = vfbm(q * 7.0, 3);
+      float seas = smoothstep(0.3, 0.68, vfbm(q * 1.5 + 5.3, 3)), rays = vfbm(q * 7.0, 3);
       float alb = mix(1.0, 0.52, seas) * (0.82 + 0.36 * rays);
       L += uMoonColor * alb * (uMoonE * 16.0 * lit + 0.006 * uNight) * smoothstep(1.0, 0.94, rr) * above;
     }
   }
   if (uFlash > 0.0) {
-    float b = bolt(d) * uFlash * (1.0 - 0.6 * cl.a * smoothstep(0.12, 0.3, d.y));
-    L += uFlashCol * b * 14.0; cl.rgb += uFlashCol * b * cl.a * 6.0;
+    trait = uFlashCol * bolt(d) * uFlash * (1.0 - 0.75 * smoothstep(0.22, 0.4, d.y)) * 34.0;
   }
 #endif
   L = L * (1.0 - cl.a) + cl.rgb;
@@ -89,7 +89,7 @@ void main() {
   // brume : le bas du ciel se fond dans le lointain (la même couleur que le brouillard)
   float od = uFogDensity * exp(-max(uCam.y - uFogBase, -200.0) / uFogHeight) * uFogHeight / max(d.y + 0.012, 0.012);
   L = mix(skyLut(vec3(d.x, max(d.y, 0.015), d.z)) * uSunE, L, exp(-min(od * 0.8, 20.0) * smoothstep(0.5, 0.0, d.y)));
-  gl_FragColor = vec4(L, 1.0);
+  gl_FragColor = vec4(L + trait, 1.0);
 }
 `;
 

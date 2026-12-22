@@ -9,7 +9,7 @@
    Le temps (soleil, nuageux, couvert, pluie, orage, neige) règle la couverture et la nature des nuages, la brume et la lumière. */
 import * as THREE from 'three';
 import { skyPositions, skyMatrix } from './astro.js';
-import { ATMO_GLSL, SKY_LOOKUP, SkyLuts } from './sky-lut.js';
+import { SKY_LOOKUP, SkyLuts } from './sky-lut.js';
 import { CLOUDS_GLSL, Clouds } from './clouds.js';
 import { Froxels, FROXEL_READ, FOG_DENSITY } from './froxels.js';
 import { buildDome } from './sky-dome.js';
@@ -50,9 +50,10 @@ vec3 applyFog(vec3 c, vec3 cam, vec3 wp, vec2 suv) {
     if (uMist.x > 0.0) od += uMist.x * fogSlab(max(y0 - uMist.z, 0.0), max(rd.y, -max(y0 - uMist.z, 0.0) / l), l, uMist.y);
   }
   // sommets pris dans la couche de nuages
-  if (uMist.w > 0.0) od += uMist.w * smoothstep(0.0, 160.0, wp.y - uCloudAlt + 60.0) * dist * clamp((wp.y - uCloudAlt + 60.0) / max(wp.y - cam.y, 1.0), 0.0, 1.0);
-  vec3 T = exp(-(vec3(max(od, 0.0)) + vec3(6.4, 14.9, 36.4) * 1e-6 * fogSlab(max(cam.y, 0.0), rd.y, dist, 8000.0)));
+  float ceil0 = uMist.w > 0.0 ? uMist.w * smoothstep(0.0, 160.0, wp.y - uCloudAlt + 60.0) * dist * clamp((wp.y - uCloudAlt + 60.0) / max(wp.y - cam.y, 1.0), 0.0, 1.0) : 0.0;
+  vec3 T = exp(-(vec3(max(od, 0.0) + ceil0) + vec3(6.4, 14.9, 36.4) * 1e-6 * fogSlab(max(cam.y, 0.0), rd.y, dist, 8000.0)));
   vec3 S = skyLut(normalize(vec3(rd.x, max(rd.y, 0.015), rd.z))) * uSunE;
+  S *= 1.0 - 0.32 * ceil0 / (od + ceil0 + 1e-4);   // le nuage est plus sombre que l'horizon
   // halo du soleil dans la brume
   S += uLightColor * phaseHG(dot(rd, uLightDir), 0.72) * 0.3;
   return (c * T + S * (1.0 - T)) * vol.a + vol.rgb;
@@ -76,7 +77,7 @@ float windGust(vec2 xz) {
 /** Transmittance de l'atmosphère pour un soleil à l'élévation el (rad) vu de l'altitude alt (km), calculée en JavaScript (couleur de la
  *  lumière directe). */
 export function sunTransmittance(el, mie = 1, alt = 0.3) {
-  const Rg = 6360, Rt = 6460, bR = [5.802e-3, 13.558e-3, 33.1e-3], bO = [0.65e-3, 1.881e-3, 0.085e-3];
+  const Rg = 6360, Rt = 6460, bR = [5.802e-3, 13.558e-3, 33.1e-3], bO = [1.55e-3, 1.40e-3, 0.085e-3];
   const r0 = Rg + alt, s = Math.sin(el), c = Math.cos(el);
   // passé l'horizon de cette altitude (et un degré de réfraction et de disque), le soleil est couché
   if (el < -Math.acos(Rg / r0) - 0.008) return [0, 0, 0];
@@ -96,11 +97,11 @@ export function sunTransmittance(el, mie = 1, alt = 0.3) {
 /** Temps qu'il fait. cover : part du ciel couverte ; over : couche continue (le soleil ne perce plus) ; mie : brume ; storm : noirceur et
  *  orage ; dens (1/km), thick (m), type (0 stratus, 0,5 cumulus, 1 cumulonimbus), base (m au-dessus du coureur), cirrus : nuages. */
 const WEATHER = {
-  soleil: { cover: 0.46, over: 0, mie: 1.0, storm: 0, dens: 36, thick: 900, type: 0.5, base: 1250, cirrus: 0.3 },
+  soleil: { cover: 0.52, over: 0, mie: 1.0, storm: 0, dens: 36, thick: 900, type: 0.5, base: 1250, cirrus: 0.3 },
   nuageux: { cover: 0.72, over: 0, mie: 1.5, storm: 0, dens: 38, thick: 1400, type: 0.5, base: 1050, cirrus: 0.55 },
   couvert: { cover: 0.96, over: 1, mie: 2.2, storm: 0.2, dens: 20, thick: 900, type: 0.1, base: 850, cirrus: 0 },
   pluie: { cover: 0.98, over: 1, mie: 3.2, storm: 0.5, dens: 20, thick: 1300, type: 0.2, base: 650, cirrus: 0 },
-  orage: { cover: 0.92, over: 0.8, mie: 3.0, storm: 1, dens: 34, thick: 4000, type: 1, base: 800, cirrus: 0 },
+  orage: { cover: 0.92, over: 0.7, mie: 3.0, storm: 1, dens: 34, thick: 4000, type: 1, base: 800, cirrus: 0 },
   neige: { cover: 0.98, over: 1, mie: 3.8, storm: 0.3, dens: 16, thick: 1000, type: 0, base: 600, cirrus: 0 },
 };
 const WKEYS = Object.keys(WEATHER.soleil);
@@ -250,7 +251,7 @@ export class Atmosphere {
     const moonLight = P.moon.light * smooth(-0.02, 0.12, P.moon.y);
     u.uMoonE.value = 0.012 * smooth(-0.05, 0.05, P.moon.y);
     // éclairage direct : le soleil, ou la lune quand il fait nuit ; sous un ciel couvert, presque rien ne passe
-    const direct = 1 - 0.955 * Math.pow(over, 0.7);
+    const shut = Math.max(over, 0.95 * c.storm * c.storm), direct = 1 - 0.955 * Math.pow(shut, 0.7);
     const sunLit = sy > -0.03 || moonLight < 0.02;
     if (sunLit) {
       this.lightDir.copy(this.sunDir);
@@ -290,12 +291,12 @@ export class Atmosphere {
     D.uCl.value.set(c.dens / 1000, c.thick, c.type, over);
     D.uCirrus.value = c.cirrus;
     // ombre des nuages : elle laisse la lumière du ciel ; inutile sous un ciel couvert (la lumière directe est déjà éteinte)
-    u.uCloudMap.value.w = mix(1, 0.36, day * (1 - over) * smooth(0.02, 0.12, sy));
+    u.uCloudMap.value.w = mix(1, 0.36, day * (1 - shut) * smooth(0.02, 0.12, sy));
 
     this._storm(dt, c);
     // brouillard : plus dense par temps humide, au lever et au coucher ; brume de vallée au lever du jour
     const dawn = 1 - smooth(0.08, 0.36, Math.abs(sy));
-    u.uFogDensity.value = 0.000042 * c.mie * (1 + 0.9 * dawn) + 0.00016 * c.storm * c.cover;
+    u.uFogDensity.value = 0.000042 * c.mie * (1 + 0.9 * dawn) + 0.0001 * c.storm * c.cover;
     const morning = P.sun.x > 0 ? smooth(-0.16, 0.0, sy) * (1 - smooth(0.16, 0.42, sy)) : 0;
     u.uMist.value.set(0.0016 * morning * this.mistK * (1 - 0.6 * over), 38, floor, 0.004 * over);
 
@@ -305,8 +306,8 @@ export class Atmosphere {
     S.moonK = 0.05 * moonLight / this.sunE * smooth(0.0, -0.12, sy);
     S.glow.setRGB(0.0008, 0.00095, 0.0014).multiplyScalar(this.night / this.sunE);
     S.veil.setRGB(veil * 0.97, veil, veil * 1.04).multiplyScalar(1 / this.sunE);
-    S.veilK = Math.max(over, 0.35 * smooth(0.5, 0.8, c.cover));
-    this.envIntensity = this.envBase * (1 + 5 * this.flash * day + 40 * this.flash * (1 - day));
+    S.veilK = Math.max(over, 0.95 * c.storm * c.storm, 0.35 * smooth(0.5, 0.8, c.cover));
+    this.envIntensity = this.envBase * (1 + 5 * this.flash * day + 22 * this.flash * (1 - day));
   }
 
   /** Orage : éclairs à plusieurs décharges, dans une direction du ciel ; le tonnerre suit (js/sound.js lit thunder : distance, km). */
@@ -384,4 +385,4 @@ function smooth(a, b, x) { const t = Math.max(0, Math.min(1, (x - a) / (b - a)))
 function mix(a, b, t) { return a + (b - a) * t; }
 function toward(v, to, step) { return v + Math.max(-step, Math.min(step, to - v)); }
 
-export { WEATHER, ATMO_GLSL, SKY_LOOKUP, CLOUDS_GLSL };
+export { WEATHER, SKY_LOOKUP, CLOUDS_GLSL };

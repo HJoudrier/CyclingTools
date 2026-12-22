@@ -31,7 +31,7 @@ vec3 lampAt(vec3 p) {
 const VERT = NOISE + WIND_GLSL + LAMP + /* glsl */`
 attribute vec4 aSeed;        // position dans la boîte (0..1), rang
 uniform vec3 uCamP, uBox, uDrift, uVelRel;
-uniform float uTimeP, uFall, uSnowMode, uAmount, uPx, uShutter;
+uniform float uTimeP, uSnowMode, uAmount, uPx, uShutter;
 varying float vA, vRnd;
 varying vec2 vQ;
 varying vec3 vLamp;
@@ -60,8 +60,8 @@ void main() {
   } else {
     // goutte de 1 à 2 mm : jamais plus fine qu'un demi-pixel, mais d'autant plus transparente
     w = mix(0.0007, 0.0014, rnd);
-    float seen = max(w, 0.55 * uPx * z);
-    vA = sqrt(w / seen);
+    float seen = max(w, 0.5 * uPx * z);
+    vA = pow(w / seen, 0.62);
     vec2 side = normalize(vec2(-streak.y, streak.x) + 1e-6);
     mv.xyz += vec3(side * position.x * 2.0 * seen, 0.0) + streak * position.y;
   }
@@ -169,7 +169,7 @@ export class Weather {
     g.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seeds, 4));
     const V = () => ({ value: new THREE.Vector3() }), F = (v) => ({ value: v }), C = () => ({ value: new THREE.Color(0, 0, 0) });
     this.uniforms = Object.assign({}, E.shared, {
-      uCamP: V(), uBox: { value: BOX }, uDrift: V(), uVelRel: V(), uTimeP: F(0), uFall: F(8), uShutter: F(1 / 45), uPx: F(0.001),
+      uCamP: V(), uBox: { value: BOX }, uDrift: V(), uVelRel: V(), uTimeP: F(0), uShutter: F(1 / 45), uPx: F(0.001),
       uSnowMode: F(0), uAmount: F(0), uColP: C(), uSunP: C(), uOpacity: F(0.35), uGust: this.u.uGust,
       uLampP: V(), uLampD: V(), uLampC: C(), uSkyLut: this.u.uSkyLut, uSunE: this.u.uSunE,
     });
@@ -244,7 +244,6 @@ export class Weather {
     U.uTimeP.value += dt;
     U.uCamP.value.copy(cam);
     const w = A.wind, gust = 0.55 + 0.6 * u.uGust.value.z, fall = snowing ? 1.15 : 8.5;
-    U.uFall.value = fall;
     U.uDrift.value.x += w.x * gust * dt; U.uDrift.value.z += w.y * gust * dt; U.uDrift.value.y -= fall * dt;
     U.uVelRel.value.set(w.x * gust - v.x, -fall - v.y, w.y * gust - v.z);
     U.uSnowMode.value = snowing ? 1 : 0;
