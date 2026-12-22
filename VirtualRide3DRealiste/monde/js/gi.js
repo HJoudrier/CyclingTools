@@ -18,6 +18,7 @@ const SETTINGS = [{ n: 24, rays: 20, slices: 16 }, { n: 32, rays: 32, slices: 8 
 /** Ordre des cascades mises à jour : la plus proche une image sur deux. */
 const ORDER = [0, 1, 0, 2];
 const HYST = [0.07, 0.1, 0.1];
+const NIGHT_GAIN = 4;
 const LEAF = new THREE.Vector3(0.055, 0.085, 0.03), LEAF_AUTUMN = new THREE.Vector3(0.16, 0.085, 0.022);   // part de lumière renvoyée ou transmise par les feuillages
 
 export class GI {
@@ -71,7 +72,8 @@ export class GI {
     L.dir.copy(A.lightDir); L.I = A.lightIntensity; L.env = env;
     const u = A.u, au = u.uAutumn ? u.uAutumn.value : 0;
     this.traceU.uLeaf.value.copy(LEAF).lerp(LEAF_AUTUMN, au * 0.6);
-    this.traceU.uEnvI.value = A.envIntensity;
+    // la nuit, œil accoutumé à l'obscurité : la lumière du ciel nocturne est renforcée, assez pour lire la route et les silhouettes
+    this.traceU.uEnvI.value = A.envIntensity * (1 + NIGHT_GAIN * A.night);
     this.litU.uGiLn.value = this.world.lights ? this.world.lights.nearest(cam, this.litU.uGiL.value, this.litU.uGiLc.value) : 0;
     if (this.cold) {
       this.hf.update(cam, 1e9);

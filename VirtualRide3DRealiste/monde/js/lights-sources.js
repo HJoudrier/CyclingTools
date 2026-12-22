@@ -82,11 +82,11 @@ export class Sources {
     this.ledMesh = this._mesh(led, LEDS, false);
   }
 
-  // un lampadaire : lanterne de rue (4 m, montants projetés au sol, un peu de lumière sur les façades) ou mât routier (7 m, vers la chaussée)
+  // un lampadaire : lanterne de rue (4 m, montants projetés au sol, un peu de lumière sur les façades) ou mât routier (7 m, tête à diodes blanc chaud)
   _street(p, ground) {
     const mast = p.y - ground > 5, h = h12js(Math.round(p.x) & 1023, Math.round(p.z) & 1023), k = mast ? 0.35 : 0.1;
     const l = this.lights.add({
-      type: 'spot', position: V(p.x, p.y - 0.12, p.z), direction: V(p.dx * k, -1, p.dz * k), up: V(p.dx, 0, p.dz), kelvin: p.kelvin, lumens: mast ? 7500 : 4200,
+      type: 'spot', position: V(p.x, p.y - 0.12, p.z), direction: V(p.dx * k, -1, p.dz * k), up: V(p.dx, 0, p.dz), kelvin: mast ? 3000 : p.kelvin, lumens: mast ? 7500 : 4200,
       angle: 1.4, soft: 0.35, ies: mast ? 'route' : 'lanterne', gobo: mast ? null : 'montants', radius: mast ? 0.2 : 0.3, range: mast ? 42 : 30, on: 0,
     });
     this.fixed.push({ l, kind: 'rue', h, on: 0 });
@@ -148,7 +148,8 @@ export class Sources {
       this._at.copy(camera.position); this._lv = this.level;
       this._place(this.mastMesh, this.masts, camera.position);
     }
-    this._riders(dt, el < 3 || wet ? 1 : 0, jump);
+    const want = el < 3 || wet ? 1 : 0;
+    this.lit += Math.sign(want - this.lit) * Math.min(Math.abs(want - this.lit), jump ? 1 : dt);
   }
 
   _place(mesh, list, cam) {
@@ -175,38 +176,35 @@ export class Sources {
     return p;
   }
 
-  // phare du joueur et feux arrière du peloton, calculés sur la pose des vélos (js/riders.js)
-  _riders(dt, want, jump) {
+  // phare du joueur et feux arrière du peloton, calculés après la pose des vélos (js/riders.js), juste avant l'image
+  placeRiders() {
     const W = this.world, R = W.riders, M = this.ledMesh;
-    if (!R) return;
+    if (!R || !M) return;
     if (R.lamp && R.lamp.visible) R.lamp.visible = false;   // l'ancien phare (SpotLight) laisse la place
-    this.lit += Math.sign(want - this.lit) * Math.min(Math.abs(want - this.lit), jump ? 1 : dt);
     let n = 0;
     const seen = this._seen = (this._seen || 0) + 1;
     if (this.lit > 0) {
-      const lit = M.geometry.attributes.aLit, move = M.geometry.attributes.aMove, q = this._q, cam = this.engine.camera.position;
+      const lit = M.geometry.attributes.aLit, move = M.geometry.attributes.aMove, cam = this.engine.camera.position;
       for (const o of R.list || []) {
         if (n + 2 > LEDS) break;
-        W.path.sample(o.s, q);
-        const x = q.x + q.rx * (o.lat || 0), z = q.z + q.rz * (o.lat || 0);
-        if (Math.hypot(x - cam.x, z - cam.z) > 500) continue;
         const a = R.state.get(o.id), me = o.id === R.meId;
-        this._e.set(-Math.atan(q.grade), Math.atan2(q.tx, q.tz) + (a ? a.steer : 0), a ? a.roll + Math.sin(a.crank) * 0.12 * a.stand : 0);
-        const mat = this._m.compose(this._p.set(x, q.y + 0.04, z), this._r.setFromEuler(this._e), this._s);
+        if (!a || a.age < 0) continue;            // pas encore posé
+        const mat = a.M;                          // pose exacte du vélo de cette image (roulis et balancement compris)
+        if (Math.hypot(mat.elements[12] - cam.x, mat.elements[14] - cam.z) > 500) continue;
         let e = this.riders.get(o.id);
         if (!e) {
-          e = { tail: this.lights.add({ type: 'spot', color: [2.9, 0.52, 0.12], lumens: 9, angle: 1.35, soft: 0.5, ies: 'feu', radius: 0.12, range: 9, gi: false }), head: null, prev: V(0, 0, 0), age: 0 };
-          if (me) e.head = this.lights.add({ type: 'spot', kelvin: 4800, lumens: 1000, angle: 0.52, soft: 0.6, gobo: 'phare', radius: 0.12, range: 75, gi: false });
+          e = { tail: this.lights.add({ type: 'spot', color: [2.9, 0.52, 0.12], lumens: 1.2, angle: 1.57, soft: 0.3, ies: 'feu', radius: 0.15, range: 7, gi: false }), head: null, prev: V(0, 0, 0), age: 0 };
+          if (me) e.head = this.lights.add({ type: 'spot', kelvin: 4800, lumens: 700, angle: 0.52, soft: 0.8, gobo: 'phare', radius: 0.12, range: 75, gi: false });
           this.riders.set(o.id, e);
         }
         const k = this.level * this.lit;
         // feu arrière sous la selle ; son déplacement depuis l'image précédente sert de vecteur de mouvement aux deux diodes du vélo
-        const p = this._led(n, mat, 0.79, -0.47, 3.2 * k, 0.05 * k, 0.03 * k), old = e.age === seen - 1;
+        const p = this._led(n, mat, 0.86, -0.29, 3.2 * k, 0.05 * k, 0.03 * k), old = e.age === seen - 1;
         move.setXYZ(n++, old ? p.x - e.prev.x : 0, old ? p.y - e.prev.y : 0, old ? p.z - e.prev.z : 0);
         e.prev.copy(p); e.tail.position.copy(p);
         e.tail.direction.set(0, -0.12, -1).transformDirection(mat); e.tail.position.addScaledVector(e.tail.direction, 0.05); e.tail.on = this.lit;
         if (e.head) {
-          e.head.position.copy(this._led(n, mat, 0.98, 0.72, 2 * k, 2 * k, 2 * k));
+          e.head.position.copy(this._led(n, mat, 0.85, 0.56, 2 * k, 2 * k, 2 * k));
           move.setXYZ(n, move.getX(n - 1), move.getY(n - 1), move.getZ(n - 1)); n++;
           e.head.direction.set(0, -0.085, 1).transformDirection(mat); e.head.up.set(0, 1, 0).transformDirection(mat); e.head.on = this.lit;
         }

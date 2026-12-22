@@ -330,7 +330,7 @@ export class Riders {
       if (isMe) {
         const night = this.world.atmo && this.world.atmo.night !== undefined ? this.world.atmo.night : 0;
         this.lamp.intensity = 45 * night;
-        this.lamp.position.set(0, 1.0, 0.75).applyMatrix4(this._m);
+        this.lamp.position.set(0, 0.85, 0.56).applyMatrix4(this._m);
         this.lamp.target.position.set(0, 0, 14).applyMatrix4(this._m);
       }
       row++;

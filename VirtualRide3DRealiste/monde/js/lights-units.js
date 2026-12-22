@@ -53,8 +53,8 @@ export const IES = {
   lanterne: (a) => (0.55 + 0.45 * sm(0, 50, a * D)) * (1 - 0.93 * sm(72, 105, a * D)),
   // projecteur : faisceau à cœur serré et couronne douce
   projecteur: (a) => 0.8 * Math.exp(-Math.pow(a * D / 13, 2)) + 0.2 * (1 - sm(20, 38, a * D)),
-  // feu arrière : large, un cœur dans l'axe
-  feu: (a) => 0.35 * Math.max(0, Math.cos(Math.min(a, Math.PI / 2))) + 0.65 * Math.exp(-Math.pow(a * D / 16, 2)),
+  // feu arrière : large et doux, nul à 90° (aucun bord sur la route)
+  feu: (a) => Math.pow(Math.max(0, Math.cos(Math.min(a, Math.PI / 2))), 2.5),
 };
 export const IES_N = 64, IES_NAMES = Object.keys(IES);
 
@@ -78,8 +78,9 @@ export function solidAngle(name, cut = Math.PI) {
 export const GOBO_N = 32;
 /** Masques : transmission en (x, y) de −1 à 1 dans le faisceau (y vers le haut). */
 export const GOBOS = {
-  // phare de vélo à coupure : rien au-dessus de l'horizon, tache principale sous la coupure, bas du faisceau atténué, bords doux
-  phare: (x, y) => (1 - sm(0.02, 0.16, y)) * (0.35 + 0.65 * Math.exp(-Math.pow((y + 0.12) / 0.32, 2))) * (1 - sm(0.55, 1, Math.hypot(x, y * 0.6))),
+  // phare de vélo à coupure : rien au-dessus de l'horizon ; sous la coupure, d'autant moins d'intensité que la route est proche, pour
+  // une nappe à peu près égale du pied de la roue au lointain ; bords fondus
+  phare: (x, y) => (1 - sm(0.0, 0.16, y)) / (1 + Math.pow(Math.max(0, -y) / 0.16, 2.8)) * (1 - sm(0.15, 0.95, Math.abs(x))) * (1 - sm(0.2, 1, -y)),
   // lanterne à quatre montants : ombres des montants
   montants: (x, y) => 1 - 0.5 * (1 - sm(0.015, 0.07, Math.min(Math.abs(x), Math.abs(y)))) * sm(0.08, 0.25, Math.hypot(x, y)),
   // volets de cadrage d'un projecteur : bord net en rectangle

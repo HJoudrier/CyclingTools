@@ -179,6 +179,7 @@ export class Lights {
 
   /** Choisit les lumières visibles, les range dans la texture et les répartit dans les blocs. */
   prepare() {
+    this.sources.placeRiders();
     const cam = this.engine.camera, D = this.data, F = this.flat, P = this.pick, M = cam.matrixWorldInverse, e = cam.projectionMatrix.elements, k = 1 / this.lux;
     const tx = 1 / e[0], ty = 1 / e[5], nx = 1 / Math.hypot(1, tx), ny = 1 / Math.hypot(1, ty);
     P.length = 0;
