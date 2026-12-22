@@ -1,0 +1,105 @@
+/* author : Hugo Joudrier-Faure */
+/* Tests de Virtual Ride 3D Réaliste (VirtualRide3DRealiste/) : les coureurs — animation (machine à états, ressorts, gestes, prises),
+ * queue de cheval, public, chaîne du vélo : fonctions pures des modules js/rider-*.js, hair.js et bike.js. */
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('path');
+const { register } = require('node:module');
+const { pathToFileURL } = require('url');
+register('./three-loader.mjs', pathToFileURL(__filename));
+
+const load = (f) => import(pathToFileURL(path.join(__dirname, '..', 'VirtualRide3DRealiste', 'monde', 'js', f)).href);
+
+async function model(sex = 'm') {
+  const [A, K, B, H] = await Promise.all(['rider-anim.js', 'bike.js', 'body.js', 'hair.js'].map(load));
+  const L = K.frameLayout('aero'), morph = B.morphology(sex), seat = K.plan(L, 'hoods', false, morph), J = B.restJoints(seat, L.BB, morph);
+  const rest = H.ponytailRest(J, morph);
+  const M = { plans: { seat, stand: K.plan(L, 'hoods', true, morph), tops: K.plan(L, 'tops', false, morph) }, morph, layout: L, restInv: B.restInverse(J), hair: sex === 'f' ? { rest, inv: H.ponytailInverse(rest) } : null };
+  const D = new Float32Array(18 * 16), ctx = { cp: 280, grade: 0, kappa: 0, ahead: 0, wet: 0, feed: false, bottle: true, win: 0, toLine: 1e9 };
+  const run = (a, o, c, T, see) => { for (let t = 0; t < T; t += 1 / 60) { A.advance(a, o, 1 / 60, Object.assign({}, ctx, c)); a.v = o.v; const J2 = A.poseRider(M, a, D, 0, 1 / 60); for (const x of D) assert.ok(Number.isFinite(x), 'matrices finies'); if (see) see(J2, t); } };
+  const rider = (h = 12345) => { const a = A.newState(h, 0, 0); a.pony = new H.Ponytail(); a.drinkT = 1e9; return a; };
+  return { A, K, B, H, L, M, D, run, rider };
+}
+
+test('coureurs : assis, les mains restent sur le cintre et les pieds sur les pédales', async () => {
+  const { M, run, rider, L } = await model(), a = rider();
+  run(a, { v: 10, P: 200 }, {}, 4, (J, t) => {
+    if (t < 1) return;
+    for (const [i, s] of [[0, 'L'], [1, 'R']]) {
+      const grip = J['wr' + s].clone().lerp(J['hd' + s], 0.7);
+      assert.ok(grip.distanceTo(M.plans.seat.hands[i]) < 0.03, 'main à ' + grip.distanceTo(M.plans.seat.hands[i]).toFixed(3) + ' m de sa prise');
+      assert.ok(Math.abs(J['pedal' + s].distanceTo(L.BB) - Math.hypot(0.17, J['pedal' + s].x)) < 0.02, 'pédale sur son cercle');
+    }
+  });
+});
+
+test('coureurs : se lever commence par un tassement, dépasse puis se pose ; se rasseoir revient à zéro', async () => {
+  const { run, rider } = await model(), a = rider(), x = [];
+  run(a, { v: 6, P: 320 }, { grade: 0.08 }, 2);
+  run(a, { v: 6, P: 320, standing: true }, { grade: 0.08 }, 3, () => x.push(a.st.x));
+  assert.ok(Math.min(...x) < -0.01, 'anticipation'); assert.ok(Math.max(...x) > 1.02 && Math.max(...x) < 1.25, 'prolongement'); assert.ok(Math.abs(x[x.length - 1] - 1) < 0.02, 'posé');
+  run(a, { v: 6, P: 200 }, {}, 3);
+  assert.ok(Math.abs(a.st.x) < 0.02); assert.strictEqual(a.mode, 'seated');
+});
+
+test('coureurs : jambes jamais tendues en danseuse ni au sprint', async () => {
+  const { M, run, rider } = await model(), a = rider(), max = M.morph.thigh + M.morph.shin;
+  const see = (J) => { for (const s of ['L', 'R']) assert.ok(J['hip' + s].distanceTo(J['an' + s]) < max * 0.997, 'jambe pliée'); };
+  run(a, { v: 6, P: 330, standing: true }, { grade: 0.08 }, 4, see);
+  run(a, { v: 15, P: 900, standing: true }, {}, 4, see);
+  assert.strictEqual(a.mode, 'sprint');
+});
+
+test('coureurs : boire — la main prend le bidon dans la cage, le porte à la bouche, le repose', async () => {
+  const { A, L, run, rider, D } = await model(), a = rider();
+  run(a, { v: 9, P: 150 }, {}, 2);
+  a.drinkT = 0;
+  let cage = 9, high = 0;
+  run(a, { v: 9, P: 150 }, {}, A.DRINK_T + 1, (J) => {
+    if (a.drink < 0) return;
+    const hand = J.wrL.clone().lerp(J.hdL, 0.7);
+    if (a.drink < 0.25) cage = Math.min(cage, hand.distanceTo(L.bottle.center));
+    if (a.drink > 0.45 && a.drink < 0.58) high = Math.max(high, hand.y / J.head.y);
+  });
+  assert.ok(cage < 0.12, 'main à ' + cage.toFixed(3) + ' m du bidon'); assert.ok(high > 0.88, 'bidon à la bouche');
+  assert.ok(a.drink < 0); for (let k = 0; k < 16; k++) assert.ok(Math.abs(D[17 * 16 + k] - (k % 5 === 0 ? 1 : 0)) < 1e-6, 'bidon rendu à sa cage');
+  // un effort violent interrompt le geste
+  a.drinkT = 0; run(a, { v: 9, P: 150 }, {}, 1); assert.ok(a.drink > 0);
+  run(a, { v: 9, P: 900 }, {}, 0.8); assert.ok(a.drink < 0, 'geste abandonné');
+});
+
+test('coureurs : victoire, bras levés au-dessus de la tête puis mains reposées', async () => {
+  const { A, run, rider } = await model(), a = rider();
+  run(a, { v: 14, P: 300 }, {}, 2);
+  let top = -1; run(a, { v: 14, P: 300 }, { win: 1, toLine: 20 }, 2.5, (J) => { top = Math.max(top, Math.min(J.hdL.y, J.hdR.y) - J.head.y); });
+  assert.ok(top > 0.05, 'mains ' + top.toFixed(2) + ' m au-dessus de la tête');
+  run(a, { v: 3, P: 0, fin: true }, { toLine: -9 }, A.VICTORY_T + 2);
+  assert.ok(Math.abs(a.vic.x) < 0.03);
+});
+
+test('coureurs : chacun son style, et le même à chaque course', async () => {
+  const { A } = await model(), s = [1, 2, 3, 4].map((h) => A.newState(h * 7919, 0, 0).style.cad);
+  assert.strictEqual(new Set(s).size, 4);
+  assert.deepStrictEqual(A.newState(77, 0, 0).style, A.newState(77, 0, 0).style);
+});
+
+test('coureurs : la queue de cheval garde sa longueur et se couche dans le vent', async () => {
+  const { run, rider } = await model('f'), ext = (v) => { const a = rider(5); run(a, { v, P: 150 }, {}, 4, () => { const p = a.pony.p; for (let i = 1; i < 3; i++) assert.ok(Math.abs(p[i].distanceTo(p[i - 1]) - 0.115) < 0.03); }); return a.pony.p[0].z - a.pony.p[2].z; };
+  assert.ok(ext(18) > ext(3) + 0.02, 'plus couchée à 65 km/h qu’à 11 km/h');
+});
+
+test('coureurs : public — seize poses animées, pieds au sol, mains à portée', async () => {
+  const C = await load('rider-crowd.js');
+  for (let k = 0; k < C.CROWD_ROWS; k++) for (let t = 0; t < 6; t += 0.21) {
+    const J = C.crowdJoints(k, t);
+    for (const s of ['L', 'R']) { assert.ok(J['an' + s].y > 0.085 && J['an' + s].y < 0.25); assert.ok(J['wr' + s].distanceTo(J['sh' + s]) < 0.56); assert.ok(J['hip' + s].distanceTo(J['an' + s]) < 0.86); }
+  }
+});
+
+test('coureurs : la chaîne est une boucle fermée qui engrène le plateau et le pignon', async () => {
+  const { K, L } = await model(), { pts } = K.chainPath(L.BB);
+  assert.ok(pts[0].distanceTo(pts[pts.length - 1]) < 1e-9);
+  assert.ok(Math.abs(Math.max(...pts.map((p) => p.z)) - (L.BB.z + 0.0995)) < 0.003);
+  assert.ok(pts.every((p) => p.y > 0.12 && p.x === -0.0515));
+});

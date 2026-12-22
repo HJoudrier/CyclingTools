@@ -1,460 +1,402 @@
-/* Virtual Ride 3D Réaliste — arbres, buissons, rochers et bottes de foin des tuiles de terrain (placés par terrain-worker.js) :
-   - de près (rayon de la qualité : 70 à 170 m), le modèle complet : écorce texturée, feuillage translucide (la lumière du soleil passe
-     à travers les feuilles quand on regarde vers lui), qui ondule au vent, aux couleurs de la saison (jaunes, orangés et roux
-     d'automne, arbres dénudés en hiver) ;
-   - au loin (jusqu'à plusieurs kilomètres), des imposteurs : chaque modèle a été photographié sous huit angles (couleur et normales)
-     dans un tableau de textures ; un seul appel de dessin pour toute la forêt, éclairé comme un volume, qui porte son ombre.
-   Rochers et bottes de foin : modèles complets jusqu'à 300 m. */
+/* Virtual Ride 3D Réaliste — arbres, arbustes, vignes, rochers et bottes de foin du monde. Les tuiles du terrain (terrain-worker.js)
+   donnent la place et la famille de chaque arbre ; ici on choisit l'essence (js/veg-rules.js), on épaissit les forêts, on ajoute
+   sous-bois et lisières, toujours d'après la position et la graine du monde. Affichage, du plus près au plus loin :
+     - trois niveaux de modèles ramifiés (js/foliage.js), instanciés par essence, éliminés par cellule hors du champ, fondus par tramage ;
+     - des imposteurs octaédriques (js/impostor.js), un maillage d'instances par tuile, éliminé hors du champ ;
+     - au-delà, des bosquets entiers en un seul imposteur (HLOD) sur les tuiles d'horizon.
+   Les ombres suivent leur propre liste (les arbres hors champ projettent aussi) avec des modèles simplifiés, puis les imposteurs
+   tournés vers le soleil. La couverture du sol (fougères, fleurs, pierres…) est dans js/scatter.js, que ce module crée. */
 import * as THREE from 'three';
-import { buildModels, leafAtlas, SPECIES } from './foliage.js';
-import { NOISE } from './glsl.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { buildModels, SPECIES } from './foliage.js';
+import { bakeVegAtlas } from './veg-atlas.js';
+import { makeVegMaterial } from './veg-material.js';
+import { bakeImpostors, makeImpostorMaterial, ImpostorCell } from './impostor.js';
+import { rockGeometry, hayGeometry, makeRockMaterial } from './veg-rocks.js';
+import { Scatter } from './scatter.js';
+import { rng, cellSeed, hash2, patch, treeKind, understory } from './veg-rules.js';
 
-const FRAMES = 8, FRAME_PX = 128;
-const NOFAR = new Set(['rock', 'hay', 'vine']);
-const EVERGREEN = new Set(['spruce', 'pine', 'cypress', 'olive']);
-const WIND_VERT = /* glsl */`
-uniform float uTimeV;
-uniform vec3 uWindV;
-attribute float aSway;
-`;
-// ondulation au vent : la position monde de l'instance donne la phase, aSway la souplesse
-const WIND_APPLY = /* glsl */`
-#ifdef USE_INSTANCING
-{
-  vec3 ip = instanceMatrix[3].xyz;
-  float ph = ip.x * 0.13 + ip.z * 0.17;
-  float k = uWindV.y;
-  float sway = aSway * aSway;
-  float g = sin(uTimeV * (1.1 + 0.3 * k) + ph) * 0.6 + sin(uTimeV * 2.3 + ph * 1.7) * 0.25;
-  vec3 wd = vec3(uWindV.x, 0.0, uWindV.z);
-  transformed += wd * (0.05 + 0.25 * k) * sway * (0.6 + g) * (1.0 + 0.05 * position.y);
-  transformed.y -= 0.03 * k * sway;
-  // frémissement des feuilles
-  transformed += vec3(sin(uTimeV * 7.0 + position.x * 3.0 + ph), 0.0, cos(uTimeV * 6.0 + position.z * 3.0 + ph)) * 0.02 * sway * (0.3 + k);
+/** Réglages par qualité : distances des niveaux (m), pixels de l'atlas et des imposteurs, densification, début des bosquets. */
+export const VQ = [
+  { lod: [13, 42, 92], atlas: 256, imp: 96, fill: 0.40, fine: 230, far: [950, 1150], clump: 40, blend: 0, shrubs: 0.5, motion: false },
+  { lod: [26, 78, 160], atlas: 512, imp: 128, fill: 0.75, fine: 390, far: [1350, 1620], clump: 32, blend: 420, shrubs: 1, motion: true },
+  { lod: [42, 120, 230], atlas: 512, imp: 192, fill: 0.95, fine: 490, far: [1750, 2100], clump: 32, blend: 800, shrubs: 1.4, motion: true },
+];
+const STRIDE = 10, CELL = 32;
+const SMALL = new Set(['vine', 'sapling']);   // pas d'imposteur
+const FIELDS = 11;       // arbre : x, y, z, échelle, rotation, modèle, r, g, b, étirement, tirage
+
+/** Lecture bilinéaire et par sommet des tableaux d'une tuile. */
+export class TileReader {
+  constructor(d, cover) { this.d = d; this.V = d.seg + 1; this.st = d.size / d.seg; this.names = cover; }
+  h(x, z) {
+    const d = this.d, V = this.V, fx = Math.max(0, Math.min(V - 1.001, (x - d.x0) / this.st)), fz = Math.max(0, Math.min(V - 1.001, (z - d.z0) / this.st));
+    const ix = Math.floor(fx), iz = Math.floor(fz), a = fx - ix, b = fz - iz, q = iz * V + ix, H = d.H;
+    return (H[q] * (1 - a) + H[q + 1] * a) * (1 - b) + (H[q + V] * (1 - a) + H[q + V + 1] * a) * b;
+  }
+  lin(A, x, z) {
+    const d = this.d, V = this.V, fx = Math.max(0, Math.min(V - 1.001, (x - d.x0) / this.st)), fz = Math.max(0, Math.min(V - 1.001, (z - d.z0) / this.st));
+    const ix = Math.floor(fx), iz = Math.floor(fz), a = fx - ix, b = fz - iz, q = iz * V + ix;
+    return (A[q] * (1 - a) + A[q + 1] * a) * (1 - b) + (A[q + V] * (1 - a) + A[q + V + 1] * a) * b;
+  }
+  k(x, z) { const d = this.d, V = this.V; return Math.max(0, Math.min(V - 1, Math.round((z - d.z0) / this.st))) * V + Math.max(0, Math.min(V - 1, Math.round((x - d.x0) / this.st))); }
+  cover(k) { return this.names[this.d.cover[k]]; }
 }
-#endif
-`;
-
-const SEASON_FRAG = /* glsl */`
-uniform float uAutumn, uBare;
-varying float vRand;
-vec3 seasonLeaf(vec3 c) {
-  float r = vRand;
-  vec3 aut = r < 0.33 ? vec3(0.55, 0.32, 0.04) : r < 0.66 ? vec3(0.62, 0.16, 0.03) : vec3(0.40, 0.25, 0.06);
-  float k = uAutumn * smoothstep(0.1, 0.5, fract(r * 7.13) + uAutumn * 0.4);
-  float l = dot(c, vec3(0.3, 0.6, 0.1));
-  return mix(c, aut * (0.5 + 1.6 * l), k);
-}
-`;
-
-function makeLeafMaterial(atlas, u, engine, evergreen) {
-  const m = new THREE.MeshStandardMaterial({ map: atlas, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.62, metalness: 0, alphaToCoverage: true });
-  m.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { uTimeV: u.uTime, uWindV: u.uWind, uAutumn: u.uAutumn, uBare: u.uBare, uLightDirV: u.uLightDir, uLightColV: u.uLightColor });
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\n' + WIND_VERT + 'varying float vRand;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + WIND_APPLY + `
-        #ifdef USE_INSTANCING
-        vRand = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453);
-        #else
-        vRand = 0.5;
-        #endif`);
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + SEASON_FRAG + 'uniform vec3 uLightDirV; uniform vec3 uLightColV;')
-      .replace('#include <map_fragment>', `#include <map_fragment>
-        // au loin, les mipmaps rongent la transparence : on la renforce selon le niveau de détail lu
-        { float lodE = max(0.0, log2(max(length(dFdx(vMapUv)), length(dFdy(vMapUv))) * 1536.0)); diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + 0.3 * lodE)); }
-        ${evergreen ? '' : 'diffuseColor.rgb = seasonLeaf(diffuseColor.rgb);\n        diffuseColor.a *= 1.0 - smoothstep(0.0, 1.0, uBare * (0.6 + 0.8 * fract(vRand * 13.7)));'}`)
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-        {
-          // translucidité : la lumière traverse les feuilles quand on regarde vers le soleil
-          vec3 Lv = normalize((viewMatrix * vec4(uLightDirV, 0.0)).xyz);
-          vec3 V = normalize(vViewPosition);
-          float back = pow(clamp(dot(V, Lv), 0.0, 1.0), 3.0) * 0.9 + 0.12 * clamp(dot(-normal, Lv), 0.0, 1.0);
-          reflectedLight.directDiffuse += diffuseColor.rgb * uLightColV * back * 0.55;
-        }`);
-  };
-  m.customProgramCacheKey = () => 'leaf-' + (evergreen ? 'e' : 'd');
-  engine.prepare(m);
-  return m;
-}
-
-function makeBarkMaterial(tex, layer, u, engine) {
-  const m = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0 });
-  m.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { uTimeV: u.uTime, uWindV: u.uWind, uBA: { value: tex.bark.A }, uBB: { value: tex.bark.B } });
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\n' + WIND_VERT + 'varying vec2 vBUv;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + WIND_APPLY + 'vBUv = uv;');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>
-        uniform sampler2DArray uBA, uBB; varying vec2 vBUv;
-        mat3 cotangentFrame(vec3 N, vec3 p, vec2 uv) {
-          vec3 dp1 = dFdx(p), dp2 = dFdy(p); vec2 duv1 = dFdx(uv), duv2 = dFdy(uv);
-          vec3 dp2perp = cross(dp2, N), dp1perp = cross(N, dp1);
-          vec3 T = dp2perp * duv1.x + dp1perp * duv2.x, B = dp2perp * duv1.y + dp1perp * duv2.y;
-          float im = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-12));
-          return mat3(T * im, B * im, N);
-        }`)
-      .replace('#include <map_fragment>', `#include <map_fragment>
-        vec4 ba = texture(uBA, vec3(vBUv * vec2(1.0, 0.6), ${layer.toFixed(1)}));
-        vec4 bb = texture(uBB, vec3(vBUv * vec2(1.0, 0.6), ${layer.toFixed(1)}));
-        diffuseColor.rgb *= ba.rgb * ba.rgb * 2.2;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = bb.z;')
-      .replace('#include <normal_fragment_maps>', `{
-          vec3 tn = vec3(bb.xy * 2.0 - 1.0, 1.0);
-          tn.z = sqrt(max(0.0, 1.0 - dot(tn.xy, tn.xy)));
-          mat3 tbnB = cotangentFrame(normal, -vViewPosition, vBUv);
-          normal = normalize(tbnB * tn);
-        }`);
-  };
-  m.customProgramCacheKey = () => 'bark-' + layer;
-  engine.prepare(m);
-  return m;
-}
-
-function makeRockMaterial(tex, u, engine, layer, tile) {
-  const m = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0 });
-  m.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { uGA: { value: tex.ground.A }, uGB: { value: tex.ground.B }, uSnowR: u.uSnow });
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vRW; varying vec3 vRN;')
-      .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
-        { vec4 w = vec4(transformed, 1.0);
-          #ifdef USE_INSTANCING
-          w = instanceMatrix * w;
-          #endif
-          vRW = (modelMatrix * w).xyz;
-          vRN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal); }`);
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2DArray uGA, uGB; uniform float uSnowR; varying vec3 vRW; varying vec3 vRN;')
-      .replace('#include <map_fragment>', `#include <map_fragment>
-        vec3 Nw = normalize(vRN);
-        vec3 tw = pow(abs(Nw), vec3(4.0)); tw /= dot(tw, vec3(1.0));
-        float TL = ${tile.toFixed(2)};
-        vec4 ax = texture(uGA, vec3(vRW.zy / TL, ${layer}.0)), ay = texture(uGA, vec3(vRW.xz / TL, ${layer}.0)), az = texture(uGA, vec3(vRW.xy / TL, ${layer}.0));
-        vec4 A = ax * tw.x + ay * tw.y + az * tw.z;
-        diffuseColor.rgb *= A.rgb * A.rgb;
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.85, 0.88, 0.92), uSnowR * smoothstep(0.5, 0.8, Nw.y));`);
-  };
-  m.customProgramCacheKey = () => 'rock-' + layer;
-  engine.prepare(m);
-  return m;
-}
-
-/* ---------------------------------------------------------------- imposteurs */
-
-const IMP_VERT = /* glsl */`
-attribute float aLayer;
-attribute vec3 aTintI;
-uniform float uFrames;
-varying vec3 vImpUv;
-varying vec3 vImpR; varying vec3 vImpU; varying vec3 vImpF;
-varying vec3 vTintI;
-varying float vRand;
-varying float vEvg;
-`;
-// panneau tourné vers la caméra (autour de la verticale), et la vue photographiée la plus proche de l'angle de vue
-const IMP_BILLBOARD = /* glsl */`
-vec3 c0 = instanceMatrix[3].xyz;
-float sc = length(instanceMatrix[0].xyz);
-vec3 ax0 = instanceMatrix[0].xyz / sc, ax2 = instanceMatrix[2].xyz / sc;
-vec3 toCam = cameraPosition - c0; toCam.y = 0.0;
-toCam = length(toCam) > 1e-3 ? normalize(toCam) : vec3(0.0, 0.0, 1.0);
-vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), toCam));
-float la = atan(dot(toCam, ax2), dot(toCam, ax0));
-float fr = mod(floor(la / 6.2831853 * uFrames + 0.5), uFrames);
-transformed = (right * position.x + vec3(0.0, 1.0, 0.0) * position.y) * sc;
-vImpUv = vec3((fr + position.x + 0.5) / uFrames, position.y, mod(aLayer, 1000.0));
-vEvg = step(999.0, aLayer);
-vImpR = right; vImpU = vec3(0.0, 1.0, 0.0); vImpF = toCam;
-vTintI = aTintI;
-vRand = fract(sin(dot(c0.xz, vec2(12.9898, 78.233))) * 43758.5453);
-`;
-
-function makeImpostorMaterial(texA, texN, u, engine) {
-  const m = new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0, alphaTest: 0.45, alphaToCoverage: true, side: THREE.DoubleSide });
-  const common = (shader) => {
-    Object.assign(shader.uniforms, { uFrames: { value: FRAMES }, uImpA: { value: texA }, uImpN: { value: texN }, uAutumn: u.uAutumn, uBare: u.uBare, uLightDirV: u.uLightDir, uLightColV: u.uLightColor });
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\n' + IMP_VERT)
-      // l'instance est déjà orientée vers la caméra : on ne garde que sa position (la matrice d'instance ne tourne plus le panneau)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + IMP_BILLBOARD)
-      .replace('#include <project_vertex>', `vec4 mvPosition = vec4(transformed + c0, 1.0);
-        mvPosition = modelViewMatrix * mvPosition;
-        gl_Position = projectionMatrix * mvPosition;`)
-      .replace('#include <worldpos_vertex>', 'vec4 worldPosition = modelMatrix * vec4(transformed + c0, 1.0);')
-      .replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = normalMatrix * vec3(0.0, 0.0, 1.0);');
-  };
-  m.onBeforeCompile = (shader) => {
-    common(shader);
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2DArray uImpA, uImpN; varying vec3 vImpUv; varying vec3 vImpR; varying vec3 vImpU; varying vec3 vImpF; varying vec3 vTintI; varying float vEvg;\n' + SEASON_FRAG + 'uniform vec3 uLightDirV; uniform vec3 uLightColV;')
-      .replace('#include <map_fragment>', `
-        vec4 ia = texture(uImpA, vImpUv);
-        vec4 inn = texture(uImpN, vImpUv);
-        ia.a = min(1.0, ia.a * 1.6);
-        diffuseColor *= ia;
-        diffuseColor.rgb *= vTintI;
-        float leafF = step(0.8, inn.a);
-        float decid = leafF * (1.0 - vEvg);
-        diffuseColor.rgb = mix(diffuseColor.rgb, seasonLeaf(diffuseColor.rgb), decid);
-        diffuseColor.a *= 1.0 - decid * smoothstep(0.0, 1.0, uBare * (0.6 + 0.8 * fract(vRand * 13.7)));`)
-      .replace('#include <normal_fragment_maps>', `{
-          vec3 nb = inn.xyz * 2.0 - 1.0;
-          vec3 nw = normalize(vImpR * nb.x + vImpU * nb.y + vImpF * nb.z);
-          normal = normalize((viewMatrix * vec4(nw, 0.0)).xyz);
-        }`)
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-        {
-          vec3 Lv = normalize((viewMatrix * vec4(uLightDirV, 0.0)).xyz);
-          vec3 V = normalize(vViewPosition);
-          float back = pow(clamp(dot(V, Lv), 0.0, 1.0), 3.0) * 0.7;
-          reflectedLight.directDiffuse += diffuseColor.rgb * uLightColV * back * 0.45 * leafF;
-        }`);
-  };
-  m.customProgramCacheKey = () => 'impostor';
-  // ombres portées : le même panneau, tourné vers la lumière (la caméra de l'ombre)
-  const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, alphaTest: 0.45 });
-  depth.onBeforeCompile = (shader) => {
-    common(shader);
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2DArray uImpA; varying vec3 vImpUv;')
-      .replace('#include <alphatest_fragment>', 'if (texture(uImpA, vImpUv).a < 0.45) discard;');
-  };
-  depth.customProgramCacheKey = () => 'impostor-depth';
-  engine.prepare(m);
-  return { material: m, depth };
-}
-
-/** Photographie chaque modèle sous FRAMES angles : couleur (sRGB) et normales (repère de la vue) dans deux tableaux de textures. */
-function bakeImpostors(renderer, models, atlas) {
-  const list = [];
-  for (const sp of SPECIES) if (!NOFAR.has(sp)) models[sp].forEach((m, v) => list.push({ sp, v, m }));
-  const W = FRAMES * FRAME_PX, H = FRAME_PX, D = list.length;
-  const mk = (srgb) => {
-    const rt = new THREE.WebGLArrayRenderTarget(W, H, D, { depthBuffer: true, type: THREE.UnsignedByteType });
-    rt.texture.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    rt.texture.generateMipmaps = true;
-    rt.texture.minFilter = THREE.LinearMipmapLinearFilter;
-    rt.texture.magFilter = THREE.LinearFilter;
-    return rt;
-  };
-  const rtA = mk(true), rtN = mk(false);
-  const scene = new THREE.Scene();
-  const leafA = new THREE.MeshBasicMaterial({ map: atlas, alphaTest: 0.42, side: THREE.DoubleSide });
-  const normalMat = (useMap, flag) => new THREE.ShaderMaterial({
-    uniforms: { map: { value: atlas }, useMap: { value: useMap ? 1 : 0 }, flag: { value: flag } },
-    vertexShader: 'varying vec2 vUv; varying vec3 vN; void main() { vUv = uv; vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'uniform sampler2D map; uniform float useMap, flag; varying vec2 vUv; varying vec3 vN; void main() { if (useMap > 0.5 && texture2D(map, vUv).a < 0.42) discard; vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; gl_FragColor = vec4(n * 0.5 + 0.5, flag); }',
-    side: THREE.DoubleSide,
-  });
-  const leafN = normalMat(true, 1.0), barkN = normalMat(false, 0.6);
-  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
-  const prevRT = renderer.getRenderTarget();
-  const prevClear = renderer.getClearColor(new THREE.Color()), prevAlpha = renderer.getClearAlpha();
-  list.forEach((it, layer) => {
-    const m = it.m;
-    const S = Math.max(m.radius * 2.3, m.height * 1.06);
-    m.impSize = S; m.impLayer = layer;
-    const barkA = new THREE.MeshBasicMaterial({ color: new THREE.Color(m.barkColor) });
-    const gb = new THREE.Mesh(m.bark, barkA), gl = m.leaves ? new THREE.Mesh(m.leaves, leafA) : null;
-    scene.add(gb); if (gl) scene.add(gl);
-    cam.left = -S / 2; cam.right = S / 2; cam.top = S; cam.bottom = 0; cam.updateProjectionMatrix();
-    for (const [rt, pass] of [[rtA, 0], [rtN, 1]]) {
-      gb.material = pass ? barkN : barkA;
-      if (gl) gl.material = pass ? leafN : leafA;
-      renderer.setRenderTarget(rt, layer);
-      renderer.setClearColor(pass ? 0x8080ff : 0x2a3a1a, 0);
-      renderer.clear(true, true, false);
-      for (let k = 0; k < FRAMES; k++) {
-        const a = (k / FRAMES) * Math.PI * 2;
-        cam.position.set(Math.cos(a) * 80, 0, Math.sin(a) * 80);
-        cam.lookAt(0, 0, 0);
-        renderer.setViewport(k * FRAME_PX, 0, FRAME_PX, FRAME_PX);
-        renderer.setScissor(k * FRAME_PX, 0, FRAME_PX, FRAME_PX);
-        renderer.setScissorTest(true);
-        renderer.render(scene, cam);
-      }
-      renderer.setScissorTest(false);
-    }
-    scene.remove(gb); if (gl) scene.remove(gl);
-    barkA.dispose();
-  });
-  renderer.setRenderTarget(prevRT);
-  renderer.setClearColor(prevClear, prevAlpha);
-  leafA.dispose(); leafN.dispose(); barkN.dispose();
-  return { texA: rtA.texture, texN: rtN.texture, rts: [rtA, rtN] };
-}
-
-/* ---------------------------------------------------------------- gestion */
-
-const STRIDE = 10;
 
 export class Vegetation {
   constructor(world) {
     this.world = world;
-    const E = this.engine = world.engine;
-    const Q = this.Q = world.Q;
-    const u = world.atmo.u;
+    const E = this.engine = world.engine, Q = this.Q = VQ[world.Q.level] || VQ[1], u = this.u = world.atmo.u, L = this.landscape = world.landscape;
     // saison : feuilles colorées, arbres nus
     u.uAutumn = u.uAutumn || { value: world.season.autumn };
-    u.uBare = u.uBare || { value: world.season.bare * 0.92 };
-    if (world.landscape.amb.id === 'automne') u.uAutumn.value = Math.max(u.uAutumn.value, 0.8);
-    if (world.landscape.amb.id === 'hiver') u.uBare.value = Math.max(u.uBare.value, 0.85);
-    this.atlas = leafAtlas(Q.tex >= 2048 ? 512 : 384);
+    u.uBare = u.uBare || { value: world.season.bare * 0.95 };
+    if (L.amb.id === 'automne') u.uAutumn.value = Math.max(u.uAutumn.value, 0.8);
+    if (L.amb.id === 'hiver') u.uBare.value = Math.max(u.uBare.value, 0.9);
+    this.coverNames = []; for (const [k, v] of Object.entries(window.B3D.Landscape.COVER)) this.coverNames[v] = k;
+    this.atlas = bakeVegAtlas(E.renderer, Q.atlas);
     this.models = buildModels();
-    const tex = world.tex;
-    this.leafMat = makeLeafMaterial(this.atlas, u, E, false);
-    this.leafMatE = makeLeafMaterial(this.atlas, u, E, true);
-    this.barkMats = [0, 1, 2].map((l) => makeBarkMaterial(tex, l, u, E));
-    this.rockMat = makeRockMaterial(tex, u, E, 4, 3.0);
-    this.hayMat = makeRockMaterial(tex, u, E, 1, 1.4);
-    const imp = bakeImpostors(E.renderer, this.models, this.atlas);
-    this.imp = imp;
-    const im = makeImpostorMaterial(imp.texA, imp.texN, u, E);
-    this.impMat = im.material;
-    // un panneau unitaire (x : −0,5…0,5, y : 0…1)
-    const quad = new THREE.PlaneGeometry(1, 1);
-    quad.translate(0, 0.5, 0);
-    this.impGeo = quad;
-    this.impDepth = im.depth;
-    this.group = new THREE.Group();
-    this.group.name = 'végétation';
+    this.list = Object.values(this.models).flat();
+    this.list.forEach((m, i) => { m.index = i; });
+    this._clumps();
+    this._bakeImp();
+    const [r0, r1, r2] = Q.lod, F = 0.12, V4 = (a, b, c, d) => new THREE.Vector4(a, b, c, d);
+    this.r2 = r2;
+    // trois niveaux de modèles : chacun entre en fondu quand le précédent sort
+    this.lods = [V4(-2, -1, r0 * (1 - F), r0 * (1 + F)), V4(r0 * (1 - F), r0 * (1 + F), r1 * (1 - F), r1 * (1 + F)), V4(r1 * (1 - F), r1 * (1 + F), r2 * (1 - F), r2 * (1 + F))]
+      .map((range, i) => makeVegMaterial({ engine: E, u, atlas: this.atlas, bark: world.tex.bark, range, motion: Q.motion && i < 2 }));
+    this.group = new THREE.Group(); this.group.name = 'végétation'; this.group.matrixAutoUpdate = false;
     E.scene.add(this.group);
-    // instances près de la caméra : un couple (écorce, feuillage) par modèle
-    this.near = new Map();
-    for (const sp of SPECIES) this.models[sp].forEach((m, v) => {
-      const key = sp + v;
-      const bm = sp === 'rock' ? this.rockMat : sp === 'hay' ? this.hayMat : this.barkMats[m.barkLayer] || this.barkMats[0];
-      const e = { sp, v, m, bark: this._inst(m.bark, bm, 64), leaves: m.leaves ? this._inst(m.leaves, EVERGREEN.has(sp) ? this.leafMatE : this.leafMat, 64) : null, n: 0 };
-      this.near.set(key, e);
-    });
-    this.far = this._impInst(4096);
-    this.tiles = new Map();
-    this.dirtyNear = true; this.dirtyFar = true;
-    this.lastNear = new THREE.Vector3(1e9, 0, 0); this.lastFar = new THREE.Vector3(1e9, 0, 0);
+    for (const m of this.list) if (!m.clump) {
+      m.draw = m.lods.map((g, i) => this._inst(g, this.lods[i].material, 32));
+      m.shade = [1, 2].map((i) => this._shadow(m.lods[i], this.lods[0].depth));
+    }
+    // imposteurs : un matériau par couronne (tuiles fines, moyennes, horizon), avec ou sans mélange des trois vues
+    const near = [r2 * (1 - F), r2 * (1 + F)], imp = (range) => {
+      const one = makeImpostorMaterial({ engine: E, u, tex: this.imp, range, blend: false });
+      return { one, three: Q.blend ? makeImpostorMaterial({ engine: E, u, tex: this.imp, range, blend: true }) : one };
+    };
+    this.impMat = [imp(V4(near[0], near[1], Q.fine * 0.74, Q.fine)), imp(V4(near[0], near[1], Q.far[0], Q.far[1])), imp(V4(Q.far[0], Q.far[1], 1e6, 2e6))];
+    this._rocks();
+    this.tiles = new Map(); this.queue = [];
+    this.lastPos = new THREE.Vector3(1e9, 0, 0); this.lastDir = new THREE.Vector3();
+    this.frustum = new THREE.Frustum(); this._m = new THREE.Matrix4(); this._s = new THREE.Sphere(); this._d = new THREE.Vector3();
+    this.dirty = true;
+    this.scatter = new Scatter(this);
     world.terrain.onTile((ev, slot) => {
       const key = slot.level + ':' + slot.tx + ',' + slot.tz;
-      if (ev === 'add' && slot.data.veg && slot.data.veg.length) { this.tiles.set(key, slot.data.veg); this.dirtyNear = this.dirtyFar = true; }
-      else if (ev === 'remove' && this.tiles.delete(key)) this.dirtyNear = this.dirtyFar = true;
+      if (ev === 'add') this.queue.push({ key, slot });
+      else { this._drop(key); this.queue = this.queue.filter((q) => q.key !== key); this.scatter.drop(slot); }
     });
   }
 
+  /* ---------- modèles ---------- */
+
   _inst(geo, mat, cap) {
-    const g = geo.clone();
-    const m = new THREE.InstancedMesh(g, mat, cap);
-    m.count = 0;
-    m.castShadow = true; m.receiveShadow = true;
-    m.frustumCulled = false;
+    const m = new THREE.InstancedMesh(geo, mat, cap);
+    m.count = 0; m.visible = false; m.receiveShadow = true; m.frustumCulled = false; m.matrixAutoUpdate = false;
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
+    m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage);
     this.group.add(m);
     return m;
   }
 
-  _grow(mesh, need) {
-    if (need <= mesh.instanceMatrix.count) return mesh;
-    let cap = mesh.instanceMatrix.count;
-    while (cap < need) cap *= 2;
-    const n = new THREE.InstancedMesh(mesh.geometry, mesh.material, cap);
-    n.count = 0; n.castShadow = mesh.castShadow; n.receiveShadow = mesh.receiveShadow; n.frustumCulled = false;
-    n.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    n.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
-    if (mesh.customDepthMaterial) n.customDepthMaterial = mesh.customDepthMaterial;
-    this.group.remove(mesh); this.group.add(n);
-    mesh.dispose();
-    return n;
-  }
-
-  _impInst(cap) {
-    const g = this.impGeo.clone();
-    g.setAttribute('aLayer', new THREE.InstancedBufferAttribute(new Float32Array(cap), 1));
-    g.setAttribute('aTintI', new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3));
-    const m = new THREE.InstancedMesh(g, this.impMat, cap);
-    m.count = 0; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true;
-    m.customDepthMaterial = this.impDepth;
-    this.group.add(m);
+  // porteur d'ombre seul : dessiné par la passe des ombres, vide dans la passe visible
+  _shadow(geo, depth) {
+    const m = this._inst(geo, this.lods[0].material, 32);
+    m.castShadow = true; m.receiveShadow = false; m.customDepthMaterial = depth; m.n = 0;
+    m.onBeforeShadow = function () { this.count = this.n; };
+    m.onAfterShadow = function () { this.count = 0; };
     return m;
   }
+
+  _need(m, n) {
+    if (n <= m.instanceMatrix.count) return;
+    let cap = m.instanceMatrix.count; while (cap < n) cap *= 2;
+    m.dispose();   // libère les anciens tampons d'instances
+    m.instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(cap * 16), 16).setUsage(THREE.DynamicDrawUsage);
+    m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage);
+  }
+
+  /** Bosquets : une quinzaine d'arbres simplifiés fondus en un maillage, photographiés comme un seul arbre (HLOD). */
+  _clumps() {
+    const mixes = { conif: ['spruce', 'spruce', 'fir', 'spruce', 'larch'], decid: ['beech', 'oak', 'beech', 'oak', 'birch'], mixed: ['spruce', 'beech', 'fir', 'beech', 'larch'], south: ['pine', 'oak', 'pine', 'oak', 'olive'], scrub: ['bush', 'bush', 'bush', 'sapling', 'bush'] };
+    this.clumps = {};
+    for (const [name, kinds] of Object.entries(mixes)) {
+      const r = rng(5100 + name.length * 77 + name.charCodeAt(0)), parts = [], M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+      const n = name === 'scrub' ? 22 : 17;
+      for (let k = 0; k < n; k++) {
+        const a = k * 2.39996, d = 17 * Math.sqrt((k + 0.4) / n), kind = kinds[Math.floor(r() * kinds.length)], m = this.models[kind][Math.floor(r() * this.models[kind].length)], s = 0.72 + r() * 0.5;
+        const g = m.lods[1].clone().applyMatrix4(M.compose(new THREE.Vector3(Math.cos(a) * d + (r() - 0.5) * 3, 0, Math.sin(a) * d + (r() - 0.5) * 3), q.setFromAxisAngle(up, r() * 6.28), new THREE.Vector3(s, s, s)));
+        parts.push(g);
+      }
+      const geometry = mergeGeometries(parts); geometry.computeBoundingBox();
+      let radius = 0; const p = geometry.attributes.position; for (let i = 0; i < p.count; i++) radius = Math.max(radius, Math.hypot(p.getX(i), p.getZ(i)));
+      const c = { clump: true, kind: name, geometry, height: geometry.boundingBox.max.y, radius, ever: name === 'conif' ? 1 : 0, tone: [1, 1, 1] };
+      this.clumps[name] = c; this.list.push(c);
+    }
+  }
+
+  _bakeImp() {
+    const list = this.list.filter((m) => !SMALL.has(m.kind));
+    this.imp = bakeImpostors(this.engine.renderer, list, this.atlas, this.world.tex.bark, this.Q.imp);
+    for (const m of list) if (m.clump) { m.geometry.dispose(); m.geometry = null; }
+  }
+
+  _rocks() {
+    const E = this.engine, u = this.u, ground = this.world.tex.ground, V4 = (a, b, c, d) => new THREE.Vector4(a, b, c, d);
+    const near = makeRockMaterial({ engine: E, u, ground, layer: 4, tile: 2.6, moss: true, gain: 0.85, range: V4(-2, -1, 60, 75) });
+    const far = makeRockMaterial({ engine: E, u, ground, layer: 4, tile: 2.6, moss: true, gain: 0.85, range: V4(60, 75, 420, 520) });
+    this.rockMats = [near, far];
+    const hay = makeRockMaterial({ engine: E, u, ground, layer: 1, tile: 1.3, range: V4(-2, -1, 420, 520) });
+    this.rocks = [0, 1, 2].map((v) => {
+      const e = [this._inst(rockGeometry(310 + v * 17, 7), near, 32), this._inst(rockGeometry(310 + v * 17, 2), far, 32)];
+      for (const m of e) m.castShadow = true;
+      return e;
+    });
+    this.hay = this._inst(hayGeometry(), hay, 32); this.hay.castShadow = true;
+  }
+
+  /* ---------- tuiles : essences, densification, cellules ---------- */
+
+  _build({ key, slot }) {
+    const d = slot.data, L = this.landscape, u = this.u, seed = this.world.seed;
+    if (!d || !slot.ready) return;
+    const T = new TileReader(d, this.coverNames), out = [], rocks = [], half = L.roadHalf, south = L.bio.south;
+    if (slot.level === 2) return this._horizon(key, slot, T);
+    const ctx = { alt: 0, south, north: 0 };
+    const tree = (kind, v, x, y, z, s, yaw, shade) => {
+      const vs = this.models[kind], m = vs[Math.floor(v * vs.length) % vs.length], h = hash2(x + 3.7, z - 1.9), h2 = hash2(z, x), h3 = hash2(x * 1.3, z * 0.7);
+      // teinte de l'arbre : clarté, jaune ou bleuté ; par taches (peuplements) et par individu
+      const w = (h - 0.5) * 0.24 + (patch(x, z, 46, seed) - 0.5) * 0.22, l = shade * (0.86 + 0.30 * h2);
+      out.push(x, y, z, s, yaw, m.index, l * (1 + w), l * (1 + w * 0.25), l * (1 - w * 0.8), 0.90 + 0.22 * h3, h);
+    };
+    const veg = d.veg || [];
+    for (let i = 0; i < veg.length; i += STRIDE) {
+      const x = veg[i], y = veg[i + 1], z = veg[i + 2], sp = SPECIES[veg[i + 5]], v = (veg[i + 6] + 0.5) / 3, h = hash2(x, z);
+      if (sp === 'rock' || sp === 'hay') { rocks.push(x, y, z, veg[i + 3], veg[i + 4], sp === 'hay' ? -1 : veg[i + 6], veg[i + 7]); continue; }
+      const k = T.k(x, z); ctx.alt = y; ctx.north = Math.max(0, Math.min(1, -d.nor[k * 3 + 2] * 2));
+      const kind = treeKind(sp, h, ctx);
+      // les arbres du fil du terrain gardent leur place ; un sous-bois plus varié : jeunes arbres parmi les buissons
+      tree(sp === 'bush' && T.cover(k) === 'FOREST' && h < 0.45 ? 'sapling' : kind, v, x, y, z, veg[i + 3], veg[i + 4], 1);
+    }
+    this._fill(slot, T, tree, seed);
+    if (slot.level === 0) this._under(slot, T, tree, seed);
+    const n = out.length / FIELDS;
+    if (!n && !rocks.length) return;
+    // cellules : arbres voisins contigus, avec leur boîte
+    const nc = Math.max(1, Math.round(d.size / CELL)), cs = d.size / nc, cell = new Uint16Array(n), start = new Uint32Array(nc * nc + 1);
+    for (let i = 0; i < n; i++) { const c = cell[i] = Math.min(nc - 1, Math.max(0, Math.floor((out[i * FIELDS] - d.x0) / cs))) + nc * Math.min(nc - 1, Math.max(0, Math.floor((out[i * FIELDS + 2] - d.z0) / cs))); start[c + 1]++; }
+    for (let c = 0; c < nc * nc; c++) start[c + 1] += start[c];
+    const at = start.slice(), data = new Float32Array(out.length);
+    for (let i = 0; i < n; i++) { const o = at[cell[i]]++ * FIELDS; for (let q = 0; q < FIELDS; q++) data[o + q] = out[i * FIELDS + q]; }
+    const cells = [];
+    for (let c = 0; c < nc * nc; c++) {
+      const a = start[c], b = start[c + 1]; if (a === b) continue;
+      let y0 = 1e9, y1 = -1e9; for (let i = a; i < b; i++) { const y = data[i * FIELDS + 1]; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      const x = d.x0 + ((c % nc) + 0.5) * cs, z = d.z0 + (Math.floor(c / nc) + 0.5) * cs;
+      cells.push({ a, b, x, y: (y0 + y1 + 24) / 2, z, r: Math.hypot(cs * 0.7071 + 5, (y1 - y0 + 28) / 2), d: 0 });
+    }
+    // imposteurs de la tuile : tous les arbres qui en ont un ; le shader ne montre que ceux de sa couronne
+    let ni = 0; for (let i = 0; i < n; i++) if (this.list[data[i * FIELDS + 5]].imp) ni++;
+    let cellMesh = null;
+    if (ni) {
+      const M = this.impMat[slot.level];
+      cellMesh = new ImpostorCell(ni, M.one.material, M.one.depth);
+      for (let i = 0; i < n; i++) { const o = i * FIELDS, m = this.list[data[o + 5]]; if (m.imp) cellMesh.push(data[o], data[o + 1], data[o + 2], data[o + 3], data[o + 4], m, data[o + 6], data[o + 7], data[o + 8], data[o + 9], data[o + 10]); }
+      cellMesh.done(); cellMesh.level = slot.level;
+      this.group.add(cellMesh.mesh);
+    }
+    this.tiles.set(key, { level: slot.level, data, cells, imp: cellMesh, rocks: Float32Array.from(rocks), cx: d.x0 + d.size / 2, cz: d.z0 + d.size / 2, half: d.size * 0.7072 });
+    this.dirty = true;
+  }
+
+  // forêts plus denses : arbres ajoutés dans les couverts forestiers des tuiles moyennes (visibles de partout)
+  _fill(slot, T, tree, seed) {
+    if (slot.level !== 1) return;
+    const d = T.d, st = 5.6, n = Math.floor(d.size / st), L = this.landscape, half = L.roadHalf, ctx = { alt: 0, south: L.bio.south, north: 0 };
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const cx = d.x0 + (i + 0.5) * st, cz = d.z0 + (j + 0.5) * st, c0 = T.cover(T.k(cx, cz));
+      if (c0 !== 'FOREST' && c0 !== 'ROCK' && c0 !== 'HEDGE') continue;
+      const r = rng(cellSeed(slot.tx * 128 + i, slot.tz * 128 + j, seed, 31)), p = r();
+      const x = cx + (r() - 0.5) * st * 0.95, z = cz + (r() - 0.5) * st * 0.95, k = T.k(x, z), c = T.cover(k), slope = d.slope[k];
+      const y = T.h(x, z);
+      if (roadDistance(this, x, z) < half + 6) continue;
+      ctx.alt = y; ctx.north = Math.max(0, Math.min(1, -d.nor[k * 3 + 2] * 2));
+      // trouées et bouquets : la densité varie par taches ; plus claire en altitude
+      const pt = patch(x, z, 38, seed + 5), dens = this.Q.fill * (0.45 + 0.75 * pt) * (1 - 0.55 * Math.max(0, Math.min(1, (y - 1500) / 600)));
+      if (c === 'FOREST') {
+        if (p > dens || slope > 1.25) continue;
+        const h = r(), alt = y + 180 * (pt - 0.5), conif = L.bio.south && y < 800 ? h < 0.45 : h < 0.12 + 0.80 * Math.max(0, Math.min(1, (alt - 750) / 450));
+        const kind = treeKind(conif ? (L.bio.south && y < 800 ? 'pine' : 'spruce') : h > 1 - L.bio.birch * 0.35 && y < 1300 ? 'birch' : 'broadleaf', r(), ctx);
+        tree(kind, r(), x, y - 0.3, z, (0.62 + 0.62 * r()) * (1 - 0.25 * Math.max(0, Math.min(1, (y - 1600) / 500))), r() * 6.283, 0.96);
+      } else if (c === 'ROCK' && slope < 1.15 && y < L.P.treeLine + 80 && p < 0.16 * this.Q.fill) tree(treeKind('spruce', r(), ctx), r(), x, y - 0.4, z, 0.40 + 0.4 * r(), r() * 6.283, 0.95);
+      else if (c === 'HEDGE' && p < 0.45) tree('bush', r(), x, y - 0.1, z, 0.9 + 0.6 * r(), r() * 6.283, 1);
+    }
+  }
+
+  // arbustes, jeunes arbres et touffes ligneuses des tuiles fines : lisières, landes, garrigue
+  _under(slot, T, tree, seed) {
+    const d = T.d, st = 3.4, n = Math.floor(d.size / st), half = this.landscape.roadHalf, o = {}, c = { half, wet: 0, green: 1, flowers: 0, dry: 0, bare: 0, shade: 0 };
+    const area = st * st * this.Q.shrubs;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const r = rng(cellSeed(slot.tx * 64 + i, slot.tz * 64 + j, seed, 47)), x = d.x0 + (i + r()) * st, z = d.z0 + (j + r()) * st, k = T.k(x, z);
+      const rd = T.lin(d.roadD, x, z);
+      if (rd < half + 2.4 || d.under[k]) continue;
+      c.cover = T.cover(k); c.alt = d.H[k]; c.slope = d.slope[k]; c.roadD = rd; c.north = Math.max(0, Math.min(1, -d.nor[k * 3 + 2] * 2));
+      understory(c, o);
+      const pt = 0.35 + 1.3 * patch(x, z, 17, seed + 9);
+      let p = r() / Math.max(0.05, area * pt);
+      const y = T.h(x, z) - 0.06, yaw = r() * 6.283, v = r();
+      if ((p -= o.bush) < 0) tree('bush', v, x, y, z, (0.55 + 0.75 * r()) * (rd < half + 5 ? 0.6 : 1), yaw, 1);
+      else if ((p -= o.sapling) < 0) tree('sapling', v, x, y, z, 0.6 + 0.9 * r(), yaw, 1);
+      else if ((p -= o.bushlow) < 0) tree('bushlow', v, x, y, z, 0.7 + 0.9 * r(), yaw, 1);
+      else if ((p -= o.heath) < 0) tree('heath', v, x, y, z, 0.7 + 1.1 * r(), yaw, 1);
+    }
+  }
+
+  // tuiles d'horizon : un bosquet (HLOD) par case boisée, haies et arbres isolés en bouquets plus petits
+  _horizon(key, slot, T) {
+    const d = T.d, st = this.Q.clump, n = Math.floor(d.size / st), L = this.landscape, seed = this.world.seed, list = [];
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const r = rng(cellSeed(slot.tx * 256 + i, slot.tz * 256 + j, seed, 71)), x = d.x0 + (i + 0.15 + 0.7 * r()) * st, z = d.z0 + (j + 0.15 + 0.7 * r()) * st, k = T.k(x, z), c = T.cover(k), y = T.h(x, z), p = r();
+      let name = null, s = st / 33 * (0.85 + 0.35 * r());
+      const conif = Math.max(0, Math.min(1, (y - 650) / 500));
+      if (c === 'FOREST') name = L.bio.south && y < 800 ? 'south' : p < conif * 0.75 ? 'conif' : p < 0.25 + conif * 0.8 ? 'mixed' : 'decid';
+      else if (c === 'ROCK' && d.slope[k] < 1.1 && y < L.P.treeLine && p < 0.30) { name = 'conif'; s *= 0.55; }
+      else if (c === 'MEADOW' && p < L.P.meadowTrees * 5) { name = conif > r() ? 'conif' : 'decid'; s *= 0.45; }
+      else if (c === 'HEDGE' && p < 0.8) { name = 'decid'; s *= 0.4; }
+      else if ((c === 'HEATH' || c === 'GARRIGUE') && p < 0.30) { name = 'scrub'; s *= 0.9; }
+      if (!name) continue;
+      // au-dessus d'une pente, le bosquet s'enfonce un peu pour ne pas flotter
+      const w = (hash2(x, z) - 0.5) * 0.22, l = 0.86 + 0.26 * r();
+      list.push([x, y - 1.2 - 9 * s * Math.min(0.5, d.slope[k]), z, s, r() * 6.283, this.clumps[name], l * (1 + w), l, l * (1 - w), 0.85 + 0.3 * r(), r()]);
+    }
+    if (!list.length) return;
+    const M = this.impMat[2], e = new ImpostorCell(list.length, M.one.material, M.one.depth);
+    for (const a of list) e.push(...a);
+    e.done(); e.level = 2; e.mesh.castShadow = false;   // plus loin que les cartes d'ombres
+    this.group.add(e.mesh);
+    this.tiles.set(key, { level: 2, imp: e, cells: [], data: null, rocks: new Float32Array(0), cx: d.x0 + d.size / 2, cz: d.z0 + d.size / 2, half: d.size * 0.7072 });
+  }
+
+  _drop(key) {
+    const t = this.tiles.get(key);
+    if (!t) return;
+    if (t.imp) { this.group.remove(t.imp.mesh); t.imp.dispose(); }
+    this.tiles.delete(key); this.dirty = true;
+  }
+
+  /* ---------- image ---------- */
 
   update(dt, camera) {
-    const p = camera.position;
-    if (p.distanceToSquared(this.lastNear) > 16) this.dirtyNear = true;
-    if (p.distanceToSquared(this.lastFar) > 40 * 40) this.dirtyFar = true;
-    if (this.dirtyNear || this.dirtyFar) this._rebuild(p, this.dirtyNear, this.dirtyFar);
+    // au plus deux tuiles préparées par image (les plus proches d'abord ; toutes pendant le chargement)
+    if (this.queue.length) {
+      const p = camera.position, dist = (q) => { const s = [128, 512, 2048][q.slot.level]; return Math.hypot((q.slot.tx + 0.5) * s - p.x, (q.slot.tz + 0.5) * s - p.z) - s * 0.7; };
+      this.queue.sort((a, b) => dist(b) - dist(a));
+      const n = this.world.engine.frame < 2 ? this.queue.length : 2;
+      for (let k = 0; k < n && this.queue.length; k++) this._build(this.queue.pop());
+    }
+    camera.getWorldDirection(this._d);
+    if (this.dirty || camera.position.distanceToSquared(this.lastPos) > 2.2 || this._d.dot(this.lastDir) < 0.9992 || camera.fov !== this.lastFov) this._select(camera);
+    this.scatter.update(dt, camera);
   }
 
-  _rebuild(p, doNear, doFar) {
-    const Q = this.Q;
-    const R0 = Q.treeNear, R0b = R0 * R0, RF = Q.impostorFar, RFb = RF * RF, RR = 300 * 300, RV = Math.pow(Q.treeNear * 1.3, 2);
-    const near = new Map();
-    let farN = 0;
-    const farList = doFar ? [] : null;
-    for (const arr of this.tiles.values()) {
-      for (let i = 0; i < arr.length; i += STRIDE) {
-        const dx = arr[i] - p.x, dz = arr[i + 2] - p.z, d2 = dx * dx + dz * dz;
-        const sp = SPECIES[arr[i + 5]];
-        const nofar = NOFAR.has(sp);
-        if (d2 < (sp === 'vine' ? RV : nofar ? RR : R0b)) {
-          if (doNear) { const key = sp + arr[i + 6]; let l = near.get(key); if (!l) near.set(key, (l = [])); l.push(i, arr); }
-        } else if (!nofar && d2 < RFb && doFar) { farList.push(i, arr); farN++; }
+  /** Listes d'instances autour de la caméra : par essence et par niveau, cellules du champ seulement ; ombres sans élimination. */
+  _select(camera) {
+    const p = camera.position, [r0, r1, r2] = this.Q.lod, R = r2 * 1.12 + 2, M = 3;
+    this.dirty = false; this.lastPos.copy(p); this.lastDir.copy(this._d); this.lastFov = camera.fov;
+    camera.updateMatrixWorld();
+    this.frustum.setFromProjectionMatrix(this._m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    for (const m of this.list) if (m.draw) { m.c = [0, 0, 0]; m.s = [0, 0]; }
+    const near = this._cells || (this._cells = []); near.length = 0;
+    for (const t of this.tiles.values()) {
+      const dt = Math.hypot(t.cx - p.x, t.cz - p.z) - t.half;
+      if (t.imp) {
+        t.imp.mesh.visible = t.level !== 0 || dt < this.Q.fine;
+        const mm = this.impMat[t.level], w = dt < this.Q.blend ? mm.three : mm.one;
+        if (t.imp.mesh.material !== w.material) t.imp.mesh.material = w.material;
+      }
+      if (dt > R || !t.data) continue;
+      for (const c of t.cells) { c.d = Math.hypot(c.x - p.x, c.y - p.y, c.z - p.z) - c.r; if (c.d < R) { c.t = t.data; near.push(c); } }
+    }
+    near.sort((a, b) => a.d - b.d);   // du plus proche au plus loin : moins de surdessin
+    // deux passages : compter, puis remplir
+    for (let pass = 0; pass < 2; pass++) {
+      if (pass) for (const m of this.list) if (m.draw) {
+        m.draw.forEach((d, i) => { this._need(d, m.c[i]); d.count = m.c[i]; d.visible = m.c[i] > 0; m.c[i] = 0; });
+        m.shade.forEach((d, i) => { this._need(d, m.s[i]); d.n = m.s[i]; d.count = 0; d.visible = m.s[i] > 0; m.s[i] = 0; });
+      }
+      for (const c of near) {
+        const D = c.t;
+        if (!pass) { this._s.center.set(c.x, c.y, c.z); this._s.radius = c.r + M; c.see = this.frustum.intersectsSphere(this._s); }
+        for (let i = c.a; i < c.b; i++) {
+          const o = i * FIELDS, m = this.list[D[o + 5]], d = Math.hypot(D[o] - p.x, D[o + 1] - p.y, D[o + 2] - p.z);
+          if (d > R) continue;
+          // ombre : modèle simplifié près de la caméra, léger au-delà
+          if (d < r2) { const l = d < r0 * 1.6 ? 0 : 1, q = m.s[l]++; if (pass) put(m.shade[l], q, D, o); }
+          if (!c.see) continue;
+          if (d < r0 * 1.12 + M) { const q = m.c[0]++; if (pass) put(m.draw[0], q, D, o); }
+          if (d > r0 * 0.88 - M && d < r1 * 1.12 + M) { const q = m.c[1]++; if (pass) put(m.draw[1], q, D, o); }
+          if (d > r1 * 0.88 - M) { const q = m.c[2]++; if (pass) put(m.draw[2], q, D, o); }
+        }
       }
     }
-    if (doNear) {
-      this.lastNear.copy(p);
-      this.dirtyNear = false;
-      for (const [key, e] of this.near) {
-        const l = near.get(key) || [];
-        const n = l.length / 2;
-        e.bark = this._grow(e.bark, n);
-        if (e.leaves) e.leaves = this._grow(e.leaves, n);
-        this._fill(e.bark, l, n, e.m, false);
-        if (e.leaves) this._fill(e.leaves, l, n, e.m, false);
-      }
-    }
-    if (doFar) {
-      this.lastFar.copy(p);
-      this.dirtyFar = false;
-      if (farN > this.far.instanceMatrix.count) {
-        let cap = this.far.instanceMatrix.count; while (cap < farN) cap *= 2;
-        this.group.remove(this.far); this.far.geometry.dispose(); this.far.dispose();
-        this.far = this._impInst(cap);
-      }
-      const M = this.far.instanceMatrix.array, Lr = this.far.geometry.attributes.aLayer.array, T = this.far.geometry.attributes.aTintI.array;
-      for (let k = 0; k < farN; k++) {
-        const i = farList[k * 2], arr = farList[k * 2 + 1];
-        const sp = SPECIES[arr[i + 5]], m = this.models[sp][arr[i + 6]];
-        const s = arr[i + 3] * m.impSize, a = arr[i + 4], c = Math.cos(a), sn = Math.sin(a), o = k * 16;
-        M[o] = c * s; M[o + 1] = 0; M[o + 2] = -sn * s; M[o + 3] = 0;
-        M[o + 4] = 0; M[o + 5] = s; M[o + 6] = 0; M[o + 7] = 0;
-        M[o + 8] = sn * s; M[o + 9] = 0; M[o + 10] = c * s; M[o + 11] = 0;
-        M[o + 12] = arr[i]; M[o + 13] = arr[i + 1] - 0.3 * arr[i + 3]; M[o + 14] = arr[i + 2]; M[o + 15] = 1;
-        // couche de l'imposteur ; + 1000 : persistant (pas de couleurs d'automne ni de branches nues)
-        Lr[k] = m.impLayer + (EVERGREEN.has(sp) ? 1000 : 0);
-        T[k * 3] = arr[i + 7]; T[k * 3 + 1] = arr[i + 8]; T[k * 3 + 2] = arr[i + 9];
-      }
-      this.far.count = farN;
-      this.far.instanceMatrix.needsUpdate = true;
-      this.far.geometry.attributes.aLayer.needsUpdate = true;
-      this.far.geometry.attributes.aTintI.needsUpdate = true;
-    }
+    for (const m of this.list) if (m.draw) for (const d of [...m.draw, ...m.shade]) if (d.visible) { d.instanceMatrix.needsUpdate = true; d.instanceColor.needsUpdate = true; }
+    this._selectRocks(p);
   }
 
-  _fill(mesh, l, n, model) {
-    const M = mesh.instanceMatrix.array, C = mesh.instanceColor.array;
-    for (let k = 0; k < n; k++) {
-      const i = l[k * 2], arr = l[k * 2 + 1];
-      const s = arr[i + 3], a = arr[i + 4], c = Math.cos(a), sn = Math.sin(a), o = k * 16;
-      const sy = model.height < 2 ? s : s * (0.92 + 0.16 * ((arr[i] * 7.31 + arr[i + 2] * 3.17) % 1 + 1) % 1);
-      M[o] = c * s; M[o + 1] = 0; M[o + 2] = -sn * s; M[o + 3] = 0;
-      M[o + 4] = 0; M[o + 5] = sy; M[o + 6] = 0; M[o + 7] = 0;
-      M[o + 8] = sn * s; M[o + 9] = 0; M[o + 10] = c * s; M[o + 11] = 0;
-      M[o + 12] = arr[i]; M[o + 13] = arr[i + 1]; M[o + 14] = arr[i + 2]; M[o + 15] = 1;
-      C[k * 3] = arr[i + 7]; C[k * 3 + 1] = arr[i + 8]; C[k * 3 + 2] = arr[i + 9];
+  _selectRocks(p) {
+    const n = [[0, 0], [0, 0], [0, 0]]; let nh = 0;
+    for (let pass = 0; pass < 2; pass++) {
+      if (pass) { this.rocks.forEach((e, v) => e.forEach((m, i) => { this._need(m, n[v][i]); m.count = n[v][i]; m.visible = m.count > 0; n[v][i] = 0; })); this._need(this.hay, nh); this.hay.count = nh; this.hay.visible = nh > 0; nh = 0; }
+      for (const t of this.tiles.values()) {
+        if (Math.hypot(t.cx - p.x, t.cz - p.z) - t.half > 520) continue;
+        const D = t.rocks;
+        for (let o = 0; o < D.length; o += 7) {
+          const d = Math.hypot(D[o] - p.x, D[o + 1] - p.y, D[o + 2] - p.z); if (d > 520) continue;
+          const v = D[o + 5];
+          if (v < 0) { const q = nh++; if (pass) putRock(this.hay, q, D, o, 1); continue; }
+          const s = 0.9;
+          if (d < 78) { const q = n[v][0]++; if (pass) putRock(this.rocks[v][0], q, D, o, s); }
+          if (d > 57) { const q = n[v][1]++; if (pass) putRock(this.rocks[v][1], q, D, o, s); }
+        }
+      }
     }
-    mesh.count = n;
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.instanceColor.needsUpdate = true;
+    for (const m of [...this.rocks.flat(), this.hay]) if (m.visible) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
   }
+
+  dispose() {
+    for (const k of [...this.tiles.keys()]) this._drop(k);
+    this.scatter.dispose();
+    for (const o of this.group.children) if (o.isInstancedMesh) o.dispose();
+    for (const m of this.list) if (m.lods) for (const g of m.lods) g.dispose();
+    for (const m of this.lods) { m.material.dispose(); m.depth.dispose(); }
+    for (const rt of this.imp.rts) rt.dispose();
+    this.atlas.A.dispose(); this.atlas.N.dispose();
+    this.engine.scene.remove(this.group);
+  }
+}
+
+// matrice et teinte d'un arbre dans un maillage d'instances
+function put(mesh, k, D, o) {
+  const M = mesh.instanceMatrix.array, C = mesh.instanceColor.array, s = D[o + 3], c = Math.cos(D[o + 4]) * s, n = Math.sin(D[o + 4]) * s, q = k * 16;
+  M[q] = c; M[q + 1] = 0; M[q + 2] = -n; M[q + 3] = 0; M[q + 4] = 0; M[q + 5] = s * D[o + 9]; M[q + 6] = 0; M[q + 7] = 0;
+  M[q + 8] = n; M[q + 9] = 0; M[q + 10] = c; M[q + 11] = 0; M[q + 12] = D[o]; M[q + 13] = D[o + 1]; M[q + 14] = D[o + 2]; M[q + 15] = 1;
+  C[k * 3] = D[o + 6]; C[k * 3 + 1] = D[o + 7]; C[k * 3 + 2] = D[o + 8];
+}
+function putRock(mesh, k, D, o, f) {
+  const M = mesh.instanceMatrix.array, C = mesh.instanceColor.array, s = D[o + 3] * f, c = Math.cos(D[o + 4]) * s, n = Math.sin(D[o + 4]) * s, q = k * 16, g = D[o + 6];
+  M[q] = c; M[q + 1] = 0; M[q + 2] = -n; M[q + 3] = 0; M[q + 4] = 0; M[q + 5] = s; M[q + 6] = 0; M[q + 7] = 0;
+  M[q + 8] = n; M[q + 9] = 0; M[q + 10] = c; M[q + 11] = 0; M[q + 12] = D[o]; M[q + 13] = D[o + 1] - 0.12 * s; M[q + 14] = D[o + 2]; M[q + 15] = 1;
+  C[k * 3] = g * 1.02; C[k * 3 + 1] = g; C[k * 3 + 2] = g * 0.97;
+}
+
+// distance à l'axe de la route : grille des échantillons du tracé (cases de 24 m)
+function roadDistance(veg, x, z) {
+  const R = veg.landscape.route, C = 24;
+  let g = veg._road;
+  if (!g) { g = veg._road = new Map(); for (let i = 0; i < R.n; i++) { const k = Math.floor(R.x[i] / C) + ',' + Math.floor(R.z[i] / C); const l = g.get(k); if (l) l.push(i); else g.set(k, [i]); } }
+  let best = 1e9; const ix = Math.floor(x / C), iz = Math.floor(z / C);
+  for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = g.get((ix + a) + ',' + (iz + b)); if (l) for (const i of l) { const d = Math.hypot(R.x[i] - x, R.z[i] - z); if (d < best) best = d; } }
+  return best;
 }

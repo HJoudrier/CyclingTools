@@ -2,8 +2,10 @@
    Le monde est celui de Bike3D : le même tracé (B3D.Route), le même paysage (B3D.Landscape, même graine) — relief, rivières, lacs,
    villages, champs, forêts —, dont les fichiers sont chargés depuis l'univers cartoon (VirtualRide3D/univers/js/). Au-delà de ~1 km
    de la route, où le calcul de Bike3D devient très lent, un champ lointain prend le relais : l'altitude de la route diffusée sur une
-   grille (« push-pull »), la distance à la route (chanfrein) et les mêmes bruits de montagnes, pour un horizon de plusieurs kilomètres.
-   Messages : init {points, name, seed, base} → ready {info} ; tile {id, level, tx, tz, size, seg, veg} → tile {id, ... tableaux}. */
+   grille (« push-pull »), la distance à la route (chanfrein) et des chaînes de montagnes, pour un horizon de plusieurs kilomètres.
+   Au-delà de 60 m de la route, un filtre d'érosion creuse ravins et couloirs dans la pente ; les tuiles lointaines emportent en plus
+   une carte de normales et de creux bien plus fine que leur maille.
+   Messages : init {points, name, seed, base} → ready {info} ; tile {id, level, tx, tz, size, seg, veg, map} → tile {id, ... tableaux}. */
 'use strict';
 
 // three.js n'est pas chargé ici : Bike3D n'utilise que THREE.Color (palettes des ambiances), recopiée en petit
@@ -78,6 +80,7 @@ class FarField {
     this.M = this._pushPull(vm, w);
     for (let q = 0; q < N; q++) this.M[q] = clamp(this.M[q], 0.1, 1);
     this.D = this._chamfer(w);
+    this._e = new Float64Array(3);
   }
 
   // remplissage des trous par pyramide : moyenne pondérée vers le bas, puis interpolation vers le haut
@@ -158,44 +161,117 @@ class FarField {
 
   dist(x, z) { return this._bil(this.D, x, z); }
 
-  // même relief que Landscape.natural, avec la base lointaine ; et de grandes montagnes à l'horizon des parcours de montagne
-  natural(x, z) {
-    const Lnd = this.L, P = Lnd.P;
+  // grandes formes du champ lointain, avant l'érosion : versants, chaînes de montagnes à l'horizon, collines
+  base(x, z) {
+    const Lnd = this.L, P = Lnd.P, N = Lnd.noise, Nc = Lnd.noiseC;
     const B = this._bil(this.B, x, z), M = this._bil(this.M, x, z), D = this._bil(this.D, x, z) + 60;
-    const X = x + Lnd.ox, Z = z + Lnd.oz;
-    let h = B;
+    let X = x + Lnd.ox, Z = z + Lnd.oz, h = B;
     const M2 = M * M;
     if (M2 > 0.012) {
-      const wt = smoothstep(30, 1100, D);
-      const mtn = 0.6 * Lnd.noise.ridged(X / 1100, Z / 1100, 3) / 0.45 + 0.4 * (0.5 + 0.5 * Lnd.noiseC.fbm(X / 650, Z / 650, 3));
-      h += M2 * P.mountainAmp * Math.pow(wt, 1.2) * (0.3 + 0.9 * mtn);
-      const big = smoothstep(1500, 6000, D);
-      if (big > 0) h += M2 * P.mountainAmp * 1.1 * big * (Lnd.noise.ridged(X / 3400 + 31.7, Z / 3400 - 12.3, 4) / 0.45 - 0.35);
+      // déformation du domaine : les crêtes serpentent au lieu de suivre la maille du bruit
+      const wx = N.noise(X / 2300 + 5.2, Z / 2300 + 1.3), wz = N.noise(X / 2300 - 8.7, Z / 2300 + 6.1);
+      const Xw = X + 420 * wx, Zw = Z + 420 * wz;
+      const amp = M2 * P.mountainAmp;
+      const m1 = 0.5 + 0.5 * Nc.fbm(Xw / 1500, Zw / 1500, 3, 2, 0.42);
+      const r1 = crest(N, Xw / 2100, Zw / 2100, 0.16);
+      h += amp * smoothstep(20, 1300, D) * (0.25 + 1.0 * m1 + 0.55 * r1);
+      const big = smoothstep(1300, 6200, D);
+      if (big > 0) h += amp * 3.5 * big * (crest(N, Xw / 5200 + 31.7, Zw / 5200 - 12.3, 0.12) * (0.55 + 0.45 * Nc.noise(X / 3100, Z / 3100)) - 0.12);
     }
-    h += Lnd.noise.fbm(X / 300, Z / 300, 3) * (P.hillAmp + 16 * M) * smoothstep(5, 90, D);
-    h += Lnd.noise.fbm(X / 1800 + 9.1, Z / 1800 - 3.3, 3) * (25 + 60 * M) * smoothstep(800, 3000, D);
-    h += Lnd.noiseB.noise(X / 45, Z / 45) * (0.6 + 2.4 * M);
+    h += N.fbm(X / 300, Z / 300, 2) * (P.hillAmp + 10 * M) * smoothstep(5, 90, D);
+    h += N.fbm(X / 1800 + 9.1, Z / 1800 - 3.3, 2) * (25 + 60 * M) * smoothstep(800, 3000, D);
     return h;
   }
+
+  /**
+   * Érosion : ravins et couloirs qui descendent la pente et se ramifient (dérivé des filtres d'érosion de clayjohn et R. Johansen).
+   * gx, gz : pente des grandes formes ; amp : force (0..1) ; minWave : plus petite longueur d'onde (m) que la maille peut porter.
+   * Écrit dans out : h (m à ajouter), gx, gz (sa pente), cav (−1 fond de couloir … +1 arête), big (la même chose pour les seuls grands couloirs).
+   */
+  erode(x, z, gx, gz, amp, minWave, out) {
+    const X = x + this.L.ox, Z = z + this.L.oz, E = this._e;
+    let h = 0, hx = 0, hz = 0, cav = 0, cw = 0;
+    out.big = 0;
+    for (let k = 0, cell = 560, w = 1; k < 7 && cell >= minWave; k++, cell *= 0.5, w *= 0.8) {
+      // direction de la pente, enrichie des ravins plus grands (ramification) ; rien sur le plat
+      const sx = gx + 0.9 * hx, sz = gz + 0.9 * hz, sl = Math.sqrt(sx * sx + sz * sz);
+      if (sl < 1e-4) break;
+      const a = amp * w * 0.082 * cell * smoothstep(0.14, 0.7, sl);
+      erosionCell(X / cell, Z / cell, -sz / sl, sx / sl, 101 + k * 37, E);
+      // vallées larges, arêtes vives
+      h += a * E[0]; hx += a * E[1] / cell; hz += a * E[2] / cell;
+      cav += w * E[0]; cw += w;
+      if (k === 1) out.big = cav / cw * smoothstep(0.1, 0.5, sl);
+    }
+    out.h = h; out.gx = hx; out.gz = hz; out.cav = cw > 0 ? cav / cw : 0;
+    return out;
+  }
+
+  // pente des grandes formes (différences finies sur 24 m)
+  slope(x, z, out) {
+    const e = 24, h = this.base(x, z);
+    out.gx = (this.base(x + e, z) - h) / e; out.gz = (this.base(x, z + e) - h) / e; out.h = h;
+    return out;
+  }
+}
+
+// crête de bruit (0..1) dont le faîte est arrondi : pas d'aiguille au croisement des crêtes
+function crest(N, x, z, soft) {
+  const n = N.noise(x, z), a = 1 - (Math.sqrt(n * n + soft * soft) - soft);
+  const n2 = N.noise(x * 2.03 + 31.7, z * 2.03 + 7.7), b = 1 - (Math.sqrt(n2 * n2 + soft * soft) - soft);
+  return a * a * (0.72 + 0.28 * b * b);
+}
+
+// une octave de ravins : ondes parallèles à la pente (dx, dz : direction des lignes de niveau), portées par des cellules floues
+function erosionCell(x, z, dx, dz, seed, out) {
+  const ix = Math.floor(x), iz = Math.floor(z), fx = x - ix, fz = z - iz, TAU = 6.283185307;
+  let c = 0, s = 0, wt = 0;
+  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+    let q = Math.imul(ix + i, 374761393) ^ Math.imul(iz + j, 668265263) ^ Math.imul(seed, 1274126177);
+    q = Math.imul(q ^ (q >>> 13), 1103515245); q ^= q >>> 16;
+    const px = fx - i - 0.25 - (q & 1023) / 2046, pz = fz - j - 0.25 - ((q >>> 10) & 1023) / 2046;
+    const d = px * px + pz * pz;
+    if (d > 1.56) continue;
+    let w = 1 - d / 1.56; w *= w * w;
+    const m = (px * dx + pz * dz) * TAU;
+    c += Math.cos(m) * w; s += Math.sin(m) * w; wt += w;
+  }
+  const l = Math.sqrt(c * c + s * s);
+  if (l < 1e-5) { out[0] = 0; out[1] = 0; out[2] = 0; return; }
+  // mise en forme de l'onde : arête assez vive (phase 0), fond de couloir arrondi (phase π) ; plus faible là où les cellules se contredisent
+  const cs = c / l, sn = s / l, k = Math.min(1, l / wt * 1.35);
+  const sh = Math.sqrt(0.5 - 0.5 * cs + 0.004), ch = Math.sqrt(0.5 + 0.5 * cs);
+  out[0] = (0.4 * cs + 0.6 * (1.15 - 2 * sh)) * k;
+  const g = -TAU * (0.4 * sn + 0.6 * ch * clamp(sn * 2.5, -1, 1)) * k;
+  out[1] = g * dx; out[2] = g * dz;
 }
 
 /* ---------------------------------------------------------------- échantillonnage */
 
-const NEAR = 900, FAR = 1300;
+const NEAR = 450, FAR = 1300;
 const S = {};   // échantillon courant
-function sampleAt(x, z, o) {
+const _sl = {}, _er = {};
+/** Relief en (x, z) ; minWave : plus petite forme utile (m), selon la finesse de la maille. o.hb : sans l'érosion ; o.ero : sa force. */
+function sampleAt(x, z, o, minWave) {
   const d = far.dist(x, z);
+  far.slope(x, z, _sl);
+  let ero = smoothstep(0.02, 0.35, far._bil(far.M, x, z));
   if (d < FAR) {
     L.sample(x, z, o);
-    if (d > NEAR) {
-      const t = smoothstep(NEAR, FAR, d);
-      o.h = o.h * (1 - t) + far.natural(x, z) * t;
-    }
+    // la forme vient de Bike3D près de la route, du champ lointain au-delà ; les rivières et les lacs gardent leur lit
+    const wat = Math.min(smoothstep(o.rw + 12, o.rw + 74, o.dr), smoothstep(1.15, 1.6, o.lakeRn));
+    const keep = 1 - (1 - wat) * (1 - smoothstep(FAR - 250, FAR, d));
+    const t = smoothstep(NEAR, 1050, d) * keep;
+    if (t > 0) o.h = o.h * (1 - t) + _sl.h * t;
+    // les abords de la route restent ceux du cartoon : l'érosion ne creuse qu'à partir de 60 m
+    ero *= smoothstep(60, 330, o.D) * keep;
   } else {
-    o.h = far.natural(x, z);
+    o.h = _sl.h;
     o.roadD = 1e9; o.roadY = 0; o.roadI = -1; o.vill = 0; o.dr = 1e9; o.wl = 0; o.rw = 0; o.lakeRn = 9; o.lakeLevel = 0;
     o.waterLevel = -1e9; o.lakePond = false; o.under = false;
   }
+  o.hb = o.h; o.ero = ero; o.gx = _sl.gx; o.gz = _sl.gz; o.cav = 0;
+  if (ero > 0.001) { far.erode(x, z, _sl.gx, _sl.gz, ero, minWave || 8, _er); o.h += _er.h; o.cav = _er.cav * ero; }
   o.farD = d;
   return o;
 }
@@ -226,41 +302,44 @@ function weights(x, z, o, slope, W, wo, T, to, ST, so) {
   switch (c) {
     case C.SHOULDER: {
       const t = clamp((o.roadD - L.roadHalf) / 1.6, 0, 1);
-      W[wo + G.GRAVEL] = 0.55 * (1 - t); W[wo + G.SOIL] = 0.25; W[wo + G.GRASS] = 0.2 + 0.55 * t;
+      W[wo + G.GRAVEL] = 0.35 * (1 - t); W[wo + G.SOIL] = 0.22 * (1 - t) + 0.04; W[wo + G.GRASS] = 0.35 + 0.35 * t; W[wo + G.DRY] = 0.12 + 0.2 * (1 - var1);
       break;
     }
     case C.MEADOW: case C.ORCHARD:
-      W[wo + G.GRASS] = 0.75 + 0.25 * var1; W[wo + G.DRY] = 0.25 * (1 - var1) + info.dry * 0.5;
+      W[wo + G.GRASS] = 0.72 + 0.28 * var1; W[wo + G.DRY] = 0.3 * (1 - var1) + info.dry * 0.35;
       relTint(_col, 0.25, T, to);
       break;
-    case C.FOREST: W[wo + G.FOREST] = 1; W[wo + G.GRASS] = 0.15; break;
+    case C.FOREST: W[wo + G.FOREST] = 1; W[wo + G.GRASS] = 0.22 * var1; break;
     case C.FIELD: {
       const kind = L.cropKind[o.crop];
       _col.getHSL(_hsl);
       const brown = _hsl.h < 0.11 && _hsl.s < 0.6 || _hsl.l < 0.45 && _hsl.h < 0.13;
-      if (kind === 'lavender' || kind === 'sunflower' || kind === 'pumpkin' || brown) { W[wo + G.SOIL] = 1; W[wo + G.GRASS] = kind ? 0.2 : 0; }
-      else if (_hsl.h < 0.17) { W[wo + G.DRY] = 1; relTint(_col, 0.55, T, to); }       // blé, orge : doré
+      if (kind === 'lavender' || kind === 'sunflower' || kind === 'pumpkin') { W[wo + G.SOIL] = 0.8; W[wo + G.GRASS] = 0.2; }
+      // terres nues : labour, ou chaume et repousses selon la culture
+      else if (brown && (o.crop & 1)) { W[wo + G.SOIL] = 0.9; W[wo + G.DRY] = 0.1; }
+      else if (brown) { W[wo + G.DRY] = 0.62; W[wo + G.SOIL] = 0.28; W[wo + G.GRASS] = 0.1 + 0.25 * var1; }
+      else if (_hsl.h < 0.17) { W[wo + G.DRY] = 1; relTint(_col, 0.28, T, to); }       // blé, orge : doré
       else { W[wo + G.GRASS] = 1; relTint(_col, 0.45, T, to); }                       // jeunes pousses, prairie temporaire
       break;
     }
-    case C.ROCK: W[wo + G.ROCK] = 1; break;
-    case C.ALPINE: W[wo + G.DRY] = 0.55; W[wo + G.GRASS] = 0.45; W[wo + G.ROCK] = 0.1; relTint(_col, 0.2, T, to); break;
-    case C.SNOW: W[wo + G.SNOW] = 1; W[wo + G.ROCK] = 0.08; break;
+    case C.ROCK: W[wo + G.ROCK] = 0.86; W[wo + G.GRASS] = 0.08; W[wo + G.DRY] = 0.06; break;
+    case C.ALPINE: W[wo + G.DRY] = 0.32 + 0.2 * (1 - var1); W[wo + G.GRASS] = 0.6; W[wo + G.ROCK] = 0.06; relTint(_col, 0.2, T, to); break;
+    case C.SNOW: W[wo + G.SNOW] = 1; W[wo + G.ROCK] = 0.12; break;
     case C.SAND: W[wo + G.GRAVEL] = 0.7; W[wo + G.SOIL] = 0.3; T[to] = 1.12; T[to + 1] = 1.04; T[to + 2] = 0.86; break;
     case C.BED: W[wo + G.GRAVEL] = 0.6; W[wo + G.MUD] = 0.4; break;
     case C.HEDGE: W[wo + G.FOREST] = 0.5; W[wo + G.GRASS] = 0.5; break;
     case C.VILLAGE: {
       const g = clamp((L.roadHalf + 11 - o.roadD) / 6, 0, 1);
-      W[wo + G.GRASS] = 0.8 - 0.5 * g; W[wo + G.GRAVEL] = 0.2 + 0.6 * g;
+      W[wo + G.GRASS] = 0.86 - 0.5 * g; W[wo + G.GRAVEL] = 0.08 + 0.45 * g; W[wo + G.SOIL] = 0.12 * g;
       break;
     }
     case C.VINEYARD: W[wo + G.SOIL] = 0.85; W[wo + G.GRASS] = 0.15; T[to] = 1.08; T[to + 1] = 1.0; T[to + 2] = 0.9; break;
     case C.GARRIGUE: W[wo + G.DRY] = 0.6; W[wo + G.SOIL] = 0.25; W[wo + G.ROCK] = 0.2; T[to] = 1.05; T[to + 1] = 1.02; T[to + 2] = 0.9; break;
-    case C.HEATH: W[wo + G.DRY] = 0.6; W[wo + G.GRASS] = 0.4; T[to] = 1.12; T[to + 1] = 0.9; T[to + 2] = 1.02; break;
+    case C.HEATH: W[wo + G.GRASS] = 0.3 + 0.35 * var1; W[wo + G.DRY] = 0.42 - 0.2 * var1; W[wo + G.FOREST] = 0.16; W[wo + G.ROCK] = 0.05; T[to] = 1.04; T[to + 1] = 0.96; T[to + 2] = 0.98; break;
     case C.WETLAND: W[wo + G.MUD] = 0.5; W[wo + G.GRASS] = 0.6; break;
     default: W[wo + G.GRASS] = 1;
   }
-  // roches dans les pentes fortes, éboulis au pied
+  // roches dans les pentes fortes (le shader affine au pixel, d'après le relief de détail)
   const rk = smoothstep(0.62, 1.05, slope);
   if (rk > 0 && c !== C.SNOW) { for (let k = 0; k < 8; k++) W[wo + k] *= 1 - rk; W[wo + G.ROCK] += rk; }
   // l'été sec jaunit les prés du Sud et les alpages
@@ -281,24 +360,31 @@ function mulberry(seed) {
   return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 
+// plus petite forme (m) que porte la maille de chaque niveau : quatre pas de grille
+const WAVE = [8, 32, 128];
+
 function buildTile(m) {
   const { level, tx, tz, size, seg } = m;
   const N = seg, V = N + 1, NB = N + 3, step = size / N;
   const x0 = tx * size, z0 = tz * size;
   const H = new Float32Array(NB * NB);
+  const gm = m.map ? NB * NB : 0, Hb = new Float32Array(gm), Sx = new Float32Array(gm), Sz = new Float32Array(gm), Er = new Float32Array(gm);
   const cnt = V * V;
   const info2 = { roadD: new Float32Array(cnt), dr: new Float32Array(cnt), rw: new Float32Array(cnt), wl: new Float32Array(cnt), lakeRn: new Float32Array(cnt), under: new Uint8Array(cnt), vill: new Float32Array(cnt), pond: new Uint8Array(cnt), water: new Float32Array(cnt), farD: new Float32Array(cnt) };
+  const cav = new Float32Array(cnt);
   const o = S;
   let minH = Infinity, maxH = -Infinity, nearRoad = false, hasWater = false;
   for (let j = 0; j < NB; j++) {
     for (let i = 0; i < NB; i++) {
       const x = x0 + (i - 1) * step, z = z0 + (j - 1) * step;
-      sampleAt(x, z, o);
-      H[j * NB + i] = o.h;
+      sampleAt(x, z, o, WAVE[level]);
+      const b = j * NB + i;
+      H[b] = o.h;
+      if (m.map) { Hb[b] = o.hb; Sx[b] = o.gx; Sz[b] = o.gz; Er[b] = o.ero; }
       if (i >= 1 && j >= 1 && i <= V && j <= V) {
         const k = (j - 1) * V + (i - 1);
         info2.roadD[k] = o.roadD; info2.dr[k] = o.dr; info2.rw[k] = o.rw; info2.wl[k] = o.wl; info2.lakeRn[k] = o.lakeRn;
-        info2.under[k] = o.under ? 1 : 0; info2.vill[k] = o.vill; info2.pond[k] = o.lakePond ? 1 : 0; info2.water[k] = o.waterLevel; info2.farD[k] = o.farD;
+        info2.under[k] = o.under ? 1 : 0; info2.vill[k] = o.vill; info2.pond[k] = o.lakePond ? 1 : 0; info2.water[k] = o.waterLevel; info2.farD[k] = o.farD; cav[k] = o.cav;
         if (o.roadD < 60) nearRoad = true;
         if (o.under) hasWater = true;
         if (o.h < minH) minH = o.h; if (o.h > maxH) maxH = o.h;
@@ -308,7 +394,7 @@ function buildTile(m) {
   // sommets : position (relative à la tuile), normale, poids des 8 matériaux, teinte, rangs ; puis la jupe (bord rabattu vers le bas)
   const skirt = level < 2 ? 4 * V : 0;
   const nv = cnt + skirt;
-  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), w0 = new Float32Array(nv * 4), w1 = new Float32Array(nv * 4), tint = new Float32Array(nv * 3), stripe = new Float32Array(nv);
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), w0 = new Float32Array(nv * 4), w1 = new Float32Array(nv * 4), tint = new Float32Array(nv * 3), stripe = new Float32Array(nv), relief = new Float32Array(nv);
   const W = new Float32Array(8), T = new Float32Array(3), ST = new Float32Array(1);
   const cover = new Uint8Array(cnt), crop = new Uint8Array(cnt), slopeA = new Float32Array(cnt), Hc = new Float32Array(cnt);
   for (let j = 0; j < V; j++) {
@@ -327,11 +413,11 @@ function buildTile(m) {
       crop[k] = o.crop;
       for (let q = 0; q < 4; q++) { w0[k * 4 + q] = W[q]; w1[k * 4 + q] = W[q + 4]; }
       tint[k * 3] = T[0]; tint[k * 3 + 1] = T[1]; tint[k * 3 + 2] = T[2];
-      stripe[k] = ST[0];
+      stripe[k] = ST[0]; relief[k] = cav[k];
     }
   }
   if (skirt) {
-    const drop = level === 0 ? 3 : 14;
+    const drop = level === 0 ? 5 : 24;
     let s = cnt;
     const border = [];
     for (let i = 0; i < V; i++) border.push(i);                         // bord nord (j = 0)
@@ -341,18 +427,50 @@ function buildTile(m) {
     for (const k of border) {
       pos[s * 3] = pos[k * 3]; pos[s * 3 + 1] = pos[k * 3 + 1] - drop; pos[s * 3 + 2] = pos[k * 3 + 2];
       nor.copyWithin(s * 3, k * 3, k * 3 + 3); w0.copyWithin(s * 4, k * 4, k * 4 + 4); w1.copyWithin(s * 4, k * 4, k * 4 + 4);
-      tint.copyWithin(s * 3, k * 3, k * 3 + 3); stripe[s] = stripe[k];
+      tint.copyWithin(s * 3, k * 3, k * 3 + 3); stripe[s] = stripe[k]; relief[s] = relief[k];
       s++;
     }
   }
-  const out = { id: m.id, level, tx, tz, size, seg, x0, z0, minH, maxH: Math.max(maxH, minH + 1), nearRoad, hasWater, pos, nor, w0, w1, tint, stripe, H: Hc, cover, crop, slope: slopeA };
-  const transfer = [pos.buffer, nor.buffer, w0.buffer, w1.buffer, tint.buffer, stripe.buffer, Hc.buffer, cover.buffer, crop.buffer, slopeA.buffer];
+  const out = { id: m.id, level, tx, tz, size, seg, x0, z0, minH, maxH: Math.max(maxH, minH + 1), nearRoad, hasWater, pos, nor, w0, w1, tint, stripe, relief, H: Hc, cover, crop, slope: slopeA };
+  const transfer = [pos.buffer, nor.buffer, w0.buffer, w1.buffer, tint.buffer, stripe.buffer, relief.buffer, Hc.buffer, cover.buffer, crop.buffer, slopeA.buffer];
+  if (m.map) { out.macro = macroMap(m, Hb, Sx, Sz, Er, NB, step); transfer.push(out.macro.buffer); }
   if (m.veg) {
     const veg = vegetation(m, out, info2, step, V);
     out.veg = veg; transfer.push(veg.buffer);
   }
   if (level === 0) { out.roadD = info2.roadD; out.under = info2.under; out.water = info2.water; transfer.push(info2.roadD.buffer, info2.under.buffer, info2.water.buffer); }
   return { out, transfer };
+}
+
+/**
+ * Carte de relief de détail d'une tuile lointaine (m.map × m.map pixels, RGBA) : bien plus fine que la maille, elle porte au pixel
+ * les ravins que la géométrie ne peut pas dessiner. r, g : normale (x, z) ; b : creux et arêtes ; a : grands couloirs.
+ * Les bords tombent pile sur ceux de la tuile : les cartes voisines se raccordent.
+ */
+function macroMap(m, Hb, Sx, Sz, Er, NB, step) {
+  const n = m.map, px = new Uint8Array(n * n * 4), size = m.size, wave = size / n * 4, k2 = 1 / (2 * step), e = {};
+  const x0 = m.tx * size, z0 = m.tz * size, ds = size / (n - 1);
+  for (let j = 0; j < n; j++) {
+    const z = j * ds, fz = Math.min(z / step + 1, NB - 2.001), iz = Math.floor(fz), az = fz - iz;
+    for (let i = 0; i < n; i++) {
+      const x = i * ds, fx = Math.min(x / step + 1, NB - 2.001), ix = Math.floor(fx), ax = fx - ix, q = iz * NB + ix;
+      const a = (1 - ax) * (1 - az), b = ax * (1 - az), c = (1 - ax) * az, d = ax * az;
+      let gx = ((Hb[q + 1] - Hb[q - 1]) * a + (Hb[q + 2] - Hb[q]) * b + (Hb[q + NB + 1] - Hb[q + NB - 1]) * c + (Hb[q + NB + 2] - Hb[q + NB]) * d) * k2;
+      const q2 = iz < NB - 2 ? q + 2 * NB : q + NB;
+      let gz = ((Hb[q + NB] - Hb[q - NB]) * a + (Hb[q + NB + 1] - Hb[q - NB + 1]) * b + (Hb[q2] - Hb[q]) * c + (Hb[q2 + 1] - Hb[q + 1]) * d) * k2;
+      const er = Er[q] * a + Er[q + 1] * b + Er[q + NB] * c + Er[q + NB + 1] * d;
+      let cv = 0, big = 0;
+      if (er > 0.001) {
+        const sx = Sx[q] * a + Sx[q + 1] * b + Sx[q + NB] * c + Sx[q + NB + 1] * d, sz = Sz[q] * a + Sz[q + 1] * b + Sz[q + NB] * c + Sz[q + NB + 1] * d;
+        far.erode(x0 + x, z0 + z, sx, sz, er, wave, e);
+        gx += e.gx; gz += e.gz; cv = e.cav * er; big = e.big * er;
+      }
+      const inv = 1 / Math.sqrt(gx * gx + 1 + gz * gz), p = (j * n + i) * 4;
+      px[p] = Math.round((0.5 - 0.5 * gx * inv) * 255); px[p + 1] = Math.round((0.5 - 0.5 * gz * inv) * 255);
+      px[p + 2] = Math.round(clamp(0.5 + 0.5 * cv, 0, 1) * 255); px[p + 3] = Math.round(clamp(0.5 + 0.5 * big, 0, 1) * 255);
+    }
+  }
+  return px;
 }
 
 // arbres, buissons, rochers et bottes de foin de la tuile : [x, y, z, échelle, rotation, espèce, variante, r, g, b]

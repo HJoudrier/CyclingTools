@@ -1,0 +1,209 @@
+/* Virtual Ride 3D Réaliste — tête du cycliste : visage (arcades, orbites, nez et ailes du nez, lèvres, pommettes, mâchoire, oreilles,
+   muscles du cou), yeux (un globe par œil : les paupières, l'iris et la cornée sont dessinés par le shader, rider-shading.js),
+   casques (route à aérations profondes, aéro, ville, chrono) avec leurs sangles et leur molette, lunettes (écran, monture, branches).
+   Repère de la tête : x de côté, u vers le haut, f vers l'avant (m, tête à l'échelle 1), voir headFrame. */
+import * as THREE from 'three';
+import { V, ss, sdRoundCone, sdEllipsoidF, smin, carve, ell, cone, elp, ball, cut } from './rider-sdf.js';
+
+const X = V(1, 0, 0);
+
+/** Repère de la tête : centre, haut (U), devant (F), échelle ; at(x, u, f) : point à x de côté, u vers le haut, f vers l'avant. */
+export function headFrame(J, M) {
+  const p = J.headPitch || 0, hs = M.headS, H = J.head;
+  const U = V(0, Math.cos(p), Math.sin(p)), F = V(0, -Math.sin(p), Math.cos(p));
+  const at = (x, u, f) => V(H.x + x * hs, H.y + (U.y * u + F.y * f) * hs, H.z + (U.z * u + F.z * f) * hs);
+  // coordonnées (m, tête à l'échelle 1) d'un point : u (haut), f (devant)
+  const uf = (y, z) => [((y - H.y) * U.y + (z - H.z) * U.z) / hs, ((y - H.y) * F.y + (z - H.z) * F.z) / hs];
+  return { H, U, F, hs, at, uf };
+}
+
+export const EYE = { x: 0.031, u: 0.001, f: 0.0655, r: 0.0128 };
+
+/** Formes du cou et de la tête ; detail : visage modelé (le modèle vu de près), sinon les volumes seuls. */
+export function headForms(HF, M, J, detail) {
+  const { at, U, hs } = HF, L = [];
+  L.push(cone(J.neck.clone(), at(0, -0.058, -0.03), M.neckR + 0.01, M.neckR, 0.05));
+  L.push(elp(ell(at(0, 0.016, -0.008), U, X, 0.077 * hs, 0.098 * hs, 0.098 * hs), 0.03));          // crâne
+  L.push(elp(ell(at(0, -0.042, 0.03), U, X, 0.064 * hs, 0.076 * hs, 0.064 * hs), 0.035));           // visage, mâchoire
+  if (!detail) {
+    L.push(ball(at(0, -0.098, 0.066), 0.023 * hs, 0.03));                                            // menton
+    L.push(cone(at(0, -0.002, 0.089), at(0, -0.043, 0.112), 0.008, 0.0125, 0.015));                  // nez
+    L.push(elp(ell(at(0, 0.02, 0.084), U, X, 0.05 * hs, 0.012, 0.014), 0.02));                       // arcades
+    for (const sx of [-1, 1]) L.push(elp(ell(at(sx * 0.077, -0.012, -0.012), U, X, 0.01, 0.03 * hs, 0.018 * hs), 0.012));   // oreilles
+    return L;
+  }
+  const f = M.f, q = hs;
+  for (const sx of [-1, 1]) {
+    // branche et angle de la mâchoire, pommette, joue creuse d'un coureur affûté
+    L.push(cone(at(sx * 0.053, -0.054, 0.0), at(sx * (f ? 0.012 : 0.016), -0.1, 0.06), (f ? 0.0145 : 0.017) * q, 0.0155 * q, 0.022));
+    L.push(elp(ell(at(sx * 0.044, -0.02, 0.0585), U, X, 0.021 * q, 0.013 * q, 0.02 * q), 0.026));
+    L.push(cut(ball(at(sx * 0.069, -0.059, 0.066), 0.0195 * q, 0.03)));
+    // cou : du derrière de l'oreille à la clavicule
+    L.push(cone(at(sx * 0.054, -0.056, -0.034), J.neck.clone().addScaledVector(X, sx * 0.026).add(V(0, -0.012, 0.04)), 0.0135, 0.0125, 0.022));
+  }
+  L.push(ball(at(0, -0.099, 0.0675), (f ? 0.0185 : 0.0215) * q, 0.026));                             // menton
+  L.push(elp(ell(at(0, 0.0205, 0.0835), U, X, 0.05 * q, (f ? 0.0095 : 0.012) * q, 0.0135 * q), 0.018));   // arcades
+  for (const sx of [-1, 1]) L.push(cut(ball(at(sx * 0.0325, 0.0, 0.099), 0.0255 * q, 0.013)));       // orbites
+  L.push(cone(at(0, 0.004, 0.0865), at(0, -0.04, 0.1115), 0.0072 * q, 0.0105 * q, 0.012));           // arête du nez
+  L.push(ball(at(0, -0.0445, 0.1115), 0.0112 * q, 0.008));                                           // pointe
+  for (const sx of [-1, 1]) {
+    L.push(ball(at(sx * 0.0118, -0.0475, 0.1), 0.0083 * q, 0.007));                                  // aile du nez
+    L.push(cut(ball(at(sx * 0.0062, -0.0585, 0.1045), 0.0044 * q, 0.004)));                          // narine
+  }
+  L.push(elp(ell(at(0, -0.0668, 0.0912), U, X, 0.0215 * q, (f ? 0.0062 : 0.0053) * q, 0.0082 * q), 0.006));   // lèvres
+  L.push(elp(ell(at(0, -0.0787, 0.0892), U, X, 0.0185 * q, (f ? 0.0075 : 0.0068) * q, 0.0082 * q), 0.006));
+  L.push(cut(elp(ell(at(0, -0.0887, 0.0985), U, X, 0.016 * q, 0.004 * q, 0.006 * q), 0.008)));       // pli sous la lèvre
+  for (const sx of [-1, 1]) {
+    // oreille : le pavillon, un peu décollé, creusé de sa conque
+    const n = V(sx, 0, 0).addScaledVector(HF.F, -0.32).normalize();
+    L.push(elp(ell(at(sx * 0.0795, -0.006, -0.018), U, n, 0.0068, 0.031 * q, 0.0185 * q), 0.007));
+    L.push(cut(ball(at(sx * 0.0885, -0.006, -0.0125), 0.0112 * q, 0.005)));
+    L.push(ball(at(sx * 0.0765, -0.0335, -0.0065), 0.0065 * q, 0.007));                              // lobe
+  }
+  return L;
+}
+
+/** Un œil : calotte de sphère tournée vers l'avant (indices, positions, normales, coordonnées angulaires de l'œil). */
+export function eyeMesh(HF, sx, n = 16) {
+  const { at, U, F, hs } = HF, c = at(sx * EYE.x, EYE.u, EYE.f), r = EYE.r * hs;
+  const dir = F.clone().addScaledVector(X, sx * 0.14).normalize();
+  const right = new THREE.Vector3().crossVectors(U, dir).normalize(), up = new THREE.Vector3().crossVectors(dir, right).normalize();
+  const pos = [], nor = [], loc = [], index = [];
+  for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
+    const a = (i / n * 2 - 1) * 1.15, b = (j / n * 2 - 1) * 0.95;
+    const nn = dir.clone().multiplyScalar(Math.cos(a) * Math.cos(b)).addScaledVector(right, Math.sin(a) * Math.cos(b)).addScaledVector(up, Math.sin(b));
+    const p = c.clone().addScaledVector(nn, r);
+    pos.push(p.x, p.y, p.z); nor.push(nn.x, nn.y, nn.z); loc.push(a, b, sx, 20);
+  }
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + n + 1; index.push(a, a + 1, b, a + 1, b + 1, b); }
+  return { pos: new Float32Array(pos), nor: new Float32Array(nor), loc: new Float32Array(loc), index };
+}
+
+/** Bord du casque (u) au point f : bas sur la nuque, au-dessus des sourcils, un peu creusé au-dessus de l'oreille. */
+export const helmetRim = (f) => -0.002 + 0.24 * f - 0.006 * Math.exp(-(((f + 0.035) / 0.04) ** 2));
+
+/**
+ * Accessoires de la tête : [{ d, part, h (pas de grille relatif), inner(x, y, z) → part intérieure sombre (0 à 1), cull }].
+ * part : 'helmet', 'lens', 'strap', 'hair'. detail : aérations, molette, branches (le modèle vu de près).
+ */
+export function headgear(HF, M, gear, detail) {
+  const P = [], { at, U, H, hs, uf } = HF;
+  const helmet = gear.helmet || 'road';
+  if (helmet === 'none') {
+    // tête nue (le public) : cheveux courts, ou longs jusqu'à la nuque
+    const E = ell(at(0, 0.02, -0.012), U, X, 0.081 * hs, 0.1 * hs, 0.101 * hs), long = gear.hair === 'long';
+    const a = at(0, -0.03, -0.055), b = at(0, -0.135, -0.075);
+    P.push({ part: 'hair', d: (x, y, z) => {
+      // calotte pleine (elle se voit à tous les niveaux de détail) : au-dessus du front, plus bas sur la nuque
+      const [u, f] = uf(y, z);
+      const cap = Math.max(sdEllipsoidF(x, y, z, E), 0.04 - Math.max(0, -f) * (long ? 1.6 : 0.8) - u);
+      return long ? smin(cap, sdRoundCone(H.x + (x - H.x) * 0.72, y, z, a, b, 0.052 * hs, 0.034 * hs), 0.03) : cap;
+    } });
+    return P;
+  }
+  if (helmet === 'tt') {
+    // casque chrono : coque qui s'étire en pointe vers l'arrière, le long du dos ; visière
+    const a = at(0, 0.03, 0.01), b = at(0, -0.03, -0.25);
+    P.push({ part: 'helmet', d: (x, y, z) => {
+      const [u, f] = uf(y, z);
+      return Math.max(sdRoundCone(x, y, z, a, b, 0.113 * hs, 0.018), -0.03 - u + Math.max(0, f) * 0.55 - Math.max(0, -f) * 0.3);
+    } });
+    const E = ell(at(0, 0.004, 0.03), U, X, 0.106 * hs, 0.078 * hs, 0.1 * hs);
+    P.push({ part: 'lens', thin: true, d: (x, y, z) => {
+      let d = sdEllipsoidF(x, y, z, E); d = Math.max(d, -(d + 0.004));
+      const [u, f] = uf(y, z);
+      return Math.max(d, 0.055 - f, u - 0.04, -0.055 - u);
+    } });
+  } else {
+    // coque allongée, bord plus bas sur la nuque que sur le front ; aérations en long, arrondies, qui laissent voir l'intérieur sombre
+    const E = ell(at(0, 0.026, -0.016), U, X, 0.099 * hs, 0.108 * hs, 0.142 * hs);
+    const aero = helmet === 'aero', city = helmet === 'city';
+    const tail = aero ? [at(0, 0.05, -0.06), at(0, 0.03, -0.175)] : null;
+    const onShell = (x, f, k) => at(x, 0.026 + 0.108 * Math.sqrt(Math.max(0, 1 - (x / 0.099) ** 2 - ((f + 0.016) / 0.142) ** 2)) - (k || 0), f);
+    const vents = [];
+    const vent = (x0, f0, x1, f1, r0, r1) => { const p = onShell(x0, f0), q = onShell(x1, f1); vents.push(cone(p, q, r0 * hs, (r1 || r0) * hs, 0.004)); };
+    if (city) {
+      for (const sx of [-1, 1]) { vent(sx * 0.024, 0.075, sx * 0.024, 0.035, 0.0095); vent(sx * 0.024, -0.03, sx * 0.024, -0.075, 0.0095); vent(sx * 0.06, 0.03, sx * 0.06, -0.02, 0.009); }
+    } else if (aero) {
+      vent(0, 0.1, 0, 0.066, 0.009, 0.007);
+      for (const sx of [-1, 1]) { vent(sx * 0.036, 0.088, sx * 0.033, 0.055, 0.0085, 0.0065); vent(sx * 0.03, -0.118, sx * 0.028, -0.138, 0.008, 0.009); }
+    } else {
+      vent(0, 0.112, 0, 0.052, 0.0105, 0.0085); vent(0, 0.018, 0, -0.058, 0.0085, 0.0095); vent(0, -0.1, 0, -0.142, 0.0085, 0.0105);
+      for (const sx of [-1, 1]) {
+        vent(sx * 0.0315, 0.1, sx * 0.029, 0.036, 0.0108, 0.0085); vent(sx * 0.031, 0.002, sx * 0.033, -0.078, 0.0088, 0.0098);
+        vent(sx * 0.061, 0.066, sx * 0.057, 0.008, 0.01, 0.008); vent(sx * 0.06, -0.026, sx * 0.055, -0.084, 0.008, 0.0092);
+        vent(sx * 0.03, -0.112, sx * 0.027, -0.142, 0.0085, 0.01);
+      }
+    }
+    const peak = city ? [at(0, 0.052, 0.1), at(0, 0.043, 0.142)] : null;
+    const shell = (x, y, z) => {
+      let d = sdEllipsoidF(x, y, z, E);
+      if (tail) d = smin(d, sdRoundCone(x, y, z, tail[0], tail[1], 0.07 * hs, 0.032), 0.03);
+      return d;
+    };
+    P.push({
+      part: 'helmet',
+      d: (x, y, z) => {
+        const s = shell(x, y, z), [u, f] = uf(y, z);
+        let d = Math.max(s, -(s + 0.021));                             // coque de 21 mm
+        d = carve(d, u - helmetRim(f), 0.005);
+        if (detail) {
+          // une nervure fine le long du bord, puis les aérations
+          for (let i = 0; i < vents.length; i++) {
+            const p = vents[i], dx = x - p.cx, dy = y - p.cy, dz = z - p.cz, m = p.R + 0.02;
+            if (dx * dx + dy * dy + dz * dz < m * m) d = carve(d, p.d(x, y, z), 0.0035);
+          }
+        } else if (!aero) {
+          const lx = (x - H.x) / hs;
+          for (const c of [-0.05, -0.025, 0, 0.025, 0.05]) {
+            const len = Math.abs(c) > 0.04 ? 0.045 : Math.abs(c) > 0.01 ? 0.065 : 0.078;
+            d = Math.max(d, -Math.max(Math.abs(lx - c) - 0.0068, Math.abs(f - 0.008) - len, 0.058 - u));
+          }
+        }
+        if (peak) d = smin(d, sdRoundCone(H.x + (x - H.x) * 0.2, y, z, peak[0], peak[1], 0.0085, 0.006), 0.008);
+        return d;
+      },
+      inner: (x, y, z) => ss(0.0022, 0.006, -shell(x, y, z)),
+      cull: (x, y, z) => { const [u, f] = uf(y, z); return u > helmetRim(f) + 0.02 && shell(x, y, z) < -0.017; },
+    });
+    // jugulaire : de la tempe et de l'arrière de l'oreille jusque sous le menton
+    for (const sx of [-1, 1]) {
+      const j = at(sx * 0.0735, -0.054, 0.012), c = at(sx * 0.03, -0.114, 0.04);
+      const a1 = at(sx * 0.082, 0.012, 0.034), a2 = at(sx * 0.085, 0.004, -0.044);
+      const w = 0.0034;
+      P.push({ part: 'strap', thin: true, d: (x, y, z) => Math.min(sdRoundCone(x, y, z, a1, j, w, w), sdRoundCone(x, y, z, a2, j, w, w), sdRoundCone(x, y, z, j, c, w, w), detail ? sdRoundCone(x, y, z, j, j.clone().add(V(0, -0.008, 0)), 0.0062, 0.0055) : 1) });
+    }
+    if (detail) {
+      // serrage de la nuque : berceau et molette
+      const kn = at(0, -0.044, -0.0925), kE = ell(kn, U, X, 0.0135, 0.011, 0.007);
+      const arms = [-1, 1].map((sx) => [at(sx * 0.071, -0.01, -0.048), at(sx * 0.03, -0.038, -0.083)]);
+      P.push({ part: 'strap', thin: true, d: (x, y, z) => {
+        let d = sdEllipsoidF(x, y, z, kE);
+        for (const [a, b] of arms) d = smin(d, Math.min(sdRoundCone(x, y, z, a, b, 0.0036, 0.0036), sdRoundCone(x, y, z, b, kn, 0.0036, 0.0036)), 0.004);
+        return d;
+      } });
+    }
+  }
+  // lunettes : écran courbe devant les yeux, creusé pour le nez ; monture et branches
+  if ((gear.glasses || 'sport') !== 'none' && helmet !== 'tt') {
+    const big = gear.glasses === 'shield', top = big ? 0.026 : 0.019, bot = big ? 0.038 : 0.027;
+    const E = ell(at(0, 0.0, 0.012), U, X, 0.085 * hs, 0.08 * hs, 0.1 * hs);
+    const n0 = at(0, 0.004, 0.092), n1 = at(0, -0.045, 0.116);
+    P.push({ part: 'lens', thin: true, d: (x, y, z) => {
+      let d = sdEllipsoidF(x, y, z, E); d = Math.max(d, -(d + (detail ? 0.0045 : 0.008)));
+      const [u, f] = uf(y, z), ax = Math.abs(x - H.x) / hs;
+      // le bas de l'écran remonte vers les tempes
+      d = Math.max(d, u - top, -(bot - 0.35 * Math.max(0, ax - 0.045)) - u, 0.036 - f);
+      return detail ? Math.max(d, -sdRoundCone(x, y, z, n0, n1, 0.0085, 0.0145)) : d;
+    } });
+    if (detail) P.push({ part: 'frame', thin: true, d: (x, y, z) => {
+      const [u, f] = uf(y, z);
+      const s = sdEllipsoidF(x, y, z, E);
+      let d = Math.max(Math.hypot(s + 0.002, u - top) - 0.0032, 0.03 - f);                           // barre du haut
+      const sx = x < H.x ? -1 : 1;
+      d = Math.min(d, sdRoundCone(x, y, z, at(sx * 0.0815, top - 0.006, 0.04), at(sx * 0.0855, 0.01, -0.03), 0.0036, 0.0028));
+      return d;
+    } });
+  }
+  return P;
+}

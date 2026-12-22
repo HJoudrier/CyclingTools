@@ -2,8 +2,10 @@
    endurance, grimpeur, aéro, contre-la-montre, gravel, VTT, ville), en pièces détaillées : tubes ronds ou profilés, fourche, potence
    et cintre (cocottes, leviers, guidoline), selle, tige, étriers ou disques, pédalier (plateaux, manivelles, pédales), cassette,
    dérailleur, chaîne, bidon et porte-bidon, roues (jante à hauteur de profil, rayons, moyeu, lenticulaire), pneus à flanc beige
-   ou crampons. Chaque sommet porte sa couleur et son matériau (rugosité, métal, vernis) ; la peinture du cadre (masque) prend la
-   couleur du coureur. Quatre maillages : le vélo, la roue avant, la roue arrière, le pédalier (qui tournent). */
+   ou crampons ; compteur, gaines et durites, porte-bidons, étriers. Les arêtes sont arrondies et les tubes s'évasent à leurs jonctions.
+   Chaque sommet porte sa couleur, son matériau (rugosité, métal, vernis) et ses coordonnées de matière (aTex : le shader de
+   rider-bike.js y dessine tissage du carbone, maillons, dentures, perçages…) ; la peinture du cadre (masque) prend la couleur du
+   coureur. Quatre maillages : le vélo, la roue avant, la roue arrière, le pédalier (qui tournent). */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -152,52 +154,72 @@ export function plan(L, posId, stand, morph) {
 
 /* ---------------------------------------------------------------- constructeur de géométrie */
 
-// matériaux : [albédo r, g, b, rugosité, métal, vernis, masque de peinture (0 non, 0,5 liseré, 1 cadre)]
+/** Matières dessinées par le shader (rider-bike.js) : le rang va dans aTex.z ; 100 de plus : la pièce tourne avec le guidon. */
+export const STUFF = { PLAIN: 0, PAINT: 1, CARBON: 2, BRUSHED: 3, CHAIN: 4, SPOKE: 5, ROTOR: 6, TIRE: 7, TAPE: 8, TEETH: 9, SCREEN: 10, BOTTLE: 11, SADDLE: 12, RIM: 13, CABLE: 14, LOGO: 15, BOTTLE2: 16, RUBBER: 17 };
+const K = STUFF;
+// matériaux : [albédo r, g, b, rugosité, métal, vernis, masque de peinture (0 non, 0,5 liseré, 1 cadre), matière]
 const MAT = {
-  paint: [0.5, 0.5, 0.5, 0.28, 0.0, 1.0, 1], accent: [0.9, 0.9, 0.9, 0.3, 0.0, 1.0, 0.5],
-  carbon: [0.025, 0.025, 0.028, 0.32, 0.0, 0.9, 0], matte: [0.03, 0.03, 0.032, 0.6, 0.0, 0.0, 0],
-  alu: [0.75, 0.76, 0.78, 0.32, 1.0, 0.0, 0], steel: [0.6, 0.6, 0.62, 0.22, 1.0, 0.0, 0], darkMetal: [0.12, 0.12, 0.13, 0.35, 1.0, 0.0, 0],
-  chain: [0.35, 0.35, 0.36, 0.45, 1.0, 0.0, 0], rubber: [0.035, 0.035, 0.035, 0.82, 0.0, 0.0, 0], tape: [0.04, 0.04, 0.045, 0.75, 0.0, 0.0, 0],
-  saddle: [0.03, 0.03, 0.03, 0.55, 0.0, 0.2, 0], bottle: [0.85, 0.85, 0.82, 0.35, 0.0, 0.3, 0], wall: [0.45, 0.30, 0.16, 0.8, 0, 0, 0],
-  reflector: [0.6, 0.05, 0.03, 0.3, 0, 0.5, 0], decal: [0.85, 0.85, 0.85, 0.35, 0, 0.9, 0],
+  paint: [0.5, 0.5, 0.5, 0.36, 0.35, 1.0, 1, K.PAINT], logo: [0.5, 0.5, 0.5, 0.36, 0.35, 1.0, 1, K.LOGO], accent: [0.9, 0.9, 0.9, 0.3, 0.0, 1.0, 0.5, K.PLAIN],
+  carbon: [0.022, 0.022, 0.025, 0.4, 0.0, 0.9, 0, K.CARBON], matte: [0.026, 0.026, 0.028, 0.62, 0.0, 0.0, 0, K.RUBBER], black: [0.018, 0.018, 0.02, 0.42, 0.0, 0.25, 0, K.PLAIN],
+  alu: [0.72, 0.73, 0.75, 0.3, 1.0, 0.0, 0, K.BRUSHED], steel: [0.6, 0.6, 0.62, 0.24, 1.0, 0.0, 0, K.PLAIN], darkMetal: [0.085, 0.086, 0.092, 0.34, 1.0, 0.15, 0, K.BRUSHED],
+  chain: [0.5, 0.49, 0.47, 0.3, 1.0, 0.0, 0, K.CHAIN], cog: [0.42, 0.42, 0.43, 0.34, 1.0, 0.0, 0, K.TEETH], ring: [0.06, 0.061, 0.066, 0.33, 1.0, 0.0, 0, K.TEETH],
+  rubber: [0.028, 0.028, 0.029, 0.86, 0.0, 0.0, 0, K.TIRE], tape: [0.03, 0.03, 0.033, 0.72, 0.0, 0.0, 0, K.TAPE], hood: [0.02, 0.02, 0.022, 0.66, 0.0, 0.0, 0, K.RUBBER],
+  saddle: [0.02, 0.02, 0.021, 0.5, 0.0, 0.12, 0, K.SADDLE], bottle: [0.82, 0.82, 0.8, 0.4, 0.0, 0.15, 0, K.BOTTLE], bottle2: [0.82, 0.82, 0.8, 0.4, 0.0, 0.15, 0, K.BOTTLE2],
+  rimC: [0.02, 0.02, 0.023, 0.34, 0.0, 0.85, 0, K.RIM], rimA: [0.62, 0.63, 0.65, 0.3, 1.0, 0.0, 0, K.BRUSHED], rimD: [0.055, 0.056, 0.06, 0.36, 1.0, 0.0, 0, K.BRUSHED],
+  spokeD: [0.05, 0.05, 0.055, 0.35, 1.0, 0.0, 0, K.SPOKE], spokeS: [0.62, 0.62, 0.64, 0.25, 1.0, 0.0, 0, K.SPOKE], rotor: [0.55, 0.55, 0.56, 0.3, 1.0, 0.0, 0, K.ROTOR],
+  cable: [0.02, 0.02, 0.02, 0.45, 0.0, 0.2, 0, K.CABLE], screen: [0.03, 0.035, 0.04, 0.12, 0.0, 1.0, 0, K.SCREEN], reflector: [0.6, 0.05, 0.03, 0.3, 0, 0.5, 0, K.PLAIN],
 };
 
 let LOW = false;   // vélo lointain : géométrie allégée
 
 class GB {
-  constructor() { this.p = []; this.n = []; this.c = []; this.m = []; this.i = []; }
+  constructor() { this.p = []; this.n = []; this.c = []; this.m = []; this.t = []; this.i = []; this.steer = 0; }
   get count() { return this.p.length / 3; }
-  v(p, n, mat) { this.p.push(p.x, p.y, p.z); this.n.push(n.x, n.y, n.z); this.c.push(mat[0], mat[1], mat[2]); this.m.push(mat[3], mat[4], mat[5], mat[6]); return this.count - 1; }
+  v(p, n, mat, tu, tv, aux) {
+    this.p.push(p.x, p.y, p.z); this.n.push(n.x, n.y, n.z); this.c.push(mat[0], mat[1], mat[2]); this.m.push(mat[3], mat[4], mat[5], mat[6]);
+    this.t.push(tu || 0, tv || 0, (mat[7] || 0) + this.steer, aux || 0);
+    return this.count - 1;
+  }
   build() {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
     g.setAttribute('aMat', new THREE.Float32BufferAttribute(this.m, 4));
+    g.setAttribute('aTex', new THREE.Float32BufferAttribute(this.t, 4));
     g.setIndex(this.i);
     g.computeBoundingSphere();
     return g;
   }
-  // tube le long d'un chemin (points), rayons r0 → r1, profil (prof : profondeur / largeur dans le plan du cadre), sections fermées
-  tube(pts, r0, r1, mat, sides, prof, caps) {
-    sides = sides || 12; prof = prof || 1;
-    if (LOW) { sides = Math.max(4, Math.round(sides / 2)); if (pts.length > 6) pts = pts.filter((p, k) => k % 2 === 0 || k === pts.length - 1); }
-    const n = pts.length, base = this.count;
-    let side = V(1, 0, 0);
+  // tube le long d'un chemin (points), rayons r0 → r1 (ou une liste, un par point), profil (prof : profondeur / largeur dans le plan du
+  // cadre), sections fermées ; sq : section plus ou moins carrée (2 : ellipse). Matière : (longueur, angle, rayon).
+  tube(pts, r0, r1, mat, sides, prof, caps, sq) {
+    sides = sides || 12; prof = prof || 1; sq = sq || 2;
+    const R = Array.isArray(r0) ? r0 : null;
+    let keep = pts.map((p, k) => k);
+    if (LOW) { sides = Math.max(4, Math.round(sides / 2)); if (pts.length > 4) keep = keep.filter((k) => k % 2 === 0 || k === pts.length - 1); }
+    const P = keep.map((k) => pts[k]), n = P.length, base = this.count;
+    const side = V(1, 0, 0);
+    let len = 0;
     for (let k = 0; k < n; k++) {
-      const p = pts[k], t = k / (n - 1);
-      const dir = (k < n - 1 ? pts[k + 1].clone().sub(p) : p.clone().sub(pts[k - 1])).normalize();
+      const p = P[k], t = k / (n - 1);
+      if (k) len += p.distanceTo(P[k - 1]);
+      // tangente moyenne : les coudes sont lisses
+      const dir = (k === 0 ? P[1].clone().sub(p) : k === n - 1 ? p.clone().sub(P[k - 1]) : P[k + 1].clone().sub(p).normalize().add(p.clone().sub(P[k - 1]).normalize())).normalize();
       const u = side.clone().addScaledVector(dir, -side.dot(dir));
       if (u.lengthSq() < 1e-6) u.set(0, 1, 0).addScaledVector(dir, -dir.y);
       u.normalize();
       const w = new THREE.Vector3().crossVectors(dir, u).normalize();
-      const r = r0 + (r1 - r0) * t;
-      const sx = 1 / Math.sqrt(prof), sz = Math.sqrt(prof);
+      const r = R ? R[keep[k]] : r0 + (r1 - r0) * t;
+      const sx = 1 / Math.sqrt(prof), sz = Math.sqrt(prof), e = 2 / sq;
+      // évasement du tube : la normale s'incline avec la variation de rayon (raccords lissés)
+      const ka = Math.max(0, k - 1), kb = Math.min(n - 1, k + 1), sl = R && kb > ka ? (R[keep[kb]] - R[keep[ka]]) / Math.max(1e-5, P[kb].distanceTo(P[ka])) : 0;
       for (let s = 0; s <= sides; s++) {
         const a = (s / sides) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
-        const off = u.clone().multiplyScalar(ca * r * sx).addScaledVector(w, sa * r * sz);
-        const nn = u.clone().multiplyScalar(ca / sx).addScaledVector(w, sa / sz).normalize();
-        this.v(p.clone().add(off), nn, mat);
+        const cx = Math.sign(ca) * Math.abs(ca) ** e, cz = Math.sign(sa) * Math.abs(sa) ** e;
+        const off = u.clone().multiplyScalar(cx * r * sx).addScaledVector(w, cz * r * sz);
+        const nn = u.clone().multiplyScalar(Math.sign(ca) * Math.abs(ca) ** (2 - e) / sx).addScaledVector(w, Math.sign(sa) * Math.abs(sa) ** (2 - e) / sz).normalize().addScaledVector(dir, -sl).normalize();
+        this.v(p.clone().add(off), nn, mat, len, a, r);
       }
     }
     for (let k = 0; k < n - 1; k++) for (let s = 0; s < sides; s++) {
@@ -205,30 +227,40 @@ class GB {
       this.i.push(a, a + 1, b, a + 1, b + 1, b);
     }
     if (caps !== false) for (const [k, sgn] of [[0, -1], [n - 1, 1]]) {
-      const p = pts[k], dir = (k === 0 ? pts[1].clone().sub(p) : p.clone().sub(pts[n - 2])).normalize().multiplyScalar(sgn);
-      const c = this.v(p, dir, mat), ring = base + k * (sides + 1);
-      for (let s = 0; s < sides; s++) { if (sgn > 0) this.i.push(c, ring + s, ring + s + 1); else this.i.push(c, ring + s + 1, ring + s); }
+      const p = P[k], dir = (k === 0 ? P[1].clone().sub(p) : p.clone().sub(P[n - 2])).normalize().multiplyScalar(sgn);
+      // bout : un anneau à part (arête nette), légèrement bombé
+      const ring = base + k * (sides + 1), r2 = this.count, rr = R ? R[keep[k]] : (k ? r1 : r0);
+      for (let s = 0; s < sides; s++) { const q = (ring + s) * 3; this.v(V(this.p[q], this.p[q + 1], this.p[q + 2]), dir, mat, k ? len : 0, (s / sides) * Math.PI * 2, rr); }
+      const c = this.v(p.clone().addScaledVector(dir, Math.min(0.002, rr * 0.15)), dir, mat, k ? len : 0, 0, rr);
+      for (let s = 0; s < sides; s++) { const a = r2 + s, b = r2 + (s + 1) % sides; if (sgn > 0) this.i.push(c, a, b); else this.i.push(c, b, a); }
     }
   }
-  // boîte orientée (centre, demi-tailles, rotation autour de x)
-  box(c, hx, hy, hz, mat, rotX) {
+  // boîte orientée aux arêtes arrondies (centre, demi-tailles, rotation autour de x, rayon des arêtes) ; au loin, une boîte simple
+  box(c, hx, hy, hz, mat, rotX, rad) {
     const q = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), rotX || 0);
-    const faces = [[V(1, 0, 0), V(0, 1, 0), V(0, 0, 1)], [V(-1, 0, 0), V(0, 1, 0), V(0, 0, -1)], [V(0, 1, 0), V(0, 0, 1), V(1, 0, 0)], [V(0, -1, 0), V(0, 0, 1), V(-1, 0, 0)], [V(0, 0, 1), V(1, 0, 0), V(0, 1, 0)], [V(0, 0, -1), V(1, 0, 0), V(0, -1, 0)]];
-    const h = V(hx, hy, hz);
+    const faces = [[V(1, 0, 0), V(0, 1, 0), V(0, 0, 1)], [V(-1, 0, 0), V(0, 0, 1), V(0, 1, 0)], [V(0, 1, 0), V(0, 0, 1), V(1, 0, 0)], [V(0, -1, 0), V(1, 0, 0), V(0, 0, 1)], [V(0, 0, 1), V(1, 0, 0), V(0, 1, 0)], [V(0, 0, -1), V(0, 1, 0), V(1, 0, 0)]];
+    const h = [hx, hy, hz], r = LOW ? 0 : rad === undefined ? Math.min(hx, hy, hz) * 0.42 : rad;
+    const dot3 = (d, k) => (k === 0 ? d.x : k === 1 ? d.y : d.z);
     for (const [n, a, b] of faces) {
-      const base = this.count;
-      for (const [sa, sb] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-        const p = V(n.x * h.x + a.x * h.x * sa + b.x * h.x * sb, n.y * h.y + a.y * h.y * sa + b.y * h.y * sb, n.z * h.z + a.z * h.z * sa + b.z * h.z * sb);
-        this.v(p.applyQuaternion(q).add(c), n.clone().applyQuaternion(q), mat);
+      const base = this.count, axis = (d) => (d.x ? 0 : d.y ? 1 : 2), ha = h[axis(a)], hb = h[axis(b)], hn = h[axis(n)];
+      const g = r > 0 ? (H) => [-H, -(H - r), H - r, H] : (H) => [-H, H], ga = g(ha), gb = g(hb), m = ga.length;
+      for (const pb of gb) for (const pa of ga) {
+        const s = [0, 0, 0];
+        s[axis(n)] = hn * dot3(n, axis(n)); s[axis(a)] = pa; s[axis(b)] = pb;
+        const inn = s.map((x, k) => Math.max(-(h[k] - r), Math.min(h[k] - r, x)));
+        const nn = r > 0 ? V(s[0] - inn[0], s[1] - inn[1], s[2] - inn[2]).normalize() : n.clone();
+        const p = V(inn[0] + nn.x * r, inn[1] + nn.y * r, inn[2] + nn.z * r);
+        this.v((r > 0 ? p : V(s[0], s[1], s[2])).applyQuaternion(q).add(c), nn.applyQuaternion(q), mat, pa, pb, dot3(n, 1) > 0.5 ? 1 : 0);
       }
-      this.i.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      for (let y = 0; y < m - 1; y++) for (let x = 0; x < m - 1; x++) { const o = base + y * m + x; this.i.push(o, o + 1, o + m + 1, o, o + m + 1, o + m); }
     }
   }
-  // révolution autour de l'axe x (roues) : profil [(rayon, x)] ; mats par segment
-  lathe(profile, mats, segs, center) {
+  // révolution autour de l'axe x (roues) ou d'un axe donné : profil [(rayon, x)] ; mats par segment. Matière : (angle, abscisse du profil).
+  lathe(profile, mats, segs, center, axis) {
     segs = segs || 64;
-    if (LOW) segs = Math.max(16, Math.round(segs / 4));
+    if (LOW) segs = Math.max(12, Math.round(segs / 4));
     const base = this.count, n = profile.length;
+    const q = axis ? new THREE.Quaternion().setFromUnitVectors(V(1, 0, 0), axis) : null;
     for (let s = 0; s <= segs; s++) {
       const a = (s / segs) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
       for (let k = 0; k < n; k++) {
@@ -237,7 +269,9 @@ class GB {
         // normale du profil : perpendiculaire à la tangente (dr, dx)
         const dr = next[0] - prev[0], dx = next[1] - prev[1];
         const nr = dx, nx = -dr, l = Math.hypot(nr, nx) || 1;
-        this.v(V(center.x + x, center.y + ca * r, center.z + sa * r), V(nx / l, ca * nr / l, sa * nr / l), mats[Math.min(k, mats.length - 1)]);
+        const p = V(x, ca * r, sa * r), nn = V(nx / l, ca * nr / l, sa * nr / l);
+        if (q) { p.applyQuaternion(q); nn.applyQuaternion(q); }
+        this.v(p.add(center), nn, mats[Math.min(k, mats.length - 1)], a, k / (n - 1), r);
       }
     }
     for (let s = 0; s < segs; s++) for (let k = 0; k < n - 1; k++) {
@@ -245,98 +279,163 @@ class GB {
       this.i.push(a, b, a + 1, a + 1, b, b + 1);
     }
   }
+  // couronne plate d'axe x entre deux rayons (plateau, pignon, disque), deux faces et la tranche ; matière : (rayon, angle, aux)
+  annulus(x, th, r0, r1, segs, mat, aux) {
+    if (LOW) segs = Math.max(10, Math.round(segs / 3));
+    for (const sg of [-1, 1]) {
+      const base = this.count;
+      for (let s = 0; s <= segs; s++) { const a = s / segs * Math.PI * 2; for (const r of [r0, r1]) this.v(V(x + sg * th / 2, Math.cos(a) * r, Math.sin(a) * r), V(sg, 0, 0), mat, r, a, aux); }
+      for (let s = 0; s < segs; s++) { const a = base + s * 2; if (sg > 0) this.i.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); else this.i.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+    }
+  }
 }
 
 /* ---------------------------------------------------------------- pièces */
+
+/** Rayon intérieur de la jante (0 : roue pleine) et couverture des rayons, pour leur voile à grande vitesse (rider-bike.js). */
+function spokeInfo(spec, tire, front) {
+  if (!front && spec.rear === 'lenticular') return { r: 0, n: 0 };
+  const W = spec.rear ? WHEELS[front ? spec.front : 'c80'] : spec;
+  return { r: R - (TIRES[tire] || TIRES.road).r * 1.6 - (W.depth || 0.025), n: W.spokes || 24, dark: !!W.carbon };
+}
 
 function wheel(spec, tire, front, wide) {
   const g = new GB();
   const c = V(0, 0, 0);
   const T = TIRES[tire] || TIRES.road;
-  const tr = T.r * (wide ? 1 : 1);
+  const tr = T.r;
   const rimR = R - tr * 1.6;
   const lent = !front && spec.rear === 'lenticular';
   const W = spec.rear ? WHEELS[front ? spec.front : 'c80'] : spec;
   // pneu : tore, flanc beige éventuel, crampons
-  const tp = [];
-  for (let k = 0; k <= 16; k++) {
-    const a = -Math.PI * 0.85 + (k / 16) * Math.PI * 1.7;
+  const tp = [], NP = LOW ? 8 : 16;
+  for (let k = 0; k <= NP; k++) {
+    const a = -Math.PI * 0.85 + (k / NP) * Math.PI * 1.7;
     tp.push([rimR + tr * 0.6 + Math.cos(a) * tr, Math.sin(a) * tr * 0.92]);
   }
-  const wall = T.wall ? [...T.wall, 0.8, 0, 0, 0] : MAT.rubber;
-  g.lathe(tp, tp.map((p, k) => (k < 4 || k > 12 ? wall : MAT.rubber)), 96, c);
+  const wall = T.wall ? [...T.wall, 0.8, 0, 0, 0, K.TIRE] : MAT.rubber;
+  g.lathe(tp, tp.map((p, k) => (k < NP * 0.25 || k > NP * 0.75 ? wall : MAT.rubber)), 96, c);
   if (T.knobs && !LOW) {
     for (let k = 0; k < 64; k++) {
       const a = (k / 64) * Math.PI * 2;
       for (const sx of [-0.6, 0, 0.6]) {
         const p = V(sx * tr, Math.cos(a) * (rimR + tr * 1.55), Math.sin(a) * (rimR + tr * 1.55));
-        g.box(p, T.knobs * 0.9, 0.006, 0.006, MAT.rubber, -a);
+        g.box(p, T.knobs * 0.9, 0.006, 0.006, MAT.matte, -a, 0);
       }
     }
   }
   // jante
   const depth = lent ? 0 : W.depth || 0.025;
-  const rimMat = W.carbon ? MAT.carbon : W.dark ? MAT.darkMetal : MAT.alu;
+  const rimMat = W.carbon ? MAT.rimC : W.dark ? MAT.rimD : MAT.rimA;
   const half = (wide ? 0.014 : 0.0115);
   if (lent) {
-    const prof = [[0.02, 0.034], [0.05, 0.028], [rimR * 0.7, 0.014], [rimR, half], [rimR + 0.004, 0], [rimR, -half], [rimR * 0.7, -0.014], [0.05, -0.028], [0.02, -0.034]];
-    g.lathe(prof, prof.map((p, k) => (k === 3 || k === 5 ? MAT.decal : MAT.carbon)), 64, c);
+    const prof = [[0.02, 0.034], [0.05, 0.028], [rimR * 0.4, 0.022], [rimR * 0.7, 0.0165], [rimR - 0.004, half], [rimR + 0.004, 0], [rimR - 0.004, -half], [rimR * 0.7, -0.0165], [rimR * 0.4, -0.022], [0.05, -0.028], [0.02, -0.034]];
+    g.lathe(prof, [MAT.rimC], 72, c);
   } else {
-    const inner = rimR - depth;
-    const prof = [[rimR + 0.002, half * 0.9], [rimR, half], [rimR - 0.01, half], [inner + 0.004, half * 0.7], [inner, 0], [inner + 0.004, -half * 0.7], [rimR - 0.01, -half], [rimR, -half], [rimR + 0.002, -half * 0.9]];
-    // inscription des jantes carbone : une bande claire sur le flanc
-    const decal = W.carbon && depth > 0.035;
-    g.lathe(prof, prof.map((p, k) => (decal && (k === 2 || k === 6) ? MAT.decal : (!W.carbon && (k === 1 || k === 7) ? MAT.steel : rimMat))), 72, c);
-    // rayons (pas au loin)
+    // profil caréné : flancs bombés, nez arrondi du côté du moyeu, gorge du pneu
+    const inner = rimR - depth, deep = Math.min(1, depth / 0.045), prof = [[rimR + 0.002, half * 0.85], [rimR - 0.001, half]];
+    const N = LOW ? 3 : 7;
+    for (let k = 0; k <= N; k++) { const u = k / N, y = Math.cos(u * Math.PI / 2) ** (0.75 + 0.1 * deep); prof.push([rimR - 0.006 - (depth - 0.006) * u, half * (1 + 0.1 * deep * Math.sin(u * 2.6)) * Math.max(0, y)]); }
+    const full = prof.concat(prof.slice(0, -1).reverse().map(([r, x]) => [r, -x]));
+    g.lathe(full, [rimMat], 84, c);
+    // rayons (pas au loin) : plats sur les roues de carbone, croisés sur les roues classiques ; écrous et valve
     const n = LOW ? 0 : W.spokes || 24;
-    const hubR = 0.022;
+    const hubR = 0.0205;
     for (let s = 0; s < n; s++) {
       const a = (s / n) * Math.PI * 2;
       const side = s % 2 ? 1 : -1;
-      const cross = W.cross ? side * 0.35 : 0;
+      const cross = (W.cross ? 0.42 : 0.16) * (s % 4 < 2 ? 1 : -1);
       const ah = a + cross;
       const pHub = V(side * 0.03, Math.cos(ah) * hubR, Math.sin(ah) * hubR);
-      const pRim = V(side * 0.004, Math.cos(a) * (inner + 0.003), Math.sin(a) * (inner + 0.003));
-      g.tube([pHub, pRim], 0.0011, 0.0011, W.carbon ? MAT.darkMetal : MAT.steel, 4, 1, false);
+      const pRim = V(side * 0.0035, Math.cos(a) * (inner + 0.003), Math.sin(a) * (inner + 0.003));
+      g.tube([pHub, pRim], 0.0011, 0.0011, W.carbon ? MAT.spokeD : MAT.spokeS, 4, 1, false);
+      g.tube([pRim.clone().lerp(pHub, 0.055), pRim], 0.0019, 0.0021, W.carbon ? MAT.darkMetal : MAT.steel, 5, 1, false);
     }
-    // moyeu
-    g.tube([V(-0.045, 0, 0), V(-0.03, 0, 0), V(0.03, 0, 0), V(0.045, 0, 0)], 0.022, 0.022, MAT.darkMetal, 16);
+    if (!LOW) g.tube([V(0, Math.cos(0.12) * (inner + 0.002), Math.sin(0.12) * (inner + 0.002)), V(0, Math.cos(0.12) * (inner - 0.03), Math.sin(0.12) * (inner - 0.03)), V(0, Math.cos(0.12) * (inner - 0.036), Math.sin(0.12) * (inner - 0.036))], [0.003, 0.003, 0.0016], 0, MAT.darkMetal, 7);
+    // moyeu : corps creusé entre deux flasques
+    g.lathe([[0.004, -0.047], [0.0105, -0.046], [0.011, -0.034], [0.0225, -0.0325], [0.0225, -0.0285], [0.0125, -0.024], [0.0105, 0], [0.0125, 0.024], [0.0225, 0.0285], [0.0225, 0.0325], [0.011, 0.034], [0.0105, 0.046], [0.004, 0.047]].reverse(), [MAT.darkMetal], 22, c);
   }
   // disque de frein (à gauche du coureur : x > 0) et cassette (à droite, le grand pignon contre les rayons)
+  const rr = front ? 0.07 : 0.08;
+  g.annulus(0.034, 0.0018, 0.017, rr, 48, MAT.rotor, rr);
+  if (!LOW) g.tube([V(0.0325, 0, 0), V(0.037, 0, 0)], 0.0185, 0.0175, MAT.darkMetal, 18);
   if (!front) {
-    g.tube([V(0.033, 0, 0), V(0.035, 0, 0)], 0.08, 0.08, MAT.steel, 32);
-    if (!LOW) for (let k = 0; k < 11; k++) g.tube([V(-0.0295 - k * 0.0038, 0, 0), V(-0.028 - k * 0.0038, 0, 0)], 0.056 - k * 0.0034, 0.056 - k * 0.0034, MAT.chain, 24);
-  } else {
-    g.tube([V(0.033, 0, 0), V(0.035, 0, 0)], 0.07, 0.07, MAT.steel, 32);
+    if (!LOW) for (let k = 0; k < 11; k++) { const ro = 0.056 - k * 0.0034, nt = Math.round(ro * 2 * Math.PI / 0.0127); g.annulus(-0.0295 - k * 0.0038, 0.0017, 0.013, ro, Math.max(24, Math.round(nt * 1.2)), MAT.cog, nt + ro); }
+    else g.tube([V(-0.03, 0, 0), V(-0.066, 0, 0)], 0.052, 0.022, MAT.darkMetal, 16);
   }
   return g.build();
 }
 
+const RING = 0.1035, COG = 0.0424, PUL = 0.0225;   // rayons du grand plateau, du pignon utilisé, des galets (m)
+
+/** Trajet fermé de la chaîne (plan x = -0,0515) : brin du haut, grand plateau, brin du bas, les deux galets en S, pignon. */
+export function chainPath(BB) {
+  const pts = [], arc = (cy, cz, r, a0, a1, n) => { for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; pts.push(V(-0.0515, cy + Math.sin(a) * r, cz + Math.cos(a) * r)); } };
+  const D = Math.PI / 180, rc = RING - 0.004;
+  arc(BB.y, BB.z, rc, 98 * D, -98 * D, 26);
+  const p2 = [R - 0.152, -0.5 + 0.042], p1 = [R - 0.083, -0.5 + 0.012];
+  arc(p2[0], p2[1], PUL - 0.002, -96 * D, -232 * D, 9);
+  arc(p1[0], p1[1], PUL - 0.002, -42 * D, 100 * D, 8);
+  arc(R, -0.5, COG - 0.003, -112 * D, -262 * D, 10);
+  pts.push(pts[0].clone());
+  return { pts, p1, p2 };
+}
+
 function crankset(L, gear) {
   const g = new GB();
-  // plateaux, araignée, manivelles, pédales (repère centré sur l'axe du pédalier)
+  // plateaux, étoile, manivelles, pédales (repère centré sur l'axe du pédalier)
   // (les plateaux à la droite du coureur : x < 0)
-  g.tube([V(-0.049, 0, 0), V(-0.045, 0, 0)], 0.105, 0.105, MAT.carbon, 48);
-  g.tube([V(-0.0555, 0, 0), V(-0.052, 0, 0)], 0.082, 0.082, MAT.darkMetal, 40);
-  g.tube([V(-0.07, 0, 0), V(0.07, 0, 0)], 0.012, 0.012, MAT.darkMetal, 10);
+  const arm = gear.frame === 'tt' || gear.frame === 'aero' || gear.frame === 'climber' ? MAT.carbon : MAT.alu;
+  g.annulus(-0.0515, 0.0028, 0.079, RING + 0.0015, 104, MAT.ring, 52 + RING + 0.0015);
+  g.annulus(-0.0445, 0.0026, 0.06, 0.074, 72, MAT.ring, 36 + 0.074);
+  for (let k = 0; k < 4; k++) {
+    const a = Math.PI / 4 + k * Math.PI / 2, d = V(0, Math.cos(a), Math.sin(a));
+    g.tube([V(-0.05, 0, 0).addScaledVector(d, 0.012), V(-0.0515, 0, 0).addScaledVector(d, 0.05), V(-0.0505, 0, 0).addScaledVector(d, 0.087)], [0.0125, 0.0085, 0.0075], 0, arm, 8, 2.2);
+    if (!LOW) g.tube([V(-0.0555, 0, 0).addScaledVector(d, 0.0845), V(-0.0485, 0, 0).addScaledVector(d, 0.0845)], 0.0042, 0.0042, MAT.steel, 8);
+  }
+  g.tube([V(-0.07, 0, 0), V(0.07, 0, 0)], 0.0125, 0.0125, MAT.darkMetal, 12);
   for (const sx of [-1, 1]) {
     // manivelle : de l'axe vers la pédale ; à crank = 0, la pédale du côté x < 0 (la droite du coureur) est en haut (convention de
     // Bike3D, celle des pieds du coureur : body.js)
-    const dir = sx > 0 ? V(0, -1, 0) : V(0, 1, 0);
-    const a = V(sx * 0.075, 0, 0), b = V(sx * 0.085, dir.y * 0.17, 0);
-    g.tube([a, b], 0.012, 0.01, gear.frame === 'tt' || gear.frame === 'aero' ? MAT.carbon : MAT.alu, 8, 2);
-    // pédale automatique
-    g.box(V(sx * 0.115, dir.y * 0.17, 0), 0.038, 0.008, 0.045, MAT.matte);
+    const dy = sx > 0 ? -1 : 1;
+    g.tube([V(sx * 0.071, -dy * 0.016, 0), V(sx * 0.073, 0, 0), V(sx * 0.077, dy * 0.03, 0), V(sx * 0.083, dy * 0.15, 0), V(sx * 0.084, dy * 0.17, 0), V(sx * 0.084, dy * 0.181, 0)], [0.009, 0.0165, 0.0135, 0.0105, 0.0112, 0.0068], 0, arm, 12, 1.9, true, 2.7);
+    if (!LOW) g.tube([V(sx * 0.079, 0, 0), V(sx * 0.0845, 0, 0)], 0.0095, 0.0085, MAT.darkMetal, 14);
+    // pédale automatique : axe, corps, ressort
+    g.tube([V(sx * 0.09, dy * 0.17, 0), V(sx * 0.15, dy * 0.17, 0)], 0.0065, 0.0055, MAT.steel, 10);
+    if (gear.shoes === 'flat' || gear.frame === 'city') g.box(V(sx * 0.12, dy * 0.17, 0), 0.044, 0.0095, 0.046, MAT.matte, 0, 0.004);
+    else { g.box(V(sx * 0.119, dy * 0.17, 0.004), 0.029, 0.0085, 0.031, MAT.carbon, 0, 0.004); g.box(V(sx * 0.119, dy * 0.17, -0.034), 0.017, 0.0065, 0.012, MAT.matte, 0, 0.003); g.box(V(sx * 0.119, dy * 0.17, 0.034), 0.017, 0.0065, 0.012, MAT.matte, 0, 0.003); }
   }
   return g.build();
+}
+
+function bottle(g, C, d, mat, big) {
+  // bidon : corps, ceinture, épaule, bouchon, tétine (l'axe pointe vers le goulot)
+  const r = 0.0365, h = big ? 0.075 : 0.068, P = [[0.004, -0.1], [r - 0.004, -0.1], [r, -0.095], [r, 0.02], [r - 0.004, 0.028], [r - 0.004, 0.036], [r, 0.044], [r, h], [r - 0.006, h + 0.012]];
+  g.lathe(P.map(([a, b]) => [a, b]).reverse(), [mat], 28, C, d);
+  const m2 = MAT.black.slice(); m2[7] = mat[7];
+  g.lathe([[0.0305, h + 0.011], [0.031, h + 0.024], [0.027, h + 0.029], [0.0135, h + 0.032], [0.0095, h + 0.036], [0.009, h + 0.05], [0.0065, h + 0.053], [0.0005, h + 0.0535]].reverse(), [m2], 20, C, d);
+}
+
+function cage(g, C, d, back) {
+  // porte-bidon : dos plat, deux bras qui enveloppent, butée
+  const n = back.clone().normalize(), x = V(1, 0, 0), r = 0.0385;
+  g.tube([C.clone().addScaledVector(n, r).addScaledVector(d, -0.085), C.clone().addScaledVector(n, r).addScaledVector(d, 0.04)], 0.006, 0.006, MAT.carbon, 8, 0.35);
+  for (const sx of [-1, 1]) {
+    const pts = [];
+    for (let k = 0; k <= 7; k++) { const a = k / 7 * 2.35; pts.push(C.clone().addScaledVector(n, Math.cos(a) * r).addScaledVector(x, sx * Math.sin(a) * r).addScaledVector(d, -0.075 + 0.085 * (k / 7) ** 0.7)); }
+    g.tube(pts, 0.004, 0.0036, MAT.carbon, 6);
+  }
+  g.tube([C.clone().addScaledVector(n, r).addScaledVector(d, -0.098), C.clone().addScaledVector(n, -r * 0.4).addScaledVector(d, -0.105)], 0.005, 0.004, MAT.carbon, 6);
 }
 
 function bikeStatic(L, gear) {
   const g = new GB();
   const F = L.F, k = F.k, pf = F.prof, aero = pf > 1.2;
   const { BB, onSeat, onHead, stTop, htTop, htBot, rearAxle, frontAxle } = L;
-  const paint = MAT.paint;
-  const t = (a, b, r, prof, mat) => g.tube([a, b], r, r * 0.95, mat || paint, 14, prof);
+  const paint = MAT.paint, sq = aero ? 2.5 : 2;
+  // tube du cadre : évasé aux deux bouts, comme les congés d'un cadre moulé
+  const FT = [0, 0.03, 0.07, 0.14, 0.5, 0.86, 0.93, 0.97, 1], FR = [1.17, 1.1, 1.045, 1.0, 0.97, 0.99, 1.04, 1.1, 1.17];
+  const t = (a, b, r, prof, mat) => g.tube(FT.map((u) => a.clone().lerp(b, u)), FR.map((x) => x * r), 0, mat || paint, 16, prof, true, sq);
   // cadre
   t(BB, stTop, 0.022 * k, pf);
   t(stTop, onHead(F.ht - 0.02), 0.019 * k, aero ? 1.5 : 1);
@@ -344,109 +443,190 @@ function bikeStatic(L, gear) {
     const pts = [BB, L.dt[1]];
     const n = 10;
     for (let i = 1; i <= n; i++) pts.push(L.arc.at(L.arc.from + (L.arc.to - L.arc.from) * i / n));
-    g.tube(pts, L.dtHalf / Math.sqrt(pf), L.dtHalf / Math.sqrt(pf) * 0.9, paint, 14, pf);
-  } else t(L.dt[0], L.dt[1], 0.026 * k, pf);
-  t(htBot.clone().add(V(0, -0.02, 0.006)), htTop.clone().add(V(0, 0.01, -0.003)), 0.028 * k, aero ? 1.6 : 1);
-  // liseré : bande claire en haut du tube oblique
-  const dtU = L.dt[1].clone().sub(L.dt[0]);
-  g.tube([L.dt[0].clone().addScaledVector(dtU, 0.55), L.dt[0].clone().addScaledVector(dtU, 0.8)], 0.0262 * k * 1.01, 0.0262 * k * 1.01, MAT.accent, 14, pf, false);
+    g.tube(pts, L.dtHalf / Math.sqrt(pf), L.dtHalf / Math.sqrt(pf) * 0.9, MAT.logo, 16, pf, true, sq);
+  } else t(L.dt[0], L.dt[1], 0.026 * k, pf, MAT.logo);
+  const hA = htBot.clone().add(V(0, -0.02, 0.006)), hB = htTop.clone().add(V(0, 0.004, -0.001));
+  g.tube([hA, hA.clone().lerp(hB, 0.12), hA.clone().lerp(hB, 0.5), hA.clone().lerp(hB, 0.88), hB], [0.0305 * k, 0.0285 * k, 0.026 * k, 0.027 * k, 0.0285 * k], 0, paint, 18, aero ? 1.6 : 1, true, sq);
+  // jeu de direction, bagues et capuchon (ils tournent avec le guidon)
+  g.steer = 100;
+  g.tube([hB, hB.clone().add(V(0, 0.004, -0.00125)), hB.clone().add(V(0, 0.0045, -0.0014)), hB.clone().add(V(0, 0.012, -0.004))], [0.0225, 0.0225, 0.019, 0.0185], 0, MAT.matte, 18, aero ? 1.6 : 1);
+  g.steer = 0;
   const stayTop = F.stays ? onSeat(F.stays) : stTop;
   for (const sx of [-1, 1]) {
-    t(stayTop.clone().add(V(sx * 0.012, 0, 0)), V(sx * 0.062, R, -0.5), 0.011 * Math.min(k, 1.2), 1.2);
-    t(BB.clone().add(V(sx * 0.03, 0, 0)), V(sx * 0.062, R, -0.5), 0.013 * Math.min(k, 1.2), 1.4);
+    const a = stayTop.clone().add(V(sx * 0.012, 0, 0)), b = V(sx * 0.062, R, -0.5), c = BB.clone().add(V(sx * 0.03, 0, 0));
+    // haubans et bases : un léger galbe autour de la roue
+    g.tube(smoothPath([a, a.clone().lerp(b, 0.22).add(V(sx * 0.012, 0, 0)), a.clone().lerp(b, 0.6).add(V(sx * 0.004, 0, 0)), b], 3), 0.0115 * Math.min(k, 1.2), 0.0088 * Math.min(k, 1.2), paint, 12, aero ? 1.7 : 1.2, true, sq);
+    g.tube(smoothPath([c, c.clone().lerp(b, 0.25).add(V(sx * 0.009, -0.002, 0)), c.clone().lerp(b, 0.7).add(V(sx * 0.003, -0.002, 0)), b], 3), 0.0142 * Math.min(k, 1.2), 0.0098 * Math.min(k, 1.2), paint, 12, 1.4, true, sq);
     // pattes et axe traversant
-    g.tube([V(sx * 0.062, R, -0.5), V(sx * 0.068, R, -0.5)], 0.008, 0.008, MAT.darkMetal, 8);
+    g.tube([V(sx * 0.058, R, -0.5), V(sx * 0.0675, R, -0.5)], 0.0125, 0.0115, paint, 14);
+    g.tube([V(sx * 0.067, R, -0.5), V(sx * 0.0695, R, -0.5)], 0.0085, 0.008, MAT.darkMetal, 12);
   }
   g.tube([V(-0.07, R, -0.5), V(0.07, R, -0.5)], 0.006, 0.006, MAT.darkMetal, 8);
-  g.tube([BB.clone().add(V(-0.045, 0, 0)), BB.clone().add(V(0.045, 0, 0))], 0.022, 0.022, paint, 16);
-  // fourche
+  g.tube([BB.clone().add(V(-0.045, 0, 0)), BB.clone().add(V(-0.04, 0, 0)), BB.clone().add(V(0.04, 0, 0)), BB.clone().add(V(0.045, 0, 0))], [0.0215, 0.0235, 0.0235, 0.0215], 0, paint, 20);
+  // fourche (elle tourne)
+  g.steer = 100;
   const crown = htBot.clone().add(V(0, -0.025, 0.008));
+  if (F.fork !== 'susp') g.tube([crown.clone().add(V(-0.036, -0.006, 0)), crown.clone().add(V(0, 0.004, 0)), crown.clone().add(V(0.036, -0.006, 0))], [0.0145 * k, 0.0195 * k, 0.0145 * k], 0, paint, 14, 1.3, true, sq);
   for (const sx of [-1, 1]) {
     const tip = V(sx * 0.052, R, frontAxle.z);
     const mid = crown.clone().lerp(tip, 0.5).add(V(sx * 0.03, 0, 0.012));
     if (F.fork === 'susp') {
-      g.tube([crown.clone().add(V(sx * 0.05, 0, 0)), mid.clone().add(V(sx * 0.005, 0, 0))], 0.017, 0.017, MAT.alu, 12);
-      g.tube([mid.clone().add(V(sx * 0.005, 0.02, 0)), tip], 0.021, 0.016, MAT.matte, 12);
-    } else g.tube([crown.clone().add(V(sx * 0.02, 0, 0)), mid, tip], 0.016 * k, 0.009, paint, 12, aero ? 1.8 : 1.3);
+      g.tube([crown.clone().add(V(sx * 0.05, 0.02, -0.006)), mid.clone().add(V(sx * 0.005, 0, 0))], 0.017, 0.017, MAT.alu, 16);
+      g.tube([mid.clone().add(V(sx * 0.005, 0.03, 0)), mid.clone().add(V(sx * 0.005, 0.024, 0)), mid.clone().lerp(tip, 0.7), tip], [0.0225, 0.0215, 0.02, 0.016], 0, MAT.black, 16);
+    } else g.tube(smoothPath([crown.clone().add(V(sx * 0.024, 0, 0)), crown.clone().lerp(mid, 0.45).add(V(sx * 0.01, 0, 0)), mid, tip], 4), 0.0165 * k, 0.0088, paint, 14, aero ? 1.9 : 1.3, true, sq);
+    g.tube([V(sx * 0.048, R, frontAxle.z), V(sx * 0.058, R, frontAxle.z)], 0.0115, 0.0105, paint, 14);
   }
-  g.tube([V(-0.06, R, frontAxle.z), V(0.06, R, frontAxle.z)], 0.006, 0.006, MAT.darkMetal, 8);
-  // tige de selle et selle profilée
+  if (F.fork === 'susp') { g.tube([crown.clone().add(V(-0.056, 0.016, -0.004)), crown.clone().add(V(0.056, 0.016, -0.004))], 0.02, 0.02, MAT.black, 14, 1.2); g.tube([V(-0.055, R + 0.36, 0.545), V(0, R + 0.385, 0.565), V(0.055, R + 0.36, 0.545)], 0.013, 0.013, MAT.black, 10); }
+  g.tube([V(-0.061, R, frontAxle.z), V(0.061, R, frontAxle.z)], 0.006, 0.006, MAT.darkMetal, 10);
+  g.steer = 0;
+  // tige de selle, collier, chariot
   const sad = L.saddle;
-  g.tube([stTop.clone().add(V(0, -0.02, 0.006)), sad.clone().add(V(0, -0.03, 0.01))], 0.0135, 0.0135, aero ? MAT.carbon : MAT.carbon, 12, aero ? 2 : 1);
-  const sp = [];
-  for (let i = 0; i <= 10; i++) {
-    const tt = i / 10, z = sad.z - 0.12 + tt * 0.27;
-    const wdt = 0.072 * (1 - Math.pow(tt, 1.6)) + 0.016;
-    sp.push([z, wdt, sad.y + 0.012 * Math.sin(tt * Math.PI) - 0.008 * tt]);
+  const pB = stTop.clone().add(V(0, -0.02, 0.006)), pT = sad.clone().add(V(0, -0.04, 0.004));
+  g.tube([pB, pT], 0.0135, 0.0135, MAT.carbon, 14, aero ? 2 : 1, true, sq);
+  g.tube([stTop.clone().add(V(0, -0.004, 0.001)), stTop.clone().add(V(0, 0.009, -0.003))], 0.0215 * k, 0.0195 * k, MAT.black, 14, aero ? 1.9 : 1, true, sq);
+  g.box(sad.clone().add(V(0, -0.034, 0.004)), 0.021, 0.0085, 0.019, MAT.darkMetal, 0, 0.003);
+  // selle : coque d'un seul tenant, large derrière, étroite au bec, galbée, 2 cm d'épaisseur ; le dessus est à la hauteur de la selle
+  {
+    const NZ = LOW ? 6 : 18, NS = LOW ? 8 : 22, TH = 0.01, base = g.count;
+    const at = (tt, a) => {
+      const z = sad.z - 0.12 + tt * 0.27, wdt = 0.072 * (1 - ss01((tt - 0.02) / 0.62) * 0.74) * Math.min(1, 0.55 + 4.5 * (tt + 0.01)) + 0.002, y0 = sad.y + 0.012 * Math.sin(tt * Math.PI) - 0.008 * tt;
+      const end = Math.sqrt(Math.max(0, 1 - Math.max(0, (tt - 0.93) / 0.07) ** 2)) * Math.sqrt(Math.max(0, 1 - Math.max(0, (0.05 - tt) / 0.05) ** 2 * 0.8));
+      const ca = Math.cos(a), sa = Math.sin(a), x = Math.sign(ca) * Math.abs(ca) ** 0.8 * wdt * (0.35 + 0.65 * end);
+      return V(x, y0 - TH + Math.sign(sa) * Math.abs(sa) ** 0.8 * TH * (0.3 + 0.7 * end) - 0.008 * (x / 0.074) ** 2, z);
+    };
+    for (let i = 0; i <= NZ; i++) for (let s = 0; s <= NS; s++) {
+      const tt = i / NZ, a = s / NS * Math.PI * 2, e = 0.004, p = at(tt, a);
+      const du = at(Math.min(1, tt + e), a).sub(at(Math.max(0, tt - e), a)), dv = at(tt, a + 0.02).sub(at(tt, a - 0.02));
+      const nn = dv.cross(du); if (nn.lengthSq() < 1e-16) nn.set(0, 0, tt < 0.5 ? -1 : 1); else nn.normalize();
+      g.v(p, nn, MAT.saddle, tt, p.x, Math.sin(a) > 0 ? 1 : 0);
+    }
+    for (let i = 0; i < NZ; i++) for (let s = 0; s < NS; s++) { const a = base + i * (NS + 1) + s, b = a + NS + 1; g.i.push(a, a + 1, b, a + 1, b + 1, b); }
+    for (const sx of [-1, 1]) g.tube(smoothPath([V(sx * 0.02, sad.y - 0.02, sad.z - 0.105), V(sx * 0.021, sad.y - 0.032, sad.z - 0.05), V(sx * 0.021, sad.y - 0.032, sad.z + 0.05), V(sx * 0.012, sad.y - 0.019, sad.z + 0.115)], 3), 0.0035, 0.0035, MAT.steel, 8);
   }
-  // coque plate : large derrière, étroite au bec, de 2 cm d'épaisseur ; le dessus est à la hauteur de la selle
-  const TH = 0.01;
-  for (let i = 0; i < sp.length - 1; i++) {
-    const [z0, w0, y0] = sp[i], [z1, w1, y1] = sp[i + 1];
-    const pf = TH / ((w0 + w1) / 2), k = Math.sqrt(pf);
-    g.tube([V(0, y0 - TH, z0), V(0, y1 - TH, z1)], w0 * k, w1 * k, MAT.saddle, 14, pf, i === 0 || i === sp.length - 2);
-  }
-  g.tube([V(-0.02, sad.y - 0.01, sad.z - 0.1), V(-0.02, sad.y - 0.015, sad.z + 0.11)], 0.0035, 0.0035, MAT.steel, 6);
-  g.tube([V(0.02, sad.y - 0.01, sad.z - 0.1), V(0.02, sad.y - 0.015, sad.z + 0.11)], 0.0035, 0.0035, MAT.steel, 6);
-  // poste de pilotage
+  // poste de pilotage (il tourne avec la roue avant)
+  g.steer = 100;
   const ck = L.cockpit;
+  const stem = (r0, r1, mat, prof, end) => {
+    const a = htTop.clone().add(V(0, 0.014, -0.004));
+    g.tube([a.clone().add(V(0, 0, -0.018)), a, a.clone().lerp(end, 0.4), a.clone().lerp(end, 0.8), end], [r0 * 0.9, r0 * 1.12, r0 * 0.94, r1 * 0.96, r1 * 1.15], 0, mat, 14, prof, true, 2.6);
+    if (!LOW) { g.tube([a.clone().add(V(0, 0.016, -0.001)), a.clone().add(V(0, 0.021, -0.003))], 0.0165, 0.0155, MAT.black, 18); g.tube([a.clone().add(V(0, 0.02, -0.003)), a.clone().add(V(0, 0.0225, -0.0036))], 0.0045, 0.0045, MAT.steel, 8); for (const sx of [-1, 1]) for (const dy of [-0.011, 0.011]) g.tube([end.clone().add(V(sx * 0.013, dy, 0.012)), end.clone().add(V(sx * 0.013, dy, 0.0175))], 0.0026, 0.0026, MAT.steel, 6); }
+  };
   if (F.bar === 'drop' || F.bar === 'aero') {
     const { by, bz, w, fl } = ck;
-    g.tube([htTop.clone().add(V(0, 0.012, -0.004)), V(0, by, bz)], aero ? 0.016 : 0.015, 0.016, aero ? MAT.carbon : MAT.matte, 12, aero ? 1.8 : 1);
+    stem(aero ? 0.0165 : 0.0155, 0.016, aero ? MAT.carbon : MAT.black, aero ? 1.5 : 1, V(0, by, bz));
     const right = [V(0, by, bz), V(w - 0.03, by, bz + 0.002), V(w, by + 0.006, bz + 0.05), V(w + fl * 0.15, by + 0.01, bz + 0.1), V(w + fl * 0.4, by - 0.035, bz + 0.122), V(w + fl * 0.8, by - 0.09, bz + 0.095), V(w + fl, by - 0.115, bz + 0.035)];
     for (const sx of [-1, 1]) {
-      const pts = right.map((p) => V(p.x * sx, p.y, p.z));
-      g.tube(smoothPath(pts, 3), 0.0125, 0.0125, MAT.tape, 10);
-      // cocotte et levier
-      g.box(V(sx * (w + fl * 0.15), by + 0.03, bz + 0.088), 0.017, 0.026, 0.035, MAT.matte, -0.25);
-      g.tube([V(sx * (w + fl * 0.17), by + 0.02, bz + 0.12), V(sx * (w + fl * 0.32), by - 0.035, bz + 0.13), V(sx * (w + fl * 0.4), by - 0.08, bz + 0.115)], 0.006, 0.005, MAT.alu, 8, 1.6);
+      const m = (p) => V(p.x * sx, p.y, p.z), pts = smoothPath(right.map(m), 5);
+      // partie haute nue (profilée sur un cintre aéro), puis guidoline
+      const cutAt = 6;
+      g.tube(pts.slice(0, cutAt + 1), aero ? 0.0128 : 0.0158, aero ? 0.0122 : 0.0125, aero ? MAT.carbon : MAT.black, 12, aero ? 0.5 : 1);
+      g.tube(pts.slice(cutAt), 0.0132, 0.0132, MAT.tape, 12);
+      const tail = m(right[6]); g.tube([tail, tail.clone().add(V(0, -0.001, -0.004))], 0.0142, 0.012, MAT.black, 12);
+      // cocotte : corps en caoutchouc, corne, levier de frein courbe, palettes de changement de vitesse
+      const x = sx * (w + fl * 0.15);
+      g.tube(smoothPath([V(x, by + 0.014, bz + 0.048), V(x, by + 0.024, bz + 0.075), V(x, by + 0.03, bz + 0.105), V(x, by + 0.046, bz + 0.128), V(x, by + 0.063, bz + 0.133)], 3), [0.0125, 0.0148, 0.0165, 0.0168, 0.0162, 0.0158, 0.0156, 0.0155, 0.0152, 0.0146, 0.0138, 0.0128, 0.0105], 0, MAT.hood, 14, 1.35, true, 2.5);
+      const lev = smoothPath([V(x, by + 0.028, bz + 0.128), V(sx * (w + fl * 0.22), by - 0.004, bz + 0.143), V(sx * (w + fl * 0.32), by - 0.045, bz + 0.139), V(sx * (w + fl * 0.42), by - 0.085, bz + 0.126), V(sx * (w + fl * 0.46), by - 0.098, bz + 0.128)], 3);
+      g.tube(lev, 0.0078, 0.0056, MAT.darkMetal, 10, 0.55);
+      if (!LOW) g.box(V(sx * (w + fl * 0.32 - 0.004), by - 0.03, bz + 0.122), 0.0032, 0.021, 0.0085, MAT.carbon, 0.12, 0.002);
+      // gaines : de sous le cintre à l'avant de la douille
+      if (!LOW) g.tube(smoothPath([V(sx * 0.055, by - 0.008, bz + 0.004), V(sx * 0.045, by - 0.03, bz + 0.022), V(sx * 0.028, by - 0.055, bz - 0.01), V(sx * 0.012, htTop.y - 0.035, onHead(htTop.y - 0.035).z + 0.03)], 4), 0.0025, 0.0025, MAT.cable, 6);
     }
+    // compteur sur son support, devant la potence
+    if (!LOW) { g.tube(smoothPath([V(0, by + 0.012, bz + 0.012), V(0, by + 0.018, bz + 0.035), V(0, by + 0.016, bz + 0.05)], 3), 0.0065, 0.008, MAT.matte, 8, 0.6); g.box(V(0, by + 0.026, bz + 0.063), 0.0265, 0.0075, 0.043, MAT.screen, -0.16, 0.004); }
   } else if (F.bar === 'tt') {
     const { by, bz } = ck;
-    g.tube([htTop, V(0, by, bz)], 0.02, 0.02, paint, 12, 1.8);
-    for (const sx of [-1, 1]) g.tube(smoothPath([V(0, by, bz), V(sx * 0.145, by, bz), V(sx * 0.19, by - 0.003, bz + 0.035), V(sx * 0.205, by - 0.008, bz + 0.09), V(sx * 0.205, by - 0.012, bz + 0.15)], 3), 0.012, 0.012, MAT.carbon, 10, 1.8);
+    g.tube([htTop, V(0, by, bz)], 0.02, 0.02, paint, 14, 1.8, true, 2.5);
+    for (const sx of [-1, 1]) {
+      const b = smoothPath([V(0, by, bz), V(sx * 0.145, by, bz), V(sx * 0.19, by - 0.003, bz + 0.035), V(sx * 0.205, by - 0.008, bz + 0.09), V(sx * 0.205, by - 0.012, bz + 0.15)], 4);
+      g.tube(b, 0.0125, 0.0125, MAT.carbon, 12, 1.8, true, 2.5); g.tube(b.slice(-5), 0.0138, 0.0138, MAT.tape, 12, 1.5);
+      g.tube([V(sx * 0.205, by - 0.012, bz + 0.15), V(sx * 0.206, by - 0.04, bz + 0.185), V(sx * 0.206, by - 0.055, bz + 0.2)], 0.0065, 0.0045, MAT.darkMetal, 8, 1.7);
+    }
   } else if (F.bar === 'flat') {
     const { by, bz } = ck;
-    g.tube([htTop, V(0, by, bz)], 0.018, 0.018, MAT.matte, 12);
-    g.tube([V(-0.33, by, bz), V(0.33, by, bz)], 0.0125, 0.0125, MAT.matte, 10);
-    for (const sx of [-1, 1]) g.tube([V(sx * 0.255, by, bz), V(sx * 0.335, by, bz)], 0.017, 0.017, MAT.rubber, 12);
+    stem(0.018, 0.0175, MAT.black, 1, V(0, by, bz));
+    g.tube([V(-0.33, by, bz), V(-0.08, by, bz), V(0, by, bz), V(0.08, by, bz), V(0.33, by, bz)], [0.0112, 0.0125, 0.0158, 0.0125, 0.0112], 0, MAT.black, 14);
+    for (const sx of [-1, 1]) {
+      g.tube([V(sx * 0.255, by, bz), V(sx * 0.335, by, bz)], 0.0165, 0.0165, MAT.tape, 14);
+      g.tube(smoothPath([V(sx * 0.215, by - 0.004, bz + 0.012), V(sx * 0.24, by - 0.008, bz + 0.035), V(sx * 0.305, by - 0.012, bz + 0.042)], 3), 0.0062, 0.005, MAT.darkMetal, 8, 0.6);
+      if (!LOW) g.tube(smoothPath([V(sx * 0.2, by - 0.004, bz + 0.014), V(sx * 0.12, by - 0.02, bz + 0.07), V(sx * 0.03, by - 0.07, bz + 0.05), V(sx * 0.02, htTop.y - 0.05, onHead(htTop.y - 0.05).z + 0.03)], 4), 0.0025, 0.0025, MAT.cable, 6);
+    }
   } else {
     const { by, bz } = ck;
-    g.tube([htTop, V(0, by, bz)], 0.018, 0.018, MAT.alu, 12);
-    for (const sx of [-1, 1]) g.tube(smoothPath([V(0, by, bz), V(sx * 0.15, by + 0.01, bz + 0.012), V(sx * 0.24, by + 0.02, bz - 0.045), V(sx * 0.268, by + 0.025, bz - 0.12)], 3), 0.012, 0.012, MAT.alu, 10);
+    stem(0.018, 0.017, MAT.alu, 1, V(0, by, bz));
+    for (const sx of [-1, 1]) { const b = smoothPath([V(0, by, bz), V(sx * 0.15, by + 0.01, bz + 0.012), V(sx * 0.24, by + 0.02, bz - 0.045), V(sx * 0.268, by + 0.025, bz - 0.12)], 4); g.tube(b, 0.012, 0.012, MAT.alu, 12); g.tube(b.slice(-5), 0.0162, 0.0162, MAT.tape, 12); }
   }
   // prolongateurs (contre-la-montre, ou rapportés)
   const P = POSITIONS[gear.position] || POSITIONS.hoods;
   if (P.grip === 'pads' || F.bar === 'tt') {
     const co = clipOns(L, P.pro);
     for (const sx of [-1, 1]) {
-      g.box(V(sx * co.px, co.py, co.z), 0.035, 0.012, 0.06, MAT.matte);
-      g.tube(smoothPath([V(sx * (co.px - 0.015), co.py - 0.005, co.z + 0.03), V(sx * (co.px - 0.025), co.py, co.z + 0.16), V(sx * (co.ext[0] + 0.004), co.py + (P.pro ? 0.04 : 0.02), co.z + 0.26), V(sx * co.ext[0], co.ext[1] - 0.01, co.ext[2])], 3), 0.011, 0.011, MAT.carbon, 10);
+      g.box(V(sx * co.px, co.py, co.z), 0.036, 0.012, 0.06, MAT.hood, 0, 0.008);
+      g.tube([V(sx * co.px, co.py - 0.01, co.z), V(sx * co.px, ck.by, co.z + 0.01)], 0.011, 0.011, MAT.darkMetal, 10);
+      const e = smoothPath([V(sx * (co.px - 0.015), co.py - 0.005, co.z + 0.03), V(sx * (co.px - 0.025), co.py, co.z + 0.16), V(sx * (co.ext[0] + 0.004), co.py + (P.pro ? 0.04 : 0.02), co.z + 0.26), V(sx * co.ext[0], co.ext[1] - 0.01, co.ext[2])], 4);
+      g.tube(e, 0.011, 0.011, MAT.carbon, 12); g.tube(e.slice(-4), 0.0128, 0.0128, MAT.tape, 12);
     }
+    if (!LOW) g.box(V(0, co.py + 0.01, co.z + 0.16), 0.0265, 0.0075, 0.043, MAT.screen, -0.12, 0.004);
   }
-  // freins à disque (étriers), dérailleur, chaîne
-  g.box(V(0.045, R + 0.06, -0.5 + 0.04), 0.012, 0.025, 0.035, MAT.darkMetal, 0.6);
-  g.box(V(0.045, R + 0.06, frontAxle.z - 0.04), 0.012, 0.025, 0.035, MAT.darkMetal, -0.6);
-  g.box(V(-0.075, R - 0.07, -0.5 + 0.01), 0.008, 0.045, 0.02, MAT.darkMetal, 0.3);
-  // chaîne : brin supérieur et inférieur entre plateau et pignons
-  const cy = BB.y, cz = BB.z;
-  g.tube([V(-0.052, cy + 0.1, cz), V(-0.05, R + 0.04, -0.5)], 0.0045, 0.0045, MAT.chain, 6, 3);
-  g.tube([V(-0.052, cy - 0.1, cz), V(-0.06, R - 0.09, -0.5 + 0.03), V(-0.06, R - 0.03, -0.5)], 0.0045, 0.0045, MAT.chain, 6, 3);
-  // bidon et porte-bidon
+  // étrier avant (sur la fourche), durite
+  g.box(V(0.045, R + 0.06, frontAxle.z - 0.04), 0.0125, 0.0255, 0.0165, MAT.black, -0.6, 0.006);
+  if (!LOW) g.tube(smoothPath([V(0.052, R + 0.09, frontAxle.z - 0.055), V(0.056, R + 0.16, frontAxle.z - 0.06), V(0.045, R + 0.26, frontAxle.z - 0.07)], 3), 0.0024, 0.0024, MAT.cable, 6);
+  g.steer = 0;
+  g.box(V(0.045, R + 0.052, -0.5 + 0.052), 0.0125, 0.0165, 0.0255, MAT.black, 0.6, 0.006);
+  if (!LOW) g.tube(smoothPath([V(0.05, R + 0.045, -0.435), V(0.053, R + 0.012, -0.38), V(0.05, R - 0.006, -0.32)], 3), 0.0024, 0.0024, MAT.cable, 6);
+  // chaîne : une boucle fermée autour du plateau, des galets et du pignon ; sa longueur est un nombre entier de maillons
+  const CH = chainPath(BB);
+  if (LOW) {
+    g.tube([V(-0.052, BB.y + 0.1, BB.z), V(-0.05, R + 0.04, -0.5)], 0.0045, 0.0045, MAT.chain, 6, 3);
+    g.tube([V(-0.052, BB.y - 0.1, BB.z), V(-0.052, R - 0.17, -0.5 + 0.042)], 0.0045, 0.0045, MAT.chain, 6, 3);
+  } else {
+    let len = 0; for (let i = 1; i < CH.pts.length; i++) len += CH.pts[i].distanceTo(CH.pts[i - 1]);
+    const from = g.count, kLen = Math.round(len / 0.0254) * 0.0254 / len;
+    g.tube(CH.pts, 0.0034, 0.0034, MAT.chain, 8, 1.7, false, 6);
+    for (let i = from; i < g.count; i++) g.t[i * 4] *= kLen;
+    // dérailleur : corps, chape, galets
+    const [y1, z1] = CH.p1, [y2, z2] = CH.p2;
+    g.box(V(-0.0655, R - 0.045, -0.497), 0.0105, 0.022, 0.0125, MAT.black, 0.35, 0.005);
+    g.tube([V(-0.062, R - 0.006, -0.5), V(-0.066, R - 0.028, -0.503)], 0.0075, 0.0085, MAT.darkMetal, 10);
+    for (const x of [-0.0592, -0.0445]) g.tube([V(x, y1 + 0.014, z1 - 0.004), V(x, y1, z1), V(x, y2, z2), V(x, y2 - 0.012, z2 + 0.004)], [0.006, 0.0085, 0.0085, 0.005], 0, MAT.carbon, 8, 5);
+    for (const [y, z] of [CH.p1, CH.p2]) { const n0 = g.count; g.annulus(-0.0515, 0.0024, 0.0045, PUL, 30, MAT.ring, 11 + PUL); for (let i = n0; i < g.count; i++) { g.p[i * 3 + 1] += y; g.p[i * 3 + 2] += z; } }
+    // dérailleur avant
+    g.box(V(-0.051, BB.y + RING + 0.013, BB.z - 0.006), 0.0075, 0.013, 0.031, MAT.black, 0.12, 0.004);
+    g.tube([V(-0.045, BB.y + RING + 0.018, BB.z - 0.02), V(-0.012, BB.y + RING + 0.024, onSeat(BB.y + RING + 0.024).z)], 0.0065, 0.008, MAT.black, 8);
+    g.tube(smoothPath([V(-0.056, R - 0.01, -0.46), V(-0.066, R - 0.012, -0.53), V(-0.068, R - 0.05, -0.528), V(-0.067, R - 0.06, -0.508)], 4), 0.0022, 0.0022, MAT.cable, 6);
+  }
+  // bidons et porte-bidons : celui du tube oblique peut être pris par le coureur
   if (F.bottle) {
-    const B = L.bottle, d = B.dir;
-    g.tube([B.center.clone().addScaledVector(d, -0.1), B.center.clone().addScaledVector(d, 0.08)], 0.034, 0.034, MAT.bottle, 16);
-    g.tube([B.center.clone().addScaledVector(d, 0.08), B.center.clone().addScaledVector(d, 0.105)], 0.022, 0.012, MAT.matte, 12);
+    const B = L.bottle, d = B.dir, back = V(0, -d.z, d.y);
+    bottle(g, B.center, d, MAT.bottle);
+    if (!LOW) {
+      cage(g, B.center, d, back);
+      const s = stTop.clone().sub(BB).normalize(), n = V(0, -s.z, s.y);          // sur le tube de selle, vers l'avant
+      const off = 0.022 * k * Math.sqrt(pf) + 0.0385, c2 = BB.clone().addScaledVector(s, 0.245).addScaledVector(n, -off);
+      if (c2.z < BB.clone().addScaledVector(s, 0.245).z) c2.addScaledVector(n, 2 * off);
+      if (c2.distanceTo(B.center) > 0.105 && gear.frame !== 'aero') { bottle(g, c2, s, MAT.bottle2); cage(g, c2, s, BB.clone().addScaledVector(s, 0.245).sub(c2)); }
+    }
   }
   if (F.fenders) {
     for (const [ax, a0, a1] of [[rearAxle, 0.2, 2.6], [frontAxle, 0.6, 2.9]]) {
       const pts = [];
-      for (let i = 0; i <= 14; i++) { const a = a0 + (a1 - a0) * i / 14; pts.push(V(0, ax.y + Math.sin(a) * (R + 0.025), ax.z + Math.cos(a) * (R + 0.025) * (ax === rearAxle ? -1 : 1))); }
-      g.tube(pts, 0.026, 0.026, MAT.matte, 10, 0.2);
+      for (let i = 0; i <= 18; i++) { const a = a0 + (a1 - a0) * i / 18; pts.push(V(0, ax.y + Math.sin(a) * (R + 0.025), ax.z + Math.cos(a) * (R + 0.025) * (ax === rearAxle ? -1 : 1))); }
+      g.steer = ax === frontAxle ? 100 : 0;
+      g.tube(pts, 0.026, 0.026, MAT.black, 12, 0.2);
+      g.steer = 0;
     }
+  }
+  if (F.rack) {
+    for (const sx of [-1, 1]) {
+      g.tube(smoothPath([V(sx * 0.055, 0.735, -0.26), V(sx * 0.062, 0.74, -0.32), V(sx * 0.062, 0.74, -0.62), V(sx * 0.05, 0.74, -0.65)], 3), 0.005, 0.005, MAT.alu, 8);
+      g.tube([V(sx * 0.062, 0.74, -0.47), V(sx * 0.07, R + 0.03, -0.5)], 0.0045, 0.0045, MAT.alu, 8);
+    }
+    for (const z of [-0.32, -0.42, -0.52, -0.64]) g.tube([V(-0.06, 0.74, z), V(0.06, 0.74, z)], 0.0042, 0.0042, MAT.alu, 6);
+    g.box(V(0, 0.71, -0.665), 0.03, 0.016, 0.008, MAT.reflector, 0, 0.004);
   }
   return g.build();
 }
+
+function ss01(x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }
 
 function smoothPath(pts, sub) {
   const c = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
@@ -469,6 +649,7 @@ export function buildBike(gear, low) {
       front: wheel(W, tire, true, wide),
       rear: wheel(W, tire, false, wide),
       crank: crankset(L, G),
+      spokes: { front: spokeInfo(W, tire, true), rear: spokeInfo(W, tire, false) },
     };
     if (low) {
       const at = (g, p) => g.translate(p.x, p.y, p.z);

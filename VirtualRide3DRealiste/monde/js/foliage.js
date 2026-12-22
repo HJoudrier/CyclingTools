@@ -1,469 +1,391 @@
-/* Virtual Ride 3D Réaliste — modèles de végétation générés au chargement :
-   - un atlas de feuillages dessiné sur un canevas (grappes de feuilles de feuillus, rameaux d'épicéa, aiguilles de pin, feuilles de
-     bouleau, de peuplier, d'olivier, écailles de cyprès, feuillage de buisson), avec la transparence ;
-   - des arbres par espèce, chacun en trois variantes : tronc et branches (cylindres effilés et courbés), feuillage en cartes posées au
-     bout des rameaux, dont les normales s'arrondissent autour du houppier (lumière douce, comme un volume de feuilles) ;
-   - rochers (icosaèdres déformés) et bottes de foin.
-   Les espèces suivent l'ordre du fil du terrain (terrain-worker.js, SP). */
+/* Virtual Ride 3D Réaliste — modèles d'arbres et d'arbustes, générés au chargement par ramification : tronc, charpentières, branches
+   secondaires, puis rameaux (cartes de l'atlas, js/veg-atlas.js) posés sur les branches. Une description par essence (port, houppier,
+   angles, retombée). De chaque squelette sortent trois niveaux de détail : complet, simplifié (moins de rameaux, plus grands :
+   même surface de feuilles, même silhouette) et léger.
+   Attributs d'un sommet, en plus de position, normale (gonflée vers l'extérieur du houppier) et uv :
+     aMat = couche de l'atlas (ou −1 − couche d'écorce), occlusion dans le houppier, souplesse du rameau (0–1), phase du rameau ;
+     aPiv = pivot de la branche (façon Pivot Painter) et poids de sa flexion.
+   Les espèces du fil du terrain (familles) deviennent des essences dans js/veg-rules.js. */
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { LAYER } from './veg-atlas.js';
+import { BARK } from './textures.js';
+import { rng, SPECIES } from './veg-rules.js';
 
-export const SPECIES = ['broadleaf', 'spruce', 'pine', 'poplar', 'birch', 'cypress', 'olive', 'fruit', 'willow', 'bush', 'rock', 'hay', 'vine'];
-// cellule de l'atlas de feuillage (4 × 2) et couche d'écorce (textures.js, BARK) de chaque espèce
-const LEAF_CELL = { broadleaf: 0, spruce: 1, pine: 2, poplar: 3, birch: 4, cypress: 5, olive: 6, fruit: 0, willow: 3, bush: 7, vine: 0 };
-const BARK_LAYER = { broadleaf: 0, spruce: 2, pine: 2, poplar: 0, birch: 1, cypress: 2, olive: 0, fruit: 0, willow: 0, bush: 0, vine: 0 };
-export const BARK_COLOR = { broadleaf: '#4a4038', spruce: '#4b3528', pine: '#6a4330', poplar: '#5f5a50', birch: '#c9c4ba', cypress: '#4b3528', olive: '#6b655a', fruit: '#4a4038', willow: '#4f4a40', bush: '#3d3329' };
+export { SPECIES };
 
-/* ---------------------------------------------------------------- atlas de feuillage */
+const V3 = THREE.Vector3;
+const UP = new V3(0, 1, 0);
 
-function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+/* ---------------------------------------------------------------- essences */
 
-function leafShape(ctx, len, wid, tip) {
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.bezierCurveTo(wid, len * 0.25, wid * 0.9, len * 0.7, 0, len * tip);
-  ctx.bezierCurveTo(-wid * 0.9, len * 0.7, -wid, len * 0.25, 0, 0);
-  ctx.fill();
+/** Essences : variantes, imposteur (0 : modèle proche seulement), persistant, générateur et ses paramètres. */
+export const KINDS = {
+  oak: { n: 2, gen: 'broad', layer: LAYER.OAK, bark: BARK.OAK, tone: [1, 1, 1], h: 15.5, wide: 0.40, base: 0.24, limbs: 10, sec: 7, per: 7, size: 1.55, lift: 0.55, apical: 0.35, lobes: 0.22, crook: 0.5 },
+  beech: { n: 2, gen: 'broad', layer: LAYER.BEECH, bark: BARK.OAK, tone: [1.25, 1.25, 1.3], h: 18, wide: 0.30, base: 0.26, limbs: 13, sec: 6, per: 7, size: 1.45, lift: 0.75, apical: 0.65, lobes: 0.15, crook: 0.25 },
+  spruce: { n: 3, gen: 'conifer', evergreen: true, layer: LAYER.SPRUCE, bark: BARK.PINE, tone: [0.75, 0.75, 0.8], h: 23, wide: 0.150, base: 0.08, whorl: 0.62, per: 6, size: 1.35, pend: 0.75, sag: 0.45 },
+  fir: { n: 2, gen: 'conifer', evergreen: true, layer: LAYER.FIR, bark: BARK.PINE, tone: [0.9, 0.95, 1.05], h: 21, wide: 0.165, base: 0.10, whorl: 0.66, per: 6, size: 1.35, pend: 0.25, sag: 0.10, blunt: 0.7 },
+  larch: { n: 2, gen: 'conifer', larch: true, layer: LAYER.LARCH, bark: BARK.PINE, tone: [0.95, 0.9, 0.9], h: 20, wide: 0.155, base: 0.18, whorl: 0.80, per: 5, size: 1.30, pend: 0.55, sag: 0.20 },
+  pine: { n: 2, gen: 'broad', evergreen: true, layer: LAYER.PINE, bark: BARK.PINE, tone: [1.35, 1.1, 0.95], h: 17, wide: 0.24, base: 0.45, limbs: 12, sec: 5, per: 6, size: 1.25, lift: 0.35, apical: 0.7, lobes: 0.35, crook: 0.6, upward: 0.75, flat: 0.8 },
+  parasol: { n: 1, gen: 'broad', evergreen: true, layer: LAYER.PINE, bark: BARK.PINE, tone: [1.35, 1.1, 0.95], h: 13, wide: 0.46, base: 0.62, limbs: 12, sec: 7, per: 6, size: 1.25, lift: 0.7, apical: 0.05, lobes: 0.12, crook: 0.35, upward: 0.8, flat: 0.42 },
+  poplar: { n: 2, gen: 'broad', layer: LAYER.POPLAR, bark: BARK.OAK, tone: [1.2, 1.2, 1.15], h: 23, wide: 0.085, base: 0.07, limbs: 34, sec: 3, per: 5, size: 1.30, lift: 1.15, apical: 1, lobes: 0.10, crook: 0.15, upward: 0.7, spindle: 1 },
+  birch: { n: 2, gen: 'broad', layer: LAYER.BIRCH, bark: BARK.BIRCH, tone: [1, 1, 1], h: 14.5, wide: 0.21, base: 0.26, limbs: 17, sec: 4, per: 6, size: 1.15, lift: 0.85, apical: 0.95, lobes: 0.25, crook: 0.3, hang: 0.75 },
+  cypress: { n: 1, gen: 'broad', evergreen: true, layer: LAYER.CYPRESS, bark: BARK.PINE, tone: [0.9, 0.9, 0.9], h: 13, wide: 0.075, base: 0.03, limbs: 44, sec: 2, per: 6, size: 0.95, lift: 1.25, apical: 1, lobes: 0.04, crook: 0.1, upward: 0.9, spindle: 1 },
+  olive: { n: 1, gen: 'broad', evergreen: true, layer: LAYER.OLIVE, bark: BARK.OAK, tone: [1.3, 1.3, 1.25], h: 6, wide: 0.52, base: 0.26, limbs: 8, sec: 6, per: 6, size: 0.90, lift: 0.6, apical: 0.1, lobes: 0.3, crook: 0.9, stout: 2.2 },
+  fruit: { n: 1, gen: 'broad', layer: LAYER.FRUIT, bark: BARK.OAK, tone: [0.95, 0.9, 0.9], h: 6, wide: 0.48, base: 0.24, limbs: 8, sec: 6, per: 6, size: 0.90, lift: 0.65, apical: 0.15, lobes: 0.18, crook: 0.4, stout: 1.3 },
+  willow: { n: 1, gen: 'willow', layer: LAYER.WILLOW, bark: BARK.OAK, tone: [1.1, 1.05, 0.95], h: 11.5, wide: 0.46, base: 0.24, limbs: 13, size: 2.3 },
+  snag: { n: 1, gen: 'snag', dead: true, evergreen: true, layer: LAYER.TWIGS, bark: BARK.WOOD, tone: [0.75, 0.80, 0.85], h: 13 },
+  bush: { n: 2, gen: 'bush', layer: LAYER.BUSH, bark: BARK.OAK, tone: [0.9, 0.9, 0.9], h: 1.9, wide: 0.75, stems: 11, per: 8, size: 0.78 },
+  sapling: { n: 2, near: true, gen: 'bush', layer: LAYER.BEECH, bark: BARK.OAK, tone: [1, 1, 1], h: 2.3, wide: 0.34, stems: 4, per: 9, size: 0.72 },
+  bushlow: { n: 1, gen: 'bush', evergreen: true, layer: LAYER.OLIVE, bark: BARK.OAK, tone: [1, 1, 1], h: 0.75, wide: 0.85, stems: 9, per: 5, size: 0.48 },
+  // coussin de bruyère et de callune : les landes en sont tapissées
+  heath: { n: 2, gen: 'bush', evergreen: true, layer: LAYER.HEATHER, bark: BARK.OAK, tone: [1, 1, 1], h: 0.50, wide: 1.5, stems: 9, per: 3, size: 0.62 },
+  vine: { n: 2, near: true, gen: 'vine', layer: LAYER.VINE, bark: BARK.OAK, tone: [0.9, 0.85, 0.8], h: 1.55 },
+};
+
+/* ---------------------------------------------------------------- squelette */
+
+class Skeleton {
+  constructor(H, center, radii) { this.H = H; this.c = center; this.rad = radii; this.limbs = []; this.sprays = []; }
+  /** Branche : points, rayons, niveau (0 tronc, 1 charpentière, 2 secondaire), pivot de flexion et poids (début, fin). */
+  limb(pts, r0, r1, level, piv, w0, w1, ph) { const l = { pts, r0, r1, level, piv, w0, w1, ph }; this.limbs.push(l); return l; }
+  /** Rameau : base p, direction de pousse d, normale n, largeur, longueur, couche, pivot, poids de flexion, souplesse, phase. */
+  spray(p, d, n, w, h, layer, piv, wt, ph, o) { this.sprays.push(Object.assign({ p: p.clone(), d: d.clone().normalize(), n: n.clone(), w, h, layer, piv, wt, ph, keep: this.sprays.length }, o)); }
 }
 
-function drawCell(ctx, kind, S, rnd) {
-  const c = S / 2;
-  const green = (l, s, h) => `hsl(${h || 95 + rnd() * 25}, ${s || 35 + rnd() * 20}%, ${l}%)`;
-  ctx.save();
-  if (kind === 1) {
-    // rameau d'épicéa : un axe et des aiguilles serrées de part et d'autre, qui retombent
-    ctx.translate(c, S * 0.04);
-    for (let b = 0; b < 3; b++) {
-      ctx.save();
-      ctx.rotate((b - 1) * 0.35);
-      ctx.strokeStyle = '#3a2a1c'; ctx.lineWidth = S * 0.012;
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, S * 0.9); ctx.stroke();
-      for (let k = 0; k < 140; k++) {
-        const y = (k / 140) * S * 0.88, side = k % 2 ? 1 : -1, L = S * (0.07 + 0.05 * (1 - y / S)) * (0.7 + rnd() * 0.5);
-        ctx.strokeStyle = green(14 + rnd() * 14, 30 + rnd() * 20, 120 + rnd() * 30);
-        ctx.lineWidth = S * 0.006;
-        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(side * L, y + L * 0.55); ctx.stroke();
-      }
-      ctx.restore();
-    }
-  } else if (kind === 2) {
-    // touffes d'aiguilles de pin
-    for (let t = 0; t < 22; t++) {
-      const x = S * (0.18 + rnd() * 0.64), y = S * (0.18 + rnd() * 0.64);
-      for (let k = 0; k < 40; k++) {
-        const a = rnd() * Math.PI * 2, L = S * (0.06 + rnd() * 0.07);
-        ctx.strokeStyle = green(16 + rnd() * 16, 30 + rnd() * 15, 100 + rnd() * 30);
-        ctx.lineWidth = S * 0.005;
-        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); ctx.stroke();
-      }
-    }
-  } else if (kind === 5) {
-    // écailles de cyprès : petites pousses serrées
-    for (let k = 0; k < 900; k++) {
-      const x = S * (0.08 + rnd() * 0.84), y = S * (0.05 + rnd() * 0.9);
-      if (Math.hypot((x - c) / (S * 0.42), (y - c) / (S * 0.48)) > 1) continue;
-      ctx.fillStyle = green(12 + rnd() * 14, 30 + rnd() * 20, 100 + rnd() * 30);
-      ctx.save(); ctx.translate(x, y); ctx.rotate(rnd() * 6.28);
-      ctx.fillRect(-S * 0.008, -S * 0.02, S * 0.016, S * 0.04);
-      ctx.restore();
-    }
-  } else {
-    // grappe de feuilles : rameaux puis feuilles orientées le long des rameaux
-    const P = {
-      0: { n: 150, len: 0.085, wid: 0.032, tip: 1, h: 92, l: [18, 34] },
-      3: { n: 170, len: 0.06, wid: 0.03, tip: 1, h: 88, l: [20, 36] },
-      4: { n: 220, len: 0.045, wid: 0.022, tip: 1, h: 85, l: [24, 40] },
-      6: { n: 200, len: 0.075, wid: 0.012, tip: 1, h: 80, l: [30, 46], s: 14 },
-      7: { n: 230, len: 0.05, wid: 0.022, tip: 1, h: 100, l: [16, 32] },
-    }[kind] || { n: 150, len: 0.08, wid: 0.03, tip: 1, h: 95, l: [18, 34] };
-    const twigs = 7;
-    for (let t = 0; t < twigs; t++) {
-      const a0 = -Math.PI / 2 + (t / (twigs - 1) - 0.5) * 2.4 + (rnd() - 0.5) * 0.3;
-      const L = S * (0.32 + rnd() * 0.12);
-      const x0 = c, y0 = S * 0.96;
-      const pts = [];
-      for (let k = 0; k <= 10; k++) { const f = k / 10; pts.push([x0 + Math.cos(a0) * L * f + Math.sin(f * 3 + t) * S * 0.01, y0 + Math.sin(a0) * L * f]); }
-      ctx.strokeStyle = '#3b3020'; ctx.lineWidth = S * 0.008;
-      ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (const p of pts) ctx.lineTo(p[0], p[1]); ctx.stroke();
-      const per = Math.round(P.n / twigs);
-      for (let k = 0; k < per; k++) {
-        const f = 0.25 + rnd() * 0.75, p = pts[Math.min(10, Math.round(f * 10))];
-        const ang = a0 + (rnd() - 0.5) * 2.2 + Math.PI / 2;
-        ctx.save();
-        ctx.translate(p[0] + (rnd() - 0.5) * S * 0.04, p[1] + (rnd() - 0.5) * S * 0.04);
-        ctx.rotate(ang);
-        const l = P.l[0] + rnd() * (P.l[1] - P.l[0]);
-        const g = ctx.createLinearGradient(0, 0, 0, S * P.len);
-        g.addColorStop(0, green(l * 0.8, P.s, P.h + rnd() * 20));
-        g.addColorStop(1, green(l, P.s, P.h + rnd() * 20));
-        ctx.fillStyle = g;
-        const sc = 0.75 + rnd() * 0.5;
-        leafShape(ctx, S * P.len * sc, S * P.wid * sc, P.tip);
-        // nervure
-        ctx.strokeStyle = 'rgba(255,255,230,0.12)'; ctx.lineWidth = S * 0.002;
-        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, S * P.len * sc * 0.9); ctx.stroke();
-        ctx.restore();
-      }
-    }
+function bend(p, d, L, segs, droop, crook, rnd) {
+  const pts = [p.clone()], q = p.clone(), dir = d.clone().normalize();
+  for (let k = 0; k < segs; k++) {
+    dir.y -= droop / segs;
+    dir.x += (rnd() - 0.5) * crook; dir.y += (rnd() - 0.5) * crook * 0.7; dir.z += (rnd() - 0.5) * crook;
+    dir.normalize();
+    q.addScaledVector(dir, L / segs);
+    pts.push(q.clone());
   }
-  ctx.restore();
+  return pts;
+}
+function along(pts, f, out, dir) {
+  const q = Math.max(0, Math.min(0.9999, f)) * (pts.length - 1), i = Math.floor(q);
+  out.lerpVectors(pts[i], pts[i + 1], q - i);
+  if (dir) dir.subVectors(pts[i + 1], pts[i]).normalize();
+  return out;
+}
+const sphere = (rnd) => { const a = rnd() * Math.PI * 2, y = rnd() * 2 - 1, r = Math.sqrt(1 - y * y); return new V3(r * Math.cos(a), y, r * Math.sin(a)); };
+
+const GEN = {
+  /** Feuillus, pins, peupliers, cyprès : charpentières étagées sur le tronc, jusqu'à l'enveloppe du houppier. */
+  broad(o, rnd) {
+    const H = o.h * (0.88 + rnd() * 0.24), y0 = H * o.base, R = H * o.wide;
+    const yc = (H + y0) * 0.5, ry = (H - y0) * 0.5;
+    const S = new Skeleton(H, new V3(0, yc, 0), new V3(R, ry, R));
+    const r0 = H * 0.0155 * (o.stout || 1) + 0.03;
+    // le tronc monte jusqu'à la cime (port élancé) ou se divise au bas du houppier (port étalé)
+    const top = y0 + (H - y0) * (0.25 + 0.68 * o.apical), segs = 8, lean = [(rnd() - 0.5) * 0.06 * H * o.crook, (rnd() - 0.5) * 0.06 * H * o.crook];
+    const tr = [];
+    for (let k = 0; k <= segs; k++) { const t = k / segs; tr.push(new V3(lean[0] * t * t + Math.sin(t * 7 + rnd()) * 0.012 * H * o.crook * t, -0.35 + (top + 0.35) * t, lean[1] * t * t + Math.cos(t * 6 + rnd()) * 0.012 * H * o.crook * t)); }
+    S.limb(tr, r0, r0 * (0.55 - 0.42 * o.apical), 0, new V3(), 0, 0, 0);
+    // rayon du houppier dans une direction : ellipsoïde bosselé
+    const lob = [rnd() * 6, rnd() * 6, rnd() * 6];
+    const env = (a, y) => {
+      const u = (y - yc) / ry, e = o.spindle ? Math.pow(Math.sin(Math.PI * Math.min(1, Math.max(0.02, (y - y0) / (H - y0)) * 0.88 + 0.10)), 0.7) : Math.sqrt(Math.max(0.02, 1 - u * u * (u < 0 ? 0.75 : 1)));
+      return R * e * (1 + o.lobes * (Math.sin(a * 2 + lob[0]) * 0.5 + Math.sin(a * 3 + lob[1] + u * 2) * 0.5));
+    };
+    const p = new V3(), d = new V3(), q = new V3(), e = new V3();
+    const n = o.limbs, phase0 = rnd() * 6.28;
+    for (let b = 0; b < n; b++) {
+      const t = (b + 0.3 + rnd() * 0.4) / n, a = phase0 + b * 2.39996 + (rnd() - 0.5) * 0.5;
+      // départ sur le tronc, arrivée sur l'enveloppe
+      const f0 = o.apical > 0.5 ? (y0 * 0.85 + (top - y0 * 0.85) * Math.pow(t, 0.9)) / top : 0.72 + 0.27 * t;
+      along(tr, (f0 * top + 0.35) / (top + 0.35), p);
+      const yEnd = o.apical > 0.5 ? Math.min(H * 0.99, p.y + (H - y0) * (0.06 + 0.24 * o.lift * (1 - t * 0.5))) : y0 + (H - y0) * (o.flat && o.flat < 0.6 ? 0.55 + 0.4 * rnd() : 0.12 + 0.83 * Math.pow(t, 0.85));
+      const rr = env(a, yEnd) * (0.86 + rnd() * 0.2) * (o.apical <= 0.5 && t > 0.85 ? 0.5 : 1);
+      const end = new V3(Math.cos(a) * rr, yEnd, Math.sin(a) * rr);
+      d.subVectors(end, p); const L = d.length(); d.normalize();
+      d.y += o.lift * 0.35; const pts = bend(p, d, L, 6, o.lift * 0.62 + (o.hang || 0) * 0.35, 0.12 * o.crook, rnd);
+      const rl = r0 * (o.apical > 0.5 ? 0.30 : 0.46) * Math.pow(L / Math.max(R, 1), 0.6) * (1 - 0.35 * t), piv = p.clone(), ph = rnd();
+      S.limb(pts, Math.max(0.02, rl), Math.max(0.008, rl * 0.22), 1, piv, 0, 1, ph);
+      const carry = (P, D, w) => {   // rameaux au bout ou le long d'une branche
+        const out = q.copy(P).sub(S.c).divide(S.rad).normalize();
+        const dir = D.clone().multiplyScalar(0.9).addScaledVector(out, 0.55).addScaledVector(sphere(rnd), 0.75);
+        if (o.upward) dir.lerp(UP, o.upward * 0.75);
+        if (o.hang) dir.y -= o.hang * 1.3;
+        const nn = sphere(rnd).addScaledVector(out, 0.9).addScaledVector(UP, 0.35), sz = o.size * (0.78 + rnd() * 0.5);
+        S.spray(P, dir, nn, sz, sz, o.layer, piv, w, rnd());
+      };
+      const m = o.sec;
+      for (let s = 0; s < m; s++) {
+        const f = 0.28 + 0.70 * (s + rnd() * 0.7) / m;
+        along(pts, f, p, d);
+        const side = s % 2 ? 1 : -1;
+        e.crossVectors(d, UP).normalize().multiplyScalar(side * (0.8 + rnd() * 0.5)).addScaledVector(d, 0.75).addScaledVector(UP, (rnd() - 0.25) * 0.8 + (o.upward || 0) * 0.5);
+        const Ls = L * (0.46 - 0.22 * f) * (0.8 + rnd() * 0.5) + o.size * 0.25;
+        const sp = bend(p, e, Ls, 4, 0.18 + (o.hang || 0), 0.16 * o.crook, rnd);
+        S.limb(sp, Math.max(0.012, rl * 0.34), 0.006, 2, piv, f, Math.min(1.25, f + 0.25), ph);
+        for (let k = 0; k < o.per; k++) { const g = 0.18 + 0.82 * (k + 0.5) / o.per; along(sp, g, e, d); carry(e, d, f + 0.25 * g); }
+        if (!o.evergreen) { along(sp, 0.75, e, d); S.spray(e, d, sphere(rnd), o.size * 1.05, o.size * 1.15, LAYER.TWIGS, piv, f + 0.2, rnd(), { twig: true }); }
+      }
+      for (let k = 0; k < 3; k++) { along(pts, 0.86 + k * 0.066, p, d); carry(p.clone(), d.clone(), 0.95); }
+    }
+    // cœur du houppier : quelques rameaux près des charpentières (pas de vide derrière la surface)
+    for (let k = 0; k < n * 3; k++) {
+      const a = rnd() * 6.283, y = y0 + (H - y0) * (0.18 + rnd() * 0.75), r = env(a, y) * (0.25 + rnd() * 0.4);
+      p.set(Math.cos(a) * r, y, Math.sin(a) * r);
+      S.spray(p, sphere(rnd).addScaledVector(UP, 0.4), sphere(rnd), o.size * 1.15, o.size * 1.15, o.layer, new V3(0, y, 0), 0.4, rnd());
+    }
+    return S;
+  },
+
+  /** Résineux : verticilles de branches garnies de rameaux de part et d'autre, retombants chez l'épicéa. */
+  conifer(o, rnd) {
+    const H = o.h * (0.86 + rnd() * 0.28), y0 = H * o.base * (0.7 + rnd() * 0.6), R = H * o.wide * (0.9 + rnd() * 0.2);
+    const S = new Skeleton(H, new V3(0, y0 + (H - y0) * 0.40, 0), new V3(R * 1.05, (H - y0) * 0.55, R * 1.05));
+    S.flatCards = true;
+    const r0 = H * 0.0125 + 0.04, tr = [];
+    const lx = (rnd() - 0.5) * 0.25, lz = (rnd() - 0.5) * 0.25;
+    for (let k = 0; k <= 9; k++) { const t = k / 9; tr.push(new V3(Math.sin(t * 3 + lx * 9) * lx, -0.35 + (H + 0.35) * t, Math.cos(t * 3 + lz * 9) * lz)); }
+    S.limb(tr, r0, 0.012, 0, new V3(), 0, 0, 0);
+    const n = Math.round((H - y0) / o.whorl), p = new V3(), d = new V3(), side = new V3(), nn = new V3();
+    const jag = [rnd() * 6, rnd() * 6];
+    for (let w = 0; w < n; w++) {
+      const y = y0 + (H - y0 - 0.55) * Math.pow((w + 0.5) / n, 0.94), t = (y - y0) / (H - y0);
+      const m = o.per + (rnd() < 0.4 ? 1 : 0), a0 = w * 1.17 + rnd() * 0.5;
+      const prof = o.blunt ? Math.pow(1 - t, o.blunt) * (0.85 + 0.15 * Math.min(1, t * 6)) : Math.pow(1 - t, 0.86) * (0.72 + 0.28 * Math.min(1, t * 7));
+      for (let b = 0; b < m; b++) {
+        const a = a0 + (b / m) * Math.PI * 2 + (rnd() - 0.5) * 0.55, yy = y + (rnd() - 0.5) * o.whorl * 0.9;
+        const L = Math.max(0.32, R * prof * (0.74 + rnd() * 0.42) * (1 + 0.14 * Math.sin(a * 2 + jag[0] + t * 9) + 0.08 * Math.sin(a * 5 + jag[1])));
+        along(tr, (yy + 0.35) / (H + 0.35), p);
+        // branches basses retombantes au bout relevé, branches hautes dressées
+        d.set(Math.cos(a), 0.55 * t - 0.12 + (rnd() - 0.5) * 0.22, Math.sin(a)).normalize();
+        const pts = bend(p, d, L, 4, o.sag * (1.1 - t) * 0.9, 0.05, rnd);
+        if (o.sag > 0.3 && t < 0.8) pts[4].y += L * 0.07;
+        const piv = p.clone(), ph = rnd();
+        S.limb(pts, 0.012 + L * 0.0105, 0.006, 1, piv, 0, 1, ph);
+        // rameaux : une flèche au bout, des paires le long
+        const sz = o.size * (0.62 + 0.38 * Math.min(1, L / 2.2)), bough = S.sprays.length;
+        const pend = o.pend * (1 - 0.6 * t);
+        along(pts, 0.98, p, d);
+        const back = Math.min(L * 0.5, sz * 0.62);
+        p.addScaledVector(d, -back);
+        nn.set(0, 1, 0).addScaledVector(sphere(rnd), 0.35);
+        S.spray(p, d, nn, sz * 0.8, back + sz * 0.42, o.layer, piv, 0.85, rnd(), { bough, tip: true });
+        const pairs = Math.max(1, Math.round((L - 0.25) / (sz * 0.52)));
+        for (let k = 0; k < pairs; k++) for (const s of [-1, 1]) {
+          const f = (0.10 + 0.80 * (k + 0.25 + rnd() * 0.5) / pairs);
+          along(pts, f, p, d);
+          side.crossVectors(d, UP).normalize().multiplyScalar(s);
+          const dir = d.clone().multiplyScalar(0.72).addScaledVector(side, 0.80 + rnd() * 0.25);
+          dir.y -= pend * (0.55 + rnd() * 0.6);
+          const l = sz * (0.74 + 0.46 * Math.sin(Math.PI * (0.2 + 0.7 * f))) * (0.85 + rnd() * 0.3);
+          nn.set(0, 1, 0).addScaledVector(side, 0.35 + pend * 0.6).addScaledVector(sphere(rnd), 0.45);
+          S.spray(p, dir, nn, l * 0.86, l, o.layer, piv, f, rnd(), { bough });
+        }
+      }
+    }
+    // rameaux morts sous le houppier
+    for (let k = 0; k < 9; k++) { const a = rnd() * 6.28, y = y0 * (0.35 + rnd() * 0.75) + rnd() * 0.8; p.set(0, y, 0); d.set(Math.cos(a), -0.12, Math.sin(a)); S.spray(p, d, sphere(rnd), 0.8, 0.9 + rnd(), LAYER.TWIGS, p.clone(), 0.4, rnd(), { twig: true }); }
+    // flèche
+    for (let k = 0; k < 3; k++) S.spray(new V3(0, H - 0.9 + k * 0.2, 0), new V3((rnd() - 0.5) * 0.1, 1, (rnd() - 0.5) * 0.1), new V3(Math.cos(k * 1.05), 0, Math.sin(k * 1.05)), 0.42, 1.05, o.layer, new V3(0, H - 1, 0), 0.5, rnd(), { tip: true });
+    return S;
+  },
+
+  /** Saule pleureur : charpentières arquées, rideaux de rameaux qui pendent. */
+  willow(o, rnd) {
+    const H = o.h * (0.9 + rnd() * 0.2), y0 = H * o.base, R = H * o.wide, r0 = H * 0.034;
+    const S = new Skeleton(H, new V3(0, H * 0.58, 0), new V3(R, H * 0.44, R));
+    const tr = bend(new V3(0, -0.35, 0), new V3(0.05, 1, 0.03), y0 + 0.6, 4, 0, 0.12, rnd);
+    S.limb(tr, r0, r0 * 0.72, 0, new V3(), 0, 0, 0);
+    const p = new V3(), d = new V3();
+    for (let b = 0; b < o.limbs; b++) {
+      const a = b * 2.4 + rnd() * 0.5, up = 0.75 + 0.9 * (b / o.limbs);
+      const pts = bend(tr[4], new V3(Math.cos(a), up * 1.5, Math.sin(a)), H * (0.50 + 0.18 * rnd()), 8, 1.75, 0.08, rnd), piv = tr[4].clone(), ph = rnd();
+      S.limb(pts, r0 * 0.40, 0.02, 1, piv, 0, 1, ph);
+      for (let k = 0; k < 20; k++) {
+        const f = 0.22 + 0.78 * (k + rnd()) / 20;
+        along(pts, f, p, d);
+        p.x += (rnd() - 0.5) * 1.6; p.z += (rnd() - 0.5) * 1.6; p.y += (rnd() - 0.3) * 0.5;
+        const out = new V3(p.x, 0, p.z).normalize();
+        for (let q = 0, y = p.y; q < 3 && y > 1.6 + rnd(); q++, y -= o.size * 0.62) S.spray(new V3(p.x + out.x * q * 0.14, y, p.z + out.z * q * 0.14), new V3(out.x * 0.10, -1, out.z * 0.10), out.clone().addScaledVector(sphere(rnd), 0.9), o.size * 0.62, o.size * (0.8 + rnd() * 0.3), o.layer, piv, f + 0.25 * q, rnd(), { strand: true });
+      }
+    }
+    return S;
+  },
+
+  /** Arbre mort : fût cassé, moignons et ramure sèche. */
+  snag(o, rnd) {
+    const H = o.h * (0.85 + rnd() * 0.3), r0 = H * 0.016 + 0.05, S = new Skeleton(H, new V3(0, H * 0.6, 0), new V3(2.2, H * 0.45, 2.2));
+    const tr = bend(new V3(0, -0.35, 0), new V3(0.06, 1, -0.04), H + 0.35, 9, 0, 0.05, rnd);
+    S.limb(tr, r0, r0 * 0.28, 0, new V3(), 0, 0, 0);
+    const p = new V3(), d = new V3(), q = new V3();
+    for (let b = 0; b < 19; b++) {
+      const f = 0.25 + 0.72 * b / 19, a = b * 2.4 + rnd();
+      along(tr, f, p);
+      const L = (2.6 - 1.9 * f) * (0.35 + rnd() * 0.9), pts = bend(p, d.set(Math.cos(a), 0.2 - rnd() * 0.5, Math.sin(a)), L, 4, 0.25, 0.2, rnd), piv = p.clone();
+      S.limb(pts, 0.022 + 0.03 * (1 - f), 0.008, 1, piv, 0, 1, rnd());
+      for (let k = 0; k < 2; k++) { along(pts, 0.35 + 0.45 * k, q, d); S.spray(q, d.clone().addScaledVector(sphere(rnd), 0.35), sphere(rnd), 0.9, 1.15, LAYER.TWIGS, piv, 0.6, rnd(), { twig: true }); }
+    }
+    return S;
+  },
+
+  /** Arbustes, jeunes arbres, touffes ligneuses basses : plusieurs tiges depuis la souche. */
+  bush(o, rnd) {
+    const H = o.h * (0.85 + rnd() * 0.3), R = H * o.wide, S = new Skeleton(H, new V3(0, H * 0.42, 0), new V3(R, H * 0.62, R));
+    const p = new V3(), d = new V3();
+    for (let b = 0; b < o.stems; b++) {
+      const a = b * 2.4 + rnd() * 0.6, sp = Math.sqrt((b + 0.4) / o.stems), piv = new V3(Math.cos(a) * 0.08 * R, -0.05, Math.sin(a) * 0.08 * R);
+      const L = H * (1.02 - 0.28 * sp) * (0.8 + rnd() * 0.3), pts = bend(piv, d.set(Math.cos(a) * sp * o.wide * 1.7, 1, Math.sin(a) * sp * o.wide * 1.7), L, 5, 0.35, 0.10, rnd), ph = rnd();
+      S.limb(pts, 0.010 * H + 0.006, 0.005, 1, piv, 0, 1, ph);
+      for (let k = 0; k < o.per; k++) {
+        const f = 0.16 + 0.82 * (k + rnd() * 0.6) / o.per;
+        along(pts, f, p, d);
+        const out = new V3(p.x, 0.25 * R, p.z).normalize(), sz = o.size * (0.75 + rnd() * 0.5);
+        S.spray(p, d.clone().addScaledVector(out, 0.8).addScaledVector(sphere(rnd), 0.7), sphere(rnd).addScaledVector(out, 0.8).addScaledVector(UP, 0.3), sz, sz, o.layer, piv, f, rnd());
+      }
+      if (!o.evergreen) { along(pts, 0.35, p, d); S.spray(p, d, sphere(rnd), o.size * 1.1, o.size * 1.25, LAYER.TWIGS, piv, 0.4, rnd(), { twig: true }); }
+    }
+    return S;
+  },
+
+  /** Cep de vigne palissé : souche tordue, feuillage en haie étroite le long du rang (axe z). */
+  vine(o, rnd) {
+    const H = o.h * (0.92 + rnd() * 0.16), S = new Skeleton(H, new V3(0, H * 0.72, 0), new V3(0.45, H * 0.5, 1.2));
+    S.limb(bend(new V3(0, -0.08, 0), new V3(0.15, 1, 0.1), H * 0.48, 5, 0, 0.35, rnd), 0.045, 0.026, 0, new V3(), 0, 0, 0);
+    const piv = new V3(0, H * 0.4, 0);
+    for (let k = 0; k < 20; k++) {
+      const p = new V3((rnd() - 0.5) * 0.24, H * (0.42 + rnd() * 0.42), (rnd() - 0.5) * 1.15), s = k % 2 ? 1 : -1;
+      S.spray(p, new V3(s * (0.25 + rnd() * 0.5), 0.7 - rnd() * 0.9, (rnd() - 0.5) * 0.9), new V3(s, 0.5, (rnd() - 0.5) * 0.8), 0.52, 0.56, o.layer, piv, 0.5, rnd());
+    }
+    return S;
+  },
+};
+
+/* ---------------------------------------------------------------- occlusion dans le houppier */
+
+/** Grille de densité de feuillage : l'occlusion d'un point est ce que les rameaux cachent du ciel (12 directions). */
+class Density {
+  constructor(S) {
+    this.c = Math.max(0.35, Math.max(S.rad.x, S.H * 0.35) / 9);
+    this.m = new Map();
+    for (const s of S.sprays) if (!s.twig) for (const f of [0.2, 0.55, 0.9]) { const k = this.key(s.p.x + s.d.x * s.h * f, s.p.y + s.d.y * s.h * f, s.p.z + s.d.z * s.h * f); this.m.set(k, (this.m.get(k) || 0) + s.w * s.h * 0.55 / 3 / (this.c * this.c)); }
+    this.k = 0.5; this.dirs = [];
+    for (let k = 0; k < 12; k++) { const y = 0.05 + 0.92 * (k + 0.5) / 12, a = k * 2.39996, r = Math.sqrt(1 - y * y); this.dirs.push([Math.cos(a) * r, y, Math.sin(a) * r]); }
+    // extinction réglée pour une occlusion moyenne de 0,58 : même lumière d'ensemble pour un houppier clair ou serré
+    const pick = S.sprays.filter((s, i) => !s.twig && i % Math.ceil(S.sprays.length / 90) === 0);
+    if (pick.length > 4) for (let q = 0, a = 0.01, b = 2; q < 9; q++) { this.k = (a + b) / 2; let m = 0; for (const s of pick) m += this.ao(s.p.x, s.p.y, s.p.z); if (m / pick.length > 0.58) a = this.k; else b = this.k; }
+  }
+  key(x, y, z) { const c = this.c; return ((Math.floor(x / c) + 512) * 1024 + Math.floor(y / c) + 512) * 1024 + Math.floor(z / c) + 512; }
+  ao(x, y, z) {
+    let s = 0;
+    for (const [dx, dy, dz] of this.dirs) {
+      let t = 0;
+      for (let k = 1; k <= 6; k++) { const l = this.c * k * 1.05; t += this.m.get(this.key(x + dx * l, y + dy * l, z + dz * l)) || 0; }
+      s += Math.exp(-t * this.k);
+    }
+    return s / this.dirs.length;
+  }
 }
 
-/** Atlas 4 × 2 cellules (feuillages), avec transparence. */
-export function leafAtlas(size) {
-  const S = size || 512;
-  const cv = document.createElement('canvas');
-  cv.width = S * 4; cv.height = S * 2;
-  const ctx = cv.getContext('2d');
-  for (let i = 0; i < 8; i++) {
-    ctx.save();
-    ctx.translate((i % 4) * S, Math.floor(i / 4) * S);
-    ctx.beginPath(); ctx.rect(0, 0, S, S); ctx.clip();
-    drawCell(ctx, i, S, rng(1000 + i * 77));
-    ctx.restore();
-  }
-  // les pixels transparents prennent la couleur de leurs voisins (pas de liseré sombre au filtrage)
-  const img = ctx.getImageData(0, 0, cv.width, cv.height), d = img.data, W = cv.width, H = cv.height;
-  for (let pass = 0; pass < 4; pass++) {
-    const src = new Uint8ClampedArray(d);
-    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
-      const i = (y * W + x) * 4;
-      if (src[i + 3] > 0) continue;
-      let r = 0, g = 0, b = 0, n = 0;
-      for (const o of [-4, 4, -W * 4, W * 4]) if (src[i + o + 3] > 0) { r += src[i + o]; g += src[i + o + 1]; b += src[i + o + 2]; n++; }
-      if (n) { d[i] = r / n; d[i + 1] = g / n; d[i + 2] = b / n; d[i + 3] = 1; }
-    }
-  }
-  for (let i = 3; i < d.length; i += 4) if (d[i] === 1) d[i] = 0;
-  ctx.putImageData(img, 0, 0);
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  tex.generateMipmaps = true;
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
-  return tex;
-}
-
-/* ---------------------------------------------------------------- géométrie */
+/* ---------------------------------------------------------------- maillage d'un niveau de détail */
 
 class Builder {
-  constructor() { this.p = []; this.n = []; this.uv = []; this.i = []; this.h = []; }
-  get count() { return this.p.length / 3; }
-  vert(x, y, z, nx, ny, nz, u, v, h) { this.p.push(x, y, z); this.n.push(nx, ny, nz); this.uv.push(u, v); this.h.push(h || 0); return this.count - 1; }
-  build() {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
-    g.setAttribute('aSway', new THREE.Float32BufferAttribute(this.h, 1));
+  constructor() { this.p = []; this.n = []; this.uv = []; this.m = []; this.v = []; this.i = []; }
+  vert(x, y, z, nx, ny, nz, u, v, layer, ao, sway, ph, piv, w) {
+    this.p.push(x, y, z); this.n.push(nx, ny, nz); this.uv.push(u, v); this.m.push(layer, ao, sway, ph); this.v.push(piv.x, piv.y, piv.z, w);
+    return this.p.length / 3 - 1;
+  }
+  geometry() {
+    const g = new THREE.BufferGeometry(), F = (a, k) => new THREE.Float32BufferAttribute(a, k);
+    g.setAttribute('position', F(this.p, 3)); g.setAttribute('normal', F(this.n, 3)); g.setAttribute('uv', F(this.uv, 2));
+    g.setAttribute('aMat', F(this.m, 4)); g.setAttribute('aPiv', F(this.v, 4));
     g.setIndex(this.i);
-    g.computeBoundingSphere();
+    g.computeBoundingSphere(); g.computeBoundingBox();
     return g;
   }
 }
 
-const V3 = THREE.Vector3;
-const _a = new V3(), _b = new V3(), _c = new V3();
-
-/** Tube effilé le long d'une polyligne (branche) ; sway : souplesse au vent (0 tronc, 1 bout de rameau). */
-function tube(B, pts, r0, r1, sides, sway0, sway1, uScale) {
-  const n = pts.length;
-  let len = 0;
-  const base = B.count;
-  let side = new V3(1, 0, 0);
+function tube(B, l, sides, bark, ao, flare, step) {
+  const pts = step > 1 ? l.pts.filter((_, k) => k % step === 0 || k === l.pts.length - 1) : l.pts;
+  const n = pts.length, dir = new V3(), u = new V3(), w = new V3();
+  let ref = new V3(1, 0, 0), len = 0, prev = -1;
+  const reps = Math.max(1, Math.round(l.r0 * 6.283 / 1.1));
   for (let k = 0; k < n; k++) {
-    const p = pts[k];
-    const t = k / (n - 1);
-    const dir = (k < n - 1 ? _a.copy(pts[k + 1]).sub(p) : _a.copy(p).sub(pts[k - 1])).normalize();
-    if (Math.abs(dir.dot(side)) > 0.9) side.set(0, 0, 1);
-    const u = _b.crossVectors(dir, side).normalize();
-    const w = _c.crossVectors(dir, u).normalize();
-    side = w.clone();
-    const r = r0 + (r1 - r0) * t;
-    if (k > 0) len += p.distanceTo(pts[k - 1]);
+    const t = k / (n - 1), p = pts[k];
+    dir.subVectors(pts[Math.min(n - 1, k + 1)], pts[Math.max(0, k - 1)]).normalize();
+    if (Math.abs(dir.dot(ref)) > 0.92) ref = new V3(0, 0, 1);
+    u.crossVectors(dir, ref).normalize(); w.crossVectors(dir, u).normalize();
+    if (k) len += p.distanceTo(pts[k - 1]);
+    const r = l.r0 + (l.r1 - l.r0) * Math.pow(t, 0.85), fl = flare ? Math.max(0, 1 - (p.y + 0.35) / (l.r0 * 5 + 0.35)) : 0;
+    const a0 = ao ? ao.ao(p.x, p.y, p.z) : 1, base = B.p.length / 3;
     for (let s = 0; s <= sides; s++) {
-      const a = (s / sides) * Math.PI * 2;
-      const nx = u.x * Math.cos(a) + w.x * Math.sin(a), ny = u.y * Math.cos(a) + w.y * Math.sin(a), nz = u.z * Math.cos(a) + w.z * Math.sin(a);
-      B.vert(p.x + nx * r, p.y + ny * r, p.z + nz * r, nx, ny, nz, (s / sides) * Math.max(1, Math.round(r * 18)) * (uScale || 1), len / 0.9, sway0 + (sway1 - sway0) * t);
+      const a = (s / sides) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+      const nx = u.x * ca + w.x * sa, ny = u.y * ca + w.y * sa, nz = u.z * ca + w.z * sa;
+      const rr = r * (1 + fl * fl * (0.9 + 0.5 * Math.cos(a * 5)));
+      B.vert(p.x + nx * rr, p.y + ny * rr, p.z + nz * rr, nx, ny, nz, (s / sides) * reps * 0.7, len / 1.6, -1 - bark, a0, 0, l.ph, l.piv, l.w0 + (l.w1 - l.w0) * t);
     }
-  }
-  for (let k = 0; k < n - 1; k++) for (let s = 0; s < sides; s++) {
-    const a = base + k * (sides + 1) + s, b = a + sides + 1;
-    B.i.push(a, b, a + 1, a + 1, b, b + 1);
+    if (prev >= 0) for (let s = 0; s < sides; s++) { const a = prev + s, b = base + s; B.i.push(a, b, a + 1, a + 1, b, b + 1); }
+    prev = base;
   }
 }
 
-/** Carte de feuillage centrée en p, orientée (normale de face nf, axe vertical up), taille w × h ; cellule de l'atlas ; normale
- *  arrondie vers (p - centre du houppier). */
-function card(B, p, nf, up, w, h, cell, center, sway, roundK) {
-  const right = new V3().crossVectors(up, nf).normalize();
-  const upv = new V3().crossVectors(nf, right).normalize();
-  const cu = (cell % 4) / 4, cv = 1 - Math.floor(cell / 4) / 2;
-  const rn = new V3().copy(p).sub(center).normalize();
-  const n = new V3().copy(nf).lerp(rn, roundK === undefined ? 0.75 : roundK).normalize();
-  const base = B.count;
-  const corners = [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 1]];
-  for (const [x, y] of corners) {
-    const q = new V3().copy(p).addScaledVector(right, x * w).addScaledVector(upv, (y - 0.15) * h);
-    const qn = new V3().copy(q).sub(center).normalize().lerp(n, 0.5).normalize();
-    B.vert(q.x, q.y, q.z, qn.x, qn.y, qn.z, cu + (x + 0.5) * 0.25, cv - 0.5 + y * 0.5, sway);
+/** Carte de rameau : base en p, pousse le long de d ; pliée le long de l'axe (fold) pour garder de l'épaisseur vue par la tranche. */
+function card(B, S, s, k, fold, ao) {
+  const w = s.w * k, h = s.h * (1 + (k - 1) * 0.85), right = new V3().crossVectors(s.d, s.n).normalize(), nf = new V3().crossVectors(right, s.d).normalize();
+  if (!Number.isFinite(right.x) || right.lengthSq() < 0.5) { right.set(1, 0, 0); nf.set(0, 0, 1); }
+  const cols = fold && !S.flatCards ? 3 : 2, base = B.p.length / 3, q = new V3(), out = new V3(), nn = new V3();
+  // le rameau agrandi recule vers l'intérieur : la silhouette ne grossit pas
+  const back = -0.04 - (k - 1) * 0.30;
+  for (let r = 0; r < 2; r++) for (let c = 0; c < cols; c++) {
+    const x = c / (cols - 1) - 0.5, v = r;
+    q.copy(s.p).addScaledVector(right, x * w).addScaledVector(s.d, (v + back) * h);
+    if (cols === 3 && c === 1) q.addScaledVector(nf, w * 0.16);
+    if (r === 1) q.y -= s.strand ? 0 : h * 0.05;
+    out.copy(q).sub(S.c).divide(S.rad); const depth = Math.min(1, out.length());
+    out.divide(S.rad).normalize();
+    // normale gonflée : celle du volume du houppier, teintée de l'orientation de la carte
+    nn.copy(nf); if (nn.dot(out) < 0) nn.negate();
+    nn.multiplyScalar(0.55).addScaledVector(out, 0.8 + 0.5 * depth).normalize();
+    const a = ao.ao(q.x, q.y, q.z);
+    B.vert(q.x, q.y, q.z, nn.x, nn.y, nn.z, x + 0.5, v, s.layer, a, (r ? 1 : 0.12) * (s.strand ? 1.6 : 1), s.ph, s.piv, s.wt * (r ? 1.1 : 1));
   }
-  B.i.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  for (let c = 0; c < cols - 1; c++) { const a = base + c, b = a + cols; B.i.push(a, a + 1, b, a + 1, b + 1, b); }
 }
 
-function randDir(rnd, up) { const a = rnd() * Math.PI * 2, z = up ? 0.2 + rnd() * 0.8 : rnd() * 2 - 1, r = Math.sqrt(1 - z * z); return new V3(r * Math.cos(a), z, r * Math.sin(a)); }
+/** Part des rameaux gardée et finesse des branches, par niveau de détail. */
+const LOD = [
+  { keep: 1, sides: [11, 6, 4], step: [1, 1, 1], levels: 3, fold: true },
+  { keep: 0.36, keepC: 0.26, sides: [7, 3, 0], step: [1, 4, 1], levels: 2, fold: false },
+  { keep: 0.115, keepC: 0.115, sides: [4, 0, 0], step: [3, 1, 1], levels: 1, fold: false },
+];
 
-// branche courbe : du point p, direction d, longueur L, qui fléchit de droop
-function branchPts(p, d, L, droop, segs) {
-  const pts = [];
-  const dir = d.clone();
-  const q = p.clone();
-  for (let k = 0; k <= segs; k++) {
-    pts.push(q.clone());
-    q.addScaledVector(dir, L / segs);
-    dir.y -= droop / segs;
-    dir.normalize();
+function mesh(S, o, lod, density) {
+  const L = LOD[lod], B = new Builder(), rnd = rng(77);
+  for (const l of S.limbs) {
+    if (l.level >= L.levels) continue;
+    if (l.level === 2 && l.r0 < 0.008) continue;
+    if (S.flatCards && l.level === 1) { if (lod === 0 && l.r0 > 0.02) tube(B, l, 3, o.bark, density, false, 2); continue; }   // cachées par les rameaux
+    tube(B, l, L.sides[l.level], o.bark, density, l.level === 0 && lod < 2 && S.H > 4, L.step[l.level]);
   }
-  return pts;
+  // simplification du feuillage : un tirage stable garde une part des rameaux, agrandis pour couvrir la même surface
+  const leaves = S.sprays.filter((s) => !s.twig), twigs = S.sprays.filter((s) => s.twig);
+  const order = leaves.map((s) => ({ s, r: rnd() - (s.tip ? (lod === 2 ? 0.25 : 0.4) : 0) })).sort((a, b) => a.r - b.r);
+  const small = S.sprays.length < 160 ? 1.9 : 1, n = Math.max(12, Math.round(leaves.length * Math.min(1, (S.flatCards && L.keepC || L.keep) * small)));
+  const k = Math.pow(Math.max(1, leaves.length / n), lod === 2 ? 0.40 : 0.44);
+  for (const { s } of order.slice(0, n)) card(B, S, s, k, L.fold, density);
+  if (lod < 2 || o.dead) for (const s of twigs) if (o.dead || lod === 0 || rnd() < 0.45) card(B, S, s, lod && !o.dead ? 1.3 : 1, false, density);
+  return B.geometry();
 }
 
-/* Espèces : chaque générateur renvoie {bark, leaves, height, radius}. */
-function genBroadleaf(rnd, o) {
-  const B = new Builder(), F = new Builder();
-  const H = o.h * (0.85 + rnd() * 0.3), trunkH = H * (o.trunk || 0.35);
-  const r0 = H * 0.019;
-  const trunk = [new V3(0, -0.3, 0)];
-  for (let k = 1; k <= 4; k++) trunk.push(new V3((rnd() - 0.5) * 0.25 * k / 4, trunkH * k / 4 + (k === 4 ? 0.0 : 0), (rnd() - 0.5) * 0.25 * k / 4));
-  tube(B, trunk, r0 * 1.25, r0 * 0.75, 9, 0, 0.05);
-  const top = trunk[trunk.length - 1];
-  const crownC = new V3(top.x, trunkH + (H - trunkH) * 0.5, top.z);
-  const crownR = (H - trunkH) * 0.55 * (o.wide || 1);
-  const nb = o.branches || 7;
-  for (let b = 0; b < nb; b++) {
-    const ang = (b / nb) * Math.PI * 2 + rnd() * 0.6;
-    const el = 0.45 + rnd() * 0.6;
-    const d = new V3(Math.cos(ang) * Math.cos(el), Math.sin(el), Math.sin(ang) * Math.cos(el));
-    const start = top.clone().add(new V3(0, -rnd() * trunkH * 0.15, 0));
-    const L = crownR * (0.8 + rnd() * 0.4);
-    const pts = branchPts(start, d, L, o.droop || 0.25, 4);
-    tube(B, pts, r0 * 0.55, r0 * 0.12, 6, 0.05, 0.5);
-    // rameaux secondaires et feuillage
-    for (let s = 0; s < 3; s++) {
-      const f = 0.45 + s * 0.22;
-      const sp = pts[Math.round(f * (pts.length - 1))];
-      const sd = d.clone().add(randDir(rnd, true).multiplyScalar(0.8)).normalize();
-      const sl = L * (0.35 + rnd() * 0.25);
-      const spts = branchPts(sp, sd, sl, 0.3, 2);
-      tube(B, spts, r0 * 0.2, r0 * 0.06, 4, 0.5, 0.9);
-      const tip = spts[spts.length - 1];
-      for (let k = 0; k < (o.cardsPer || 5); k++) {
-        const p = tip.clone().add(randDir(rnd).multiplyScalar(sl * 0.6));
-        const nf = randDir(rnd); if (nf.y < -0.5) nf.y = -nf.y;
-        const sz = o.leaf * (0.75 + rnd() * 0.5);
-        card(F, p, nf, new V3(0, 1, 0).lerp(randDir(rnd), 0.6).normalize(), sz, sz, o.cell, crownC, 1);
-      }
-    }
-  }
-  // remplissage du houppier : cartes réparties dans un ellipsoïde
-  for (let k = 0; k < (o.fill || 40); k++) {
-    const d = randDir(rnd);
-    const rr = 0.35 + 0.65 * Math.pow(rnd(), 0.6);
-    const p = crownC.clone().add(new V3(d.x * crownR, d.y * crownR * (o.tall || 0.8), d.z * crownR).multiplyScalar(rr));
-    const nf = d.clone().lerp(randDir(rnd), 0.5).normalize();
-    const sz = o.leaf * (0.8 + rnd() * 0.6);
-    card(F, p, nf, new V3(0, 1, 0), sz, sz, o.cell, crownC, 0.8);
-  }
-  return { bark: B.build(), leaves: F.build(), height: H, radius: crownR };
+/** Construit une essence : [variantes] {lods: [géométries], height, radius, center, radii, …}. */
+export function buildKind(kind, v) {
+  const o = KINDS[kind], S = GEN[o.gen](o, rng(9000 + kind.length * 131 + kind.charCodeAt(0) * 17 + kind.charCodeAt(1) * 7 + v * 1009));
+  const D = new Density(S), lods = [0, 1, 2].map((l) => mesh(S, o, l, D));
+  let radius = 0;
+  const p = lods[0].attributes.position;
+  for (let i = 0; i < p.count; i++) radius = Math.max(radius, Math.hypot(p.getX(i), p.getZ(i)));
+  return { kind, v, o, lods, height: Math.max(S.H, lods[0].boundingBox.max.y), radius, tone: o.tone };
 }
 
-function genSpruce(rnd, o) {
-  const B = new Builder(), F = new Builder();
-  const H = o.h * (0.85 + rnd() * 0.3);
-  const r0 = H * 0.012;
-  tube(B, [new V3(0, -0.4, 0), new V3(0, H * 0.5, 0), new V3(0, H, 0)], r0, r0 * 0.15, 7, 0, 0.3);
-  const crownC = new V3(0, H * 0.45, 0);
-  const R = H * (o.wide || 0.22);
-  const start = H * (o.bare || 0.12);
-  const whorls = Math.round((H - start) / (o.whorl || 0.45));
-  for (let w = 0; w < whorls; w++) {
-    const y = start + (w / whorls) * (H - start - 0.3);
-    const t = (y - start) / (H - start);
-    const L = R * (1 - t) * (0.85 + rnd() * 0.3) + 0.25;
-    const nbr = 5 + Math.floor(rnd() * 3);
-    for (let b = 0; b < nbr; b++) {
-      const ang = (b / nbr) * Math.PI * 2 + w * 0.7 + rnd() * 0.4;
-      const d = new V3(Math.cos(ang), (o.up || -0.15) + rnd() * 0.1, Math.sin(ang)).normalize();
-      const pts = branchPts(new V3(0, y, 0), d, L, o.droop || 0.35, 2);
-      // la branche s'arrête dans le rameau (pas de bout de bois qui dépasse)
-      if (L > 1.4 && t < 0.45) tube(B, branchPts(new V3(0, y, 0), d, L * 0.7, o.droop || 0.35, 1), r0 * 0.3, r0 * 0.06, 3, 0.2, 0.7);
-      // rameau : une carte allongée le long de la branche, légèrement inclinée vers le bas
-      const mid = pts[1];
-      const along = pts[2].clone().sub(pts[0]).normalize();
-      const nf = new V3(0, 1, 0).addScaledVector(along, -0.3).add(new V3(-along.z, 0, along.x).multiplyScalar((rnd() - 0.5) * 0.6)).normalize();
-      card(F, pts[0].clone().addScaledVector(along, 0.05), nf, along, L * 0.65 + 0.35, L * 1.08 + 0.2, o.cell, crownC, 0.6 + t * 0.4, 0.55);
-      if (L > 1.6) card(F, mid, new V3(0, 1, 0).lerp(nf, 0.5).normalize(), along, L * 0.5, L * 0.75, o.cell, crownC, 0.8, 0.55);
-    }
-  }
-  // flèche
-  card(F, new V3(0, H - 0.8, 0), new V3(1, 0, 0), new V3(0, 1, 0), 0.5, 1.2, o.cell, crownC, 1, 0.4);
-  card(F, new V3(0, H - 0.8, 0), new V3(0, 0, 1), new V3(0, 1, 0), 0.5, 1.2, o.cell, crownC, 1, 0.4);
-  return { bark: B.build(), leaves: F.build(), height: H, radius: R };
-}
-
-function genColumn(rnd, o) {
-  // peuplier d'Italie, cyprès : houppier étroit tout le long du tronc
-  const B = new Builder(), F = new Builder();
-  const H = o.h * (0.85 + rnd() * 0.3);
-  const r0 = H * 0.022;
-  tube(B, [new V3(0, -0.3, 0), new V3(0, H * 0.6, 0), new V3(0, H * 0.95, 0)], r0, r0 * 0.2, 8, 0, 0.3);
-  const crownC = new V3(0, H * 0.55, 0);
-  const R = H * (o.wide || 0.12);
-  const n = o.fill || 90;
-  for (let k = 0; k < n; k++) {
-    const y = H * (o.bare || 0.08) + rnd() * H * (0.95 - (o.bare || 0.08));
-    const t = (y / H);
-    const prof = Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.95) * (1 - 0.35 * t);
-    const ang = rnd() * Math.PI * 2;
-    const rr = R * prof * (0.4 + 0.6 * rnd());
-    const p = new V3(Math.cos(ang) * rr, y, Math.sin(ang) * rr);
-    const nf = new V3(Math.cos(ang), 0.2, Math.sin(ang)).normalize();
-    const sz = o.leaf * (0.7 + rnd() * 0.5) * (0.6 + 0.4 * prof);
-    card(F, p, nf, new V3(0, 1, 0), sz * 0.8, sz * 1.3, o.cell, crownC, t, 0.8);
-  }
-  return { bark: B.build(), leaves: F.build(), height: H, radius: R };
-}
-
-function genPine(rnd, o) {
-  // pin : long fût nu, houppier en parasol au sommet
-  const B = new Builder(), F = new Builder();
-  const H = o.h * (0.85 + rnd() * 0.3);
-  const r0 = H * 0.017;
-  const lean = new V3((rnd() - 0.5) * 0.6, 0, (rnd() - 0.5) * 0.6);
-  const trunk = [];
-  for (let k = 0; k <= 5; k++) { const t = k / 5; trunk.push(new V3(lean.x * t * t * 3 + Math.sin(t * 5) * 0.12, -0.3 + t * H * 0.78, lean.z * t * t * 3)); }
-  tube(B, trunk, r0 * 1.1, r0 * 0.45, 8, 0, 0.1);
-  const top = trunk[5];
-  const crownC = top.clone().add(new V3(0, H * 0.1, 0));
-  const R = H * (o.wide || 0.3);
-  for (let b = 0; b < 7; b++) {
-    const ang = (b / 7) * Math.PI * 2 + rnd();
-    const d = new V3(Math.cos(ang), 0.35 + rnd() * 0.4, Math.sin(ang)).normalize();
-    const pts = branchPts(top.clone().add(new V3(0, -rnd() * H * 0.12, 0)), d, R * (0.7 + rnd() * 0.4), 0.15, 3);
-    tube(B, pts, r0 * 0.35, r0 * 0.1, 5, 0.1, 0.6);
-    const tip = pts[pts.length - 1];
-    for (let k = 0; k < 7; k++) {
-      const p = tip.clone().add(new V3((rnd() - 0.5) * R * 0.7, (rnd() - 0.2) * R * 0.3, (rnd() - 0.5) * R * 0.7));
-      card(F, p, new V3((rnd() - 0.5) * 0.6, 1, (rnd() - 0.5) * 0.6).normalize(), randDir(rnd), o.leaf * (0.8 + rnd() * 0.5), o.leaf * (0.8 + rnd() * 0.5), o.cell, crownC, 1, 0.65);
-    }
-  }
-  return { bark: B.build(), leaves: F.build(), height: H, radius: R };
-}
-
-function genBush(rnd, o) {
-  const B = new Builder(), F = new Builder();
-  const R = o.h * (0.8 + rnd() * 0.4);
-  const c = new V3(0, R * 0.55, 0);
-  for (let b = 0; b < 5; b++) {
-    const d = randDir(rnd, true);
-    tube(B, branchPts(new V3(0, -0.1, 0), d, R * 0.9, 0.2, 2), R * 0.04, R * 0.01, 4, 0.2, 0.8);
-  }
-  for (let k = 0; k < (o.fill || 26); k++) {
-    const d = randDir(rnd);
-    const p = c.clone().add(new V3(d.x * R, d.y * R * 0.6, d.z * R).multiplyScalar(Math.pow(rnd(), 0.35)));
-    if (p.y < 0.05) p.y = 0.05 + rnd() * 0.2;
-    const sz = o.leaf * (0.8 + rnd() * 0.5);
-    card(F, p, d.clone().lerp(randDir(rnd), 0.4).normalize(), new V3(0, 1, 0), sz, sz, o.cell, c, 0.7);
-  }
-  return { bark: B.build(), leaves: F.build(), height: R * 1.2, radius: R };
-}
-
-function genWillow(rnd, o) {
-  // saule pleureur : tronc court, branches arquées, rideaux de feuillage qui pendent
-  const B = new Builder(), F = new Builder();
-  const H = o.h * (0.85 + rnd() * 0.3), trunkH = H * 0.35, r0 = H * 0.04;
-  tube(B, [new V3(0, -0.3, 0), new V3(0.2, trunkH * 0.6, 0), new V3(0, trunkH, 0.1)], r0, r0 * 0.7, 9, 0, 0.05);
-  const crownC = new V3(0, H * 0.6, 0);
-  for (let b = 0; b < 9; b++) {
-    const ang = (b / 9) * Math.PI * 2 + rnd() * 0.4;
-    const d = new V3(Math.cos(ang) * 0.6, 0.8, Math.sin(ang) * 0.6).normalize();
-    const pts = branchPts(new V3(0, trunkH, 0), d, H * 0.55, 1.6, 5);
-    tube(B, pts, r0 * 0.35, r0 * 0.08, 5, 0.1, 0.8);
-    for (let k = 1; k < pts.length; k++) {
-      const p = pts[k];
-      const out = new V3(Math.cos(ang), 0, Math.sin(ang));
-      card(F, p.clone().add(new V3(0, -o.leaf * 0.6, 0)), out, new V3(0, 1, 0), o.leaf * 0.8, o.leaf * 1.8, o.cell, crownC, 1, 0.5);
-    }
-  }
-  return { bark: B.build(), leaves: F.build(), height: H, radius: H * 0.45 };
-}
-
-// cep de vigne : souche tordue, fil de palissage, feuillage en haie basse et étroite le long du rang (axe z)
-function genVine(rnd, o) {
-  const B = new Builder(), F = new Builder();
-  const H = o.h * (0.9 + rnd() * 0.2);
-  tube(B, [new V3(0, -0.05, 0), new V3(0.03, H * 0.35, 0.02), new V3(-0.02, H * 0.5, 0)], 0.035, 0.022, 5, 0, 0.2, 2);
-  const c = new V3(0, H * 0.75, 0);
-  for (let k = 0; k < (o.fill || 14); k++) {
-    const p = new V3((rnd() - 0.5) * 0.35, H * (0.5 + rnd() * 0.5), (rnd() - 0.5) * 1.2);
-    const nf = new V3(rnd() < 0.5 ? 1 : -1, 0.3 + rnd() * 0.4, (rnd() - 0.5) * 0.6).normalize();
-    card(F, p, nf, new V3(0, 1, 0), o.leaf * (0.8 + rnd() * 0.4), o.leaf * (0.8 + rnd() * 0.4), o.cell, c, 0.6, 0.6);
-  }
-  return { bark: B.build(), leaves: F.build(), height: H, radius: 0.6 };
-}
-
-const GEN = {
-  vine: (r) => genVine(r, { h: 1.25, cell: 0, leaf: 0.7, fill: 16 }),
-  broadleaf: (r) => genBroadleaf(r, { h: 15, leaf: 2.6, cell: 0, branches: 8, fill: 90, cardsPer: 6, trunk: 0.32 }),
-  spruce: (r) => genSpruce(r, { h: 22, cell: 1, wide: 0.2, whorl: 0.85, droop: 0.4 }),
-  pine: (r) => genPine(r, { h: 16, cell: 2, wide: 0.3, leaf: 2.2 }),
-  poplar: (r) => genColumn(r, { h: 22, cell: 3, wide: 0.11, leaf: 1.9, fill: 110 }),
-  birch: (r) => genBroadleaf(r, { h: 14, leaf: 1.8, cell: 4, branches: 7, fill: 60, cardsPer: 5, trunk: 0.4, wide: 0.75, droop: 0.6, tall: 1.1 }),
-  cypress: (r) => genColumn(r, { h: 13, cell: 5, wide: 0.1, leaf: 1.5, fill: 120, bare: 0.03 }),
-  olive: (r) => genBroadleaf(r, { h: 6, leaf: 1.6, cell: 6, branches: 5, fill: 45, cardsPer: 5, trunk: 0.3, wide: 1.2, droop: 0.1 }),
-  fruit: (r) => genBroadleaf(r, { h: 6.5, leaf: 1.6, cell: 0, branches: 5, fill: 45, cardsPer: 5, trunk: 0.3, wide: 1.15 }),
-  willow: (r) => genWillow(r, { h: 11, cell: 3, leaf: 1.4 }),
-  bush: (r) => genBush(r, { h: 1.3, cell: 7, leaf: 1.0, fill: 26 }),
-};
-
-function genRock(rnd) {
-  const g = new THREE.IcosahedronGeometry(1, 3);
-  const p = g.attributes.position;
-  const sx = 0.8 + rnd() * 0.5, sy = 0.55 + rnd() * 0.3, sz = 0.8 + rnd() * 0.5;
-  const ph = [rnd() * 10, rnd() * 10, rnd() * 10];
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    const n = 1 + 0.18 * Math.sin(x * 3.1 + ph[0]) * Math.sin(y * 2.7 + ph[1]) + 0.12 * Math.sin(z * 4.3 + ph[2]) + 0.05 * Math.sin(x * 9 + z * 7);
-    const flat = y < -0.2 ? 0.6 : 1;
-    p.setXYZ(i, x * n * sx, y * n * sy * flat, z * n * sz);
-  }
-  g.computeVertexNormals();
-  g.setAttribute('aSway', new THREE.Float32BufferAttribute(new Float32Array(p.count), 1));
-  return { bark: g, leaves: null, height: sy, radius: Math.max(sx, sz) };
-}
-
-function genHay() {
-  const g = new THREE.CylinderGeometry(0.75, 0.75, 1.2, 20, 1);
-  g.rotateZ(Math.PI / 2);
-  g.translate(0, 0.72, 0);
-  g.setAttribute('aSway', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count), 1));
-  return { bark: g, leaves: null, height: 1.5, radius: 0.75 };
-}
-
-/** Modèles : species → [3 variantes] {bark, leaves, height, radius, cell, barkLayer, barkColor}. */
+/** Tous les modèles : essence → variantes. */
 export function buildModels() {
   const out = {};
-  SPECIES.forEach((sp, si) => {
-    out[sp] = [];
-    for (let v = 0; v < 3; v++) {
-      const rnd = rng(9000 + si * 31 + v * 7);
-      const m = sp === 'rock' ? genRock(rnd) : sp === 'hay' ? genHay() : GEN[sp](rnd);
-      m.cell = LEAF_CELL[sp] ?? 0;
-      m.barkLayer = BARK_LAYER[sp] ?? 0;
-      m.barkColor = BARK_COLOR[sp] || '#555';
-      out[sp].push(m);
-    }
-  });
+  for (const kind of Object.keys(KINDS)) out[kind] = Array.from({ length: KINDS[kind].n }, (_, v) => buildKind(kind, v));
   return out;
 }
-
-export { mergeGeometries };

@@ -1,276 +1,110 @@
-/* Virtual Ride 3D Réaliste — atmosphère physique :
-   - ciel : diffusion simple de Rayleigh (bleu du ciel) et de Mie (brume, halo du soleil), absorption de l'ozone, et une approximation
-     de la diffusion multiple, intégrées par la carte graphique dans une petite table (direction → luminance) recalculée quand le soleil
-     bouge ; le dôme du ciel la lit, avec le disque du soleil, la lune et ses phases, les étoiles, et une couche de nuages animée par le vent ;
-   - lumière : le soleil (ou la lune la nuit) éclaire avec la couleur que lui laisse l'atmosphère (rouge au coucher), atténuée par les
-     nuages ; l'éclairage ambiant vient d'une carte d'environnement calculée à partir de ce ciel (PMREM), avec le sol au-dessous ;
-   - brouillard aérien (perspective atmosphérique) : sa couleur est celle du ciel à l'horizon dans la direction regardée (le post-traitement
-     de engine.js l'applique d'après la profondeur), ombres des nuages au sol.
-   Le temps (soleil, nuageux, pluie, orage, neige) change la couverture nuageuse, la brume et la lumière. */
+/* Virtual Ride 3D Réaliste — atmosphère : le chef d'orchestre du ciel, de la lumière et de la brume.
+   - ciel : tables physiques (js/sky-lut.js), dôme avec soleil, lune, étoiles (js/sky-dome.js, js/sky-stars.js), nuages volumétriques
+     (js/clouds.js) ; tout est calculé par la carte graphique, une petite part à chaque image ;
+   - lumière : le soleil (ou la lune la nuit) éclaire avec la couleur que lui laisse l'atmosphère (rouge au coucher) ; sous un ciel couvert
+     il disparaît et le ciel gris prend le relais. L'éclairage ambiant vient d'une carte d'environnement tirée de ce ciel (PMREM) ;
+   - brouillard (FOG_GLSL) : perspective aérienne colorée (le bleu se perd avant le rouge), brume en altitude, brume de vallée du matin,
+     plafond de nuages sur les sommets, et près de la caméra le volume de js/froxels.js ; ombre des nuages au sol ;
+   - vent : direction et force (uWind), rafales cohérentes qui parcourent le paysage (uGust, WIND_GLSL).
+   Le temps (soleil, nuageux, couvert, pluie, orage, neige) règle la couverture et la nature des nuages, la brume et la lumière. */
 import * as THREE from 'three';
-import { NOISE } from './glsl.js';
-import { skyPositions } from './astro.js';
-
-const LUT_W = 192, LUT_H = 108;
-
-/** Atmosphère (km) : rayon de la Terre et du haut de l'atmosphère, coefficients de diffusion. */
-const ATMO_GLSL = /* glsl */`
-const float Rg = 6360.0, Rt = 6460.0;
-const vec3 bR = vec3(5.802, 13.558, 33.1) * 1e-3;
-const vec3 bO = vec3(0.650, 1.881, 0.085) * 1e-3;
-const float HR = 8.0, HM = 1.2;
-uniform float uMie;   // densité de la brume (1 : temps clair)
-vec2 raySphere(vec3 ro, vec3 rd, float R) {
-  float b = dot(ro, rd), c = dot(ro, ro) - R * R, d = b * b - c;
-  if (d < 0.0) return vec2(-1.0);
-  d = sqrt(d);
-  return vec2(-b - d, -b + d);
-}
-vec3 extinction(float h) {
-  float r = exp(-h / HR), m = exp(-h / HM) * uMie, o = max(0.0, 1.0 - abs(h - 25.0) / 15.0);
-  return bR * r + vec3(4.4e-3) * m + bO * o;
-}
-vec3 sunTransmittance(vec3 p, vec3 sd) {
-  vec2 tt = raySphere(p, sd, Rt);
-  vec2 tg = raySphere(p, sd, Rg);
-  if (tg.x > 0.0) return vec3(0.0);
-  float L = tt.y, dt = L / 8.0;
-  vec3 od = vec3(0.0);
-  for (int i = 0; i < 8; i++) { vec3 q = p + sd * (float(i) + 0.5) * dt; od += extinction(length(q) - Rg) * dt; }
-  return exp(-od);
-}
-float phaseR(float c) { return 3.0 / (16.0 * 3.14159265) * (1.0 + c * c); }
-float phaseM(float c, float g) { float g2 = g * g; return 3.0 / (8.0 * 3.14159265) * ((1.0 - g2) * (1.0 + c * c)) / ((2.0 + g2) * pow(1.0 + g2 - 2.0 * g * c, 1.5)); }
-// luminance diffusée vers l'observateur (en p, regardant rd) par un soleil de direction sd et d'éclairement 1
-vec3 scatter(vec3 ro, vec3 rd, vec3 sd, float maxT) {
-  vec2 tt = raySphere(ro, rd, Rt);
-  vec2 tg = raySphere(ro, rd, Rg);
-  float L = tt.y;
-  if (tg.x > 0.0) L = min(L, tg.x);
-  L = min(L, maxT);
-  const int N = 36;
-  float c = dot(rd, sd), pr = phaseR(c), pm = phaseM(c, 0.78);
-  vec3 T = vec3(1.0), sum = vec3(0.0);
-  float t = 0.0;
-  for (int i = 0; i < N; i++) {
-    // pas plus fins près de l'observateur
-    float t1 = L * pow(float(i + 1) / float(N), 1.6);
-    float dt = t1 - t;
-    vec3 p = ro + rd * (t + 0.5 * dt);
-    float h = length(p) - Rg;
-    float r = exp(-h / HR), m = exp(-h / HM) * uMie;
-    vec3 ext = extinction(h);
-    vec3 Ts = sunTransmittance(p, sd);
-    vec3 sR = bR * r, sM = vec3(3.996e-3) * m;
-    // diffusion multiple approchée : une part isotrope de la lumière déjà diffusée
-    vec3 ms = (sR + sM) * (0.02 + 0.06 * Ts) * smoothstep(-0.25, 0.1, dot(normalize(p), sd));
-    vec3 S = (sR * pr + sM * pm) * Ts + ms;
-    vec3 Tstep = exp(-ext * dt);
-    sum += T * (S - S * Tstep) / max(ext, vec3(1e-7));
-    T *= Tstep;
-    t = t1;
-  }
-  return sum;
-}
-`;
-
-const LUT_FRAG = ATMO_GLSL + /* glsl */`
-uniform vec3 uSun;
-uniform float uAlt;
-varying vec2 vUv;
-void main() {
-  float az = vUv.x * 6.28318530718;
-  float v = vUv.y * 2.0 - 1.0;
-  float el = sign(v) * v * v * 1.5707963;
-  vec3 rd = vec3(cos(el) * sin(az), sin(el), -cos(el) * cos(az));
-  vec3 ro = vec3(0.0, Rg + max(0.005, uAlt), 0.0);
-  gl_FragColor = vec4(scatter(ro, rd, uSun, 1e9), 1.0);
-}
-`;
-
-/** Lecture de la table du ciel : direction → luminance (sans le facteur d'éclairement du soleil). */
-export const SKY_LOOKUP = /* glsl */`
-#ifndef VR_SKY
-#define VR_SKY
-uniform sampler2D uSkyLut;
-vec3 skyLut(vec3 d) {
-  float el = asin(clamp(d.y, -1.0, 1.0));
-  float v = sign(el) * sqrt(abs(el) / 1.5707963);
-  float az = atan(d.x, -d.z);
-  if (az < 0.0) az += 6.28318530718;
-  return texture(uSkyLut, vec2(az / 6.28318530718, v * 0.5 + 0.5)).rgb;
-}
-#endif
-`;
-
-/** Couche nuageuse (m) : densité 0–1 au point (x, z) d'altitude de la couche, avec la couverture et le vent. */
-export const CLOUDS_GLSL = NOISE + /* glsl */`
-#ifndef VR_CLOUDS
-#define VR_CLOUDS
-uniform float uCloudCover;   // 0 : ciel bleu, 1 : couvert
-uniform vec2 uCloudOff;      // déplacement par le vent (m)
-uniform float uCloudAlt;     // altitude de la base (m)
-float cloudDensity(vec2 xz) {
-  vec2 p = (xz + uCloudOff) / 2600.0;
-  float n = vfbm(p, 5);
-  float d = vfbm(p * 3.1 + 7.0, 3);
-  float base = n * 0.75 + d * 0.25;
-  float thr = mix(0.78, 0.18, uCloudCover);
-  return smoothstep(thr, thr + mix(0.2, 0.35, uCloudCover), base);
-}
-#endif
-`;
+import { skyPositions, skyMatrix } from './astro.js';
+import { ATMO_GLSL, SKY_LOOKUP, SkyLuts } from './sky-lut.js';
+import { CLOUDS_GLSL, Clouds } from './clouds.js';
+import { Froxels, FROXEL_READ, FOG_DENSITY } from './froxels.js';
+import { buildDome } from './sky-dome.js';
 
 /** Uniformes et fonctions du brouillard (perspective atmosphérique) et de l'ombre des nuages : composition et matériaux transparents.
  *  À insérer après DEPTH_READ, SKY_LOOKUP et CLOUDS_GLSL ; uniformes : atmo.fogUniforms().
  *    vec3 applyFog(vec3 couleur, vec3 caméra, vec3 point, vec2 uvÉcran) ; float cloudShadow(vec3 point). */
-export const FOG_GLSL = /* glsl */`
+export const FOG_GLSL = FROXEL_READ + FOG_DENSITY + /* glsl */`
 #ifndef VR_FOG
 #define VR_FOG
 uniform vec3 uLightDir, uLightColor;
-uniform float uSunE, uFogDensity, uFogHeight, uRain;
+uniform float uSunE, uRain;
 float phaseHG(float c, float g) { float g2 = g * g; return (1.0 - g2) / (12.566 * pow(1.0 + g2 - 2.0 * g * c, 1.5)); }
 float cloudShadow(vec3 wp) {
-  if (uCloudCover < 0.02 || uLightDir.y < 0.02) return 1.0;
-  float d = cloudDensity(wp.xz + uLightDir.xz * (uCloudAlt - wp.y) / uLightDir.y);
-  return 1.0 - 0.62 * d * smoothstep(0.02, 0.4, uCloudCover) * (1.0 - smoothstep(0.75, 1.0, uCloudCover));
+  if (uCloudCover < 0.02 || uCloudMap.w > 0.995) return 1.0;
+  return mix(1.0, uCloudMap.w, cloudDensity(wp.xz + uLightDir.xz * (uCloudAlt - wp.y) / max(uLightDir.y, 0.12)));
+}
+// intégrale de exp(-y / H) le long d'un segment de longueur l, parti de la hauteur y0 et de pente s
+float fogSlab(float y0, float s, float l, float H) {
+  float a = s * l / H;
+  return exp(-y0 / H) * l * (abs(a) < 1e-3 ? 1.0 - 0.5 * a : (1.0 - exp(-a)) / a);
 }
 vec3 applyFog(vec3 c, vec3 cam, vec3 wp, vec2 suv) {
   vec3 ray = wp - cam;
-  float dist = max(length(ray), 1e-3);
+  float dist = max(length(ray), 1e-3), near = 0.0;
   vec3 rd = ray / dist;
-  // épaisseur optique intégrée entre la caméra et le point (densité en exp(-y / H))
-  float dy = ray.y, base = uFogDensity * exp(-max(cam.y, -200.0) / uFogHeight);
-  float od = abs(dy) > 0.01 ? base * uFogHeight * (1.0 - exp(-dy / uFogHeight)) / (dy / dist) : base * dist;
-  float T = exp(-max(od, 0.0));
-  vec3 inscatter = skyLut(normalize(vec3(rd.x, max(rd.y, 0.015), rd.z))) * uSunE;
-  // halo du soleil dans la brume et la pluie ; sous la pluie, un voile gris plus uniforme
-  inscatter += uLightColor * phaseHG(dot(rd, uLightDir), 0.72) * 0.35;
-  inscatter = mix(inscatter, vec3(dot(inscatter, vec3(0.2126, 0.7152, 0.0722))) * vec3(0.95, 0.98, 1.05), 0.6 * uRain);
-  return c * T + inscatter * (1.0 - T);
+  vec4 vol = vec4(0.0, 0.0, 0.0, 1.0);
+  if (uFrox.z > 0.0) {
+    float z = -(uView * vec4(wp, 1.0)).z;
+    vol = froxel(suv, z);
+    near = dist * min(1.0, FROX_FAR / max(z, 1e-3));
+  }
+  // au-delà du volume : brume (grise) et air pur (Rayleigh, qui éteint le bleu trois fois plus que le vert et le rouge)
+  float l = dist - near, y0 = cam.y + rd.y * near;
+  float od = 0.0;
+  if (l > 0.0) {
+    od = uFogDensity * fogSlab(max(y0 - uFogBase, -100.0), rd.y, l, uFogHeight);
+    if (uMist.x > 0.0) od += uMist.x * fogSlab(max(y0 - uMist.z, 0.0), max(rd.y, -max(y0 - uMist.z, 0.0) / l), l, uMist.y);
+  }
+  // sommets pris dans la couche de nuages
+  if (uMist.w > 0.0) od += uMist.w * smoothstep(0.0, 160.0, wp.y - uCloudAlt + 60.0) * dist * clamp((wp.y - uCloudAlt + 60.0) / max(wp.y - cam.y, 1.0), 0.0, 1.0);
+  vec3 T = exp(-(vec3(max(od, 0.0)) + vec3(6.4, 14.9, 36.4) * 1e-6 * fogSlab(max(cam.y, 0.0), rd.y, dist, 8000.0)));
+  vec3 S = skyLut(normalize(vec3(rd.x, max(rd.y, 0.015), rd.z))) * uSunE;
+  // halo du soleil dans la brume
+  S += uLightColor * phaseHG(dot(rd, uLightDir), 0.72) * 0.3;
+  return (c * T + S * (1.0 - T)) * vol.a + vol.rgb;
 }
 #endif
 `;
 
-const DOME_VERT = /* glsl */`
-varying vec3 vDir;
-void main() {
-  vDir = position;
-  vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0);
-  gl_Position = p.xyww;
+/** Rafales : champ de force du vent (0–1) au point xz, qui avance avec lui ; uniforme atmo.u.uGust. */
+export const WIND_GLSL = /* glsl */`
+#ifndef VR_WIND
+#define VR_WIND
+uniform vec4 uGust;   // chemin parcouru par les rafales (m, x et z), force de la rafale du moment (0–1), vitesse moyenne (m/s)
+float windGust(vec2 xz) {
+  vec2 p = xz - uGust.xy;
+  float a = vnoise(p / 43.0), b = vnoise(p / 13.0 + 17.3);
+  return clamp(uGust.z * (0.35 + 0.65 * smoothstep(0.25, 0.8, a * 0.7 + b * 0.3)), 0.0, 1.0);
 }
+#endif
 `;
 
-const DOME_FRAG = ATMO_GLSL + SKY_LOOKUP + CLOUDS_GLSL + /* glsl */`
-uniform vec3 uSun, uMoon, uSunColor, uMoonColor;
-uniform float uSunE, uMoonE, uNight, uTime, uMoonPhase, uStorm, uFlash;
-uniform vec3 uCam;
-uniform vec3 uCloudLight, uCloudAmb;
-varying vec3 vDir;
-float starField(vec3 d) {
-  vec3 p = d * 260.0;
-  vec3 i = floor(p);
-  float h = h13(i);
-  if (h < 0.9965) return 0.0;
-  vec3 c = i + 0.5 + (vec3(h13(i + 1.3), h13(i + 2.7), h13(i + 5.1)) - 0.5) * 0.6;
-  float r = length(p - c);
-  float tw = 0.75 + 0.25 * sin(uTime * (2.0 + 6.0 * h13(i + 9.0)) + h * 50.0);
-  return smoothstep(0.16, 0.0, r) * pow((h - 0.9965) / 0.0035, 2.0) * tw;
-}
-void main() {
-  vec3 d = normalize(vDir);
-  vec3 L = skyLut(d) * uSunE;
-  // ciel de nuit : la lune éclaire un peu l'atmosphère, et un fond bleu nuit très sombre
-  vec3 night = vec3(0.0006, 0.0011, 0.0024) * (0.4 + 0.6 * max(d.y, 0.0)) * uNight;
-  L += night;
-  float above = smoothstep(-0.02, 0.02, d.y);
-  // soleil : disque assombri au bord
-  float cs = dot(d, uSun);
-  float sunR = 0.0047;
-  if (cs > cos(sunR * 1.5)) {
-    float x = acos(min(cs, 1.0)) / sunR;
-    float limb = x < 1.0 ? 0.4 + 0.6 * sqrt(1.0 - x * x) : 0.0;
-    L += uSunColor * uSunE * 2400.0 * limb * above;
-  }
-  // lune : disque éclairé selon sa phase (terminateur), cratères
-  float cm = dot(d, uMoon);
-  float moonR = 0.0049;
-  if (cm > cos(moonR * 1.2) && uMoon.y > -0.05) {
-    vec3 mu = normalize(cross(uMoon, vec3(0.0, 1.0, 0.0)));
-    vec3 mv = cross(mu, uMoon);
-    vec2 q = vec2(dot(d, mu), dot(d, mv)) / moonR;
-    float rr = dot(q, q);
-    if (rr < 1.0) {
-      vec3 n = vec3(q, sqrt(1.0 - rr));
-      float ang = uMoonPhase * 6.28318530718;
-      vec3 ls = normalize(vec3(-sin(ang), 0.0, -cos(ang)));
-      float lit = smoothstep(-0.05, 0.08, dot(n, ls));
-      float maria = 0.7 + 0.3 * vnoise(q * 3.0 + 4.0) - 0.2 * smoothstep(0.55, 0.7, vnoise(q * 2.0 + 1.0));
-      L += uMoonColor * uMoonE * 600.0 * lit * maria * above + vec3(0.002, 0.0025, 0.003) * uNight;
-    }
-  }
-  // étoiles, effacées par la lueur du ciel
-  if (uNight > 0.01 && d.y > 0.0) L += vec3(0.8, 0.85, 1.0) * starField(d) * 0.06 * uNight * (1.0 - uCloudCover) * smoothstep(0.0, 0.15, d.y);
-  // nuages
-  if (d.y > 0.0 && uCloudCover > 0.001) {
-    float t = (uCloudAlt - uCam.y) / max(d.y, 0.01);
-    vec2 xz = uCam.xz + d.xz * t;
-    float den = cloudDensity(xz);
-    if (den > 0.001) {
-      float toward = cloudDensity(xz + uSun.xz * 400.0);
-      float thick = mix(1.0, 3.0, uCloudCover) * (0.6 + 0.4 * den);
-      float light = exp(-toward * 2.2 * thick) * (0.55 + 0.45 * (1.0 - uStorm));
-      float silver = phaseM(dot(d, uSun), 0.6) * 4.0;
-      vec3 col = uCloudAmb * (0.55 + 0.45 * d.y) * (1.0 - 0.5 * uStorm) + uCloudLight * light * (0.35 + silver * 0.25);
-      col *= mix(1.0, 0.45, uCloudCover * uCloudCover * uStorm);
-      col += vec3(0.9, 0.92, 1.0) * uFlash * 6.0 * den;
-      float a = 1.0 - exp(-den * mix(3.0, 9.0, uCloudCover));
-      // au loin, les nuages se fondent dans le ciel (perspective atmosphérique)
-      float fade = exp(-t / 38000.0) * smoothstep(0.0, 0.06, d.y);
-      L = mix(L, col, a * fade);
-    }
-  }
-  // sous un ciel couvert, la lumière diffuse est grise et uniforme
-  L = mix(L, uCloudAmb * (0.7 + 0.3 * max(d.y, 0.0)), uCloudCover * uCloudCover * 0.85 * above);
-  L += vec3(0.85, 0.9, 1.0) * uFlash * 2.0 * above;
-  gl_FragColor = vec4(L, 1.0);
-}
-`;
-
-/** Transmittance de l'atmosphère pour le soleil à l'élévation el (rad), calculée en JavaScript (couleur de la lumière directe). */
-export function sunTransmittance(el, mie = 1) {
+/** Transmittance de l'atmosphère pour un soleil à l'élévation el (rad) vu de l'altitude alt (km), calculée en JavaScript (couleur de la
+ *  lumière directe). */
+export function sunTransmittance(el, mie = 1, alt = 0.3) {
   const Rg = 6360, Rt = 6460, bR = [5.802e-3, 13.558e-3, 33.1e-3], bO = [0.65e-3, 1.881e-3, 0.085e-3];
-  const ro = [0, Rg + 0.3, 0], rd = [Math.cos(el), Math.sin(el), 0];
-  // intersection avec le sol : soleil couché
-  const b = ro[1] * rd[1];
-  const cg = Rg * 0 + (ro[1] * ro[1] - Rg * Rg);
-  if (b < 0 && b * b - cg > 0) {
-    // sous l'horizon géométrique : on prolonge doucement jusqu'à -1°
-    if (el < -0.017) return [0, 0, 0];
-  }
-  const ct = ro[1] * ro[1] - Rt * Rt;
-  const L = -b + Math.sqrt(Math.max(0, b * b - ct));
-  const N = 48, dt = L / N;
-  const od = [0, 0, 0];
+  const r0 = Rg + alt, s = Math.sin(el), c = Math.cos(el);
+  // passé l'horizon de cette altitude (et un degré de réfraction et de disque), le soleil est couché
+  if (el < -Math.acos(Rg / r0) - 0.008) return [0, 0, 0];
+  const b = r0 * s, L = -b + Math.sqrt(Math.max(0, b * b - (r0 * r0 - Rt * Rt)));
+  const N = 48, od = [0, 0, 0];
+  let t0 = 0;
   for (let i = 0; i < N; i++) {
-    const t = (i + 0.5) * dt;
-    const x = ro[0] + rd[0] * t, y = ro[1] + rd[1] * t;
-    const h = Math.max(0, Math.hypot(x, y) - Rg);
+    const t1 = L * Math.pow((i + 1) / N, 1.5), dt = t1 - t0, t = (t0 + t1) / 2;
+    t0 = t1;
+    const h = Math.max(0, Math.hypot(c * t, r0 + s * t) - Rg);
     const r = Math.exp(-h / 8), m = Math.exp(-h / 1.2) * mie, o = Math.max(0, 1 - Math.abs(h - 25) / 15);
     for (let k = 0; k < 3; k++) od[k] += (bR[k] * r + 4.4e-3 * m + bO[k] * o) * dt;
   }
   return od.map((v) => Math.exp(-v));
 }
 
-/** Temps qu'il fait : couverture nuageuse, brume, pluie (mm/h), orage, neige. */
+/** Temps qu'il fait. cover : part du ciel couverte ; over : couche continue (le soleil ne perce plus) ; mie : brume ; storm : noirceur et
+ *  orage ; dens (1/km), thick (m), type (0 stratus, 0,5 cumulus, 1 cumulonimbus), base (m au-dessus du coureur), cirrus : nuages. */
 const WEATHER = {
-  soleil: { cover: 0.12, mie: 1.0, storm: 0 },
-  nuageux: { cover: 0.62, mie: 1.6, storm: 0 },
-  couvert: { cover: 0.9, mie: 2.4, storm: 0.25 },
-  pluie: { cover: 0.97, mie: 3.6, storm: 0.55 },
-  orage: { cover: 1.0, mie: 4.0, storm: 1 },
-  neige: { cover: 0.97, mie: 4.5, storm: 0.35 },
+  soleil: { cover: 0.46, over: 0, mie: 1.0, storm: 0, dens: 36, thick: 900, type: 0.5, base: 1250, cirrus: 0.3 },
+  nuageux: { cover: 0.72, over: 0, mie: 1.5, storm: 0, dens: 38, thick: 1400, type: 0.5, base: 1050, cirrus: 0.55 },
+  couvert: { cover: 0.96, over: 1, mie: 2.2, storm: 0.2, dens: 20, thick: 900, type: 0.1, base: 850, cirrus: 0 },
+  pluie: { cover: 0.98, over: 1, mie: 3.2, storm: 0.5, dens: 20, thick: 1300, type: 0.2, base: 650, cirrus: 0 },
+  orage: { cover: 0.92, over: 0.8, mie: 3.0, storm: 1, dens: 34, thick: 4000, type: 1, base: 800, cirrus: 0 },
+  neige: { cover: 0.98, over: 1, mie: 3.8, storm: 0.3, dens: 16, thick: 1000, type: 0, base: 600, cirrus: 0 },
 };
+const WKEYS = Object.keys(WEATHER.soleil);
+const _c = new THREE.Color();
 
 export class Atmosphere {
   /** opts : {lat, lon, doy, hour, tz} */
@@ -280,11 +114,13 @@ export class Atmosphere {
     this.lat = opts.lat; this.lon = opts.lon; this.doy = opts.doy; this.hour = opts.hour; this.tz = opts.tz;
     this.time = 0;
     this.wind = new THREE.Vector2(3, 1);   // m/s (vers où souffle le vent : x est, y sud)
-    this.cloudOff = new THREE.Vector2(Math.random() * 1e4, Math.random() * 1e4);
+    // ciel de départ tiré du jour et de l'heure : le même pour tous les joueurs d'une course
+    const h = Math.sin((this.doy || 1) * 12.9898 + Math.floor(this.hour || 0) * 78.233) * 43758.5453;
+    this.cloudOff = new THREE.Vector2((h - Math.floor(h)) * 28000, (h * 7.13 - Math.floor(h * 7.13)) * 28000);
     this.state = 'soleil';
     this.cur = Object.assign({}, WEATHER.soleil);
     this.tgt = Object.assign({}, WEATHER.soleil);
-    this.flash = 0; this.nextFlash = 8;
+    this.flash = 0; this.nextFlash = 5; this._pulse = 0;
     this.sunDir = new THREE.Vector3(0, 1, 0);
     this.moonDir = new THREE.Vector3(0, -1, 0);
     this.lightDir = new THREE.Vector3(0, 1, 0);
@@ -292,67 +128,61 @@ export class Atmosphere {
     this.lightColor = new THREE.Color(1, 1, 1);
     this.lightIntensity = 5;
     this.sunE = 6.0;          // éclairement du soleil (unités de la scène)
-    this.envIntensity = 0.75; // part de l'éclairage du ciel (carte d'environnement)
+    this.envBase = 0.75;      // part de l'éclairage du ciel (carte d'environnement)
+    this.envIntensity = this.envBase;
     this.night = 0;
-
-    // table du ciel
-    this.lut = new THREE.WebGLRenderTarget(LUT_W, LUT_H, { type: THREE.HalfFloatType, depthBuffer: false, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.ClampToEdgeWrapping });
-    this.lutMat = new THREE.ShaderMaterial({
-      uniforms: { uSun: { value: new THREE.Vector3(0, 1, 0) }, uAlt: { value: 0.3 }, uMie: { value: 1 } },
-      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: LUT_FRAG, depthTest: false, depthWrite: false,
-    });
-    this.lutScene = new THREE.Scene();
-    const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.lutMat); q.frustumCulled = false;
-    this.lutScene.add(q);
-    this.lutCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-    this._lutKey = '';
+    this.valley = null;       // altitude du fond de vallée autour de la caméra (js/weather.js)
+    this.mistK = 1;           // humidité du matin (js/weather.js)
+    this.lamp = null;         // phare du coureur, visible dans la brume (js/weather.js)
 
     // uniformes partagés par le dôme, le brouillard, les matériaux (ombres des nuages, pluie…)
+    const V = (x, y, z) => ({ value: new THREE.Vector3(x, y, z) }), C = (r, g, b) => ({ value: new THREE.Color(r, g, b) });
     this.u = {
-      uSkyLut: { value: this.lut.texture },
+      uSkyLut: { value: null }, uSkyView: { value: null }, tCloudSh: { value: null }, tPanoA: { value: null }, tPanoB: { value: null }, uPanoK: { value: 0 }, tFrox: { value: null },
       uSun: { value: this.sunDir }, uMoon: { value: this.moonDir },
-      uSunColor: { value: new THREE.Color(1, 1, 1) }, uMoonColor: { value: new THREE.Color(0.75, 0.82, 1.0) },
+      uSunColor: C(1, 1, 1), uMoonColor: C(0.95, 0.96, 1.0),
       uSunE: { value: this.sunE }, uMoonE: { value: 0 }, uNight: { value: 0 }, uTime: { value: 0 }, uMoonPhase: { value: 0.5 },
       uMie: { value: 1 }, uCloudCover: { value: 0.1 }, uCloudOff: { value: this.cloudOff }, uCloudAlt: { value: 2200 },
-      uStorm: { value: 0 }, uFlash: { value: 0 }, uCam: { value: new THREE.Vector3() },
-      uCloudLight: { value: new THREE.Color(1, 1, 1) }, uCloudAmb: { value: new THREE.Color(0.5, 0.6, 0.8) },
-      uLightDir: { value: this.lightDir }, uLightColor: { value: new THREE.Color(1, 1, 1) },
-      uFogDensity: { value: 0.00006 }, uFogHeight: { value: 900 }, uWet: { value: 0 }, uSnow: { value: 0 }, uRain: { value: 0 },
-      uWind: { value: new THREE.Vector3(1, 0, 0.3) },
+      uCloudMap: { value: new THREE.Vector4(0, 0, 1 / 16000, 1) }, uFrox: { value: new THREE.Vector4(1, 1, 0, 1) },
+      uStorm: { value: 0 }, uFlash: { value: 0 }, uFlashDir: V(1, 0.1, 0), uFlashCol: C(0.78, 0.84, 1.0), uFlashSeed: { value: 0 }, uCam: V(0, 0, 0),
+      uCloudLight: C(1, 1, 1), uCloudAmb: C(0.5, 0.6, 0.8), uSkyRot: { value: new THREE.Matrix3() },
+      uLightDir: { value: this.lightDir }, uLightColor: C(1, 1, 1),
+      uFogDensity: { value: 0.00006 }, uFogHeight: { value: 1300 }, uFogBase: { value: 0 }, uMist: { value: new THREE.Vector4(0, 60, 0, 0) },
+      uWet: { value: 0 }, uSnow: { value: 0 }, uRain: { value: 0 },
+      uWind: V(1, 0, 0.3), uGust: { value: new THREE.Vector4(0, 0, 0.3, 3) },
     };
+    const u = this.u;
+    this.luts = new SkyLuts(engine);
+    u.uSkyLut.value = this.luts.rtHaze.texture;
+    u.uSkyView.value = this.luts.rtView.texture;
+    this._lut = { mie: 1, sun: this.sunDir, moon: this.moonDir, alt: 0.3, gain: 1, moonK: 0, glow: new THREE.Color(), veil: new THREE.Color(), veilK: 0 };
+    this._lutKey = '';
+    this.clouds = new Clouds(engine, u, u.uSkyView);
+    this._cloudSun = new THREE.Vector3(0, 9, 0);
+    this.froxels = new Froxels(engine, this);
 
-    // dôme du ciel (sans écriture de profondeur : le brouillard de la scène ne s'y applique pas)
-    const domeMat = new THREE.ShaderMaterial({
-      uniforms: this.u, vertexShader: DOME_VERT, fragmentShader: DOME_FRAG,
-      side: THREE.BackSide, depthWrite: false, depthTest: true,
-    });
-    // le même ciel, sans G-buffer, sert à la carte d'environnement
-    const envDomeMat = domeMat.clone(); envDomeMat.uniforms = this.u;
-    engine.prepareUnlit(domeMat);
-    this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 32), domeMat);
-    this.dome.frustumCulled = false;
-    this.dome.renderOrder = -10;
+    // dôme du ciel (sans écriture de profondeur : le brouillard de la scène ne s'y applique pas) et ciel de la carte d'environnement
+    const D = buildDome(engine, u);
+    this.dome = D.dome;
     this.dome.onBeforeRender = (r, s, cam) => { this.dome.position.copy(cam.position); };
-
-    // scène de la carte d'environnement : le ciel et un sol uniforme dessous
     this.envScene = new THREE.Scene();
-    const envDome = new THREE.Mesh(new THREE.SphereGeometry(100, 48, 24), envDomeMat);
     this.envGround = new THREE.Mesh(new THREE.CircleGeometry(400, 32), new THREE.MeshBasicMaterial({ color: 0x223318 }));
     this.envGround.rotation.x = -Math.PI / 2;
     this.envGround.position.y = -2;
-    this.envScene.add(envDome, this.envGround);
+    this.envScene.add(D.env, this.envGround);
     this.pmrem = new THREE.PMREMGenerator(this.renderer);
     this.envRT = null;
     this._envT = 0;
     this._envKey = '';
     this.groundAlbedo = new THREE.Color(0.2, 0.19, 0.13);   // lumière renvoyée par le sol (route, prés, champs)
+    this._jump = true;
+    engine.frameHooks.push((ctx) => this._frame(ctx));
   }
 
-  /** Uniformes de FOG_GLSL, SKY_LOOKUP et CLOUDS_GLSL (partagés, suivent le temps qu'il fait). */
+  /** Uniformes de FOG_GLSL, SKY_LOOKUP et CLOUDS_GLSL (partagés, suivent le temps qu'il fait) : trois textures. */
   fogUniforms() {
     const u = this.u, o = {};
-    for (const k of ['uSkyLut', 'uSunE', 'uFogDensity', 'uFogHeight', 'uCloudCover', 'uCloudOff', 'uCloudAlt', 'uLightDir', 'uLightColor', 'uRain']) o[k] = u[k];
+    for (const k of ['uSkyLut', 'tCloudSh', 'tFrox', 'uFrox', 'uSunE', 'uFogDensity', 'uFogHeight', 'uFogBase', 'uMist', 'uCloudCover', 'uCloudOff', 'uCloudAlt', 'uCloudMap', 'uLightDir', 'uLightColor', 'uRain']) o[k] = u[k];
     return o;
   }
 
@@ -367,7 +197,7 @@ export class Atmosphere {
     if (!WEATHER[state]) state = 'soleil';
     this.state = state;
     this.tgt = Object.assign({}, WEATHER[state]);
-    if (now) Object.assign(this.cur, this.tgt);
+    if (now) { Object.assign(this.cur, this.tgt); this._jump = true; }
   }
 
   /** Vent (m/s) d'où il vient (wd, °) : déplacement des nuages, herbe, pluie. */
@@ -380,103 +210,178 @@ export class Atmosphere {
 
   update(dt, camera) {
     this.time += dt;
-    const u = this.u;
+    const u = this.u, cam = camera.position;
     u.uTime.value = this.time;
-    u.uCam.value.copy(camera.position);
+    u.uCam.value.copy(cam);
     // transitions du temps (≈ 1 min)
-    const k = 1 - Math.exp(-dt / 25);
-    for (const key of ['cover', 'mie', 'storm']) this.cur[key] += (this.tgt[key] - this.cur[key]) * k;
-    const c = this.cur;
+    const k = 1 - Math.exp(-dt / 25), c = this.cur;
+    for (const key of WKEYS) c[key] += (this.tgt[key] - c[key]) * k;
+    const over = c.over;
     u.uCloudCover.value = c.cover;
     u.uMie.value = c.mie;
     u.uStorm.value = c.storm;
-    this.cloudOff.x += this.wind.x * dt * 1.6;
-    this.cloudOff.y += this.wind.y * dt * 1.6;
-    u.uCloudAlt.value = Math.max(camera.position.y + 900, mix(2400, 1300, c.cover));
+    // vent en altitude (plus fort qu'au sol), et rafales qui avancent avec lui
+    this.cloudOff.x -= this.wind.x * dt * 1.6;
+    this.cloudOff.y -= this.wind.y * dt * 1.6;
+    const G = u.uGust.value, ws = this.wind.length(), t = this.time;
+    G.x += this.wind.x * dt * 1.15; G.y += this.wind.y * dt * 1.15;
+    G.z = Math.min(1, ws / 13) * (0.62 + 0.38 * (0.5 * Math.sin(t * 0.31) + 0.3 * Math.sin(t * 0.83 + 1.7) + 0.2 * Math.sin(t * 1.9 + 0.4)) + 0.25 * c.storm);
+    G.w = ws;
+    // fond de vallée et base des nuages : suivent lentement le relief, tout de suite après un changement de plan lointain
+    const floor = this.valley === null ? cam.y - 20 : Math.min(this.valley, cam.y);
+    const altT = Math.max(floor + 350, cam.y) + c.base;
+    const far = this._jump || Math.abs(altT - u.uCloudAlt.value) > 1500;
+    u.uFogBase.value = far ? floor : toward(u.uFogBase.value, floor, 12 * dt);
+    u.uCloudAlt.value = Math.max(far ? altT : toward(u.uCloudAlt.value, altT, 6 * dt), cam.y + 300);
+
     // soleil et lune
-    const P = skyPositions(this.lat, this.lon, this.doy, this.hour, this.tz);
+    const P = skyPositions(this.lat, this.lon, this.doy, this.hour, this.tz), sy = P.sun.y;
     this.sunDir.set(P.sun.x, P.sun.y, P.sun.z).normalize();
     this.moonDir.set(P.moon.x, P.moon.y, P.moon.z).normalize();
+    u.uSkyRot.value.set(...skyMatrix(this.lat, P.lst));
     u.uMoonPhase.value = P.moon.phase;
-    const T = sunTransmittance(P.sun.el, c.mie);
+    const alt = Math.max(0.05, cam.y / 1000);
+    const T = sunTransmittance(P.sun.el, c.mie, Math.min(alt, 3));
     this.sunColor.setRGB(T[0], T[1], T[2]);
     u.uSunColor.value.copy(this.sunColor);
-    const sunUp = smooth(-0.1, 0.08, P.sun.y);
-    this.night = 1 - smooth(-0.21, -0.02, P.sun.y);
+    const sunUp = smooth(-0.025, 0.045, sy);
+    this.night = 1 - smooth(-0.21, -0.02, sy);
     u.uNight.value = this.night;
-    const moonLight = P.moon.light * smooth(-0.05, 0.1, P.moon.y);
-    u.uMoonE.value = 0.012 * moonLight;
-    // éclairage direct : le soleil, ou la lune quand il fait nuit
-    const cloudBlock = 1 - 0.88 * Math.pow(c.cover, 1.6);
-    if (P.sun.y > -0.03 || moonLight < 0.02) {
+    const moonLight = P.moon.light * smooth(-0.02, 0.12, P.moon.y);
+    u.uMoonE.value = 0.012 * smooth(-0.05, 0.05, P.moon.y);
+    // éclairage direct : le soleil, ou la lune quand il fait nuit ; sous un ciel couvert, presque rien ne passe
+    const direct = 1 - 0.955 * Math.pow(over, 0.7);
+    const sunLit = sy > -0.03 || moonLight < 0.02;
+    if (sunLit) {
       this.lightDir.copy(this.sunDir);
       if (this.lightDir.y < 0.02) this.lightDir.y = 0.02;
       this.lightDir.normalize();
       this.lightColor.copy(this.sunColor);
-      this.lightIntensity = this.sunE * 1.25 * sunUp * cloudBlock;
+      this.lightIntensity = this.sunE * 1.25 * sunUp * direct;
     } else {
       this.lightDir.copy(this.moonDir);
-      this.lightColor.setRGB(0.62, 0.72, 1.0);
-      this.lightIntensity = 0.035 * moonLight * cloudBlock;
+      this.lightColor.setRGB(0.74, 0.83, 1.0);
+      this.lightIntensity = 0.055 * moonLight * smooth(-0.03, -0.09, sy) * direct;
     }
     u.uLightColor.value.copy(this.lightColor).multiplyScalar(this.lightIntensity);
-    // nuages : lumière et ambiance
-    u.uCloudLight.value.copy(this.sunColor).multiplyScalar(this.sunE * 0.35 * sunUp).add(new THREE.Color(0.02, 0.025, 0.04).multiplyScalar(moonLight));
-    const zen = this.sunE * (0.035 + 0.05 * Math.max(0, P.sun.y)) * smooth(-0.15, 0.05, P.sun.y);
-    u.uCloudAmb.value.setRGB(zen * 0.85 + 0.0012, zen * 0.9 + 0.0015, zen * 1.0 + 0.0022);
-    // orage : éclairs
-    if (c.storm > 0.7) {
-      this.nextFlash -= dt;
-      if (this.nextFlash < 0) { this.flash = 1; this.nextFlash = 4 + Math.random() * 14; this.thunder = 1 + Math.random() * 3; }
+    // ciel diffus : éclairement au sol approché, qui donne la clarté d'un ciel couvert (gris neutre)
+    const lumT = 0.3 * T[0] + 0.6 * T[1] + 0.1 * T[2];
+    const day = smooth(-0.12, 0.08, sy), diffuse = this.sunE * (lumT * Math.max(0, sy) + 0.1 * day) + 0.02 * moonLight + 0.006;
+    const veil = diffuse * 0.11 * (1 - 0.5 * c.storm);
+    const zen = this.sunE * (0.035 + 0.05 * Math.max(0, sy)) * smooth(-0.15, 0.05, sy);
+    u.uCloudAmb.value.setRGB(mix(zen * 0.85 + 0.0012, veil * 0.97, over), mix(zen * 0.92 + 0.0015, veil, over), mix(zen + 0.0022, veil * 1.04, over));
+    // nuages : éclairés par le soleil vu de leur altitude (encore rouges après le coucher), ou par la lune
+    const D = this.clouds.density, M = this.clouds.march.uniforms;
+    if (sy > -0.05 || moonLight < 0.02) {
+      const Tc = sunTransmittance(P.sun.el, c.mie * 0.6, alt + 2);
+      D.uCloudSun.value.copy(this.sunDir);
+      u.uCloudLight.value.setRGB(Tc[0], Tc[1], Tc[2]).multiplyScalar(this.sunE * smooth(-0.045, 0.0, sy));
+      // la lumière rebondie de nuage en nuage adoucit le rouge du couchant
+      const l = 0.3 * u.uCloudLight.value.r + 0.6 * u.uCloudLight.value.g + 0.1 * u.uCloudLight.value.b;
+      u.uCloudLight.value.lerp(_c.setRGB(l, l, l * 1.1), 0.3);
+    } else {
+      D.uCloudSun.value.copy(this.moonDir);
+      u.uCloudLight.value.setRGB(0.74, 0.83, 1.0).multiplyScalar(0.05 * moonLight);
     }
-    this.flash = Math.max(0, this.flash - dt * 5) * (Math.random() < 0.85 ? 1 : 0.3);
-    u.uFlash.value = this.flash;
-    // brouillard : plus dense sous la pluie et la neige, au lever et au coucher (brume)
-    const hazeDawn = 1 + 1.2 * (1 - smooth(0.05, 0.35, Math.abs(P.sun.y)));
-    u.uFogDensity.value = 0.000035 * c.mie * hazeDawn + 0.00025 * c.storm * c.cover;
-    // table du ciel recalculée quand le soleil a bougé
-    const lightForSky = P.sun.y > -0.12 || moonLight < 0.02 ? this.sunDir : this.moonDir;
-    const scaleSky = lightForSky === this.sunDir ? this.sunE : u.uMoonE.value * 6;
-    u.uSunE.value = scaleSky;
-    const key = [lightForSky.x, lightForSky.y, lightForSky.z].map((v) => v.toFixed(3)).join() + '|' + c.mie.toFixed(2) + '|' + Math.round(camera.position.y / 200);
-    if (key !== this._lutKey) {
-      this._lutKey = key;
-      this.lutMat.uniforms.uSun.value.copy(lightForSky);
-      this.lutMat.uniforms.uMie.value = c.mie;
-      this.lutMat.uniforms.uAlt.value = Math.max(0.01, camera.position.y / 1000);
-      const prev = this.renderer.getRenderTarget();
-      this.renderer.setRenderTarget(this.lut);
-      this.renderer.render(this.lutScene, this.lutCam);
-      this.renderer.setRenderTarget(prev);
-    }
-    // carte d'environnement (éclairage ambiant) : toutes les deux secondes au plus, quand le ciel a changé
-    this._envT -= dt;
-    const envKey = key + '|' + c.cover.toFixed(2) + '|' + c.storm.toFixed(2) + '|' + (this.flash > 0.3 ? 1 : 0);
-    if (this._envT <= 0 && envKey !== this._envKey) {
-      this._envT = 2;
-      this._envKey = envKey;
-      this.updateEnv();
-    }
+    M.uCloudSunE.value.copy(u.uCloudLight.value).multiplyScalar(1 - 0.45 * c.storm);
+    M.uAlb.value.copy(this.groundAlbedo);
+    M.uVeilP.value.setRGB(veil * 0.97, veil, veil * 1.04).multiplyScalar(0.85);
+    M.uMieA.value = 1.1e-5 * c.mie;
+    D.uCl.value.set(c.dens / 1000, c.thick, c.type, over);
+    D.uCirrus.value = c.cirrus;
+    // ombre des nuages : elle laisse la lumière du ciel ; inutile sous un ciel couvert (la lumière directe est déjà éteinte)
+    u.uCloudMap.value.w = mix(1, 0.36, day * (1 - over) * smooth(0.02, 0.12, sy));
+
+    this._storm(dt, c);
+    // brouillard : plus dense par temps humide, au lever et au coucher ; brume de vallée au lever du jour
+    const dawn = 1 - smooth(0.08, 0.36, Math.abs(sy));
+    u.uFogDensity.value = 0.000042 * c.mie * (1 + 0.9 * dawn) + 0.00016 * c.storm * c.cover;
+    const morning = P.sun.x > 0 ? smooth(-0.16, 0.0, sy) * (1 - smooth(0.16, 0.42, sy)) : 0;
+    u.uMist.value.set(0.0016 * morning * this.mistK * (1 - 0.6 * over), 38, floor, 0.004 * over);
+
+    const S = this._lut;
+    S.mie = c.mie; S.alt = Math.round(alt * 20) / 20;
+    S.gain = 1 + 2.2 * smooth(0.02, -0.1, sy);       // le crépuscule, un peu soutenu
+    S.moonK = 0.05 * moonLight / this.sunE * smooth(0.0, -0.12, sy);
+    S.glow.setRGB(0.0008, 0.00095, 0.0014).multiplyScalar(this.night / this.sunE);
+    S.veil.setRGB(veil * 0.97, veil, veil * 1.04).multiplyScalar(1 / this.sunE);
+    S.veilK = Math.max(over, 0.35 * smooth(0.5, 0.8, c.cover));
+    this.envIntensity = this.envBase * (1 + 5 * this.flash * day + 40 * this.flash * (1 - day));
   }
 
-  /** Recalcule la carte d'environnement (PMREM) : ciel au-dessus, sol éclairé au-dessous. */
+  /** Orage : éclairs à plusieurs décharges, dans une direction du ciel ; le tonnerre suit (js/sound.js lit thunder : distance, km). */
+  _storm(dt, c) {
+    const u = this.u;
+    if (c.storm > 0.7) {
+      this.nextFlash -= dt;
+      if (this.nextFlash < 0) {
+        this.nextFlash = 4 + Math.random() * 13;
+        this._pulse = 1; this.flash = 1;
+        this.thunder = 1 + Math.random() * 3;
+        const a = Math.random() * 2 * Math.PI;
+        u.uFlashDir.value.set(Math.sin(a), 0.22, -Math.cos(a)).normalize();
+        u.uFlashSeed.value = Math.random();
+      }
+    }
+    if (this._pulse > 0) {
+      this._pulse = Math.max(0, this._pulse - dt * 2.2);
+      const p = 1 - this._pulse, hit = (a, w) => (p < a ? 0 : Math.exp(-(p - a) / w));
+      this.flash = this._pulse > 0 ? Math.min(1, hit(0, 0.07) + 0.75 * hit(0.22, 0.05) + 0.9 * hit(0.38, 0.12)) : 0;
+    } else this.flash = 0;
+    u.uFlash.value = this.flash;
+  }
+
+  /** Calculs de la carte graphique avant l'image : tables du ciel, nuages, carte d'environnement, froxels. */
+  _frame(ctx) {
+    this._sky(false);
+    this._envT -= ctx.dt;
+    const c = this.cur, key = this._lutKey + '|' + c.cover.toFixed(2) + '|' + c.storm.toFixed(2) + '|' + c.type.toFixed(1);
+    // toutes les deux secondes au plus quand le ciel change, toutes les dix secondes pour suivre les nuages
+    if ((this._envT <= 0 && key !== this._envKey) || this._envT < -8 || this._envNow) { this._envT = 2; this._envKey = key; this.updateEnv(); }
+    this.froxels.render(ctx, this.lamp);
+  }
+
+  _sky(force) {
+    const S = this._lut, f = (v, n) => v.toFixed(n);
+    const key = [f(S.sun.x, 3), f(S.sun.y, 3), f(S.sun.z, 3), f(S.moonK * 1e4, 1), f(S.mie, 2), f(S.alt, 2), f(S.veilK, 2), f(S.veil.g * 50, 1)].join();
+    if (key !== this._lutKey || force) { this._lutKey = key; this.luts.render(S); }
+    // le soleil a sauté (changement d'heure) ou le temps a changé d'un coup : tout le ciel d'un seul tenant
+    const full = this._jump || this._cloudSun.distanceToSquared(this.sunDir) > 4e-4;
+    if (full) { this._cloudSun.copy(this.sunDir); this._envNow = true; }
+    this._jump = false;
+    this.clouds.render(this.u.uCam.value, full);
+    if (!full) this._cloudSun.lerp(this.sunDir, 0.1);
+  }
+
+  /** Recalcule la carte d'environnement (PMREM) : ciel et nuages au-dessus, sol éclairé au-dessous. */
   updateEnv() {
-    const irr = this.lightIntensity * Math.max(0, this.lightDir.y) + 0.25 * this.u.uSunE.value * 0.12;
-    this.envGround.material.color.copy(this.groundAlbedo).multiplyScalar(irr / Math.PI).multiply(new THREE.Color().copy(this.lightColor).lerp(new THREE.Color(1, 1, 1), 0.5));
-    const saveCam = this.u.uCam.value.clone();
-    this.u.uCam.value.set(0, 0, 0);
+    if (!this._lutKey) this._sky(true);
+    this._envNow = false;
+    const u = this.u, flash = u.uFlash.value;
+    const irr = this.lightIntensity * Math.max(0, this.lightDir.y);
+    // lumière reçue par le sol : directe, puis du ciel
+    this.envGround.material.color.copy(this.lightColor).multiplyScalar(irr).add(_c.copy(u.uCloudAmb.value).multiplyScalar(2.6)).multiply(this.groundAlbedo).multiplyScalar(1 / Math.PI);
+    u.uFlash.value = 0;
     const old = this.envRT;
     this.envRT = this.pmrem.fromScene(this.envScene, 0, 0.5, 600, { size: 128 });
-    this.u.uCam.value.copy(saveCam);
+    u.uFlash.value = flash;
     this.engine.scene.environment = this.envRT.texture;
     if (old) old.dispose();
   }
 
   /** Luminance approchée du ciel au zénith (pour l'exposition et les matériaux non éclairés). */
-  skyLevel() { return this.u.uSunE.value * 0.06 + this.night * 0.0005; }
+  skyLevel() { return this.u.uSunE.value * 0.06 * (1 - this.night) + this.night * 0.0015; }
+
+  dispose() {
+    this.luts.dispose(); this.clouds.dispose(); this.froxels.dispose();
+    if (this.envRT) this.envRT.dispose();
+    this.pmrem.dispose();
+    this.dome.traverse((o) => { if (o.geometry) { o.geometry.dispose(); o.material.dispose(); } });
+  }
 }
 
 function smooth(a, b, x) { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
 function mix(a, b, t) { return a + (b - a) * t; }
+function toward(v, to, step) { return v + Math.max(-step, Math.min(step, to - v)); }
 
-export { WEATHER, ATMO_GLSL };
+export { WEATHER, ATMO_GLSL, SKY_LOOKUP, CLOUDS_GLSL };

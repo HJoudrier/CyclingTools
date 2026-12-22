@@ -1,47 +1,97 @@
-/* Virtual Ride 3D Réaliste — l'objectif, la pellicule et l'étalonnage : reçoit ctx.tColor (outW × outH, exposée) et dessine l'écran. */
-import * as THREE from 'three';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+/* Virtual Ride 3D Réaliste — l'objectif et la pellicule : reçoit ctx.tColor (outW × outH, linéaire, exposée) et dessine l'écran. Dans
+   l'ordre de la lumière : profondeur de champ (dof.js), flou de mouvement (motion.js), halo (bloom.js) et soleil dans l'objectif
+   (flare.js), puis en une seule passe : distorsion (caméra embarquée), aberration chromatique, vignettage naturel en cos⁴, exposition
+   locale (local.js), étalonnage et courbe de tons (grade.js), grain et tramage. Tout suit la caméra physique (engine.photo). La qualité
+   moyenne garde le halo, le soleil, l'étalonnage, le vignettage et le grain. */
+import { EXPOSURE_GLSL } from './exposure.js';
+import { Bloom } from './bloom.js';
+import { DepthOfField } from './dof.js';
+import { MotionBlur } from './motion.js';
+import { Grade, GRADE_GLSL } from './grade.js';
+import { LocalExposure, LOCAL_GLSL } from './local.js';
+import { SunFlare, FLARE_GLSL } from './flare.js';
+import { SENSOR_H } from './photo.js';
 
-const FINAL_FRAG = /* glsl */`
-#include <common>
-#include <tonemapping_pars_fragment>
-uniform sampler2D tColor;
-uniform float uTimeE, uGrain, uVignette, uSat, uContrast;
+const FINAL_FRAG = EXPOSURE_GLSL + GRADE_GLSL + FLARE_GLSL + /* glsl */`
+#ifdef FULL
+${LOCAL_GLSL}
+#endif
+uniform sampler2D tColor, tBloom;
+uniform float uTimeE, uDistort, uTan, uAspect, uIso, uBloom;
 uniform vec3 uWhite;
 varying vec2 vUv;
-float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+uint pcg(uint v) { v = v * 747796405u + 2891336453u; v = ((v >> ((v >> 28u) + 4u)) ^ v) * 277803737u; return (v >> 22u) ^ v; }
 void main() {
-  vec3 c = texture2D(tColor, vUv).rgb * uWhite;
-  c = ACESFilmicToneMapping(c);
-  // étalonnage : contraste autour du gris moyen, saturation
-  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  c = mix(vec3(l), c, uSat);
-  c = clamp((c - 0.18) * uContrast + 0.18, 0.0, 1.0);
   vec2 d = vUv - 0.5;
-  c *= 1.0 - uVignette * dot(d, d) * 1.6;
-  vec3 o = sRGBTransferOETF(vec4(c, 1.0)).rgb;
-  // grain de film, très léger, et tramage contre les bandes
-  o += (hash(vUv * 1031.0 + fract(uTimeE) * 91.0) - 0.5) * uGrain;
-  gl_FragColor = vec4(o, 1.0);
+  float r2 = dot(d, d) * 2.0;   // 0 au centre, 1 dans les coins
+  vec2 uv = vUv;
+#ifdef FULL
+  if (uDistort > 0.0) uv = 0.5 + d * (1.0 + uDistort * r2) / (1.0 + uDistort);
+  // aberration chromatique latérale : nulle au centre, moins d'un pixel et demi dans les coins (1080p)
+  vec2 ca = d * r2 * 0.0011;
+  vec3 c = vec3(textureLod(tColor, uv + ca, 0.0).r, textureLod(tColor, uv, 0.0).g, textureLod(tColor, uv - ca, 0.0).b);
+#else
+  vec3 c = textureLod(tColor, uv, 0.0).rgb;
+#endif
+  c = mix(c, textureLod(tBloom, uv, 0.0).rgb, uBloom);
+#ifdef FULL
+  c *= localGain(c, uv);
+#endif
+  c += sunFlare(uv);
+  // vignettage naturel d'un objectif : cos⁴ de l'angle de champ, corrigé en partie par la caméra
+  float t2 = dot(d * vec2(uAspect, 1.0), d * vec2(uAspect, 1.0)) * 4.0 * uTan * uTan;
+  c *= mix(1.0, 1.0 / ((1.0 + t2) * (1.0 + t2)), 0.35) * (1.0 - 0.10 * r2 * r2);
+  c = grade(max(c * uWhite, 0.0));
+  // grain : plus fort quand la sensibilité monte, dans les demi-teintes, absent des noirs et des blancs ; puis tramage triangulaire
+  uvec2 q = uvec2(gl_FragCoord.xy);
+  uint h = pcg(q.x + pcg(q.y + pcg(uint(uTimeE * 60.0))));
+  float n1 = float(h & 0xffffu) / 65535.0, n2 = float(h >> 16u) / 65535.0, tri = n1 + n2 - 1.0;
+  float l = dot(c, vec3(0.299, 0.587, 0.114));
+  float iso = uIso * exp2(-exposureEV());
+  c += tri * (0.006 * (1.0 + 0.3 * clamp(log2(iso / 6.0), 0.0, 5.0)) * 4.0 * l * (1.0 - l) + 1.0 / 255.0);
+  gl_FragColor = vec4(c, 1.0);
 }
 `;
 
 export class Lens {
   constructor(engine) {
     this.engine = engine;
-    if (engine.Q.bloom) this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.16, 0.5, 1.1);
-    this.final = engine.pass(FINAL_FRAG, {
-      tColor: { value: null }, uGrain: { value: 0.01 }, uVignette: { value: 0.3 }, uSat: { value: 1.05 }, uContrast: { value: 1.04 },
-      uWhite: { value: engine.white }, toneMappingExposure: { value: 1 },
-    });
+    const full = engine.Q.level >= 1, expo = engine.temporal.exposure;
+    this.bloom = new Bloom(engine);
+    this.grade = new Grade(engine);
+    this.flare = new SunFlare(engine);
+    if (full) {
+      this.dof = new DepthOfField(engine);
+      this.motion = new MotionBlur(engine);
+      this.local = new LocalExposure(engine, expo);
+    }
+    this.final = engine.pass(FINAL_FRAG, Object.assign({
+      tColor: { value: null }, tBloom: { value: this.bloom.texture }, tGrade: { value: this.grade.texture }, tLocal: { value: full ? this.local.texture : null },
+      uDistort: { value: 0 }, uTan: { value: 0.5 }, uAspect: { value: 1.78 }, uIso: { value: 1 }, uBloom: { value: 0.045 }, uWhite: { value: engine.white },
+    }, expo.uniforms, this.flare.uniforms), full ? { defines: { FULL: 1 } } : {});
   }
 
-  setSize(outW, outH) { if (this.bloom) this.bloom.setSize(Math.ceil(outW / 2), Math.ceil(outH / 2)); }
+  setSize(outW, outH) {
+    this.bloom.setSize(outW, outH);
+    if (this.dof) { this.dof.setSize(outW, outH); this.motion.setSize(outW, outH); }
+    this.final.uniforms.uAspect.value = outW / outH;
+  }
 
   render(ctx) {
-    const E = this.engine;
-    if (this.bloom) this.bloom.render(E.renderer, null, E.temporal.rt, ctx.dt, false);
-    this.final.uniforms.tColor.value = ctx.tColor;
+    const E = this.engine, P = E.photo, u = this.final.uniforms;
+    this.grade.update(ctx.dt, ctx.cut);
+    let tex = ctx.tColor;
+    if (this.dof) {
+      tex = this.dof.render(tex, P);
+      if (!ctx.cut) tex = this.motion.render(tex, P, ctx.dt);
+      this.local.render();
+    }
+    this.bloom.render(tex);
+    this.flare.render(ctx.tColor, ctx.cut);
+    u.tColor.value = tex;
+    u.uDistort.value = P.distort;
+    u.uTan.value = SENSOR_H / (2 * P.focal);
+    u.uIso.value = P.iso(0);
     E.draw(this.final, null);
   }
 }

@@ -1,157 +1,32 @@
 /* Virtual Ride 3D Réaliste — les coureurs : le joueur (son vélo, sa tenue et sa position, ceux du magasin de PaceYourRide) et le peloton
    (coureurs virtuels, fantômes, autres joueurs en direct). Les corps sont animés par la carte graphique : la pose de chaque coureur
-   (pédalage, danseuse, position recroquevillée en descente, tête qui suit la route) est calculée ici, os par os, et rangée dans une
-   texture ; un seul maillage instancié dessine tous les corps d'un même modèle, qui lisent leurs os dans cette texture (avec leurs
-   ombres). Deux niveaux de détail : le corps fin près de la caméra, le corps simplifié au loin. Les vélos sont instanciés aussi : cadre
-   à la couleur de l'équipe, roues et pédalier qui tournent. Le vélo s'incline dans les virages et suit la pente. */
+   (rider-anim.js) est calculée ici, os par os, et rangée dans une texture avec celle de l'image précédente (vecteurs de mouvement) et
+   l'état du coureur (effort, sueur, saleté, visage…) ; un seul maillage instancié dessine tous les corps d'un même modèle, qui lisent
+   leur ligne de cette texture, avec leurs ombres. Trois niveaux de détail choisis d'après la taille à l'écran, qui se fondent l'un dans
+   l'autre ; le corps détaillé est réservé au joueur et à ses voisins immédiats. Les vélos sont instanciés aussi : cadre à la couleur de
+   l'équipe, guidon, roues, pédalier et chaîne qui tournent. Le vélo s'incline dans les virages et suit la pente.
+   Matières : rider-shading.js (corps), rider-bike.js (vélos) ; cheveux : hair.js ; public : rider-crowd.js. */
 import * as THREE from 'three';
-import { joints, restJoints, boneEnds, boneFrame, buildBody, restInverse, morphology, fitPelvisToLegs, BONES, REGION } from './body.js';
-import { buildBike, plan, normGear, WHEEL_R } from './bike.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { restJoints, buildBody, restInverse, morphology } from './body.js';
+import { buildBike, plan, normGear } from './bike.js';
+import { bodyMaterial, kitAtlas, COL, ST, ROW_W } from './rider-shading.js';
+import { bikeMaterial, veilGeometry, veilMaterial, PIECE } from './rider-bike.js';
+import { newState, advance, poseRider } from './rider-anim.js';
+import { ponytailGeometry, ponytailInverse, ponytailRest, Ponytail } from './hair.js';
+import { Crowd, CROWD_ROWS } from './rider-crowd.js';
 
-const NB = BONES.length;
-const MAXR = 128;
-const CROWD_ROW = MAXR - 1;   // ligne de la texture des os réservée au public (os à l'identité : pose de référence)
-const FINE_D = 9, MID_D = 45, VIS_D = 900;   // corps fin (joueur et tout près), intermédiaire, simplifié ; vélo complet jusqu'à MID_D
-
-const BODY_VERT_PARS = /* glsl */`
-uniform sampler2D uBones;
-attribute vec4 aSkinI;
-attribute vec4 aSkinW;
-attribute vec4 aRegW;       // poids des zones (maillot, cuissard, peau, chaussette)
-varying vec4 vRegW;
-attribute vec4 aRef;        // position de référence ; w : zone
-attribute vec3 aJersey;
-attribute vec3 aAccent;
-attribute vec4 aLook;       // couleur du casque (rgb), motif du maillot
-attribute vec4 aSkinRow;    // teint (rgb), ligne de la texture des os
-flat varying float vRegion;
-varying vec3 vRef;
-flat varying vec3 vJersey;
-flat varying vec3 vAccent;
-flat varying vec4 vLook;
-flat varying vec3 vSkinTone;
-mat4 boneMat(float b) {
-  int x = int(b + 0.5) * 4, y = int(aSkinRow.w + 0.5);
-  return mat4(texelFetch(uBones, ivec2(x, y), 0), texelFetch(uBones, ivec2(x + 1, y), 0), texelFetch(uBones, ivec2(x + 2, y), 0), texelFetch(uBones, ivec2(x + 3, y), 0));
-}
-mat4 skinMat() {
-  return boneMat(aSkinI.x) * aSkinW.x + boneMat(aSkinI.y) * aSkinW.y + boneMat(aSkinI.z) * aSkinW.z + boneMat(aSkinI.w) * aSkinW.w;
-}
-`;
-
-const BODY_FRAG = /* glsl */`
-flat varying float vRegion;
-varying vec4 vRegW;
-varying vec3 vRef;
-flat varying vec3 vJersey;
-flat varying vec3 vAccent;
-flat varying vec4 vLook;
-flat varying vec3 vSkinTone;
-uniform vec3 uShorts, uSock, uShoe, uGlove;
-uniform float uWetB;
-float bRough; float bMetal; float bCoat; float bSheen;
-vec3 jerseyColor(vec3 p) {
-  int pat = int(vLook.w + 0.5);
-  float a = 0.0;
-  float rel = p.y - 1.25;   // hauteur par rapport au buste
-  if (pat == 1) a = step(abs(rel - 0.02), 0.045);                         // bande sur la poitrine
-  else if (pat == 2) a = step(0.11, abs(p.x));                            // flancs
-  else if (pat == 3) a = step(0.1, rel);                                  // épaules
-  else if (pat == 4) a = step(abs(p.x), 0.035);                           // bande verticale
-  else if (pat == 5) a = step(0.5, fract(rel * 9.0));                     // cerceaux
-  else if (pat == 6) a = smoothstep(-0.2, 0.2, rel);                      // dégradé
-  return mix(vJersey, vAccent, a);
-}
-vec3 bodyAlbedo() {
-  int R = int(vRegion + 0.5);
-  // peau, maillot, cuissard, chaussette ou gant : la zone la plus présente au pixel. Les poids des deux zones d'un bord (ourlet de
-  // la manche, du cuissard, de la chaussette, col, gant) se croisent exactement sur le bord : une ligne nette entre les sommets.
-  float hem = 0.0;
-  if (dot(vRegW, vec4(1.0)) > 0.01) {
-    float m = max(max(vRegW.x, vRegW.y), max(vRegW.z, vRegW.w));
-    // chaussette ou gant : les pieds sont en bas, les mains en haut (pose de référence)
-    R = m == vRegW.x ? ${REGION.JERSEY} : m == vRegW.y ? ${REGION.SHORTS} : m == vRegW.z ? ${REGION.SKIN} : (vRef.y < 0.62 ? ${REGION.SOCK} : ${REGION.GLOVE});
-    // ourlet : une bande un peu plus sombre au bord du tissu, côté tissu
-    float second = vRegW.x + vRegW.y + vRegW.z + vRegW.w - m;
-    hem = R == ${REGION.SKIN} ? 0.0 : smoothstep(0.08, 0.3, second);
-  }
-  bRough = 0.5; bMetal = 0.0; bCoat = 0.0; bSheen = 0.0;
-  if (R == ${REGION.SKIN}) { bRough = 0.48; return vSkinTone; }
-  if (R == ${REGION.JERSEY}) { bRough = 0.62; bSheen = 0.35; return jerseyColor(vRef) * (1.0 - 0.3 * hem); }
-  if (R == ${REGION.SHORTS}) { bRough = 0.38 + 0.3 * hem; bSheen = 0.3; return uShorts + vec3(0.035) * hem; }
-  if (R == ${REGION.SOCK}) { bRough = 0.85; bSheen = 0.4; return uSock * (1.0 - 0.18 * hem); }
-  if (R == ${REGION.SHOE}) { bRough = 0.3; bCoat = 0.7; return uShoe; }
-  if (R == ${REGION.HELMET}) { bRough = 0.25; bCoat = 1.0; return vLook.rgb; }
-  if (R == ${REGION.LENS}) { bRough = 0.06; bMetal = 0.9; bCoat = 1.0; return vec3(0.03, 0.035, 0.05); }
-  if (R == ${REGION.GLOVE}) { bRough = 0.7; return uGlove; }
-  if (R == ${REGION.HAIR}) { bRough = 0.55; bSheen = 0.5; return vec3(0.09, 0.05, 0.025); }
-  if (R == ${REGION.SOLE}) { bRough = 0.6; return vec3(0.02); }
-  bRough = 0.5; return vec3(0.02);
-}
-`;
-
-function bodyMaterial(engine, U, colors) {
-  const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.5, metalness: 0, sheen: 1, sheenRoughness: 0.45, sheenColor: new THREE.Color(1, 1, 1), clearcoat: 0.01, clearcoatRoughness: 0.15 });
-  m.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { uBones: U.uBones, uShorts: { value: colors.shorts }, uSock: { value: colors.sock }, uShoe: { value: colors.shoe }, uGlove: { value: colors.glove }, uWetB: U.uWet });
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\n' + BODY_VERT_PARS)
-      .replace('#include <beginnormal_vertex>', `mat4 skinM = skinMat();
-        vec3 objectNormal = normalize((skinM * vec4(normal, 0.0)).xyz);
-        vRegion = aRef.w; vRegW = aRegW; vRef = aRef.xyz; vJersey = aJersey; vAccent = aAccent; vLook = aLook; vSkinTone = aSkinRow.rgb;`)
-      .replace('#include <begin_vertex>', 'vec3 transformed = (skinM * vec4(position, 1.0)).xyz;');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + BODY_FRAG)
-      .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = bodyAlbedo();')
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(bRough, bRough * 0.5, uWetB);')
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = bMetal;')
-      .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
-        material.clearcoat = bCoat;
-        material.clearcoatRoughness = 0.12;
-        material.sheenColor = diffuseColor.rgb * 0.6 + 0.25 * bSheen;
-        material.sheenColor *= bSheen;
-        material.sheenRoughness = 0.4;`);
-  };
-  m.customProgramCacheKey = () => 'body-v2';
-  engine.prepare(m);
-  const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
-  depth.onBeforeCompile = (shader) => {
-    shader.uniforms.uBones = U.uBones;
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\n' + BODY_VERT_PARS)
-      .replace('#include <begin_vertex>', 'mat4 skinM = skinMat();\nvec3 transformed = (skinM * vec4(position, 1.0)).xyz;');
-  };
-  depth.customProgramCacheKey = () => 'body-depth';
-  return { material: m, depth };
-}
-
-const BIKE_VERT_PARS = /* glsl */`
-attribute vec4 aMat;
-attribute vec3 aPaint;
-attribute vec3 aPaint2;
-varying vec4 vMat;
-flat varying vec3 vPaint;
-flat varying vec3 vPaint2;
-`;
-function bikeMaterial(engine, U) {
-  const m = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.4, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08 });
-  m.onBeforeCompile = (shader) => {
-    shader.uniforms.uWetK = U.uWet;
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\n' + BIKE_VERT_PARS)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMat = aMat; vPaint = aPaint; vPaint2 = aPaint2;');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec4 vMat; flat varying vec3 vPaint; flat varying vec3 vPaint2; uniform float uWetK;')
-      .replace('#include <color_fragment>', `#include <color_fragment>
-        if (vMat.w > 0.75) diffuseColor.rgb = vPaint; else if (vMat.w > 0.25) diffuseColor.rgb = vPaint2;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(vMat.x, vMat.x * 0.6, uWetK);')
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vMat.y;')
-      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat = vMat.z;');
-  };
-  m.customProgramCacheKey = () => 'bike-v1';
-  engine.prepare(m);
-  return m;
-}
+const MAXR = 128;             // coureurs dessinés au plus ; les lignes suivantes de la texture sont celles du public
+const VIS_D = 900, FAR_ANIM = 140;
+const TAN_REF = Math.tan(25 * Math.PI / 180);
+// par qualité : maille du corps détaillé (corps, tête, mains : m) du joueur et de ses voisins, nombre de voisins détaillés, distances
+// (m, à 50° de champ) du corps détaillé et du corps intermédiaire (et du vélo complet)
+const DETAIL = [
+  { me: [0.0135, 0.005, 0.006], bot: [0.018, 0.0075, 0.009], near: 3, fine: 6, mid: 32, strands: 60 },
+  { me: [0.0132, 0.0046, 0.0056], bot: [0.0165, 0.0066, 0.0082], near: 8, fine: 10, mid: 45, strands: 90 },
+  { me: [0.0115, 0.0038, 0.0046], bot: [0.015, 0.0058, 0.0072], near: 14, fine: 14, mid: 60, strands: 110 },
+];
+const BODY_ATTRS = [['aJersey', 4], ['aAccent', 3], ['aLook', 4], ['aSkinRow', 4]], BIKE_ATTRS = [['aPaint', 4], ['aPaint2', 4]];
 
 /* ---------------------------------------------------------------- lots instanciés */
 
@@ -196,6 +71,16 @@ const SKINS = ['#dba383', '#cf9571', '#b97f5c', '#9a6644', '#74462b', '#e2b091']
 
 /* ---------------------------------------------------------------- les coureurs */
 
+const _a = new THREE.Matrix4(), _b = new THREE.Matrix4(), _inv = new THREE.Matrix4();
+/** out = r × (matrice 4 × 4 en colonnes de src, à s) ; tableaux plats, sans objet intermédiaire. */
+function mulInto(r, src, s, out, o) {
+  for (let c = 0; c < 16; c += 4) {
+    const x = src[s + c], y = src[s + c + 1], z = src[s + c + 2], w = src[s + c + 3];
+    out[o + c] = r[0] * x + r[4] * y + r[8] * z + r[12] * w; out[o + c + 1] = r[1] * x + r[5] * y + r[9] * z + r[13] * w;
+    out[o + c + 2] = r[2] * x + r[6] * y + r[10] * z + r[14] * w; out[o + c + 3] = r[3] * x + r[7] * y + r[11] * z + r[15] * w;
+  }
+}
+
 export class Riders {
   /** opts : {me : {name, color, gear}} */
   constructor(world, opts) {
@@ -204,23 +89,30 @@ export class Riders {
     this.group = new THREE.Group();
     this.group.name = 'coureurs';
     E.scene.add(this.group);
-    this.boneData = new Float32Array(NB * 4 * MAXR * 4);
-    this.boneTex = new THREE.DataTexture(this.boneData, NB * 4, MAXR, THREE.RGBAFormat, THREE.FloatType);
+    this.detail = DETAIL[E.Q && E.Q.level !== undefined ? E.Q.level : 1];
+    this.boneData = new Float32Array(ROW_W * 4 * (MAXR + CROWD_ROWS));
+    this.boneTex = new THREE.DataTexture(this.boneData, ROW_W, MAXR + CROWD_ROWS, THREE.RGBAFormat, THREE.FloatType);
     this.boneTex.needsUpdate = true;
-    this.U = { uBones: { value: this.boneTex }, uWet: world.atmo.u.uWet };
-    this.colors = { shorts: new THREE.Color(0.012, 0.012, 0.014), sock: new THREE.Color(0.8, 0.8, 0.78), shoe: new THREE.Color(0.75, 0.75, 0.74), glove: new THREE.Color(0.02, 0.02, 0.02) };
-    const bm = bodyMaterial(E, this.U, this.colors);
+    this.U = { uBones: { value: this.boneTex }, uWetB: world.atmo.u.uWet, uTimeR: { value: 0 }, uDtR: { value: 1 / 60 }, uFrameR: E.shared ? E.shared.uFrame : { value: 0 }, uKit: { value: kitAtlas() } };
+    this.colors = { shorts: new THREE.Color(0.014, 0.014, 0.016), sock: new THREE.Color(0.72, 0.72, 0.7), shoe: new THREE.Color(0.68, 0.68, 0.67), glove: new THREE.Color(0.02, 0.02, 0.022) };
+    const bm = bodyMaterial(E, this.U, this.colors, MAXR), km = bikeMaterial(E, this.U);
     this.bodyMat = bm.material; this.bodyDepth = bm.depth;
-    this.bikeMat = bikeMaterial(E, this.U);
+    this.bikeMat = km.material; this.bikeDepth = km.depth;
     this.state = new Map();      // id → état d'animation
     this.list = [];
     this.meId = null;
     this.me = opts.me || {};
-    this.models = new Map();     // clé d'équipement → {body fin, body grossier, vélo, lots}
+    this.models = new Map();     // clé d'équipement → {corps aux trois niveaux, vélo, lots}
+    this.bodies = new Map();
     this.cameraMode = 'chase';
     this._m = new THREE.Matrix4(); this._m2 = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._e = new THREE.Euler(0, 0, 0, 'YXZ');
     this._p = new THREE.Vector3(); this._s = new THREE.Vector3(1, 1, 1);
-    this._pq = {}; this._pq2 = {};
+    this._pq = {}; this._pq2 = {}; this._near = new Float32Array(16);
+    this._ctx = { cp: 280, grade: 0, kappa: 0, ahead: 0, wet: 0, feed: false, win: 0, toLine: 1e9, bottle: true };
+    // voile des rayons lancés (roues proches)
+    this.veil = new Batch(this.group, veilGeometry(), veilMaterial(E), null, 48, [['aSpin', 4]]);
+    this.veil.mesh.castShadow = this.veil.mesh.receiveShadow = false;
+    if (E.addTransparent) E.addTransparent(this.veil.mesh);
     // phare du joueur : il éclaire la route la nuit (sans ombre ; allumé au crépuscule)
     this.lamp = new THREE.SpotLight('#fff3dc', 0, 70, 0.42, 0.55, 2);
     this.lamp.castShadow = false;
@@ -231,51 +123,57 @@ export class Riders {
     if (!opts.noBots) { this._botModel(sex, 0); this._botModel(sex, 1); }
   }
 
-  /** Équipement du joueur (magasin) : son modèle est reconstruit. */
+  /** Équipement du joueur (magasin) : son modèle est reconstruit, l'ancien libéré. */
   setGear(gear) {
     const G = normGear(Object.assign({ frame: 'aero', wheels: 'c45' }, gear || {}));
     const key = JSON.stringify(G);
     if (key === this.meKey) return;
+    const old = this.models.get('me|' + this.meKey);
     this.meKey = key;
     this.meGear = G;
     this._model('me|' + key, G, 1);
+    if (old) { for (const b of old.batches) b.dispose(this.group); this.models.delete(old.key); this.bodies.delete(old.key); }
   }
 
-  /** Modèle (corps fin et simplifié, vélo) d'un équipement, avec ses lots instanciés. */
+  /** Modèle (corps fin et simplifiés, vélo) d'un équipement, avec ses lots instanciés. */
   _model(key, G, cap) {
     if (this.models.has(key)) return this.models.get(key);
-    const bike = buildBike(G);
+    const bike = buildBike(G), me = cap === 1, D = this.detail;
     // le corps ne dépend que de la morphologie, de la position et de la tenue : les coureurs virtuels le partagent
-    const bodyKey = cap === 1 ? key : 'bot|' + G.sex;
-    this.bodies = this.bodies || new Map();
+    const bodyKey = me ? key : 'bot|' + G.sex;
     let BD = this.bodies.get(bodyKey);
     if (!BD) {
       const morph = morphology(G.sex);
       const P = plan(bike.layout, G.position, false, morph);
       const J = restJoints(P, bike.layout.BB, morph);
-      const fineGeo = buildBody(J, G, cap === 1 ? 0.0095 : 0.0125);
-      const midGeo = cap === 1 ? null : buildBody(J, G, 0.021);
-      const coarseGeo = cap === 1 ? null : buildBody(J, G, 0.036);
+      const [h, head, hand] = me ? D.me : D.bot;
+      let fineGeo = buildBody(J, G, h, { head, hand });
+      const pony = G.sex === 'f' && G.helmet !== 'none' && G.helmet !== 'tt';
+      let hair = null;
+      if (pony) {
+        const rest = ponytailRest(J, morph);
+        hair = { rest, inv: ponytailInverse(rest) };
+        fineGeo = mergeGeometries([fineGeo, ponytailGeometry(J, morph, COL.HAIR, me ? D.strands : 36)]);
+      }
+      const midGeo = me ? null : buildBody(J, G, 0.021), coarseGeo = me ? null : buildBody(J, G, 0.036);
       renameSkin(fineGeo); if (midGeo) renameSkin(midGeo); if (coarseGeo) renameSkin(coarseGeo);
-      BD = { morph, P, J, fineGeo, midGeo, coarseGeo, restInv: restInverse(J), stand: plan(bike.layout, 'hoods', true, morph) };
+      const racing = G.position === 'hoods' || G.position === 'drops' || G.position === 'tops';
+      BD = { morph, P, fineGeo, midGeo, coarseGeo, hair, restInv: restInverse(J), stand: plan(bike.layout, 'hoods', true, morph), tops: racing && bike.layout.F.bar !== 'flat' ? plan(bike.layout, 'tops', false, morph) : null };
       this.bodies.set(bodyKey, BD);
     }
-    const { morph, fineGeo, midGeo, coarseGeo } = BD, P = BD.P;
-    const far = cap === 1 ? null : buildBike(G, true);
-    const bodyAttrs = [['aJersey', 3], ['aAccent', 3], ['aLook', 4], ['aSkinRow', 4]];
-    const bikeAttrs = [['aPaint', 3], ['aPaint2', 3]];
+    const { morph, fineGeo, midGeo, coarseGeo } = BD;
+    const far = me ? null : buildBike(G, true);
+    const bodyLot = (geo, n) => new Batch(this.group, geo, this.bodyMat, this.bodyDepth, n, BODY_ATTRS), bikeLot = (geo, n) => new Batch(this.group, geo, this.bikeMat, this.bikeDepth, n, BIKE_ATTRS);
     const M = {
-      key, G, layout: bike.layout, morph, restInv: BD.restInv,
-      plans: { seat: P, stand: BD.stand },
-      fine: new Batch(this.group, fineGeo, this.bodyMat, this.bodyDepth, cap === 1 ? 1 : 16, bodyAttrs),
-      mid: midGeo ? new Batch(this.group, midGeo, this.bodyMat, this.bodyDepth, cap, bodyAttrs) : null,
-      coarse: coarseGeo ? new Batch(this.group, coarseGeo, this.bodyMat, this.bodyDepth, cap, bodyAttrs) : null,
-      bikeFar: far ? new Batch(this.group, far.static, this.bikeMat, null, cap, bikeAttrs) : null,
-      bike: new Batch(this.group, bike.static, this.bikeMat, null, cap, bikeAttrs),
-      front: new Batch(this.group, bike.front, this.bikeMat, null, cap, bikeAttrs),
-      rear: new Batch(this.group, bike.rear, this.bikeMat, null, cap, bikeAttrs),
-      crank: new Batch(this.group, bike.crank, this.bikeMat, null, cap, bikeAttrs),
+      key, G, layout: bike.layout, morph, restInv: BD.restInv, hair: BD.hair, spokes: bike.spokes,
+      plans: { seat: BD.P, stand: BD.stand, tops: BD.tops },
+      fine: bodyLot(fineGeo, me ? 1 : D.near * 2),
+      mid: midGeo ? bodyLot(midGeo, cap) : null,
+      coarse: coarseGeo ? bodyLot(coarseGeo, cap) : null,
+      bikeFar: far ? bikeLot(far.static, cap) : null,
+      bike: bikeLot(bike.static, cap), front: bikeLot(bike.front, cap), rear: bikeLot(bike.rear, cap), crank: bikeLot(bike.crank, cap),
     };
+    M.batches = [M.fine, M.mid, M.coarse, M.bike, M.bikeFar, M.front, M.rear, M.crank].filter(Boolean);
     this.models.set(key, M);
     return M;
   }
@@ -295,84 +193,138 @@ export class Riders {
     this.meId = meId;
   }
 
-  _anim(o, dt) {
-    let a = this.state.get(o.id);
-    if (!a) {
-      const h = hashStr(o.id);
-      a = { crank: (h % 628) / 100, wheel: 0, stand: 0, tuck: 0, roll: 0, look: 0, h, lastS: o.s, yawRate: 0, latPrev: o.lat || 0, steer: 0 };
-      this.state.set(o.id, a);
-    }
-    const v = Math.max(0, o.v || 0);
-    a.wheel += v / WHEEL_R * dt;
-    const pedaling = (o.P === undefined ? v > 1 : o.P > 15) && v > 0.3 && !o.st;
-    if (pedaling) {
-      const wheelRpm = v / (2 * Math.PI * WHEEL_R) * 60;
-      const ratio = Math.max(1.3, Math.min(4.4, wheelRpm / 88));
-      a.crank += (wheelRpm / ratio) / 60 * Math.PI * 2 * dt;
-    } else {
-      const target = Math.round((a.crank - Math.PI / 2) / Math.PI) * Math.PI + Math.PI / 2;
-      a.crank += (target - a.crank) * (1 - Math.exp(-dt * 4));
-    }
-    a.stand += ((o.standing ? 1 : 0) - a.stand) * (1 - Math.exp(-dt * 5));
-    a.tuck += ((o.tuck ? 1 : 0) - a.tuck) * (1 - Math.exp(-dt * 3));
+  _newState(o) {
+    const a = newState(hashStr(o.id), o.s, o.lat || 0);
+    Object.assign(a, {
+      stand: 0, pony: new Ponytail(), v: 0, lod: 0, lodOld: 0, lodT: 1, far: false, seen: false, col: null, colSrc: '',
+      B: new Float32Array(COL.N * 16), M: new THREE.Matrix4(), parts: [0, 1, 2, 3].map(() => new THREE.Matrix4()), age: -1,
+      skin: SKINS[a.h % SKINS.length], number: 2 + (a.h >>> 7) % 217,
+      body: { aJersey: [0, 0, 0, 1], aAccent: [0, 0, 0], aLook: [0, 0, 0, 0], aSkinRow: [0, 0, 0, 0] }, bike: { aPaint: [0, 0, 0, 1], aPaint2: [0, 0, 0, 0] },
+    });
+    this.state.set(o.id, a);
     return a;
   }
 
+  // couleurs d'un coureur (recalculées si sa couleur change)
+  _paint(a, o, isMe, sex) {
+    const src = o.color + '|' + o.bikeColor + sex + isMe;
+    if (a.colSrc === src) return;
+    a.colSrc = src;
+    const col = hex(o.color || '#6f6d66'), acc = isMe ? hex('#1d1a2b') : accentOf(col, a.h), helmet = isMe ? col : a.h % 2 ? [0.8, 0.8, 0.8] : col, V = a.body;
+    const paint = isMe ? hex(o.bikeColor || '#22252b') : col, paint2 = isMe ? col : acc;
+    for (let k = 0; k < 3; k++) { V.aJersey[k] = col[k]; V.aAccent[k] = acc[k]; V.aLook[k] = helmet[k]; V.aSkinRow[k] = a.skin[k]; a.bike.aPaint[k] = paint[k]; a.bike.aPaint2[k] = paint2[k]; }
+    // motif du maillot ; + 10 : pas de barbe
+    V.aLook[3] = (isMe ? 1 : TEAM_PATTERNS[a.h % TEAM_PATTERNS.length]) + (sex === 'f' ? 10 : 0);
+  }
+
+  _state(row, st) {
+    const D = this.boneData, o = row * ROW_W * 4 + COL.STATE * 4;
+    for (const k in st) D[o + ST[k]] = st[k];
+  }
+
   update(dt, camera) {
-    const W = this.world, path = W.path, cam = camera.position;
-    for (const M of this.models.values()) for (const b of [M.fine, M.mid, M.coarse, M.bike, M.bikeFar, M.front, M.rear, M.crank]) if (b) b.begin();
-    const list = this.list || [];
-    let row = 0;
+    const W = this.world, path = W.path, cam = camera.position, D = this.detail, C = this._ctx, stamp = this._stamp = (this._stamp || 0) + 1;
+    this.U.uTimeR.value += dt; this.U.uDtR.value = dt;
+    if (!this.engine.shared) this.U.uFrameR.value++;
+    for (const M of this.models.values()) for (const b of M.batches) b.begin();
+    this.veil.begin();
+    const list = this.list || [], zoom = Math.tan(camera.fov * Math.PI / 360) / TAN_REF;
+    const wet = W.atmo.u.uWet.value, line = W.end && W.route ? W.route.sEnd : null, feeds = W.points && W.points.feeds;
     const meM = this.models.get('me|' + this.meKey);
+    // rang des plus proches : seuls quelques-uns ont le corps détaillé
+    const N = this._near.fill(1e9); let lead = -1e9;
     for (const o of list) {
-      if (row >= CROWD_ROW) break;
+      if (o.kind !== 'ghost' && o.s > lead) { lead = o.s; this._lead = o.id; }
+      if (o.id === this.meId) continue;
+      const q = path.sample(o.s, this._pq), d = Math.hypot(q.x + q.rx * (o.lat || 0) - cam.x, q.z + q.rz * (o.lat || 0) - cam.z) * zoom;
+      o._d = d;
+      for (let k = 0; k < D.near; k++) if (d < N[k]) { N.copyWithin(k + 1, k, D.near - 1); N[k] = d; break; }
+    }
+    const nearest = N[D.near - 1];
+    let row = 0;
+    for (const o of list) {
+      if (row >= MAXR) break;
       const isMe = o.id === this.meId;
-      const q = path.sample(o.s, this._pq);
-      const lat = o.lat || 0;
-      const x = q.x + q.rx * lat, z = q.z + q.rz * lat, y = q.y + 0.04;
-      const dx = x - cam.x, dz = z - cam.z, d = Math.hypot(dx, dz);
-      if (!isMe && d > VIS_D) continue;
-      const a = this._anim(o, dt);
-      const M = isMe && meM ? meM : this._botModel(o.sex === 'f' || (o.sex === undefined && this.meGear.sex === 'f') ? 'f' : 'm', a.h % 3 === 0 ? 1 : 0);
+      if (!isMe && o._d > VIS_D) continue;
+      const q = path.sample(o.s, this._pq), lat = o.lat || 0, v = Math.max(0, o.v || 0);
+      const x = q.x + q.rx * lat, z = q.z + q.rz * lat, y = q.y + 0.04, tx = q.tx, tz = q.tz, grade = q.grade;
+      const a = this.state.get(o.id) || this._newState(o);
+      const sex = o.sex === 'f' || (o.sex === undefined && this.meGear.sex === 'f') ? 'f' : 'm';
+      const M = isMe && meM ? meM : this._botModel(sex, a.h % 3 === 0 ? 1 : 0);
+      this._paint(a, o, isMe, M.G.sex);
       // cap, inclinaison dans les virages, pente
-      const q2 = path.sample(o.s + 2, this._pq2);
-      const yaw0 = Math.atan2(q.tx, q.tz), yaw1 = Math.atan2(q2.tx, q2.tz);
-      let dyaw = yaw1 - yaw0; if (dyaw > Math.PI) dyaw -= 2 * Math.PI; if (dyaw < -Math.PI) dyaw += 2 * Math.PI;
-      const kappa = dyaw / 2;
-      const latV = dt > 0 ? (lat - a.latPrev) / dt : 0;
+      const yaw0 = Math.atan2(tx, tz), turn = (s) => { const p = path.sample(s, this._pq2), d = Math.atan2(p.tx, p.tz) - yaw0; return d > Math.PI ? d - 2 * Math.PI : d < -Math.PI ? d + 2 * Math.PI : d; };
+      const kappa = turn(o.s + 2) / 2;
+      const latV = dt > 0 ? clampV((lat - a.latPrev) / dt, 6) : 0;
       a.latPrev = lat;
-      const v = Math.max(0, o.v || 0);
       a.steer += (Math.atan2(latV, Math.max(2, v)) - a.steer) * (1 - Math.exp(-dt * 4));
       const rollT = -Math.atan(v * v * kappa / 9.81) - a.steer * 0.8;
       a.roll += (Math.max(-0.6, Math.min(0.6, rollT)) - a.roll) * (1 - Math.exp(-dt * 6));
-      const sway = Math.sin(a.crank) * 0.12 * a.stand;
-      this._e.set(-Math.atan(q.grade), yaw0 + a.steer, a.roll + sway);
+      a.v = v;
+      C.cp = o.cp || 280; C.grade = grade; C.kappa = kappa; C.ahead = turn(o.s + 7 + v * 1.3); C.wet = wet; C.bottle = !!M.layout.F.bottle && !M.plans.seat.elbows;
+      C.toLine = line === null ? 1e9 : line - o.s; C.win = 0;
+      if (C.toLine < 60 && C.toLine > -5) { if (!this.winner || this.winner.at < this.U.uTimeR.value - 600) { if (o.id === this._lead) this.winner = { id: o.id, at: this.U.uTimeR.value }; } C.win = this.winner && this.winner.id === o.id ? 1 : isMe ? 2 : 0; }
+      C.feed = false; if (feeds) for (const f of feeds) if (o.s > f.s0 && o.s < f.s1) C.feed = true;
+      advance(a, o, dt, C);
+      a.stand = Math.max(0, Math.min(1, a.st.x));
+      this._e.set(-Math.atan(grade), yaw0 + a.steer + 0.4 * (a.bar - C.kappa * 1.07) * a.st.x, a.roll + a.sway);
       this._q.setFromEuler(this._e);
       this._m.compose(this._p.set(x, y, z), this._q, this._s);
-      // pose du corps → texture des os
-      this._pose(M, a, row);
-      const look = [];
-      const col = hex(o.color || '#6f6d66');
-      const acc = isMe ? hex('#1d1a2b') : accentOf(col, a.h);
-      const helmet = isMe ? col : (a.h % 2 ? [0.9, 0.9, 0.9] : col);
-      const pat = isMe ? 1 : TEAM_PATTERNS[a.h % TEAM_PATTERNS.length];
-      look.push(helmet[0], helmet[1], helmet[2], pat);
-      const sk = SKINS[a.h % SKINS.length];
-      const vals = { aJersey: col, aAccent: acc, aLook: look, aSkinRow: [sk[0], sk[1], sk[2], row] };
-      const lod = isMe || !M.mid ? M.fine : d < FINE_D && M.fine.n < M.fine.cap ? M.fine : d < MID_D ? M.mid : M.coarse;
-      lod.push(this._m, vals);
-      // vélo : cadre, roues, pédalier ; au loin, un seul maillage allégé
-      const paint = isMe ? hex(o.bikeColor || '#22252b') : col, paint2 = isMe ? col : acc;
-      const pv = { aPaint: paint, aPaint2: paint2 };
-      if (!isMe && M.bikeFar && d > MID_D) { M.bikeFar.push(this._m, pv); o._lean = a.roll; row++; continue; }
-      M.bike.push(this._m, pv);
-      const L = M.layout;
-      this._m2.makeRotationX(a.wheel).setPosition(L.frontAxle);
-      M.front.push(this._m2.premultiply(this._m), pv);
-      this._m2.makeRotationX(a.wheel).setPosition(L.rearAxle);
-      M.rear.push(this._m2.premultiply(this._m), pv);
-      this._m2.makeRotationX(a.crank).setPosition(L.BB);
-      M.crank.push(this._m2.premultiply(this._m), pv);
+      // pose du corps → texture des os ; au loin, une image sur trois (chacun son tour)
+      const base = row * ROW_W * 4, T = this.boneData, P = base + COL.PREV * 16;
+      const fresh = a.age !== stamp - 1, rel = fresh ? _a.identity() : _a.multiplyMatrices(_inv.copy(this._m).invert(), a.M);
+      const R = rel.elements;
+      if (!fresh) for (let b = 0; b < COL.N; b++) mulInto(R, a.B, b * 16, T, P + b * 16);
+      if (isMe || fresh || o._d < FAR_ANIM || (row + stamp) % 3 === 0) { poseRider(M, a, T, base, dt); a.B.set(T.subarray(base, base + COL.N * 16)); } else T.set(a.B, base);
+      if (fresh) T.copyWithin(P, base, base + COL.N * 16);
+      a.M.copy(this._m); a.age = stamp;
+      const S = a.out, o4 = base + COL.STATE * 4, L = M.layout, hide = isMe && this.cameraMode === 'rider' ? 1 : 0;
+      T[o4 + ST.speed] = v; T[o4 + ST.effort] = Math.min(1, a.effort); T[o4 + ST.sweat] = a.sweat; T[o4 + ST.seed] = (a.h % 9973) / 9973;
+      T[o4 + ST.stand] = a.stand; T[o4 + ST.hipL] = S.hipL; T[o4 + ST.hipR] = S.hipR; T[o4 + ST.breath] = a.breath;
+      T[o4 + ST.jaw] = S.jaw; T[o4 + ST.lid] = S.lid; T[o4 + ST.steer] = a.bar; T[o4 + ST.chain] = a.chain;
+      T[o4 + ST.dirt] = a.dirt; T[o4 + ST.hide] = hide; T[o4 + ST.spin] = v; T[o4 + ST.number] = isMe ? 1 : a.number;
+      T[o4 + ST.gazeX] = S.gazeX; T[o4 + ST.gazeY] = S.gazeY; T[o4 + ST.wet] = wet; T[o4 + ST.squint] = S.squint;
+      const ax = this._p.copy(L.htTop).sub(L.htBot).normalize();
+      T[o4 + ST.headY] = L.htBot.y; T[o4 + ST.headZ] = L.htBot.z; T[o4 + ST.axisY] = ax.y; T[o4 + ST.axisZ] = ax.z;
+      T[o4 + ST.cadence] += ((S.cadence * 9.5493) - T[o4 + ST.cadence]) * (fresh ? 1 : 1 - Math.exp(-dt * 2));
+      /* --- niveau de détail : d'après la taille à l'écran, avec une marge ; l'ancien et le nouveau se fondent en un tiers de seconde --- */
+      const V = a.body, K = a.bike, d = o._d;
+      V.aSkinRow[3] = row;
+      if (isMe) { V.aJersey[3] = 1; M.fine.push(this._m, V); }
+      else {
+        const m = a.lod === 0 ? 1.12 : 1, want = d < D.fine * m && d <= nearest * m && M.fine.n < M.fine.cap ? 0 : d < D.mid * (a.lod <= 1 ? 1.1 : 1) ? 1 : 2;
+        if (fresh) { a.lod = a.lodOld = want; a.lodT = 1; } else if (want !== a.lod && a.lodT >= 1) { a.lodOld = a.lod; a.lod = want; a.lodT = 0; }
+        a.lodT = Math.min(1, a.lodT + dt * 3);
+        const lots = [M.fine, M.mid, M.coarse];
+        V.aJersey[3] = Math.max(0.002, a.lodT); lots[a.lod].push(this._m, V);
+        if (a.lodT < 1) { V.aJersey[3] = -Math.max(0.002, a.lodT); lots[a.lodOld].push(this._m, V); }
+      }
+      // vélo : cadre, roues, pédalier ; au loin, un seul maillage allégé (même fondu)
+      const wasFar = !isMe && a.lodOld === 2, isFar = !isMe && a.lod === 2, blend = !isMe && wasFar !== isFar && a.lodT < 1 ? Math.max(0.002, a.lodT) : 1;
+      const parts = T, pb = base + COL.PARTS * 16;
+      const part = (lot, k, w, f) => {
+        K.aPaint[3] = f; K.aPaint2[3] = row + 256 * k; lot.push(w, K);
+        if (fresh) _b.identity(); else _b.multiplyMatrices(_inv.copy(w).invert(), a.parts[k]);
+        _b.toArray(parts, pb + k * 16); a.parts[k].copy(w);
+      };
+      if (isFar || blend < 1) { K.aPaint[3] = isFar ? blend : -blend; K.aPaint2[3] = row; M.bikeFar.push(this._m, K); }
+      if (!isFar || blend < 1) {
+        const f = isFar ? -blend : blend, w = this._m2;
+        part(M.bike, PIECE.FRAME, this._m, f);
+        // roue avant : elle tourne sur son axe et avec la fourche
+        w.makeRotationAxis(ax, a.bar); _b.makeTranslation(0, -L.htBot.y, -L.htBot.z); w.multiply(_b); _b.makeTranslation(0, L.htBot.y, L.htBot.z); w.premultiply(_b);
+        _b.makeTranslation(L.frontAxle.x, L.frontAxle.y, L.frontAxle.z); w.multiply(_b).premultiply(this._m);
+        if (o._d < 30 || isMe) this._veil(w, M.spokes.front, v);
+        w.multiply(_b.makeRotationX(a.wheel)); part(M.front, PIECE.FRONT, w, f);
+        w.makeTranslation(L.rearAxle.x, L.rearAxle.y, L.rearAxle.z).premultiply(this._m);
+        if (o._d < 30 || isMe) this._veil(w, M.spokes.rear, v);
+        w.multiply(_b.makeRotationX(a.wheel)); part(M.rear, PIECE.REAR, w, f);
+        w.makeRotationX(a.crank).setPosition(L.BB).premultiply(this._m); part(M.crank, PIECE.CRANK, w, f);
+      } else {
+        // la matrice du vélo entier sert aussi au maillage allégé
+        rel.toArray(parts, pb);
+        a.parts[0].copy(this._m); a.parts[1].copy(this._m); a.parts[2].copy(this._m); a.parts[3].copy(this._m);
+      }
       o._lean = a.roll;
       if (isMe) {
         const night = this.world.atmo && this.world.atmo.night !== undefined ? this.world.atmo.night : 0;
@@ -382,88 +334,24 @@ export class Riders {
       }
       row++;
     }
+    for (const M of this.models.values()) for (const b of M.batches) b.end();
+    this.veil.end();
+    if (this.crowd) { this.crowd.update(dt, cam); this.crowdNear = this.crowd.near; }
     this.boneTex.needsUpdate = true;
-    for (const M of this.models.values()) for (const b of [M.fine, M.mid, M.coarse, M.bike, M.bikeFar, M.front, M.rear, M.crank]) if (b) b.end();
-    this._updateCrowd(cam);
-    // vue cycliste : on ne dessine pas son propre corps (la tête cacherait la route)
-    if (meM) meM.fine.mesh.visible = this.cameraMode !== 'rider';
   }
 
-  _pose(M, a, row) {
-    const S = M.plans.seat, T = M.plans.stand;
-    const st = a.stand, tk = a.tuck * (1 - st) * (S.tuckK || 1);
-    const lerpV = (p, q, t) => p.clone().lerp(q, t);
-    const P = {
-      pelvis: lerpV(S.pelvis, T.pelvis, st), shoulder: lerpV(S.shoulder, T.shoulder, st),
-      hands: [lerpV(S.hands[0], T.hands[0], st), lerpV(S.hands[1], T.hands[1], st)],
-      elbows: S.elbows && st < 0.5 ? S.elbows : null,
-    };
-    if (tk > 0.01) {
-      // recroquevillé : le bassin bascule en avant sur la selle (il ne descend presque pas), les épaules descendent sur le cintre
-      P.pelvis.y -= 0.012 * tk; P.pelvis.z += 0.025 * tk; P.shoulder.y -= 0.15 * tk; P.shoulder.z += 0.075 * tk;
-      if (S.drops) { P.hands[0].lerp(S.drops[0], tk); P.hands[1].lerp(S.drops[1], tk); }
-    }
-    // le haut du corps d'un coureur reste presque immobile assis ; en danseuse, il monte et descend à chaque coup de pédale
-    const bob = Math.sin(a.crank * 2) * (0.003 + 0.007 * st);
-    P.pelvis.y += bob; P.shoulder.y += bob * 0.6;
-    const sw = -Math.sin(a.crank) * 0.08 * st;
-    P.pelvis.x += sw; P.shoulder.x += sw * 1.4;
-    // le bassin bascule un peu sur la selle : la hanche de la jambe qui pousse descend
-    const jo = { look: a.steer * 0.25, roll: 0.03 * Math.cos(a.crank) * (1 - st), stand: st };
-    // en danseuse, le bassin se lève de ce que la jambe permet (jamais jambe tendue ni pied décollé de la pédale)
-    if (st > 0.01) fitPelvisToLegs(P, a.crank, M.layout.BB, M.morph, jo);
-    const J = joints(P, a.crank, M.layout.BB, M.morph, jo);
-    const ends = boneEnds(J);
-    const D = this.boneData, base = row * NB * 16;
-    for (let b = 0; b < NB; b++) {
-      const [p, q, lat] = ends[b];
-      boneFrame(p, q, lat, this._m2, b === 2 ? a.steer * 0.25 : 0);
-      this._m2.multiply(M.restInv[b]);
-      this._m2.toArray(D, base + b * 16);
-    }
+  _veil(w, sp, v) {
+    if (!sp.n || v < 4) return;
+    const s = this._spin || (this._spin = { aSpin: [0, 0, 0, 0] }), q = s.aSpin;
+    q[0] = sp.r; q[1] = sp.n; q[2] = v; q[3] = sp.dark ? 1 : 0;
+    this.veil.push(w, s);
   }
 
-  /** Public au bord de la route (roadside.js) : [{x, y, z, yaw, up (bras levés)}] ; dessiné près de la caméra. */
+  /** Public au bord de la route (roadside.js) : [{x, y, z, yaw, up (bras levés)}] ; dessiné près de la caméra (rider-crowd.js). */
   addCrowd(list) {
-    this.crowdList = list || [];
-    if (!this.crowdList.length) return;
-    // os de la ligne du public à l'identité : chacun reste dans sa pose de référence (debout)
-    const D = this.boneData, base = CROWD_ROW * NB * 16, I = new THREE.Matrix4().toArray();
-    for (let b = 0; b < NB; b++) D.set(I, base + b * 16);
-    this.boneTex.needsUpdate = true;
-    const bodyAttrs = [['aJersey', 3], ['aAccent', 3], ['aLook', 4], ['aSkinRow', 4]];
-    this.crowdModels = [['m', false], ['m', true], ['f', false]].map(([sex, up]) => {
-      const J = standingJoints(sex, up);
-      const geo = buildBody(J, { helmet: 'none', glasses: 'none', clothing: 'loose', socks: 'short', shoes: 'flat', sex }, 0.026);
-      renameSkin(geo);
-      return new Batch(this.group, geo, this.bodyMat, this.bodyDepth, 900, bodyAttrs);
-    });
-    this._crowdAt = new THREE.Vector3(1e9, 0, 0);
-  }
-
-  _updateCrowd(cam) {
-    if (!this.crowdModels || cam.distanceToSquared(this._crowdAt) < 64) return;
-    this._crowdAt.copy(cam);
-    const T = this.world.terrain;
-    for (const b of this.crowdModels) b.begin();
-    const R2 = 240 * 240, m = this._m, q = this._q, up = new THREE.Vector3(0, 1, 0);
-    let near = 0;
-    for (let i = 0; i < this.crowdList.length; i++) {
-      const c = this.crowdList[i];
-      const dx = c.x - cam.x, dz = c.z - cam.z;
-      if (dx * dx + dz * dz > R2) continue;
-      if (dx * dx + dz * dz < 1600) near++;
-      if (c.gy === undefined) { const h = T.heightAt(c.x, c.z); if (h === null) continue; c.gy = Math.max(h, c.y - 1.5); }
-      const h = hashStr('p' + i);
-      const b = this.crowdModels[c.up ? 1 : h % 4 === 0 ? 2 : 0];
-      q.setFromAxisAngle(up, c.yaw);
-      m.compose(this._p.set(c.x, c.gy, c.z), q, this._s.set(1, 0.94 + (h % 13) / 100, 1));
-      const shirt = CROWD_COLORS[h % CROWD_COLORS.length];
-      const sk = SKINS[(h >>> 3) % SKINS.length];
-      b.push(m, { aJersey: shirt, aAccent: shirt, aLook: [0.1, 0.1, 0.1, 0], aSkinRow: [sk[0], sk[1], sk[2], CROWD_ROW] });
-    }
-    for (const b of this.crowdModels) b.end();
-    this.crowdNear = near;
+    if (!list || !list.length) return;
+    const make = (geo, cap) => { renameSkin(geo); return new Batch(this.group, geo, this.bodyMat, this.bodyDepth, cap, BODY_ATTRS); };
+    this.crowd = new Crowd(this.world, this.group, this.U, list, make, { D: this.boneData, W: ROW_W * 4, first: MAXR, prev: COL.PREV, skins: SKINS, state: (row, st) => this._state(row, st) });
   }
 
   /** Position du joueur pour la caméra (vue cycliste : la tête). */
@@ -473,26 +361,7 @@ export class Riders {
   }
 }
 
-const CROWD_COLORS = ['#c8102e', '#f2c230', '#ffffff', '#1f5fbf', '#2f8f5a', '#e8e4dc', '#222222', '#ff7a1a', '#7a2a8c', '#9fc5e8', '#f4a6c0', '#556b2f'].map((c) => hex(c));
-
-/** Articulations d'un spectateur debout (face à +z), bras le long du corps ou levés. */
-function standingJoints(sex, up) {
-  const f = sex === 'f', s = f ? 0.95 : 1;
-  const J = {
-    pelvis: new THREE.Vector3(0, 0.95 * s, 0), chest: new THREE.Vector3(0, 1.2 * s, 0.0), neck: new THREE.Vector3(0, 1.45 * s, -0.005),
-    head: new THREE.Vector3(0, 1.6 * s, 0.015),
-  };
-  for (const [k, sx] of [['L', -1], ['R', 1]]) {
-    J['sh' + k] = new THREE.Vector3(sx * (f ? 0.17 : 0.19), 1.41 * s, -0.01);
-    if (up) { J['el' + k] = new THREE.Vector3(sx * 0.3, 1.66 * s, 0.03); J['wr' + k] = new THREE.Vector3(sx * 0.34, 1.92 * s, 0.05); J['hd' + k] = new THREE.Vector3(sx * 0.35, 2.02 * s, 0.05); }
-    else { J['el' + k] = new THREE.Vector3(sx * 0.23, 1.13 * s, -0.02); J['wr' + k] = new THREE.Vector3(sx * 0.25, 0.88 * s, 0.03); J['hd' + k] = new THREE.Vector3(sx * 0.26, 0.79 * s, 0.04); }
-    J['hip' + k] = new THREE.Vector3(sx * 0.09, 0.92 * s, 0.01);
-    J['kn' + k] = new THREE.Vector3(sx * 0.1, 0.5 * s, 0.03);
-    J['an' + k] = new THREE.Vector3(sx * 0.1, 0.09, -0.01);
-    J['toe' + k] = new THREE.Vector3(sx * 0.11, 0.09, 0.14);   // l'os du pied est parallèle à la semelle : pied à plat
-  }
-  return J;
-}
+const clampV = (x, m) => Math.max(-m, Math.min(m, x));
 
 function renameSkin(g) {
   g.setAttribute('aSkinI', new THREE.Float32BufferAttribute(Float32Array.from(g.attributes.skinIndex.array), 4));

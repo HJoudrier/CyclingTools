@@ -1,13 +1,12 @@
 /* Virtual Ride 3D Réaliste — terrain : tuiles calculées par des fils à part (terrain-worker.js), en trois niveaux de détail autour
    de la caméra (2 m, 8 m et 32 m entre les sommets, jusqu'à l'horizon). Une tuile grossière laisse un trou là où les tuiles fines
    sont prêtes ; une jupe le long du bord des tuiles fines cache les petites fentes.
-   Le matériau mélange huit sols (herbe, herbe sèche, sous-bois, terre, roche, neige, gravier, boue) selon des poids par sommet, en
-   tenant compte de la hauteur de chaque texture (les cailloux affleurent entre les herbes), avec une seconde lecture tournée pour
-   casser la répétition, la roche plaquée sur trois axes dans les pentes, les sillons et rangs des champs, la neige sur les faces
-   tournées vers le ciel, et le sol qui fonce et brille sous la pluie. */
+   Les tuiles lointaines ont en plus une carte de relief (normale, creux, grands couloirs) bien plus fine que leur maille, rangée dans
+   un tableau de textures dont les couches sont prêtées aux tuiles chargées et reprises quand elles s'en vont (texture virtuelle) :
+   ravins et arêtes se lisent au pixel, et l'éclairage est le même de part et d'autre d'un changement de niveau.
+   La matière du sol (couches, mélange par la hauteur, anti-répétition, roche, neige…) est dans mat-ground.js. */
 import * as THREE from 'three';
-import { NOISE } from './glsl.js';
-import { SAMPLE, GROUND_TILE } from './textures.js';
+import { GROUND_SHADE, matDefines } from './mat-ground.js';
 
 const LEVELS = [
   { size: 128, seg: 64 },
@@ -15,163 +14,52 @@ const LEVELS = [
   { size: 2048, seg: 64 },
 ];
 
+/** Carte de relief des tuiles lointaines par niveau de qualité : pixels de côté, couches (nombre de tuiles qui peuvent en avoir une). */
+const MACRO = [{ size: 128, layers: 110 }, { size: 256, layers: 168 }, { size: 256, layers: 250 }];
+
 const TERRAIN_VERT_PARS = /* glsl */`
 attribute vec4 aW0;
 attribute vec4 aW1;
 attribute vec3 aTint;
-attribute float aStripe;
+attribute vec3 aGeo;      // rangs des champs, creux et arêtes, couche de la carte de relief (−1 : aucune)
 varying vec3 vWPos;
 varying vec3 vWNorm;
 varying vec4 vW0;
 varying vec4 vW1;
 varying vec3 vTint;
+varying vec2 vLoc;
+varying vec2 vMUv;
+varying float vCav;
 flat varying float vStripe;
+flat varying float vMLayer;
+uniform float uMacroSize;
 `;
 const TERRAIN_VERT = /* glsl */`
 vec4 tw = modelMatrix * vec4(transformed, 1.0);
 vWPos = tw.xyz;
 vWNorm = normalize(mat3(modelMatrix) * objectNormal);
-vW0 = aW0; vW1 = aW1; vTint = aTint; vStripe = aStripe;
+vW0 = aW0; vW1 = aW1; vTint = aTint; vStripe = aGeo.x; vCav = aGeo.y; vMLayer = aGeo.z;
+// position à une période de 480 m près (multiple de toutes les tailles de texture) : précise loin de l'origine du monde
+vLoc = transformed.xz + mod(modelMatrix[3].xz, 480.0);
+// les pixels extrêmes de la carte tombent sur les bords de la tuile
+vMUv = (uv * (uMacroSize - 1.0) + 0.5) / uMacroSize;
 `;
 
-export const GROUND_FRAG_PARS = NOISE + SAMPLE + /* glsl */`
-uniform sampler2DArray uGA, uGB;
-uniform float uTile[8];
-uniform float uWet, uSnow, uTimeT;
-uniform vec2 uRowDir;
-uniform vec3 uSoilRow, uVineRow, uLavender;
-varying vec3 vWPos;
-varying vec3 vWNorm;
-varying vec4 vW0;
-varying vec4 vW1;
-varying vec3 vTint;
-flat varying float vStripe;
-vec3 gAlb; float gRough; vec3 gNorm; float gAO;
-mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
-// une couche lue deux fois (décalée et tournée), mélangée selon un bruit lent : la répétition ne se voit plus
-void layerSample(int i, vec2 xz, float blend, out vec4 A, out vec4 Bn) {
-  float L = float(i);
-  vec2 uv = xz / uTile[i];
-  vec4 a1 = texA(uGA, uv, L), b1 = texB(uGB, uv, L);
-  if (blend > 0.01) {
-    vec2 uv2 = rot(1.7) * uv * 0.83 + vec2(0.37, 0.61);
-    vec4 a2 = texA(uGA, uv2, L), b2 = texB(uGB, uv2, L);
-    b2.xy = rot(-1.7) * b2.xy;
-    A = mix(a1, a2, blend); Bn = mix(b1, b2, blend);
-  } else { A = a1; Bn = b1; }
-}
-void triRock(vec3 p, vec3 N, out vec4 A, out vec4 Bn) {
-  vec3 w = pow(abs(N), vec3(4.0)); w /= dot(w, vec3(1.0));
-  float t = uTile[4];
-  vec4 ax = texA(uGA, p.zy / t, 4.0), ay = texA(uGA, p.xz / t, 4.0), az = texA(uGA, p.xy / t, 4.0);
-  vec4 bx = texB(uGB, p.zy / t, 4.0), by = texB(uGB, p.xz / t, 4.0), bz = texB(uGB, p.xy / t, 4.0);
-  A = ax * w.x + ay * w.y + az * w.z;
-  // normales (mélange « whiteout ») : chaque plan perturbe la normale autour de son axe
-  vec3 nx = vec3(bx.xy + N.zy, abs(N.x)).zyx; nx.x *= sign(N.x);
-  vec3 ny = vec3(by.xy + N.xz, abs(N.y)).xzy; ny.y *= sign(N.y);
-  vec3 nz = vec3(bz.xy + N.xy, abs(N.z)); nz.z *= sign(N.z);
-  vec3 n = normalize(nx * w.x + ny * w.y + nz * w.z);
-  Bn = vec4(n, 0.0);
-  Bn.z = bx.z * w.x + by.z * w.y + bz.z * w.z;
-  Bn.w = bx.w * w.x + by.w * w.y + bz.w * w.z;
-  gNorm = n;
-}
-void groundShade(vec3 P, vec3 N, float dist) {
-  float w[8];
-  w[0] = vW0.x; w[1] = vW0.y; w[2] = vW0.z; w[3] = vW0.w; w[4] = vW1.x; w[5] = vW1.y; w[6] = vW1.z; w[7] = vW1.w;
-  // neige fraîche sur les faces tournées vers le ciel
-  float snowK = uSnow * smoothstep(0.45, 0.8, N.y) * (0.75 + 0.25 * vnoise(P.xz * 0.15));
-  w[5] = max(w[5], snowK);
-  float blend = smoothstep(0.35, 0.65, vnoise(P.xz / 19.0)) * (1.0 - smoothstep(250.0, 500.0, dist));
-  vec3 T = normalize(vec3(1.0, 0.0, 0.0) - N * N.x), Bt = normalize(vec3(0.0, 0.0, 1.0) - N * N.z);
-  vec4 As[8]; vec4 Rs[8]; vec3 Ns[8]; float Hs[8];
-  float hmax = -9.0;
-  // chaque couche présente : albédo et hauteur, normale, rugosité et occlusion
-  for (int i = 0; i < 8; i++) {
-    Hs[i] = -9.0;
-    if (w[i] < 0.004) continue;
-    vec4 A, Bn;
-    vec3 n;
-    if (i == 4) { triRock(P, N, A, Bn); n = gNorm; }
-    else {
-      layerSample(i, P.xz, blend, A, Bn);
-      float nz = sqrt(max(0.0, 1.0 - dot(Bn.xy, Bn.xy)));
-      n = normalize(T * Bn.x + Bt * Bn.y + N * nz);
-    }
-    As[i] = A; Rs[i] = Bn; Ns[i] = n;
-    Hs[i] = A.a + w[i] * 1.6;
-    hmax = max(hmax, Hs[i]);
-  }
-  // transition par la hauteur : seules les couches proches du maximum comptent
-  vec3 alb = vec3(0.0), nsum = vec3(0.0); float rough = 0.0, ao = 0.0, tot = 0.0;
-  for (int i = 0; i < 8; i++) {
-    if (Hs[i] < -5.0) continue;
-    float b = max(Hs[i] - hmax + 0.25, 0.0);
-    if (b <= 0.0) continue;
-    vec3 a = As[i].rgb;
-    if (i == 0 || i == 1 || i == 3) a *= vTint;
-    alb += a * b; rough += Rs[i].z * b; ao += Rs[i].w * b; nsum += Ns[i] * b; tot += b;
-  }
-  alb /= tot; rough /= tot; ao /= tot;
-  vec3 n = normalize(nsum);
-  // variations lentes de teinte et de clarté (le sol n'est jamais uniforme)
-  float macro = vnoise(P.xz / 61.0) * 0.6 + vnoise(P.xz / 7.3) * 0.4;
-  alb *= 0.86 + 0.28 * macro;
-  // sillons et rangs des champs (attribut de Bike3D : 1 labour, 2 vigne, 3 lavande, 4 tournesol, 5 citrouille ; +8 tourné de 90°)
-  float sk = mod(vStripe, 8.0);
-  if (sk > 0.5) {
-    vec2 rd = vStripe > 7.5 ? vec2(-uRowDir.y, uRowDir.x) : uRowDir;
-    float across = dot(P.xz, vec2(-rd.y, rd.x));
-    float spacing = sk < 1.5 ? 0.8 : sk < 2.5 ? 3.2 : sk < 3.5 ? 2.6 : sk < 4.5 ? 0.8 : 2.4;
-    float ph = fract(across / spacing);
-    // filtrage : quand un rang devient plus petit qu'un pixel, on le remplace par sa moyenne (pas de moiré au loin)
-    float aaF = fwidth(across / spacing);
-    float fade = (1.0 - smoothstep(120.0, 600.0, dist)) * (1.0 - smoothstep(0.12, 0.45, aaF));
-    float ridge = mix(0.5, 0.5 + 0.5 * cos(ph * 6.2831853), fade);
-    // relief des rangs : la normale penche de chaque côté du sillon
-    float slopeR = -sin(ph * 6.2831853) * 0.55 * fade;
-    vec3 acrossW = normalize(vec3(-rd.y, 0.0, rd.x));
-    n = normalize(n + acrossW * slopeR * (sk < 1.5 || sk > 3.5 ? 1.0 : 0.35));
-    if (sk < 1.5) alb *= 0.72 + 0.4 * ridge;
-    else if (sk < 2.5) { float row = smoothstep(0.82, 0.95, ridge); alb = mix(alb, uVineRow, row * 0.75); }
-    else if (sk < 3.5) { float row = smoothstep(0.5, 0.9, ridge); alb = mix(alb, uLavender, row * 0.85); rough = mix(rough, 0.8, row); }
-    else if (sk < 4.5) { alb = mix(alb, vec3(0.05, 0.08, 0.02), smoothstep(0.4, 0.9, ridge) * 0.6); }
-    else { alb = mix(alb, vec3(0.06, 0.09, 0.025), smoothstep(0.5, 0.9, ridge) * 0.5); }
-  }
-  // pluie : le sol fonce (il boit l'eau) et devient plus brillant ; flaques dans les creux plats
-  if (uWet > 0.001) {
-    float por = 1.0 - w[4] * 0.6 - w[5];
-    alb *= mix(1.0, 0.55, uWet * por);
-    rough = mix(rough, rough * 0.55, uWet);
-    float puddle = smoothstep(0.62, 0.7, vnoise(P.xz * 0.25)) * smoothstep(0.96, 0.99, N.y) * uWet * (w[7] + w[3] + w[6]);
-    rough = mix(rough, 0.04, puddle);
-    alb = mix(alb, alb * 0.4, puddle);
-    n = normalize(mix(n, N, puddle));
-  }
-  gAlb = alb; gRough = clamp(rough, 0.04, 1.0); gNorm = n; gAO = ao;
-}
-`;
-
-function patchGround(mat, tex, atmoU, extra) {
+function patchGround(mat, uniforms) {
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, {
-      uGA: { value: tex.ground.A }, uGB: { value: tex.ground.B }, uTile: { value: GROUND_TILE },
-      uWet: atmoU.uWet, uSnow: atmoU.uSnow, uTimeT: atmoU.uTime,
-      uRowDir: { value: extra.rowDir }, uVineRow: { value: extra.vineRow }, uLavender: { value: extra.lavender }, uSoilRow: { value: extra.soil },
-    });
+    Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\n' + TERRAIN_VERT_PARS)
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n' + TERRAIN_VERT);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + GROUND_FRAG_PARS)
-      .replace('#include <map_fragment>', `#include <map_fragment>
-        groundShade(vWPos, normalize(vWNorm), length(vWPos - cameraPosition));
-        diffuseColor.rgb = gAlb;`)
+      .replace('#include <common>', '#include <common>\n' + GROUND_SHADE)
+      .replace('#include <map_fragment>', '#include <map_fragment>\ngroundShade();\ndiffuseColor.rgb = gAlb;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gNorm, 0.0)).xyz);')
+      .replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\nreflectedLight.directDiffuse *= gSun; reflectedLight.directSpecular *= gSun;')
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= gAO; reflectedLight.indirectSpecular *= gAO * gAO;');
   };
-  mat.customProgramCacheKey = () => 'ground-v1';
+  mat.customProgramCacheKey = () => 'ground-v2';
 }
 
 export class Terrain {
@@ -186,12 +74,21 @@ export class Terrain {
     this.levels = LEVELS.map((d, i) => Object.assign({}, d, { ring: this.Q.terrain[i], tiles: new Map() }));
     const L = world.landscape;
     const C = (h) => new THREE.Color(h);
-    this.extra = {
-      rowDir: new THREE.Vector2(L.bio.rowDir[0], L.bio.rowDir[1]),
-      vineRow: C('#2f4a1c'), lavender: C('#5d4a8c'), soil: C('#4a3624'),
-    };
+    // cartes de relief : un tableau de textures, dont les couches sont prêtées aux tuiles
+    const gl = this.engine.gl, mc = MACRO[this.Q.level], n = Math.min(mc.layers, gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS));
+    this.macro = new THREE.DataArrayTexture(new Uint8Array(mc.size * mc.size * 4 * n), mc.size, mc.size, n);
+    Object.assign(this.macro, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 4, needsUpdate: true });
+    this.macroSize = mc.size;
+    this.freeLayers = Array.from({ length: n }, (_, k) => n - 1 - k);
+    const tex = world.tex, u = world.atmo.u;
     this.material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
-    patchGround(this.material, world.tex, world.atmo.u, this.extra);
+    this.material.defines = Object.assign(this.material.defines || {}, matDefines(this.Q.level));
+    patchGround(this.material, {
+      uGA: { value: tex.ground.A }, uGB: { value: tex.ground.B }, uMacro: { value: this.macro }, uMacroSize: { value: mc.size },
+      uSunDirG: u.uLightDir, uWet: u.uWet, uSnow: u.uSnow, uRainT: u.uRain, uTimeT: u.uTime,
+      uTree: { value: L.P.treeLine }, uSnowLine: { value: L.P.snowLine }, uForestFar: { value: this.Q.terrain[1] },
+      uRowDir: { value: new THREE.Vector2(L.bio.rowDir[0], L.bio.rowDir[1]) }, uVineRow: { value: C('#2f4a1c') }, uLavender: { value: C('#5d4a8c') },
+    });
     this.engine.prepare(this.material);
     this.indexCache = new Map();
     this.pending = new Map();
@@ -287,7 +184,20 @@ export class Terrain {
     g.setAttribute('aW0', new THREE.BufferAttribute(m.w0, 4));
     g.setAttribute('aW1', new THREE.BufferAttribute(m.w1, 4));
     g.setAttribute('aTint', new THREE.BufferAttribute(m.tint, 3));
-    g.setAttribute('aStripe', new THREE.BufferAttribute(m.stripe, 1));
+    // carte de relief : une couche libre du tableau (à défaut, la tuile se contente de ses sommets)
+    let layer = -1;
+    if (m.macro && this.freeLayers.length) {
+      layer = this.freeLayers.pop();
+      this.macro.image.data.set(m.macro, layer * m.macro.length);
+      this.macro.addLayerUpdate(layer);
+      this.macro.needsUpdate = true;
+      m.macro = null;
+    }
+    slot.layer = layer;
+    const nv = m.stripe.length, geo = new Float32Array(nv * 3);
+    for (let k = 0; k < nv; k++) { geo[k * 3] = m.stripe[k]; geo[k * 3 + 1] = m.relief[k]; geo[k * 3 + 2] = layer; }
+    g.setAttribute('aGeo', new THREE.BufferAttribute(geo, 3));
+    g.setAttribute('uv', this._uv(m.level));
     g.setIndex(this._index(m.level, slot.holes));
     g.boundingBox = new THREE.Box3(new THREE.Vector3(0, m.minH - 20, 0), new THREE.Vector3(m.size, m.maxH + 5, m.size));
     g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
@@ -301,6 +211,16 @@ export class Terrain {
     slot.mesh = mesh;
     slot.data = m;
     slot.ready = true;
+  }
+
+  // position dans la tuile (0..1), jupe comprise : la même pour toutes les tuiles d'un niveau
+  _uv(level) {
+    const lv = this.levels[level];
+    if (lv.uv) return lv.uv;
+    const V = lv.seg + 1, a = [];
+    for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) a.push(i / lv.seg, j / lv.seg);
+    if (level < 2) for (let s = 0; s < 4; s++) for (let q = 0; q < V; q++) a.push(...(s < 2 ? [q / lv.seg, s] : [s - 2, q / lv.seg]));
+    return (lv.uv = new THREE.Float32BufferAttribute(a, 2));
   }
 
   // une tuile fine prête ou retirée : la tuile grossière qui la contient refait son trou
@@ -370,7 +290,7 @@ export class Terrain {
       slot.id = this.idSeq++;
       w.busy++; this.inflight++;
       const lv = this.levels[slot.level];
-      w.postMessage({ type: 'tile', id: slot.id, level: slot.level, tx: slot.tx, tz: slot.tz, size: lv.size, seg: lv.seg, veg: slot.level < 2 });
+      w.postMessage({ type: 'tile', id: slot.id, level: slot.level, tx: slot.tx, tz: slot.tz, size: lv.size, seg: lv.seg, veg: slot.level < 2, map: slot.level > 0 ? this.macroSize : 0 });
     }
     // trous des tuiles grossières
     for (let l = 1; l < this.levels.length; l++) {
@@ -391,6 +311,7 @@ export class Terrain {
     lv.tiles.delete(key);
     if (slot.mesh) {
       this.group.remove(slot.mesh);
+      if (slot.layer >= 0) this.freeLayers.push(slot.layer);
       slot.mesh.geometry.dispose();
       for (const fn of this.listeners) fn('remove', slot);
     }
@@ -431,5 +352,6 @@ export class Terrain {
   dispose() {
     for (const w of this.workers) w.terminate();
     for (const lv of this.levels) for (const [key, slot] of lv.tiles) this._remove(lv, key, slot);
+    this.macro.dispose(); this.material.dispose();
   }
 }

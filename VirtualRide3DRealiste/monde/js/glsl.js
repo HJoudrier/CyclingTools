@@ -131,3 +131,21 @@ float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 vec3 sat(vec3 c, float s) { return mix(vec3(luma(c)), c, s); }
 #endif
 `;
+
+/** Ondes des gouttes de pluie dans une flaque (pente xy) ; p en m, t en s. Demande NOISE. */
+export const RIPPLES = /* glsl */`
+#ifndef VR_RIPPLES
+#define VR_RIPPLES
+// ondes des gouttes de pluie dans les flaques
+vec2 ripples(vec2 p, float t) {
+  vec2 acc = vec2(0.0);
+  for (int k = 0; k < 3; k++) {
+    vec2 q = p * (2.3 + float(k) * 1.3) + float(k) * 7.1, i = floor(q), f = fract(q), c = h22(i + float(k)) * 0.6 + 0.2;
+    float ph = fract(t * (0.9 + 0.4 * h12(i + 3.0)) + h12(i)), r = 0.36 * ph, d = length(f - c);
+    float ring = sin((d - r) * 55.0) * smoothstep(0.09, 0.0, abs(d - r)) * (1.0 - ph);
+    acc += (f - c) / max(d, 1e-3) * ring;
+  }
+  return acc;
+}
+#endif
+`;
