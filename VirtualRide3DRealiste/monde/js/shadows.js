@@ -6,8 +6,8 @@
    - Toutes les cascades sont rangées dans un seul atlas : un échantillonneur à comparaison (PCF) et un échantillonneur de profondeur
      (recherche des occulteurs), au lieu d'un par cascade.
    - Biais en mètres, proportionnel au texel de chaque cascade : décalage le long de la normale, plan du récepteur (pente exacte sous le
-     disque de filtrage) et petite constante. L'ombre touche l'objet qui la porte.
-   - PCSS : la pénombre grandit avec la distance de l'occulteur (disque de Vogel tourné par un bruit) ; nette au contact, douce sous un arbre.
+     disque de filtrage) et petite constante ; renforcé sur les petites surfaces courbes (corps, plis), selon leur courbure. L'ombre touche l'objet qui la porte.
+   - PCSS : la pénombre grandit avec la distance de l'occulteur (disque de Vogel fixe : pas de grain) ; nette au contact, douce sous un arbre.
    - Au-delà et par-dessus : ombre du relief lointain (js/shadow-relief.js), jusqu'à 8 km.
    - Fondu entre cascades ; les cascades lointaines ne sont redessinées qu'une image sur deux à quatre.
    Pour une autre passe (rayons de lumière, particules) : insérer SHADOW_GLSL, ajouter csm.uniforms aux uniformes, appeler
@@ -19,8 +19,8 @@ import { ReliefShadow, RELIEF_GLSL } from './shadow-relief.js';
 /** Réglages par niveau : tuile de l'atlas (px), cascades, prises PCF, recherche d'occulteurs (0 : PCF seul), cadence de mise à jour. */
 const TABLE = [
   { tile: 1536, n: 3, pcf: 6, search: 0, every: [1, 1, 3] },
-  { tile: 2048, n: 4, pcf: 10, search: 8, every: [1, 1, 2, 4] },
-  { tile: 3072, n: 4, pcf: 16, search: 14, every: [1, 1, 2, 3] },
+  { tile: 2048, n: 4, pcf: 16, search: 8, every: [1, 1, 2, 4] },
+  { tile: 3072, n: 4, pcf: 22, search: 14, every: [1, 1, 2, 3] },
 ];
 const MARGIN = 500;        // recul vers le soleil (m) : portée des objets qui font de l'ombre hors de la vue
 
@@ -33,12 +33,14 @@ export const SHADOW_GLSL = /* glsl */`
 uniform mat3 uShRot;                    // repère de vue → repère de la lumière (z vers le soleil), origine à la caméra
 uniform vec4 uShC[4];                   // xy : centre de la cascade (m), z : altitude de la caméra d'ombre (m), w : 1 / côté (1/m)
 uniform vec4 uShB[4];                   // x : texel (m), y : 1 / profondeur couverte (1/m), z : plan proche (m), w : 1 si pénombre variable
-uniform vec4 uShP;                      // x : tangente du rayon apparent du soleil, y : rang du bruit, z : portée (m), w : 1 / côté de l'atlas (px)
+uniform vec2 uShP;                      // x : tangente du rayon apparent du soleil, y : 1 / côté de l'atlas (px)
 uniform highp sampler2DShadow tShPcf;
 uniform highp sampler2D tShZ;
 `+ RELIEF_GLSL + /* glsl */`
 vec2 shTile(int i) { return vec2(float(i & 1), float(i >> 1)) * 0.5; }
-vec2 shVogel(int k, float n, float phi) { float r = sqrt((float(k) + 0.5) / n), a = float(k) * 2.399963 + phi; return vec2(cos(a), sin(a)) * r; }
+// point k d'un disque de Vogel de n points. Le même disque partout : tourner par pixel donnerait du grain sous les feuillages, que
+// l'accumulation temporelle n'efface pas sur un corps qui bouge
+vec2 shVogel(int k, float n) { float r = sqrt((float(k) + 0.5) / n), a = float(k) * 2.399963; return vec2(cos(a), sin(a)) * r; }
 // position dans la tuile (0 à 1), profondeur comparable ; bord : 1 au centre de la cascade, 0 à sa limite
 vec3 shCoord(int i, vec3 L) { return vec3((L.xy - uShC[i].xy) * uShC[i].w + 0.5, (uShC[i].z - L.z - uShB[i].z) * uShB[i].y); }
 float shEdge(vec3 c) { vec2 e = abs(c.xy - 0.5) * 2.0; return c.z > 0.0 && c.z < 1.0 ? clamp((0.97 - max(e.x, e.y)) / 0.12, 0.0, 1.0) : 0.0; }
@@ -55,20 +57,26 @@ float csmShadowFast(vec3 vp) {
 
 const SHADOW_FULL = SHADOW_GLSL + /* glsl */`
 float gSunShadow = 1.0;
-float csmTap(int i, vec3 L, vec3 n, float phi) {
-  float tx = uShB[i].x, slope = 1.0 / max(n.z, 0.25);
-  vec3 c = shCoord(i, L + n * tx * 1.3);
-  vec2 g = clamp(n.xy * slope, -3.0, 3.0);           // pente du récepteur : profondeur gagnée par mètre dans le plan de la carte
-  float bias = tx * (0.3 + 0.35 * length(g)) * uShB[i].y;
+// disque de filtrage, resserré dans le sens de la pente (la profondeur extrapolée le long du plan du récepteur reste bornée)
+vec2 shDisc(int k, float n, float r, vec2 e, float m) { vec2 o = shVogel(k, n) * r; return o - e * dot(e, o) * m; }
+// cv : courbure du récepteur (0 : plan ; 1 : rayon de 12 cm ou moins). Sur un bras ou un pli de maillot, le plan tangent ne vaut que sur
+// quelques centimètres : disque réduit, et les occulteurs à moins de 1,5 cm (la surface elle-même) ne comptent pas.
+float csmTap(int i, vec3 L, vec3 n, float cv) {
+  float tx = uShB[i].x;
+  vec3 c = shCoord(i, L + n * (tx * 1.3 + 0.006 * cv));
+  vec2 g = n.xy / max(n.z, 0.08);                     // pente du récepteur : profondeur gagnée par mètre dans le plan de la carte
+  float gl = length(g), m = 1.0 - min(1.0, mix(2.5, 0.7, cv) / max(gl, 1e-3));
+  vec2 e = gl > 1e-3 ? g / gl : vec2(0.0);
+  float bias = (tx * (0.3 + 0.35 * min(gl, 3.0)) + 0.012 * cv) * uShB[i].y;
   float side = uShC[i].w * 0.5;                       // mètres → uv de l'atlas
-  vec2 base = shTile(i), lo = base + 1.5 * uShP.w, hi = base + 0.5 - 1.5 * uShP.w, at = c.xy * 0.5 + base;
+  vec2 base = shTile(i), lo = base + 1.5 * uShP.y, hi = base + 0.5 - 1.5 * uShP.y, at = c.xy * 0.5 + base;
   float rad = tx * 1.4;
   #if CSM_SEARCH > 0
   if (uShB[i].w > 0.5) {
-    float rs = max(0.34, tx * 2.5), sum = 0.0, cnt = 0.0;
+    float rs = max(mix(0.34, 0.1, cv), tx * 2.5), sum = 0.0, cnt = 0.0;
     for (int k = 0; k < CSM_SEARCH; k++) {
-      vec2 o = shVogel(k, float(CSM_SEARCH), phi) * rs;
-      float zb = texture(tShZ, clamp(at + o * side, lo, hi)).r, zr = c.z + dot(g, o) * uShB[i].y - bias - length(o) * 0.12 * uShB[i].y;
+      vec2 o = shDisc(k, float(CSM_SEARCH), rs, e, m);
+      float zb = texture(tShZ, clamp(at + o * side, lo, hi)).r, zr = c.z + dot(g, o) * uShB[i].y - bias - length(o) * mix(0.12, 0.35, cv) * uShB[i].y;
       if (zb < zr) { sum += zr - zb; cnt += 1.0; }
     }
     if (cnt < 0.5) return 1.0;
@@ -77,21 +85,20 @@ float csmTap(int i, vec3 L, vec3 n, float phi) {
   #endif
   float s = 0.0;
   for (int k = 0; k < CSM_PCF; k++) {
-    vec2 o = shVogel(k, float(CSM_PCF), phi) * rad;
+    vec2 o = shDisc(k, float(CSM_PCF), rad, e, m);
     s += texture(tShPcf, vec3(clamp(at + o * side, lo, hi), c.z + dot(g, o) * uShB[i].y - bias));
   }
   return s / float(CSM_PCF);
 }
-// vp : position (vue) ; n : normale lissée (vue) ; fn : normale de la facette (vue)
-float csmShadow(vec3 vp, vec3 n, vec3 fn) {
+// vp : position (vue) ; n : normale lissée (vue) ; fn : normale de la facette (vue) ; cv : courbure (0 à 1)
+float csmShadow(vec3 vp, vec3 n, vec3 fn, float cv) {
   vec3 L = uShRot * vp, nl = normalize(uShRot * normalize(n + fn * 1.05));
   if (nl.z < 0.0) nl = -nl;
-  float phi = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * uShP.y, vec2(0.06711056, 0.00583715))));
   float s = 0.0, w = 1.0;
   for (int i = 0; i < CSM_CASCADES; i++) {
     float e = shEdge(shCoord(i, L));
     if (e <= 0.0) continue;
-    s += w * e * csmTap(i, L, nl, phi);
+    s += w * e * csmTap(i, L, nl, cv);
     w *= 1.0 - e;
     if (w < 0.004) break;
   }
@@ -106,6 +113,8 @@ const DIRECT = /* glsl */`
   getDirectionalLightInfo(directionalLight, directLight);
   vec3 shFn = cross(dFdx(vViewPosition), dFdy(vViewPosition));
   float shL = length(shFn);
+  // courbure (1/m) : variation de la normale lissée rapportée à celle de la position
+  float shCv = clamp(length(fwidth(nonPerturbedNormal)) / max(length(fwidth(vViewPosition)), 1e-5) * 0.12, 0.0, 1.0);
   shFn = shL > 1e-12 ? shFn / shL : normal;
   shFn *= dot(shFn, geometryViewDir) < 0.0 ? -1.0 : 1.0;
   #ifndef DOUBLE_SIDED
@@ -113,7 +122,7 @@ const DIRECT = /* glsl */`
   #endif
   if (receiveShadow) {
     gSunShadow = reliefShadow(gWorldPos);
-    if (gSunShadow > 0.002) gSunShadow *= csmShadow(-vViewPosition, nonPerturbedNormal, shFn);
+    if (gSunShadow > 0.002) gSunShadow *= csmShadow(-vViewPosition, nonPerturbedNormal, shFn, shCv);
   }
   directLight.color *= gSunShadow;
   RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
@@ -162,7 +171,7 @@ class SunShadows {
       uShRot: { value: new THREE.Matrix3() },
       uShC: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) },
       uShB: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(1, 1, 1, 0)) },
-      uShP: { value: new THREE.Vector4(0.0075, 0, this.maxFar, 1 / px) },
+      uShP: { value: new THREE.Vector2(0.0075, 1 / px) },
       tShPcf: { value: depth }, tShZ: { value: atlas.texture },
     };
     Object.assign(this.uniforms, this.relief.uniforms);
@@ -242,9 +251,6 @@ class SunShadows {
       U.uShC.value[i].set(c.x - lx, c.y - ly, c.z - lz, 0.5 / r);
       U.uShB.value[i].set(tx, 1 / (sc.far - sc.near), sc.near, T.search && tx < 0.12 ? 1 : 0);
     }
-    // le bruit ne change d'une image à l'autre que si l'accumulation temporelle est là pour l'intégrer
-    const j = E.shared.uJitter.value;
-    U.uShP.value.y = j.x || j.y ? E.frame % 64 : 0;
     this._frame++;
   }
 

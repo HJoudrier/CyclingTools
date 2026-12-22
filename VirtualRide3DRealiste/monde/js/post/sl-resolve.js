@@ -31,9 +31,10 @@ float specOcc(float ao, vec3 bent, vec3 R, float rough, float nv) {
   // à incidence rasante, le cône exclut à tort l'horizon : l'approximation de Lagarde sert de plancher
   return max(o, clamp(pow(nv + ao, exp2(-16.0 * rough - 1.0)) - 1.0 + ao, 0.0, 1.0));
 }
-float contact(vec3 P, vec3 N, float z) {
+// body : corps et tissus, où le rayon part de plus haut pour ne pas buter sur les plis de sa propre surface
+float contact(vec3 P, vec3 N, float z, float body) {
   float len = 0.22 + 0.02 * z, th = 0.07 + 0.012 * z;
-  vec3 o = P + N * (0.002 + 0.0012 * z), e = o + uSunV * len;
+  vec3 o = P + N * (0.002 + 0.0012 * z + 0.012 * body), e = o + uSunV * len;
   if (e.z > -0.05) return 1.0;
   vec2 a = viewToUv(o), b = viewToUv(e);
   float ia = -1.0 / o.z, ib = -1.0 / e.z, j = ign(gl_FragCoord.xy);
@@ -44,7 +45,7 @@ float contact(vec3 P, vec3 N, float z) {
     vec2 u = mix(a, b, t);
     if (u.x < 0.0 || u.y < 0.0 || u.x > 1.0 || u.y > 1.0) break;
     float d = 1.0 / mix(ia, ib, t) - linZ(u);
-    if (d > 0.0006 * z && d < th) return smoothstep(0.35, 1.0, t);
+    if (d > 0.0006 * z + 0.008 * body && d < th) return smoothstep(0.35, 1.0, t);
   }
   return 1.0;
 }
@@ -108,7 +109,7 @@ void main() {
   #endif
   mb *= clamp(Eb / max(Es, vec3(1e-6)), 0.6, 1.5);
   float K = 1.0;
-  if (fd > 0.03 && dot(uSunV, uSunV) > 0.5 && z < 220.0 && dot(N, uSunV) > 0.0) K = mix(contact(P, N, z), 1.0, smoothstep(120.0, 220.0, z));
+  if (fd > 0.03 && dot(uSunV, uSunV) > 0.5 && z < 220.0 && dot(N, uSunV) > 0.0) K = mix(contact(P, N, z, kind == 3 ? 1.0 : 0.0), 1.0, smoothstep(120.0, 220.0, z));
   if (kind == 2) K = mix(1.0, K, 0.4 * (1.0 - smoothstep(15.0, 50.0, z)));
   float A = fd + (1.0 - fd) * mi;
   gl_FragColor = vec4(A);

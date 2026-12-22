@@ -41,6 +41,17 @@ void main() {
   ivec2 px = ivec2(gl_FragCoord.xy);
   Half h = hRead(px);
   vec4 c = texelFetch(tRaw, px, 0), b = texelFetch(tRaw1, px, 0);
+  // valeurs isolées (bord d'objet mal résolu, éclat) : ramenées entre la deuxième plus faible et la deuxième plus forte des huit voisines
+  vec2 lo = vec2(1.0), hi = vec2(0.0);
+  for (int k = 0; k < 8; k++) {
+    int j = k < 4 ? k : k + 1;
+    vec4 q = texelFetch(tRaw, clamp(px + ivec2(j % 3, j / 3) - 1, ivec2(0), ivec2(uHalf) - 1), 0);
+    float y = lum(q.rgb);
+    if (q.a < lo.x) lo = vec2(q.a, lo.x); else lo.y = min(lo.y, q.a);
+    if (y > hi.x) hi = vec2(y, hi.x); else hi.y = max(hi.y, y);
+  }
+  c.a = max(c.a, lo.y);
+  c.rgb *= min(1.0, hi.y / max(lum(c.rgb), 1e-6));
   gl_FragColor = c; oAux = vec4(b.xy, sig(c) * sig(c), 1.0);
   if (h.kind == 0) return;
   vec2 uv = hUv(px);
