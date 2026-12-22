@@ -110,7 +110,7 @@ export function headgear(HF, M, gear, detail) {
     } });
     const E = ell(at(0, 0.004, 0.03), U, X, 0.106 * hs, 0.078 * hs, 0.1 * hs);
     P.push({ part: 'lens', thin: true, d: (x, y, z) => {
-      let d = sdEllipsoidF(x, y, z, E); d = Math.max(d, -(d + 0.004));
+      let d = sdEllipsoidF(x, y, z, E); d = Math.max(d, -(d + 0.008));
       const [u, f] = uf(y, z);
       return Math.max(d, 0.055 - f, u - 0.04, -0.055 - u);
     } });
@@ -151,7 +151,7 @@ export function headgear(HF, M, gear, detail) {
           // une nervure fine le long du bord, puis les aérations
           for (let i = 0; i < vents.length; i++) {
             const p = vents[i], dx = x - p.cx, dy = y - p.cy, dz = z - p.cz, m = p.R + 0.02;
-            if (dx * dx + dy * dy + dz * dz < m * m) d = carve(d, p.d(x, y, z), 0.0035);
+            if (dx * dx + dy * dy + dz * dz < m * m) d = carve(d, p.d(x, y, z), 0.006);
           }
         } else if (!aero) {
           const lx = (x - H.x) / hs;
@@ -190,7 +190,7 @@ export function headgear(HF, M, gear, detail) {
     const E = ell(at(0, 0.0, 0.012), U, X, 0.085 * hs, 0.08 * hs, 0.1 * hs);
     const n0 = at(0, 0.004, 0.092), n1 = at(0, -0.045, 0.116);
     P.push({ part: 'lens', thin: true, d: (x, y, z) => {
-      let d = sdEllipsoidF(x, y, z, E); d = Math.max(d, -(d + (detail ? 0.0045 : 0.008)));
+      let d = sdEllipsoidF(x, y, z, E); d = Math.max(d, -(d + (0.008)));
       const [u, f] = uf(y, z), ax = Math.abs(x - H.x) / hs;
       // le bas de l'écran remonte vers les tempes
       d = Math.max(d, u - top, -(bot - 0.35 * Math.max(0, ax - 0.045)) - u, 0.036 - f);

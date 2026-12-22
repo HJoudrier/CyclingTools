@@ -5,7 +5,7 @@
      PaceYourRide → vitrine : gear {gear, color, bg, dark, rider} ; run {on}
      vitrine → PaceYourRide : hello {view: 'showroom'} ; status {state: 'ready'}
    Ouverte seule, elle lit l'équipement dans l'adresse : vitrine.html?frame=tt&wheels=disc&position=tt_pro&helmet=tt&sex=f…
-   Pour contrôler les modèles : v (m/s), P (W), pose (standing, tuck), avance (secondes de simulation avant l'image), pluie (0 à 1), et
+   Pour contrôler les modèles : v (m/s), P (W), pose (standing, tuck, victoire, boire), avance (secondes de simulation avant l'image), pluie (0 à 1), et
    planche=lacet/tangage/distance/x/y/z;… : plusieurs vues côte à côte (angles en rad, point visé en m), figées. */
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -169,6 +169,8 @@ const ME = { id: q.get('id') || 'me', name: 'Toi', color: S.color, kind: 'avatar
 const SHEET = (q.get('planche') || '').split(';').filter(Boolean).map((t) => t.split('/').map(Number));
 let skip = +(q.get('avance') || 0), frozen = false;
 world.atmo.u.uWet.value = +(q.get('pluie') || 0);
+if (q.get('pose') === 'victoire') { world.end = true; world.route = { sEnd: 20 }; }
+if (q.get('pose') === 'boire') { world.points = { feeds: [{ s0: -1, s1: 1 }] }; }
 
 // planche de vues : l'écran découpé en cases
 function sheet() {

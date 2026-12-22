@@ -766,7 +766,7 @@ export function buildBody(J, gear, h, fine) {
   }
   for (const a of acc) {
     if (a.thin && h > 0.02) continue;                  // au loin, ni verres ni jugulaire
-    const ah = fine ? Math.max(0.0021, (a.region === REGION.HELMET ? fine.head * 1.25 : a.region === REGION.DIAL ? 0.0034 : a.thin ? fine.head * 0.8 : h * a.fine)) : a.thin ? Math.max(0.0028, h * 0.3) : Math.min(0.02, Math.max(0.006, h * 0.65));
+    const ah = fine ? Math.max(0.0021, (a.region === REGION.HELMET ? Math.min(0.0066, fine.head * 1.25) : a.region === REGION.DIAL ? 0.0034 : a.region === REGION.LENS ? Math.min(0.0038, fine.head * 0.8) : a.thin ? fine.head * 0.8 : h * (a.fine || 0.6))) : a.thin ? Math.max(0.0028, h * 0.3) : Math.min(0.02, Math.max(0.006, h * 0.65));
     // boîte serrée autour de l'accessoire : on la cherche sur une grille grossière, près de son os (tête ou pied)
     const o = a.bone === B.head ? J.head : J[a.bone === B.footL ? 'anL' : 'anR'];
     const bb = tightBox(a.d, new THREE.Box3(o.clone().addScalar(-0.34), o.clone().addScalar(0.34)).intersect(box), a.region === REGION.DIAL ? 0.008 : 0.02);
@@ -781,10 +781,11 @@ export function buildBody(J, gear, h, fine) {
   const loc = new Float32Array(nv * 4), fx = new Float32Array(nv * 4), lo = [0, 0, 0, 0];
   const index = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
   let vo = 0, io = 0;
+  const skins = [];
   const helm = fine ? acc.filter((a) => a.region === REGION.HELMET).map((a) => a.d) : [], H = J.head, HF = body.HF;
   const SLOT = { [REGION.JERSEY]: 0, [REGION.SHORTS]: 1, [REGION.SKIN]: 2, [REGION.SOCK]: 3, [REGION.GLOVE]: 3 };
   for (const p of parts) {
-    const n = p.pos.length / 3, e = p.h * 0.5, soft = Math.max(0.0035, p.h * 0.75);
+    const n = p.pos.length / 3, e = p.regionFixed === REGION.LENS ? 0.0006 : p.h * 0.5, soft = Math.max(0.0035, p.h * (gear.clothing === 'loose' ? 1.7 : 0.75));
     const label = p.body ? new Uint8Array(n) : null, radius = p.body ? new Float32Array(n) : null;
     for (let i = 0; i < n; i++) {
       const x = p.pos[i * 3], y = p.pos[i * 3 + 1], z = p.pos[i * 3 + 2], o = (vo + i) * 3, q = (vo + i) * 4;
@@ -835,7 +836,7 @@ export function buildBody(J, gear, h, fine) {
         }
       }
     }
-    if (p.body) skinPart(p, n, vo, label, radius, si, sw);
+    if (p.body) { p.label = label; p.radius = radius; skins.push(p); p.first = vo; }
     // chaque triangle tourne sa face vers l'extérieur (la normale du champ)
     for (let k = 0; k < p.index.length; k += 3) {
       let a = p.index[k], b = p.index[k + 1], c = p.index[k + 2];
@@ -848,6 +849,7 @@ export function buildBody(J, gear, h, fine) {
     }
     vo += n; io += p.index.length;
   }
+  skinPart(joinParts(skins, h), skins[0].first, si, sw);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
@@ -865,17 +867,42 @@ export function buildBody(J, gear, h, fine) {
   return g;
 }
 
-/** Os et poids des sommets d'une partie du corps (p : maillage ; vo : rang de son premier sommet dans si et sw). */
-function skinPart(p, n, vo, label, radius, si, sw) {
+/** Réunit les morceaux du corps (tronc et membres, tête et mains plus fines) en un seul graphe : chaque sommet d'un morceau fin est lié
+ *  au sommet le plus proche du grand maillage qu'il recouvre. Les poids des os sont alors les mêmes de part et d'autre d'un raccord. */
+function joinParts(parts, h) {
+  if (parts.length === 1) return parts[0];
+  let n = 0, ni = 0;
+  for (const p of parts) { n += p.pos.length / 3; ni += p.index.length; }
+  const pos = new Float32Array(n * 3), index = new Uint32Array(ni), label = new Uint8Array(n), radius = new Float32Array(n), links = [];
+  let v = 0, k = 0;
+  for (const p of parts) { pos.set(p.pos, v * 3); label.set(p.label, v); radius.set(p.radius, v); for (let q = 0; q < p.index.length; q++) index[k++] = p.index[q] + v; v += p.pos.length / 3; }
+  const grid = new Map(), n0 = parts[0].pos.length / 3, key = (x, y, z) => (Math.floor(x / h) + 512) * 1048576 + (Math.floor(y / h) + 512) * 1024 + Math.floor(z / h) + 512;
+  for (let i = 0; i < n0; i++) { const c = key(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]); const L = grid.get(c); if (L) L.push(i); else grid.set(c, [i]); }
+  for (let i = n0; i < n; i++) {
+    const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2]; let best = -1, bd = h * h;
+    for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (let c = -1; c < 2; c++) for (const q of grid.get(key(x + a * h, y + b * h, z + c * h)) || []) {
+      const d = (pos[q * 3] - x) ** 2 + (pos[q * 3 + 1] - y) ** 2 + (pos[q * 3 + 2] - z) ** 2;
+      if (d < bd) { bd = d; best = q; }
+    }
+    if (best >= 0) links.push(i, best);
+  }
+  return { pos, index, label, radius, links };
+}
+
+/** Os et poids des sommets du corps (p : maillage, `label` et `radius` par sommet ; vo : rang de son premier sommet dans si et sw). */
+function skinPart(p, vo, si, sw) {
+  const n = p.pos.length / 3, { label, radius } = p, links = p.links || [];
   // voisins de chaque sommet (arêtes des triangles), puis poids des os : raccords plus larges aux hanches et au milieu du dos
   const deg = new Uint32Array(n + 1);
   for (let k = 0; k < p.index.length; k += 3) for (let c = 0; c < 3; c++) deg[p.index[k + c] + 1] += 2;
+  for (const v of links) deg[v + 1]++;
   for (let v = 0; v < n; v++) deg[v + 1] += deg[v];
   const fill = deg.slice(0, n), nbr = new Uint32Array(deg[n]);
   for (let k = 0; k < p.index.length; k += 3) for (let c = 0; c < 3; c++) {
     const a = p.index[k + c], b = p.index[k + (c + 1) % 3], d = p.index[k + (c + 2) % 3];
     nbr[fill[a]++] = b; nbr[fill[a]++] = d;
   }
+  for (let k = 0; k < links.length; k += 2) { const a = links[k], b = links[k + 1]; nbr[fill[a]++] = b; nbr[fill[b]++] = a; }
   const W = surfaceWeights(label, radius, n, deg, nbr, p.pos, 0.1);
   // chaque jambe ne tire que son côté du corps : à l'entrejambe, la cuisse opposée (proche par la surface) n'a pas d'influence ;
   // sinon, quand une cuisse descend et l'autre monte (en danseuse), la surface se déchire entre elles

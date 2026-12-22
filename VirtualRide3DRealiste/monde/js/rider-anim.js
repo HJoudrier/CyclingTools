@@ -145,7 +145,7 @@ export function advance(a, o, dt, c) {
   O.gazeX = clamp((yaw - px) * 0.7 + 0.05 * drift(a.t * 2.3, a.h % 31), -0.38, 0.38); O.gazeY = clamp(0.1 + 0.4 * a.nod.x, -0.2, 0.3);
   O.squint = clamp(0.2 + 0.75 * e2 + 0.25 * a.sprint.x - 0.3 * a.vic.x, 0, 1);
   if (a.drink >= 0) jaw = Math.max(jaw * (1 - ease(0.3, 0.36, a.drink)), 0.11 * ease(0.34, 0.4, a.drink) * (1 - ease(0.64, 0.7, a.drink)));
-  O.jaw = Math.max(jaw, 0.26 * a.vic.x); O.lid = Math.max(a.blink, 0.12 * a.fatigue + 0.1 * O.squint);
+  O.jaw = Math.max(jaw, 0.17 * a.vic.x); O.lid = Math.max(a.blink, 0.12 * a.fatigue + 0.1 * O.squint);
   /* --- guidon : le virage, le balancement en danseuse, et de petites corrections, plus grandes à basse vitesse --- */
   const pull = Math.sin(a.crank) * S.sway;
   a.bar = clamp(c.kappa * 1.07, -0.5, 0.5) + drift(a.t * 2.1, a.h % 59) * (0.006 + 0.035 / (1 + v)) * (v > 0.2 ? 1 : 0) - pull * a.st.x * (0.035 + 0.03 * a.sprint.x) * (pedaling ? 1 : 0);

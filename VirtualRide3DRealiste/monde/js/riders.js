@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { restJoints, buildBody, restInverse, morphology } from './body.js';
 import { buildBike, plan, normGear } from './bike.js';
-import { bodyMaterial, kitAtlas, COL, ST, ROW_W } from './rider-shading.js';
+import { bodyMaterial, kitAtlas, packTint, COL, ST, ROW_W } from './rider-shading.js';
 import { bikeMaterial, veilGeometry, veilMaterial, PIECE } from './rider-bike.js';
 import { newState, advance, poseRider } from './rider-anim.js';
 import { ponytailGeometry, ponytailInverse, ponytailRest, Ponytail } from './hair.js';
@@ -22,11 +22,11 @@ const TAN_REF = Math.tan(25 * Math.PI / 180);
 // par qualité : maille du corps détaillé (corps, tête, mains : m) du joueur et de ses voisins, nombre de voisins détaillés, distances
 // (m, à 50° de champ) du corps détaillé et du corps intermédiaire (et du vélo complet)
 const DETAIL = [
-  { me: [0.0135, 0.005, 0.006], bot: [0.018, 0.0075, 0.009], near: 3, fine: 6, mid: 32, strands: 60 },
+  { me: [0.0145, 0.0054, 0.0066], bot: [0.018, 0.0075, 0.009], near: 3, fine: 6, mid: 32, strands: 60 },
   { me: [0.0132, 0.0046, 0.0056], bot: [0.0165, 0.0066, 0.0082], near: 8, fine: 10, mid: 45, strands: 90 },
-  { me: [0.0115, 0.0038, 0.0046], bot: [0.015, 0.0058, 0.0072], near: 14, fine: 14, mid: 60, strands: 110 },
+  { me: [0.0125, 0.0044, 0.0053], bot: [0.015, 0.0058, 0.0072], near: 14, fine: 14, mid: 60, strands: 110 },
 ];
-const BODY_ATTRS = [['aJersey', 4], ['aAccent', 3], ['aLook', 4], ['aSkinRow', 4]], BIKE_ATTRS = [['aPaint', 4], ['aPaint2', 4]];
+const BODY_ATTRS = [['aTint', 4], ['aWho', 3]], BIKE_ATTRS = [['aPaint', 4], ['aPaint2', 4]];
 
 /* ---------------------------------------------------------------- lots instanciés */
 
@@ -199,7 +199,7 @@ export class Riders {
       stand: 0, pony: new Ponytail(), v: 0, lod: 0, lodOld: 0, lodT: 1, far: false, seen: false, col: null, colSrc: '',
       B: new Float32Array(COL.N * 16), M: new THREE.Matrix4(), parts: [0, 1, 2, 3].map(() => new THREE.Matrix4()), age: -1,
       skin: SKINS[a.h % SKINS.length], number: 2 + (a.h >>> 7) % 217,
-      body: { aJersey: [0, 0, 0, 1], aAccent: [0, 0, 0], aLook: [0, 0, 0, 0], aSkinRow: [0, 0, 0, 0] }, bike: { aPaint: [0, 0, 0, 1], aPaint2: [0, 0, 0, 0] },
+      body: { aTint: [0, 0, 0, 0], aWho: [0, 1, 0] }, bike: { aPaint: [0, 0, 0, 1], aPaint2: [0, 0, 0, 0] },
     });
     this.state.set(o.id, a);
     return a;
@@ -212,9 +212,10 @@ export class Riders {
     a.colSrc = src;
     const col = hex(o.color || '#6f6d66'), acc = isMe ? hex('#1d1a2b') : accentOf(col, a.h), helmet = isMe ? col : a.h % 2 ? [0.8, 0.8, 0.8] : col, V = a.body;
     const paint = isMe ? hex(o.bikeColor || '#22252b') : col, paint2 = isMe ? col : acc;
-    for (let k = 0; k < 3; k++) { V.aJersey[k] = col[k]; V.aAccent[k] = acc[k]; V.aLook[k] = helmet[k]; V.aSkinRow[k] = a.skin[k]; a.bike.aPaint[k] = paint[k]; a.bike.aPaint2[k] = paint2[k]; }
+    for (let k = 0; k < 3; k++) { a.bike.aPaint[k] = paint[k]; a.bike.aPaint2[k] = paint2[k]; }
+    V.aTint[0] = packTint(col); V.aTint[1] = packTint(acc); V.aTint[2] = packTint(helmet); V.aTint[3] = packTint(isMe ? SKINS[1] : a.skin);
     // motif du maillot ; + 10 : pas de barbe
-    V.aLook[3] = (isMe ? 1 : TEAM_PATTERNS[a.h % TEAM_PATTERNS.length]) + (sex === 'f' ? 10 : 0);
+    V.aWho[2] = (isMe ? 1 : TEAM_PATTERNS[a.h % TEAM_PATTERNS.length]) + (sex === 'f' ? 10 : 0);
   }
 
   _state(row, st) {
@@ -289,15 +290,15 @@ export class Riders {
       T[o4 + ST.cadence] += ((S.cadence * 9.5493) - T[o4 + ST.cadence]) * (fresh ? 1 : 1 - Math.exp(-dt * 2));
       /* --- niveau de détail : d'après la taille à l'écran, avec une marge ; l'ancien et le nouveau se fondent en un tiers de seconde --- */
       const V = a.body, K = a.bike, d = o._d;
-      V.aSkinRow[3] = row;
-      if (isMe) { V.aJersey[3] = 1; M.fine.push(this._m, V); }
+      V.aWho[0] = row;
+      if (isMe) { V.aWho[1] = 1; M.fine.push(this._m, V); }
       else {
         const m = a.lod === 0 ? 1.12 : 1, want = d < D.fine * m && d <= nearest * m && M.fine.n < M.fine.cap ? 0 : d < D.mid * (a.lod <= 1 ? 1.1 : 1) ? 1 : 2;
         if (fresh) { a.lod = a.lodOld = want; a.lodT = 1; } else if (want !== a.lod && a.lodT >= 1) { a.lodOld = a.lod; a.lod = want; a.lodT = 0; }
         a.lodT = Math.min(1, a.lodT + dt * 3);
         const lots = [M.fine, M.mid, M.coarse];
-        V.aJersey[3] = Math.max(0.002, a.lodT); lots[a.lod].push(this._m, V);
-        if (a.lodT < 1) { V.aJersey[3] = -Math.max(0.002, a.lodT); lots[a.lodOld].push(this._m, V); }
+        V.aWho[1] = Math.max(0.002, a.lodT); lots[a.lod].push(this._m, V);
+        if (a.lodT < 1) { V.aWho[1] = -Math.max(0.002, a.lodT); lots[a.lodOld].push(this._m, V); }
       }
       // vélo : cadre, roues, pédalier ; au loin, un seul maillage allégé (même fondu)
       const wasFar = !isMe && a.lodOld === 2, isFar = !isMe && a.lod === 2, blend = !isMe && wasFar !== isFar && a.lodT < 1 ? Math.max(0.002, a.lodT) : 1;

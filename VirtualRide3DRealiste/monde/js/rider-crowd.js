@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { buildBody, restInverse, boneEnds, boneFrame, B, BONES } from './body.js';
 import { Flags } from './cloth.js';
 import { V, clamp } from './rider-sdf.js';
+import { packTint } from './rider-shading.js';
 
 export const CROWD_ROWS = 16;
 const NEAR = 18, FAR = 260;          // m : corps détaillé, puis simplifié
@@ -129,7 +130,7 @@ export class Crowd {
       _q.setFromAxisAngle(_up, c.yaw);
       _m.compose(_p.set(c.x, c.gy, c.z), _q, _s.set(c.wide, c.tall, c.wide));
       L.push(_m, c.vals); n++;
-      if (c.flag) this.flags.push(_m, c.flag[0], c.vals.aSkinRow[3], B.handR, c.phase, c.flag[1]);
+      if (c.flag) this.flags.push(_m, c.flag[0], c.vals.aWho[0], B.handR, c.phase, c.flag[1]);
     }
     for (const M of this.models) { M.near.end(); M.far.end(); }
     this.flags.end();
@@ -144,7 +145,7 @@ export class Crowd {
     c.tall = (f ? 0.93 : 0.985) + 0.075 * (r(3) - 0.5) - (r(11) > 0.93 ? 0.22 : 0); c.wide = c.tall * (0.96 + 0.13 * r(17));
     const top = COLORS[(h >>> 4) % COLORS.length], low = TROUSERS[(h >>> 13) % TROUSERS.length], sk = S[(h >>> 7) % S.length];
     c.phase = r(9) * 20;
-    c.vals = { aJersey: [top[0], top[1], top[2], 1], aAccent: low, aLook: [r(6), r(12), r(15), f ? 10 : 0], aSkinRow: [sk[0], sk[1], sk[2], this.rows.first + row] };
+    c.vals = { aTint: [packTint(top), packTint(low), packTint([r(6), r(12), r(15)]), packTint(sk)], aWho: [this.rows.first + row, 1, f ? 10 : 0] };
     c.flag = ACTS[row] === 'drapeau' ? FLAGS[(h >>> 10) % FLAGS.length] : null;
   }
 

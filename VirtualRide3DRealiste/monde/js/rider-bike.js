@@ -123,7 +123,7 @@ vec3 bikeSurface(vec3 base) {
     float t = abs(q.y - 0.5) * 2.0, arc = q.x * vTex.z, f = 1.0 - smoothstep(0.0006, 0.002, px);
     kH = f * (0.00035 * step(0.32, t) * step(t, 0.52) * (sin((arc + (q.y > 0.5 ? 1.0 : -1.0) * t * 0.05) * 2100.0)) - 0.0004 * seam2((t - 0.56) * 0.03, 0.0006));
     c *= 1.0 + 0.55 * smoothstep(0.24, 0.1, t);
-    float an = fract(q.x / 6.2832 * 4.0), side = q.y > 0.5 ? an : 1.0 - an;
+    float an = fract(q.x / 6.2832 * 4.0), side = q.y > 0.5 ? 1.0 - an : an;
     float wd = word2(vec2((side - 0.3) / 0.16, (0.8 - t) / 0.16 + 0.5), 6.0) * (1.0 - smoothstep(6.0, 12.0, speed));
     c = mix(c, vec3(0.5), wd * 0.8);
     c = mix(c, vec3(0.1, 0.09, 0.075), 0.25 * vnoise(vec2(arc * 40.0, t * 6.0)));
@@ -137,7 +137,7 @@ vec3 bikeSurface(vec3 base) {
     kH += f * 0.00012 * vnoise3(vBp * 1300.0);
   } else if (s == ${K.RIM}) {
     // jante carénée : inscriptions, carbone unidirectionnel
-    float an = fract(q.x / 6.2832 * 3.0), right = q.y > 0.5 ? 1.0 : 0.0, u = right > 0.5 ? 1.0 - an : an, t = abs(q.y - 0.5) * 2.0;
+    float an = fract(q.x / 6.2832 * 3.0), right = q.y > 0.5 ? 1.0 : 0.0, u = right > 0.5 ? an : 1.0 - an, t = abs(q.y - 0.5) * 2.0;
     float wd = word2(vec2((u - 0.28) / 0.44, 0.5 - (0.52 - t) / 0.42), line) * step(0.0, vTex.z - 0.24);
     c = mix(c, vec3(0.62), wd * 0.9 * (1.0 - smoothstep(9.0, 16.0, speed)));
     c = mix(c, vec3(0.16), 0.35 * smoothstep(9.0, 16.0, speed) * step(0.3, t) * step(t, 0.75));
