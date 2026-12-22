@@ -25,6 +25,7 @@ export const VQ = [
 const STRIDE = 10, CELL = 32;
 const SMALL = new Set(['vine', 'sapling']);   // pas d'imposteur
 const MATS = [['heath', 211], ['juniper', 223], ['rhodo', 227], ['tussock', 229]];   // coussins et touffes : essence, sel du tirage des colonies
+const ROCK_R = 1.35;     // rayon d'un rocher à l'échelle 1, au plus large
 const FIELDS = 11;       // arbre : x, y, z, échelle, rotation, modèle, r, g, b, étirement, tirage
 
 /** Lecture bilinéaire et par sommet des tableaux d'une tuile. */
@@ -174,7 +175,17 @@ export class Vegetation {
     const veg = d.veg || [];
     for (let i = 0; i < veg.length; i += STRIDE) {
       const x = veg[i], y = veg[i + 1], z = veg[i + 2], sp = SPECIES[veg[i + 5]], v = (veg[i + 6] + 0.5) / 3, h = hash2(x, z);
-      if (sp === 'rock' || sp === 'hay') { rocks.push(x, y, z, veg[i + 3], veg[i + 4], sp === 'hay' ? -1 : veg[i + 6], veg[i + 7]); continue; }
+      if (sp === 'rock' || sp === 'hay') {
+        let s = veg[i + 3], dip = 0, nx = 0, nz = 0;
+        if (sp === 'rock') {
+          // rochers : jamais à moins de 1,5 m de la chaussée (rayon compris), aucun sur une paroi ; couchés dans la pente et enfouis d'autant
+          const k = T.k(x, z), t = d.slope[k];
+          if (t > 1) continue;
+          if (d.roadD) { s = Math.min(s, (T.lin(d.roadD, x, z) - half - 1.5) / ROCK_R); if (s < 0.3) continue; }
+          nx = d.nor[k * 3]; nz = d.nor[k * 3 + 2]; dip = 0.45 * s * t;
+        }
+        rocks.push(x, y - dip, z, s, veg[i + 4], sp === 'hay' ? -1 : veg[i + 6], veg[i + 7], nx, nz); continue;
+      }
       const k = T.k(x, z); ctx.alt = y; ctx.north = Math.max(0, Math.min(1, -d.nor[k * 3 + 2] * 2));
       const kind = treeKind(sp, h, ctx);
       // les arbres du fil du terrain gardent leur place ; un sous-bois plus varié : jeunes arbres parmi les buissons
@@ -362,7 +373,7 @@ export class Vegetation {
       for (const t of this.tiles.values()) {
         if (Math.hypot(t.cx - p.x, t.cz - p.z) - t.half > 520) continue;
         const D = t.rocks;
-        for (let o = 0; o < D.length; o += 7) {
+        for (let o = 0; o < D.length; o += 9) {
           const d = Math.hypot(D[o] - p.x, D[o + 1] - p.y, D[o + 2] - p.z); if (d > 520) continue;
           const v = D[o + 5];
           if (v < 0) { const q = nh++; if (pass) putRock(this.hay, q, D, o, 1); continue; }
@@ -395,9 +406,12 @@ function put(mesh, k, D, o) {
   C[k * 3] = D[o + 6]; C[k * 3 + 1] = D[o + 7]; C[k * 3 + 2] = D[o + 8];
 }
 function putRock(mesh, k, D, o, f) {
-  const M = mesh.instanceMatrix.array, C = mesh.instanceColor.array, s = D[o + 3] * f, c = Math.cos(D[o + 4]) * s, n = Math.sin(D[o + 4]) * s, q = k * 16, g = D[o + 6];
-  M[q] = c; M[q + 1] = 0; M[q + 2] = -n; M[q + 3] = 0; M[q + 4] = 0; M[q + 5] = s; M[q + 6] = 0; M[q + 7] = 0;
-  M[q + 8] = n; M[q + 9] = 0; M[q + 10] = c; M[q + 11] = 0; M[q + 12] = D[o]; M[q + 13] = D[o + 1] - 0.12 * s; M[q + 14] = D[o + 2]; M[q + 15] = 1;
+  const M = mesh.instanceMatrix.array, C = mesh.instanceColor.array, s = D[o + 3] * f, c = Math.cos(D[o + 4]), n = Math.sin(D[o + 4]), q = k * 16, g = D[o + 6];
+  // repère : haut = normale du sol, avant = lacet ramené dans le plan de la pente
+  const ux = D[o + 7], uz = D[o + 8], uy = Math.sqrt(Math.max(0.05, 1 - ux * ux - uz * uz));
+  let ax = c - ux * (ux * c - uz * n), ay = -uy * (ux * c - uz * n), az = -n - uz * (ux * c - uz * n); const l = 1 / Math.hypot(ax, ay, az); ax *= l; ay *= l; az *= l;
+  M[q] = ax * s; M[q + 1] = ay * s; M[q + 2] = az * s; M[q + 3] = 0; M[q + 4] = ux * s; M[q + 5] = uy * s; M[q + 6] = uz * s; M[q + 7] = 0;
+  M[q + 8] = (ay * uz - az * uy) * s; M[q + 9] = (az * ux - ax * uz) * s; M[q + 10] = (ax * uy - ay * ux) * s; M[q + 11] = 0; M[q + 12] = D[o]; M[q + 13] = D[o + 1] - 0.12 * s; M[q + 14] = D[o + 2]; M[q + 15] = 1;
   C[k * 3] = g * 1.02; C[k * 3 + 1] = g; C[k * 3 + 2] = g * 0.97;
 }
 

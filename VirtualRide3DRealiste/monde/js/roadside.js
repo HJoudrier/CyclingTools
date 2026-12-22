@@ -117,6 +117,13 @@ export class Roadside {
   // le public ne se tient ni dans le vide ni derrière une glissière
   _open(s, side) { const L = this.L, i = Math.max(0, Math.min(this.route.n - 1, Math.round(s / this.route.spacing))); return !(side < 0 ? L.railL : L.railR)[i] && !L.bridgeMask[i]; }
 
+  /** Un spectateur tient-il là ? Sol à moins de 90 cm de la chaussée et pente de moins de 33° ; p.y prend la hauteur du sol. */
+  _stand(p) {
+    const S = this.decor.site, h = S.ground(p.x, p.z), e = 0.5;
+    if (Math.abs(h - p.y) > 0.9 || Math.hypot(S.ground(p.x + e, p.z) - h, S.ground(p.x, p.z + e) - h) > 0.65 * e) return false;
+    p.y = h; return true;
+  }
+
   _race() {
     const W = this.world, P = W.points, S = this.decor.site, end = W.toS(W.pyrLen), seed = W.seed;
     this._arch(W.toS(0), 'depart'); this._arch(end, 'arrivee');
@@ -130,7 +137,7 @@ export class Roadside {
       for (let s = a; s < b; s += 2.32, k++) for (const side of [-1, 1]) {
         const p = S.at(s + 1.16, side * (W.halfAt(s) + 0.62)), q = S.at(s + 2.16, side * (W.halfAt(s) + 0.62)), slope = Math.atan(q.y - p.y) * side, d = Math.abs(line - s), set = Math.floor(k / 6), t = d < 160 || hash2(set, seed + side) < 0.35 ? ['barrierTarp', 'barrierTarp2', 'barrierTarp3'][Math.floor(hash2(set + 7, seed + side) * 3)] : 'barrier';
         this.decor.batch.add({ t, x: p.x, y: p.y - 0.01, z: p.z, yaw: Math.atan2(p.nx, p.nz), roll: -slope });
-        if (this._open(s, side)) for (let j = 0; j < 2; j++) { const h = hash2(k * 4 + j * 2 + (side > 0 ? 1 : 0), seed + Math.round(line)); if (d > 300 && h > 0.7) continue; const c = S.at(s + 0.4 + 1.5 * hash2(k, j + seed), side * (W.halfAt(s) + 1.15 + j * 0.65)); this.crowd.push({ x: c.x, y: c.y, z: c.z, yaw: Math.atan2(c.nx, c.nz) + (h - 0.5) * 0.6, up: (h * 13) % 1 < 0.4 }); }
+        if (this._open(s, side)) for (let j = 0; j < 2; j++) { const h = hash2(k * 4 + j * 2 + (side > 0 ? 1 : 0), seed + Math.round(line)); if (d > 300 && h > 0.7) continue; const c = S.at(s + 0.4 + 1.5 * hash2(k, j + seed), side * (W.halfAt(s) + 1.15 + j * 0.65)); if (this._stand(c)) this.crowd.push({ x: c.x, y: c.y, z: c.z, yaw: Math.atan2(c.nx, c.nz) + (h - 0.5) * 0.6, up: (h * 13) % 1 < 0.4 }); }
       }
     };
     barriers(W.toS(Math.max(0, W.pyrLen - 1000)), Math.min(end + 28, W.route.n * W.route.spacing - 4), end);
@@ -141,7 +148,7 @@ export class Roadside {
       for (let s = Math.max(k.s0, k.s1 - (big ? 2000 : 600)), j = 0; s < k.s1; s += big ? 1.1 : 2.6, j++) {
         const h = hash2(j, seed + 31), side = h < 0.5 ? -1 : 1, near = 1 - (k.s1 - s) / (big ? 2000 : 600);
         if (hash2(Math.floor(s / 14), seed + side) > 0.35 + 0.6 * near || !this._open(s, side)) continue;
-        const p = S.at(s, side * (W.halfAt(s) + 0.6 + 2.2 * hash2(j, seed + 32) ** 2)); this.crowd.push({ x: p.x, y: p.y, z: p.z, yaw: Math.atan2(p.nx, p.nz) + (hash2(j, seed + 33) - 0.5) * 0.8, up: hash2(j, seed + 34) < 0.35 });
+        const p = S.at(s, side * (W.halfAt(s) + 0.6 + 2.2 * hash2(j, seed + 32) ** 2)); if (this._stand(p)) this.crowd.push({ x: p.x, y: p.y, z: p.z, yaw: Math.atan2(p.nx, p.nz) + (hash2(j, seed + 33) - 0.5) * 0.8, up: hash2(j, seed + 34) < 0.35 });
       }
     }
   }

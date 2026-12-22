@@ -28,6 +28,9 @@ function check(g, what) {
   assert.ok(g.ni > 0 && g.ni % 3 === 0, what + ' : des triangles');
   for (let i = 0; i < g.nv * 3; i++) if (!Number.isFinite(g.pos[i])) assert.fail(what + ' : position invalide');
   for (let i = 0; i < g.ni; i++) if (g.idx[i] >= g.nv) assert.fail(what + ' : indice hors des sommets');
+  const b = g.build({ x: 1, y: 2, z: 3 }), r = b.boundingSphere.radius;
+  assert.ok(Number.isFinite(r) && r > 0, what + ' : rayon englobant ' + r);
+  for (const [k, a] of Object.entries(b.attributes)) if (a.array instanceof Float32Array) assert.ok(a.array.every(Number.isFinite), what + ' : ' + k);
 }
 
 test('décor : la boîte chanfreinée est fermée et ses faces regardent dehors', async () => {
@@ -63,7 +66,7 @@ test('décor : maisons, mairie et église construites aux trois niveaux, de plus
     const P = planVillage(fakeSite(Site), village(style)), n = [];
     for (const lod of [0, 1, 2]) {
       const g = new Geo(4096); g.lod = lod;
-      for (const l of P.lots.slice(0, 9)) { house(g, l); assert.equal(g.stack.length, 0, 'repères rendus'); }
+      for (const l of P.lots.slice(0, 9)) { if (l.number) l.number = CELL; house(g, l); assert.equal(g.stack.length, 0, 'repères rendus'); }
       townHall(g, P.mairie.design, CELL); church(g, P.church, CELL); assert.equal(g.stack.length, 0);
       check(g, style + ' niveau ' + lod); n.push(g.tris);
     }
@@ -79,4 +82,36 @@ test('décor : chaque pièce du mobilier existe aux deux niveaux, dans un budget
     const n = [0, 1].map((lod) => { const g = new Geo(256); g.lod = lod; p.make(g, A); assert.equal(g.stack.length, 0, k); check(g, k); return g.tris; });
     assert.ok(n[0] <= 5000 && n[1] <= n[0], k + ' : ' + n); assert.ok(p.far > p.lod);
   }
+});
+
+test('décor : ouvrages le long de la route — géométries finies, rayon englobant compris', async () => {
+  const [{ Geo }, L, { Site }] = await Promise.all(['build-kit.js', 'build-lines.js', 'village-plan.js'].map(imp));
+  const S = fakeSite(Site), all = {
+    rail: (g) => L.rail(g, S, 1, 200, 260), pont: (g) => L.bridge(g, S, 300, 340), trottoir: (g) => L.pavement(g, S, -1, 300, 360, 6),
+    muret: (g) => L.dryWall(g, S, 1, 8, 300, 330, 0.9, 5), haie: (g) => L.hedge(g, S, 1, 8, 300, 330, 1.2, 5),
+    'clôture': (g) => L.fence(g, S, -1, 9, 300, 340, 'wire', 5), ligne: (g) => L.powerLine(g, [300, 340, 380].map((s) => ({ ...S.at(s, 14), draw: true, link: s < 380 })), 5),
+  };
+  for (const [k, make] of Object.entries(all)) for (const lod of [0, 1]) { const g = new Geo(256); g.lod = lod; make(g); check(g, k + ' niveau ' + lod); }
+});
+
+test('décor : public debout sur un sol praticable, à la hauteur de ce sol', async () => {
+  const { Roadside } = await imp('roadside.js');
+  const at = (ground) => { const R = Object.create(Roadside.prototype); R.decor = { site: { ground } }; const p = { x: 2, y: 10, z: 0 }; return R._stand(p) ? p.y : null; };
+  assert.equal(at(() => 10.4), 10.4); assert.equal(at(() => 11.5), null, 'trop haut sur le talus'); assert.equal(at((x) => 10 + (x - 2)), null, 'talus à 45°');
+});
+
+test('décor : aucun rocher à moins de 1,5 m de la chaussée ni sur une paroi, les autres suivent la pente', async () => {
+  const { Vegetation } = await imp('vegetation.js'), { SPECIES } = await imp('veg-rules.js');
+  const seg = 16, V = seg + 1, n = V * V, half = 3.5, rock = SPECIES.indexOf('rock');
+  const run = (slope) => {
+    const nx = slope / Math.hypot(1, slope), d = { x0: 0, z0: 0, size: 32, seg, H: new Float32Array(n), cover: new Uint8Array(n), slope: new Float32Array(n).fill(slope), nor: new Float32Array(n * 3), roadD: new Float32Array(n), veg: [] };
+    for (let i = 0; i < n; i++) { d.nor[i * 3] = nx; d.roadD[i] = (i % V) * 2; }
+    for (let x = 1; x < 31; x += 0.5) d.veg.push(x, 0, 16, 3, 1, rock, 0, 1, 1, 1);
+    const tiles = new Map(), W = { landscape: { roadHalf: half, bio: { south: false } }, u: {}, world: { seed: 1 }, coverNames: ['X'], models: {}, list: [], impMat: [], tiles, _fill() {}, _under() {} };
+    Vegetation.prototype._build.call(W, { key: 'k', slot: { ready: true, level: 0, data: d } });
+    return tiles.has('k') ? tiles.get('k').rocks : [];
+  };
+  const R = run(0.5); assert.ok(R.length >= 9 * 20);
+  for (let o = 0; o < R.length; o += 9) { assert.ok(R[o] - half - R[o + 3] * 1.3 >= 1.49, 'rocher sur l\'accotement'); assert.ok(R[o + 1] < 0 && R[o + 7] > 0.4, 'enfoui et penché'); }
+  assert.equal(run(1.3).length, 0, 'rien sur une paroi');
 });

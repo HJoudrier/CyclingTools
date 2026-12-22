@@ -126,8 +126,12 @@ export class Scatter {
           let s = pl[2] * (1 - pl[3] * 0.5 + pl[3] * r()); if (road < 2.6) s *= 0.45 + 0.55 * (road - 1) / 1.6;   // fauché au bord
           const dry = key === 'graminee' || key === 'straw' ? 0.5 * S.dry : 0.12 * S.dry;
           put(pl[0], x, y - 0.01, z, s, pl[1], l * (1 + h + dry * 0.7), l * (1 + dry * 0.15), l * (1 - h - dry * 0.3), k);
-        } else if (key === 'stone') put(v < 0.5 ? 'stone0' : 'stone1', x, y, z, 0.05 + 0.20 * v * v * v + 0.03 * r(), 0, l, l, l, k);
-        else if (key === 'boulder') put(v < 0.5 ? 'boulder0' : 'boulder1', x, y - 0.05, z, 0.35 + 1.0 * v * v, 0, l, l, l, k);
+        } else if (key === 'stone') put(v < 0.5 ? 'stone0' : 'stone1', x, y, z, Math.min(road < 1.8 ? 0.07 : 1, 0.05 + 0.20 * v * v * v + 0.03 * r()), 0, l, l, l, k);
+        else if (key === 'boulder') {
+          // jamais à moins de 1,5 m de la chaussée (rayon compris) ni sur une paroi ; enfoui d'autant plus que le sol penche
+          const s = Math.min(0.35 + 1.0 * v * v, (road - 1.5) / 1.5);
+          if (s > 0.25 && c.slope < 1) put(v < 0.5 ? 'boulder0' : 'boulder1', x, y - 0.05 - 0.3 * s * c.slope, z, s, 0, l, l, l, k);
+        }
         else if (key === 'log') put('log', x, y, z, 0.8 + 0.8 * v, 0, l * 0.8, l * 0.8, l * 0.8, k);
         else put('stump', x, y, z, 0.6 + 0.6 * v, 0, l * 0.9, l * 0.9, l * 0.9, k);
         break;

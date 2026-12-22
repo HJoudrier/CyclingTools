@@ -124,7 +124,14 @@ export class Crowd {
       const c = this.list[i], dx = c.x - cam.x, dz = c.z - cam.z, d2 = dx * dx + dz * dz;
       if (d2 > FAR * FAR) continue;
       if (d2 < 1600) near++;
-      if (c.gy === undefined) { const h = T.heightAt(c.x, c.z); if (h === null) continue; c.gy = Math.max(h, c.y - 1.5); }
+      // pieds au sol : hauteur du terrain à l'endroit exact, relue tant que la tuile fine n'est pas là ; un peu enfoncé
+      // dans une pente (le corps ne s'y plie pas). « gy » fourni : trottoir, déjà connu.
+      if (c.gy === undefined || c.foot) {
+        const h = T.heightAt(c.x, c.z); if (h === null) continue;
+        const e = 0.25, hx = T.heightAt(c.x + e, c.z), hz = T.heightAt(c.x, c.z + e);
+        c.gy = h - 0.14 * Math.min(1, Math.hypot((hx === null ? h : hx) - h, (hz === null ? h : hz) - h) / e);
+        c.foot = !T.fineTile(c.x, c.z);
+      }
       if (!c.vals) this._cast(c, i);
       const M = this.models[c.model], L = d2 < NEAR * NEAR && M.near.n < M.near.cap ? M.near : M.far;
       _q.setFromAxisAngle(_up, c.yaw);
