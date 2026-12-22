@@ -12,6 +12,9 @@ import { Grass } from './grass.js';
 import { Water } from './water.js';
 import { Roadside } from './roadside.js';
 import { Weather } from './weather.js';
+import { Props } from './props.js';
+import { Vfx } from './vfx.js';
+import { Feel } from './feel.js';
 import { Bridge } from './bridge.js';
 import { Demo } from './demo.js';
 import { Pad } from './input.js';
@@ -83,10 +86,13 @@ const App = {
     this.progress(0.33, 'Eau, villages, forêts…');
     await new Promise((r) => requestAnimationFrame(r));
     world.add(new Water(world));
-    world.add(new Roadside(world));
+    this.roadside = world.roadside = world.add(new Roadside(world));
+    this.props = world.props = world.add(new Props(world));
     this.veg = world.add(new Vegetation(world));
     this.grass = world.add(new Grass(world));
     this.weather = world.weather = world.add(new Weather(world));
+    this.vfx = world.vfx = world.add(new Vfx(world));
+    this.feel = new Feel(this);
     this.director = new Director(E, world);
     const cam = Q.get('cam');
     if (cam) this.director.set(cam);
@@ -115,7 +121,8 @@ const App = {
 
   disposeWorld() {
     const E = this.engine;
-    if (this.world && this.world.terrain) this.world.terrain.dispose();
+    if (this.world) { this.world.terrain.dispose(); for (const x of this.world.systems) if (x.dispose) x.dispose(); }
+    E.surface.list.length = 0; E.frameHooks.length = 0;
     for (const o of E.scene.children.slice()) if (o !== E.camera) E.scene.remove(o);
     this.world = null;
   },
@@ -141,6 +148,7 @@ const App = {
     this.driver.frame(dt);
     const focus = this.driver.focus();
     this.director.shake = focus.shake || 0;
+    this.feel.update(dt, this, focus);
     const mode = this.director.update(dt, focus);
     if (this.riders) this.riders.cameraMode = mode;
     this.world.update(dt, E.camera);

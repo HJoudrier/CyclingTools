@@ -38,7 +38,7 @@ vec3 waterNormal(vec3 p) {
 `;
 
 function waterMaterial(engine, u) {
-  const m = new THREE.MeshPhysicalMaterial({ color: 0x0b2a2e, roughness: 0.035, metalness: 0, transparent: true, ior: 1.333, specularIntensity: 1, depthWrite: true });
+  const m = new THREE.MeshPhysicalMaterial({ color: 0x0b2a2e, roughness: 0.035, metalness: 0, transparent: true, ior: 1.333, specularIntensity: 1, depthWrite: false });
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { uTimeW: u.uTime, uRainW: u.uRain, uWindW: u.uWind });
     shader.vertexShader = shader.vertexShader
@@ -56,7 +56,7 @@ function waterMaterial(engine, u) {
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(waterNormal(vWW), 0.0)).xyz);');
   };
   m.customProgramCacheKey = () => 'water-v1';
-  engine.prepare(m);
+  engine.prepare(m, { transparent: true });
   return m;
 }
 
@@ -116,7 +116,7 @@ export class Water {
     this.mesh.receiveShadow = true;
     this.mesh.renderOrder = 2;
     this.group.add(this.mesh);
-    E.scene.add(this.group);
+    E.addTransparent(this.group);
   }
 
   update() {}

@@ -1,9 +1,11 @@
 /* Virtual Ride 3D Réaliste — fonctions GLSL partagées par les shaders : hachages, bruits (valeur, gradient, cellulaire), bruits
    périodiques pour les textures qui se répètent sans couture, fbm, fonctions de couleur. Ce sont des chaînes de caractères insérées
-   dans les shaders (three.js, GLSL ES 3.0). */
+   dans les shaders (three.js, GLSL ES 3.0). Tous les morceaux partagés sont protégés (#ifndef VR_…) : les insérer deux fois est sans effet. */
 
 /** Hachages et bruits non périodiques (pour le monde : variations à grande échelle, vent, nuages). */
 export const NOISE = /* glsl */`
+#ifndef VR_NOISE
+#define VR_NOISE
 float h11(float p) { p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return fract(p); }
 float h12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 vec2 h22(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.xx + p3.yz) * p3.zy); }
@@ -45,10 +47,13 @@ float vfbm3(vec3 p, int oct) {
   for (int k = 0; k < 6; k++) { if (k >= oct) break; s += a * vnoise3(p); w += a; p = p * 2.03 + 11.7; a *= 0.5; }
   return s / w;
 }
+#endif
 `;
 
 /** Bruits périodiques : période entière P (en cellules), pour des textures qui se raccordent sur leurs bords. */
 export const PNOISE = /* glsl */`
+#ifndef VR_PNOISE
+#define VR_PNOISE
 vec2 pmod2(vec2 i, float P) { return mod(i, P); }
 float ph12(vec2 i, float P, float seed) { return h12(pmod2(i, P) + seed * 17.13); }
 vec2 ph22(vec2 i, float P, float seed) { return h22(pmod2(i, P) + seed * 17.13); }
@@ -114,11 +119,15 @@ vec3 pvoronoiEdge(vec2 p, float P, float jit, float seed) {
   }
   return vec3(md, length(mr), id);
 }
+#endif
 `;
 
 /** Couleurs : sRGB ↔ linéaire, saturation, luminance. */
 export const COLOR = /* glsl */`
+#ifndef VR_COLOR
+#define VR_COLOR
 vec3 srgb2lin(vec3 c) { return pow(c, vec3(2.2)); }
 float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 vec3 sat(vec3 c, float s) { return mix(vec3(luma(c)), c, s); }
+#endif
 `;

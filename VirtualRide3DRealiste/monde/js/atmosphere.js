@@ -90,6 +90,8 @@ void main() {
 
 /** Lecture de la table du ciel : direction → luminance (sans le facteur d'éclairement du soleil). */
 export const SKY_LOOKUP = /* glsl */`
+#ifndef VR_SKY
+#define VR_SKY
 uniform sampler2D uSkyLut;
 vec3 skyLut(vec3 d) {
   float el = asin(clamp(d.y, -1.0, 1.0));
@@ -98,10 +100,13 @@ vec3 skyLut(vec3 d) {
   if (az < 0.0) az += 6.28318530718;
   return texture(uSkyLut, vec2(az / 6.28318530718, v * 0.5 + 0.5)).rgb;
 }
+#endif
 `;
 
 /** Couche nuageuse (m) : densité 0–1 au point (x, z) d'altitude de la couche, avec la couverture et le vent. */
 export const CLOUDS_GLSL = NOISE + /* glsl */`
+#ifndef VR_CLOUDS
+#define VR_CLOUDS
 uniform float uCloudCover;   // 0 : ciel bleu, 1 : couvert
 uniform vec2 uCloudOff;      // déplacement par le vent (m)
 uniform float uCloudAlt;     // altitude de la base (m)
@@ -113,6 +118,38 @@ float cloudDensity(vec2 xz) {
   float thr = mix(0.78, 0.18, uCloudCover);
   return smoothstep(thr, thr + mix(0.2, 0.35, uCloudCover), base);
 }
+#endif
+`;
+
+/** Uniformes et fonctions du brouillard (perspective atmosphérique) et de l'ombre des nuages : composition et matériaux transparents.
+ *  À insérer après DEPTH_READ, SKY_LOOKUP et CLOUDS_GLSL ; uniformes : atmo.fogUniforms().
+ *    vec3 applyFog(vec3 couleur, vec3 caméra, vec3 point, vec2 uvÉcran) ; float cloudShadow(vec3 point). */
+export const FOG_GLSL = /* glsl */`
+#ifndef VR_FOG
+#define VR_FOG
+uniform vec3 uLightDir, uLightColor;
+uniform float uSunE, uFogDensity, uFogHeight, uRain;
+float phaseHG(float c, float g) { float g2 = g * g; return (1.0 - g2) / (12.566 * pow(1.0 + g2 - 2.0 * g * c, 1.5)); }
+float cloudShadow(vec3 wp) {
+  if (uCloudCover < 0.02 || uLightDir.y < 0.02) return 1.0;
+  float d = cloudDensity(wp.xz + uLightDir.xz * (uCloudAlt - wp.y) / uLightDir.y);
+  return 1.0 - 0.62 * d * smoothstep(0.02, 0.4, uCloudCover) * (1.0 - smoothstep(0.75, 1.0, uCloudCover));
+}
+vec3 applyFog(vec3 c, vec3 cam, vec3 wp, vec2 suv) {
+  vec3 ray = wp - cam;
+  float dist = max(length(ray), 1e-3);
+  vec3 rd = ray / dist;
+  // épaisseur optique intégrée entre la caméra et le point (densité en exp(-y / H))
+  float dy = ray.y, base = uFogDensity * exp(-max(cam.y, -200.0) / uFogHeight);
+  float od = abs(dy) > 0.01 ? base * uFogHeight * (1.0 - exp(-dy / uFogHeight)) / (dy / dist) : base * dist;
+  float T = exp(-max(od, 0.0));
+  vec3 inscatter = skyLut(normalize(vec3(rd.x, max(rd.y, 0.015), rd.z))) * uSunE;
+  // halo du soleil dans la brume et la pluie ; sous la pluie, un voile gris plus uniforme
+  inscatter += uLightColor * phaseHG(dot(rd, uLightDir), 0.72) * 0.35;
+  inscatter = mix(inscatter, vec3(dot(inscatter, vec3(0.2126, 0.7152, 0.0722))) * vec3(0.95, 0.98, 1.05), 0.6 * uRain);
+  return c * T + inscatter * (1.0 - T);
+}
+#endif
 `;
 
 const DOME_VERT = /* glsl */`
@@ -290,6 +327,9 @@ export class Atmosphere {
       uniforms: this.u, vertexShader: DOME_VERT, fragmentShader: DOME_FRAG,
       side: THREE.BackSide, depthWrite: false, depthTest: true,
     });
+    // le même ciel, sans G-buffer, sert à la carte d'environnement
+    const envDomeMat = domeMat.clone(); envDomeMat.uniforms = this.u;
+    engine.prepareUnlit(domeMat);
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 32), domeMat);
     this.dome.frustumCulled = false;
     this.dome.renderOrder = -10;
@@ -297,7 +337,7 @@ export class Atmosphere {
 
     // scène de la carte d'environnement : le ciel et un sol uniforme dessous
     this.envScene = new THREE.Scene();
-    const envDome = new THREE.Mesh(new THREE.SphereGeometry(100, 48, 24), domeMat);
+    const envDome = new THREE.Mesh(new THREE.SphereGeometry(100, 48, 24), envDomeMat);
     this.envGround = new THREE.Mesh(new THREE.CircleGeometry(400, 32), new THREE.MeshBasicMaterial({ color: 0x223318 }));
     this.envGround.rotation.x = -Math.PI / 2;
     this.envGround.position.y = -2;
@@ -307,6 +347,13 @@ export class Atmosphere {
     this._envT = 0;
     this._envKey = '';
     this.groundAlbedo = new THREE.Color(0.2, 0.19, 0.13);   // lumière renvoyée par le sol (route, prés, champs)
+  }
+
+  /** Uniformes de FOG_GLSL, SKY_LOOKUP et CLOUDS_GLSL (partagés, suivent le temps qu'il fait). */
+  fogUniforms() {
+    const u = this.u, o = {};
+    for (const k of ['uSkyLut', 'uSunE', 'uFogDensity', 'uFogHeight', 'uCloudCover', 'uCloudOff', 'uCloudAlt', 'uLightDir', 'uLightColor', 'uRain']) o[k] = u[k];
+    return o;
   }
 
   /** Heure locale (0–24) et jour de l'année. */

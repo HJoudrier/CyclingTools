@@ -81,7 +81,7 @@ export class Weather {
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 10;
     this.mesh.visible = false;
-    world.engine.scene.add(this.mesh);
+    world.engine.addTransparent(this.mesh);
   }
 
   /** Conditions de PaceYourRide : {rain (mm/h), T (°C), wet (0–1)} ; now : sans transition. */

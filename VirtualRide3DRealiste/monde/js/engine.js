@@ -1,137 +1,84 @@
-/* Virtual Ride 3D Réaliste — moteur de rendu : WebGL 2, rendu HDR (demi-flottants) avec antialiasing multi-échantillons, ombres en
-   cascade (CSM : nettes près du coureur, jusqu'à un kilomètre et plus), puis le post-traitement :
-     1. occlusion ambiante (GTAO, d'après la profondeur) ;
-     2. composition : occlusion, perspective atmosphérique (brouillard de hauteur coloré par le ciel dans la direction regardée, halo du
-        soleil), ombres des nuages qui passent au sol ;
-     3. halo lumineux (bloom) des zones très claires (soleil, reflets, phares) ;
-     4. exposition automatique (adaptation de l'œil : sous-bois, nuit, plein soleil), courbe de tons AgX, étalonnage (contraste,
-        saturation, balance des blancs), vignettage, léger grain, puis sortie sRGB.
-   Qualités : moyenne, haute (défaut), ultra ; la résolution s'adapte pour tenir 60 images par seconde (mode auto). */
+/* Virtual Ride 3D Réaliste — moteur de rendu (WebGL 2, HDR en demi-flottants). Une image, dans l'ordre :
+     1. ombres en cascade (CSM) ;
+     2. passe opaque (calque 0) : couleur HDR et G-buffer (js/gbuffer.js : normale, rugosité, vitesse, couleur de base), multi-échantillonnée ;
+     3. profondeur linéaire ;
+     4. éclairage en espace écran (js/post/screenlight.js : occlusion ambiante, lumière indirecte, reflets, ombres de contact) ;
+     5. composition : cet éclairage, l'ombre des nuages, puis la perspective atmosphérique (brouillard) ;
+     6. passe transparente (calque 1 : eau, pluie, particules), qui peut lire l'image opaque et la profondeur ;
+     7. accumulation temporelle et changement d'échelle (js/post/temporal.js), exposition ;
+     8. objectif et étalonnage (js/post/lens.js : flou de mouvement, profondeur de champ, halo, courbe de tons, couleurs), puis l'écran.
+   Conventions : l'image est en luminance de scène jusqu'à l'étape 7, puis exposée (gris moyen ≈ 0,18). `ctx` (contexte de l'image) porte
+   les textures et les matrices d'une passe à l'autre ; `shared` les uniformes communs. Qualités : moyenne, haute (défaut), ultra ; la
+   résolution de rendu s'adapte pour tenir 60 images par seconde. */
 import * as THREE from 'three';
-import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { CSM } from 'three/addons/csm/CSM.js';
-import { SKY_LOOKUP, CLOUDS_GLSL } from './atmosphere.js';
+import { SKY_LOOKUP, CLOUDS_GLSL, FOG_GLSL } from './atmosphere.js';
+import { KIND, GBUFFER_READ, DEPTH_READ, patchLit, patchUnlit } from './gbuffer.js';
+import { setupShadows } from './shadows.js';
+import { SurfaceRegistry } from './surface.js';
+import { ScreenLight } from './post/screenlight.js';
+import { Temporal } from './post/temporal.js';
+import { Lens } from './post/lens.js';
 
 export const QUALITY = {
-  moyenne: { label: 'Moyenne', msaa: 2, shadow: 2048, cascades: 3, shadowFar: 450, ao: true, aoHalf: true, bloom: true, maxDpr: 1, grass: 0.55, treeNear: 65, impostorFar: 1800, terrain: [300, 1200, 5000], tex: 1024, people: 0.5 },
-  haute: { label: 'Haute', msaa: 4, shadow: 2048, cascades: 4, shadowFar: 800, ao: true, aoHalf: true, bloom: true, maxDpr: 1.25, grass: 1, treeNear: 95, impostorFar: 3000, terrain: [420, 1700, 7500], tex: 1024, people: 1 },
-  ultra: { label: 'Ultra', msaa: 4, shadow: 4096, cascades: 4, shadowFar: 1300, ao: true, aoHalf: false, bloom: true, maxDpr: 2, grass: 1.7, treeNear: 140, impostorFar: 4500, terrain: [520, 2200, 10000], tex: 2048, people: 1.4 },
+  moyenne: { level: 0, label: 'Moyenne', msaa: 2, shadow: 2048, cascades: 3, shadowFar: 450, ao: true, aoHalf: true, bloom: true, maxDpr: 1, grass: 0.55, treeNear: 65, impostorFar: 1800, terrain: [300, 1200, 5000], tex: 1024, people: 0.5 },
+  haute: { level: 1, label: 'Haute', msaa: 4, shadow: 2048, cascades: 4, shadowFar: 800, ao: true, aoHalf: true, bloom: true, maxDpr: 1.25, grass: 1, treeNear: 95, impostorFar: 3000, terrain: [420, 1700, 7500], tex: 1024, people: 1 },
+  ultra: { level: 2, label: 'Ultra', msaa: 4, shadow: 4096, cascades: 4, shadowFar: 1300, ao: true, aoHalf: false, bloom: true, maxDpr: 2, grass: 1.7, treeNear: 140, impostorFar: 4500, terrain: [520, 2200, 10000], tex: 2048, people: 1.4 },
 };
+
+/** Calques de rendu : passe opaque (défaut), passe transparente. */
+export const LAYER = { OPAQUE: 0, TRANSPARENT: 1 };
 
 const FS_VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 
-const COMPOSITE_FRAG = SKY_LOOKUP + CLOUDS_GLSL + /* glsl */`
-uniform sampler2D tColor, tDepth, tAO, tAdapt;
-uniform float uExpComp, uMinExp, uMaxExp, uManualExp;
-uniform mat4 uInvProj, uCamWorld;
-uniform vec3 uCamPos, uSun, uLightDir;
-uniform float uSunE, uFogDensity, uFogHeight, uAOOn, uNear, uFar, uRain, uNight, uDebug;
-uniform vec3 uSunColor, uLightColor;
+const LINZ_FRAG = /* glsl */`
+uniform sampler2D tDepth;
+uniform float uNear, uFar;
 varying vec2 vUv;
-float phaseHG(float c, float g) { float g2 = g * g; return (1.0 - g2) / (12.566 * pow(1.0 + g2 - 2.0 * g * c, 1.5)); }
 void main() {
-  vec4 col = texture2D(tColor, vUv);
   float z = texture2D(tDepth, vUv).x;
-  vec3 c = col.rgb;
-  if (z < 0.999999) {
-    vec4 ndc = vec4(vUv * 2.0 - 1.0, z * 2.0 - 1.0, 1.0);
-    vec4 vp = uInvProj * ndc; vp /= vp.w;
-    vec3 wp = (uCamWorld * vec4(vp.xyz, 1.0)).xyz;
-    vec3 ray = wp - uCamPos;
-    float dist = length(ray);
-    vec3 rd = ray / dist;
-    // occlusion ambiante, atténuée au loin
-    if (uAOOn > 0.5) {
-      float ao = texture2D(tAO, vUv).r;
-      c *= mix(1.0, ao, 0.85 * (1.0 - smoothstep(150.0, 600.0, dist)));
-    }
-    // ombre des nuages : la couche nuageuse au-dessus du point, dans la direction du soleil
-    if (uCloudCover > 0.02 && uLightDir.y > 0.02) {
-      float t = (uCloudAlt - wp.y) / uLightDir.y;
-      float d = cloudDensity(wp.xz + uLightDir.xz * t);
-      float k = smoothstep(0.02, 0.4, uCloudCover) * (1.0 - smoothstep(0.75, 1.0, uCloudCover));
-      c *= 1.0 - 0.62 * d * k;
-    }
-    // brouillard de hauteur : épaisseur optique intégrée entre la caméra et le point (densité en exp(-y / H))
-    float H = uFogHeight;
-    float y0 = uCamPos.y, dy = rd.y * dist;
-    float base = uFogDensity * exp(-max(y0, -200.0) / H);
-    float od = abs(dy) > 0.01 ? base * H * (1.0 - exp(-dy / H)) / (dy / dist) : base * dist;
-    od = max(od, 0.0);
-    float T = exp(-od);
-    vec3 fd = normalize(vec3(rd.x, max(rd.y, 0.015), rd.z));
-    vec3 inscatter = skyLut(fd) * uSunE;
-    // halo du soleil dans la brume et la pluie
-    inscatter += uLightColor * phaseHG(dot(rd, uLightDir), 0.72) * 0.35;
-    // sous la pluie, un voile gris plus uniforme
-    inscatter = mix(inscatter, vec3(dot(inscatter, vec3(0.2126, 0.7152, 0.0722))) * vec3(0.95, 0.98, 1.05), 0.6 * uRain);
-    c = c * T + inscatter * (1.0 - T);
-    if (uDebug > 0.5) c = uDebug < 1.5 ? vec3(fract(dist / 100.0), dist / 3000.0, z) : uDebug < 2.5 ? vec3(texture2D(tAO, vUv).r) : col.rgb;
-  }
-  // exposition (adaptation de l'œil, image précédente) : l'image HDR qui suit est déjà exposée (gris moyen ≈ 0,18)
-  float avg = texture2D(tAdapt, vec2(0.5)).r;
-  float ex = uManualExp > 0.0 ? uManualExp : clamp(0.18 / max(avg, 1e-6), uMinExp, uMaxExp);
-  // valeurs bornées (demi-flottants, halo) ; la nuit reste sombre (l'œil ne s'adapte pas au-delà de ×12)
-  vec3 outC = min(c * ex * uExpComp, vec3(48.0));
-  if (outC != outC) outC = vec3(0.0);
-  gl_FragColor = vec4(outC, ex * uExpComp);
+  gl_FragColor = vec4(z > 0.9999999 ? 1.0e5 : uNear * uFar / (uFar - z * (uFar - uNear)), 0.0, 0.0, 1.0);
 }
 `;
 
-// luminance moyenne (logarithmique) de l'image, pour l'exposition automatique
-const LUM_FRAG = /* glsl */`
-uniform sampler2D tColor;
+const COMPOSITE_FRAG = GBUFFER_READ + DEPTH_READ + SKY_LOOKUP + CLOUDS_GLSL + FOG_GLSL + /* glsl */`
+uniform sampler2D tColor, tAO, tGI, tSSR, tContact;
+uniform float uAOOn, uGIOn, uSSROn, uContactOn, uDebug;
 varying vec2 vUv;
-void main() {
-  vec4 t = texture2D(tColor, vUv);
-  vec3 c = t.rgb / max(t.a, 1e-6);
-  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  // le centre de l'image compte plus (le coureur, la route)
-  float w = 1.0 - 0.6 * length(vUv - 0.5);
-  gl_FragColor = vec4(log(max(l, 1e-5)) * w, w, 0.0, 1.0);
-}
-`;
-const ADAPT_FRAG = /* glsl */`
-uniform sampler2D tLum, tPrev;
-uniform float uK, uLodMax;
-varying vec2 vUv;
-void main() {
-  vec2 s = textureLod(tLum, vec2(0.5), uLodMax).rg;
-  float cur = exp(s.r / max(s.g, 1e-4));
-  float prev = texture2D(tPrev, vec2(0.5)).r;
-  if (prev <= 0.0 || prev != prev) prev = cur;
-  gl_FragColor = vec4(mix(prev, cur, uK), 0.0, 0.0, 1.0);
-}
-`;
-
-const FINAL_FRAG = /* glsl */`
-#include <common>
-#include <tonemapping_pars_fragment>
-uniform sampler2D tColor;
-uniform float uTime, uGrain, uVignette, uSat, uContrast;
-uniform vec3 uWhite;
-varying vec2 vUv;
-float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main() {
   vec3 c = texture2D(tColor, vUv).rgb;
-  c *= uWhite;
-  c = ACESFilmicToneMapping(c);
-  // étalonnage : contraste autour du gris moyen, saturation
-  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  c = mix(vec3(l), c, uSat);
-  c = clamp((c - 0.18) * uContrast + 0.18, 0.0, 1.0);
-  // vignettage
-  vec2 d = vUv - 0.5;
-  c *= 1.0 - uVignette * dot(d, d) * 1.6;
-  vec3 o = sRGBTransferOETF(vec4(c, 1.0)).rgb;
-  // grain de film, très léger, et tramage contre les bandes
-  o += (hash(vUv * 1031.0 + fract(uTime) * 91.0) - 0.5) * uGrain;
-  gl_FragColor = vec4(o, 1.0);
+  float z = linZ(vUv);
+  if (z < SKY_Z) {
+    vec3 wp = worldPos(vUv, z);
+    float dist = length(wp - uCamPos);
+    // tAO : occlusion ambiante (r) ; tContact : ombre de contact (r) ; tGI : lumière indirecte à ajouter (rgb, déjà × couleur de base) ;
+    // tSSR : correction des reflets à ajouter (rgb : reflet trouvé − reflet du ciel, déjà pondéré par Fresnel et la confiance)
+    if (uAOOn > 0.5) c *= mix(1.0, texture2D(tAO, vUv).r, 1.0 - smoothstep(150.0, 600.0, dist));
+    if (uContactOn > 0.5) c *= texture2D(tContact, vUv).r;
+    if (uGIOn > 0.5) c += texture2D(tGI, vUv).rgb;
+    if (uSSROn > 0.5) c = max(c + texture2D(tSSR, vUv).rgb, vec3(0.0));
+    c *= cloudShadow(wp);
+    c = applyFog(c, uCamPos, wp, vUv);
+  }
+  if (uDebug > 0.5) {
+    if (uDebug < 1.5) c = vec3(fract(z / 100.0), z / 3000.0, z / 30000.0);
+    else if (uDebug < 2.5) c = vec3(texture2D(tAO, vUv).r);
+    else if (uDebug < 3.5) c = gNormalView(vUv) * 0.5 + 0.5;
+    else if (uDebug < 4.5) c = vec3(gRoughness(vUv), gMetal(vUv), float(gKind(vUv)) / 3.0);
+    else if (uDebug < 5.5) c = vec3(abs(texture2D(tVelocity, vUv).xy) * 20.0, 0.0);
+    else if (uDebug < 6.5) c = gBaseColor(vUv);
+    else if (uDebug < 7.5) c = texture2D(tGI, vUv).rgb;
+    else if (uDebug < 8.5) c = abs(texture2D(tSSR, vUv).rgb);
+    else c = vec3(texture2D(tContact, vUv).r);
+  }
+  if (c != c) c = vec3(0.0);
+  gl_FragColor = vec4(min(c, vec3(6.0e4)), 1.0);
 }
 `;
 
-function fsMesh(mat) { const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); m.frustumCulled = false; return m; }
+/** Triangle plein écran partagé par toutes les passes. */
+const FS_GEO = new THREE.BufferGeometry();
+FS_GEO.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+FS_GEO.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
 
 export class Engine {
   constructor(canvas, qualityName) {
@@ -144,112 +91,148 @@ export class Engine {
     r.toneMapping = THREE.NoToneMapping;
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFShadowMap;
+    r.shadowMap.autoUpdate = false;                    // une seule fois par image, avant la passe opaque
     r.info.autoReset = false;
     this.gl = r.getContext();
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(55, 16 / 9, 0.2, 30000);
     this.camera.position.set(0, 2, 5);
     this.scene.add(this.camera);
+    this.surface = new SurfaceRegistry();
+    this.frameHooks = [];      // fonctions (ctx) appelées avant la passe opaque : calculs GPU d'un système (sondes, froxels, simulations)
     this.scale = 1;            // échelle de résolution (adaptative)
     this.autoScale = true;
-    this.time = 0;
+    this.time = 0; this.frame = 0;
     this.exposureComp = 1;
     this.manualExposure = 0;
     this.white = new THREE.Color(1, 1, 1);
-    this.frameMs = 16;
+    this.cut = true;           // changement de plan : l'historique temporel est oublié
     this._fpsAcc = 0; this._fpsN = 0; this.fps = 60;
+    const M = () => ({ value: new THREE.Matrix4() }), T = () => ({ value: null });
+    /** Uniformes communs à toutes les passes (à passer tels quels : leurs valeurs suivent l'image). */
+    this.shared = {
+      uProj: M(), uInvProj: M(), uView: M(), uCamWorld: M(), uViewProj: M(), uViewProjNJ: M(), uPrevViewProj: M(),
+      uCamPos: { value: new THREE.Vector3() }, uRes: { value: new THREE.Vector2(4, 4) }, uJitter: { value: new THREE.Vector2() },
+      uFrame: { value: 0 }, uTimeE: { value: 0 }, uDt: { value: 1 / 60 }, uNear: { value: 0.2 }, uFar: { value: 30000 },
+      tLinZ: T(), tNormal: T(), tVelocity: T(), tAlbedo: T(), tOpaque: T(), tAdapt: T(),
+    };
+    /** Contexte de l'image : ce que les passes se transmettent. */
+    this.ctx = { engine: this, renderer: r, camera: this.camera, shared: this.shared, W: 4, H: 4, outW: 4, outH: 4, dt: 1 / 60, frame: 0, cut: true, tAO: null, tGI: null, tSSR: null, tContact: null };
+    this.fsCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    this._fsMesh = new THREE.Mesh(FS_GEO, null); this._fsMesh.frustumCulled = false;
+    this._fsScene = new THREE.Scene(); this._fsScene.add(this._fsMesh); this._fsScene.matrixWorldAutoUpdate = false;
     this._buildTargets();
     this._buildPasses();
     this.resize();
     window.addEventListener('resize', () => this.resize());
   }
 
-  /** Ombres en cascade autour de la caméra, éclairées par le soleil (ou la lune). */
-  setupShadows() {
-    const Q = this.Q;
-    this.csm = new CSM({
-      maxFar: Q.shadowFar, cascades: Q.cascades, mode: 'practical', parent: this.scene, shadowMapSize: Q.shadow,
-      lightDirection: new THREE.Vector3(-1, -1, -1).normalize(), camera: this.camera, lightIntensity: 4, lightNear: 1, lightFar: 6000, lightMargin: 400,
-    });
-    this.csm.fade = true;
-    for (const l of this.csm.lights) {
-      l.shadow.bias = -0.00025;
-      l.shadow.normalBias = 0.04;
-      l.shadow.radius = 2;
-    }
-    return this.csm;
+  /** Matériau d'une passe plein écran : vUv en entrée, uniformes communs (shared) déjà branchés. */
+  pass(fragmentShader, uniforms, opts) {
+    return new THREE.ShaderMaterial(Object.assign({ uniforms: Object.assign({}, this.shared, uniforms), vertexShader: FS_VERT, fragmentShader, depthTest: false, depthWrite: false, blending: THREE.NoBlending }, opts));
   }
 
-  /** Prépare un matériau pour les ombres en cascade, en gardant sa propre modification du shader. */
-  prepare(mat) {
-    if (!this.csm) return mat;
-    const own = mat.onBeforeCompile;
-    const ownKey = mat.customProgramCacheKey;
-    this.csm.setupMaterial(mat);
-    const csmHook = mat.onBeforeCompile;
-    mat.onBeforeCompile = (shader, renderer) => { csmHook.call(mat, shader, renderer); if (own && own !== csmHook) own.call(mat, shader, renderer); };
-    if (ownKey) mat.customProgramCacheKey = ownKey;
+  /** Dessine une passe plein écran dans une cible (null : l'écran). */
+  draw(mat, target, level) {
+    const r = this.renderer, auto = r.autoClear;
+    r.autoClear = false;   // la cible garde sa profondeur (rtHDR partage celle de la scène)
+    this._fsMesh.material = mat;
+    r.setRenderTarget(target, 0, level || 0);
+    if (!target) r.setViewport(0, 0, this.outW, this.outH);
+    r.render(this._fsScene, this.fsCam);
+    r.autoClear = auto;
+  }
+
+  /** Cible de rendu HDR (demi-flottants, sans profondeur) aux options près. */
+  target(w, h, opts) {
+    return new THREE.WebGLRenderTarget(Math.max(1, w), Math.max(1, h), Object.assign({ type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }, opts));
+  }
+
+  /** Ombres du soleil (ou de la lune) : js/shadows.js. */
+  setupShadows() { this.csm = setupShadows(this); return this.csm; }
+
+  /**
+   * Prépare un matériau éclairé : ombres en cascade, extensions communes (surface), G-buffer, en gardant sa propre modification du shader.
+   * opts.kind : KIND (SOLID par défaut) ; opts.transparent : passe transparente (pas de G-buffer, brouillard appliqué dans le shader) —
+   * l'objet doit alors être mis sur le calque LAYER.TRANSPARENT (engine.addTransparent).
+   */
+  prepare(mat, opts = {}) {
+    const own = mat.onBeforeCompile, ownKey = mat.customProgramCacheKey;
+    if (this.csm) this.csm.setupMaterial(mat);
+    const csmHook = this.csm ? mat.onBeforeCompile : null;
+    const kind = opts.kind === undefined ? KIND.SOLID : opts.kind;
+    mat.userData.prepared = true;
+    mat.onBeforeCompile = (shader, renderer) => {
+      if (csmHook) csmHook.call(mat, shader, renderer);
+      if (own && own !== csmHook) own.call(mat, shader, renderer);
+      shader.uniforms.uCamWorldG = this.shared.uCamWorld;
+      this.surface.patch(shader);
+      if (opts.transparent) this._patchFog(shader); else patchLit(shader, this.shared, kind);
+    };
+    mat.customProgramCacheKey = () => ownKey.call(mat) + '|' + this.surface.key() + '|' + (opts.transparent ? 't' : kind);
     return mat;
+  }
+
+  /** Prépare un matériau sans éclairage de la passe opaque (ciel) : il écrit un G-buffer neutre. */
+  prepareUnlit(mat) {
+    const own = mat.onBeforeCompile;
+    mat.userData.prepared = true;
+    mat.onBeforeCompile = (shader, renderer) => { if (own) own.call(mat, shader, renderer); patchUnlit(shader); };
+    return mat;
+  }
+
+  /** Ajoute un objet à la passe transparente (eau, particules, vitres) : dessiné après la composition, sans multi-échantillonnage. */
+  addTransparent(obj) {
+    obj.traverse((o) => o.layers.set(LAYER.TRANSPARENT));
+    if (!obj.parent) this.scene.add(obj);
+    return obj;
+  }
+
+  _patchFog(shader) {
+    Object.assign(shader.uniforms, this.shared, this.fogUniforms);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\n' + DEPTH_READ + SKY_LOOKUP + CLOUDS_GLSL + FOG_GLSL)
+      .replace('#include <opaque_fragment>', 'outgoingLight *= cloudShadow(gWorldPos); outgoingLight = applyFog(outgoingLight, uCamPos, gWorldPos, gl_FragCoord.xy / uRes);\n#include <opaque_fragment>');
   }
 
   _buildTargets() {
     const Q = this.Q;
     const depth = new THREE.DepthTexture(4, 4);
     depth.type = THREE.UnsignedIntType;
-    this.rtScene = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: Q.msaa, depthTexture: depth, depthBuffer: true, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
-    this.rtHDR = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
-    this.rtAO = new THREE.WebGLRenderTarget(4, 4, { type: THREE.UnsignedByteType, depthBuffer: false });
-    this.rtLum = new THREE.WebGLRenderTarget(256, 256, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
-    this.rtAdapt = [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, { type: THREE.FloatType, depthBuffer: false }));
-    this._adaptI = 0;
+    const rt = this.rtScene = new THREE.WebGLRenderTarget(4, 4, { count: 4, type: THREE.HalfFloatType, samples: Q.msaa, depthTexture: depth, depthBuffer: true, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    const [c, n, v, a] = rt.textures;
+    c.name = 'couleur'; n.name = 'normale'; v.name = 'vitesse'; a.name = 'albedo';
+    n.type = 'UNSIGNED_INT_2_10_10_10_REV';   // sans constante three.js : le nom WebGL est repris tel quel
+    n.internalFormat = 'RGB10_A2';
+    v.format = THREE.RGFormat;
+    a.type = THREE.UnsignedByteType;
+    for (const t of [n, v, a]) { t.minFilter = t.magFilter = THREE.NearestFilter; }
+    this.rtLinZ = this.target(4, 4, { type: THREE.FloatType, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+    this.rtOpaque = this.target(4, 4);
+    // la passe transparente dessine sur l'image composée, avec la profondeur de la scène
+    this.rtHDR = this.target(4, 4, { depthBuffer: true, depthTexture: depth });
+    const S = this.shared;
+    S.tLinZ.value = this.rtLinZ.texture; S.tNormal.value = n; S.tVelocity.value = v; S.tAlbedo.value = a; S.tOpaque.value = this.rtOpaque.texture;
   }
 
   _buildPasses() {
-    this.fsCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-    this.compositeMat = new THREE.ShaderMaterial({
-      uniforms: {
-        tColor: { value: this.rtScene.texture }, tDepth: { value: this.rtScene.depthTexture }, tAO: { value: this.rtAO.texture },
-        uInvProj: { value: new THREE.Matrix4() }, uCamWorld: { value: new THREE.Matrix4() }, uCamPos: { value: new THREE.Vector3() },
-        uAOOn: { value: this.Q.ao ? 1 : 0 }, uNear: { value: 0.2 }, uFar: { value: 30000 }, uDebug: { value: 0 },
-        tAdapt: { value: this.rtAdapt[0].texture }, uExpComp: { value: 1 }, uMinExp: { value: 0.02 }, uMaxExp: { value: 12 }, uManualExp: { value: 0 },
-      },
-      vertexShader: FS_VERT, fragmentShader: COMPOSITE_FRAG, depthTest: false, depthWrite: false,
+    this.linZMat = this.pass(LINZ_FRAG, { tDepth: { value: this.rtScene.depthTexture } });
+    this.copyMat = this.pass('uniform sampler2D tColor; varying vec2 vUv; void main() { gl_FragColor = texture2D(tColor, vUv); }', { tColor: { value: this.rtOpaque.texture } });
+    this.compositeMat = this.pass(COMPOSITE_FRAG, {
+      tColor: { value: this.rtScene.texture }, tAO: { value: null }, tGI: { value: null }, tSSR: { value: null }, tContact: { value: null },
+      uAOOn: { value: 0 }, uGIOn: { value: 0 }, uSSROn: { value: 0 }, uContactOn: { value: 0 }, uDebug: { value: 0 },
     });
-    this.compositeScene = new THREE.Scene(); this.compositeScene.add(fsMesh(this.compositeMat));
-    this.lumMat = new THREE.ShaderMaterial({ uniforms: { tColor: { value: this.rtHDR.texture } }, vertexShader: FS_VERT, fragmentShader: LUM_FRAG, depthTest: false, depthWrite: false });
-    this.lumScene = new THREE.Scene(); this.lumScene.add(fsMesh(this.lumMat));
-    this.adaptMat = new THREE.ShaderMaterial({ uniforms: { tLum: { value: this.rtLum.texture }, tPrev: { value: null }, uK: { value: 0.05 }, uLodMax: { value: 8 } }, vertexShader: FS_VERT, fragmentShader: ADAPT_FRAG, depthTest: false, depthWrite: false });
-    this.adaptScene = new THREE.Scene(); this.adaptScene.add(fsMesh(this.adaptMat));
-    this.finalMat = new THREE.ShaderMaterial({
-      uniforms: {
-        tColor: { value: this.rtHDR.texture }, uTime: { value: 0 },
-        uGrain: { value: 0.01 }, uVignette: { value: 0.3 }, uSat: { value: 1.05 }, uContrast: { value: 1.04 },
-        uWhite: { value: this.white }, toneMappingExposure: { value: 1 },
-      },
-      vertexShader: FS_VERT, fragmentShader: FINAL_FRAG, depthTest: false, depthWrite: false,
-    });
-    this.finalScene = new THREE.Scene(); this.finalScene.add(fsMesh(this.finalMat));
-    // occlusion ambiante : profondeur seule (les normales sont reconstruites), demi-résolution
-    if (this.Q.ao) {
-      this.gtao = new GTAOPass(this.scene, this.camera, 4, 4);
-      this.gtao.setGBuffer(this.rtScene.depthTexture);
-      this.gtao.output = GTAOPass.OUTPUT.Denoise;
-      this.gtao.updateGtaoMaterial({ radius: 1.6, distanceExponent: 1.6, thickness: 2.5, scale: 1.0, samples: 16, distanceFallOff: 1.0 });
-      this.gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
-    }
-    if (this.Q.bloom) {
-      this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.16, 0.5, 1.1);
-    }
+    this.screenLight = new ScreenLight(this);
+    this.temporal = new Temporal(this);
+    this.lens = new Lens(this);
   }
 
-  /** Raccorde les uniformes de l'atmosphère (ciel, nuages, brouillard) au post-traitement. */
+  /** Raccorde les uniformes de l'atmosphère (ciel, nuages, brouillard) au post-traitement et aux matériaux transparents. */
   attachAtmosphere(atmo) {
     this.atmo = atmo;
-    Object.assign(this.compositeMat.uniforms, {
-      uSkyLut: atmo.u.uSkyLut, uSun: atmo.u.uSun, uSunE: atmo.u.uSunE, uFogDensity: atmo.u.uFogDensity, uFogHeight: atmo.u.uFogHeight,
-      uCloudCover: atmo.u.uCloudCover, uCloudOff: atmo.u.uCloudOff, uCloudAlt: atmo.u.uCloudAlt, uLightDir: atmo.u.uLightDir,
-      uSunColor: atmo.u.uSunColor, uLightColor: atmo.u.uLightColor, uRain: atmo.u.uRain, uNight: atmo.u.uNight,
-    });
+    this.ctx.atmo = atmo;
+    this.fogUniforms = atmo.fogUniforms();
+    Object.assign(this.compositeMat.uniforms, this.fogUniforms);
     this.compositeMat.needsUpdate = true;
     this.scene.add(atmo.dome);
   }
@@ -258,70 +241,104 @@ export class Engine {
     const w = Math.max(2, this.canvas.clientWidth || window.innerWidth), h = Math.max(2, this.canvas.clientHeight || window.innerHeight);
     const dpr = Math.min(window.devicePixelRatio || 1, this.Q.maxDpr);
     this.cssW = w; this.cssH = h;
-    this.renderer.setSize(Math.round(w * dpr), Math.round(h * dpr), false);
+    this.outW = Math.round(w * dpr); this.outH = Math.round(h * dpr);
+    this.renderer.setSize(this.outW, this.outH, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    this._dpr = dpr;
-    this._applyScale();
+    this._applyScale(true);
   }
 
-  _applyScale() {
-    const W = Math.max(2, Math.round(this.cssW * this._dpr * this.scale)), H = Math.max(2, Math.round(this.cssH * this._dpr * this.scale));
-    if (W === this.W && H === this.H) return;
+  _applyScale(force) {
+    const k = this.scale * (this.Q.renderScale || 1);
+    const W = Math.max(2, Math.round(this.outW * k)), H = Math.max(2, Math.round(this.outH * k));
+    if (!force && W === this.W && H === this.H) return;
     this.W = W; this.H = H;
+    this.shared.uRes.value.set(W, H);
     this.rtScene.setSize(W, H);
+    this.rtLinZ.setSize(W, H);
+    this.rtOpaque.setSize(W, H);
     this.rtHDR.setSize(W, H);
-    const aw = this.Q.aoHalf ? Math.ceil(W / 2) : W, ah = this.Q.aoHalf ? Math.ceil(H / 2) : H;
-    this.rtAO.setSize(aw, ah);
-    if (this.gtao) this.gtao.setSize(aw, ah);
-    if (this.bloom) this.bloom.setSize(Math.ceil(W / 2), Math.ceil(H / 2));
+    Object.assign(this.ctx, { W, H, outW: this.outW, outH: this.outH });
+    this.screenLight.setSize(W, H);
+    this.temporal.setSize(W, H, this.outW, this.outH);
+    this.lens.setSize(this.outW, this.outH);
     if (this.csm) this.csm.updateFrustums();
+    this.cut = true;
   }
 
-  /** Une image : la scène en HDR, puis les passes ; dt en secondes réelles. */
+  _camera(dt) {
+    const cam = this.camera, S = this.shared;
+    cam.updateMatrixWorld();
+    cam.clearViewOffset();
+    // projection sans gigue : vitesse à l'écran et reprojection
+    S.uPrevViewProj.value.copy(S.uViewProjNJ.value);
+    S.uViewProjNJ.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    if (this.cut) S.uPrevViewProj.value.copy(S.uViewProjNJ.value);
+    const j = this.temporal.jitter(this.frame, S.uJitter.value);   // en pixels de rendu, -0,5 à 0,5
+    if (j) {
+      const e = cam.projectionMatrix.elements;
+      S.uJitter.value.set(S.uJitter.value.x * 2 / this.W, S.uJitter.value.y * 2 / this.H);
+      // clip.xy décalé de gigue·w, et w = -z
+      e[8] -= S.uJitter.value.x; e[9] -= S.uJitter.value.y;
+      cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+    } else S.uJitter.value.set(0, 0);
+    S.uProj.value.copy(cam.projectionMatrix);
+    S.uInvProj.value.copy(cam.projectionMatrixInverse);
+    S.uView.value.copy(cam.matrixWorldInverse);
+    S.uCamWorld.value.copy(cam.matrixWorld);
+    S.uViewProj.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    S.uCamPos.value.setFromMatrixPosition(cam.matrixWorld);
+    S.uNear.value = cam.near; S.uFar.value = cam.far;
+    S.uFrame.value = this.frame; S.uTimeE.value = this.time; S.uDt.value = dt;
+  }
+
+  /** Une image ; dt en secondes réelles. */
   render(dt) {
-    const r = this.renderer, cam = this.camera;
+    const r = this.renderer, cam = this.camera, ctx = this.ctx, scene = this.scene;
     this.time += dt;
     r.info.reset();
     if (this.csm) this.csm.update();
-    // 1. scène
+    this._camera(dt);
+    ctx.dt = dt; ctx.frame = this.frame; ctx.cut = this.cut;
+    ctx.tAO = ctx.tGI = ctx.tSSR = ctx.tContact = null;
+    for (const f of this.frameHooks) f(ctx);
+    // ombres et passe opaque
+    r.shadowMap.needsUpdate = true;
+    cam.layers.set(LAYER.OPAQUE);
     r.setRenderTarget(this.rtScene);
-    r.setClearColor(0x000000, 1);
+    r.setClearColor(0x000000, 0);
     r.clear(true, true, false);
-    r.render(this.scene, cam);
-    // 2. occlusion ambiante
-    if (this.gtao) {
-      this.gtao.camera = cam;
-      this.gtao.render(r, this.rtAO, this.rtScene);
-    }
-    // 3. composition (brouillard, ombres des nuages)
+    r.render(scene, cam);
+    this.draw(this.linZMat, this.rtLinZ);
+    // éclairage en espace écran et composition
+    this.screenLight.render(ctx);
     const cu = this.compositeMat.uniforms;
-    cu.tAdapt.value = this.rtAdapt[this._adaptI].texture;
-    cu.uExpComp.value = this.exposureComp;
-    cu.uManualExp.value = this.manualExposure;
-    cu.uInvProj.value.copy(cam.projectionMatrixInverse);
-    cu.uCamWorld.value.copy(cam.matrixWorld);
-    cu.uCamPos.value.setFromMatrixPosition(cam.matrixWorld);
+    for (const [t, on] of [['tAO', 'uAOOn'], ['tGI', 'uGIOn'], ['tSSR', 'uSSROn'], ['tContact', 'uContactOn']]) { cu[t].value = ctx[t]; cu[on].value = ctx[t] ? 1 : 0; }
+    this.draw(this.compositeMat, this.rtOpaque);
+    this.draw(this.copyMat, this.rtHDR);
+    // passe transparente : lit tOpaque et tLinZ, teste la profondeur de la scène
+    cam.layers.set(LAYER.TRANSPARENT);
     r.setRenderTarget(this.rtHDR);
-    r.render(this.compositeScene, this.fsCam);
-    // 4. exposition automatique (avant le halo, qui écrit dans l'alpha)
-    r.setRenderTarget(this.rtLum);
-    r.render(this.lumScene, this.fsCam);
-    const a = this.rtAdapt[this._adaptI], b = this.rtAdapt[1 - this._adaptI];
-    this.adaptMat.uniforms.tPrev.value = a.texture;
-    this.adaptMat.uniforms.uK.value = 1 - Math.exp(-dt * 1.8);
-    r.setRenderTarget(b);
-    r.render(this.adaptScene, this.fsCam);
-    this._adaptI = 1 - this._adaptI;
-    // 5. halo lumineux
-    if (this.bloom) this.bloom.render(r, null, this.rtHDR, dt, false);
-    // 6. tons, étalonnage, écran
-    const fu = this.finalMat.uniforms;
-    fu.uTime.value = this.time;
-    r.setRenderTarget(null);
-    r.setViewport(0, 0, r.domElement.width, r.domElement.height);
-    r.render(this.finalScene, this.fsCam);
+    const auto = r.autoClear; r.autoClear = false;
+    r.render(scene, cam);
+    r.autoClear = auto;
+    cam.layers.set(LAYER.OPAQUE);
+    // accumulation temporelle, exposition, objectif
+    ctx.tColor = this.rtHDR.texture;
+    ctx.tColor = this.temporal.render(ctx);
+    this.lens.render(ctx);
+    // projection sans gigue pour le reste du jeu (caméras, élimination)
+    cam.updateProjectionMatrix();
+    this.cut = false;
+    this.frame++;
     this._trackFps(dt);
+  }
+
+  /** Mise au point : valeur (RGBA flottante) d'une cible au point uv, ou de la sortie `i` d'une cible multiple. */
+  probe(rt, u = 0.5, v = 0.5, i = 0) {
+    const b = rt.textures[i].type === THREE.FloatType ? new Float32Array(4) : new Uint16Array(4);
+    this.renderer.readRenderTargetPixels(rt, Math.floor(u * rt.width), Math.floor(v * rt.height), 1, 1, b, undefined, i);
+    return b instanceof Uint16Array ? Array.from(b, THREE.DataUtils.fromHalfFloat) : Array.from(b);
   }
 
   // résolution adaptative : vise 60 images par seconde, entre 60 % et 100 % de la résolution
@@ -339,6 +356,8 @@ export class Engine {
 
   stats() {
     const i = this.renderer.info;
-    return { fps: Math.round(this.fps), calls: i.render.calls, tris: i.render.triangles, scale: this.scale, w: this.W, h: this.H };
+    return { fps: Math.round(this.fps), calls: i.render.calls, tris: i.render.triangles, scale: this.scale, w: this.W, h: this.H, outW: this.outW, outH: this.outH };
   }
 }
+
+export { KIND, GBUFFER_READ, DEPTH_READ };

@@ -7,6 +7,8 @@ import { Atmosphere } from './atmosphere.js';
 import { Terrain } from './terrain.js';
 import { RoadPath, buildRoad, SURFACE_IDS, SURFACE_INFO } from './road.js';
 import { bakeAll } from './textures.js';
+import { GI } from './gi.js';
+import { Lights } from './lights.js';
 import { doyOfAmbiance, season } from './astro.js';
 
 const B3D_BASE = new URL('../../../VirtualRide3D/univers/js/', import.meta.url).href;
@@ -24,7 +26,7 @@ export class World {
     this.Q = engine.Q;
     this.course = course;
     this.opts = opts;
-    this.systems = [];
+    this.systems = [];     // systèmes : { update(dt, camera), dispose?() }
   }
 
   async build() {
@@ -52,6 +54,9 @@ export class World {
     E.setupShadows();
     this.atmo = new Atmosphere(E, { lat: route.lat0, lon: route.lon0, doy: this.doy, hour: num(this.opts.hour, 10.5) });
     E.attachAtmosphere(this.atmo);
+    // éclairage commun à tous les matériaux : enregistré avant que le premier ne soit compilé
+    this.gi = this.add(new GI(this));
+    this.lights = this.add(new Lights(this));
     // un paysage d'hiver (ambiance de Bike3D) en saison froide : la neige reste au sol
     this.snowBase = this.season.snowy > 0.5 && L.amb.id === 'hiver' ? 0.85 : 0;
     this.atmo.u.uSnow.value = this.snowBase;
