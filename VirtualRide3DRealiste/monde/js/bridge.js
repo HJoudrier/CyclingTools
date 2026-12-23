@@ -49,6 +49,15 @@ export function weatherOf(env, cur) {
   return cur === 'nuageux' && r > 0 ? 'nuageux' : 'soleil';
 }
 
+/**
+ * Abscisse affichée d'un coureur : elle rejoint en douceur celle du jeu (sT), se place directement après un grand saut (reprise, nouveau
+ * départ), et ne recule pas quand une image arrivée en retard corrige un mouvement prolongé trop loin : elle attend d'être rattrapée.
+ */
+export function follow(a, sT, dt) {
+  if (Math.abs(sT - a) > SNAP) return sT;
+  return sT < a && a - sT < 3 ? a : a + (sT - a) * (1 - Math.exp(-dt / 0.08));
+}
+
 export class Bridge {
   constructor(app) {
     this.app = app;
@@ -189,7 +198,6 @@ export class Bridge {
     if (!F || !W || !this.ready) return;
     const ext = Math.min(MAX_AGE, (performance.now() - this.frAt) / 1000) * this.timeK;
     const dtRace = dt * this.timeK;
-    const follow = (a, sT) => (Math.abs(sT - a) > SNAP ? sT : a + (sT - a) * (1 - Math.exp(-dt / 0.08)));
     const lanes = [];
     const list = [];
     for (const o of F.riders) {
@@ -197,7 +205,7 @@ export class Bridge {
       const sT = this.targetS(o, ext);
       if (!c) { c = { id: String(o.id), s: sT, lat: 0, laneT: 0 }; this.cast.set(o.id, c); }
       c.sT = sT;
-      c.s = follow(c.s, sT);
+      c.s = follow(c.s, sT, dt);
       c.v = o.st || o.fin ? 0 : num(o.v, 0);
       c.P = Number.isFinite(o.P) ? o.P : c.v > 1 ? 180 : 0;
       c.dr = num(o.dr, 0);

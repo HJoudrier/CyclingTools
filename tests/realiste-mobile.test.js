@@ -282,3 +282,36 @@ test('mobile : deux lectures d’ombre suffisent quand elles sont d’accord, qu
   assert.ok(a > 0);
   assert.match(tap, /for \(int k = 0; k < 2; k\+\+\)[\s\S]*if \(i > 0 \|\| s < 0\.002 \|\| s > 1\.998\) return s \* 0\.5;[\s\S]*for \(int k = 2; k < 4; k\+\+\)[\s\S]*return s \* 0\.25;/);
 });
+
+test('démonstration : aucun coureur ne saute, ne recule ni n’en traverse un autre', async () => {
+  const keep = [globalThis.window, globalThis.location, Math.random];
+  let seed = 12345; Math.random = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+  globalThis.window = { addEventListener() {} }; globalThis.location = { search: '' };
+  try {
+    const { Demo, behind } = await imp('demo.js');
+    assert.equal(behind(1.9, 10), 10); assert.ok(behind(1, 10) < 10 && behind(4, 10) > 10 && behind(0, 1) > 0);
+    for (const grade of [() => 0, (s) => 0.05 * Math.sin(s / 150), () => 0.07]) for (const dt of [1 / 60, 1 / 15]) {
+      const W = { route: { sStart: 0, sEnd: 1e6 }, path: { sample(s, q) { q.grade = grade(s); return q; } }, halfAt: () => 3.2 }, d = new Demo({});
+      d.world = W; d._spawn(20, 600);
+      let touch = 0; const N = Math.round(180 / dt);
+      for (let f = 0; f < N; f++) {
+        const was = d.riders.map((r) => r.s); d.frame(dt);
+        d.riders.forEach((r, i) => { assert.ok(r.s > was[i], 'jamais en arrière'); assert.ok(Math.abs(r.s - was[i] - r.v * dt) < 1e-6, 'avance de sa vitesse, sans saut'); });
+        for (const a of d.riders) for (const b of d.riders) if (a !== b && a.s >= b.s && a.s - b.s < 1.4 && Math.abs(a.lat - b.lat) < 0.35) touch++;
+      }
+      assert.ok(touch / N < 0.05, `chevauchements par image : ${touch / N}`);
+      const S = d.riders.map((r) => r.s - d.me.s); assert.ok(Math.max(...S) - Math.min(...S) < 60, 'le peloton reste groupé');
+    }
+  } finally { [globalThis.window, globalThis.location, Math.random] = keep; if (keep[0] === undefined) delete globalThis.window; if (keep[1] === undefined) delete globalThis.location; }
+});
+
+test('course : une image en retard ne fait pas reculer un coureur ; une reprise le replace directement', async () => {
+  const { follow } = await imp('bridge.js');
+  assert.equal(follow(100, 99.4, 0.04), 100);
+  assert.ok(follow(100, 101, 0.04) > 100 && follow(100, 101, 0.04) < 101);
+  assert.equal(follow(100, 20, 0.04), 20); assert.equal(follow(100, 900, 0.04), 900);
+  assert.ok(follow(100, 90, 0.04) < 100, 'un vrai recul du jeu est suivi');
+  // images reçues irrégulièrement à 36 km/h : la position affichée avance toujours
+  let a = 0, sent = 0, at = 0; for (let k = 1; k < 600; k++) { const t = k / 24; if (k % 7 !== 3 && k % 11 !== 5) { at = t; sent = 10 * t - (k % 5) * 0.08; } const n = follow(a, sent + 10 * Math.min(0.3, t - at), 1 / 24); assert.ok(n >= a); a = n; }
+  assert.ok(Math.abs(a - 10 * 599 / 24) < 3);
+});

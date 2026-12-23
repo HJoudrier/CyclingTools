@@ -9,6 +9,13 @@ const SAMPLES = {
 const NAMES = ['Lucas Morel', 'Hugo Lambert', 'Théo Garnier', 'Nathan Faure', 'Enzo Rousseau', 'Louis Mercier', 'Jules Bonnet', 'Mathis Fontaine', 'Paul Chevalier', 'Arthur Robin', 'Tom Gauthier', 'Noé Perrin', 'Léo Masson', 'Gabin Dupuis', 'Sacha Roux', 'Adam Picard'];
 const TEAMS = ['#1f5fbf', '#d8262f', '#f2c230', '#1d8a4f', '#262626', '#e8e4dc', '#7a2a8c', '#0b9bb8'];
 
+const WHEEL = 1.9;      // m : d'un coureur à celui dont il prend la roue
+const LANE = 0.55;      // m : en deçà, deux coureurs sont sur la même file
+
+/** Vitesse permise derrière un coureur (m/s) : la sienne quand on est dans sa roue, moins quand on en est trop près, plus quand il reste de la
+ *  place. Personne n'est jamais replacé : un coureur trop près ralentit, il ne saute pas en arrière. */
+export const behind = (gap, vAhead) => Math.max(0.5, vAhead + (gap - WHEEL) * 1.6);
+
 export class Demo {
   constructor(app, which) {
     this.app = app;
@@ -87,8 +94,10 @@ export class Demo {
     this.me.P += (this.powerT - this.me.P) * (1 - Math.exp(-dt * 3));
     // physique simple : P = (Crr·m·g + m·g·pente)·v + ½ρCdA·v³ (sans aspiration pour le premier de la file)
     const order = this.riders.slice().sort((a, b) => b.s - a.s);
-    for (const r of this.riders) {
+    // les vitesses d'abord, du premier au dernier ; tout le monde avance ensuite : les écarts se mesurent tous au même instant
+    for (const r of order) {
       path.sample(r.s, q);
+      r.grade = q.grade;
       let draft = 0;
       for (const o of order) {
         if (o === r) continue;
@@ -111,19 +120,25 @@ export class Demo {
       if (r !== this.me) {
         const gap = r.s - this.me.s;
         r.v += (-gap * 0.02) * dt * 4;
-        if (Math.random() < dt * 0.05) r.laneT = Math.max(-2.2, Math.min(2.2, r.laneT + (Math.random() < 0.5 ? -0.75 : 0.75)));
+        if (Math.random() < dt * 0.05) {
+          // changement de file : seulement si la place est libre, le temps d'y glisser
+          const to = Math.max(-2.2, Math.min(2.2, r.laneT + (Math.random() < 0.5 ? -0.75 : 0.75)));
+          if (!this.riders.some((o) => o !== r && Math.abs(o.s - r.s) < WHEEL + 0.4 && (Math.abs(o.lat - to) < LANE + 0.1 || Math.abs(o.laneT - to) < LANE + 0.1))) r.laneT = to;
+        }
       }
+      // dans la roue : la vitesse se règle sur celle du coureur de devant, de la même file ou qui s'y rabat
+      for (let i = 0; i < order.length && order[i] !== r; i++) {
+        const o = order[i], gap = o.s - r.s;
+        if (gap < 6 && (Math.abs(o.lat - r.lat) < LANE || Math.abs(o.laneT - r.laneT) < LANE)) r.v = Math.min(r.v, behind(gap, o.v));
+      }
+    }
+    for (const r of this.riders) {
       r.s += r.v * dt;
       const half = W.halfAt(r.s) - 0.4;
       r.laneT = Math.max(-half, Math.min(half, r.laneT));
       r.lat += (r.laneT - r.lat) * (1 - Math.exp(-dt * 1.5));
-      r.standing = q.grade > 0.07 && r.P > r.cp * 0.9;
-      r.tuck = q.grade < -0.04 && r.v > 13;
-    }
-    // séparation : pas deux coureurs au même endroit
-    for (let a = 0; a < order.length; a++) for (let b = a + 1; b < Math.min(order.length, a + 6); b++) {
-      const A = order[a], B = order[b];
-      if (A.s - B.s < 1.8 && Math.abs(A.lat - B.lat) < 0.55) { B.s = Math.min(B.s, A.s - 1.8); }
+      r.standing = r.grade > 0.07 && r.P > r.cp * 0.9;
+      r.tuck = r.grade < -0.04 && r.v > 13;
     }
     if (W.end && this.me.s > W.route.sEnd - 50) this._spawn(this.riders.length - 1, 300);
     if (this.app.riders && this.app.riders.set) this.app.riders.set(this.riders, 'me', dt);
