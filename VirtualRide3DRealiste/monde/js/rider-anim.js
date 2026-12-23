@@ -243,7 +243,7 @@ export function poseRider(M, a, D, base, dt) {
       const to = P.shoulder.clone().add(V(sx * mo.shoulderX, 0, 0)).add(g), k2 = clamp(vic, 0, 1), arc = Math.sin(k2 * Math.PI);
       P.hands[i].lerp(to, clamp(vic, 0, 1.06)); P.hands[i].x += sx * 0.16 * arc; P.hands[i].z += 0.14 * arc;
       P.free[i] = ss(0, 0.35, vic);
-      P.bends[i] = elbowPole(sx).lerp(V(sx * 1, one ? -0.35 : 0.05, -0.12), k2).normalize();
+      P.bends[i] = elbowPole().lerp(V(sx * 1, one ? -0.35 : 0.05, -0.12), k2).normalize();
     }
   }
   /* --- boire --- */
@@ -258,7 +258,7 @@ export function poseRider(M, a, D, base, dt) {
     const hold = bot.c.clone().addScaledVector(bot.d, 0.03 + 0.05 * (1 - bot.k)).add(V(-0.034, 0.004, 0.012 * (1 - bot.k)));
     P.hands[0].lerp(hold, bot.grip); P.hands[0].x -= 0.13 * Math.sin(bot.grip * Math.PI) * (bot.k < 0.01 ? 1 : 0);
     P.free[0] = Math.max(P.free[0], ss(0, 0.5, bot.grip)); P.bends = P.bends || [null, null];
-    P.bends[0] = elbowPole(-1).lerp(V(-0.85, -0.5, 0.1), bot.k).normalize();
+    P.bends[0] = elbowPole().lerp(V(-0.85, -0.5, 0.1), bot.k).normalize();
   } else a.headBack = 0;
   // en danseuse, le bassin se lève de ce que la jambe permet (jamais jambe tendue ni pied décollé de la pédale)
   if (st > 0.01) fitPelvisToLegs(P, c, L.BB, mo, jo);

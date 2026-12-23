@@ -8,7 +8,6 @@
    coureur. Quatre maillages : le vélo, la roue avant, la roue arrière, le pédalier (qui tournent). */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { ARM } from './rider-arm.js';
 
 const R = 0.34;
 const HEAD = 0.3125;
@@ -169,7 +168,7 @@ export function plan(L, posId, stand, morph) {
   const side = (p) => [V(-p[0], p[1], p[2]), V(p[0], p[1], p[2])];
   const pelvis = V(0, hipHeight(L, M), L.saddle.z + 0.02);
   const TORSO = M.torso || MORPH.torso;
-  let elbows = null, e = (P.grip === 'drops' ? ck.dropsE : P.e) * ARM.e;
+  let elbows = null, e = P.grip === 'drops' ? ck.dropsE : P.e;
   const co = P.grip === 'pads' || (P.grip === 'forearms' && L.F.bar === 'tt') ? clipOns(L, P.pro) : null;
   if (P.grip === 'forearms' && ck.forearm) elbows = side(ck.forearm);
   else if (co) elbows = side(co.pad);

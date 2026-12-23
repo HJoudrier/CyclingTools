@@ -121,7 +121,7 @@ export function joints(P, crank, BB, morph, opts = {}) {
   for (const [s, i] of [['L', 0], ['R', 1]]) {
     const sx = s === 'L' ? -1 : 1;
     const sh = J.latC ? shoulder.clone().addScaledVector(J.latC, sx * morph.shoulderX) : V(shoulder.x + sx * morph.shoulderX, shoulder.y, shoulder.z);
-    const pole = (P.bends && P.bends[i]) || elbowPole(sx), G = P.grips && P.grips[i], free = G ? (P.free ? P.free[i] : 0) : 1;
+    const pole = (P.bends && P.bends[i]) || elbowPole(), G = P.grips && P.grips[i], free = G ? (P.free ? P.free[i] : 0) : 1;
     // main libre (bras levé, bidon) : dans le prolongement de l'avant-bras, paume vers l'intérieur ; sur le guidon, c'est la prise qui place le
     // poignet et oriente la main (P.grips, voir gripFrames dans bike.js)
     let W = null, q = null;

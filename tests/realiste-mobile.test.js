@@ -388,45 +388,42 @@ test('mains en mouvement : du creux du cintre à la cocotte, la main reste rigid
   assert.ok(J.wrL.distanceTo(P.grips[0].W) < 1e-9);
 });
 
-test('visages : proportions réelles, joues pleines, traits dans l\'ordre, dans les trois styles', async () => {
-  const { STYLES, FACE, FACE_STYLE } = await imp('rider-face.js'), H = await imp('rider-head.js'), B = await imp('body.js'), K = await imp('bike.js'), { evalGroup } = await imp('rider-sdf.js');
-  assert.equal(FACE_STYLE, 'naturel'); assert.equal(FACE, STYLES.naturel);
-  const L = K.frameLayout('aero'), M = B.morphology('m'), J = B.joints(K.plan(L, 'hoods', false, M), 0, L.BB, M), HF = H.headFrame(J, M), jaws = {};
+test('visages : proportions réelles, joues pleines, traits dans l\'ordre', async () => {
+  const H = await imp('rider-head.js'), B = await imp('body.js'), K = await imp('bike.js'), { evalGroup } = await imp('rider-sdf.js');
+  const L = K.frameLayout('aero');
   assert.ok(H.EYE.x * 2 > 0.058 && H.EYE.x * 2 < 0.068, 'écart des pupilles');
-  for (const [name, S] of Object.entries(STYLES)) {
-    const forms = H.headForms(HF, M, J, 'solid', S), d = (x, u, f) => { const p = HF.at(x, u, f); return evalGroup(forms, p.x, p.y, p.z); };
+  for (const [sex, name] of [['m', 'coureur'], ['f', 'coureuse']]) {
+    const M = B.morphology(sex), J = B.joints(K.plan(L, 'hoods', false, M), 0, L.BB, M), HF = H.headFrame(J, M);
+    const forms = H.headForms(HF, M, J, 'solid'), d = (x, u, f) => { const p = HF.at(x, u, f); return evalGroup(forms, p.x, p.y, p.z); };
     const last = (f) => { let a = 0; for (let t = 0; t < 0.15; t += 0.0005) if (f(t) < 0) a = t; return a; };
     const front = (x, u) => last((t) => d(x, u, t)), side = (u, f) => last((t) => d(t, u, f));
     const nose = front(0, -0.04), brow = front(0, 0.0215), lip = front(0, -0.0665), chin = front(0, -0.1), eye = front(H.EYE.x, 0);
     assert.ok(nose - lip > 0.006 && nose - lip < 0.024, `${name} : nez ${nose}, lèvre ${lip}`);
     assert.ok(lip - chin > -0.003 && lip - chin < 0.014, `${name} : lèvre ${lip}, menton ${chin}`);
     assert.ok(brow > eye + 0.003, name + ' : œil sous l\'arcade');
-    const globe = S.eyeF + S.eye; assert.ok(globe > eye && globe - eye < 0.012, `${name} : œil ni enfoui ni exorbité (${globe - eye})`);
+    const globe = H.EYE.f + H.EYE.r; assert.ok(globe > eye && globe - eye < 0.012, `${name} : œil ni enfoui ni exorbité (${globe - eye})`);
     // de la pommette à la mâchoire, le visage se resserre sans creux : la joue ne passe jamais sous la corde
-    const bone = side(-0.022, 0.03), cheek = side(-0.05, 0.03), jaw = side(-0.078, 0.03); jaws[name] = side(-0.1, 0.055);
+    const bone = side(-0.022, 0.03), cheek = side(-0.05, 0.03), jaw = side(-0.078, 0.03);
     assert.ok(bone > cheek && cheek > jaw && cheek > (bone + jaw) / 2 - 0.001, `${name} : joue creusée ${bone} ${cheek} ${jaw}`);
     assert.ok(bone * 2 > 0.12 && bone * 2 < 0.155, `${name} : largeur ${bone * 2}`);
   }
-  assert.ok(jaws.doux < jaws.naturel && jaws.naturel < jaws.affirme, 'mâchoires des trois styles');
 });
 
-test('bras : coude dans l\'axe du cintre et plié vers le bas, un profil sans renflement sous le coude, dans les trois styles', async () => {
-  const { ARMS, ARM, ARM_STYLE, armForms, elbowPole } = await imp('rider-arm.js'), B = await imp('body.js'), K = await imp('bike.js'), { evalGroup } = await imp('rider-sdf.js');
-  assert.equal(ARM_STYLE, 'axe'); assert.equal(ARM, ARMS.axe);
-  const L = K.frameLayout('aero'), out = {};
-  for (const sex of ['m', 'f']) for (const pos of ['hoods', 'drops', 'tops']) for (const [style, A] of Object.entries(ARMS)) {
-    const name = `${sex} ${pos} ${style}`, M = B.morphology(sex), P = K.plan(L, pos, false, M), J = B.joints({ ...P, bends: [elbowPole(-1, A), elbowPole(1, A)] }, 0, L.BB, M), { shR: sh, elR: el, wrR: wr } = J;
+test('bras : coude dans l\'axe du cintre et plié vers le bas, un profil sans renflement sous le coude', async () => {
+  const { armForms } = await imp('rider-arm.js'), B = await imp('body.js'), K = await imp('bike.js'), { evalGroup } = await imp('rider-sdf.js');
+  const L = K.frameLayout('aero');
+  for (const sex of ['m', 'f']) for (const pos of ['hoods', 'drops', 'tops']) {
+    const name = `${sex} ${pos}`, M = B.morphology(sex), P = K.plan(L, pos, false, M), J = B.joints(P, 0, L.BB, M), { shR: sh, elR: el, wrR: wr } = J;
     assert.ok(Math.abs(J.elL.x + el.x) < 1e-9, name + ' : symétrique');
     // écart du coude à la ligne qui va de l'épaule à la main, vu de face
     const k = (sh.y - el.y) / (sh.y - wr.y), line = sh.x + (wr.x - sh.x) * k, lo = Math.min(sh.x, wr.x), hi = Math.max(sh.x, wr.x);
-    if (style === 'axe') assert.ok(el.x > lo - 1e-3 && el.x < hi + 1e-3, `${name} : coude à ${el.x}, entre ${lo} et ${hi}`);
+    assert.ok(el.x > lo - 1e-3 && el.x < hi + 1e-3, `${name} : coude à ${el.x}, entre ${lo} et ${hi}`);
     assert.ok(Math.abs(el.x - line) < 0.045, `${name} : coude écarté de ${el.x - line} m`);
-    assert.ok(el.y < sh.y + (wr.y - sh.y) * (el.z - sh.z) / (wr.z - sh.z), name + ' : plié vers le bas'); out[sex + pos + style] = el.x;
+    assert.ok(el.y < sh.y + (wr.y - sh.y) * (el.z - sh.z) / (wr.z - sh.z), name + ' : plié vers le bas');
     // demi-largeur, de côté, le long du bras
-    const dU = el.clone().sub(sh).normalize(), dF = wr.clone().sub(el).normalize(), bend = dF.clone().addScaledVector(dU, -dF.dot(dU)).normalize(), F = armForms(sh, el, wr, 1, bend, M, A);
+    const dU = el.clone().sub(sh).normalize(), dF = wr.clone().sub(el).normalize(), bend = dF.clone().addScaledVector(dU, -dF.dot(dU)).normalize(), F = armForms(sh, el, wr, 1, bend, M);
     const wide = (a, b, t) => { const d = b.clone().sub(a).normalize(), o = a.clone().lerp(b, t), x = sh.clone().set(1, 0, 0).addScaledVector(d, -d.x).normalize(); let s = 0; for (const e of [-1, 1]) { let r = 0; while (r < 0.1 && evalGroup(F, o.x + x.x * r * e, o.y + x.y * r * e, o.z + x.z * r * e) < 0) r += 0.0005; s += r / 2; } return s; };
     const biceps = wide(sh, el, 0.5), elbow = wide(sh, el, 1), fore = Math.max(...[0.1, 0.2, 0.3, 0.4].map((t) => wide(el, wr, t))), wrist = wide(el, wr, 1);
     assert.ok(biceps > fore && fore > elbow - 0.001 && fore < elbow * 1.12 + 0.001 && wrist < elbow * 0.85, `${name} : biceps ${biceps}, coude ${elbow}, avant-bras ${fore}, poignet ${wrist}`);
   }
-  for (const k of ['mdrops', 'fdrops']) assert.ok(out[k + 'aero'] < out[k + 'axe'] && out[k + 'axe'] < out[k + 'puissant'], 'ouverture des coudes des trois styles');
 });

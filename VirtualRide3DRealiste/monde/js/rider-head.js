@@ -3,7 +3,6 @@
    casques (route à aérations profondes, aéro, ville, chrono) avec leurs sangles et leur molette, lunettes (écran, monture, branches).
    Repère de la tête : x de côté, u vers le haut, f vers l'avant (m, tête à l'échelle 1), voir headFrame. */
 import * as THREE from 'three';
-import { FACE } from './rider-face.js';
 import { V, ss, sdRoundCone, sdEllipsoidF, smin, carve, ell, cone, elp, ball, cut } from './rider-sdf.js';
 
 const X = V(1, 0, 0);
@@ -18,10 +17,12 @@ export function headFrame(J, M) {
   return { H, U, F, hs, at, uf };
 }
 
-export const EYE = { x: 0.032, u: 0.001, f: FACE.eyeF, r: FACE.eye };
+/* Proportions d'un visage moyen (m) : 64 mm entre les pupilles, le bas du nez 48 mm sous les yeux, la bouche à 71, le menton à 116 ;
+   les sourcils, les lèvres et la barbe, dessinés par le shader (rider-shading.js), suivent les mêmes cotes. */
+export const EYE = { x: 0.032, u: 0.001, f: 0.0634, r: 0.0152 };
 
 /** Formes du cou et de la tête ; detail : visage modelé (le modèle vu de près ; 'solid', paliers légers : narines dessinées, pas creusées), sinon les volumes seuls. */
-export function headForms(HF, M, J, detail, S = FACE) {
+export function headForms(HF, M, J, detail) {
   const { at, U, hs } = HF, L = [];
   L.push(cone(J.neck.clone(), at(0, -0.058, -0.03), M.neckR + 0.01, M.neckR, 0.05));
   L.push(elp(ell(at(0, 0.016, -0.008), U, X, 0.077 * hs, 0.098 * hs, 0.098 * hs), 0.03));          // crâne
@@ -33,20 +34,20 @@ export function headForms(HF, M, J, detail, S = FACE) {
     for (const sx of [-1, 1]) L.push(elp(ell(at(sx * 0.077, -0.012, -0.012), U, X, 0.01, 0.03 * hs, 0.018 * hs), 0.012));   // oreilles
     return L;
   }
-  const f = M.f, q = hs, jw = S.jaw * (f ? 0.94 : 1), nw = S.noseW * (f ? 0.88 : 1), lp = S.lips * (f ? 1.08 : 1);
+  const f = M.f, q = hs, jw = f ? 0.94 : 1, nw = f ? 0.88 : 1, lp = 1.06 * (f ? 1.08 : 1);
   for (const sx of [-1, 1]) {
     // branche et angle de la mâchoire, pommette douce, joue pleine
     L.push(cone(at(sx * 0.0465 * jw, -0.057, 0.006), at(sx * 0.0165 * jw, -0.0985, 0.063), 0.0135 * q, 0.0145 * q, 0.028));
     L.push(elp(ell(at(sx * 0.04, -0.022, 0.053), U, X, 0.0225 * q, 0.019 * q, 0.0195 * q), 0.034));
-    L.push(elp(ell(at(sx * 0.036, -0.0515, 0.049), U, X, 0.0225 * S.cheek * q, 0.031 * q, 0.0265 * S.cheek * q), 0.03));
+    L.push(elp(ell(at(sx * 0.036, -0.0515, 0.049), U, X, 0.0225 * q, 0.031 * q, 0.0265 * q), 0.03));
     // cou : du derrière de l'oreille à la clavicule
     L.push(cone(at(sx * 0.052, -0.056, -0.034), J.neck.clone().addScaledVector(X, sx * 0.026).add(V(0, -0.012, 0.04)), 0.0135, 0.0125, 0.024));
   }
   L.push(elp(ell(at(0, -0.066, 0.066), U, X, 0.031 * q, 0.027 * q, 0.0245 * q), 0.026));             // autour de la bouche : un seul arrondi, du nez au menton
-  L.push(ball(at(0, -0.1, 0.071), (f ? 0.0165 : 0.0185) * S.chin * q, 0.026));                       // menton
+  L.push(ball(at(0, -0.1, 0.071), (f ? 0.0165 : 0.0185) * q, 0.026));                       // menton
   L.push(elp(ell(at(0, 0.0215, 0.0795), U, X, 0.046 * q, (f ? 0.0095 : 0.011) * q, (f ? 0.0118 : 0.0128) * q), 0.022));   // arcades
   for (const sx of [-1, 1]) L.push(cut(elp(ell(at(sx * 0.033, 0.0005, 0.0985), U, X, 0.0245 * q, 0.0195 * q, 0.0235 * q), 0.016)));       // orbites
-  const tip = 0.1075 + S.noseF;
+  const tip = 0.1075;
   L.push(cone(at(0, 0.003, 0.0845), at(0, -0.0365, tip - 0.0025), 0.0048 * nw * q, 0.0068 * nw * q, 0.014));                       // arête du nez
   L.push(ball(at(0, -0.0402, tip - 0.001), 0.0088 * nw * q, 0.009));                                                                       // pointe
   for (const sx of [-1, 1]) {

@@ -13,7 +13,6 @@ import { REGION as R, BONES, EDGE } from './body.js';
 import { KIND } from './gbuffer.js';
 import { NOISE } from './glsl.js';
 import { FLUTTER } from './cloth.js';
-import { FACE } from './rider-face.js';
 
 /* Une ligne de la texture des os, par coureur : os (15 du corps, 2 de la queue de cheval, le bidon), les mêmes à l'image précédente (dans
    le repère actuel du coureur), les quatre pièces du vélo à l'image précédente (cadre, roues, pédalier), puis l'état. */
@@ -216,15 +215,15 @@ vec3 skinSurface(vec3 tone, float px, vec4 s0, vec4 s3, int code, bool ok) {
     float beard = fract(s0.w * 13.7);
     float zone = max(smoothstep(-0.046, -0.082, u - 0.55 * max(0.0, ax - 0.03) + 0.012 * smoothstep(0.05, 0.03, ax)) * smoothstep(-0.02, 0.03, f), 0.7 * exp(-pow2(ax / 0.022) - pow2((u + 0.0565) / 0.005)) * smoothstep(0.07, 0.085, f));
     zone *= 1.0 - smoothstep(0.02, 0.008, length(vec2(ax * 0.55, u + 0.0715))) * 0.9;
-    hair = max(hair, zone * step(vLook.w, 9.5) * smoothstep(${(0.55 - 0.45 * FACE.beard).toFixed(2)}, 0.95, beard) * (0.34 + 0.24 * n) * ${Math.min(1, 0.3 + FACE.beard).toFixed(2)});
+    hair = max(hair, zone * step(vLook.w, 9.5) * smoothstep(0.35, 0.95, beard) * (0.34 + 0.24 * n) * 0.75);
     // sourcils : une courbe douce, épaisse vers le nez, qui s'affine et redescend vers la tempe
-    float bx = clamp((ax - 0.0145) / 0.0335, 0.0, 1.0), by = u - 0.0212 - (${FACE.browU.toFixed(4)}) - 0.0045 * sin(2.3 * bx + 0.15);
-    float brow = (1.0 - smoothstep(0.35, 1.0, abs(by) / (${(0.0043 * FACE.brow).toFixed(5)} * mix(1.0, 0.42, bx * bx)))) * smoothstep(0.0125, 0.0175, ax) * smoothstep(0.049, 0.043, ax) * step(0.05, f) * (0.72 + 0.28 * n);
+    float bx = clamp((ax - 0.0145) / 0.0335, 0.0, 1.0), by = u - 0.0212 - 0.0045 * sin(2.3 * bx + 0.15);
+    float brow = (1.0 - smoothstep(0.35, 1.0, abs(by) / (0.0043 * mix(1.0, 0.42, bx * bx)))) * smoothstep(0.0125, 0.0175, ax) * smoothstep(0.049, 0.043, ax) * step(0.05, f) * (0.72 + 0.28 * n);
     hair = max(hair, brow * 0.92); c *= 1.0 - 0.4 * brow;
     // lèvres et intérieur de la bouche : la bande étroite de la commissure s'étire quand la mâchoire descend
     float thin = rowState(7, int(vSkinTone.w + 0.5)).x;
     // contour : arc de Cupidon en haut, lèvre du bas un peu plus charnue ; commissures fines
-    float mx = clamp(ax / 0.0238, 0.0, 1.0), lv = u + 0.0716 - 0.0017 * mx * mx, full = ${(FACE.lips).toFixed(2)} * mix(1.08, 0.84, thin);
+    float mx = clamp(ax / 0.0238, 0.0, 1.0), lv = u + 0.0716 - 0.0017 * mx * mx, full = 1.06 * mix(1.08, 0.84, thin);
     float upper = 0.0086 * full * (1.0 - pow2(mx)) * (0.9 + 0.22 * exp(-pow2((ax - 0.005) / 0.004))), lower = 0.0096 * full * (1.0 - mx * mx * mx);
     float lip = (1.0 - smoothstep(0.72, 1.12, lv > 0.0 ? lv / max(upper, 0.0004) : -lv / max(lower, 0.0004))) * smoothstep(0.0245, 0.0215, ax) * smoothstep(0.075, 0.084, f);
     c = mix(c, c * (lv > 0.0 ? vec3(0.82, 0.53, 0.52) : vec3(0.93, 0.61, 0.59)), lip * 0.8);
@@ -414,7 +413,7 @@ vec3 eyeSurface(vec4 s0, vec4 s2, vec4 s4, float px) {
   lid = mix(lid, vec3(0.012), lash * 0.9);
   if (in0 < 0.01) return lid;
   vec2 q = vec2(vLoc.x - s4.x, b - s4.y);
-  float r = length(q) * ${(0.47 / FACE.iris).toFixed(3)}, an = atan(q.y, q.x), sd = darkSkin() ? 0.9 : fract(s0.w * 3.77);
+  float r = length(q) * 1.068, an = atan(q.y, q.x), sd = darkSkin() ? 0.9 : fract(s0.w * 3.77);
   vec3 iris = sd < 0.45 ? vec3(0.075, 0.034, 0.014) : sd < 0.7 ? vec3(0.075, 0.13, 0.2) : sd < 0.85 ? vec3(0.07, 0.095, 0.045) : vec3(0.035, 0.018, 0.01);
   float fib = 0.6 + 0.8 * vnoise(vec2(an * 9.0, r * 9.0 + s0.w * 50.0)) * smoothstep(0.1, 0.45, r);
   // la cornée réfracte : le bord de l'iris opposé à la lumière s'éclaire ; ici, un dégradé vers le bas
