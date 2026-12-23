@@ -17,15 +17,15 @@ import { Scatter } from './scatter.js';
 import { rng, cellSeed, hash2, patch, treeKind, understory, bloom, colony, ling } from './veg-rules.js';
 import { tier } from './quality.js';
 
-/** Réglages par qualité : distances des niveaux (m), pixels de l'atlas et des imposteurs, densification, début des bosquets. */
+/** Réglages par qualité : distances des niveaux (m), distance où un rocher perd ses détails, pixels de l'atlas et des imposteurs, densification, début des bosquets. */
 export const VQ = [
-  { lod: [13, 42, 92], atlas: 256, imp: 96, fill: 0.40, fine: 230, far: [950, 1150], clump: 40, blend: 0, shrubs: 0.5, motion: false },
-  { lod: [26, 78, 160], atlas: 512, imp: 128, fill: 0.75, fine: 390, far: [1350, 1620], clump: 32, blend: 420, shrubs: 1, motion: true },
-  { lod: [42, 120, 230], atlas: 512, imp: 160, fill: 0.95, fine: 490, far: [1750, 2100], clump: 32, blend: 800, shrubs: 1.4, motion: true },
+  { lod: [13, 42, 92], rock: 67.5, atlas: 256, imp: 96, fill: 0.40, fine: 230, far: [950, 1150], clump: 40, blend: 0, shrubs: 0.5, motion: false },
+  { lod: [26, 78, 160], rock: 67.5, atlas: 512, imp: 128, fill: 0.75, fine: 390, far: [1350, 1620], clump: 32, blend: 420, shrubs: 1, motion: true },
+  { lod: [42, 120, 230], rock: 67.5, atlas: 512, imp: 160, fill: 0.95, fine: 490, far: [1750, 2100], clump: 32, blend: 800, shrubs: 1.4, motion: true },
 ];
 const LIGHT = [
-  { lod: [6, 21, 54], atlas: 256, imp: 96, impN: 56, fill: 0.36, fine: 190, far: [760, 920], clump: 46, blend: 0, shrubs: 0.4, motion: false },
-  { lod: [11, 36, 82], atlas: 256, imp: 96, fill: 0.44, fine: 230, far: [950, 1150], clump: 40, blend: 0, shrubs: 0.6, motion: false },
+  { lod: [5, 16, 38], rock: 19, atlas: 256, imp: 96, impN: 56, fill: 0.36, fine: 190, far: [760, 920], clump: 46, blend: 0, shrubs: 0.4, motion: false },
+  { lod: [11, 36, 82], rock: 40, atlas: 256, imp: 96, fill: 0.44, fine: 230, far: [950, 1150], clump: 40, blend: 0, shrubs: 0.6, motion: false },
 ];
 const STRIDE = 10, CELL = 32;
 const SMALL = new Set(['vine', 'sapling']);   // pas d'imposteur
@@ -91,8 +91,10 @@ export class Vegetation {
     this.dirty = true;
     this._masks = new Uint8Array(4096); this._dist = new Float32Array(4096);   // par arbre proche : cascades d'ombre, distance
     // imposteurs : chaque tuile ne va que dans les cascades où son ombre peut se voir
+    // (téléphone, soleil assez haut : les ombres des arbres lointains n'atteignent pas la première cascade, serrée autour du coureur)
     E.csm.onCascade.push((i) => {
-      for (const t of this.tiles.values()) if (t.imp && t.level < 2) { const s = t.imp.geometry.boundingSphere, c = s.center; t.imp.mesh.castShadow = (E.csm.mask(c.x, c.y, c.z, s.radius) >> i & 1) === 1; }
+      const skip = !i && world.Q.lite === 1 && E.csm.lightDirection.y < -0.45;
+      for (const t of this.tiles.values()) if (skip) { if (t.imp) t.imp.mesh.castShadow = false; } else if (t.imp && t.level < 2) { const s = t.imp.geometry.boundingSphere, c = s.center; t.imp.mesh.castShadow = (E.csm.mask(c.x, c.y, c.z, s.radius) >> i & 1) === 1; }
     });
     this.scatter = new Scatter(this);
     world.terrain.onTile((ev, slot) => {
@@ -158,9 +160,9 @@ export class Vegetation {
   }
 
   _rocks() {
-    const E = this.engine, u = this.u, ground = this.world.tex.ground, V4 = (a, b, c, d) => new THREE.Vector4(a, b, c, d);
-    const near = makeRockMaterial({ engine: E, u, ground, layer: 4, tile: 2.6, moss: true, gain: 0.85, swap: true, range: V4(-2, -1, 60, 75) });
-    const far = makeRockMaterial({ engine: E, u, ground, layer: 4, tile: 2.6, moss: true, gain: 0.85, range: V4(60, 75, 420, 520) });
+    const E = this.engine, u = this.u, a = this.Q.rock - 7.5, b = this.Q.rock + 7.5, ground = this.world.tex.ground, V4 = (a, b, c, d) => new THREE.Vector4(a, b, c, d);
+    const near = makeRockMaterial({ engine: E, u, ground, layer: 4, tile: 2.6, moss: true, gain: 0.85, swap: true, range: V4(-2, -1, a, b) });
+    const far = makeRockMaterial({ engine: E, u, ground, layer: 4, tile: 2.6, moss: true, gain: 0.85, range: V4(a, b, 420, 520) });
     this.rockMats = [near, far];
     const hay = makeRockMaterial({ engine: E, u, ground, layer: 1, tile: 1.3, range: V4(-2, -1, 420, 520) });
     this.rocks = [0, 1, 2].map((v) => {
@@ -446,8 +448,8 @@ export class Vegetation {
           if (!this.frustum.intersectsSphere(S)) continue;
           if (v < 0) { const q = nh++; if (pass) putRock(this.hay, q, D, o, 1); continue; }
           const s = 0.9;
-          if (d < 78) { const q = n[v][0]++; if (pass) putRock(this.rocks[v][0], q, D, o, s); }
-          if (d > 57) { const q = n[v][1]++; if (pass) putRock(this.rocks[v][1], q, D, o, s); }
+          if (d < this.Q.rock + 10.5) { const q = n[v][0]++; if (pass) putRock(this.rocks[v][0], q, D, o, s); }
+          if (d > this.Q.rock - 10.5) { const q = n[v][1]++; if (pass) putRock(this.rocks[v][1], q, D, o, s); }
         }
       }
     }

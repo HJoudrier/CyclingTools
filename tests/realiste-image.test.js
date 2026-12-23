@@ -108,6 +108,15 @@ test('résolution dynamique sans mesure : presque aucun changement visible en di
   assert.ok(moves <= 12, moves + ' changements');
 });
 
+test('résolution dynamique : renonce à baisser quand les pixels ne sont pas en cause', async () => {
+  const { ScaleGovernor } = await imp('post/dynres.js');
+  const run = (cost) => { const g = new ScaleGovernor(1000 / 30, 0.59); let s = 1, full = 0, moves = 0; for (let t = 0; t < 120;) { const ms = cost(s), n = g.update(ms, ms / 1000, true); t += ms / 1000; if (n) { s = n; moves++; } if (s === 1) full += ms / 1000; } return { s, full, moves }; };
+  const stuck = run((s) => 50 + 6 * s * s);
+  assert.ok(stuck.full > 110 && stuck.moves <= 3, 'image nette gardée : ' + JSON.stringify(stuck));
+  const helps = run((s) => 34 + 30 * s * s);
+  assert.equal(helps.s, 0.59, 'baisse gardée quand elle fait gagner du temps');
+});
+
 test('textures : une couche perdue par la carte graphique se reconnaît', async () => {
   const { layerLost } = await imp('textures.js');
   assert.equal(layerLost([76, 76, 74, 144], [127, 128, 219, 255]), false, 'enrobé neuf');

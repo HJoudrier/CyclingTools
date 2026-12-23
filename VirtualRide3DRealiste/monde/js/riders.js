@@ -29,8 +29,9 @@ const DETAIL = [
   { me: [0.0125, 0.0044, 0.0053], bot: [0.015, 0.0058, 0.0072], near: 14, fine: 14, mid: 60, strands: 110 },
 ];
 // paliers légers : en plus, maille du corps intermédiaire et triangles du corps lointain, qui porte aussi les ombres ; les vélos y ont moins de facettes
+// (full, half, bike : triangles du corps détaillé (joueur, voisin), du corps intermédiaire et du vélo lointain, allégés eux aussi)
 const LIGHT = [
-  { me: [0.0215, 0.0085, 0.0098], bot: [0.030, 0.0135, 0.016], near: 1, fine: 5, mid: 6.5, strands: 24, body: 0.039, tris: 1500, shade: 45, thin: true, parts: 1, far: 2 },
+  { me: [0.027, 0.0108, 0.0122], bot: [0.036, 0.0165, 0.0195], near: 1, fine: 5, mid: 6.5, strands: 24, body: 0.039, full: [13000, 9000], half: 3000, tris: 1500, shade: 45, thin: true, parts: 1, far: 2, bike: 1500 },
   { me: [0.0165, 0.0062, 0.0074], bot: [0.022, 0.0092, 0.0112], near: 3, fine: 6, mid: 22, strands: 48, body: 0.026, tris: 3000, shade: 90, thin: false, parts: 0, far: 1 },
 ];
 const BODY_ATTRS = [['aTint', 4], ['aWho', 3]], BIKE_ATTRS = [['aPaint', 4], ['aPaint2', 4]];
@@ -191,14 +192,19 @@ export class Riders {
         fineGeo = mergeGeometries([fineGeo, ponytailGeometry(J, morph, COL.HAIR, me ? D.strands : 36)]);
       }
       // au loin : une maille plus grosse, ou en mode léger le corps intermédiaire allégé (js/simplify.js) ; pour le joueur, ce modèle ne sert qu'aux ombres
-      const midGeo = me ? null : buildBody(J, G, lite ? D.body : 0.021), coarseGeo = lite ? simplify(midGeo || buildBody(J, G, D.body), D.tris) : buildBody(J, G, 0.036);
-      renameSkin(fineGeo); if (midGeo) renameSkin(midGeo); renameSkin(coarseGeo);
+      let midGeo = me ? null : buildBody(J, G, lite ? D.body : 0.021);
+      const coarseGeo = lite ? simplify(midGeo || buildBody(J, G, D.body), D.tris) : buildBody(J, G, 0.036);
+      if (D.full) fineGeo = simplify(fineGeo, D.full[me ? 0 : 1]);
+      if (D.half && midGeo) midGeo = simplify(midGeo, D.half);
+      for (const g of [fineGeo, midGeo, coarseGeo]) if (g) { renameSkin(g); if (lite) packGeometry(g); }
       const racing = G.position === 'hoods' || G.position === 'drops' || G.position === 'tops';
       BD = { morph, P, fineGeo, midGeo, coarseGeo, hair, restInv: restInverse(J), stand: plan(bike.layout, 'hoods', true, morph), tops: racing && bike.layout.F.bar !== 'flat' ? plan(bike.layout, 'tops', false, morph) : null };
       this.bodies.set(bodyKey, BD);
     }
     const { morph, fineGeo, midGeo, coarseGeo } = BD;
     const far = buildBike(G, lite ? D.far : 1);
+    if (D.bike) far.static = simplify(far.static, D.bike);
+    if (lite) for (const g of [far.static, bike.static, bike.front, bike.rear, bike.crank]) packGeometry(g);
     const bodyLot = (geo, n) => new Batch(this.group, geo, this.bodyMat, this.bodyDepth, n, BODY_ATTRS), bikeLot = (geo, n) => new Batch(this.group, geo, this.bikeMat, this.bikeDepth, n, BIKE_ATTRS);
     const M = {
       key, G, layout: bike.layout, morph, restInv: BD.restInv, hair: BD.hair, spokes: bike.spokes,
@@ -408,7 +414,7 @@ export class Riders {
   /** Public au bord de la route (roadside.js) : [{x, y, z, yaw, up (bras levés)}] ; dessiné près de la caméra (rider-crowd.js). */
   addCrowd(list) {
     if (!list || !list.length) return;
-    const make = (geo, cap) => { renameSkin(geo); return new Batch(this.group, geo, this.bodyMat, this.bodyDepth, cap, BODY_ATTRS); };
+    const make = (geo, cap) => { renameSkin(geo); if (this.engine.Q.lite) packGeometry(geo); return new Batch(this.group, geo, this.bodyMat, this.bodyDepth, cap, BODY_ATTRS); };
     make.casters = (near, far, cap) => new Casters(this.engine.csm, near, far, this.bodyMat, this.bodyDepth, cap, BODY_ATTRS);
     this.crowd = new Crowd(this.world, this.group, this.U, list, make, { D: this.boneData, W: ROW_W * 4, first: MAXR, prev: COL.PREV, skins: SKINS, state: (row, st) => this._state(row, st) });
   }
@@ -431,6 +437,25 @@ export class Riders {
 
 const FRUSTUM = new THREE.Frustum(), BALL = new THREE.Sphere(), _f = new THREE.Matrix4();
 const clampV = (x, m) => Math.max(-m, Math.min(m, x));
+
+/**
+ * Attributs flottants rangés en entiers de 16 bits (8 pour les numéros d'os) quand leurs valeurs le permettent : la moitié de la mémoire à lire
+ * par sommet, ce qui compte sur un téléphone. Les positions restent en flottants, les
+ * couleurs aussi (à quatre composantes, three.js les croirait transparentes). Les valeurs lues par le shader sont les mêmes à 1/32 767 près.
+ */
+export function packGeometry(g) {
+  for (const [name, a] of Object.entries(g.attributes)) {
+    if (name === 'position' || name === 'color' || !(a.array instanceof Float32Array)) continue;
+    let lo = Infinity, hi = -Infinity, whole = true;
+    for (const v of a.array) { if (v < lo) lo = v; if (v > hi) hi = v; if (v !== Math.floor(v)) whole = false; }
+    const byte = whole && lo >= 0 && hi <= 255, s = a.itemSize, w = byte || s > 2 ? 4 : 2;   // sommets alignés sur 4 octets
+    if (!byte && (lo < -1 || hi > 1)) continue;
+    const Type = byte ? Uint8Array : lo < 0 ? Int16Array : Uint16Array, k = byte ? 1 : lo < 0 ? 32767 : 65535, n = a.count, out = new Type(n * w);
+    for (let i = 0; i < n; i++) for (let j = 0; j < s; j++) out[i * w + j] = Math.round(a.array[i * s + j] * k);
+    g.setAttribute(name, new THREE.BufferAttribute(out, w, !byte));
+  }
+  return g;
+}
 
 function renameSkin(g) {
   g.setAttribute('aSkinI', new THREE.Float32BufferAttribute(Float32Array.from(g.attributes.skinIndex.array), 4));

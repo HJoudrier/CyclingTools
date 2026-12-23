@@ -71,11 +71,12 @@ export class Scatter {
     const trunk = makeRockMaterial({ engine: E, u, bark: W.tex.bark, layer: BARK.OAK, tile: 1.4, moss: true, gain: 0.9, lying: true, range: V4(Q.wood) });
     // light : maillage de l'ombre au-delà de la première cascade (un lot par cascade, js/shadows.js) ; sans lui, pas d'ombre portée
     const M = (geo, mat, r, light) => ({ m: veg._inst(geo, mat, 256), r, shade: light && E.csm.groups.map((g, c) => veg._shadow(g, c ? light : geo)) });
+    const facets = W.Q.lite === 1 ? 3 : 6;   // blocs : 320 triangles au lieu de 980 sur un téléphone
     const log = logGeometry(75), stump = stumpGeometry(76);
     /** Familles : maillage instancié et rayon. */
     this.bins = {
       cross: M(plantGeometry('cross'), plant, Q.plant), fern: M(plantGeometry('fern'), fern, Q.fern), mat: M(plantGeometry('mat'), plant, Q.plant),
-      stone0: M(rockGeometry(71, 1, 0.6), stone, Q.stone), stone1: M(rockGeometry(72, 1, 0.5), stone, Q.stone), boulder0: M(rockGeometry(73, 6), block, Q.wood * 1.6, rockGeometry(73, 2)), boulder1: M(rockGeometry(74, 6, 0.55), block, Q.wood * 1.6, rockGeometry(74, 2, 0.55)),
+      stone0: M(rockGeometry(71, 1, 0.6), stone, Q.stone), stone1: M(rockGeometry(72, 1, 0.5), stone, Q.stone), boulder0: M(rockGeometry(73, facets), block, Q.wood * 1.6, rockGeometry(73, 2)), boulder1: M(rockGeometry(74, facets, 0.55), block, Q.wood * 1.6, rockGeometry(74, 2, 0.55)),
       log: M(log, trunk, Q.wood, log), stump: M(stump, wood, Q.wood, stump),
     };
     for (const k of ['cross', 'fern', 'mat']) this._lay(this.bins[k].m, 256);

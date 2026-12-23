@@ -141,37 +141,44 @@ export class Profiler {
 }
 
 /**
- * Banc d'essai, à lancer sur l'appareil lui-même : temps de l'image figée, puis ce que l'on gagne en retirant chaque partie. Chaque image est
- * attendue jusqu'au bout (lecture d'un pixel), ce qui mesure la carte graphique là où EXT_disjoint_timer_query_webgl2 manque (téléphones).
- * Moteur léger seulement. n : passages par mesure ; say(texte) : avancement ; résout avec le tableau.
+ * Banc d'essai, à lancer sur l'appareil lui-même : durée de l'image figée, puis ce que l'on gagne en retirant chaque partie. Les images
+ * s'enchaînent comme en course (la carte graphique reste à pleine cadence, le processeur prépare la suivante pendant ce temps) et l'on attend la
+ * dernière jusqu'au bout, par la lecture d'un pixel : cela mesure la carte graphique là où EXT_disjoint_timer_query_webgl2 manque (téléphones).
+ * L'image entière est remesurée régulièrement : un téléphone ralentit en chauffant. Moteur léger seulement. say(texte) : avancement ; n : images par mesure
+ * (multiple de six : les ombres lointaines, le halo et l'exposition ne reviennent pas à chaque image) ; résout avec le tableau.
  */
-export async function bench(E, say = () => {}, n = 2) {
+export async function bench(E, say = () => {}, n = 12) {
   const r = E.renderer, gl = r.getContext(), px = new Uint8Array(4), keep = { auto: E.autoScale, scale: E.scale }, rows = [];
   const scale = (s) => { E.scale = s; E._applyScale(); };
-  const frame = () => {
-    const t = performance.now(); E.render(1 / 30); const c = performance.now() - t;
-    r.setRenderTarget(null);
-    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-    return [performance.now() - t, c];
-  };
-  // les travaux espacés (ombres lointaines, halo, exposition) reviennent toutes les six images : moyenne d'un cycle, au meilleur de n passages
-  const cycle = (T, k) => { let s = 0; for (let i = 0; i < 6; i++) { let m = Infinity; for (let j = i; j < T.length; j += 6) m = Math.min(m, T[j][k]); s += m; } return s / 6; };
+  const finish = () => { r.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
   const time = async (name) => {
     say(`mesure : ${name}…`);
-    await new Promise((f) => setTimeout(f, 30));
-    frame(); while (E.frame % 6) frame();
-    const T = Array.from({ length: 6 * n }, frame);
-    return { ms: cycle(T, 0), cpu: cycle(T, 1) };
+    await new Promise((f) => setTimeout(f, 20));
+    for (let i = 0; i < 3; i++) E.render(1 / 30);
+    finish();
+    const t = performance.now(); let c = 0;
+    for (let i = 0; i < n; i++) { const t1 = performance.now(); E.render(1 / 30); c += performance.now() - t1; }
+    finish();
+    return { ms: (performance.now() - t) / n, cpu: c / n };
   };
   const f1 = (x) => x.toFixed(1).padStart(6);
-  let full = null;
-  const row = async (name, on, off) => { on(); const t = await time(name); off(); rows.push([name, full.ms - t.ms]); };
+  let ref = null, first = null, since = 0;
+  // une mesure, encadrée par celles de l'image entière
+  const row = async (name, on, off) => {
+    if (++since > 3) { ref = await time('image entière'); since = 0; }
+    on(); let t; try { t = await time(name); } finally { off(); }
+    rows.push([name, ref.ms - t.ms]);
+    return t.ms;
+  };
+  const DRAWS = ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced'];
   try {
     E.autoScale = false; scale(1);
-    full = await time('image entière');
-    const share = {};
-    for (const s of [0.5, 0.1]) { scale(s); share[s] = (await time(`résolution ${s * 100} %`)).ms; }
-    scale(1);
+    ref = first = await time('image entière');
+    const W = E.W, H = E.H, info = { calls: r.info.render.calls, tris: r.info.render.triangles };
+    const half = await row('', () => scale(0.5), () => scale(1)), tiny = await row('', () => scale(0.1), () => scale(1));
+    const bare = await row('', () => { for (const k of DRAWS) gl[k] = () => {}; }, () => { for (const k of DRAWS) delete gl[k]; });
+    const verts = await row('', () => gl.enable(gl.RASTERIZER_DISCARD), () => gl.disable(gl.RASTERIZER_DISCARD));
+    rows.length = 0;
     const draw = E.draw, S = r.shadowMap, shadows = S.render, samples = E.rtScene.samples, msaa = (k) => { E.rtScene.samples = k; E.rtScene.dispose(); };
     await row('ombres', () => { S.render = () => r.setRenderTarget(E.rtScene); }, () => { S.render = shadows; });
     await row('passe finale', () => { E.draw = function (p, rt) { if (rt) draw.call(this, p, rt); }; }, () => { delete E.draw; });
@@ -187,9 +194,9 @@ export async function bench(E, say = () => {}, n = 2) {
       groups.get(name).push(o);
     });
     for (const [name, L] of groups) await row(name, () => { for (const o of L) o.visible = false; }, () => { for (const o of L) o.visible = true; });
-    const again = await time('image entière, à la fin'), i = r.info.render;
+    const again = await time('image entière');
     rows.sort((a, b) => b[1] - a[1]);
-    return `BANC D'ESSAI ${E.W}×${E.H} · ${i.calls} appels · ${(i.triangles / 1e6).toFixed(2)} M tri\n${f1(full.ms)} ms image entière (à la fin : ${f1(again.ms).trim()})\n${f1(full.cpu)} ms de processeur\n`
-      + `${f1(share[0.5])} ms à 50 % · ${f1(share[0.1]).trim()} ms à 10 %\ngain en retirant :\n${rows.map(([k, v]) => `${f1(v)}  ${k}`).join('\n')}`;
-  } finally { scale(keep.scale); E.autoScale = keep.auto; if (keep.auto) E.setAutoScale(true); }
+    return `BANC D'ESSAI ${W}×${H} · ${info.calls} appels · ${(info.tris / 1e6).toFixed(2)} M tri\n${f1(first.ms)} ms image entière (à la fin : ${f1(again.ms).trim()})\n${f1(half)} ms à 50 % · ${f1(tiny).trim()} ms à 10 %\n`
+      + `${f1(verts)} ms sans les pixels\n${f1(bare)} ms sans rien dessiner (processeur ${f1(first.cpu).trim()})\ngain en retirant :\n${rows.map(([k, v]) => `${f1(v)}  ${k}`).join('\n')}`;
+  } finally { scale(keep.scale); if (keep.auto) E.setAutoScale(true); }
 }
