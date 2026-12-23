@@ -37,7 +37,8 @@ export function headForms(HF, M, J, detail) {
     // branche et angle de la mâchoire, pommette, joue creuse d'un coureur affûté
     L.push(cone(at(sx * 0.053, -0.054, 0.0), at(sx * (f ? 0.012 : 0.016), -0.1, 0.06), (f ? 0.0145 : 0.017) * q, 0.0155 * q, 0.022));
     L.push(elp(ell(at(sx * 0.044, -0.02, 0.0585), U, X, 0.021 * q, 0.013 * q, 0.02 * q), 0.026));
-    L.push(cut(ball(at(sx * (f ? 0.0725 : 0.07), -0.059, 0.066), (f ? 0.0155 : 0.0185) * q, 0.03)));
+    L.push(cut(ball(at(sx * (f ? 0.076 : 0.072), -0.06, 0.066), (f ? 0.0145 : 0.018) * q, (f ? 0.02 : 0.025))));
+    L.push(elp(ell(at(sx * 0.0255, -0.047, 0.0725), U, X, 0.0215 * q, 0.024 * q, 0.0165 * q), 0.018));   // joue pleine à côté du nez et au-dessus de la lèvre
     // cou : du derrière de l'oreille à la clavicule
     L.push(cone(at(sx * 0.054, -0.056, -0.034), J.neck.clone().addScaledVector(X, sx * 0.026).add(V(0, -0.012, 0.04)), 0.0135, 0.0125, 0.022));
   }
@@ -79,8 +80,8 @@ export function eyeMesh(HF, sx, n = 16) {
   return { pos: new Float32Array(pos), nor: new Float32Array(nor), loc: new Float32Array(loc), index };
 }
 
-/** Bord du casque (u) au point f : bas sur la nuque, au-dessus des sourcils, un peu creusé au-dessus de l'oreille. */
-export const helmetRim = (f) => -0.002 + 0.24 * f - 0.006 * Math.exp(-(((f + 0.035) / 0.04) ** 2));
+/** Bord du casque (u) au point f : bas sur la nuque, deux doigts au-dessus des sourcils, un peu creusé au-dessus de l'oreille. */
+export const helmetRim = (f) => -0.002 + 0.24 * f + 0.28 * Math.max(0, f - 0.045) - 0.006 * Math.exp(-(((f + 0.035) / 0.04) ** 2));
 
 /**
  * Accessoires de la tête : [{ d, part, h (pas de grille relatif), inner(x, y, z) → part intérieure sombre (0 à 1), cull }].

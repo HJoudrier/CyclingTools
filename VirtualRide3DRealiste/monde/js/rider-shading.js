@@ -171,7 +171,7 @@ vec3 skinSurface(vec3 tone, float px, vec4 s0, vec4 s3, int code, bool ok) {
     // narines
     float no = (1.0 - smoothstep(0.55, 1.0, length(vec2((ax - 0.0064) / 0.0045, (u + 0.0555) / 0.0036)))) * smoothstep(0.088, 0.094, f);
     c *= 1.0 - 0.85 * no; bAO *= 1.0 - 0.6 * no;
-    h += 0.00035 * lip * (sin(vLoc.x * 5200.0) * 0.5);
+    h += 0.00005 * lip * sin(vLoc.x * 5200.0) * (1.0 - smoothstep(0.0002, 0.0005, px));
     // ride du lion et pattes d'oie à l'effort
     float sq = rowState(4, int(vSkinTone.w + 0.5)).w;
     h -= smoothstep(0.3, 0.9, sq) * 0.0006 * (seam(ax - 0.006 - 0.15 * (u - 0.02), 0.0011) * band(u, 0.012, 0.034, 0.004) + seam(fract((u + 0.4 * (ax - 0.05)) * 210.0) - 0.5, 0.25) * band(ax, 0.05, 0.06, 0.003) * band(u, -0.012, 0.012, 0.004) * 0.5);
@@ -212,7 +212,9 @@ vec3 skinSurface(vec3 tone, float px, vec4 s0, vec4 s3, int code, bool ok) {
 vec3 clothSurface(int reg, vec3 col, float px, vec4 s0, vec4 s1, vec4 s3, int code, bool ok) {
   bKind = 0; bSpec = 0.55;
   vec3 p = vRef.xyz, c = col;
-  float h = 0.0, fine = 1.0 - smoothstep(0.0006, 0.002, px), fs = 1.0 - smoothstep(0.0006, 0.0016, px), v = vLoc.x, a = vLoc.y, sweat = s0.z;
+  float h = 0.0, fine = 1.0 - smoothstep(0.0006, 0.002, px), fs = 1.0 - smoothstep(0.0004, 0.0011, px), v = vLoc.x, a = vLoc.y, sweat = s0.z;
+  // l'abscisse a saute d'un bout à l'autre sur la ligne du ventre : là, on compte en largeur (p.x)
+  float mid = code == 0 && vLoc.z < 0.0 ? 1.0 - smoothstep(0.03, 0.04, abs(p.x)) : 0.0, aa = mix(abs(a), 0.33, mid);
   bool jersey = reg == ${R.JERSEY};
   bRough = jersey ? 0.68 : 0.5; bSheen = c * 0.35 + (jersey ? 0.05 : 0.018);
   // plis : bruit étiré en travers de la traction ; l'amplitude suit la pose
@@ -222,14 +224,14 @@ vec3 clothSurface(int reg, vec3 col, float px, vec4 s0, vec4 s1, vec4 s3, int co
       if (jersey) {
         float ripple = flutter(p, uTimeR + s0.w * 9.0, s0.x) * flutterAmp(s0.x) * 0.55 * vFx.w;
         // ventre et flancs : le buste plié tasse le tissu en travers ; dos : tension en long, des épaules aux poches
-        float belly = vnoise(vec2(a * 9.0 + 3.0, v * 46.0 + 2.2 * vnoise(vec2(a * 14.0, v * 11.0)))) * (1.0 - dorsal) * band(v, 0.02, 0.3, 0.03);
+        float belly = vnoise(vec2(p.x * 9.0 + 3.0, v * 46.0 + 2.2 * vnoise(vec2(p.x * 14.0, v * 11.0)))) * (1.0 - dorsal) * band(v, 0.02, 0.3, 0.03);
         float back = vnoise(vec2(a * 40.0 + 1.5 * vnoise(vec2(a * 9.0, v * 6.0)), v * 5.0)) * dorsal * band(v, 0.16, 0.44, 0.05);
-        float flank = vnoise(vec2((v + a * sign(a) * 0.9) * 42.0, a * 9.0)) * band(abs(a), 0.095, 0.19, 0.02) * band(v, 0.2, 0.42, 0.04);
+        float flank = vnoise(vec2((v + a * sign(a) * 0.9) * 42.0, a * 9.0)) * band(aa, 0.095, 0.19, 0.02) * band(v, 0.2, 0.42, 0.04);
         h += ripple + belly * 0.0065 * (0.6 + 0.4 * hip) * (1.0 - 0.5 * s1.x) + back * 0.0022 + flank * 0.006 * (0.7 + 0.6 * s1.x);
       } else {
         // aines : plis serrés en travers du bas-ventre quand la cuisse monte ; bas du dos lisse, tendu
         float side = p.x < 0.0 ? s1.y : s1.z;
-        h += vnoise(vec2(a * 16.0, v * 60.0 + abs(a) * 34.0)) * (1.0 - dorsal) * 0.005 * side;
+        h += vnoise(vec2(p.x * 16.0, v * 60.0 - abs(p.x) * 34.0)) * (1.0 - dorsal) * 0.005 * side;
         h += 0.0016 * vnoise(vec2(a * 22.0, v * 26.0)) * dorsal;
       }
     } else if (code == 2 && ok) {
@@ -242,10 +244,12 @@ vec3 clothSurface(int reg, vec3 col, float px, vec4 s0, vec4 s1, vec4 s3, int co
       h += vnoise(vec2(vLoc.y * 30.0, up * 34.0)) * smoothstep(0.0, -0.05, vLoc.z) * band(up, 0.02, 0.12, 0.03) * 0.0026 * (1.0 - side);   // sous la fesse, jambe tendue
     }
   }
+  h *= 1.0 - smoothstep(0.0015, 0.004, px);      // au loin ou de biais, un pli tient dans un pixel : il ne se voit plus
   if (code == 0 && ok && jersey) {
-    float dorsal = step(0.0, vLoc.z), aa = abs(a), w = max(px, 0.0005);
+    float dorsal = step(0.0, vLoc.z), w = max(px, 0.0005);
     // flancs d'une maille plus sombre, coutures
-    float sd = aa - 0.15 - 0.02 * v, under = 1.0 - smoothstep(0.24, 0.32, v);   // jusque sous l'aisselle
+    float sd = 0.052 - abs(aa - 0.202 - 0.02 * v), under = bSuit ? 1.0 : 1.0 - smoothstep(0.24, 0.32, v);   // jusque sous l'aisselle
+    if (bSuit) sd = min(sd, 0.19 - v - 0.5 * abs(aa - 0.2));          // combinaison : la pointe du panneau s'arrête sous l'aisselle
     if (bSuit) c = mix(c, uShorts + 0.004, smoothstep(-w, w, sd) * under); else c *= 1.0 - 0.18 * smoothstep(-w, w, sd) * under;
     float st = seam(sd, 0.0012 + w * 0.6) * under; h -= 0.0009 * fs * st; c *= 1.0 - 0.22 * st;
     if (dorsal > 0.5) {
@@ -390,7 +394,7 @@ vec3 partSurface(int RG, int code, bool ok, float px, float crowd, vec4 s0, vec4
   }
   if (RG == ${R.HELMET}) {
     float w = max(px, 0.0006), dp = (vLoc.w - 10.0) * 0.02, in1 = smoothstep(0.0036 - w, 0.0036 + w + 0.0008, dp),       // profondeur sous la coque
-       rim = vLoc.y - (-0.002 + 0.24 * vLoc.z - 0.006 * exp(-pow2((vLoc.z + 0.035) / 0.04)));
+       rim = vLoc.y - (-0.002 + 0.24 * vLoc.z + 0.28 * max(0.0, vLoc.z - 0.045) - 0.006 * exp(-pow2((vLoc.z + 0.035) / 0.04)));
     vec3 c = vLook.rgb;
     // bande basse noire (coque inférieure), filet, bandeau d'accent au sommet
     float low = 1.0 - smoothstep(0.0105 - w, 0.0105 + w, rim + 0.05 * max(0.0, -vLoc.z - 0.06));
@@ -578,7 +582,7 @@ export function bodyMaterial(engine, U, colors, crowdRow) {
         if (bSss > 0.01) iblIrradiance *= mix(vec3(1.0), vec3(1.05, 0.985, 0.96), bSss);
         if (bKind == 2) { radiance *= 0.25; }`);
   };
-  m.customProgramCacheKey = () => 'body-v6';
+  m.customProgramCacheKey = () => 'body-v9';
   engine.prepare(m, { kind: KIND.CHARACTER });
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (shader) => {
