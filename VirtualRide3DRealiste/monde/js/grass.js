@@ -19,7 +19,7 @@ export const GQ = [
   { dens: 190, R: 135, d0: 10, seg: [4, 2, 1, 1], px: 512 },
   { dens: 250, R: 170, d0: 13, seg: [4, 2, 1, 1], px: 768 },
 ];
-const LIGHT = [{ dens: 64, R: 46, d0: 6, seg: [1, 1], px: 256 }, { dens: 80, R: 58, d0: 7, seg: [2, 1, 1], px: 256 }];
+const LIGHT = [{ dens: 58, R: 46, d0: 6, seg: [1, 1], px: 256 }, { dens: 80, R: 58, d0: 7, seg: [2, 1, 1], px: 256 }];
 /** Part des brins dessinés à la distance d. */
 export function density(d, d0) { return Math.min(1, Math.pow(d0 / Math.max(d, 0.1), 1.55)); }
 

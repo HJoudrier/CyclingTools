@@ -15,6 +15,7 @@ import { bikeMaterial, veilGeometry, veilMaterial, PIECE } from './rider-bike.js
 import { newState, advance, poseRider } from './rider-anim.js';
 import { ponytailGeometry, ponytailInverse, ponytailRest, Ponytail } from './hair.js';
 import { Crowd, CROWD_ROWS } from './rider-crowd.js';
+import { simplify } from './simplify.js';
 import { tier } from './quality.js';
 
 const MAXR = 128;             // coureurs dessinés au plus ; les lignes suivantes de la texture sont celles du public
@@ -27,10 +28,10 @@ const DETAIL = [
   { me: [0.0132, 0.0046, 0.0056], bot: [0.0165, 0.0066, 0.0082], near: 8, fine: 10, mid: 45, strands: 90 },
   { me: [0.0125, 0.0044, 0.0053], bot: [0.015, 0.0058, 0.0072], near: 14, fine: 14, mid: 60, strands: 110 },
 ];
-// paliers légers : en plus, mailles des corps intermédiaire et lointain, et du porteur d'ombre du joueur ; les vélos y ont moins de facettes
+// paliers légers : en plus, maille du corps intermédiaire et triangles du corps lointain, qui porte aussi les ombres ; les vélos y ont moins de facettes
 const LIGHT = [
-  { me: [0.0215, 0.0085, 0.0098], bot: [0.030, 0.0135, 0.016], near: 1, fine: 5, mid: 10, strands: 24, body: [0.039, 0.058], cast: 0.036, shade: 45, thin: true, parts: 1, far: 2 },
-  { me: [0.0165, 0.0062, 0.0074], bot: [0.022, 0.0092, 0.0112], near: 3, fine: 6, mid: 22, strands: 48, body: [0.026, 0.044], cast: 0.030, shade: 90, thin: false, parts: 0, far: 1 },
+  { me: [0.0215, 0.0085, 0.0098], bot: [0.030, 0.0135, 0.016], near: 1, fine: 5, mid: 10, strands: 24, body: 0.039, tris: 1500, shade: 45, thin: true, parts: 1, far: 2 },
+  { me: [0.0165, 0.0062, 0.0074], bot: [0.022, 0.0092, 0.0112], near: 3, fine: 6, mid: 22, strands: 48, body: 0.026, tris: 3000, shade: 90, thin: false, parts: 0, far: 1 },
 ];
 const BODY_ATTRS = [['aTint', 4], ['aWho', 3]], BIKE_ATTRS = [['aPaint', 4], ['aPaint2', 4]];
 
@@ -179,7 +180,8 @@ export class Riders {
         hair = { rest, inv: ponytailInverse(rest) };
         fineGeo = mergeGeometries([fineGeo, ponytailGeometry(J, morph, COL.HAIR, me ? D.strands : 36)]);
       }
-      const midGeo = me ? null : buildBody(J, G, lite ? D.body[0] : 0.021), coarseGeo = buildBody(J, G, lite ? me ? D.cast : D.body[1] : 0.036);   // joueur : le modèle léger ne sert qu'aux ombres
+      // au loin : une maille plus grosse, ou en mode léger le corps intermédiaire allégé (js/simplify.js) ; pour le joueur, ce modèle ne sert qu'aux ombres
+      const midGeo = me ? null : buildBody(J, G, lite ? D.body : 0.021), coarseGeo = lite ? simplify(midGeo || buildBody(J, G, D.body), D.tris) : buildBody(J, G, 0.036);
       renameSkin(fineGeo); if (midGeo) renameSkin(midGeo); renameSkin(coarseGeo);
       const racing = G.position === 'hoods' || G.position === 'drops' || G.position === 'tops';
       BD = { morph, P, fineGeo, midGeo, coarseGeo, hair, restInv: restInverse(J), stand: plan(bike.layout, 'hoods', true, morph), tops: racing && bike.layout.F.bar !== 'flat' ? plan(bike.layout, 'tops', false, morph) : null };
@@ -337,9 +339,10 @@ export class Riders {
       // vélo : cadre, roues, pédalier ; au loin, un seul maillage allégé (même fondu)
       const wasFar = !isMe && a.lodOld === 2, isFar = !isMe && a.lod === 2, blend = !isMe && wasFar !== isFar && a.lodT < 1 ? Math.max(0.002, a.lodT) : 1;
       const parts = T, pb = base + COL.PARTS * 16;
+      const tel = this.engine.Q.lite === 1;                             // téléphone : l'ombre du vélo seulement dans la première cascade
       const part = (lot, k, w, f) => {
         K.aPaint[3] = f; K.aPaint2[3] = row + 256 * k; lot.push(w, K);
-        if (sun && (!k || M.shPart.length)) (k ? M.shPart[k - 1] : M.shBike).push(sun, w, K);
+        if (sun && (!k || M.shPart.length)) (k ? M.shPart[k - 1] : M.shBike).push(tel ? sun & 1 : sun, w, K);
         if (fresh) _b.identity(); else _b.multiplyMatrices(_inv.copy(w).invert(), a.parts[k]);
         _b.toArray(parts, pb + k * 16); a.parts[k].copy(w);
       };

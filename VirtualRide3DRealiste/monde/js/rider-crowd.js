@@ -9,9 +9,12 @@ import { Flags } from './cloth.js';
 import { V, clamp } from './rider-sdf.js';
 import { packTint } from './rider-shading.js';
 import { tier } from './quality.js';
+import { simplify } from './simplify.js';
 
 export const CROWD_ROWS = 16;
-const REACH = [[9, 30, 260], [18, 48, 260], [18, 60, 260]], LIGHT = [[4, 14, 120], [7, 22, 200]];   // m, par qualité : corps détaillé, simplifié, puis silhouette (quelques pixels par membre)
+const REACH = [[9, 30, 260], [18, 48, 260], [18, 60, 260]], LIGHT = [[3, 10, 95], [7, 22, 200]];   // m, par qualité : corps détaillé, simplifié, puis silhouette (quelques pixels par membre)
+/** Moteur léger : maille du corps d'origine (m), puis triangles des trois corps qui en sont tirés (js/simplify.js). */
+export const LIGHT_BODY = [{ h: 0.036, tris: [3600, 1500, 640] }, { h: 0.03, tris: [5200, 2400, 1100] }];
 const ACTS = ['attend', 'applaudit', 'drapeau', 'leve', 'attend', 'crie', 'filme', 'applaudit', 'cloche', 'saute', 'attend', 'applaudit', 'drapeau', 'leve', 'filme', 'crie'];
 const UP = [3, 9, 13, 5, 2, 12, 15, 1], CALM = [0, 1, 4, 6, 7, 8, 10, 11, 14, 12];   // poses des plus et des moins démonstratifs
 export const FLAG_ROWS = ACTS.map((a, i) => (a === 'drapeau' ? i : -1)).filter((i) => i >= 0);
@@ -91,11 +94,13 @@ export class Crowd {
     this.at = new THREE.Vector3(1e9, 0, 0); this.dir = new THREE.Vector3();
     this.inv = restInverse(REST);
     this.models = [];
+    const Q = world.engine.Q, L = Q.lite ? LIGHT_BODY[Q.lite - 1] : null;
     for (const sex of ['m', 'f']) for (const trousers of [false, true]) {
       const J = standing(sex === 'f' ? 0.172 : 0.185), gear = { helmet: 'none', glasses: 'none', clothing: 'casual', trousers, socks: 'short', shoes: 'flat', sex, hair: sex === 'f' ? 'long' : 'short' };
-      const M = { near: make(buildBody(J, gear, 0.026), 24), far: make(buildBody(J, gear, 0.05), 200), tiny: make(buildBody(J, gear, 0.085), 700) };
-      // ombre : le maillage simplifié dans la première cascade, la silhouette ensuite
-      M.shade = make.casters(M.far, M.tiny, 400); M.near.mesh.castShadow = false;
+      const base = L ? buildBody(J, gear, L.h) : null, [near, far, tiny] = L ? L.tris.map((n) => simplify(base, n)) : [0.026, 0.05, 0.085].map((h) => buildBody(J, gear, h));
+      const M = { near: make(near, 24), far: make(far, 200), tiny: make(tiny, 700) };
+      // ombre : le maillage simplifié dans la première cascade (moteur léger : déjà la silhouette), la silhouette ensuite
+      M.shade = make.casters(Q.lite ? M.tiny : M.far, M.tiny, 400); M.near.mesh.castShadow = M.far.mesh.castShadow = false;
       this.models.push(M);
     }
     this.flags = new Flags(world.engine, group, U, 160, rows.prev);
@@ -128,20 +133,22 @@ export class Crowd {
     for (const M of this.models) for (const k in M) M[k].begin();
     this.flags.begin();
     const [near2, mid2, far2] = tier(E.Q, REACH, LIGHT).map((d) => d * d);
-    let near = 0, n = 0;
+    const tel = E.Q.lite === 1, thin = tel ? 25 * 25 : Infinity;   // téléphone : un spectateur sur deux au-delà de 25 m, et des ombres seulement près du sujet
+    let near = 0, n = 0, wait = false;
     for (let i = 0; i < this.list.length; i++) {
       const c = this.list[i], dx = c.x - cam.x, dz = c.z - cam.z, d2 = dx * dx + dz * dz;
       if (d2 > far2) continue;
       if (d2 < 1600) near++;
+      if (d2 > thin && hash(i) & 1) continue;
       // pieds au sol : hauteur du terrain à l'endroit exact, relue tant que la tuile fine n'est pas là ; un peu enfoncé
       // dans une pente (le corps ne s'y plie pas). « gy » fourni : trottoir, déjà connu.
       if (c.gy === undefined || c.foot) {
-        const h = T.heightAt(c.x, c.z); if (h === null) continue;
+        const h = T.heightAt(c.x, c.z); if (h === null) { wait = true; continue; }
         const e = 0.25, hx = T.heightAt(c.x + e, c.z), hz = T.heightAt(c.x, c.z + e);
         c.gy = h - 0.14 * Math.min(1, Math.hypot((hx === null ? h : hx) - h, (hz === null ? h : hz) - h) / e);
         c.foot = !T.fineTile(c.x, c.z);
       }
-      const sun = csm.mask(c.x, c.gy + 1, c.z, 1.2, 1.5);
+      const sun = csm.mask(c.x, c.gy + 1, c.z, 1.2, 1.5) & (tel ? 1 : -1);
       _b.center.set(c.x, c.gy + 1.1, c.z); _b.radius = 3.2 + 0.05 * Math.sqrt(d2);
       const see = _f.intersectsSphere(_b);
       n++;
@@ -157,6 +164,7 @@ export class Crowd {
     for (const M of this.models) for (const k in M) M[k].end();
     this.flags.end();
     this.active = n > 0; this.near = near;
+    if (wait) this.at.set(1e9, 0, 0);     // relief pas encore construit là : liste à refaire à l'image suivante, même caméra posée
   }
 
   // tirage d'un spectateur : silhouette, taille, vêtements, pose

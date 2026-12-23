@@ -104,3 +104,27 @@ test('mobile : les systèmes du monde ont tous un réglage par palier léger', a
     assert.equal(new Function('return ' + m[1])().length, 2, `${f}.js : un réglage pour « mobile », un pour « portable »`);
   }
 });
+
+test('mobile : les corps allégés gardent tous leurs membres', async () => {
+  const B = await imp('body.js'), { standing, LIGHT_BODY } = await imp('rider-crowd.js'), { simplify } = await imp('simplify.js');
+  const LIMBS = [['shL', 'elL'], ['elL', 'wrL'], ['shR', 'elR'], ['elR', 'wrR'], ['hipL', 'knL'], ['knL', 'anL'], ['hipR', 'knR'], ['knR', 'anR']];
+  const J = standing(0.172), gear = { helmet: 'none', glasses: 'none', clothing: 'casual', trousers: true, socks: 'short', shoes: 'flat', sex: 'f', hair: 'long' };
+  // arêtes qui ne bordent pas exactement deux triangles
+  const holes = (g) => {
+    const E = new Map(), I = g.index.array;
+    for (let t = 0; t < I.length; t += 3) for (let k = 0; k < 3; k++) { const a = I[t + k], b = I[t + (k + 1) % 3], e = Math.min(a, b) * 1e6 + Math.max(a, b); E.set(e, (E.get(e) || 0) + 1); }
+    return [...E.values()].filter((c) => c !== 2).length;
+  };
+  const base = B.buildBody(J, gear, LIGHT_BODY[0].h);
+  for (const want of LIGHT_BODY[0].tris) {
+    const g = simplify(base, want), p = g.attributes.position, n = g.index.count / 3;
+    assert.ok(n <= want && n > want * 0.95, `${n} triangles pour ${want} demandés`);
+    assert.deepEqual(Object.keys(g.attributes), Object.keys(base.attributes), 'os, zones et matières suivent');
+    assert.ok(holes(g) <= holes(base), 'aucun trou ajouté');
+    for (const [a, b] of LIMBS) for (let t = 0.1; t < 1; t += 0.2) {
+      const q = J[a].clone().lerp(J[b], t); let d = 9;
+      for (let i = 0; i < p.count; i++) d = Math.min(d, Math.hypot(p.getX(i) - q.x, p.getY(i) - q.y, p.getZ(i) - q.z));
+      assert.ok(d < 0.11, `${want} triangles : ${a}–${b} manque (surface à ${d.toFixed(3)} m)`);
+    }
+  }
+});

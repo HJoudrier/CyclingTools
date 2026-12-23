@@ -11,7 +11,7 @@ import { tier } from './quality.js';
 
 /** Portées par niveau de qualité : k multiplie la distance de passage au niveau 0, far les distances d'affichage. */
 const TABLE = [{ k: 0.5, far: 0.75, ms: 3 }, { k: 1, far: 1, ms: 3 }, { k: 1.6, far: 1.35, ms: 4 }];
-const LIGHT = [{ k: 0.3, far: 0.5, ms: 2 }, { k: 0.42, far: 0.7, ms: 3 }];
+const LIGHT = [{ k: 0, far: 0.5, ms: 2, flat: true }, { k: 0.42, far: 0.7, ms: 3, flat: true }];   // flat : ombres portées au niveau 1, même de près
 const DROP = 130;            // m : au-delà de la portée du niveau 0, avant d'oublier sa géométrie
 const COARSE = 60;           // m : demi-côté d'une cascade à partir duquel l'ombre se contente du niveau 1
 
@@ -35,7 +35,7 @@ export class Stream {
     const m = c.mesh = new THREE.Mesh(new THREE.BufferGeometry(), this.mat);
     m.position.set(c.x, c.y, c.z); m.updateMatrixWorld(); m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false;
     m.castShadow = c.cast !== false; m.receiveShadow = true; m.visible = false;
-    m.onBeforeShadow = (r, o, cam, sc, geo) => { if (c.n0) { if (sc.right > COARSE || !c.detail) geo.setDrawRange(c.n0, c.n1); else geo.setDrawRange(0, c.n0); } };
+    m.onBeforeShadow = (r, o, cam, sc, geo) => { if (c.n0) { if (T.flat || sc.right > COARSE || !c.detail) geo.setDrawRange(c.n0, c.n1); else geo.setDrawRange(0, c.n0); } };
     m.onAfterShadow = (r, o, cam, sc, geo) => { if (c.n0) this._range(c, geo); };
     this.group.add(m);
     this.chunks.push(c);
