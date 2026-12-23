@@ -4,11 +4,11 @@
      - le voisin le plus proche de la caméra donne la vitesse (bords nets des coureurs) ; le ciel est reprojeté par la caméra ;
      - l'historique est relu par un filtre de Catmull-Rom (il ne se brouille pas en avançant), puis ramené dans la boîte de variance
        des voisins (YCoCg) : une couleur qui n'existe plus ne traîne pas ;
-     - il est écourté là où il ne vaut rien : zone découverte (la profondeur d'avant était devant), pluie, eau et particules (sans
-       vitesse), feuillage.
+     - il est écourté là où il ne vaut rien : zone découverte (la profondeur d'avant était devant, ou l'objet d'avant ne
+       bougeait pas de même), pluie, eau et particules (sans vitesse), feuillage.
    L'historique est rangé en valeurs comprimées c / (1 + max(c)) : les points brillants isolés n'explosent pas. RCAS_FRAG rend
    l'image linéaire, avec une netteté adaptée au contraste local (AMD FSR 1, RCAS). LITE (qualité moyenne) : 5 voisins, historique
-   bilinéaire, pas d'historique de profondeur. */
+   bilinéaire, pas d'historique de profondeur ni de vitesse. */
 import { GBUFFER_READ, DEPTH_READ } from '../gbuffer.js';
 import { EXPOSURE_GLSL } from './exposure.js';
 
@@ -89,7 +89,10 @@ void main() {
     max(texelFetch(tHistZ, clamp(hq + ivec2(0, 1), ivec2(0), hl), 0).r, texelFetch(tHistZ, clamp(hq + 1, ivec2(0), hl), 0).r));
   float hidden = smoothstep(0.08, 0.2, log2(max(p0.w, 0.01)) - hz);
   len *= 1.0 - 0.9 * hidden * smoothstep(1.0, 1.8, over);
-  oDepth = vec4(log2(max(z0, 0.01)), 0.0, 0.0, 1.0);
+  // autre surface : ce qui était là avant ne bougeait pas comme lui (la route derrière une roue suivie par la caméra)
+  vec2 vh = texelFetch(tHistZ, clamp(ivec2(huv * uOut), ivec2(0), hl), 0).yz * 64.0, vn = vel * uOut;
+  len *= 1.0 - smoothstep(0.4, 0.75, length(vn - vh) / (length(vn) + length(vh) + 2.0));
+  oDepth = vec4(log2(max(z0, 0.01)), vn / 64.0, 1.0);
 #endif
   if (lost) len = 0.0;
   // une image sans échantillon tombé dans ce pixel compte peu ; sans passé, on se contente des voisins

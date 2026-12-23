@@ -24,7 +24,8 @@ export class Temporal {
     const lite = this.lite = engine.Q.level < 1;
     this.hist = [0, 1].map(() => {
       const rt = engine.target(4, 4, lite ? {} : { count: 2 });
-      if (!lite) { const z = rt.textures[1]; z.format = THREE.RedFormat; z.minFilter = z.magFilter = THREE.NearestFilter; }
+      if (!lite) { const z = rt.textures[1];   // profondeur (log2) et vitesse
+        z.minFilter = z.magFilter = THREE.NearestFilter; }
       return rt;
     });
     this.i = 0;

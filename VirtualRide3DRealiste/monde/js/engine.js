@@ -23,9 +23,9 @@ import { Lens } from './post/lens.js';
 import { DynamicResolution } from './post/dynres.js';
 
 export const QUALITY = {
-  moyenne: { level: 0, label: 'Moyenne', renderScale: 0.77, shadow: 2048, cascades: 3, shadowFar: 450, ao: true, aoHalf: true, bloom: true, maxDpr: 1, grass: 0.55, treeNear: 65, impostorFar: 1800, terrain: [300, 1200, 5000], tex: 1024, people: 0.5 },
-  haute: { level: 1, label: 'Haute', renderScale: 1, shadow: 2048, cascades: 4, shadowFar: 800, ao: true, aoHalf: true, bloom: true, maxDpr: 1.25, grass: 1, treeNear: 95, impostorFar: 3000, terrain: [420, 1700, 7500], tex: 1024, people: 1 },
-  ultra: { level: 2, label: 'Ultra', renderScale: 1, shadow: 4096, cascades: 4, shadowFar: 1300, ao: true, aoHalf: false, bloom: true, maxDpr: 2, grass: 1.7, treeNear: 140, impostorFar: 4500, terrain: [520, 2200, 10000], tex: 2048, people: 1.4 },
+  moyenne: { level: 0, label: 'Moyenne', renderScale: 0.77, shadow: 2048, cascades: 3, shadowFar: 450, ao: true, maxDpr: 1, grass: 0.55, treeNear: 65, impostorFar: 1800, terrain: [300, 1200, 5000], tex: 1024, people: 0.5 },
+  haute: { level: 1, label: 'Haute', renderScale: 1, shadow: 2048, cascades: 4, shadowFar: 800, ao: true, maxDpr: 1.25, grass: 1, treeNear: 95, impostorFar: 3000, terrain: [420, 1700, 7500], tex: 1024, people: 1 },
+  ultra: { level: 2, label: 'Ultra', renderScale: 1, shadow: 4096, cascades: 4, shadowFar: 1300, ao: true, maxDpr: 2, grass: 1.7, treeNear: 140, impostorFar: 4500, terrain: [520, 2200, 10000], tex: 2048, people: 1.4 },
 };
 
 /** Calques de rendu : passe opaque (défaut), passe transparente. */

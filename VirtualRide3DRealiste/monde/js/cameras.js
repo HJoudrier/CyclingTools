@@ -6,7 +6,8 @@
                         rapproche s'il le faut (28 à 72 mm, f/2,8) et garde le même cadrage ; fond légèrement flou ;
      hélicoptère        haut et loin, 55 mm, en lente rotation ;
      vue cycliste       sur le casque, 14 mm : la route, et en bas le cintre et les mains ; tremblée par la route, penchée dans les virages ;
-     bord de route      caméra posée au ras du bas-côté, qui suit le passage au téléobjectif, puis se replace plus loin ;
+     bord de route      caméra posée sur le bas-côté, à l'écart du public et des roseaux : elle suit le passage au téléobjectif, puis se
+                        replace plus loin ;
      drone              35 mm, au-dessus, qui précède ;
      réalisation        change de plan toutes les 9 à 18 secondes selon la course (sprint, descente, montagne).
    Les mouvements passent par des ressorts critiques, dans le repère de la route : pas de retard qui dépend de la vitesse, pas d'à-coup.
@@ -108,6 +109,7 @@ export class Director {
   /** Place de la caméra posée au bord de la route : à hauteur de la chaussée, sans mur, ravin ni tronc entre elle et le coureur. */
   _place(f) {
     const P = this.world.path, L = this.world.landscape;
+    const f0 = P.sample(f.s, {});
     let best = null, bestC = 1e9;
     const at = (m, i) => (m ? Math.max(m[Math.max(0, i - 5)] || 0, m[i] || 0, m[Math.min(m.length - 1, i + 5)] || 0) : 0);
     for (let k = 0; k < 30; k++) {
@@ -116,18 +118,29 @@ export class Director {
       const b = P.sample(s, _b), half = this.world.halfAt(s), off = onRoad ? half - 0.1 : half + 0.6 + (k % 3) * 0.6, i = b.i;
       const x = b.x + b.rx * side * off, z = b.z + b.rz * side * off, gy = onRoad ? b.y : this.ground(x, z);
       const drop = !onRoad && L && L.dropL ? (side < 0 ? L.dropL[i] : L.dropR[i]) : 0;
-      let c = k * 0.04 + Math.abs(gy - b.y) * 3 + (onRoad ? 5 : L ? 20 * at(L.bridgeMask, i) + 9 * at(side < 0 ? L.railL : L.railR, i) + (Math.abs(drop) > 1.2 ? 8 : 0) : 0);
-      const y = onRoad ? b.y + 1.55 : clamp(gy, b.y - 0.4, b.y + 1.2) + 1.35;   // au-dessus des herbes hautes
+      let c = k * 0.1 + Math.abs(gy - b.y) * 3 + (onRoad ? 5 : L ? 20 * at(L.bridgeMask, i) + 9 * at(side < 0 ? L.railL : L.railR, i) + (Math.abs(drop) > 1.2 ? 8 : 0) : 0);
+      const y = onRoad ? b.y + 1.55 : Math.max(gy, b.y - 0.4) + 1.45;   // au-dessus des herbes hautes
       for (const d of [-26, -14, 8]) { const q = P.sample(s + d, _a); c += Math.min(8, this.blocked(x, y, z, q.x, q.y + 1, q.z) * 4); }
+      c += Math.min(3, this.blocked(x, y, z, f0.x, f0.y + 1, f0.z));   // déjà visible au début du plan, si possible
       if (!onRoad) {
-        // ni dans le public (on ne filmerait que des dos), ni dans un arbre
+        // ni dans le public (on ne filmerait que des dos), ni dans les roseaux, ni derrière des arbres
         let n = 0;
         for (const p of (this.world.roadside && this.world.roadside.crowd) || []) if (Math.abs(p.x - x) < 2.5 && Math.abs(p.z - z) < 2.5) n++;
-        c += this._trees(x, z) * 4 + Math.min(12, n * 4);
+        c += Math.min(12, n * 4) + this._reeds(x, z);
+        const q = P.sample(s - 26, _a);
+        c += Math.min(16, this._trees(x, z, q.x, q.z) * 4) + Math.min(6, this._trees(x, z, f0.x, f0.z) * 2);
       }
-      if (c < bestC) { bestC = c; best = { s, x, y, z, side }; }
+      if (c < bestC) { bestC = c; best = { s, x, y, z, side, gy: onRoad ? null : gy, sure: onRoad }; }
     }
     return best;
+  }
+
+  /** Place choisie avant que le terrain fin n'y soit chargé : une fois qu'il l'est, le sol ou les plantes la condamnent-ils ? */
+  _spoiled(r) {
+    const T = this.world.terrain;
+    if (r.sure || !T.fineTile || !T.fineTile(r.x, r.z)) return false;
+    r.sure = true;
+    return Math.abs(this.ground(r.x, r.z) - r.gy) > 0.6 || this._reeds(r.x, r.z) > 0 || this._trees(r.x, r.z, r.x, r.z) > 0;
   }
 
   /** Moto TV : la place (avance, côté) d'où l'on voit le coureur sans qu'un autre passe devant ; elle ne change que pour y gagner. */
@@ -152,17 +165,37 @@ export class Director {
     this.tv = best;
   }
 
-  /** Arbres et rochers à moins de 4,5 m d'un point (tuiles de végétation du terrain). */
-  _trees(x, z) {
-    const levels = this.world.terrain.levels;
+  /** Arbres et rochers à moins de 4,5 m du point a, ou de 2,2 m de la visée de a vers b (tuiles de végétation du terrain). */
+  _trees(ax, az, bx, bz) {
+    const levels = this.world.terrain.levels, dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1, seen = new Set();
     let n = 0;
-    for (const lv of levels || []) {
-      const slot = lv.tiles.get(Math.floor(x / lv.size) + ',' + Math.floor(z / lv.size)), veg = slot && slot.ready && slot.data && slot.data.veg;
-      if (!veg) continue;
-      for (let i = 0; i < veg.length; i += 10) { const dx = veg[i] - x, dz = veg[i + 2] - z; if (dx * dx + dz * dz < 20) n++; }
-      break;
+    for (const t of [0, 0.5, 1]) {
+      const x = ax + dx * t, z = az + dz * t;
+      for (const lv of levels || []) {
+        const slot = lv.tiles.get(Math.floor(x / lv.size) + ',' + Math.floor(z / lv.size)), veg = slot && slot.ready && slot.data && slot.data.veg;
+        if (!veg) continue;
+        if (!seen.has(slot)) for (let i = 0; i < veg.length; i += 10) {
+          const ex = veg[i] - ax, ez = veg[i + 2] - az, k = clamp((ex * dx + ez * dz) / l2, 0, 1), d2 = (ex - dx * k) ** 2 + (ez - dz * k) ** 2;
+          if (d2 < 4.8 || ex * ex + ez * ez < 20) n++;
+        }
+        seen.add(slot);
+        break;
+      }
     }
     return n;
+  }
+
+  /** Coût d'une place en zone humide, où les roseaux montent plus haut que la caméra. */
+  _reeds(x, z) {
+    const T = this.world.terrain, slot = T.fineTile && T.fineTile(x, z);
+    if (!slot) return 0;
+    const C = window.B3D.Landscape.COVER, d = slot.data, m = d.seg, st = d.size / m;
+    let c = 0;
+    for (let k = 0; k < 25; k++) {
+      const i = clamp(Math.round((x - d.x0) / st) + (k % 5) - 2, 0, m), j = clamp(Math.round((z - d.z0) / st) + ((k / 5) | 0) - 2, 0, m), v = d.cover[j * (m + 1) + i];
+      if (v === C.WETLAND || v === C.BED) c += 2.5;
+    }
+    return Math.min(12, c);
   }
 
   /**
@@ -188,7 +221,7 @@ export class Director {
       }
     }
     const mode = this.mode, R = RIG[mode];
-    if (mode === 'roadside' && (!this.road || f.s - this.road.s > 16 || this.road.s - f.s > 300)) { this.road = this._place(f); this.cut = true; }
+    if (mode === 'roadside' && (!this.road || f.s - this.road.s > 16 || this.road.s - f.s > 300 || this._spoiled(this.road))) { this.road = this._place(f); this.cut = true; }
     const fresh = this.cut, T = this.time;
     if (fresh) this._frame(mode, f, q);
     const go = (k, x, w) => (fresh ? S[k].set(x) : S[k].step(x, w, dt));
