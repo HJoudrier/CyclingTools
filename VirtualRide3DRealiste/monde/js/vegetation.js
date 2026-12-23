@@ -20,13 +20,13 @@ import { rng, cellSeed, hash2, patch, treeKind, understory, bloom, colony, ling 
 export const VQ = [
   { lod: [13, 42, 92], atlas: 256, imp: 96, fill: 0.40, fine: 230, far: [950, 1150], clump: 40, blend: 0, shrubs: 0.5, motion: false },
   { lod: [26, 78, 160], atlas: 512, imp: 128, fill: 0.75, fine: 390, far: [1350, 1620], clump: 32, blend: 420, shrubs: 1, motion: true },
-  { lod: [42, 120, 230], atlas: 512, imp: 128, fill: 0.95, fine: 490, far: [1750, 2100], clump: 32, blend: 800, shrubs: 1.4, motion: true },
+  { lod: [42, 120, 230], atlas: 512, imp: 160, fill: 0.95, fine: 490, far: [1750, 2100], clump: 32, blend: 800, shrubs: 1.4, motion: true },
 ];
 const STRIDE = 10, CELL = 32;
 const SMALL = new Set(['vine', 'sapling']);   // pas d'imposteur
 const MATS = [['heath', 211], ['juniper', 223], ['rhodo', 227], ['tussock', 229]];   // coussins et touffes : essence, sel du tirage des colonies
 const ROCK_R = 1.35;     // rayon d'un rocher à l'échelle 1, au plus large
-const FIELDS = 11;       // arbre : x, y, z, échelle, rotation, modèle, r, g, b, étirement, tirage
+const FIELDS = 13;       // arbre : x, y, z, échelle, rotation, modèle, r, g, b, étirement, tirage, échelle × cosinus et sinus de la rotation
 
 /** Lecture bilinéaire et par sommet des tableaux d'une tuile. */
 export class TileReader {
@@ -84,7 +84,7 @@ export class Vegetation {
     this.lastPos = new THREE.Vector3(1e9, 0, 0); this.lastDir = new THREE.Vector3();
     this.frustum = new THREE.Frustum(); this._m = new THREE.Matrix4(); this._s = new THREE.Sphere(); this._d = new THREE.Vector3();
     this.dirty = true;
-    this._masks = new Uint8Array(4096);
+    this._masks = new Uint8Array(4096); this._dist = new Float32Array(4096);   // par arbre proche : cascades d'ombre, distance
     // imposteurs : chaque tuile ne va que dans les cascades où son ombre peut se voir
     E.csm.onCascade.push((i) => {
       for (const t of this.tiles.values()) if (t.imp && t.level < 2) { const s = t.imp.geometry.boundingSphere, c = s.center; t.imp.mesh.castShadow = (E.csm.mask(c.x, c.y, c.z, s.radius) >> i & 1) === 1; }
@@ -93,7 +93,7 @@ export class Vegetation {
     world.terrain.onTile((ev, slot) => {
       const key = slot.level + ':' + slot.tx + ',' + slot.tz;
       if (ev === 'add') this.queue.push({ key, slot });
-      else { this._drop(key); this.queue = this.queue.filter((q) => q.key !== key); this.scatter.drop(slot); }
+      else { this._drop(key); if (this.job && this.job.key === key) this.job = null; this.queue = this.queue.filter((q) => q.key !== key); this.scatter.drop(slot); }
     });
   }
 
@@ -158,28 +158,31 @@ export class Vegetation {
     const hay = makeRockMaterial({ engine: E, u, ground, layer: 1, tile: 1.3, range: V4(-2, -1, 420, 520) });
     this.rocks = [0, 1, 2].map((v) => {
       const e = [this._inst(rockGeometry(310 + v * 17, 7), near, 32), this._inst(rockGeometry(310 + v * 17, 2), far, 32)];
-      for (const m of e) m.castShadow = true;
       return e;
     });
-    this.hay = this._inst(hayGeometry(), hay, 32); this.hay.castShadow = true;
+    this.hay = this._inst(hayGeometry(), hay, 32);
+    // ombres des rochers (3 formes) et du foin, par cascade : le maillage fin dans la première seulement
+    this.rockShade = E.csm.groups.map((g, c) => [...this.rocks.map((e) => this._shadow(g, e[c ? 1 : 0].geometry)), this._shadow(g, this.hay.geometry)]);
   }
 
   /* ---------- tuiles : essences, densification, cellules ---------- */
 
-  _build({ key, slot }) {
+  // générateur : rend la main (yield) souvent, pour s'étaler sur plusieurs images
+  * _build({ key, slot }) {
     const d = slot.data, L = this.landscape, u = this.u, seed = this.world.seed;
     if (!d || !slot.ready) return;
     const T = new TileReader(d, this.coverNames), out = [], rocks = [], half = L.roadHalf, south = L.bio.south;
-    if (slot.level === 2) return this._horizon(key, slot, T);
+    if (slot.level === 2) return yield* this._horizon(key, slot, T);
     const ctx = { alt: 0, south, north: 0 };
     const tree = (kind, v, x, y, z, s, yaw, shade) => {
       const vs = this.models[kind], m = vs[Math.floor(v * vs.length) % vs.length], h = hash2(x + 3.7, z - 1.9), h2 = hash2(z, x), h3 = hash2(x * 1.3, z * 0.7);
       // teinte de l'arbre : clarté, jaune ou bleuté ; par taches (peuplements) et par individu
       const w = (h - 0.5) * 0.24 + (patch(x, z, 46, seed) - 0.5) * 0.22, l = shade * (0.86 + 0.30 * h2);
-      out.push(x, y, z, s, yaw, m.index, l * (1 + w), l * (1 + w * 0.25), l * (1 - w * 0.8), 0.90 + 0.22 * h3, h);
+      out.push(x, y, z, s, yaw, m.index, l * (1 + w), l * (1 + w * 0.25), l * (1 - w * 0.8), 0.90 + 0.22 * h3, h, s * Math.cos(yaw), s * Math.sin(yaw));
     };
     const veg = d.veg || [];
     for (let i = 0; i < veg.length; i += STRIDE) {
+      if (i % (STRIDE * 64) === 0) yield;
       const x = veg[i], y = veg[i + 1], z = veg[i + 2], sp = SPECIES[veg[i + 5]], v = (veg[i + 6] + 0.5) / 3, h = hash2(x, z);
       if (sp === 'rock' || sp === 'hay') {
         let s = veg[i + 3], dip = 0, nx = 0, nz = 0;
@@ -197,8 +200,9 @@ export class Vegetation {
       // les arbres du fil du terrain gardent leur place ; un sous-bois plus varié : jeunes arbres parmi les buissons
       tree(sp === 'bush' && T.cover(k) === 'FOREST' && h < 0.45 ? 'sapling' : kind, v, x, y, z, veg[i + 3], veg[i + 4], 1);
     }
-    this._fill(slot, T, tree, seed);
-    if (slot.level === 0) this._under(slot, T, tree, seed);
+    yield* this._fill(slot, T, tree, seed);
+    if (slot.level === 0) yield* this._under(slot, T, tree, seed);
+    yield;
     const n = out.length / FIELDS;
     if (!n && !rocks.length) return;
     // cellules : arbres voisins contigus, avec leur boîte
@@ -214,13 +218,14 @@ export class Vegetation {
       const x = d.x0 + ((c % nc) + 0.5) * cs, z = d.z0 + (Math.floor(c / nc) + 0.5) * cs;
       cells.push({ a, b, x, y: (y0 + y1 + 24) / 2, z, r: Math.hypot(cs * 0.7071 + 5, (y1 - y0 + 28) / 2), d: 0 });
     }
+    yield;
     // imposteurs de la tuile : tous les arbres qui en ont un ; le shader ne montre que ceux de sa couronne
     let ni = 0; for (let i = 0; i < n; i++) if (this.list[data[i * FIELDS + 5]].imp) ni++;
     let cellMesh = null;
     if (ni) {
       const M = this.impMat[slot.level];
       cellMesh = new ImpostorCell(ni, M.one.material, M.one.depth);
-      for (let i = 0; i < n; i++) { const o = i * FIELDS, m = this.list[data[o + 5]]; if (m.imp) cellMesh.push(data[o], data[o + 1], data[o + 2], data[o + 3], data[o + 4], m, data[o + 6], data[o + 7], data[o + 8], data[o + 9], data[o + 10]); }
+      for (let i = 0; i < n; i++) { if (i % 256 === 0) yield; const o = i * FIELDS, m = this.list[data[o + 5]]; if (m.imp) cellMesh.push(data[o], data[o + 1], data[o + 2], data[o + 3], data[o + 4], m, data[o + 6], data[o + 7], data[o + 8], data[o + 9], data[o + 10]); }
       cellMesh.done(); cellMesh.level = slot.level;
       this.group.add(cellMesh.mesh);
     }
@@ -229,10 +234,10 @@ export class Vegetation {
   }
 
   // forêts plus denses : arbres ajoutés dans les couverts forestiers des tuiles moyennes (visibles de partout)
-  _fill(slot, T, tree, seed) {
+  * _fill(slot, T, tree, seed) {
     if (slot.level !== 1) return;
     const d = T.d, st = 5.6, n = Math.floor(d.size / st), L = this.landscape, half = L.roadHalf, ctx = { alt: 0, south: L.bio.south, north: 0 };
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++, yield) for (let i = 0; i < n; i++) {
       const cx = d.x0 + (i + 0.5) * st, cz = d.z0 + (j + 0.5) * st, c0 = T.cover(T.k(cx, cz));
       if (c0 !== 'FOREST' && c0 !== 'ROCK' && c0 !== 'HEDGE') continue;
       const r = rng(cellSeed(slot.tx * 128 + i, slot.tz * 128 + j, seed, 31)), p = r();
@@ -253,10 +258,10 @@ export class Vegetation {
   }
 
   // arbustes, jeunes arbres et touffes ligneuses des tuiles fines : lisières, landes, garrigue
-  _under(slot, T, tree, seed) {
+  * _under(slot, T, tree, seed) {
     const d = T.d, st = 2.6, n = Math.floor(d.size / st), half = this.landscape.roadHalf, o = {}, c = { half, wet: 0, green: 1, flowers: 0, dry: 0, bare: 0, shade: 0 };
     const area = st * st * this.Q.shrubs;
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++, yield) for (let i = 0; i < n; i++) {
       const r = rng(cellSeed(slot.tx * 64 + i, slot.tz * 64 + j, seed, 47)), x = d.x0 + (i + r()) * st, z = d.z0 + (j + r()) * st, k = T.k(x, z);
       const rd = T.lin(d.roadD, x, z);
       if (rd < half + 2.4 || d.under[k]) continue;
@@ -282,9 +287,9 @@ export class Vegetation {
   }
 
   // tuiles d'horizon : un bosquet (HLOD) par case boisée, haies et arbres isolés en bouquets plus petits
-  _horizon(key, slot, T) {
+  * _horizon(key, slot, T) {
     const d = T.d, st = this.Q.clump, n = Math.floor(d.size / st), L = this.landscape, seed = this.world.seed, list = [];
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++, yield) for (let i = 0; i < n; i++) {
       const r = rng(cellSeed(slot.tx * 256 + i, slot.tz * 256 + j, seed, 71)), x = d.x0 + (i + 0.15 + 0.7 * r()) * st, z = d.z0 + (j + 0.15 + 0.7 * r()) * st, k = T.k(x, z), c = T.cover(k), y = T.h(x, z), p = r();
       let name = null, s = st / 33 * (0.85 + 0.35 * r());
       const conif = Math.max(0, Math.min(1, (y - 650) / 500));
@@ -316,12 +321,20 @@ export class Vegetation {
   /* ---------- image ---------- */
 
   update(dt, camera) {
-    // une tuile préparée par image (les plus proches d'abord ; toutes pendant le chargement)
-    if (this.queue.length) {
+    // tuiles préparées par tranches de quelques millisecondes (les plus proches d'abord ; toutes pendant le chargement)
+    if (!this.job && this.queue.length) {
       const p = camera.position, dist = (q) => { const s = [128, 512, 2048][q.slot.level]; return Math.hypot((q.slot.tx + 0.5) * s - p.x, (q.slot.tz + 0.5) * s - p.z) - s * 0.7; };
       this.queue.sort((a, b) => dist(b) - dist(a));
-      const n = this.world.loading ? this.queue.length : 1, B = this.world.budget;
-      if (B.ready('arbres')) { const t = performance.now(); for (let k = 0; k < n && this.queue.length; k++) this._build(this.queue.pop()); B.spent(t); }
+      const q = this.queue.pop(); this.job = { key: q.key, run: this._build(q) };
+    }
+    const B = this.world.budget;
+    if (this.job && B.ready('arbres')) {
+      const t = performance.now(), all = this.world.loading;
+      while (this.job) {
+        if (this.job.run.next().done) { this.job = null; if (all && this.queue.length) { const q = this.queue.pop(); this.job = { key: q.key, run: this._build(q) }; } }
+        else if (!all && performance.now() - t > 2) break;
+      }
+      B.spent(t);
     }
     camera.getWorldDirection(this._d);
     if (this.dirty || camera.position.distanceToSquared(this.lastPos) > 2.2 || this._d.dot(this.lastDir) < 0.9992 || camera.fov !== this.lastFov || this._epoch !== this.engine.csm.epoch) this._select(camera);
@@ -330,7 +343,7 @@ export class Vegetation {
 
   /** Listes d'instances autour de la caméra : par essence et par niveau, cellules du champ seulement ; ombres : par cascade (js/shadows.js, mask). */
   _select(camera) {
-    const p = camera.position, [r0, r1, r2] = this.Q.lod, R = r2 * 1.12 + 2, M = 3, csm = this.engine.csm, NC = csm.cascades; let B = this._masks;
+    const p = camera.position, [r0, r1, r2] = this.Q.lod, R = r2 * 1.12 + 2, M = 3, csm = this.engine.csm, NC = csm.cascades; let B = this._masks, A = this._dist;
     this.dirty = false; this.lastPos.copy(p); this.lastDir.copy(this._d); this.lastFov = camera.fov; this._epoch = csm.epoch;
     camera.updateMatrixWorld();
     this.frustum.setFromProjectionMatrix(this._m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -356,17 +369,22 @@ export class Vegetation {
       let j = 0;
       for (const c of near) {
         const D = c.t;
-        if (!pass) { this._s.center.set(c.x, c.y, c.z); this._s.radius = c.r + M; c.see = this.frustum.intersectsSphere(this._s); c.sun = c.d < r2 && csm.mask(c.x, c.y, c.z, c.r, 1.5) > 0; }
+        if (pass && !c.see && !c.sun) continue;
+        if (!pass) { this._s.center.set(c.x, c.y, c.z); this._s.radius = c.r + M; c.see = this.frustum.intersectsSphere(this._s); c.sun = c.d < r2 && csm.mask(c.x, c.y, c.z, c.r, 1.5) > 0; if (!c.see && !c.sun) continue; }
         for (let i = c.a; i < c.b; i++) {
-          const o = i * FIELDS, m = this.list[D[o + 5]], d = Math.hypot(D[o] - p.x, D[o + 1] - p.y, D[o + 2] - p.z);
+          const o = i * FIELDS, m = this.list[D[o + 5]], n = j++;
+          if (!pass) {
+            if (n === B.length) { B = new Uint8Array(n * 2); B.set(this._masks); this._masks = B; A = new Float32Array(n * 2); A.set(this._dist); this._dist = A; }
+            const dx = D[o] - p.x, dy = D[o + 1] - p.y, dz = D[o + 2] - p.z; A[n] = Math.sqrt(dx * dx + dy * dy + dz * dz); B[n] = 0;
+          }
+          const d = A[n];
           if (d > R) continue;
           // ombre : modèle simplifié près de la caméra, léger au-delà
           if (c.sun && d < (m.height < 1.4 ? r0 * 1.6 : r2)) {
             if (!pass) {
-              if (j === B.length) { B = new Uint8Array(j * 2); B.set(this._masks); this._masks = B; }
-              const h = m.height * D[o + 3] * 0.55; B[j] = csm.mask(D[o], D[o + 1] + h, D[o + 2], Math.max(h, m.radius * D[o + 3]) + 0.3, 1.5);
+              const h = m.height * D[o + 3] * 0.55; B[n] = csm.mask(D[o], D[o + 1] + h, D[o + 2], Math.max(h, m.radius * D[o + 3]) + 0.3, 1.5);
             }
-            for (let b = B[j++], k = 0; k < NC && b; k++, b >>= 1) if (b & 1) { const S = m.s[k], l = S.length > 1 && d >= r0 * 1.6 ? 1 : 0, q = S[l]++; if (pass) put(m.shade[k][l], q, D, o); }
+            for (let b = B[n], k = 0; k < NC && b; k++, b >>= 1) if (b & 1) { const S = m.s[k], l = S.length > 1 && d >= r0 * 1.6 ? 1 : 0, q = S[l]++; if (pass) put(m.shade[k][l], q, D, o); }
           }
           if (!c.see) continue;
           if (d < r0 * 1.12 + M) { const q = m.c[0]++; if (pass) put(m.draw[0], q, D, o); }
@@ -380,15 +398,19 @@ export class Vegetation {
   }
 
   _selectRocks(p) {
-    const n = [[0, 0], [0, 0], [0, 0]]; let nh = 0;
+    const n = [[0, 0], [0, 0], [0, 0]], csm = this.engine.csm, S = this._s, ns = this.rockShade.map(() => [0, 0, 0, 0]); let nh = 0;
     for (let pass = 0; pass < 2; pass++) {
-      if (pass) { this.rocks.forEach((e, v) => e.forEach((m, i) => { this._need(m, n[v][i]); m.count = n[v][i]; m.visible = m.count > 0; n[v][i] = 0; })); this._need(this.hay, nh); this.hay.count = nh; this.hay.visible = nh > 0; nh = 0; }
+      if (pass) { this.rocks.forEach((e, v) => e.forEach((m, i) => { this._need(m, n[v][i]); m.count = n[v][i]; m.visible = m.count > 0; n[v][i] = 0; })); this._need(this.hay, nh); this.hay.count = nh; this.hay.visible = nh > 0; nh = 0;
+        this.rockShade.forEach((g, c) => g.forEach((m, v) => { const k = ns[c][v]; this._need(m, k); m.count = k; m.visible = k > 0; if (k) m.instanceMatrix.needsUpdate = true; ns[c][v] = 0; })); }
       for (const t of this.tiles.values()) {
         if (Math.hypot(t.cx - p.x, t.cz - p.z) - t.half > 520) continue;
         const D = t.rocks;
         for (let o = 0; o < D.length; o += 9) {
           const d = Math.hypot(D[o] - p.x, D[o + 1] - p.y, D[o + 2] - p.z); if (d > 520) continue;
           const v = D[o + 5];
+          for (let b = csm.mask(D[o], D[o + 1] + 0.5 * D[o + 3], D[o + 2], 1.4 * D[o + 3], 1.5), c = 0; b; b >>= 1, c++) if (b & 1) { const w = v < 0 ? 3 : v, q = ns[c][w]++; if (pass) putRock(this.rockShade[c][w], q, D, o, v < 0 ? 1 : 0.9); }
+          S.center.set(D[o], D[o + 1], D[o + 2]); S.radius = 2 * D[o + 3] + 3 + 0.05 * d;
+          if (!this.frustum.intersectsSphere(S)) continue;
           if (v < 0) { const q = nh++; if (pass) putRock(this.hay, q, D, o, 1); continue; }
           const s = 0.9;
           if (d < 78) { const q = n[v][0]++; if (pass) putRock(this.rocks[v][0], q, D, o, s); }
@@ -413,19 +435,19 @@ export class Vegetation {
 
 // matrice et teinte d'un arbre dans un maillage d'instances
 function put(mesh, k, D, o) {
-  const M = mesh.instanceMatrix.array, s = D[o + 3], c = Math.cos(D[o + 4]) * s, n = Math.sin(D[o + 4]) * s, q = k * 16;
+  const M = mesh.instanceMatrix.array, s = D[o + 3], c = D[o + 11], n = D[o + 12], q = k * 16;
   M[q] = c; M[q + 1] = 0; M[q + 2] = -n; M[q + 3] = 0; M[q + 4] = 0; M[q + 5] = s * D[o + 9]; M[q + 6] = 0; M[q + 7] = 0;
   M[q + 8] = n; M[q + 9] = 0; M[q + 10] = c; M[q + 11] = 0; M[q + 12] = D[o]; M[q + 13] = D[o + 1]; M[q + 14] = D[o + 2]; M[q + 15] = 1;
   if (mesh.instanceColor) { const C = mesh.instanceColor.array; C[k * 3] = D[o + 6]; C[k * 3 + 1] = D[o + 7]; C[k * 3 + 2] = D[o + 8]; }
 }
 function putRock(mesh, k, D, o, f) {
-  const M = mesh.instanceMatrix.array, C = mesh.instanceColor.array, s = D[o + 3] * f, c = Math.cos(D[o + 4]), n = Math.sin(D[o + 4]), q = k * 16, g = D[o + 6];
+  const M = mesh.instanceMatrix.array, s = D[o + 3] * f, c = Math.cos(D[o + 4]), n = Math.sin(D[o + 4]), q = k * 16;
   // repère : haut = normale du sol, avant = lacet ramené dans le plan de la pente
   const ux = D[o + 7], uz = D[o + 8], uy = Math.sqrt(Math.max(0.05, 1 - ux * ux - uz * uz));
   let ax = c - ux * (ux * c - uz * n), ay = -uy * (ux * c - uz * n), az = -n - uz * (ux * c - uz * n); const l = 1 / Math.hypot(ax, ay, az); ax *= l; ay *= l; az *= l;
   M[q] = ax * s; M[q + 1] = ay * s; M[q + 2] = az * s; M[q + 3] = 0; M[q + 4] = ux * s; M[q + 5] = uy * s; M[q + 6] = uz * s; M[q + 7] = 0;
   M[q + 8] = (ay * uz - az * uy) * s; M[q + 9] = (az * ux - ax * uz) * s; M[q + 10] = (ax * uy - ay * ux) * s; M[q + 11] = 0; M[q + 12] = D[o]; M[q + 13] = D[o + 1] - 0.12 * s; M[q + 14] = D[o + 2]; M[q + 15] = 1;
-  C[k * 3] = g * 1.02; C[k * 3 + 1] = g; C[k * 3 + 2] = g * 0.97;
+  if (mesh.instanceColor) { const C = mesh.instanceColor.array, g = D[o + 6]; C[k * 3] = g * 1.02; C[k * 3 + 1] = g; C[k * 3 + 2] = g * 0.97; }
 }
 
 // distance à l'axe de la route : grille des échantillons du tracé (cases de 24 m)

@@ -65,12 +65,14 @@ export class Scatter {
     const stone = makeRockMaterial({ engine: E, u, ground: W.tex.ground, layer: 4, tile: 1.3, moss: true, gain: 0.95, range: V4(Q.stone) });
     const block = makeRockMaterial({ engine: E, u, ground: W.tex.ground, layer: 4, tile: 2.6, moss: true, gain: 0.85, range: V4(Q.wood * 1.6) });
     const wood = makeRockMaterial({ engine: E, u, bark: W.tex.bark, layer: BARK.OAK, tile: 1.4, moss: true, gain: 0.9, range: V4(Q.wood) });
-    const M = (geo, mat, r, cast) => { const m = veg._inst(geo, mat, 256); m.castShadow = !!cast; return { m, r }; };
+    // light : maillage de l'ombre au-delà de la première cascade (un lot par cascade, js/shadows.js) ; sans lui, pas d'ombre portée
+    const M = (geo, mat, r, light) => ({ m: veg._inst(geo, mat, 256), r, shade: light && E.csm.groups.map((g, c) => veg._shadow(g, c ? light : geo)) });
+    const log = logGeometry(75), stump = stumpGeometry(76);
     /** Familles : maillage instancié et rayon. */
     this.bins = {
       cross: M(plantGeometry('cross'), plant, Q.plant), fern: M(plantGeometry('fern'), fern, Q.fern), mat: M(plantGeometry('mat'), plant, Q.plant),
-      stone0: M(rockGeometry(71, 1, 0.6), stone, Q.stone), stone1: M(rockGeometry(72, 1, 0.5), stone, Q.stone), boulder0: M(rockGeometry(73, 6), block, Q.wood * 1.6, true), boulder1: M(rockGeometry(74, 6, 0.55), block, Q.wood * 1.6, true),
-      log: M(logGeometry(75), wood, Q.wood, true), stump: M(stumpGeometry(76), wood, Q.wood, true),
+      stone0: M(rockGeometry(71, 1, 0.6), stone, Q.stone), stone1: M(rockGeometry(72, 1, 0.5), stone, Q.stone), boulder0: M(rockGeometry(73, 6), block, Q.wood * 1.6, rockGeometry(73, 2)), boulder1: M(rockGeometry(74, 6, 0.55), block, Q.wood * 1.6, rockGeometry(74, 2, 0.55)),
+      log: M(log, wood, Q.wood, log), stump: M(stump, wood, Q.wood, stump),
     };
     for (const k of ['cross', 'fern', 'mat']) this._lay(this.bins[k].m, 256);
     this.names = Object.keys(this.bins);
@@ -155,33 +157,29 @@ export class Scatter {
       const e = this._make(ci + i, cj + j);
       if (!e) continue;
       this.cells.set(key, e); this.dirty = true;
-      if (--left <= 0) break;
+      if (--left <= 0 || (!W.loading && performance.now() - t0 > 2)) break;
     }
     B.spent(t0);
+    const csm = this.veg.engine.csm;
     camera.getWorldDirection(this._d);
-    if (!this.dirty && p.distanceToSquared(this.last) < 2 && this._d.dot(this.dir) > 0.9992) return;
-    this.dirty = false; this.last.copy(p); this.dir.copy(this._d);
+    if (!this.dirty && p.distanceToSquared(this.last) < 2 && this._d.dot(this.dir) > 0.9992 && this._epoch === csm.epoch) return;
+    this.dirty = false; this._epoch = csm.epoch; this.last.copy(p); this.dir.copy(this._d);
     const see = this._see || (this._see = []); see.length = 0;
-    for (const [i, j] of this.order) { const e = this.cells.get((ci + i) + ',' + (cj + j)); if (!e) continue; this._s.center.set(e.x, e.y, e.z); this._s.radius = e.r + 3; e.d = Math.hypot(e.x - p.x, e.z - p.z) - 11.4; e.v = this.veg.frustum.intersectsSphere(this._s); if (e.v || e.d < 20) see.push(e); }
+    for (const [i, j] of this.order) { const e = this.cells.get((ci + i) + ',' + (cj + j)); if (!e) continue; this._s.center.set(e.x, e.y, e.z); this._s.radius = e.r + 3; e.d = Math.hypot(e.x - p.x, e.z - p.z) - 11.4; e.v = this.veg.frustum.intersectsSphere(this._s); e.sun = csm.mask(e.x, e.y, e.z, e.r, 1.5) > 0; if (e.v || e.sun) see.push(e); }
     for (const k of this.names) {
       const b = this.bins[k]; let n = 0;
-      for (const e of see) if (e.d < b.r && (e.v || b.m.castShadow)) n += e.L[k].length / F;
+      if (b.shade) this._shades(b, k, see);
+      for (const e of see) if (e.d < b.r && e.v) n += e.L[k].length / F;
       if (n > b.m.instanceMatrix.count) { this.veg._need(b.m, n); if (b.m.geometry.attributes.iLay) this._lay(b.m, b.m.instanceMatrix.count); }
       b.m.count = n; b.m.visible = n > 0;
       if (!n) continue;
       const M = b.m.instanceMatrix.array, Cc = b.m.instanceColor.array, Ly = b.m.geometry.attributes.iLay && b.m.geometry.attributes.iLay.array, tilt = k === 'cross' || k === 'fern' ? 0.35 : 1;
       let q = 0;
       for (const e of see) {
-        if (!(e.d < b.r && (e.v || b.m.castShadow))) continue;
+        if (!(e.d < b.r && e.v)) continue;
         const D = e.L[k];
         for (let o = 0; o < D.length; o += F, q++) {
-          const s = D[o + 3], c = Math.cos(D[o + 4]), n2 = Math.sin(D[o + 4]), m = q * 16;
-          // repère penché avec la pente : haut = normale du sol
-          let ux = D[o + 9] * tilt, uz = D[o + 10] * tilt; const uy = Math.sqrt(Math.max(0.05, 1 - ux * ux - uz * uz));
-          let xx = c, xy = -(c * ux - n2 * uz) / uy, xz = -n2; const l = 1 / Math.hypot(xx, xy, xz); xx *= l; xy *= l; xz *= l;
-          const zx = xy * uz - xz * uy, zy = xz * ux - xx * uz, zz = xx * uy - xy * ux;
-          M[m] = xx * s; M[m + 1] = xy * s; M[m + 2] = xz * s; M[m + 3] = 0; M[m + 4] = ux * s; M[m + 5] = uy * s; M[m + 6] = uz * s; M[m + 7] = 0;
-          M[m + 8] = zx * s; M[m + 9] = zy * s; M[m + 10] = zz * s; M[m + 11] = 0; M[m + 12] = D[o]; M[m + 13] = D[o + 1]; M[m + 14] = D[o + 2]; M[m + 15] = 1;
+          put(M, q * 16, D, o, tilt);
           Cc[q * 3] = D[o + 6]; Cc[q * 3 + 1] = D[o + 7]; Cc[q * 3 + 2] = D[o + 8]; if (Ly) Ly[q] = D[o + 5];
         }
       }
@@ -189,5 +187,27 @@ export class Scatter {
     }
   }
 
-  dispose() { for (const k of this.names) { const m = this.bins[k].m; m.geometry.dispose(); m.material.dispose(); m.dispose(); } }
+  // porteurs d'ombre d'une famille, par cascade
+  _shades(b, k, see) {
+    const csm = this.veg.engine.csm, n = this._ns || (this._ns = [0, 0, 0, 0]);
+    for (let pass = 0; pass < 2; pass++) {
+      if (pass) b.shade.forEach((m, c) => { this.veg._need(m, n[c]); m.count = n[c]; m.visible = n[c] > 0; m.instanceMatrix.needsUpdate = true; });
+      n.fill(0);
+      for (const e of see) if (e.sun && e.d < b.r) {
+        const D = e.L[k];
+        for (let o = 0; o < D.length; o += F) for (let q = csm.mask(D[o], D[o + 1], D[o + 2], 2.6 * D[o + 3], 1.5), c = 0; q; q >>= 1, c++) if (q & 1) { const i = n[c]++; if (pass) put(b.shade[c].instanceMatrix.array, i * 16, D, o, 1); }
+      }
+    }
+  }
+
+  dispose() { for (const k of this.names) { const b = this.bins[k]; b.m.geometry.dispose(); b.m.material.dispose(); b.m.dispose(); if (b.shade) for (const m of b.shade) { m.geometry.dispose(); m.dispose(); } } }
+}
+
+// matrice d'un élément, penché avec la pente : haut = normale du sol
+function put(M, m, D, o, tilt) {
+  const s = D[o + 3], c = Math.cos(D[o + 4]), n = Math.sin(D[o + 4]), ux = D[o + 9] * tilt, uz = D[o + 10] * tilt, uy = Math.sqrt(Math.max(0.05, 1 - ux * ux - uz * uz));
+  let xx = c, xy = -(c * ux - n * uz) / uy, xz = -n; const l = 1 / Math.hypot(xx, xy, xz); xx *= l; xy *= l; xz *= l;
+  const zx = xy * uz - xz * uy, zy = xz * ux - xx * uz, zz = xx * uy - xy * ux;
+  M[m] = xx * s; M[m + 1] = xy * s; M[m + 2] = xz * s; M[m + 3] = 0; M[m + 4] = ux * s; M[m + 5] = uy * s; M[m + 6] = uz * s; M[m + 7] = 0;
+  M[m + 8] = zx * s; M[m + 9] = zy * s; M[m + 10] = zz * s; M[m + 11] = 0; M[m + 12] = D[o]; M[m + 13] = D[o + 1]; M[m + 14] = D[o + 2]; M[m + 15] = 1;
 }

@@ -153,12 +153,12 @@ void main() {
 /** Calcule les deux tableaux : { A, B, dispose() }. */
 export function bakeBuildTextures(renderer, size) {
   const layers = TEX_TILE.length;
-  const make = () => {
+  const make = (size) => {
     const rt = new THREE.WebGLArrayRenderTarget(size, size, layers, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, depthBuffer: false, colorSpace: THREE.NoColorSpace });
     Object.assign(rt.texture, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()) });
     return rt;
   };
-  const A = make(), B = make();
+  const A = make(size), B = make(size * 0.75);   // relief et rugosité, plus doux que la couleur : trois quarts de la définition
   const mat = new THREE.ShaderMaterial({
     uniforms: { uLayer: { value: 0 }, uOut: { value: 0 }, uTexel: { value: 1 / size } },
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: SRC, depthTest: false, depthWrite: false,

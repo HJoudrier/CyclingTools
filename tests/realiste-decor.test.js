@@ -107,8 +107,8 @@ test('décor : aucun rocher à moins de 1,5 m de la chaussée ni sur une paroi, 
     const nx = slope / Math.hypot(1, slope), d = { x0: 0, z0: 0, size: 32, seg, H: new Float32Array(n), cover: new Uint8Array(n), slope: new Float32Array(n).fill(slope), nor: new Float32Array(n * 3), roadD: new Float32Array(n), veg: [] };
     for (let i = 0; i < n; i++) { d.nor[i * 3] = nx; d.roadD[i] = (i % V) * 2; }
     for (let x = 1; x < 31; x += 0.5) d.veg.push(x, 0, 16, 3, 1, rock, 0, 1, 1, 1);
-    const tiles = new Map(), W = { landscape: { roadHalf: half, bio: { south: false } }, u: {}, world: { seed: 1 }, coverNames: ['X'], models: {}, list: [], impMat: [], tiles, _fill() {}, _under() {} };
-    Vegetation.prototype._build.call(W, { key: 'k', slot: { ready: true, level: 0, data: d } });
+    const tiles = new Map(), W = { landscape: { roadHalf: half, bio: { south: false } }, u: {}, world: { seed: 1 }, coverNames: ['X'], models: {}, list: [], impMat: [], tiles, *_fill() {}, *_under() {} };
+    for (const _ of Vegetation.prototype._build.call(W, { key: 'k', slot: { ready: true, level: 0, data: d } }));   // construction étalée : on la déroule
     return tiles.has('k') ? tiles.get('k').rocks : [];
   };
   const R = run(0.5); assert.ok(R.length >= 9 * 20);

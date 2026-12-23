@@ -376,7 +376,7 @@ export class Atmosphere {
     this.luts.dispose(); this.clouds.dispose(); this.froxels.dispose();
     if (this.envRT) this.envRT.dispose();
     this.pmrem.dispose();
-    this.dome.traverse((o) => { if (o.geometry) { o.geometry.dispose(); o.material.dispose(); } });
+    for (const r of [this.dome, this.envScene]) r.traverse((o) => { if (o.geometry) { o.geometry.dispose(); o.material.dispose(); } });
   }
 }
 

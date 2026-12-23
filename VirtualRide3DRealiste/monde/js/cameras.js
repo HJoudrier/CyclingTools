@@ -39,6 +39,7 @@ const RIG = {
 };
 
 /** Places de la moto TV : avance (m), distance au bord de la chaussée (m, négative : dessus). */
+const HIDDEN = 6;   // gêne au-delà de laquelle une place au bord de la route ne vaut plus le plan
 const TV_SPOTS = [[15, -0.5], [10, -0.4], [7, 0.1], [5, 0.7], [3.4, 1.1]];
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -106,7 +107,7 @@ export class Director {
     return 'chase';
   }
 
-  /** Place de la caméra posée au bord de la route : à hauteur de la chaussée, sans mur, ravin ni tronc entre elle et le coureur. */
+  /** Place de la caméra posée au bord de la route : à hauteur de la chaussée, sans mur, ravin ni tronc entre elle et le coureur. null : aucune n'est dégagée. */
   _place(f) {
     const P = this.world.path, L = this.world.landscape;
     const f0 = P.sample(f.s, {});
@@ -118,21 +119,35 @@ export class Director {
       const b = P.sample(s, _b), half = this.world.halfAt(s), off = onRoad ? half - 0.1 : half + 0.6 + (k % 3) * 0.6, i = b.i;
       const x = b.x + b.rx * side * off, z = b.z + b.rz * side * off, gy = onRoad ? b.y : this.ground(x, z);
       const drop = !onRoad && L && L.dropL ? (side < 0 ? L.dropL[i] : L.dropR[i]) : 0;
-      let c = k * 0.1 + Math.abs(gy - b.y) * 3 + (onRoad ? 5 : L ? 20 * at(L.bridgeMask, i) + 9 * at(side < 0 ? L.railL : L.railR, i) + (Math.abs(drop) > 1.2 ? 8 : 0) : 0);
+      const pref = k * 0.1 + Math.abs(gy - b.y) * 3 + (onRoad ? 5 : Math.abs(drop) > 1.2 ? 8 : 0);
+      let c = onRoad || !L ? 0 : 20 * at(L.bridgeMask, i) + 9 * at(side < 0 ? L.railL : L.railR, i);   // ce qui bouche la vue
       const y = onRoad ? b.y + 1.55 : Math.max(gy, b.y - 0.4) + 1.45;   // au-dessus des herbes hautes
       for (const d of [-26, -14, 8]) { const q = P.sample(s + d, _a); c += Math.min(8, this.blocked(x, y, z, q.x, q.y + 1, q.z) * 4); }
-      c += Math.min(3, this.blocked(x, y, z, f0.x, f0.y + 1, f0.z));   // déjà visible au début du plan, si possible
+      c += Math.min(8, this.blocked(x, y, z, f0.x, f0.y + 1, f0.z) * 4);   // visible dès le début du plan : le talus d'un lacet le cacherait
       if (!onRoad) {
         // ni dans le public (on ne filmerait que des dos), ni dans les roseaux, ni derrière des arbres
         let n = 0;
         for (const p of (this.world.roadside && this.world.roadside.crowd) || []) if (Math.abs(p.x - x) < 2.5 && Math.abs(p.z - z) < 2.5) n++;
         c += Math.min(12, n * 4) + this._reeds(x, z);
-        const q = P.sample(s - 26, _a);
-        c += Math.min(16, this._trees(x, z, q.x, q.z) * 4) + Math.min(6, this._trees(x, z, f0.x, f0.z) * 2);
       }
-      if (c < bestC) { bestC = c; best = { s, x, y, z, side, gy: onRoad ? null : gy, sure: onRoad }; }
+      c += this._screen(x, z, s) + Math.min(4, this._trees(x, z, f0.x, f0.z));
+      if (c + pref < bestC && c < HIDDEN) { bestC = c + pref; best = { s, x, y, z, side, gy }; }
     }
     return best;
+  }
+
+  /** Ce qui s'interpose sur les soixante derniers mètres du coureur avant une place, durée du plan : arbres, glissière quand la visée coupe un lacet. */
+  _screen(x, z, s) {
+    const P = this.world.path, L = this.world.landscape;
+    let n = 0, rail = 0;
+    for (const d of [-60, -45, -30, -18, -8]) {
+      const q = P.sample(s + d, _a);
+      n = Math.max(n, this._trees(x, z, q.x, q.z));
+      if (!L || !L.railL) continue;
+      const mx = (x + q.x) / 2, mz = (z + q.z) / 2, m = P.sample(s + d / 2, _b), out = (mx - m.x) * m.rx + (mz - m.z) * m.rz;
+      if (Math.abs(out) > this.world.halfAt(s + d / 2) + 0.3 && (out < 0 ? L.railL : L.railR)[m.i]) rail = 7;
+    }
+    return Math.min(16, n * 4) + rail;
   }
 
   /** Place choisie avant que le terrain fin n'y soit chargé : une fois qu'il l'est, le sol ou les plantes la condamnent-ils ? */
@@ -140,7 +155,7 @@ export class Director {
     const T = this.world.terrain;
     if (r.sure || !T.fineTile || !T.fineTile(r.x, r.z)) return false;
     r.sure = true;
-    return Math.abs(this.ground(r.x, r.z) - r.gy) > 0.6 || this._reeds(r.x, r.z) > 0 || this._trees(r.x, r.z, r.x, r.z) > 0;
+    return Math.abs(this.ground(r.x, r.z) - r.gy) > 0.6 || this._reeds(r.x, r.z) > 0 || this._screen(r.x, r.z, r.s) >= HIDDEN;
   }
 
   /** Moto TV : la place (avance, côté) d'où l'on voit le coureur sans qu'un autre passe devant ; elle ne change que pour y gagner. */
@@ -176,7 +191,8 @@ export class Director {
         if (!veg) continue;
         if (!seen.has(slot)) for (let i = 0; i < veg.length; i += 10) {
           const ex = veg[i] - ax, ez = veg[i + 2] - az, k = clamp((ex * dx + ez * dz) / l2, 0, 1), d2 = (ex - dx * k) ** 2 + (ez - dz * k) ** 2;
-          if (d2 < 4.8 || ex * ex + ez * ez < 20) n++;
+          const e2 = ex * ex + ez * ez;   // sur la ligne, contre la caméra, ou devant elle à moins de neuf mètres (ses branches rempliraient l'image)
+          if (d2 < 4.8 || e2 < 20 || (e2 < 81 && ex * dx + ez * dz > 0.7 * Math.sqrt(e2 * l2))) n++;
         }
         seen.add(slot);
         break;
@@ -220,8 +236,17 @@ export class Director {
         this._cut();
       }
     }
-    const mode = this.mode, R = RIG[mode];
-    if (mode === 'roadside' && (!this.road || f.s - this.road.s > 16 || this.road.s - f.s > 300 || this._spoiled(this.road))) { this.road = this._place(f); this.cut = true; }
+    let mode = this.mode;
+    if (mode === 'roadside') {
+      // sans place dégagée, la moto TV prend le relais ; on en cherche une autre soixante mètres plus loin
+      const r = this.road, tv = r && r.x === undefined;
+      if (!r || f.s - r.s > 16 || r.s - f.s > 300 || (!tv && this._spoiled(r))) {
+        this.road = this._place(f) || { s: f.s + 44 };
+        if (!(tv && this.road.x === undefined)) this.cut = true;
+      }
+      if (this.road.x === undefined) mode = 'tv';
+    }
+    const R = RIG[mode];
     const fresh = this.cut, T = this.time;
     if (fresh) this._frame(mode, f, q);
     const go = (k, x, w) => (fresh ? S[k].set(x) : S[k].step(x, w, dt));

@@ -173,5 +173,5 @@ export function buildRoad(world) {
     group.add(mesh);
   }
   engine.scene.add(group);
-  return { group, material: mat, decals: decals.count };
+  return { group, material: mat, decals: decals.count, dispose() { for (const u of Object.values(decals.uniforms)) if (u.value && u.value.isTexture) u.value.dispose(); } };
 }

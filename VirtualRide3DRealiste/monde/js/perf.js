@@ -29,17 +29,20 @@ export class Budget {
 
 /** Compile les programmes de toute la scène sans bloquer ; résout quand la carte graphique les a prêts. */
 export function prepareShaders(engine) {
-  const r = engine.renderer, S = engine.scene, cam = engine.camera, jobs = [r.compileAsync(S, cam)];
+  const r = engine.renderer, S = engine.scene, cam = engine.camera, jobs = [];
+  // sans l'extension, la compilation reste au pilote : rien à attendre
+  const go = r.extensions.has('KHR_parallel_shader_compile') ? (s, c) => jobs.push(r.compileAsync(s, c)) : (s, c) => { r.compile(s, c); };
+  go(S, cam);
   // ombres : mêmes objets, avec leur matériau de profondeur
   const swap = [];
   S.traverse((o) => { if (o.castShadow && o.customDepthMaterial && o.material) { swap.push([o, o.material]); o.material = o.customDepthMaterial; } else if (o.material) { swap.push([o, o.material]); o.material = null; } });
-  jobs.push(r.compileAsync(S, cam));
+  go(S, cam);
   for (const [o, m] of swap) o.material = m;
   // passes plein écran du moteur et des systèmes (engine.passMats) : un triangle chacune, dans une scène à part
   if (engine.passMats) {
     const T = new Scene();
     for (const m of engine.passMats) T.add(new Mesh(engine._fsMesh.geometry, m));
-    jobs.push(r.compileAsync(T, engine.fsCam));
+    go(T, engine.fsCam);
   }
   return Promise.all(jobs);
 }

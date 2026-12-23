@@ -193,9 +193,10 @@ void roadShade() {
     // pied de l'enrobé : ombre et terre au ressaut
     ao *= 1.0 - 0.35 * smoothstep(0.10, 0.0, abs(out1)) * near;
   }
-  // neige : bourrelets sur les bords, traces de roues dégagées, mince pellicule sur l'axe
+  // neige : bourrelets sur les bords, traces de roues dégagées, plaques éparses sur l'axe (une bande continue y passait pour un faisceau de phare)
   if (uSnow > 0.001) {
-    float cover = smoothstep(vHalf * 0.55, vHalf + 0.3, au) + 0.35 * exp(-pow(u / 0.5, 2.0)) + 0.25 * n1 - 0.55 * tracks;
+    float s1 = vnoise(vec2(v * 0.23, 11.0)), s2 = vnoise(vec2(u * 2.6 + 3.0, v * 1.7));
+    float cover = smoothstep(vHalf * 0.55, vHalf + 0.3, au) + 0.35 * exp(-pow((u + 0.9 * (s1 - 0.5)) / 0.45, 2.0)) * smoothstep(0.42, 0.62, 0.35 * s1 + 0.35 * s2 + 0.3 * eF) + 0.25 * n1 - 0.55 * tracks;
     float sn = smoothstep(0.55, 0.95, uSnow * (0.35 + cover) + 0.25 * (0.5 - h) + 0.2 * (n2 - 0.5));
     alb = mix(alb, vec3(0.78, 0.81, 0.86) * mix(0.72, 1.0, smoothstep(vHalf * 0.7, vHalf, au)), sn); rough = mix(rough, 0.62, sn); nw = normalize(mix(nw, N0, sn * 0.7)); metal *= 1.0 - sn;
   }

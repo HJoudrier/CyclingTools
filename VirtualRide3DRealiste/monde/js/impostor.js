@@ -121,6 +121,7 @@ varying vec4 vF0, vF1, vF2;     // uv dans la vue, décalage de parallaxe par un
 flat varying vec4 vC01; flat varying vec4 vC2W;   // cases des trois vues ; poids
 flat varying vec4 vTintF; flat varying vec4 vRot;  // rotation, couche, nature
 flat varying float vShR;                            // rayon d'ombre (m)
+flat varying vec4 vSunI;                            // soleil dans le repère de la photo dominante (droite, haut, vers l'objectif) ; côté du cadre (m)
 varying float vFadeV;
 vec3 impP, impN;
 void impFrame(vec2 c, vec3 cam, vec3 v, float S, out vec4 f) {
@@ -152,6 +153,11 @@ const VERT_MAIN = /* glsl */`
   vec3 ww = vec3(1.0 - max(fr.x, fr.y), abs(fr.x - fr.y), min(fr.x, fr.y));
   impFrame(g0, o3, v, S, vF0); impFrame(c1, o3, v, S, vF1); impFrame(g0 + 1.0, o3, v, S, vF2);
   vC01 = vec4(g0, c1); vC2W = vec4(g0 + 1.0, ww.x, ww.y);
+  {
+    vec3 sw = uSunV, n, rr, uu, so = normalize(vec3(iPar.x * sw.x - iPar.y * sw.z, sw.y / hs, iPar.y * sw.x + iPar.x * sw.z));
+    impBasis(ww.x > ww.y && ww.x > ww.z ? g0 : ww.y > ww.z ? c1 : g0 + 1.0, n, rr, uu);
+    vSunI = vec4(dot(so, rr), dot(so, uu), dot(so, n), 2.0 * S * sc);
+  }
   // retour au monde, avec la flexion du tronc au vent
   impP = vec3(iPar.x * pO.x + iPar.y * pO.z, pO.y * hs, -iPar.y * pO.x + iPar.x * pO.z) * sc + c;
   float hh = max(impP.y - iPos.y, 0.0), gu = vegGust(iPos.xz, uTimeV), id = h12(iPos.xz * 0.37);
@@ -167,6 +173,19 @@ uniform highp sampler2DArray uIA, uIN;
 uniform float uCover;
 varying vec4 vF0, vF1, vF2; flat varying vec4 vC01, vC2W, vTintF, vRot; varying float vFadeV;
 vec3 impUv(vec2 c, vec2 uv) { return vec3((c + clamp(uv, 0.004, 0.996)) / NF, vRot.z); }
+`;
+
+// ombre des rameaux voisins : trois pas vers le soleil dans la profondeur photographiée (le fond, au plan médian, n'arrête rien)
+const SHADE = /* glsl */`
+float impShade(vec2 c, vec3 p) {
+  float o = 0.0;
+  for (int k = 0; k < 3; k++) {
+    float t = k == 0 ? 0.014 : k == 1 ? 0.034 : 0.075;
+    vec3 q = p + vSunI.xyz * t; float d = texture(uIN, impUv(c, q.xy), 0.5).a;
+    o = max(o, smoothstep(0.004, 0.022, d - q.z) * smoothstep(0.503, 0.515, d));
+  }
+  return 1.0 - 0.95 * o;
+}
 `;
 
 /**
@@ -189,11 +208,11 @@ export function makeImpostorMaterial(o) {
     Object.assign(shader.uniforms, uni);
     vertex(shader);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + FRAG_COMMON + SEASON + 'uniform float uSnowV, uWetV; uniform vec3 uSunV; flat varying float vShR; vec3 impNorm; vec4 impA;')
+      .replace('#include <common>', '#include <common>\n' + FRAG_COMMON + SEASON + 'uniform float uSnowV, uWetV; uniform vec3 uSunV; flat varying float vShR; flat varying vec4 vSunI; float impSun, impOcc, impDeep; vec3 impNorm; vec4 impA;' + SHADE)
       .replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + TRANSMISSION)
       .replace('#include <map_fragment>', /* glsl */`
         if (vegFade(vFadeV, gl_FragCoord.xy)) discard;
-        vec4 iN; float deep;
+        vec4 iN, deep;
         #ifdef IMP_BLEND
         {
           vec3 w = vec3(vC2W.z, vC2W.w, 1.0 - vC2W.z - vC2W.w); w = w * w * w; w /= w.x + w.y + w.z;   // la vue dominante garde son détail
@@ -202,40 +221,47 @@ export function makeImpostorMaterial(o) {
           vec2 u2 = vF2.xy + vF2.zw * (texture(uIN, impUv(vC2W.xy, vF2.xy)).a - 0.5);
           impA = texture(uIA, impUv(vC01.xy, u0)) * w.x + texture(uIA, impUv(vC01.zw, u1)) * w.y + texture(uIA, impUv(vC2W.xy, u2)) * w.z;
           iN = texture(uIN, impUv(vC01.xy, u0)) * w.x + texture(uIN, impUv(vC01.zw, u1)) * w.y + texture(uIN, impUv(vC2W.xy, u2)) * w.z;
-          deep = w.x > w.y && w.x > w.z ? texture(uIN, impUv(vC01.xy, u0), 2.5).a : w.y > w.z ? texture(uIN, impUv(vC01.zw, u1), 2.5).a : texture(uIN, impUv(vC2W.xy, u2), 2.5).a;
+          bool d0 = w.x > w.y && w.x > w.z, d1 = w.y > w.z; vec2 c = d0 ? vC01.xy : d1 ? vC01.zw : vC2W.xy, ud = d0 ? u0 : d1 ? u1 : u2;   // vue dominante
+          deep = texture(uIN, impUv(c, ud), 2.5);
+          impSun = impShade(c, vec3(ud, texture(uIN, impUv(c, ud)).a));
         }
         #else
         {
           vec3 w = vec3(vC2W.z, vC2W.w, 1.0 - vC2W.z - vC2W.w);
           vec4 f = w.x > w.y && w.x > w.z ? vF0 : w.y > w.z ? vF1 : vF2;
           vec2 c = w.x > w.y && w.x > w.z ? vC01.xy : w.y > w.z ? vC01.zw : vC2W.xy;
-          impA = texture(uIA, impUv(c, f.xy)); iN = texture(uIN, impUv(c, f.xy)); deep = texture(uIN, impUv(c, f.xy), 2.5).a;
+          impA = texture(uIA, impUv(c, f.xy)); iN = texture(uIN, impUv(c, f.xy)); deep = texture(uIN, impUv(c, f.xy), 2.5);
+          impSun = impShade(c, vec3(f.xy, iN.a));
         }
         #endif
         // couverture proportionnelle, tirée au pixel : le houppier reste ajouré et garde sa densité à toute distance
-        float al = clamp(impA.a * 1.3 - 0.08 + (vegNoise(gl_FragCoord.xy + vTintF.a * 71.0) - 0.5) * 0.5, 0.0, 1.0);
+        float al = clamp(impA.a * 1.32 - 0.22 + (vegNoise(gl_FragCoord.xy + vTintF.a * 71.0) - 0.5) * 0.5, 0.0, 1.0);
         if (uCover < 0.5) al = step(0.5, al);
         if (al < 0.03) discard;
         diffuseColor.a = al;
         vec3 ic = impA.rgb / max(impA.a, 0.02); ic *= ic;
         // creux entre les branches : en retrait de la profondeur moyenne voisine, donc à l'ombre des rameaux de devant
-        ic *= mix(0.32, 1.30, smoothstep(-0.018, 0.014, iN.a - deep));
+        impOcc = smoothstep(-0.018, 0.014, iN.a - deep.a); ic *= mix(0.28, 1.05, impOcc);
         // feuilles ou écorce : la couleur le dit (vert plus fort que le rouge)
         float leafI = smoothstep(1.02, 1.25, ic.g / max(ic.r, 1e-3));
         ic *= mix(vec3(1.0), vTintF.rgb, leafI);
         if (vRot.w != 1.0) ic = mix(ic, seasonLeaf(ic, vTintF.a, step(1.5, vRot.w)), leafI);
-        impNorm = iN.xyz * 2.0 - 1.0;
+        impNorm = iN.xyz * 2.0 - 1.0 + (iN.xyz - deep.xyz) * 3.0;   // la moyenne des vues lisse les branches : leur relief est rétabli
+        impDeep = (iN.a - 0.5) * vSunI.w;
         impNorm = normalize(vec3(vRot.x * impNorm.x + vRot.y * impNorm.z, impNorm.y, -vRot.y * impNorm.x + vRot.x * impNorm.z) + vec3(0.0, 1e-3, 0.0));
         ic = mix(ic, vec3(0.78, 0.82, 0.88), uSnowV * smoothstep(0.1, 0.7, impNorm.y) * 0.6);
         diffuseColor.rgb = ic * (1.0 - 0.25 * uWetV);`)
-      // ombre reçue : lue du côté du soleil, à la surface du houppier (sinon le panneau tourné vers la lumière couperait l'arbre en deux)
-      .replace('#include <lights_fragment_begin>', 'vec3 impVP = vViewPosition - (viewMatrix * vec4(uSunV, 0.0)).xyz * vShR;\n#define vViewPosition impVP\n#include <lights_fragment_begin>\n#undef vViewPosition')
+      // ombre reçue : lue du côté du soleil, à la profondeur photographiée du houppier (sinon le panneau tourné vers la lumière couperait l'arbre en deux)
+      .replace('#include <lights_fragment_begin>', 'vec3 impVP = vViewPosition * (1.0 - impDeep / length(vViewPosition)) - (viewMatrix * vec4(uSunV, 0.0)).xyz * vShR;\n#define vViewPosition impVP\n#include <lights_fragment_begin>\n#undef vViewPosition')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = 0.72;')
       .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize((viewMatrix * vec4(impNorm, 0.0)).xyz); vec3 nonPerturbedNormal = normal;')
       .replace('#include <normal_fragment_maps>', '')
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
-        vegTrans = diffuseColor.rgb * vec3(1.55, 1.45, 0.55) * 0.55 * leafI;
-        material.specularColor *= 0.45; material.specularColorBlended *= 0.45; material.specularF90 *= 0.2;`);
+        vegTrans = diffuseColor.rgb * (1.0 - 0.75 * smoothstep(0.16, 0.40, diffuseColor.b)) * vec3(1.55, 1.45, 0.55) * 0.55 * (0.35 + 0.65 * impOcc) * impSun * leafI;
+        material.specularColor *= 0.45; material.specularColorBlended *= 0.45; material.specularF90 *= 0.2;`)
+      // mêmes occultations que l'arbre proche (veg-material.js) : creux du houppier sans ciel, rameaux à l'ombre de leurs voisins
+      .replace('#include <aomap_fragment>', `
+        { float oc = mix(0.22, 0.80, impOcc); reflectedLight.indirectDiffuse *= oc; reflectedLight.indirectSpecular *= oc * oc; reflectedLight.directDiffuse *= impSun; reflectedLight.directSpecular *= impSun; }`);
   };
   m.defines = Object.assign(m.defines || {}, o.blend ? { IMP_BLEND: 1 } : {});
   m.customProgramCacheKey = () => 'imposteur' + (o.blend ? '3' : '1');

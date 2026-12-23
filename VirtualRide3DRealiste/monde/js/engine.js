@@ -23,9 +23,9 @@ import { Lens } from './post/lens.js';
 import { DynamicResolution } from './post/dynres.js';
 
 export const QUALITY = {
-  moyenne: { level: 0, label: 'Moyenne', renderScale: 0.77, shadow: 2048, cascades: 3, shadowFar: 450, ao: true, maxDpr: 1, grass: 0.55, treeNear: 65, impostorFar: 1800, terrain: [300, 1200, 5000], tex: 1024, people: 0.5 },
-  haute: { level: 1, label: 'Haute', renderScale: 1, shadow: 2048, cascades: 4, shadowFar: 800, ao: true, maxDpr: 1.25, grass: 1, treeNear: 95, impostorFar: 3000, terrain: [420, 1700, 7500], tex: 1024, people: 1 },
-  ultra: { level: 2, label: 'Ultra', renderScale: 1, shadow: 4096, cascades: 4, shadowFar: 1300, ao: true, maxDpr: 2, grass: 1.7, treeNear: 140, impostorFar: 4500, terrain: [520, 2200, 10000], tex: 2048, people: 1.4 },
+  moyenne: { level: 0, label: 'Moyenne', renderScale: 0.77, shadowFar: 450, ao: true, maxDpr: 1, terrain: [300, 1200, 5000] },
+  haute: { level: 1, label: 'Haute', renderScale: 1, shadowFar: 800, ao: true, maxDpr: 1.25, terrain: [420, 1700, 7500] },
+  ultra: { level: 2, label: 'Ultra', renderScale: 1, shadowFar: 1300, ao: true, maxDpr: 2, terrain: [520, 2200, 10000] },
 };
 
 /** Calques de rendu : passe opaque (défaut), passe transparente. */
@@ -125,6 +125,7 @@ export class Engine {
     this.fsCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this._fsMesh = new THREE.Mesh(FS_GEO, null); this._fsMesh.frustumCulled = false;
     this._fsScene = new THREE.Scene(); this._fsScene.add(this._fsMesh); this._fsScene.matrixWorldAutoUpdate = false;
+    this.passMats = new Set();   // passes plein écran, compilées pendant le chargement (js/perf.js)
     this._buildTargets();
     this._buildPasses();
     this.resize();
@@ -133,7 +134,9 @@ export class Engine {
 
   /** Matériau d'une passe plein écran : vUv en entrée, uniformes communs (shared) déjà branchés. */
   pass(fragmentShader, uniforms, opts) {
-    return new THREE.ShaderMaterial(Object.assign({ uniforms: Object.assign({}, this.shared, uniforms), vertexShader: FS_VERT, fragmentShader, depthTest: false, depthWrite: false, blending: THREE.NoBlending }, opts));
+    const m = new THREE.ShaderMaterial(Object.assign({ uniforms: Object.assign({}, this.shared, uniforms), vertexShader: FS_VERT, fragmentShader, depthTest: false, depthWrite: false, blending: THREE.NoBlending }, opts));
+    this.passMats.add(m); m.addEventListener('dispose', () => this.passMats.delete(m));
+    return m;
   }
 
   /** Dessine une passe plein écran dans une cible (null : l'écran). */

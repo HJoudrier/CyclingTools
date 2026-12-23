@@ -139,3 +139,26 @@ test('caméras : interface, coupes signalées au moteur, coureur dans le champ',
     assert.ok(engine.photo.focal > 10 && engine.photo.focal < 140);
   }
 });
+
+test('caméras : sans place dégagée au bord de la route, la moto TV prend le relais, sans coupes en série', async () => {
+  const THREE = await import('three');
+  const { Director } = await imp('cameras.js');
+  const { PhotoCamera } = await imp('post/photo.js');
+  const path = { sample: (s, o) => Object.assign(o || {}, { x: 0, y: 0, z: -s, tx: 0, tz: -1, rx: 1, rz: 0, grade: 0, curv: 0, i: 0 }) };
+  // un arbre tous les trois mètres, des deux côtés de la route
+  const veg = []; for (let z = -400; z < 0; z += 3) for (const x of [-4.5, -7.5, 4.5, 7.5]) veg.push(x, 0, z, 1, 0, 0, 0, 0, 0, 0);
+  const slot = { ready: true, data: { veg } };
+  const run = (trees) => {
+    const engine = { camera: new THREE.PerspectiveCamera(55, 16 / 9, 0.2, 30000), photo: new PhotoCamera(), cut: false };
+    const world = { path, terrain: { heightAt: () => 0, levels: trees ? [{ size: 1000, tiles: { get: () => slot } }] : [] }, halfAt: () => (trees ? 0.5 : 3), atmo: { lightDir: new THREE.Vector3(0.5, 0.6, 0.6).normalize() } };
+    const D = new Director(engine, world), f = { s: 40, lat: 0, v: 10, lean: 0, head: 1.55 };
+    D.set('roadside');
+    let mode, cuts = 0;
+    for (let i = 0; i < 600; i++) { f.s += f.v / 60; mode = D.update(1 / 60, f); if (engine.cut) cuts++; engine.cut = false; }
+    return { mode, cuts };
+  };
+  assert.equal(run(false).mode, 'roadside');
+  const r = run(true);
+  assert.equal(r.mode, 'tv');
+  assert.equal(r.cuts, 1);
+});

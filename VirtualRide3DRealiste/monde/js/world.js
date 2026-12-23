@@ -162,6 +162,7 @@ export class World {
     this.ready = false;
     if (this.terrain) this.terrain.dispose();
     for (const s of this.systems) if (s.dispose) s.dispose();
+    if (this.road) this.road.dispose();
     if (this.atmo) this.atmo.dispose();
     if (this.tex) for (const t of Object.values(this.tex)) for (const rt of t.rts) rt.dispose();
     if (E.csm) { E.csm.dispose(); E.csm = null; }
@@ -171,7 +172,7 @@ export class World {
       o.traverse((x) => {
         if (x.geometry) x.geometry.dispose();
         for (const m of [].concat(x.material || [], x.customDepthMaterial || [])) { for (const k in m) if (m[k] && m[k].isTexture && k !== 'envMap') m[k].dispose(); m.dispose(); }
-        if (x.isInstancedMesh || x.isBatchedMesh) x.dispose();
+        if (x.isInstancedMesh || (x.isBatchedMesh && x._matricesTexture)) x.dispose();
       });
       E.scene.remove(o);
     }
