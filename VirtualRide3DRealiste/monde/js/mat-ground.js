@@ -159,68 +159,7 @@ float strata(vec3 P, float bend, float aa) {
 }
 `;
 
-/** Sol complet du terrain : varyings vWPos, vWNorm, vW0, vW1, vTint, vStripe, vLoc (position précise), vMac (couche de la carte de relief ou −1, creux par sommet). */
-export const GROUND_SHADE = GROUND_LAYERS + /* glsl */`
-uniform sampler2DArray uMacro;
-uniform float uWet, uSnow, uRainT, uTimeT, uTree, uSnowLine, uForestFar;
-uniform vec2 uRowDir;
-uniform vec3 uVineRow, uLavender;
-varying vec3 vWPos;
-varying vec3 vWNorm;
-varying vec4 vW0;
-varying vec4 vW1;
-varying vec3 vTint;
-varying vec2 vLoc;
-varying vec2 vMUv;
-flat varying float vStripe;
-varying float vCav;
-flat varying float vMLayer;
-vec3 gAlb; float gRough; vec3 gNorm; float gAO; float gSun;
-void groundShade() {
-  vec3 P = vWPos, V = cameraPosition - P; float dist = length(V); V /= dist;
-  vec3 Q = vec3(vLoc.x, P.y, vLoc.y), dpx = dFdx(P), dpy = dFdy(P);
-  // relief de détail : normale et creux de la carte de la tuile (tuiles lointaines) ou du sommet (tuile fine)
-  vec3 N = normalize(vWNorm); float cav = vCav, big = vCav;
-  if (vMLayer > -0.5) {
-    vec4 m = texture(uMacro, vec3(vMUv, vMLayer));
-    vec2 e = m.xy * 2.0 - 1.0; N = normalize(vec3(e.x, sqrt(max(0.02, 1.0 - dot(e, e))), e.y)); cav = m.z * 2.0 - 1.0; big = m.w * 2.0 - 1.0;
-  }
-  float n1 = vnoise(P.xz / 19.0), n2 = vnoise(P.xz / 61.0), n3 = vnoise(P.xz / 6.3), n4 = vnoise(P.xz / 330.0 + 3.7);
-  float w[9];
-  w[0] = vW0.x; w[1] = vW0.y; w[2] = vW0.z; w[3] = vW0.w; w[4] = vW1.x; w[5] = vW1.y; w[6] = vW1.z; w[7] = vW1.w; w[8] = 0.0;
-  float sl = sqrt(max(0.0, 1.0 - N.y * N.y)) / max(N.y, 0.05);   // pente (tangente)
-  float relief = smoothstep(0.03, 0.25, abs(big) + abs(cav));    // versants érodés (nul près de la route)
-  float str = sl > 0.3 || w[4] > 0.01 ? strata(P, n4, length(vec2(dpx.y, dpy.y))) : 0.0;
-  // bandes propres : l'herbe jaunit par plaques, la terre se montre sur les bosses
-  float vg = w[0] + w[1], gs = w[0] / max(vg, 1e-3), mixd = smoothstep(0.03, 0.25, gs) * step(vStripe, 0.5), n0 = vnoise(P.xz / 2.3);
-  float green = smoothstep(0.18, 0.82, 0.45 * n1 + 0.35 * n3 + 0.20 * n2 - 0.22 * cav + 0.45 * (n0 - 0.5));
-  gs = clamp(gs + (green - 0.55) * 0.95 * mixd, 0.0, 1.0);
-  w[0] = vg * gs; w[1] = vg - w[0];
-  // plaques dénudées de l'herbe sèche : terre et cailloutis
-  float bare = w[1] * mixd * smoothstep(0.50, 0.68, 0.45 * n0 + 0.35 * n3 + 0.20 * (1.0 - n1) + 0.10 * cav) * 0.85;
-  w[1] -= bare; w[3] += bare * 0.55; w[8] += bare * (0.30 + 0.3 * sl); w[2] += bare * 0.10;
-  // roche : là où la pente dépasse ce que l'herbe peut tenir ; les bancs durs ressortent, l'herbe s'accroche sur les vires
-  float rk = smoothstep(0.70, 0.96, sl + (n1 - 0.5) * 0.28 + str * 0.22 + cav * 0.16);
-  float gentle = w[4] * relief * smoothstep(0.80, 0.52, sl + str * 0.12 + (n3 - 0.5) * 0.25);
-  float up = smoothstep(uTree - 60.0, uTree + 420.0, P.y + (n2 - 0.5) * 260.0);
-  w[4] -= gentle;
-  w[1] += gentle * (0.42 + 0.2 * up); w[0] += gentle * (0.46 - 0.3 * up); w[8] += gentle * 0.35 * up;
-  for (int i = 0; i < 9; i++) w[i] *= 1.0 - rk;
-  w[4] += rk;
-  // éboulis : couloirs et pied des parois, entre 25 et 40° ; pierrier d'altitude
-  float sc = relief * smoothstep(0.36, 0.55, sl) * (1.0 - smoothstep(0.74, 0.98, sl)) * smoothstep(0.02, -0.42, big + 0.35 * cav + (n1 - 0.5) * 0.3) * (0.25 + 0.75 * up);
-  sc = max(sc, up * relief * smoothstep(0.62, 0.85, n1 * 0.6 + n3 * 0.4 + up * 0.18) * (1.0 - rk) * 0.8);
-  // au-dessus de la limite des arbres, plus de sous-bois ; l'alpage se dégarnit vers le haut
-  float fo = w[2] * up; w[2] -= fo; w[1] += fo * 0.6; w[0] += fo * 0.4;
-  for (int i = 0; i < 8; i++) w[i] *= 1.0 - sc;
-  w[8] += sc;
-  // neige éternelle : descend dans les couloirs, ne tient pas sur les parois ; neige fraîche sur ce qui regarde le ciel
-  float sn = smoothstep(-70.0, 90.0, P.y - uSnowLine + (n2 - 0.5) * 240.0 - big * 330.0 * relief) * smoothstep(1.35, 0.80, sl + str * 0.2 - 0.25 * max(-cav, 0.0));
-  float fresh = uSnow * smoothstep(1.15, 0.55, sl + (n3 - 0.5) * 0.3 + max(cav, 0.0) * 0.4) * (0.78 + 0.35 * n1);
-  sn = clamp(max(sn, fresh), 0.0, 1.0);
-  for (int i = 0; i < 9; i++) if (i != 5) w[i] *= 1.0 - sn;
-  w[5] = max(w[5], sn);
-  // les trois couches les plus fortes
+const LAYERS_3 = /* glsl */`  // les trois couches les plus fortes
   int id[3]; float ww[3]; id[0] = id[1] = id[2] = 0; ww[0] = ww[1] = ww[2] = 0.0;
   for (int i = 0; i < 9; i++) {
     float v = w[i];
@@ -252,12 +191,100 @@ void groundShade() {
   }
   alb /= tot; rough /= tot; ao /= tot; hh /= tot; wr /= tot; wv /= tot;
   vec3 n = normalize(ns);
-  // strates de la montagne : bancs clairs et sombres, l'arête d'un banc accroche la lumière
+`;
+const LAYERS_2 = /* glsl */`  // les deux couches les plus fortes : une lecture chacune, et la normale de celle qui l'emporte
+  int i0 = 0, i1 = 0; float w0 = 0.0, w1 = 0.0;
+  for (int i = 0; i < 9; i++) { float v = w[i]; if (v > w0) { w1 = w0; i1 = i0; w0 = v; i0 = i; } else if (v > w1) { w1 = v; i1 = i; } }
+  bool r0 = i0 == 4 || (i0 == 8 && sl > 0.5), r1 = i1 == 4 || (i1 == 8 && sl > 0.5);
+  gSun = 1.0;
+  vec2 fuv = Q.xz + 3.0 * (vec2(na.a, na.g) - 0.5);   // ondulation lente : le motif ne s'aligne plus en damier
+  vec4 A0 = texA(uGA, fuv / GT[i0], float(i0)), A1 = texA(uGA, fuv / GT[i1], float(i1)), Br = vec4(0.0, 0.0, 0.9, 1.0); vec3 Nr = N;
+  if (r0 || (r1 && w1 > 0.05 * w0)) {
+    vec4 Ar; rockL(r0 ? i0 : i1, Q, dpx, dpy, N, dist, nb.r, Ar, Br, Nr);
+    if (r0) A0 = Ar; else A1 = Ar;
+  }
+  if (i0 <= 1 || i0 == 3) A0.rgb *= vTint;
+  if (i1 <= 1 || i1 == 3) A1.rgb *= vTint;
+  float win = mix(0.22, 0.95, smoothstep(25.0, 140.0, dist)), H0 = A0.a * 0.8 + 1.2, H1 = w1 < 0.05 * w0 ? -9.0 : A1.a * 0.8 + w1 / w0 * 1.2, hm = max(H0, H1);
+  float b0 = max(H0 - hm + win, 0.0), b1 = max(H1 - hm + win, 0.0), k1 = b1 / (b0 + b1);
+  int ib = k1 > 0.5 ? i1 : i0;
+  vec4 Bf = texB(uGB, fuv / GT[ib], float(ib)); bool rb = k1 > 0.5 ? r1 : r0;
+  vec3 alb = mix(A0.rgb, A1.rgb, k1), n = rb ? Nr : normalize(N + vec3(Bf.x, 0.0, Bf.y));
+  float rough = rb ? Br.z : Bf.z, ao = rb ? Br.w : Bf.w, hh = mix(A0.a, A1.a, k1);
+  float wr = (i0 == 4 || i0 == 8 ? 1.0 - k1 : 0.0) + (i1 == 4 || i1 == 8 ? k1 : 0.0), wv = (i0 <= 2 ? 1.0 - k1 : 0.0) + (i1 <= 2 ? k1 : 0.0);
+`;
+
+/** Sol complet du terrain (lite : version du moteur léger, qui lit ses bruits dans une texture et deux couches ; fonctions dans js/mat-lite.js) : varyings vWPos, vWNorm, vW0, vW1, vTint, vStripe, vLoc (position précise), vMac (couche de la carte de relief ou −1, creux par sommet). */
+const groundShade = (lite) => /* glsl */`
+uniform sampler2DArray uMacro;
+uniform float uWet, uSnow, uRainT, uTimeT, uTree, uSnowLine, uForestFar;
+uniform vec2 uRowDir;
+uniform vec3 uVineRow, uLavender;
+varying vec3 vWPos;
+varying vec3 vWNorm;
+varying vec4 vW0;
+varying vec4 vW1;
+varying vec3 vTint;
+varying vec2 vLoc;
+varying vec2 vMUv;
+flat varying float vStripe;
+varying float vCav;
+flat varying float vMLayer;
+vec3 gAlb; float gRough; vec3 gNorm; float gAO; float gSun;
+void groundShade() {
+  vec3 P = vWPos, V = cameraPosition - P; float dist = length(V); V /= dist;
+  vec3 Q = vec3(vLoc.x, P.y, vLoc.y), dpx = dFdx(P), dpy = dFdy(P);
+  // relief de détail : normale et creux de la carte de la tuile (tuiles lointaines) ou du sommet (tuile fine)
+  vec3 N = normalize(vWNorm); float cav = vCav, big = vCav;
+  if (vMLayer > -0.5) {
+    vec4 m = texture(uMacro, vec3(vMUv, vMLayer));
+    vec2 e = m.xy * 2.0 - 1.0; N = normalize(vec3(e.x, sqrt(max(0.02, 1.0 - dot(e, e))), e.y)); cav = m.z * 2.0 - 1.0; big = m.w * 2.0 - 1.0;
+  }
+${lite ? `  vec4 na = nz(P.xz / 488.0), nb = nz(P.xz / 57.7);   // mailles de 61, 19, 6 et 19 m ; de 7, 2,2 et 0,74 m
+  float n1 = na.g, n2 = na.r, n3 = na.b, n4 = nz(P.xz / 2640.0).r, n0 = nb.g;`
+    : '  float n1 = vnoise(P.xz / 19.0), n2 = vnoise(P.xz / 61.0), n3 = vnoise(P.xz / 6.3), n4 = vnoise(P.xz / 330.0 + 3.7), n0 = vnoise(P.xz / 2.3);'}
+  float w[9];
+  w[0] = vW0.x; w[1] = vW0.y; w[2] = vW0.z; w[3] = vW0.w; w[4] = vW1.x; w[5] = vW1.y; w[6] = vW1.z; w[7] = vW1.w; w[8] = 0.0;
+  float sl = sqrt(max(0.0, 1.0 - N.y * N.y)) / max(N.y, 0.05);   // pente (tangente)
+  float relief = smoothstep(0.03, 0.25, abs(big) + abs(cav));    // versants érodés (nul près de la route)
+  float str = sl > 0.3 || w[4] > 0.01 ? ${lite ? 'strataL(P, na, n4, dist)' : 'strata(P, n4, length(vec2(dpx.y, dpy.y)))'} : 0.0;
+  // bandes propres : l'herbe jaunit par plaques, la terre se montre sur les bosses
+  float vg = w[0] + w[1], gs = w[0] / max(vg, 1e-3), mixd = smoothstep(0.03, 0.25, gs) * step(vStripe, 0.5);
+  float green = smoothstep(0.18, 0.82, 0.45 * n1 + 0.35 * n3 + 0.20 * n2 - 0.22 * cav + 0.45 * (n0 - 0.5));
+  gs = clamp(gs + (green - 0.55) * 0.95 * mixd, 0.0, 1.0);
+  w[0] = vg * gs; w[1] = vg - w[0];
+  // plaques dénudées de l'herbe sèche : terre et cailloutis
+  float bare = w[1] * mixd * smoothstep(0.50, 0.68, 0.45 * n0 + 0.35 * n3 + 0.20 * (1.0 - n1) + 0.10 * cav) * 0.85;
+  w[1] -= bare; w[3] += bare * 0.55; w[8] += bare * (0.30 + 0.3 * sl); w[2] += bare * 0.10;
+  // roche : là où la pente dépasse ce que l'herbe peut tenir ; les bancs durs ressortent, l'herbe s'accroche sur les vires
+  float rk = smoothstep(0.70, 0.96, sl + (n1 - 0.5) * 0.28 + str * 0.22 + cav * 0.16);
+  float gentle = w[4] * relief * smoothstep(0.80, 0.52, sl + str * 0.12 + (n3 - 0.5) * 0.25);
+  float up = smoothstep(uTree - 60.0, uTree + 420.0, P.y + (n2 - 0.5) * 260.0);
+  w[4] -= gentle;
+  w[1] += gentle * (0.42 + 0.2 * up); w[0] += gentle * (0.46 - 0.3 * up); w[8] += gentle * 0.35 * up;
+  for (int i = 0; i < 9; i++) w[i] *= 1.0 - rk;
+  w[4] += rk;
+  // éboulis : couloirs et pied des parois, entre 25 et 40° ; pierrier d'altitude
+  float sc = relief * smoothstep(0.36, 0.55, sl) * (1.0 - smoothstep(0.74, 0.98, sl)) * smoothstep(0.02, -0.42, big + 0.35 * cav + (n1 - 0.5) * 0.3) * (0.25 + 0.75 * up);
+  sc = max(sc, up * relief * smoothstep(0.62, 0.85, n1 * 0.6 + n3 * 0.4 + up * 0.18) * (1.0 - rk) * 0.8);
+  // au-dessus de la limite des arbres, plus de sous-bois ; l'alpage se dégarnit vers le haut
+  float fo = w[2] * up; w[2] -= fo; w[1] += fo * 0.6; w[0] += fo * 0.4;
+  for (int i = 0; i < 8; i++) w[i] *= 1.0 - sc;
+  w[8] += sc;
+  // neige éternelle : descend dans les couloirs, ne tient pas sur les parois ; neige fraîche sur ce qui regarde le ciel
+  float sn = smoothstep(-70.0, 90.0, P.y - uSnowLine + (n2 - 0.5) * 240.0 - big * 330.0 * relief) * smoothstep(1.35, 0.80, sl + str * 0.2 - 0.25 * max(-cav, 0.0));
+  float fresh = uSnow * smoothstep(1.15, 0.55, sl + (n3 - 0.5) * 0.3 + max(cav, 0.0) * 0.4) * (0.78 + 0.35 * n1);
+  sn = clamp(max(sn, fresh), 0.0, 1.0);
+  for (int i = 0; i < 9; i++) if (i != 5) w[i] *= 1.0 - sn;
+  w[5] = max(w[5], sn);
+${lite ? LAYERS_2 : LAYERS_3}  // strates de la montagne : bancs clairs et sombres, l'arête d'un banc accroche la lumière
   alb *= 1.0 + wr * clamp(str, -0.55, 0.55) * 0.70 * smoothstep(0.35, 0.8, sl);
   if (wr > 0.02 && sl > 0.5) {
     // fractures raides, pans plus clairs (éboulement récent) ou plus sombres (ruissellement) : la paroi se lit en blocs
-    vec3 F = P + 5.0 * (vnoise3(P / 13.0) - 0.5);
-    float c1 = abs(vnoise3(F / vec3(15.0, 52.0, 15.0)) - 0.5), c2 = abs(vnoise3(F / vec3(5.2, 15.0, 5.2) + 11.0) - 0.5), pan = vnoise3(F / vec3(26.0, 40.0, 26.0) + 5.0), aa1 = clamp(1.0 - dist / 1600.0, 0.0, 1.0), aa2 = clamp(1.0 - dist / 420.0, 0.0, 1.0);
+${lite ? `    vec3 ck = textureLod(uNz, vec2(P.x + 0.8 * P.z + 9.0 * n0, P.y / 3.4 + 3.0 * nb.r) / 390.0, max(0.0, log2(dist * 0.001))).rgb;
+    float c1 = abs(ck.g - 0.5), c2 = abs(ck.b - 0.5), pan = ck.r, aa1 = clamp(1.0 - dist / 1600.0, 0.0, 1.0), aa2 = clamp(1.0 - dist / 420.0, 0.0, 1.0);`
+    : `    vec3 F = P + 5.0 * (vnoise3(P / 13.0) - 0.5);
+    float c1 = abs(vnoise3(F / vec3(15.0, 52.0, 15.0)) - 0.5), c2 = abs(vnoise3(F / vec3(5.2, 15.0, 5.2) + 11.0) - 0.5), pan = vnoise3(F / vec3(26.0, 40.0, 26.0) + 5.0), aa1 = clamp(1.0 - dist / 1600.0, 0.0, 1.0), aa2 = clamp(1.0 - dist / 420.0, 0.0, 1.0);`}
     float cr = smoothstep(0.050, 0.0, c1) * aa1 * 0.75 + smoothstep(0.045, 0.0, c2) * aa2 * 0.45, k = wr * smoothstep(0.5, 1.1, sl);
     alb *= 1.0 - 0.55 * min(cr, 1.0) * k; ao *= 1.0 - 0.45 * min(cr, 1.0) * k;
     alb *= 1.0 + k * (pan - 0.5) * 0.75;
@@ -270,7 +297,7 @@ void groundShade() {
   // forêt vue de loin : la cime des arbres remplace le sol, puis les arbres eux-mêmes
   float can = clamp(w[2] * 1.4, 0.0, 1.0) * smoothstep(uForestFar * 0.12, uForestFar * 0.55, dist);
   if (can > 0.01) {
-    float cr = vnoise(P.xz / 7.0), cb = vnoise(P.xz / 2.6 + 5.0);
+    float cr = ${lite ? 'nb.r' : 'vnoise(P.xz / 7.0)'}, cb = ${lite ? 'nb.g' : 'vnoise(P.xz / 2.6 + 5.0)'};
     vec3 leaf = mix(vec3(0.020, 0.036, 0.013), vec3(0.052, 0.076, 0.022), 0.6 * n1 + 0.4 * cr);
     alb = mix(alb, leaf * (0.45 + 0.8 * cr * (0.6 + 0.4 * cb)), can * (1.0 - 0.8 * uSnow));
     n = normalize(n + can * 0.55 * vec3(cr - 0.5, 0.0, cb - 0.5)); rough = mix(rough, 0.95, can); ao = mix(ao, 0.75, can);
@@ -278,7 +305,7 @@ void groundShade() {
   // variations lentes de teinte et de clarté : prés plus ou moins gras, creux humides plus verts, bosses plus sèches
   float mac = n2 * 0.45 + n1 * 0.35 + n4 * 0.2;
   alb *= mix(0.80 + 0.40 * mac, 0.62 + 0.76 * mac, wv);
-  alb *= mix(1.0, tufts(P.xz, hh, dist) * (0.78 + 0.44 * n0), wv);
+  alb *= mix(1.0, ${lite ? 'mix(1.0, (0.66 + 0.72 * hh) * (0.72 + 0.56 * nb.b), 1.0 - smoothstep(110.0, 320.0, dist))' : 'tufts(P.xz, hh, dist)'} * (0.78 + 0.44 * n0), wv);
   alb *= mix(vec3(1.0), mix(vec3(0.86, 1.02, 0.86), vec3(1.14, 1.0, 0.86), n4 * 0.6 + n3 * 0.4 + cav * 0.25), wv * 0.7);
   // creux : moins de ciel
   ao *= mix(1.0, 0.62 + 0.38 * smoothstep(-0.75, 0.15, cav), relief);
@@ -330,3 +357,7 @@ void groundShade() {
   gAlb = alb; gRough = clamp(rough, 0.04, 1.0); gNorm = n; gAO = ao;
 }
 `;
+
+export const GROUND_SHADE = GROUND_LAYERS + groundShade(false);
+/** Sans ses fonctions : à placer après GROUND_LITE (js/mat-lite.js). */
+export const GROUND_SHADE_LITE = groundShade(true);

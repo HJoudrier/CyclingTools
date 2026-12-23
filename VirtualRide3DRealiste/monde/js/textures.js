@@ -556,7 +556,8 @@ void surface(vec2 uv, vec4 f, float cv, out vec3 A, out float R) {
 }
 `;
 
-const FIELD_MAIN = 'void main() { gl_FragColor = field(vUv); }';
+// une valeur invalide (NaN) gagnerait tout le voisinage par les mipmaps : elle est remplacée dès l'origine
+const FIELD_MAIN = 'float ok(float x, float d) { return x > -100.0 && x < 100.0 ? x : d; }\nvoid main() { vec4 f = field(vUv); gl_FragColor = vec4(ok(f.x, 0.5), ok(f.y, 0.0), ok(f.z, 0.0), ok(f.w, 0.0)); }';
 
 // étape 2 : trois sorties flottantes (albédo linéaire + hauteur, normale + α² de rugosité, occlusion), moyennées par la carte graphique
 const SURFACE_MAIN = /* glsl */`
@@ -580,13 +581,13 @@ void main() {
     for (int j = 0; j < 3; j++) {
       float r = e * (2.0 + 5.0 * float(j * j)) , lod = float(j) * 1.2;
       float dh = (textureLod(tField, uv + vec2(cos(a), sin(a)) * r, lod).x - f.x) * uRelief;
-      hz = max(hz, dh / sqrt(dh * dh + sq(r * uTile)));
+      float t = dh / (r * uTile); hz = max(hz, t / sqrt(1.0 + t * t));   // rapport d'abord : le carré d'une distance de 4 mm s'annule en demi-précision
     }
     occ += hz * hz;
   }
   gl_FragColor = vec4(clamp(A, 0.0, 1.0), f.x);
   oNormal = vec4(n, sq(sq(R)));
-  oAO = vec4(1.0 - 0.85 * occ / 8.0);
+  oAO = vec4(occ >= 0.0 && occ < 8.01 ? 1.0 - 0.85 * occ / 8.0 : 1.0);
 }
 `;
 
@@ -597,9 +598,9 @@ uniform float uLod, uOut;
 varying vec2 vUv;
 void main() {
   if (uOut < 0.5) { vec4 a = textureLod(tA, vUv, uLod); gl_FragColor = vec4(sqrt(a.rgb), a.a); return; }
-  vec4 n = textureLod(tN, vUv, uLod);
+  vec4 n = textureLod(tN, vUv, uLod); float ao = textureLod(tO, vUv, uLod).r;   // jamais sous 0,15 par construction ; sinon le calcul a échoué
   float l = clamp(length(n.xyz), 1e-3, 1.0), a2 = clamp(n.w + (1.0 - l) / l, 0.0, 1.0);
-  gl_FragColor = vec4(n.xy / l * 0.5 + 0.5, sqrt(sqrt(a2)), textureLod(tO, vUv, uLod).r);
+  gl_FragColor = vec4(n.xy / l * 0.5 + 0.5, sqrt(sqrt(a2)), ao > 0.1 ? min(ao, 1.0) : 1.0);
 }
 `;
 

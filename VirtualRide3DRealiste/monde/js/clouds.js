@@ -37,6 +37,9 @@ uniform sampler2D tCloudSh;  // transmittance vers le soleil
 uniform vec4 uCloudMap;      // centre de cette carte (repère des nuages), 1 / taille, plancher de l'ombre (lumière du ciel)
 float cloudDensity(vec2 xz) {
   vec2 q = (xz + uCloudOff - uCloudMap.xy) * uCloudMap.z;
+  #ifdef VR_LITE
+  if (max(abs(q.x), abs(q.y)) < 0.42) return 1.0 - textureLod(tCloudSh, q + 0.5, 0.0).r;
+  #endif
   float mean = textureLod(tCloudSh, vec2(0.5), 9.0).r;
   return 1.0 - mix(textureLod(tCloudSh, q + 0.5, 0.0).r, mean, smoothstep(0.42, 0.5, max(abs(q.x), abs(q.y))));
 }

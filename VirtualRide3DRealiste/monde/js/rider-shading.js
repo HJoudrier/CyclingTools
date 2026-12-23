@@ -518,7 +518,9 @@ void RE_Direct_Rider(const in IncidentLight l, const in vec3 gp, const in vec3 N
     if (dl > 0.0) {
       vec3 ir = dl * l.color;
       o.directSpecular += ir * BRDF_GGX(l.direction, Vd, N, m) * bSpec;
+      #ifdef USE_CLEARCOAT
       clearcoatSpecularDirect += ir * BRDF_GGX_Clearcoat(l.direction, Vd, N, m);
+      #endif
     }
     return;
   }
@@ -530,7 +532,9 @@ void RE_Direct_Rider(const in IncidentLight l, const in vec3 gp, const in vec3 N
 
 /** Matériau du corps et matériau d'ombre ; U : uniformes communs des coureurs ; crowdRow : première ligne du public. */
 export function bodyMaterial(engine, U, colors, crowdRow) {
-  const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.5, metalness: 0, sheen: 1, sheenRoughness: 0.45, sheenColor: new THREE.Color(1, 1, 1), clearcoat: 0.01, clearcoatRoughness: 0.15 });
+  // moteur léger : ni liseré du tissu ni vernis séparé (trois lectures d'environnement de moins) ; ce qui était verni est un peu plus lisse
+  const lite = engine.Q && engine.Q.lite > 0;
+  const m = lite ? new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, metalness: 0 }) : new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.5, metalness: 0, sheen: 1, sheenRoughness: 0.45, sheenColor: new THREE.Color(1, 1, 1), clearcoat: 0.01, clearcoatRoughness: 0.15 });
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, U, { uShorts: { value: colors.shorts }, uSock: { value: colors.sock }, uShoe: { value: colors.shoe }, uGlove: { value: colors.glove }, uCrowdRow: { value: crowdRow } });
     shader.vertexShader = shader.vertexShader
@@ -570,10 +574,16 @@ export function bodyMaterial(engine, U, colors, crowdRow) {
         }`)
       .replace('#include <clearcoat_normal_fragment_maps>', '#include <clearcoat_normal_fragment_maps>\n#ifdef USE_CLEARCOAT\nclearcoatNormal = normalize(mix(bN0, normal, 0.6));\n#endif')
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+        #ifdef USE_CLEARCOAT
         material.clearcoat = bCoat;
         material.clearcoatRoughness = clamp(bCoatR + geometryRoughness, 0.0525, 1.0);
+        #else
+        material.roughness = mix(material.roughness, clamp(bCoatR + 0.12 + geometryRoughness, 0.0525, 1.0), 0.5 * bCoat);
+        #endif
+        #ifdef USE_SHEEN
         material.sheenColor = bSheen;
         material.sheenRoughness = 0.42;
+        #endif
         material.specularColor *= bSpec; material.specularF90 = mix(1.0, bSpec, 0.6);
         material.specularColorBlended = mix(material.specularColor, diffuseColor.rgb, metalnessFactor);`)
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>

@@ -6,6 +6,7 @@
    - la matière au pixel est dans mat-road.js, les décalcomanies (réparations, peintures, plaques…) dans decals.js. */
 import * as THREE from 'three';
 import { ROAD_VERT_PARS, ROAD_VERT, ROAD_SHADE } from './mat-road.js';
+import { ROAD_SHADE_LITE, noiseTexture } from './mat-lite.js';
 import { matDefines } from './mat-ground.js';
 import { decalUniforms, WRAP, CELL } from './decals.js';
 
@@ -71,16 +72,17 @@ function roadMaterial(world, uniforms) {
   const { engine, tex } = world, u = world.atmo.u;
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   m.defines = Object.assign(m.defines || {}, matDefines(engine.Q.level));
+  const lite = engine.Q.lite > 0;
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       uRA: { value: tex.road.A }, uRB: { value: tex.road.B }, uGA: { value: tex.ground.A }, uGB: { value: tex.ground.B },
       uSunDirG: u.uLightDir, uWet: u.uWet, uSnow: u.uSnow, uTimeR: u.uTime, uRainR: u.uRain,
-    }, uniforms);
+    }, uniforms, lite ? { uNz: { value: noiseTexture() } } : null);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\n' + ROAD_VERT_PARS)
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n' + ROAD_VERT);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + ROAD_SHADE)
+      .replace('#include <common>', '#include <common>\n' + (lite ? ROAD_SHADE_LITE : ROAD_SHADE))
       .replace('#include <map_fragment>', '#include <map_fragment>\nroadShade();\ndiffuseColor.rgb = rAlb;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rRough;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = rMetal;')
@@ -88,7 +90,7 @@ function roadMaterial(world, uniforms) {
       .replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\nreflectedLight.directDiffuse *= rSun; reflectedLight.directSpecular *= rSun;')
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= rAO; reflectedLight.indirectSpecular *= rAO * rAO;');
   };
-  m.customProgramCacheKey = () => 'road-v2';
+  m.customProgramCacheKey = () => (lite ? 'road-lite' : 'road-v2');
   engine.prepare(m);
   return m;
 }
@@ -168,6 +170,7 @@ export function buildRoad(world) {
     g.computeVertexNormals();
     g.computeBoundingSphere();
     const mesh = new THREE.Mesh(g, mat);
+    if (engine.Q.lite) mesh.renderOrder = 40;   // après ce qui roule dessus, avant le terrain (js/terrain.js)
     mesh.position.set(ox, oy, oz);
     mesh.receiveShadow = true;
     mesh.matrixAutoUpdate = false;

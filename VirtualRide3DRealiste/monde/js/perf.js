@@ -6,6 +6,7 @@
    - Profiler (stats=1 ou case du menu) : temps de la carte graphique, temps du processeur, appels et triangles de chaque passe. Le temps de
      la carte graphique vient de EXT_disjoint_timer_query_webgl2 (Chrome, Edge) ; ailleurs, seul celui du processeur est affiché. Le
      profileur ne fait qu'entourer les étapes du moteur : débranché, il ne coûte rien. */
+import { readDevice } from './quality.js';
 import { Mesh, Scene, FrontSide, BackSide, DoubleSide } from 'three';
 
 export class Budget {
@@ -132,7 +133,8 @@ export class Profiler {
     const m = this.engine.renderer.info, f = (x) => x.toFixed(1).padStart(5), L = [];
     let g = 0, c = 0;
     for (const [n, r] of this.rows) { g += r.gpu; c += r.cpu; L.push(`${f(r.gpu)} ${f(r.cpu)} ${String(r.calls).padStart(5)} ${(r.tris / 1e6).toFixed(2).padStart(6)}  ${n}`); }
+    if (this.gpu === undefined) this.gpu = readDevice(this.engine.renderer.getContext()).gpu;
     const share = this.ext ? `carte graphique ${g.toFixed(1)} ms, ${Math.round(g / TARGET * 100)} % du budget de 60 i/s` : 'temps de la carte graphique non mesurable ici';
-    return `${share}\n  GPU   CPU appels M tri\n${L.join('\n')}\n${f(g)} ${f(c)}  total\n${m.memory.textures} textures · ${m.memory.geometries} géométries · ${m.programs.length} programmes`;
+    return `${share}\n  GPU   CPU appels M tri\n${L.join('\n')}\n${f(g)} ${f(c)}  total\n${m.memory.textures} textures · ${m.memory.geometries} géométries · ${m.programs.length} programmes${this.gpu ? '\n' + this.gpu : ''}`;
   }
 }

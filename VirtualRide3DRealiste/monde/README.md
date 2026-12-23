@@ -143,7 +143,7 @@ Les fichiers sont dans `js/`, sauf mention contraire.
 | `atmosphere.js`, `astro.js`, `sky-lut.js`, `sky-dome.js`, `sky-stars.js`, `sky-air.js` | ciel, astres et saisons, poussières et air chaud |
 | `clouds.js`, `froxels.js` | nuages volumétriques ; brouillard volumétrique |
 | `weather.js` | pluie, neige, sol mouillé ou enneigé |
-| `glsl.js`, `textures.js`, `mat-ground.js`, `mat-road.js`, `decals.js` | bruits ; textures procédurales ; matière du sol et de la route ; décalcomanies |
+| `glsl.js`, `textures.js`, `mat-ground.js`, `mat-road.js`, `mat-lite.js`, `decals.js` | bruits ; textures procédurales ; matière du sol et de la route ; leurs versions pour téléphone et console portable ; décalcomanies |
 | `terrain.js`, `terrain-worker.js`, `road.js` | tuiles de terrain et leur calcul ; axe lissé et chaussée |
 | `foliage.js`, `vegetation.js`, `grass.js`, `scatter.js`, `impostor.js` | modèles d'arbres ; instances ; herbe ; couverture du sol ; imposteurs |
 | `veg-atlas.js`, `veg-ground.js`, `veg-material.js`, `veg-rocks.js`, `veg-rules.js` | feuillages ; ce que l'herbe sait du sol ; matériau ; rochers ; règles de répartition |

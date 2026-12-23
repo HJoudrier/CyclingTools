@@ -178,7 +178,9 @@ void RE_Direct_Bike(const in IncidentLight l, const in vec3 gp, const in vec3 N,
   if (kAn < 0.02) { RE_Direct_Physical(l, gp, N, Vd, Nc, m, o); return; }
   float nl = saturate(dot(N, l.direction)); vec3 ir = nl * l.color;
   float ncl = saturate(dot(Nc, l.direction));
+  #ifdef USE_CLEARCOAT
   clearcoatSpecularDirect += ncl * l.color * BRDF_GGX_Clearcoat(l.direction, Vd, Nc, m);
+  #endif
   vec3 H = normalize(l.direction + Vd), T = normalize(kT - N * dot(kT, N)), B = cross(N, T);
   float a = pow2(m.roughness), at = mix(a, 1.0, kAn * kAn), ab = max(a * (1.0 - 0.3 * kAn), 0.02);
   float th = dot(T, H), bh = dot(B, H), nh = dot(N, H), e = pow2(th / at) + pow2(bh / ab) + nh * nh;
@@ -191,7 +193,8 @@ void RE_Direct_Bike(const in IncidentLight l, const in vec3 gp, const in vec3 N,
 `;
 
 export function bikeMaterial(engine, U) {
-  const m = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.4, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08 });
+  const lite = engine.Q && engine.Q.lite > 0;   // moteur léger : pas de vernis séparé, la peinture vernie est plus lisse
+  const m = lite ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0 }) : new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.4, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08 });
   if (engine.Q && engine.Q.level === 0) m.defines = Object.assign(m.defines || {}, { LITE: '' });
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, U);
@@ -214,8 +217,12 @@ export function bikeMaterial(engine, U) {
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (kH != 0.0 || dFdx(kH) != 0.0) normal = bumpN(normal, -vViewPosition, kH, 6.0);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += kGlow;')
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+        #ifdef USE_CLEARCOAT
         material.clearcoat = kCoat;
-        material.clearcoatRoughness = clamp(kCoatR + geometryRoughness, 0.0525, 1.0);`)
+        material.clearcoatRoughness = clamp(kCoatR + geometryRoughness, 0.0525, 1.0);
+        #else
+        material.roughness = mix(material.roughness, clamp(kCoatR + 0.1 + geometryRoughness, 0.0525, 1.0), 0.6 * kCoat);
+        #endif`)
       .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nirradiance *= kAO; iblIrradiance *= kAO; radiance *= kAO;');
   };
   m.customProgramCacheKey = () => 'bike-v2';
@@ -244,6 +251,7 @@ export function veilGeometry() {
 
 export function veilMaterial(engine) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, metalness: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  if (engine.Q && engine.Q.lite) m.forceSinglePass = true;   // un disque plat : ses deux faces en un seul dessin, un seul programme
   m.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 aSpin; varying vec2 vR; flat varying vec4 vSpin;')

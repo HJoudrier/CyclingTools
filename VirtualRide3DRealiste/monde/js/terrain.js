@@ -6,7 +6,8 @@
    ravins et arêtes se lisent au pixel, et l'éclairage est le même de part et d'autre d'un changement de niveau.
    La matière du sol (couches, mélange par la hauteur, anti-répétition, roche, neige…) est dans mat-ground.js. */
 import * as THREE from 'three';
-import { GROUND_SHADE, matDefines } from './mat-ground.js';
+import { GROUND_SHADE, GROUND_SHADE_LITE, matDefines } from './mat-ground.js';
+import { GROUND_LITE, noiseTexture } from './mat-lite.js';
 
 const LEVELS = [
   { size: 128, seg: 64 },
@@ -48,21 +49,22 @@ vLoc = transformed.xz + mod(modelMatrix[3].xz, 480.0);
 vMUv = (uv * (uMacroSize - 1.0) + 0.5) / uMacroSize;
 `;
 
-function patchGround(mat, uniforms) {
+function patchGround(mat, uniforms, lite) {
+  if (lite) uniforms.uNz = { value: noiseTexture() };
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\n' + TERRAIN_VERT_PARS)
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n' + TERRAIN_VERT);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + GROUND_SHADE)
+      .replace('#include <common>', '#include <common>\n' + (lite ? GROUND_LITE + GROUND_SHADE_LITE : GROUND_SHADE))
       .replace('#include <map_fragment>', '#include <map_fragment>\ngroundShade();\ndiffuseColor.rgb = gAlb;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gNorm, 0.0)).xyz);')
       .replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\nreflectedLight.directDiffuse *= gSun; reflectedLight.directSpecular *= gSun;')
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= gAO; reflectedLight.indirectSpecular *= gAO * gAO;');
   };
-  mat.customProgramCacheKey = () => 'ground-v2';
+  mat.customProgramCacheKey = () => (lite ? 'ground-lite' : 'ground-v2');
 }
 
 export class Terrain {
@@ -93,7 +95,7 @@ export class Terrain {
       uSunDirG: u.uLightDir, uWet: u.uWet, uSnow: u.uSnow, uRainT: u.uRain, uTimeT: u.uTime,
       uTree: { value: L.P.treeLine }, uSnowLine: { value: L.P.snowLine }, uForestFar: { value: this.Q.terrain[1] },
       uRowDir: { value: new THREE.Vector2(L.bio.rowDir[0], L.bio.rowDir[1]) }, uVineRow: { value: C('#2f4a1c') }, uLavender: { value: C('#5d4a8c') },
-    });
+    }, this.Q.lite > 0);
     this.engine.prepare(this.material);
     this.indexCache = new Map();
     this.pending = new Map();
@@ -217,6 +219,7 @@ export class Terrain {
     mesh.updateMatrix();
     mesh.receiveShadow = true;
     mesh.castShadow = m.level < 2 && this.cast;
+    if (this.Q.lite) mesh.renderOrder = 50;   // en dernier (juste avant le ciel) : le sol n'est calculé que là où rien ne le cache
     this.group.add(mesh);
     slot.mesh = mesh;
     const b = g.boundingSphere; slot.sphere = { x: m.x0 + b.center.x, y: b.center.y, z: m.z0 + b.center.z, r: b.radius };

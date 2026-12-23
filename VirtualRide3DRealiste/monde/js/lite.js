@@ -17,6 +17,7 @@ import { Grade, GRADE_GLSL } from './post/grade.js';
 import { PhotoCamera, NITS } from './post/photo.js';
 import { ScaleGovernor } from './post/dynres.js';
 import { QUALITY } from './quality.js';
+import { ENV_LITE, LIGHT_LITE } from './mat-lite.js';
 
 /** Plus grande luminance exposée représentable. */
 export const LMAX = 64;
@@ -154,6 +155,7 @@ export class LiteEngine extends Engine {
 
   _buildTargets() {
     this.shared.uExpoL = { value: 1 };
+    this.shared.tAmb = { value: null };   // carte d'ambiance (js/atmosphere.js)
     const rt = this.rtScene = new THREE.WebGLRenderTarget(4, 4, { samples: this.Q.msaa, depthBuffer: true, resolveDepthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
     rt.texture.type = 'UNSIGNED_INT_2_10_10_10_REV';   // sans constante three.js : le nom WebGL est repris tel quel
     rt.texture.internalFormat = 'RGB10_A2';
@@ -198,6 +200,8 @@ export class LiteEngine extends Engine {
       shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvec3 gMotion = vec3(0.0);');
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\n' + DEPTH_READ + SKY_LOOKUP + CLOUDS_GLSL + FOG_GLSL + ENCODE_GLSL)
+        .replace('#include <envmap_physical_pars_fragment>', ENV_LITE)
+        .replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + LIGHT_LITE)
         .replace('#include <opaque_fragment>', 'outgoingLight *= cloudShadow(gWorldPos); outgoingLight = applyFog(outgoingLight, uCamPos, gWorldPos, gl_FragCoord.xy / uRes);\n#include <opaque_fragment>')
         .replace(/}\s*$/, encodeTail(mat) + '\n}');
     };

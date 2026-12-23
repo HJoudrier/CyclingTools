@@ -13,6 +13,7 @@ import { SKY_LOOKUP, SkyLuts } from './sky-lut.js';
 import { CLOUDS_GLSL, Clouds } from './clouds.js';
 import { Froxels, FROXEL_READ, FOG_DENSITY } from './froxels.js';
 import { buildDome } from './sky-dome.js';
+import { AMB, AMB_FRAG } from './mat-lite.js';
 
 /** Uniformes et fonctions du brouillard (perspective atmosphérique) et de l'ombre des nuages : composition et matériaux transparents.
  *  À insérer après DEPTH_READ, SKY_LOOKUP et CLOUDS_GLSL ; uniformes : atmo.fogUniforms().
@@ -32,6 +33,26 @@ float fogSlab(float y0, float s, float l, float H) {
   float a = s * l / H;
   return exp(-y0 / H) * l * (abs(a) < 1e-3 ? 1.0 - 0.5 * a : (1.0 - exp(-a)) / a);
 }
+#ifdef VR_LITE
+// moteur léger : la même brume, sans volume ; l'air pur n'a pas besoin d'une intégrale, et ce qui est tout près se passe de brume
+vec3 applyFog(vec3 c, vec3 cam, vec3 wp, vec2 suv) {
+  vec3 ray = wp - cam;
+  float dist = max(length(ray), 1e-3);
+  vec3 rd = ray / dist;
+  float od = uFogDensity * fogSlab(max(cam.y - uFogBase, -100.0), rd.y, dist, uFogHeight), ceil0 = 0.0;
+  if (uMist.x > 0.0) { float m = max(cam.y - uMist.z, 0.0); od += uMist.x * fogSlab(m, max(rd.y, -m / dist), dist, uMist.y); }
+  if (uMist.w > 0.0) { float k = wp.y - uCloudAlt + 60.0; ceil0 = uMist.w * smoothstep(0.0, 160.0, k) * dist * clamp(k / max(wp.y - cam.y, 1.0), 0.0, 1.0); }
+  od = max(od, 0.0);
+  float air = dist * exp(-max(cam.y + 0.5 * ray.y, 0.0) / 8000.0);
+  if (od + ceil0 + 36.4e-6 * air < 0.0025) return c;
+  vec3 T = exp(-(vec3(od + ceil0) + vec3(6.4, 14.9, 36.4) * 1e-6 * air));
+  vec3 S = skyLut(normalize(vec3(rd.x, max(rd.y, 0.015), rd.z))) * uSunE;
+  S *= 1.0 - 0.32 * ceil0 / (od + ceil0 + 1e-4);
+  float g = 1.5184 - 1.44 * dot(rd, uLightDir);
+  S += uLightColor * (0.011497 / (g * sqrt(g)));
+  return c * T + S * (1.0 - T);
+}
+#else
 vec3 applyFog(vec3 c, vec3 cam, vec3 wp, vec2 suv) {
   vec3 ray = wp - cam;
   float dist = max(length(ray), 1e-3), near = 0.0;
@@ -58,6 +79,7 @@ vec3 applyFog(vec3 c, vec3 cam, vec3 wp, vec2 suv) {
   S += uLightColor * phaseHG(dot(rd, uLightDir), 0.72) * 0.3;
   return (c * T + S * (1.0 - T)) * vol.a + vol.rgb;
 }
+#endif
 #endif
 `;
 
@@ -366,6 +388,13 @@ export class Atmosphere {
     this.envRT = this.pmrem.fromScene(this.envScene, 0, 0.5, 600, { size: 128 });
     u.uFlash.value = flash;
     this.engine.scene.environment = this.envRT.texture;
+    if (this.engine.Q.lite) {
+      // carte d'ambiance des matériaux du moteur léger (js/mat-lite.js)
+      const E = this.engine;
+      if (!this.rtAmb) { this.rtAmb = E.target(AMB, AMB); this.ambPass = E.pass(AMB_FRAG, { tEnv: { value: null } }); E.shared.tAmb.value = this.rtAmb.texture; }
+      this.ambPass.uniforms.tEnv.value = this.envRT.texture;
+      E.draw(this.ambPass, this.rtAmb);
+    }
     if (old) old.dispose();
   }
 
@@ -375,6 +404,7 @@ export class Atmosphere {
   dispose() {
     this.luts.dispose(); this.clouds.dispose(); this.froxels.dispose();
     if (this.envRT) this.envRT.dispose();
+    if (this.rtAmb) { this.rtAmb.dispose(); this.ambPass.dispose(); }
     this.pmrem.dispose();
     for (const r of [this.dome, this.envScene]) r.traverse((o) => { if (o.geometry) { o.geometry.dispose(); o.material.dispose(); } });
   }

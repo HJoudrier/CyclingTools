@@ -630,7 +630,7 @@ Fuites : monde reconstruit trois fois dans la même page, mêmes géométries, t
 
 ## Moteur léger : téléphones et consoles portables
 
-Fichiers : `js/lite.js` (passes), `js/quality.js` (choix et réglages), `js/simplify.js` (corps allégés), et une table `LIGHT` en tête de chaque système.
+Fichiers : `js/lite.js` (passes), `js/mat-lite.js` (calculs au pixel), `js/quality.js` (choix et réglages), `js/simplify.js` (corps allégés), et une table `LIGHT` en tête de chaque système.
 
 **Principe.** La carte graphique d'un téléphone dessine par tuiles : ce qui coûte, c'est de changer de cible, de relire une image et de remplir des tampons larges. Le moteur léger dessine donc la scène entière en **une passe**, et chaque matériau fait lui-même ce que le moteur complet fait en plusieurs passes plein écran.
 
@@ -644,16 +644,29 @@ Fichiers : `js/lite.js` (passes), `js/quality.js` (choix et réglages), `js/simp
 | halo en plusieurs niveaux, objectif complet | un halo, vignettage, la même table d'étalonnage |
 | silhouettes par grille grossière | corps d'origine allégé par fusion d'arêtes : 640 triangles pour un spectateur lointain, membres compris |
 
+**Calculs au pixel.** Un premier essai sur un vrai téléphone (15 i/s à 1429 × 644, processeur occupé 9 ms seulement) a montré que la carte graphique était la limite. En rendu logiciel, le sol prenait la moitié de l'image. Depuis (`js/mat-lite.js`) :
+
+- **bruits** lus dans une texture de 256 × 256, trois ou quatre à la fois, au lieu d'être calculés ; pour le sol, trois lectures remplacent une vingtaine de bruits ;
+- **sol** : deux couches et une normale, sans pavage hexagonal ; les coordonnées ondulent lentement pour casser les répétitions. **Route** : une lecture du grain ;
+- **ambiance** : une lecture dans une carte octaédrique de 16 × 16 tirée du ciel ; la carte d'environnement ne sert plus qu'à ce qui brille ;
+- **reflets** par des formules courtes ; coureurs et vélos sans liseré de tissu ni vernis séparés ;
+- **ombres** : quatre prises dans la première cascade, deux ensuite ; **brume** : une seule intégrale, rien au ras de la caméra ;
+- **ordre** : la route puis le sol sont dessinés après le reste, donc seulement là où rien ne les cache ; les coureurs hors du champ ne sont pas dessinés.
+
+Temps de l'image en rendu logiciel, 844 × 390, parcours de démonstration : 1 957 → 666 ms en vue cycliste, 2 589 → 825 ms en poursuite. Le gain sur un vrai téléphone reste à mesurer.
+
+**Ombres noires.** Sur ce téléphone, l'enrobé neuf et l'écorce étaient noirs à l'ombre, mais pas l'enrobé usé. Cause probable, non reproduite en émulation : l'occlusion rangée dans leurs textures valait zéro, à la suite d'une division 0 / 0 en faible précision, étalée par les niveaux de mipmap. Le calcul évite maintenant ce cas, et toute valeur invalide est remplacée (`js/textures.js`).
+
 **Coût mesuré** (`tools/audit-rendu.js --limites mobile`, qui coupe les extensions et bride les limites comme un téléphone ; 20 coureurs, parcours « marmottes »). Les budgets sont dans `tools/budgets-rendu.json`.
 
 | | Budget téléphone | Mobile, jour | pluie | nuit | Budget portable | Portable, jour |
 | --- | --- | --- | --- | --- | --- | --- |
-| Appels de dessin | 250 | 180 | 162 | 163 | 500 | 283 |
-| Triangles | 600 000 | 511 000 | 467 000 | 472 000 | 2 000 000 | 1 788 000 |
-| Passes | 8 | 7 | 7 | 7 | 14 | 11 |
-| Textures et tampons | 256 Mo | 235 Mo | 235 Mo | 235 Mo | 768 Mo | 464 Mo |
-| Programmes | 80 | 79 | 80 | 80 | 120 | 79 |
+| Appels de dessin | 250 | 193 | 160 | 162 | 500 | 283 |
+| Triangles | 600 000 | 568 000 | 490 000 | 496 000 | 2 000 000 | 1 788 000 |
+| Passes | 8 | 8 | 7 | 7 | 14 | 11 |
+| Textures et tampons | 256 Mo | 235 Mo | 235 Mo | 236 Mo | 768 Mo | 464 Mo |
+| Programmes | 80 | 80 | 80 | 80 | 120 | 79 |
 
 Aux endroits les plus chargés du parcours « campagne », en Mobile : village 519 000 triangles, arrivée avec public 566 000. Dans la scène à contre-jour en portrait, l'audit relève 9 passes : à moins d'une image par seconde (rendu logiciel), les mises à jour espacées dans le temps tombent toutes à chaque image. Au pas de temps de 1/30 s, la même scène en demande 7 à 8, 7,3 en moyenne.
 
-**Pas vérifié** : aucun essai sur un vrai téléphone ni sur une vraie console portable. Les appels, triangles, passes et octets sont exacts ; la cadence, la chauffe et la batterie ne sont pas connues. La mémoire et les programmes de shader sont proches du budget : ajouter un matériau en Mobile demande d'en retirer un.
+**Pas vérifié** : la cadence sur un vrai téléphone depuis cet allègement, aucun essai sur une vraie console portable. Les appels, triangles, passes et octets sont exacts ; la chauffe et la batterie ne sont pas connues. La mémoire et les programmes de shader sont proches du budget : ajouter un matériau en Mobile demande d'en retirer un.

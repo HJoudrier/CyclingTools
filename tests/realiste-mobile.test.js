@@ -128,3 +128,38 @@ test('mobile : les corps allégés gardent tous leurs membres', async () => {
     }
   }
 });
+
+test('mobile : les bruits lus en texture valent ceux qui étaient calculés (moyenne, étendue, périodicité)', async () => {
+  const { noiseData, CELLS } = await imp('mat-lite.js'), n = 256, d = noiseData();
+  for (let c = 0; c < 4; c++) {
+    let s = 0, lo = 255, hi = 0, edge = 0, inner = 0;
+    const at = (i, j) => d[(j * n + i) * 4 + c];
+    for (let j = 0; j < n; j++) {
+      for (let i = 0; i < n; i++) { const v = at(i, j); s += v; lo = Math.min(lo, v); hi = Math.max(hi, v); }
+      edge += Math.abs(at(0, j) - at(n - 1, j)); inner += Math.abs(at(128, j) - at(127, j));
+    }
+    assert.ok(Math.abs(s / (n * n) - 127.5) < 22, 'moyenne du canal ' + c);
+    assert.ok(lo < 50 && hi > 205, 'étendue du canal ' + c);
+    assert.ok(edge / n < 2.5 * 255 * CELLS[c] / n, 'raccord du canal ' + c);
+  }
+});
+
+test('mobile : le sol et la route légers se passent des calculs lourds, ceux des ordinateurs les gardent', async () => {
+  const G = await imp('mat-ground.js'), R = await imp('mat-road.js'), L = await imp('mat-lite.js');
+  const main = (s, f) => s.slice(s.lastIndexOf('void ' + f + '()'));
+  const ground = main(G.GROUND_SHADE_LITE, 'groundShade'), road = main(L.ROAD_SHADE_LITE, 'roadShade');
+  for (const s of [ground, road]) {
+    assert.ok(!/hexSample\(|pomTrace\(|vnoise3\(|layerFlat\(/.test(s));
+    assert.ok(/\bnz\(/.test(s));
+    assert.ok(!/undefined|\[object|\$\{/.test(s));
+  }
+  assert.ok(!/\bvnoise\(/.test(road));
+  assert.ok(/layerFlat\(/.test(main(G.GROUND_SHADE, 'groundShade')) && !/\bnz\(/.test(G.GROUND_SHADE));
+  assert.ok(/hexSample\(/.test(main(R.ROAD_SHADE, 'roadShade')) && !/\bnv\(/.test(R.ROAD_SHADE));
+});
+
+test('textures : une valeur invalide ne peut pas noircir une matière', async () => {
+  const fs = require('fs'), s = fs.readFileSync(path.join(MONDE, 'textures.js'), 'utf8');
+  assert.ok(!/dh \* dh \+ sq\(r \* uTile\)/.test(s));       // carré d'une distance de quelques millimètres : nul en demi-précision
+  assert.ok(/ao > 0\.1 \? min\(ao, 1\.0\) : 1\.0/.test(s));
+});

@@ -30,7 +30,7 @@ const DETAIL = [
 ];
 // paliers légers : en plus, maille du corps intermédiaire et triangles du corps lointain, qui porte aussi les ombres ; les vélos y ont moins de facettes
 const LIGHT = [
-  { me: [0.0215, 0.0085, 0.0098], bot: [0.030, 0.0135, 0.016], near: 1, fine: 5, mid: 10, strands: 24, body: 0.039, tris: 1500, shade: 45, thin: true, parts: 1, far: 2 },
+  { me: [0.0215, 0.0085, 0.0098], bot: [0.030, 0.0135, 0.016], near: 1, fine: 5, mid: 6.5, strands: 24, body: 0.039, tris: 1500, shade: 45, thin: true, parts: 1, far: 2 },
   { me: [0.0165, 0.0062, 0.0074], bot: [0.022, 0.0092, 0.0112], near: 3, fine: 6, mid: 22, strands: 48, body: 0.026, tris: 3000, shade: 90, thin: false, parts: 0, far: 1 },
 ];
 const BODY_ATTRS = [['aTint', 4], ['aWho', 3]], BIKE_ATTRS = [['aPaint', 4], ['aPaint2', 4]];
@@ -130,7 +130,7 @@ export class Riders {
     this.bodies = new Map();
     this.cameraMode = 'chase';
     this._m = new THREE.Matrix4(); this._m2 = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._e = new THREE.Euler(0, 0, 0, 'YXZ');
-    this._p = new THREE.Vector3(); this._s = new THREE.Vector3(1, 1, 1);
+    this._p = new THREE.Vector3(); this._p2 = new THREE.Vector3(); this._s = new THREE.Vector3(1, 1, 1);
     this._pq = {}; this._pq2 = {}; this._near = new Float32Array(16);
     this._ctx = { cp: 280, grade: 0, kappa: 0, ahead: 0, wet: 0, feed: false, win: 0, toLine: 1e9, bottle: true };
     // voile des rayons lancés (roues proches)
@@ -275,6 +275,9 @@ export class Riders {
       for (let k = 0; k < D.near; k++) if (d < N[k]) { N.copyWithin(k + 1, k, D.near - 1); N[k] = d; break; }
     }
     const nearest = N[D.near - 1];
+    // moteur léger : dans un peloton serré, la moitié des coureurs est derrière la caméra ; ils gardent leur pose et leur ombre, sans être dessinés
+    const cull = this.engine.Q && this.engine.Q.lite > 0;
+    if (cull) { camera.updateMatrixWorld(); FRUSTUM.setFromProjectionMatrix(_f.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); }
     let row = 0;
     for (const o of list) {
       if (row >= MAXR) break;
@@ -325,6 +328,7 @@ export class Riders {
       const sun = this.engine.csm && !(o._d > D.shade && !isMe) && this.engine.csm.mask(x, y + 0.9, z, 1.2);
       /* --- niveau de détail : d'après la taille à l'écran, avec une marge ; l'ancien et le nouveau se fondent en un tiers de seconde --- */
       const V = a.body, K = a.bike, d = o._d;
+      const seen = !cull || isMe || FRUSTUM.intersectsSphere(BALL.set(this._p2.set(x, y + 0.85, z), 1.9));
       V.aWho[0] = row;
       if (isMe) { V.aWho[1] = 1; M.fine.push(this._m, V); }
       else {
@@ -332,8 +336,8 @@ export class Riders {
         if (fresh) { a.lod = a.lodOld = want; a.lodT = 1; } else if (want !== a.lod && a.lodT >= 1) { a.lodOld = a.lod; a.lod = want; a.lodT = 0; }
         a.lodT = Math.min(1, a.lodT + dt * 3);
         const lots = [M.fine, M.mid, M.coarse];
-        V.aWho[1] = Math.max(0.002, a.lodT); lots[a.lod].push(this._m, V);
-        if (a.lodT < 1) { V.aWho[1] = -Math.max(0.002, a.lodT); lots[a.lodOld].push(this._m, V); }
+        V.aWho[1] = Math.max(0.002, a.lodT); if (seen) lots[a.lod].push(this._m, V);
+        if (seen && a.lodT < 1) { V.aWho[1] = -Math.max(0.002, a.lodT); lots[a.lodOld].push(this._m, V); }
       }
       if (sun) M.shBody.push(sun, this._m, V);
       // vélo : cadre, roues, pédalier ; au loin, un seul maillage allégé (même fondu)
@@ -341,12 +345,12 @@ export class Riders {
       const parts = T, pb = base + COL.PARTS * 16;
       const tel = this.engine.Q.lite === 1;                             // téléphone : l'ombre du vélo seulement dans la première cascade
       const part = (lot, k, w, f) => {
-        K.aPaint[3] = f; K.aPaint2[3] = row + 256 * k; lot.push(w, K);
-        if (sun && (!k || M.shPart.length)) (k ? M.shPart[k - 1] : M.shBike).push(tel ? sun & 1 : sun, w, K);
+        K.aPaint[3] = f; K.aPaint2[3] = row + 256 * k; if (seen) lot.push(w, K);
+        if (sun && (!k || M.shPart.length)) (k ? M.shPart[k - 1] : M.shBike).push(tel ? (o._d < 16 || isMe ? sun & 1 : 0) : sun, w, K);
         if (fresh) _b.identity(); else _b.multiplyMatrices(_inv.copy(w).invert(), a.parts[k]);
         _b.toArray(parts, pb + k * 16); a.parts[k].copy(w);
       };
-      if (isFar || blend < 1) { K.aPaint[3] = isFar ? blend : -blend; K.aPaint2[3] = row; M.bikeFar.push(this._m, K); if (isFar && blend === 1) M.shBike.push(M.shPart.length ? sun & ~1 : sun, this._m, K); }
+      if (isFar || blend < 1) { K.aPaint[3] = isFar ? blend : -blend; K.aPaint2[3] = row; if (seen) M.bikeFar.push(this._m, K); if (isFar && blend === 1) M.shBike.push(M.shPart.length ? sun & ~1 : sun, this._m, K); }
       if (!isFar || blend < 1) {
         const f = isFar ? -blend : blend, w = this._m2;
         part(M.bike, PIECE.FRAME, this._m, f);
@@ -354,11 +358,11 @@ export class Riders {
         w.makeRotationAxis(ax, a.bar); _b.makeTranslation(0, -L.htBot.y, -L.htBot.z); w.multiply(_b); _b.makeTranslation(0, L.htBot.y, L.htBot.z); w.premultiply(_b);
         _b.makeTranslation(L.frontAxle.x, L.frontAxle.y, L.frontAxle.z); w.multiply(_b).premultiply(this._m);
         w.multiply(_b.makeRotationX(a.wheel));
-        if (o._d < 30 || isMe) this._veil(w, M.spokes.front, v);
+        if (seen && (o._d < 30 || isMe)) this._veil(w, M.spokes.front, v);
         part(M.front, PIECE.FRONT, w, f);
         w.makeTranslation(L.rearAxle.x, L.rearAxle.y, L.rearAxle.z).premultiply(this._m);
         w.multiply(_b.makeRotationX(a.wheel));
-        if (o._d < 30 || isMe) this._veil(w, M.spokes.rear, v);
+        if (seen && (o._d < 30 || isMe)) this._veil(w, M.spokes.rear, v);
         part(M.rear, PIECE.REAR, w, f);
         w.makeRotationX(a.crank).setPosition(L.BB).premultiply(this._m); part(M.crank, PIECE.CRANK, w, f);
       } else {
@@ -412,6 +416,7 @@ export class Riders {
   }
 }
 
+const FRUSTUM = new THREE.Frustum(), BALL = new THREE.Sphere(), _f = new THREE.Matrix4();
 const clampV = (x, m) => Math.max(-m, Math.min(m, x));
 
 function renameSkin(g) {
