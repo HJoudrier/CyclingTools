@@ -572,6 +572,7 @@ void main() {
   float cv = f.x - 0.5 * (textureLod(tField, uv, 5.0).x + textureLod(tField, uv, 6.5).x);
   vec3 A; float R;
   surface(uv, f, cv, A, R);
+  if (!(A.r + A.g + A.b >= 0.0 && A.r + A.g + A.b < 100.0)) A = vec3(0.1);   // même garde que pour le champ
   float e = uTexel, k = uRelief / (2.0 * e * uTile);
   vec3 n = normalize(vec3(-(hgt(uv + vec2(e, 0.0)) - hgt(uv - vec2(e, 0.0))) * k, -(hgt(uv + vec2(0.0, e)) - hgt(uv - vec2(0.0, e))) * k, 1.0));
   // occlusion : sinus de l'horizon vu dans huit directions, à trois distances (la hauteur floutée sert aux plus grandes)
@@ -604,7 +605,13 @@ void main() {
 }
 `;
 
-function bake(renderer, size, src, tiles, reliefs, encode) {
+/** Une couche est-elle manquante ? a, b : RVBA (0 à 255) du plus petit niveau des deux textures. Aucune matière du jeu n'est aussi sombre. */
+export const layerLost = (a, b) => a[0] + a[1] + a[2] < 80 || a[3] < 8 || b[2] < 20 || b[3] < 30;
+
+/* Certaines cartes graphiques perdent une couche sans erreur : sur un Adreno 643, la couleur de la première couche de chaque tableau vaut
+   zéro (enrobé neuf et écorce noirs à l'ombre, gris sans grain au soleil). Chaque couche est donc relue une fois tout calculé, et refaite si
+   elle manque : telle quelle, puis avec un shader qui ne connaît qu'elle, puis d'une teinte unie. `fixed` note ce qui a été refait. */
+function bake(renderer, size, src, tiles, reliefs, encode, tint) {
   const layers = tiles.length, levels = Math.log2(size) + 1;
   const wrap = { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, depthBuffer: false };
   const array = () => {
@@ -633,28 +640,49 @@ function bake(renderer, size, src, tiles, reliefs, encode) {
   const prev = renderer.getRenderTarget(), prevAuto = renderer.autoClear;
   renderer.autoClear = false;
   const draw = (mat, rt, layer, level) => { quad.material = mat; renderer.setRenderTarget(rt, layer || 0, level || 0); renderer.render(scene, cam); };
-  for (let l = 0; l < layers; l++) {
+  const layer = (l, field, surface) => {
     u.uLayer.value = l; u.uTile.value = tiles[l]; u.uRelief.value = reliefs[l];
-    draw(mField, rtF); draw(mSurface, rtS);
+    draw(field, rtF); draw(surface, rtS);
     for (const [rt, out] of [[rtA, 0], [rtB, 1]]) for (let k = 0; k < levels; k++) {
       u.uOut.value = out; u.uLod.value = k;
       rt.viewport.set(0, 0, size >> k, size >> k); rt.scissor.set(0, 0, size >> k, size >> k);
       draw(mEncode, rt, l, k);
     }
+  };
+  const gl = renderer.getContext(), px = [new Uint8Array(4), new Uint8Array(4)], extra = [];
+  const lost = (l) => {
+    [rtA, rtB].forEach((rt, i) => { renderer.setRenderTarget(rt, l, levels - 1); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px[i]); });
+    return layerLost(px[0], px[1]);
+  };
+  const only = (l, main) => { const m = make((COMMON + src).replace(/int L = int\(uLayer \+ 0\.5\);/g, `const int L = ${l};`) + main); extra.push(m); return m; };
+  for (let l = 0; l < layers; l++) layer(l, mField, mSurface);
+  const fixed = [];
+  for (let l = 0; l < layers; l++) {
+    let n = 0;
+    while (n < 3 && (encode.test && encode.test(l, n) || lost(l))) {
+      n++;
+      if (n === 1) layer(l, mField, mSurface);
+      else if (n === 2) layer(l, only(l, FIELD_MAIN), only(l, SURFACE_MAIN));
+      else {
+        u.uTint = { value: new THREE.Vector3(...tint) };
+        layer(l, only(l, FIELD_MAIN), only(l, SURFACE_MAIN.replace('surface(uv, f, cv, A, R);', 'A = uTint * (0.6 + 0.8 * f.x); R = 0.9;').replace('uniform sampler2D tField;', 'uniform sampler2D tField;\nuniform vec3 uTint;')));
+      }
+    }
+    if (n) fixed.push(`${l}:${n}`);
   }
   renderer.setRenderTarget(prev);
   renderer.autoClear = prevAuto;
-  for (const x of [mField, mSurface, rtF, rtS]) x.dispose();
+  for (const x of [mField, mSurface, rtF, rtS, ...extra]) x.dispose();
   quad.geometry.dispose();
-  return { A: rtA.texture, B: rtB.texture, rts: [rtA, rtB] };
+  return { A: rtA.texture, B: rtB.texture, rts: [rtA, rtB], fixed };
 }
 
 /** Calcule toutes les textures (quelques centaines de millisecondes) : {ground, road, bark}, chacune {A, B}. */
-export function bakeAll(renderer, big = 1024) {   // 2 mm par texel sur l'enrobé ; à 2048, 535 Mo de plus sans différence visible à hauteur de coureur
-  const enc = {}, out = {
-    ground: bake(renderer, big, GROUND_SRC, GROUND_TILE, GROUND_RELIEF, enc),
-    road: bake(renderer, big, ROAD_SRC, ROAD_TILE, ROAD_RELIEF, enc),
-    bark: bake(renderer, big / 2, BARK_SRC, BARK_RELIEF.map(() => 1.6), BARK_RELIEF, enc),
+export function bakeAll(renderer, big = 1024, test = null) {   // 2 mm par texel sur l'enrobé ; à 2048, 535 Mo de plus sans différence visible à hauteur de coureur
+  const enc = { test }, out = {
+    ground: bake(renderer, big, GROUND_SRC, GROUND_TILE, GROUND_RELIEF, enc, [0.10, 0.105, 0.06]),
+    road: bake(renderer, big, ROAD_SRC, ROAD_TILE, ROAD_RELIEF, enc, [0.10, 0.098, 0.095]),
+    bark: bake(renderer, big / 2, BARK_SRC, BARK_RELIEF.map(() => 1.6), BARK_RELIEF, enc, [0.11, 0.095, 0.08]),
   };
   enc.mat.dispose();
   return out;

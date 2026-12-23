@@ -143,7 +143,7 @@ function portableContext(canvas) {
 export class LiteEngine extends Engine {
   constructor(canvas, name) {
     super(portableContext(canvas), name);
-    this.dynres.gov = new ScaleGovernor(1000 / this.Q.fps);
+    this.dynres.gov = new ScaleGovernor(1000 / this.Q.fps, 0.59);   // plus bas, feuillages et rayons scintillent trop
     // un processeur graphique de téléphone paie chaque changement de cible : l'atlas des ombres est posé d'emblée, la cible de la scène
     // ne l'est qu'une fois les ombres dessinées (three.js revient d'ordinaire à la scène entre les deux)
     const S = this.renderer.shadowMap, shadows = S.render;
@@ -237,8 +237,9 @@ export class LiteEngine extends Engine {
 
   resize() {
     const w = Math.max(2, this.canvas.clientWidth || window.innerWidth), h = Math.max(2, this.canvas.clientHeight || window.innerHeight);
-    // l'écran d'un téléphone a bien plus de points qu'il n'en faut : la sortie est plafonnée, le navigateur l'étire
-    const dpr = Math.min(window.devicePixelRatio || 1, this.Q.maxDpr, Math.sqrt(2 * this.Q.maxPx / (w * h)));
+    // l'écran d'un téléphone a bien plus de points qu'il n'en faut : la sortie est plafonnée comme la scène, le navigateur l'étire (plus de
+    // points dans la passe finale n'ajoutent aucun détail, et elle coûte alors autant que la scène quand la résolution baisse)
+    const dpr = Math.min(window.devicePixelRatio || 1, this.Q.maxDpr, Math.sqrt(this.Q.maxPx / (w * h)));
     this.cssW = w; this.cssH = h;
     this.outW = Math.round(w * dpr); this.outH = Math.round(h * dpr);
     this.renderer.setSize(this.outW, this.outH, false);

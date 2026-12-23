@@ -5,7 +5,8 @@
      encore invisibles (pluie, neige, feux) et des ombres : pas d'à-coup à leur première apparition.
    - Profiler (stats=1 ou case du menu) : temps de la carte graphique, temps du processeur, appels et triangles de chaque passe. Le temps de
      la carte graphique vient de EXT_disjoint_timer_query_webgl2 (Chrome, Edge) ; ailleurs, seul celui du processeur est affiché. Le
-     profileur ne fait qu'entourer les étapes du moteur : débranché, il ne coûte rien. */
+     profileur ne fait qu'entourer les étapes du moteur : débranché, il ne coûte rien.
+   - bench (bench=1 ou bouton du menu, moteur léger) : temps d'une image figée quand on en retire chaque partie. */
 import { readDevice } from './quality.js';
 import { Mesh, Scene, FrontSide, BackSide, DoubleSide } from 'three';
 
@@ -137,4 +138,58 @@ export class Profiler {
     const share = this.ext ? `carte graphique ${g.toFixed(1)} ms, ${Math.round(g / TARGET * 100)} % du budget de 60 i/s` : 'temps de la carte graphique non mesurable ici';
     return `${share}\n  GPU   CPU appels M tri\n${L.join('\n')}\n${f(g)} ${f(c)}  total\n${m.memory.textures} textures · ${m.memory.geometries} géométries · ${m.programs.length} programmes${this.gpu ? '\n' + this.gpu : ''}`;
   }
+}
+
+/**
+ * Banc d'essai, à lancer sur l'appareil lui-même : temps de l'image figée, puis ce que l'on gagne en retirant chaque partie. Chaque image est
+ * attendue jusqu'au bout (lecture d'un pixel), ce qui mesure la carte graphique là où EXT_disjoint_timer_query_webgl2 manque (téléphones).
+ * Moteur léger seulement. n : passages par mesure ; say(texte) : avancement ; résout avec le tableau.
+ */
+export async function bench(E, say = () => {}, n = 2) {
+  const r = E.renderer, gl = r.getContext(), px = new Uint8Array(4), keep = { auto: E.autoScale, scale: E.scale }, rows = [];
+  const scale = (s) => { E.scale = s; E._applyScale(); };
+  const frame = () => {
+    const t = performance.now(); E.render(1 / 30); const c = performance.now() - t;
+    r.setRenderTarget(null);
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    return [performance.now() - t, c];
+  };
+  // les travaux espacés (ombres lointaines, halo, exposition) reviennent toutes les six images : moyenne d'un cycle, au meilleur de n passages
+  const cycle = (T, k) => { let s = 0; for (let i = 0; i < 6; i++) { let m = Infinity; for (let j = i; j < T.length; j += 6) m = Math.min(m, T[j][k]); s += m; } return s / 6; };
+  const time = async (name) => {
+    say(`mesure : ${name}…`);
+    await new Promise((f) => setTimeout(f, 30));
+    frame(); while (E.frame % 6) frame();
+    const T = Array.from({ length: 6 * n }, frame);
+    return { ms: cycle(T, 0), cpu: cycle(T, 1) };
+  };
+  const f1 = (x) => x.toFixed(1).padStart(6);
+  let full = null;
+  const row = async (name, on, off) => { on(); const t = await time(name); off(); rows.push([name, full.ms - t.ms]); };
+  try {
+    E.autoScale = false; scale(1);
+    full = await time('image entière');
+    const share = {};
+    for (const s of [0.5, 0.1]) { scale(s); share[s] = (await time(`résolution ${s * 100} %`)).ms; }
+    scale(1);
+    const draw = E.draw, S = r.shadowMap, shadows = S.render, samples = E.rtScene.samples, msaa = (k) => { E.rtScene.samples = k; E.rtScene.dispose(); };
+    await row('ombres', () => { S.render = () => r.setRenderTarget(E.rtScene); }, () => { S.render = shadows; });
+    await row('passe finale', () => { E.draw = function (p, rt) { if (rt) draw.call(this, p, rt); }; }, () => { delete E.draw; });
+    await row('lissage des bords', () => msaa(0), () => msaa(samples));
+    const groups = new Map();
+    E.scene.traverseVisible((o) => {
+      if (!(o.isMesh || o.isPoints || o.isLine)) return;
+      let name = '';
+      for (let p = o; p && p.parent; p = p.parent) { if (p === E.atmo.dome) { name = 'ciel'; break; } if (p.name) name = p.name; }
+      name = name.split('/')[0] || 'divers';
+      if (name.startsWith('ombres')) return;   // porteurs d'ombre, hors de la vue
+      if (!groups.has(name)) groups.set(name, []);
+      groups.get(name).push(o);
+    });
+    for (const [name, L] of groups) await row(name, () => { for (const o of L) o.visible = false; }, () => { for (const o of L) o.visible = true; });
+    const again = await time('image entière, à la fin'), i = r.info.render;
+    rows.sort((a, b) => b[1] - a[1]);
+    return `BANC D'ESSAI ${E.W}×${E.H} · ${i.calls} appels · ${(i.triangles / 1e6).toFixed(2)} M tri\n${f1(full.ms)} ms image entière (à la fin : ${f1(again.ms).trim()})\n${f1(full.cpu)} ms de processeur\n`
+      + `${f1(share[0.5])} ms à 50 % · ${f1(share[0.1]).trim()} ms à 10 %\ngain en retirant :\n${rows.map(([k, v]) => `${f1(v)}  ${k}`).join('\n')}`;
+  } finally { scale(keep.scale); E.autoScale = keep.auto; if (keep.auto) E.setAutoScale(true); }
 }

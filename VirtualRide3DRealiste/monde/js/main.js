@@ -1,7 +1,7 @@
 /* Virtual Ride 3D Réaliste — démarrage de la vue : moteur, monde, caméras, coureurs ; pilotée par PaceYourRide (index.html?pyr, dans le
    cadre de l'écran de course ou une fenêtre à part : js/bridge.js), ou seule en démonstration (index.html : un parcours d'exemple de
    Bike3D et un petit peloton qui roule tout seul). Paramètres de l'adresse : q=mobile|portable|moyenne|haute|ultra (qualité), demo=marmottes|hc|campagne,
-   hud=1 (compteur), stats=1 (images par seconde et temps de chaque passe), cam=chase|tv|heli|rider|roadside|drone|auto, hour=14.5, wx=pluie|orage|neige|nuageux. */
+   hud=1 (compteur), stats=1 (images par seconde et temps de chaque passe), bench=1 (banc d'essai de la carte graphique, 10 s après le départ), cam=chase|tv|heli|rider|roadside|drone|auto, hour=14.5, wx=pluie|orage|neige|nuageux. */
 import * as THREE from 'three';
 import { createEngine } from './lite.js';
 import { QUALITY, chooseQuality, readDevice } from './quality.js';
@@ -20,7 +20,7 @@ import { Bridge } from './bridge.js';
 import { Demo } from './demo.js';
 import { Pad } from './input.js';
 import { Sound } from './sound.js';
-import { Profiler, prepareShaders } from './perf.js';
+import { Profiler, prepareShaders, bench } from './perf.js';
 
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
@@ -152,6 +152,7 @@ const App = {
     world.loading = false;
     this.ready = true;
     $('loading').classList.add('done');
+    if (Q.get('bench') === '1' && E.Q.lite) setTimeout(() => this.bench(), 10000);
     return world;
   },
 
@@ -164,7 +165,7 @@ const App = {
 
   loop(now) {
     requestAnimationFrame(this.loop);
-    if (CAPTURE) return;
+    if (CAPTURE || this._bench === true) return;
     const dt = Math.min(0.1, Math.max(0.0005, (now - (this.last || now)) / 1000));
     this.last = now;
     this.step(dt);
@@ -191,12 +192,33 @@ const App = {
     this.sound.update(dt, this);
     if (this._stats) {
       this._statsT = (this._statsT || 0) - dt;
-      if (this._statsT < 0) {
+      if (this._statsT < 0 && !this._bench) {
         this._statsT = 0.5;
         const s = E.stats();
-        $('stats').textContent = `${s.fps} i/s · ${s.w}×${s.h} (${Math.round(s.scale * 100)} %)\n${s.calls} appels · ${(s.tris / 1e6).toFixed(2)} M triangles\n${this.perf.text()}`;
+        $('stats').textContent = `${s.fps} i/s · ${s.w}×${s.h} (${Math.round(s.scale * 100)} %)\n${s.calls} appels · ${(s.tris / 1e6).toFixed(2)} M triangles\n${this.perf.text()}${this.redone()}`;
       }
     }
+  },
+
+  /** Mise au point : couches de texture que la carte graphique a perdues et qu'il a fallu refaire (js/textures.js). */
+  redone() {
+    const t = this.world.tex, L = Object.keys(t).filter((k) => t[k].fixed.length).map((k) => `${k} ${t[k].fixed.join(' ')}`);
+    return L.length ? `\ntextures refaites : ${L.join(', ')}` : '';
+  },
+
+  /** Banc d'essai (js/perf.js) : le monde s'arrête quelques secondes ; le résultat reste affiché jusqu'à ce qu'on le touche. */
+  async bench() {
+    if (!this.ready || this._bench) return;
+    const el = $('stats');
+    this._bench = true;
+    $('menu').classList.add('hidden'); el.classList.remove('hidden');
+    this.perf.set(false);
+    try { el.textContent = await bench(this.engine, (t) => { el.textContent = t; }) + `${this.redone()}\n${readDevice(this.engine.renderer.getContext()).gpu || ''}\n(toucher pour fermer)`; }
+    catch (e) { el.textContent = 'Mesure impossible : ' + e.message; }
+    this._bench = 'fini';
+    this.last = 0;
+    el.style.pointerEvents = 'auto';
+    el.addEventListener('click', () => { this._bench = null; el.style.pointerEvents = ''; this.perf.set(this._stats); el.classList.toggle('hidden', !this._stats); }, { once: true });
   },
 
   /* ---------- interface de la vue ---------- */
@@ -239,7 +261,9 @@ const App = {
     }
     $('m-fps').textContent = this.engine.Q.fps || 60;
     $('m-auto').checked = this.engine.autoScale;
-    $('m-auto').addEventListener('change', (e) => { this.engine.autoScale = e.target.checked; if (!e.target.checked) { this.engine.scale = 1; this.engine._applyScale(); } });
+    $('m-auto').addEventListener('change', (e) => this.engine.setAutoScale(e.target.checked));
+    $('m-bench').hidden = !this.engine.Q.lite;
+    $('m-bench').addEventListener('click', () => this.bench());
     this._stats = Q.get('stats') === '1';
     this.perf.set(this._stats);
     $('m-stats').checked = this._stats;

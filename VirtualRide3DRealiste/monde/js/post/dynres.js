@@ -6,27 +6,36 @@
 
 export const SCALES = [1, 0.87, 0.77, 0.67, 0.59, 0.5];
 
-/** Décision, sans carte graphique (testée sous Node) : `update(ms, dt)` avec le temps d'une image → nouvelle échelle, ou null. */
+/** Décision, sans carte graphique (testée sous Node) : `update(ms, dt)` avec le temps d'une image → nouvelle échelle, ou null.
+ *  floor : plus petite échelle permise. */
 export class ScaleGovernor {
-  constructor(target = 1000 / 60) { this.target = target; this.i = 0; this.avg = 0; this.wait = 1; this.over = 0; this.under = 0; this.hold = 2.5; }
+  constructor(target = 1000 / 60, floor = 0) {
+    this.target = target;
+    this.last = Math.max(0, SCALES.findLastIndex((s) => s >= floor));
+    this.reset();
+  }
+
+  /** Repart de la pleine résolution, sans rien garder des mesures passées. */
+  reset() { this.i = 0; this.avg = 0; this.wait = 1; this.over = 0; this.under = 0; this.hold = 2.5; this.rose = false; }
 
   update(ms, dt, vsync) {
     this.avg = this.avg ? this.avg + (ms - this.avg) * Math.min(1, dt * 5) : ms;
     this.wait -= dt;
     if (this.wait > 0) return null;
     const T = this.target;
-    // sans mesure de la carte graphique, une image à l'heure dure exactement T : on ne peut que tenter la remontée de temps en temps
+    // sans mesure de la carte graphique, une image à l'heure dure exactement T : on ne peut que tenter la remontée, de plus en plus rarement
     const heavy = this.avg > T * (vsync ? 1.12 : 0.95);
     const gain = this.i > 0 ? Math.pow(SCALES[this.i - 1] / SCALES[this.i], 2) : 1;
     const light = this.i > 0 && (vsync ? this.avg < T * 1.03 : this.avg * (0.25 + 0.75 * gain) < T * 0.85);
     this.over = heavy ? this.over + dt : 0;
     this.under = light ? this.under + dt : 0;
-    if (this.over > 0.3 && this.i < SCALES.length - 1) {
-      // une remontée qui n'a pas tenu : la prochaine attendra deux fois plus
-      if (this.rose) { this.hold = Math.min(60, this.hold * 2); this.rose = false; }
-      const k = Math.sqrt(T * 0.85 / this.avg) * SCALES[this.i];
+    if (this.over > 0.3 && this.i < this.last) {
+      // une remontée qui n'a pas tenu : la prochaine attendra bien plus
+      if (this.rose) { this.hold = Math.min(vsync ? 150 : 60, this.hold * (vsync ? 5 : 2)); this.rose = false; }
+      const k = Math.sqrt(T * 0.85 / this.avg) * SCALES[this.i], far = this.avg > T * 1.6;
       this.i++;
-      while (!vsync && this.i < SCALES.length - 1 && SCALES[this.i] > k) this.i++;
+      while (!vsync && this.i < this.last && SCALES[this.i] > k) this.i++;
+      if (vsync && far && this.i < this.last) this.i++;
       return this._moved();
     }
     if (this.under > this.hold * (vsync ? 2 : 1)) { this.i--; this.rose = true; return this._moved(); }

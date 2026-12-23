@@ -82,6 +82,41 @@ test('résolution dynamique : descend vite, se stabilise, ne fait pas le yoyo', 
   assert.ok(v.moves < 16, 'sans mesure : quelques essais de remontée, de plus en plus rares (' + v.moves + ')');
 });
 
+test('résolution dynamique : couper puis remettre l\'option repart de zéro et descend de nouveau', async () => {
+  const { ScaleGovernor, SCALES } = await imp('post/dynres.js');
+  const { Engine } = await imp('engine.js');
+  const applied = [], E = { autoScale: true, scale: 1, dynres: { gov: new ScaleGovernor(1000 / 30, 0.59) }, _applyScale() { applied.push(this.scale); } };
+  // téléphone à 16 images par seconde en pleine résolution, sans mesure de la carte graphique
+  const ride = (seconds) => { for (let t = 0; t < seconds;) { const ms = 62 * (0.3 + 0.7 * E.scale * E.scale), n = E.autoScale && E.dynres.gov.update(ms, ms / 1000, true); t += ms / 1000; if (n) E.scale = n; } };
+  ride(20);
+  const low = E.scale;
+  assert.ok(low < 0.8 && low >= 0.59, 'descend sans passer sous le plancher : ' + low);
+  Engine.prototype.setAutoScale.call(E, false);
+  assert.equal(E.scale, 1); ride(5); assert.equal(E.scale, 1, 'option coupée : pleine résolution');
+  Engine.prototype.setAutoScale.call(E, true);
+  ride(20);
+  assert.equal(E.scale, low, 'option remise : redescend');
+  assert.deepEqual(applied, [1, 1]);
+  assert.equal(new ScaleGovernor(16).last, SCALES.length - 1);
+});
+
+test('résolution dynamique sans mesure : presque aucun changement visible en dix minutes', async () => {
+  const { ScaleGovernor } = await imp('post/dynres.js');
+  const g = new ScaleGovernor(1000 / 30, 0.59); let s = 1, moves = 0;
+  // la cadence de l'écran (60 Hz) arrondit la durée de l'image
+  for (let t = 0; t < 600;) { const ms = Math.ceil(62 * (0.3 + 0.7 * s * s) / 16.667 - 1e-6) * 16.667, n = g.update(ms, ms / 1000, true); t += ms / 1000; if (n) { s = n; moves++; } }
+  assert.ok(moves <= 12, moves + ' changements');
+});
+
+test('textures : une couche perdue par la carte graphique se reconnaît', async () => {
+  const { layerLost } = await imp('textures.js');
+  assert.equal(layerLost([76, 76, 74, 144], [127, 128, 219, 255]), false, 'enrobé neuf');
+  assert.equal(layerLost([67, 59, 42, 105], [127, 128, 228, 251]), false, 'sous-bois, la matière la plus sombre');
+  assert.equal(layerLost([0, 0, 0, 144], [127, 128, 219, 255]), true, 'couleur nulle (Adreno 643)');
+  assert.equal(layerLost([76, 76, 74, 144], [127, 128, 219, 0]), true, 'occlusion nulle');
+  assert.equal(layerLost([0, 0, 0, 0], [0, 0, 0, 0]), true);
+});
+
 test('profondeur de champ : le disque prend la forme du diaphragme', async () => {
   const { apertureKernel } = await imp('post/dof.js');
   const k = apertureKernel(3, 1);

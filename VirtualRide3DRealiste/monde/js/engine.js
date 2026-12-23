@@ -349,6 +349,14 @@ export class Engine {
     return b instanceof Uint16Array ? Array.from(b, THREE.DataUtils.fromHalfFloat) : Array.from(b);
   }
 
+  /** Résolution automatique : la couper rend la pleine résolution, la remettre reprend les mesures à zéro. */
+  setAutoScale(on) {
+    this.autoScale = !!on;
+    this.dynres.gov.reset();
+    this.scale = 1;
+    this._applyScale();
+  }
+
   // images par seconde (affichage), et résolution dynamique
   _trackFps(dt) {
     this._fpsAcc += dt; this._fpsN++;
