@@ -25,6 +25,7 @@ import { CRANK, FOOT, footPitch, WRIST } from './bike.js';
 import { V, clamp, ss, sdRoundCone, sdEllipsoidF as sdEll, smin, ell, cone, elp, ball, evalGroup } from './rider-sdf.js';
 import { headFrame, headForms, headgear, helmetRim, helmetMesh, eyeMesh, faceMesh, hairMesh, inFace, EYE } from './rider-head.js';
 import { handFrame, handForms, gloveEdge } from './rider-hands.js';
+import { armForms, elbowPole } from './rider-arm.js';
 
 export const BONES = ['pelvis', 'chest', 'head', 'uarmL', 'farmL', 'handL', 'uarmR', 'farmR', 'handR', 'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR'];
 export const B = Object.fromEntries(BONES.map((b, i) => [b, i]));
@@ -94,7 +95,7 @@ export function fitPelvisToLegs(P, crank, BB, morph, opts = {}, maxExt = 0.985) 
  *  P : plan de position {pelvis, shoulder (le milieu des épaules), hands[2], elbows?} ; crank : angle du pédalier ; morph :
  *  morphologie ; opts : {look (la tête tourne), roll (bascule du bassin, rad : la hanche de la jambe qui pousse descend), stand
  *  (0 à 1, en danseuse : talon plus haut), round (dos plus ou moins rond), shRoll, shYaw (les épaules roulent et tournent, rad),
- *  upright (rad : angle du vélo que le corps ne suit pas, la tête reste à l'aplomb), kneeOut [gauche, droite] (genou écarté, 0 à 1)} ; P.bends : côté où chaque coude fléchit (sinon vers l'extérieur et le bas). */
+ *  upright (rad : angle du vélo que le corps ne suit pas, la tête reste à l'aplomb), kneeOut [gauche, droite] (genou écarté, 0 à 1)} ; P.bends : côté où chaque coude fléchit (sinon vers le bas : elbowPole, rider-arm.js). */
 export function joints(P, crank, BB, morph, opts = {}) {
   const J = {};
   const pelvis = P.pelvis.clone(), shoulder = P.shoulder.clone();
@@ -120,7 +121,7 @@ export function joints(P, crank, BB, morph, opts = {}) {
   for (const [s, i] of [['L', 0], ['R', 1]]) {
     const sx = s === 'L' ? -1 : 1;
     const sh = J.latC ? shoulder.clone().addScaledVector(J.latC, sx * morph.shoulderX) : V(shoulder.x + sx * morph.shoulderX, shoulder.y, shoulder.z);
-    const pole = (P.bends && P.bends[i]) || V(sx * 0.55, -0.45, -0.7).normalize(), G = P.grips && P.grips[i], free = G ? (P.free ? P.free[i] : 0) : 1;
+    const pole = (P.bends && P.bends[i]) || elbowPole(sx), G = P.grips && P.grips[i], free = G ? (P.free ? P.free[i] : 0) : 1;
     // main libre (bras levé, bidon) : dans le prolongement de l'avant-bras, paume vers l'intérieur ; sur le guidon, c'est la prise qui place le
     // poignet et oriente la main (P.grips, voir gripFrames dans bike.js)
     let W = null, q = null;
@@ -340,17 +341,7 @@ function bodyModel(J, M, gear, detail, fingers) {
     let bend = dF.clone().addScaledVector(dU, -dF.dot(dU));
     if (bend.lengthSq() < 1e-6) bend = V(0, 1, 0).addScaledVector(dU, -dU.y);
     bend.normalize();
-    const out = V(sx, 0, 0);
-    const r = M.armR, L = [];
-    L.push(cone(sh, el, r, r * 0.8, 0));
-    L.push(elp(ell(sh.clone().addScaledVector(dU, 0.045).addScaledVector(out, 0.012), dU, X, r * 1.2, 0.085, r * 1.26), 0.045));                // deltoïde
-    L.push(elp(ell(sh.clone().lerp(el, 0.52).addScaledVector(bend, 0.01), dU, X, r * 0.92, LU * 0.3, r * 0.95), 0.03));                          // biceps
-    L.push(elp(ell(sh.clone().lerp(el, 0.45).addScaledVector(bend, -0.012), dU, X, r * 0.9, LU * 0.33, r * 0.9), 0.03));                         // triceps
-    // coude : les deux épicondyles, l'olécrane en pointe au bout du triceps, sans boule
-    L.push(elp(ell(el, dU, X, r * 0.96, 0.026, r * 0.68), 0.022));
-    L.push(cone(sh.clone().lerp(el, 0.72).addScaledVector(bend, -0.016), el.clone().addScaledVector(bend, -0.019).addScaledVector(dU, 0.006), 0.018, 0.0125, 0.02));
-    L.push(cone(el, wr, r * 0.82, 0.026, 0.026));
-    L.push(elp(ell(el.clone().lerp(wr, 0.28), dF, X, r * 0.95, LF * 0.3, r * 0.86), 0.03));                                                       // avant-bras
+    const L = armForms(sh, el, wr, sx, bend, M);
     // main sur sa prise
     const H = handFrame(wr, hd, J['hx' + s], sx), hf = handForms(H, J.grip, fingers);
     for (const p of hf.list) L.push(p);
