@@ -87,7 +87,7 @@ export class Engine {
     this.canvas = canvas;
     this.qName = QUALITY[qualityName] ? qualityName : 'haute';
     this.Q = QUALITY[this.qName];
-    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, alpha: false, preserveDrawingBuffer: /[?&]capture/.test(location.search) });
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, depth: !this.Q.lite, powerPreference: 'high-performance', stencil: false, alpha: false, preserveDrawingBuffer: /[?&]capture/.test(location.search) });
     r.setPixelRatio(1);
     r.outputColorSpace = THREE.LinearSRGBColorSpace;   // la conversion sRGB est faite par la dernière passe
     r.toneMapping = THREE.NoToneMapping;

@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { KIND } from './gbuffer.js';
 import { NOISE } from './glsl.js';
 import { STUFF as K } from './bike.js';
-import { COL, BONE_FN, FADE, BUMP } from './rider-shading.js';
+import { COL, BONE_FN, FADE, BUMP, flatNoise } from './rider-shading.js';
 
 /** Pièces (rang de leur matrice de l'image précédente dans la texture des os). */
 export const PIECE = { FRAME: 0, FRONT: 1, REAR: 2, CRANK: 3 };
@@ -41,7 +41,7 @@ flat varying vec4 vPaint;
 flat varying vec4 vPaint2;
 `;
 
-const FRAG_PARS = NOISE + VARY + BONE_FN + 'uniform float uFrameR, uTimeR, uWetB;\nuniform sampler2D uKit;\n' + FADE + BUMP + /* glsl */`
+const FRAG_PARS = VARY + BONE_FN + 'uniform float uFrameR, uTimeR, uWetB;\nuniform sampler2D uKit;\n' + FADE + BUMP + /* glsl */`
 float kRough, kMetal, kCoat, kCoatR, kH, kAn, kAO; vec3 kT, kGlow;
 float word2(vec2 uv, float line) { if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0; return texture(uKit, vec2(uv.x, (line + 1.0 - uv.y) / 8.0)).r; }
 float digit(vec2 uv, float i) { if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0; vec2 c = vec2(mod(i, 8.0), floor(i / 8.0)); return texture(uKit, (c + vec2(uv.x, 1.0 - uv.y)) / 8.0).r; }
@@ -193,7 +193,7 @@ void RE_Direct_Bike(const in IncidentLight l, const in vec3 gp, const in vec3 N,
 `;
 
 export function bikeMaterial(engine, U) {
-  const lite = engine.Q && engine.Q.lite > 0;   // moteur léger : pas de vernis séparé, la peinture vernie est plus lisse
+  const lite = engine.Q && engine.Q.lite > 0, tel = lite && engine.Q.lite === 1;   // moteur léger : pas de vernis séparé, la peinture vernie est plus lisse
   const m = lite ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0 }) : new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.4, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08 });
   if (engine.Q && engine.Q.level === 0) m.defines = Object.assign(m.defines || {}, { LITE: '' });
   m.onBeforeCompile = (shader) => {
@@ -209,12 +209,12 @@ export function bikeMaterial(engine, U) {
       .replace('#include <project_vertex>', `#include <project_vertex>
         ${engine.shared ? `gMotion = mat3(modelMatrix) * mat3(instanceMatrix) * (transformed - (rowMat((${COL.PARTS} + int(aPaint2.w / 256.0)) * 4, rowB) * vec4(bikePoint(position, rowB, 1), 1.0)).xyz);` : ''}`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <normal_pars_fragment>', '#include <normal_pars_fragment>\n' + SEAM + FRAG_PARS)
+      .replace('#include <normal_pars_fragment>', '#include <normal_pars_fragment>\n' + SEAM + NOISE + (tel ? flatNoise(FRAG_PARS) : FRAG_PARS))
       .replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + LIGHT)
       .replace('#include <color_fragment>', 'lodFade(vPaint.w);\ndiffuseColor.rgb = bikeSurface(vColor.rgb);')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(kRough, 0.04, 1.0);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = kMetal;')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (kH != 0.0 || dFdx(kH) != 0.0) normal = bumpN(normal, -vViewPosition, kH, 6.0);')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + (tel ? '' : '\nif (kH != 0.0 || dFdx(kH) != 0.0) normal = bumpN(normal, -vViewPosition, kH, 6.0);'))
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += kGlow;')
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
         #ifdef USE_CLEARCOAT
@@ -225,7 +225,7 @@ export function bikeMaterial(engine, U) {
         #endif`)
       .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nirradiance *= kAO; iblIrradiance *= kAO; radiance *= kAO;');
   };
-  m.customProgramCacheKey = () => 'bike-v2';
+  m.customProgramCacheKey = () => 'bike-v3' + (tel ? 't' : '');
   engine.prepare(m, { kind: KIND.CHARACTER });
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (shader) => {

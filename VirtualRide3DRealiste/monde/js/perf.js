@@ -194,9 +194,21 @@ export async function bench(E, say = () => {}, n = 12) {
       groups.get(name).push(o);
     });
     for (const [name, L] of groups) await row(name, () => { for (const o of L) o.visible = false; }, () => { for (const o of L) o.visible = true; });
+    const gone = rows.slice();
+    // matière seule : les mêmes formes, d'une couleur unie (le reste de l'écart avec « en retirant » : sommets et remplissage)
+    const flat = [], all = [];
+    for (const [name, L] of [...[...groups].filter(([k]) => /^(coureurs|végétation|terrain|route|herbe)$/.test(k)), ['toutes', null]]) {
+      const mats = new Set((L || [...groups.values()].flat()).map((o) => o.material).filter((m) => m && m.userData && m.userData.prepared && m.isMeshStandardMaterial));
+      if (!mats.size) continue;
+      const set = (on) => { for (const m of mats) { if (on) m.defines.VR_FLAT = 1; else delete m.defines.VR_FLAT; m.needsUpdate = true; } };
+      rows.length = 0;
+      await row(`matière ${name}`, () => { set(true); E.render(1 / 30); finish(); }, () => { set(false); E.render(1 / 30); finish(); });
+      (L ? flat : all).push([name, rows[0][1]]);
+    }
+    rows.length = 0; rows.push(...gone); flat.sort((a, b) => b[1] - a[1]);
     const again = await time('image entière');
     rows.sort((a, b) => b[1] - a[1]);
     return `BANC D'ESSAI ${W}×${H} · ${info.calls} appels · ${(info.tris / 1e6).toFixed(2)} M tri\n${f1(first.ms)} ms image entière (à la fin : ${f1(again.ms).trim()})\n${f1(half)} ms à 50 % · ${f1(tiny).trim()} ms à 10 %\n`
-      + `${f1(verts)} ms sans les pixels\n${f1(bare)} ms sans rien dessiner (processeur ${f1(first.cpu).trim()})\ngain en retirant :\n${rows.map(([k, v]) => `${f1(v)}  ${k}`).join('\n')}`;
+      + `${f1(verts)} ms sans les pixels\n${f1(bare)} ms sans rien dessiner (processeur ${f1(first.cpu).trim()})\ngain en retirant :\n${rows.map(([k, v]) => `${f1(v)}  ${k}`).join('\n')}\ngain sans leur matière (toutes : ${f1(all.length ? all[0][1] : 0).trim()}) :\n${flat.filter(([, v]) => Math.abs(v) >= 1).map(([k, v]) => `${v.toFixed(1)} ${k}`).join(' · ')}`;
   } finally { scale(keep.scale); if (keep.auto) E.setAutoScale(true); }
 }

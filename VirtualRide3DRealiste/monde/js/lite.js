@@ -71,31 +71,38 @@ void main() {
 }
 `;
 
-const FINAL_FRAG = GRADE_GLSL + /* glsl */`
-uniform sampler2D tSrc, tHalo, tEye;
+/* Passe finale. Ce qui varie lentement dans l'image (halo large, vignettage, accommodation) est calculé aux sommets d'une grille de 24 × 24 et
+   non en chaque point : c'était, avec la netteté, la moitié des lectures de la passe la plus chère sur un téléphone. */
+const FINAL_VERT = /* glsl */`
+uniform sampler2D tHalo, tEye;
 uniform vec2 uTexel;
 uniform vec3 uWhite;
-uniform float uAspect, uFrameN, uSharp;
+uniform float uAspect;
 varying vec2 vUv;
-${DECODE_GLSL}
-// halo large : quatre lectures d'un niveau réduit, assez écartées pour que ses carrés ne se voient pas
-vec3 wide(vec2 p) {
+varying vec3 vWide, vGain;
+void main() {
+  vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0);
+  // halo large : quatre lectures d'un niveau réduit, assez écartées pour que ses carrés ne se voient pas
   vec2 o = uTexel * 24.0;
-  return 0.25 * (textureLod(tHalo, p + o * vec2(1.0, 0.35), 2.6).rgb + textureLod(tHalo, p + o * vec2(-0.35, 1.0), 2.6).rgb + textureLod(tHalo, p - o * vec2(1.0, 0.35), 2.6).rgb + textureLod(tHalo, p - o * vec2(-0.35, 1.0), 2.6).rgb);
+  vWide = 0.02 * 0.25 * (textureLod(tHalo, uv + o * vec2(1.0, 0.35), 2.6).rgb + textureLod(tHalo, uv + o * vec2(-0.35, 1.0), 2.6).rgb + textureLod(tHalo, uv - o * vec2(1.0, 0.35), 2.6).rgb + textureLod(tHalo, uv - o * vec2(-0.35, 1.0), 2.6).rgb);
+  vGain = uWhite * (textureLod(tEye, vec2(0.5), 0.0).r * 4.0 * (1.0 - 0.28 * smoothstep(0.35, 1.15, length((uv - 0.5) * vec2(uAspect, 1.0)))));
 }
+`;
+const FINAL_FRAG = GRADE_GLSL + /* glsl */`
+uniform sampler2D tSrc, tHalo;
+uniform vec2 uTexel;
+uniform float uFrameN, uSharp;
+varying vec2 vUv;
+varying vec3 vWide, vGain;
+${DECODE_GLSL}
 void main() {
   // netteté dans l'espace codé (perceptif), bornée par les voisins : pas de liseré
-  vec3 e = textureLod(tSrc, vUv, 0.0).rgb;
-  vec3 n = textureLod(tSrc, vUv + vec2(0.0, uTexel.y), 0.0).rgb, s = textureLod(tSrc, vUv - vec2(0.0, uTexel.y), 0.0).rgb;
-  vec3 a = textureLod(tSrc, vUv + vec2(uTexel.x, 0.0), 0.0).rgb, b = textureLod(tSrc, vUv - vec2(uTexel.x, 0.0), 0.0).rgb;
-  vec3 lo = min(min(n, s), min(a, b)), hi = max(max(n, s), max(a, b));
+  mediump vec3 e = textureLod(tSrc, vUv, 0.0).rgb;
+  mediump vec3 n = textureLod(tSrc, vUv + vec2(0.0, uTexel.y), 0.0).rgb, s = textureLod(tSrc, vUv - vec2(0.0, uTexel.y), 0.0).rgb;
+  mediump vec3 a = textureLod(tSrc, vUv + vec2(uTexel.x, 0.0), 0.0).rgb, b = textureLod(tSrc, vUv - vec2(uTexel.x, 0.0), 0.0).rgb;
+  mediump vec3 lo = min(min(n, s), min(a, b)), hi = max(max(n, s), max(a, b));
   e = clamp(e + (e - 0.25 * (n + s + a + b)) * uSharp, min(lo, e), max(hi, e));
-  vec3 c = liteDec(e);
-  c = mix(c, 0.6 * textureLod(tHalo, vUv, 0.0).rgb + 0.4 * wide(vUv), 0.05);
-  c *= textureLod(tEye, vec2(0.5), 0.0).r * 4.0;
-  vec2 d = (vUv - 0.5) * vec2(uAspect, 1.0);
-  c *= 1.0 - 0.28 * smoothstep(0.35, 1.15, length(d));
-  c = grade(max(c * uWhite, 0.0));
+  vec3 c = grade(max((0.95 * liteDec(e) + 0.03 * textureLod(tHalo, vUv, 0.0).rgb + vWide) * vGain, 0.0));
   float h = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * mod(uFrameN, 64.0), vec2(0.06711056, 0.00583715))));
   gl_FragColor = vec4(c + (h - 0.5) / 255.0, 1.0);
 }
@@ -174,7 +181,8 @@ export class LiteEngine extends Engine {
     this.finalMat = this.pass(FINAL_FRAG, {
       tSrc: { value: this.rtScene.texture }, tHalo: { value: this.rtHalo.texture }, tGrade: { value: this.grade.texture }, tEye: { value: this.rtEye.texture },
       uTexel: T(), uWhite: { value: this.white }, uAspect: { value: 1.78 }, uFrameN: { value: 0 }, uSharp: { value: 0.35 },
-    });
+    }, { vertexShader: FINAL_VERT });
+    this.grid = new THREE.PlaneGeometry(2, 2, 24, 24).deleteAttribute('normal');   // mêmes attributs que le triangle de prepareShaders : un seul programme
   }
 
   attachAtmosphere(atmo) {
@@ -203,7 +211,9 @@ export class LiteEngine extends Engine {
         .replace('#include <envmap_physical_pars_fragment>', ENV_LITE)
         .replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + LIGHT_LITE)
         .replace('#include <opaque_fragment>', 'outgoingLight *= cloudShadow(gWorldPos); outgoingLight = applyFog(outgoingLight, uCamPos, gWorldPos, gl_FragCoord.xy / uRes);\n#include <opaque_fragment>')
-        .replace(/}\s*$/, encodeTail(mat) + '\n}');
+        .replace(/}\s*$/, encodeTail(mat) + '\n}')
+        // banc d'essai (js/perf.js) : la même forme d'une couleur unie, pour savoir ce que coûte sa matière
+        .replace(/void main\(\)\s*{/, '$&\n#ifdef VR_FLAT\ngl_FragColor = vec4(0.3, 0.3, 0.3, 1.0); return;\n#endif\n');
     };
     mat.customProgramCacheKey = () => ownKey.call(mat) + '|' + this.surface.key() + '|lite' + (opts.transparent ? 't' : '');
     return mat;
@@ -306,7 +316,8 @@ export class LiteEngine extends Engine {
       this.draw(this.eye, this.rtEye);
     }
     this.finalMat.uniforms.uFrameN.value = this.frame;
-    this.draw(this.finalMat, null);
+    const M = this._fsMesh, tri = M.geometry;
+    M.geometry = this.grid; this.draw(this.finalMat, null); M.geometry = tri;
     this.dynres.end();
     this.cut = false;
     this.frame++;

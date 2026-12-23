@@ -110,6 +110,12 @@ vec3 bumpN(vec3 N, vec3 P, float h, float jump) {
 }
 `;
 
+/**
+ * Téléphone : un point de l'image couvre 3 à 5 mm du coureur. Plis fins, pores, mailles et veines y sont invisibles, mais le calcul restait à
+ * faire en chaque point. Les bruits deviennent leur moyenne et le relief n'est plus lu : le compilateur retire alors tout ce qui n'y servait.
+ */
+export const flatNoise = (glsl) => '#define vnoise(p) 0.5\n#define vnoise3(p) 0.5\n' + glsl + '\n#undef vnoise\n#undef vnoise3\n';
+
 const JERSEY = /* glsl */`
 // motif d'équipe : rel, hauteur par rapport au buste ; a, abscisse autour du buste
 vec3 jerseyColor(vec3 p, float a, bool trunk) {
@@ -126,7 +132,7 @@ vec3 jerseyColor(vec3 p, float a, bool trunk) {
 }
 `;
 
-const BODY_FRAG_PARS = NOISE + BODY_VARY + BONE_FN + FLUTTER + 'uniform float uFrameR, uTimeR;\n' + FADE + BUMP + JERSEY + /* glsl */`
+const BODY_FRAG_PARS = BODY_VARY + BONE_FN + FLUTTER + 'uniform float uFrameR, uTimeR;\n' + FADE + BUMP + JERSEY + /* glsl */`
 uniform vec3 uShorts, uSock, uShoe, uGlove;
 uniform float uWetB;
 uniform sampler2D uKit;       // planche des dossards et des inscriptions (kitAtlas)
@@ -188,7 +194,7 @@ vec3 skinSurface(vec3 tone, float px, vec4 s0, vec4 s3, int code, bool ok) {
     if (code == 5 || code == 6) red += 0.25 * smoothstep(0.03, 0.06, vLoc.z) * vnoise3(p * 60.0);
     if (code == 4) red += 0.5 * vnoise3(p * 90.0);
     // veines des avant-bras, des mollets et du dos de la main : elles gonflent à l'effort
-    if (px < 0.004 && (code == 3 || code == 6 || code == 4 || (code == 5 && vLoc.z > 0.0))) {
+    if (DETAIL && px < 0.004 && (code == 3 || code == 6 || code == 4 || (code == 5 && vLoc.z > 0.0))) {
       vec2 q = vec2(vLoc.x * (code == 4 ? 20.0 : 8.0), atan(vLoc.y, vLoc.z) * 1.7 + 3.0);
       float vn = vnoise(q + 0.8 * vnoise(q * 1.7 + s0.w * 40.0)), line = 1.0 - smoothstep(0.0, 0.13, abs(vn - 0.5)); line *= line;
       line *= smoothstep(0.35, 0.75, vnoise(q * 0.8 + 7.0));
@@ -222,7 +228,7 @@ vec3 clothSurface(int reg, vec3 col, float px, vec4 s0, vec4 s1, vec4 s3, int co
   bool jersey = reg == ${R.JERSEY};
   bRough = jersey ? 0.68 : 0.5; bSheen = c * 0.35 + (jersey ? 0.05 : 0.018);
   // plis : bruit étiré en travers de la traction ; l'amplitude suit la pose
-  if (px < 0.02) {
+  if (DETAIL && px < 0.02) {
     if (code == 0 && ok) {
       float dorsal = smoothstep(-0.015, 0.03, vLoc.z), hip = max(s1.y, s1.z);
       if (jersey) {
@@ -329,7 +335,7 @@ vec3 clothSurface(int reg, vec3 col, float px, vec4 s0, vec4 s1, vec4 s3, int co
     bRough -= 0.14 * uWetB;
   }
   // le public : cotons et toiles amples
-  if (code == 9 && px < 0.02) h += 0.005 * vnoise3(p * vec3(17.0, 8.0, 17.0) + 1.6 * vnoise3(p * 5.0));
+  if (DETAIL && code == 9 && px < 0.02) h += 0.005 * vnoise3(p * vec3(17.0, 8.0, 17.0) + 1.6 * vnoise3(p * 5.0));
   // maille : chevrons serrés, visibles seulement de très près
   float knit = 1.0 - smoothstep(0.0003, 0.0008, px);
   if (knit > 0.0) {
@@ -537,7 +543,7 @@ void RE_Direct_Rider(const in IncidentLight l, const in vec3 gp, const in vec3 N
 /** Matériau du corps et matériau d'ombre ; U : uniformes communs des coureurs ; crowdRow : première ligne du public. */
 export function bodyMaterial(engine, U, colors, crowdRow) {
   // moteur léger : ni liseré du tissu ni vernis séparé (trois lectures d'environnement de moins) ; ce qui était verni est un peu plus lisse
-  const lite = engine.Q && engine.Q.lite > 0;
+  const lite = engine.Q && engine.Q.lite > 0, tel = lite && engine.Q.lite === 1, pars = `const bool DETAIL = ${!tel};\n` + BODY_FRAG_PARS;
   const m = lite ? new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, metalness: 0 }) : new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.5, metalness: 0, sheen: 1, sheenRoughness: 0.45, sheenColor: new THREE.Color(1, 1, 1), clearcoat: 0.01, clearcoatRoughness: 0.15 });
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, U, { uShorts: { value: colors.shorts }, uSock: { value: colors.sock }, uShoe: { value: colors.shoe }, uGlove: { value: colors.glove }, uCrowdRow: { value: crowdRow } });
@@ -552,7 +558,7 @@ export function bodyMaterial(engine, U, colors, crowdRow) {
       .replace('#include <project_vertex>', `#include <project_vertex>
         ${engine.shared ? `gMotion = mat3(modelMatrix) * mat3(instanceMatrix) * (transformed - (skinMat(${COL.PREV * 4}) * vec4(restP, 1.0)).xyz);` : ''}`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <normal_pars_fragment>', '#include <normal_pars_fragment>\nuniform int uCrowdRow;\n' + BODY_FRAG_PARS)
+      .replace('#include <normal_pars_fragment>', '#include <normal_pars_fragment>\nuniform int uCrowdRow;\n' + NOISE + (tel ? flatNoise(pars) : pars))
       .replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + BODY_LIGHT)
       // la peau reçoit de la lumière un peu au-delà du terminateur : l'ombre portée doit y être lue aussi (shadows.js ne la lit, sur
       // une face simple, que du côté éclairé), sinon un liseré rouge sans ombre
@@ -569,7 +575,7 @@ export function bodyMaterial(engine, U, colors, crowdRow) {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(bRough, 0.04, 1.0);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = bMetal;')
       .replace('#include <normal_fragment_maps>', `bN0 = normal;
-        normal = bumpN(normal, -vViewPosition, bH, 1.1);
+        ${tel ? '' : 'normal = bumpN(normal, -vViewPosition, bH, 1.1);'}
         if (bKind == 2) {
           // direction de la mèche : portée par chaque sommet des tubes (hair.js), ou vers le bas du crâne pour une calotte
           vec3 up = normalize((viewMatrix * vec4(0.0, 1.0, 0.25, 0.0)).xyz);
@@ -596,7 +602,7 @@ export function bodyMaterial(engine, U, colors, crowdRow) {
         if (bSss > 0.01) iblIrradiance *= mix(vec3(1.0), vec3(1.05, 0.985, 0.96), bSss);
         if (bKind == 2) { radiance *= 0.25; }`);
   };
-  m.customProgramCacheKey = () => 'body-v9';
+  m.customProgramCacheKey = () => 'body-v10' + (tel ? 't' : '');
   engine.prepare(m, { kind: KIND.CHARACTER });
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (shader) => {

@@ -140,6 +140,21 @@ test('mobile : le halo est refait dès que la résolution change, sans attendre 
   assert.equal(halo(1), false, 'puis retour au rythme normal');
 });
 
+test('mobile : la matière des coureurs ne calcule ni bruits ni relief au pixel ; Portable et ordinateur les gardent', async () => {
+  const { bodyMaterial } = await imp('rider-shading.js'), { bikeMaterial } = await imp('rider-bike.js');
+  const code = (make, lite) => {
+    const m = make({ Q: { level: 0, lite }, prepare: () => {} }), sh = { uniforms: {}, vertexShader: '', fragmentShader: '#include <normal_pars_fragment>\n#include <normal_fragment_maps>' };
+    m.onBeforeCompile(sh); return sh.fragmentShader;
+  };
+  for (const make of [(E) => bodyMaterial(E, {}, {}, 0).material, (E) => bikeMaterial(E, {}).material]) {
+    const tel = code(make, 1);
+    assert.match(tel, /#define vnoise3\(p\) 0\.5/); assert.match(tel, /#undef vnoise3/, 'les autres matières de la page gardent leurs bruits');
+    assert.doesNotMatch(tel, /normal = bumpN/);
+    assert.ok(tel.indexOf('float vnoise3(vec3 p)') < tel.indexOf('#define vnoise3'), 'la fonction est écrite avant d’être remplacée');
+    for (const lite of [undefined, 2]) { const c = code(make, lite); assert.match(c, /normal = bumpN/); assert.doesNotMatch(c, /#define vnoise3/); }
+  }
+});
+
 test('mobile : les sommets compactés gardent leurs valeurs', async () => {
   const { packGeometry } = await imp('riders.js'), { buildBike } = await imp('bike.js'), THREE = await import(pathToFileURL(path.join(MONDE, '../vendor/three/three.module.min.js')).href);
   const g = buildBike({ frame: 'aero', wheels: 'c65' }, 2).static, src = {}; for (const k in g.attributes) src[k] = g.attributes[k];
