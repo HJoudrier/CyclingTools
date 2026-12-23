@@ -63,11 +63,12 @@ vec3 bikeSurface(vec3 base) {
     kRough = mix(kRough, 0.16 + 0.5 * fl, near * 0.7); c *= 1.0 + near * 0.5 * (step(0.9, fl) - 0.1);
     #endif
     if (s == ${K.LOGO}) {
-      // inscription sur les deux flancs du tube oblique, lisible depuis chaque côté
+      // inscription sur les deux flancs du tube oblique, le haut des lettres vers le haut : elle monte vers la direction côté chaîne,
+      // elle en descend de l'autre côté (q.x croît de la direction vers le pédalier)
       float right = cos(q.y) < 0.0 ? 1.0 : 0.0, h = sin(q.y) * vTex.z;
       vec2 uv = vec2((q.x - 0.13) / 0.36, h / 0.05 + 0.5);
-      if (right > 0.5) uv.x = 1.0 - uv.x;
-      float t = word2(vec2(uv.x, 1.0 - uv.y), line);
+      if (right < 0.5) uv.x = 1.0 - uv.x;
+      float t = word2(uv, line);
       c = mix(c, dot(c, vec3(0.33)) > 0.3 ? vec3(0.015) : vec3(0.86), t); kMetal *= 1.0 - t;
     }
   } else if (s == ${K.CARBON}) {
@@ -104,7 +105,7 @@ vec3 bikeSurface(vec3 base) {
     else if (ro > 0.03) { float a = fract(q.y * 5.0 / 6.2832), hole = step(0.3, a) * step(a, 0.75) * step(0.018, q.x) * step(q.x, ro - 0.011); if (hole > 0.5 && f > 0.4) discard; }
     c *= mix(0.8, 1.0, f); c = mix(c, vec3(0.04, 0.033, 0.025), 0.2 + 0.55 * s3.x);
   } else if (s == ${K.SPOKE}) {
-    lodFade(1.0 - smoothstep(4.0, 9.0, speed));
+    lodFade(1.0 - smoothstep(4.5, 7.5, speed));       // au-delà, le flou des rayons lancés (veilMaterial)
   } else if (s == ${K.ROTOR}) {
     // disque : piste de freinage percée, branches courbes vers le moyeu
     float ro = vTex.z, r = q.x, a = q.y;
@@ -210,7 +211,7 @@ export function bikeMaterial(engine, U) {
       .replace('#include <color_fragment>', 'lodFade(vPaint.w);\ndiffuseColor.rgb = bikeSurface(vColor.rgb);')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(kRough, 0.04, 1.0);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = kMetal;')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (kH != 0.0 || dFdx(kH) != 0.0) normal = bumpN(normal, -vViewPosition, kH, 1.0);')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (kH != 0.0 || dFdx(kH) != 0.0) normal = bumpN(normal, -vViewPosition, kH, 6.0);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += kGlow;')
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
         material.clearcoat = kCoat;
@@ -230,7 +231,8 @@ export function bikeMaterial(engine, U) {
   return { material: m, depth };
 }
 
-/** Voile des rayons lancés : un disque dans le plan de la roue ; aSpin : (rayon intérieur de la jante, nombre de rayons, vitesse, sombre). */
+/** Voile des rayons lancés : un disque dans le plan de la roue ; aSpin : (rayon intérieur de la jante, nombre de
+ *  rayons, vitesse, sombre). Le disque tourne avec la roue. */
 export function veilGeometry() {
   const g = new THREE.BufferGeometry(), pos = [], uv = [], nor = [], index = [], S = 48;
   for (let s = 0; s <= S; s++) for (const t of [0, 1]) { const a = s / S * Math.PI * 2; pos.push(0, Math.cos(a), Math.sin(a)); uv.push(a, t); nor.push(1, 0, 0); }
@@ -241,7 +243,7 @@ export function veilGeometry() {
 }
 
 export function veilMaterial(engine) {
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.42, metalness: 0.7, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, metalness: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   m.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 aSpin; varying vec2 vR; flat varying vec4 vSpin;')
@@ -249,11 +251,14 @@ export function veilMaterial(engine) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec2 vR; flat varying vec4 vSpin;')
       .replace('#include <map_fragment>', `#include <map_fragment>
-        // part du cercle que les rayons (2,2 mm) couvrent ; quelques traînées plus denses, reflets des rayons plats
-        diffuseColor.rgb = vSpin.w > 0.5 ? vec3(0.055) : vec3(0.5);
-        diffuseColor.a = clamp(vSpin.y * 0.0026 / (6.2832 * vR.x), 0.0, 0.7) * (0.97 + 0.03 * sin(vR.x * 160.0)) * smoothstep(4.0, 9.0, vSpin.z);`);
+        // un rayon (2 mm) balaie pendant la pose (1/200 s) un secteur d'angle sw : chaque secteur est un éventail presque transparent, et
+        // l'on voit au travers de la roue ; à grande vitesse, les éventails se rejoignent en un voile uniforme, encore plus léger
+        float gap = 6.2832 / vSpin.y, sw = vSpin.z / (vSpin.x + 0.06) * 0.005, d = abs(fract(vR.y / gap) - 0.5) * gap, soft = 0.0012 / vR.x + 0.12 * sw;
+        float fan = min(1.0, 0.002 / (sw * vR.x + 0.002)) * (1.0 - smoothstep(0.5 * sw - soft, 0.5 * sw + soft, d)), mean = min(1.0, 0.002 / (gap * vR.x));
+        diffuseColor.rgb = vSpin.w > 0.5 ? vec3(0.03) : vec3(0.28);
+        diffuseColor.a = clamp(mix(fan, mean, smoothstep(0.55, 1.0, sw / gap)), 0.0, 0.8) * smoothstep(4.5, 7.5, vSpin.z);`);
   };
-  m.customProgramCacheKey = () => 'rayons-voile-1';
+  m.customProgramCacheKey = () => 'rayons-voile-2';
   engine.prepare(m, { transparent: true });
   return m;
 }

@@ -40,6 +40,12 @@ const App = {
     const canvas = $('view');
     if (!canvas.getContext('webgl2')) {
       this.fail('Ce navigateur n\'a pas WebGL 2 : le monde réaliste demande un PC ou une console de salon récents (Chrome, Edge, Firefox, Safari à jour).');
+      // la version cartoon tourne partout ; dans le cadre de l'écran de course, elle a sa propre page
+      const a = document.createElement('a');
+      a.textContent = 'Ouvrir la version cartoon';
+      a.href = /[?&]pyr(=|&|$)/.test(location.search) ? '../../VirtualRide3D/index.html' : '../../VirtualRide3D/univers/index.html';
+      a.target = '_top'; a.style.color = 'inherit';
+      $('ld-hint').replaceChildren(a);
       return;
     }
     try {

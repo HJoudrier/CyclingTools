@@ -11,12 +11,12 @@ const N = 32, EPS = 0.0014, MAX = 20;
 const LOG0 = Math.log2(EPS), LOGR = Math.log2(MAX + EPS) - LOG0;
 
 /** Chaque ambiance : kelvins de la balance des blancs, exposition (diaphragmes), contraste, saturation, teintes des ombres et des
- *  hautes lumières (multiplicateurs RVB). */
+ *  hautes lumières (multiplicateurs RVB) ; eye : adaptation de l'œil à l'obscurité. */
 export const GRADES = {
   matin: { k: 6900, ev: 0.3, contrast: 1.12, sat: 1.2, shadows: [0.95, 1.0, 1.09], lights: [1.05, 1.0, 0.93] },
   midi: { k: 6600, ev: 0.5, contrast: 1.13, sat: 1.22, shadows: [0.97, 1.0, 1.05], lights: [1.015, 1.0, 0.98] },
   soir: { k: 7100, ev: 0.25, contrast: 1.12, sat: 1.22, shadows: [0.93, 0.98, 1.12], lights: [1.08, 1.0, 0.89] },
-  nuit: { k: 5600, ev: 0, contrast: 1.1, sat: 0.9, shadows: [0.9, 0.98, 1.14], lights: [1.0, 1.0, 1.0] },
+  nuit: { k: 5600, ev: 0, contrast: 1.1, sat: 0.9, shadows: [0.9, 0.98, 1.14], lights: [1.0, 1.0, 1.0], eye: 1 },
   couvert: { k: 6300, ev: 0.35, contrast: 1.14, sat: 1.12, shadows: [0.98, 1.0, 1.03], lights: [1.0, 1.0, 1.0] },
   pluie: { k: 5900, ev: 0.15, contrast: 1.12, sat: 0.98, shadows: [0.95, 1.0, 1.06], lights: [0.99, 1.0, 1.01] },
   orage: { k: 5900, ev: -0.8, contrast: 1.2, sat: 0.92, shadows: [0.94, 1.0, 1.07], lights: [0.98, 1.0, 1.03] },
@@ -60,9 +60,12 @@ export function whiteBalance(T, out = new THREE.Matrix3()) {
   return out.copy(FROM_LMS).multiply(d).multiply(TO_LMS);
 }
 
+/** Luminance (exposée) sous laquelle l'œil s'accoutume, et gain par qualité (l'exposition locale fait déjà une part du travail en haute). */
+const EYE_L = 0.012, EYE_GAIN = [6, 2.6, 2.6];
+
 const LUT_FRAG = /* glsl */`
 uniform mat3 uWB;
-uniform vec4 uLook;       // exposition (facteur), contraste, saturation
+uniform vec4 uLook;       // exposition (facteur), contraste, saturation, œil accoutumé à l'obscurité (gain des ombres)
 uniform vec3 uShadows, uLights;
 varying vec2 vUv;
 const mat3 TO2020 = mat3(0.6274, 0.0691, 0.0164, 0.3293, 0.9195, 0.0880, 0.0433, 0.0113, 0.8956);
@@ -85,7 +88,10 @@ void main() {
   vec2 p = floor(gl_FragCoord.xy);
   vec3 t = vec3(mod(p.x, ${N}.0), p.y, floor(p.x / ${N}.0)) / ${N - 1}.0;
   vec3 c = max(exp2(t * float(${LOGR.toFixed(5)}) + float(${LOG0.toFixed(5)})) - ${EPS}, 0.0);
-  c = agx(max(uWB * c, 0.0) * uLook.x);
+  c = max(uWB * c, 0.0) * uLook.x;
+  // la nuit, les bâtonnets : les ombres se lisent, le ciel et les lampes ne bougent presque pas
+  c *= 1.0 + uLook.w * ${EYE_L} / (dot(c, vec3(0.2126, 0.7152, 0.0722)) + ${EYE_L});
+  c = agx(c);
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722)), k = smoothstep(0.0, 0.5, sqrt(l) * 0.6);
   c *= mix(uShadows, uLights, k);
   c = clamp(c, 0.0, 1.0);
@@ -129,16 +135,16 @@ export class Grade {
     for (const k in GRADES) if (!(Math.abs(this.w[k] - this.last[k]) < 0.005)) moved = true;
     if (!moved) return;
     Object.assign(this.last, this.w);
-    let K = 0, ev = 0, contrast = 0, sat = 0;
+    let K = 0, ev = 0, contrast = 0, sat = 0, eye = 0;
     const sh = this.u.uShadows.value.set(0, 0, 0), li = this.u.uLights.value.set(0, 0, 0);
     for (const k in GRADES) {
       const g = GRADES[k], w = this.w[k];
-      K += w * g.k; ev += w * g.ev; contrast += w * g.contrast; sat += w * g.sat;
+      K += w * g.k; ev += w * g.ev; contrast += w * g.contrast; sat += w * g.sat; eye += w * (g.eye || 0);
       sh.x += w * g.shadows[0]; sh.y += w * g.shadows[1]; sh.z += w * g.shadows[2];
       li.x += w * g.lights[0]; li.y += w * g.lights[1]; li.z += w * g.lights[2];
     }
     whiteBalance(K, this.u.uWB.value);
-    this.u.uLook.value.set(Math.pow(2, ev), contrast, sat, 0);
+    this.u.uLook.value.set(Math.pow(2, ev), contrast, sat, eye * EYE_GAIN[this.engine.Q.level]);
     this.engine.draw(this.mat, this.rt);
   }
 }

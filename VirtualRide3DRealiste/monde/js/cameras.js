@@ -16,7 +16,7 @@
    l'image est oublié). */
 import * as THREE from 'three';
 import { Spring, Trauma, sway } from './camkit.js';
-import { fovOf, focalOf, PhotoCamera } from './post/photo.js';
+import { fovOf, focalOf, PhotoCamera, SENSOR_H } from './post/photo.js';
 
 export const CAMERAS = [
   { id: 'chase', name: 'Poursuite' },
@@ -41,6 +41,9 @@ const RIG = {
 /** Places de la moto TV : avance (m), distance au bord de la chaussée (m, négative : dessus). */
 const HIDDEN = 6;   // gêne au-delà de laquelle une place au bord de la route ne vaut plus le plan
 const TV_SPOTS = [[15, -0.5], [10, -0.4], [7, 0.1], [5, 0.7], [3.4, 1.1]];
+
+/** Vue cycliste : cocottes du guidon (avance et hauteur, m, repère du vélo) et leur place dans l'image (0 centre, 1 bas). */
+const HOODS = [0.56, 0.95], HOODS_Y = 0.72;
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const _a = {}, _b = {};
@@ -119,7 +122,8 @@ export class Director {
       const b = P.sample(s, _b), half = this.world.halfAt(s), off = onRoad ? half - 0.1 : half + 0.6 + (k % 3) * 0.6, i = b.i;
       const x = b.x + b.rx * side * off, z = b.z + b.rz * side * off, gy = onRoad ? b.y : this.ground(x, z);
       const drop = !onRoad && L && L.dropL ? (side < 0 ? L.dropL[i] : L.dropR[i]) : 0;
-      const pref = k * 0.1 + Math.abs(gy - b.y) * 3 + (onRoad ? 5 : Math.abs(drop) > 1.2 ? 8 : 0);
+      const pref = k * 0.1 + Math.abs(gy - b.y) * 3 + (onRoad ? 5 : Math.abs(drop) > 1.2 ? 8 : 0)
+        + (!onRoad && L && (L.villages || []).some((w) => i >= w.i0 && i <= w.i1) ? 10 : 0);   // en ville, le trottoir est pris : plutôt le bord de la chaussée
       let c = onRoad || !L ? 0 : 20 * at(L.bridgeMask, i) + 9 * at(side < 0 ? L.railL : L.railR, i);   // ce qui bouche la vue
       const y = onRoad ? b.y + 1.55 : Math.max(gy, b.y - 0.4) + 1.45;   // au-dessus des herbes hautes
       for (const d of [-26, -14, 8]) { const q = P.sample(s + d, _a); c += Math.min(8, this.blocked(x, y, z, q.x, q.y + 1, q.z) * 4); }
@@ -131,9 +135,25 @@ export class Director {
         c += Math.min(12, n * 4) + this._reeds(x, z);
       }
       c += this._screen(x, z, s) + Math.min(4, this._trees(x, z, f0.x, f0.z));
+      let hide = this._crowded(x, z, f0.x, f0.z);
+      for (const d of [-45, -26, -12]) { const q = P.sample(s + d, _a); hide = Math.max(hide, this._crowded(x, z, q.x, q.z)); }
+      c += hide;
       if (c + pref < bestC && c < HIDDEN) { bestC = c + pref; best = { s, x, y, z, side, gy }; }
     }
     return best;
+  }
+
+  /** Spectateurs et lampadaires devant l'objectif, sur la visée de a vers b : plus ils sont près, plus ils cachent. */
+  _crowded(ax, az, bx, bz) {
+    const R = this.world.roadside;
+    if (!R) return 0;
+    const l = Math.hypot(bx - ax, bz - az) || 1, dx = (bx - ax) / l, dz = (bz - az) / l;
+    let c = 0;
+    for (const list of [R.crowd, R.lamps]) for (const p of list || []) {
+      const ex = p.x - ax, ez = p.z - az, t = ex * dx + ez * dz;
+      if (t > 0.2 && t < l && Math.abs(ex * dz - ez * dx) < 0.45 + 0.12 * Math.min(t, 8)) c += t < 8 ? 4 : 1;
+    }
+    return Math.min(16, c);
   }
 
   /** Ce qui s'interpose sur les soixante derniers mètres du coureur avant une place, durée du plan : arbres, glissière quand la visée coupe un lacet. */
@@ -287,12 +307,15 @@ export class Director {
       mm = R.mm + 8 * sway(T * 0.06, 8);
     } else if (mode === 'rider') {
       // caméra sur le casque : elle suit la tête (penchée, tremblée par la route) et regarde la route, le cintre au bas de l'image
-      const a = P.sample(f.s + 0.04, _b), head = (f.head || 1.55) + 0.05;
-      const lat = f.lat + Math.sin(f.lean || 0) * head;
-      tgt.set(a.x + a.rx * lat, a.y + 0.04 + head * Math.cos(f.lean || 0), a.z + a.rz * lat);
-      const b = P.sample(f.s + go('ahead', 7 + v * 0.35, 3), _b);
-      look.set(px + go('lx', b.x + b.rx * f.lat * 0.5 - px, 5), py + go('ly', b.y - 2.35 - py, 4), pz + go('lz', b.z + b.rz * f.lat * 0.5 - pz, 5));
+      // (repère du vélo, qui penche avec la pente : en côte, une verticale passerait devant le guidon)
+      const head = (f.head || 1.55) + 0.05, cg = 1 / Math.hypot(1, grade), sg = grade * cg, fwd = 0.04 * cg - head * sg;
+      const lat = Math.sin(f.lean || 0) * head;
+      tgt.set(px + tx * fwd + rx * lat, py + (head * cg + 0.04 * sg) * Math.cos(f.lean || 0), pz + tz * fwd + rz * lat);
       mm = R.mm - 1.5 * clamp((v - 10) / 10, 0, 1);
+      // le cap va chercher le virage ; l'inclinaison place toujours les cocottes (HOODS) à la même hauteur, au bas de l'image
+      const b = P.sample(f.s + 7 + v * 0.35, _b), hx = go('lx', b.x + b.rx * f.lat * 0.5 - px, 5), hz = go('lz', b.z + b.rz * f.lat * 0.5 - pz, 5), hl = Math.hypot(hx, hz) || 1;
+      const down = Math.atan2(head - HOODS[1], HOODS[0] - 0.04) - Math.atan(HOODS_Y * SENSOR_H / (2 * (fresh ? mm : S.mm.x))), pitch = go('ly', Math.atan(grade), 4) - down;
+      look.set(tgt.x + hx / hl * Math.cos(pitch), tgt.y + Math.sin(pitch), tgt.z + hz / hl * Math.cos(pitch));
       roll = -(f.lean || 0) * 0.55;
     } else if (mode === 'roadside') {
       // posée : l'opérateur suit le coureur, avec un peu d'avance, et cadre toujours le même champ autour de lui

@@ -180,7 +180,7 @@ void roadShade() {
   if (verge > 0.001) {
     bool st = dist < min(160.0, HEX_FAR), full = dist < 300.0;
     float m1 = vnoise(vRP.xz / 19.0), m2 = vnoise(vRP.xz / 61.0), m3 = vnoise(vRP.xz / 6.3), out1 = au - edge;
-    float gT = smoothstep(0.10, 0.55, out1 + 0.42 * (vnoise(vRL.xz * 1.9) - 0.5) + 0.25 * (n1 - 0.5)), dry = smoothstep(0.42, 0.62, m1 * 0.5 + m2 * 0.3 + m3 * 0.2 - 0.12 * gT);
+    float gT = smoothstep(0.45, 1.25, out1 + 0.75 * (vnoise(vRL.xz * 1.9) - 0.5) + 0.55 * (vnoise(vRL.xz * 5.3) - 0.5) + 0.5 * (n1 - 0.5)), dry = smoothstep(0.42, 0.62, m1 * 0.5 + m2 * 0.3 + m3 * 0.2 - 0.12 * gT);
     Lay a = layerFlat(6, vRP.xz, vRL.xz, dp1.xz, dp2.xz, N0, st, full), b = layerFlat(dry > 0.5 ? 1 : 0, vRP.xz, vRL.xz, dp1.xz, dp2.xz, N0, st, full);
     // gravillons mêlés de terre fine, plus ou moins selon l'endroit
     a.a = mix(a.a * 0.62, vec3(0.105, 0.088, 0.064) * (0.55 + 0.9 * a.h), 0.25 + 0.6 * smoothstep(0.3, 0.7, n2 * 0.5 + eN * 0.5));
@@ -210,11 +210,12 @@ void roadShade() {
     rough = mix(rough, paved || stones ? 0.30 + 0.16 * h : 0.55, w * (1.0 - 0.7 * verge));
     // niveau d'eau : ornières, plis, pied du bombement ; le relief du grain en émerge
     vec2 bw = vRUV + 1.1 * vec2(vnoise(vRUV * 0.9 + 4.0), vnoise(vRUV * 0.9 + 31.0)) + 0.30 * vec2(vnoise(vRUV * 3.1 + 9.0), vnoise(vRUV * 3.1 + 47.0));   // contours sinueux
-    float basin = 0.46 * vnoise(vec2(bw.x * 0.60 + 3.0, bw.y * 0.26)) + 0.32 * vnoise(vec2(bw.x * 1.5, bw.y * 0.7)) + 0.16 * tracks + 0.13 * smoothstep(vHalf * 0.55, vHalf, au) * (1.0 - verge);
-    float level = smoothstep(0.55, 0.80, basin) * w * (paved || stones ? 1.0 : 0.85), film = smoothstep(h * 0.55 - 0.02, h * 0.55 + 0.16, level * 0.9);
+    float basin = 0.60 * vnoise(vec2(bw.x * 0.50 + 3.0, bw.y * 0.17)) + 0.20 * vnoise(vec2(bw.x * 1.5, bw.y * 0.6)) + 0.07 * vnoise(bw * 4.3) + 0.16 * tracks + 0.13 * smoothstep(vHalf * 0.55, vHalf, au) * (1.0 - verge);
+    float level = smoothstep(0.52, 0.86, basin) * w * (paved || stones ? 1.0 : 0.85), film = smoothstep(0.10 + h * 0.35, 0.50 + h * 0.45, level);
     vec3 flat0 = N0;
     if (uRainR > 0.05 && dist < 45.0) { vec2 r = ripples(vRUV, uTimeR) * (0.10 * film + 0.03 * w) * min(1.0, uRainR * 1.6) * (1.0 - smoothstep(20.0, 45.0, dist)); flat0 = normalize(N0 + Tw * r.x + Bw * r.y); }
-    nw = normalize(mix(nw, flat0, max(film * 0.97, 0.30 * w))); rough = mix(rough, 0.07, film); alb *= 1.0 - 0.35 * film; ao = mix(ao, 1.0, film); rSun = mix(rSun, 1.0, film);
+    nw = normalize(mix(nw, flat0, max(film * 0.97, 0.30 * w))); rough = mix(rough, 0.08, film * film); alb *= 1.0 - 0.35 * film; ao = mix(ao, 0.78, film);   // l'eau reflète moins que la pierre (F0 0,02 contre 0,04)
+    rSun = mix(rSun, 1.0, film);
   }
   rNorm = nw; rAlb = max(alb, vec3(0.0)); rRough = clamp(rough, 0.035, 1.0); rAO = ao; rMetal = metal;
 }

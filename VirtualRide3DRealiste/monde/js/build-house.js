@@ -291,15 +291,17 @@ function flatOpening(g, D, p, face) {
 function shopFront(g, D, p) {
   const S = D.lot.shop, w = p.w, x0 = p.x - w / 2, y1 = p.y + p.h, side = D.seed % 2 ? 1 : -1, doorW = 1.0, doorX = p.x + side * (w / 2 - doorW / 2 - 0.12);
   if (g.lod === 0) {
-    g.color(S.color).mat(0.42).masks(0.2, 0, 0.55); reveal(g, p, 0.28);
+    g.color(S.color).mat(0.42).masks(0.2, 0, 0.3); reveal(g, p, 0.28);
     // soubassement, montants et bandeau de la devanture
     g.box(p.x, p.y, -0.1, w, 0.5, 0.16, 0.012); for (const x of [x0 + 0.08, x0 + w - 0.08, doorX - side * (doorW / 2 + 0.07)]) g.box(x, p.y, -0.08, 0.14, p.h, 0.22, 0.012);
     g.box(p.x, y1 - 0.02, 0.04, w + 0.3, 0.62, 0.16, 0.02, ''); g.box(p.x, y1 + 0.6, 0.08, w + 0.42, 0.07, 0.28, 0.015, '');
     const n = Math.floor(w / 1.4); for (let k = 1; k < n; k++) g.box(x0 + w * k / n, p.y + 0.5, -0.14, 0.05, p.h - 0.5, 0.06, 0.006);
     g.masks();
-    glass(g, D.curtain, p.x, p.y + 0.45, w - 0.1, p.h - 0.5, -0.17, 0.62, { curtain: false, lit: p.lit });
-    // étal derrière la vitre
-    const rnd = rng(D.seed + 5); for (let k = 0; k < Math.floor(w / 0.5); k++) { g.color([0.15 + rnd() * 0.5, 0.1 + rnd() * 0.35, 0.05 + rnd() * 0.2]).mat(0.7); g.box(x0 + 0.3 + k * 0.5, p.y + 0.5, -0.12, 0.3 + rnd() * 0.12, 0.10 + rnd() * 0.22, 0.07, 0.01); }
+    glass(g, D.curtain, p.x, p.y + 0.45, w - 0.1, p.h - 0.5, -0.265, 0.62, { curtain: false, lit: p.lit });
+    // étalage, sur une tablette derrière les montants ; pas devant la porte
+    const xd = doorX - side * (doorW / 2 + 0.2), xa = side > 0 ? x0 + 0.2 : xd, xb = side > 0 ? xd : x0 + w - 0.2;
+    g.tex(TEX.WOOD, [0.30, 0.19, 0.10]); g.box((xa + xb) / 2, p.y + 0.48, -0.19, xb - xa, 0.03, 0.15);
+    wares(g, rng(D.seed + 5), S.text || '', xa + 0.04, xb - 0.04, p.y + 0.51, -0.19);
     g.color(S.color, 0.8).mat(0.4); g.box(doorX, p.y, -0.1, doorW, 2.15, 0.08, 0.01); glass(g, D.curtain, doorX, p.y + 0.6, doorW - 0.26, 1.42, -0.05, 0.5, { curtain: false, lit: p.lit });
     M.steel(g); g.bar([doorX - 0.38, p.y + 0.85, 0], [doorX - 0.38, p.y + 1.35, 0], 0.014, 6);
   } else {
@@ -308,6 +310,55 @@ function shopFront(g, D, p) {
   }
   if (S.sign && g.lod < 2) { const sw = Math.min(w - 0.2, 0.46 * S.sign.ratio), z = 0.128; g.sign(S.sign, [p.x - sw / 2, y1 + 0.05, z], [p.x + sw / 2, y1 + 0.05, z], [p.x - sw / 2, y1 + 0.05 + sw / S.sign.ratio, z]); }
   if (S.awning) awning(g, x0 + 0.05, x0 + w - 0.05, y1 - 0.02, 0.13, 1.25, S.awning, S.awning2 || [0.66, 0.64, 0.58]);
+}
+
+const CRUST = [[0.50, 0.25, 0.075], [0.42, 0.18, 0.05], [0.58, 0.33, 0.12]];
+/** Marchandises de la vitrine, selon l'enseigne, de x0 à x1 sur une tablette à la hauteur y (profondeur 14 cm autour de z). */
+function wares(g, rnd, text, x0, x1, y, z) {
+  const loaf = (x, r) => { g.color(pick(rnd, CRUST), 0.8 + 0.4 * rnd()).mat(0.8); g.ball(x, y + r * 0.55, z, r, r * 0.62, 0.065, 8); };
+  const bottle = (x, dz, c, h, label) => {
+    g.color(c).mat(0.12); g.lathe(x, y, z + dz, [[0.036, 0], [0.037, h * 0.6], [0.014, h * 0.78], [0.0135, h * 0.96]], 8);
+    if (label) { g.color(label).mat(0.7); g.cyl(x, y + h * 0.18, z + dz, 0.0385, 0.0385, h * 0.26, 8, ''); }
+    g.color([0.10, 0.02, 0.02]).mat(0.4); g.cyl(x, y + h * 0.9, z + dz, 0.0155, 0.0155, h * 0.1, 6);
+  };
+  // boîte ou carton : le corps, une étiquette, une bande de couleur
+  const carton = (x, yb, bw, h, c, label, band) => {
+    g.color(c).mat(0.75); g.box(x, yb, z, bw, h, 0.10, 0.004);
+    g.color(label).mat(0.6); g.box(x, yb + h * 0.32, z + 0.05, bw * 0.62, h * 0.4, 0.003);
+    g.color(band).mat(0.6); g.box(x, yb + h * 0.44, z + 0.052, bw * 0.46, h * 0.07, 0.003); g.box(x, yb + h * 0.58, z + 0.052, bw * 0.3, h * 0.045, 0.003);
+  };
+  const crate = (x, cw, cols) => {
+    g.tex(TEX.WOOD, [0.46, 0.32, 0.18]); g.box(x, y, z, cw, 0.03, 0.13); for (const dz of [-0.062, 0.062]) for (const dy of [0.035, 0.085]) g.box(x, y + dy, z + dz, cw, 0.036, 0.008);
+    const n = Math.floor(cw / 0.068), c = pick(rnd, cols);
+    for (let k = 0; k < n; k++) for (const dz of [-0.03, 0.03]) { g.color(c, 0.75 + 0.5 * rnd()).mat(0.4); g.ball(x - cw / 2 + (k + 0.5) * cw / n, y + 0.115 + 0.012 * rnd(), z + dz, 0.032, 0.031, 0.031, 6); }
+  };
+  const KRAFT = [0.40, 0.26, 0.14], WHITE = [0.72, 0.71, 0.67], GLASS = [[0.02, 0.07, 0.025], [0.10, 0.045, 0.012], [0.03, 0.05, 0.03]], INK = [[0.03, 0.10, 0.28], [0.42, 0.04, 0.03], [0.03, 0.22, 0.10], [0.50, 0.30, 0.03]];
+  const bread = /BOULANGERIE/.test(text), meat = /BOUCHERIE/.test(text), care = /PHARMACIE/.test(text), press = /PRESSE/.test(text), bikes = /CYCLES/.test(text);
+  for (let x = x0; x < x1 - 0.16;) {
+    const r = rnd(); let w = 0.2;
+    if (bread && r < 0.45) {
+      // baguettes debout dans une panière
+      w = 0.26; g.color([0.34, 0.21, 0.09]).mat(0.9); g.lathe(x + w / 2, y, z, [[0.052, 0], [0.066, 0.2], [0.07, 0.21]], 10);
+      for (let k = 0; k < 6; k++) { const a = k * 1.05, c = Math.cos(a) * 0.036, s = Math.sin(a) * 0.036; g.color(pick(rnd, CRUST), 0.8 + 0.4 * rnd()).mat(0.8); g.tube([[x + w / 2 + c, y + 0.02, z + s], [x + w / 2 + c * 1.6, y + 0.3, z + s * 1.3], [x + w / 2 + c * 2.4, y + 0.5 + 0.08 * rnd(), z + s * 1.5]], (t) => 0.024 * Math.sqrt(Math.max(0.12, 1 - Math.pow(Math.abs(2 * t - 1), 4))), 6); }
+    } else if (bread) { w = 0.27 + 0.05 * rnd(); loaf(x + w / 2, w / 2 - 0.02); }
+    else if (meat && r < 0.55) {
+      // jambons et saucissons pendus à la tringle, bocaux dessous
+      w = 0.24; const h = y + 1.35; g.color([0.3, 0.29, 0.28]).mat(0.35, 0.9); g.bar([x, h + 0.22, z], [x + w, h + 0.22, z], 0.006, 4);
+      for (let k = 0; k < 3; k++) { const l = 0.13 + 0.06 * rnd(); g.color([0.24, 0.075, 0.05], 0.8 + 0.5 * rnd()).mat(0.6); g.ball(x + 0.05 + k * 0.07, h + 0.2 - l, z, 0.026, l, 0.026, 6); }
+      g.color([0.42, 0.2, 0.09]).mat(0.25); g.cyl(x + 0.07, y, z, 0.045, 0.045, 0.12, 9); g.cyl(x + 0.17, y, z, 0.045, 0.045, 0.12, 9); g.color([0.5, 0.05, 0.04]).mat(0.6); g.cyl(x + 0.07, y + 0.12, z, 0.047, 0.047, 0.014, 9); g.cyl(x + 0.17, y + 0.12, z, 0.047, 0.047, 0.014, 9);
+    } else if (press && r < 0.7) {
+      // revues en présentoir
+      w = 0.24; for (const [dz, dy] of [[-0.04, 0.14], [0.02, 0]]) { const c = pick(rnd, INK); g.color(WHITE).mat(0.45); g.box(x + w / 2, y + dy, z + dz, 0.21, 0.28, 0.006); g.color(c).mat(0.4); g.box(x + w / 2, y + dy + 0.215, z + dz + 0.004, 0.19, 0.045, 0.003); g.color(pick(rnd, INK), 0.6).mat(0.4); g.box(x + w / 2, y + dy + 0.03, z + dz + 0.004, 0.17, 0.16, 0.003); }
+    } else if (bikes && r < 0.4) {
+      // pneu pendu au mur de la vitrine
+      w = 0.7; if (x + w > x1) break; const P = []; for (let k = 0; k <= 20; k++) { const a = k / 20 * 6.2832; P.push([x + 0.35 + Math.cos(a) * 0.32, y + 0.36 + Math.sin(a) * 0.32, z]); } g.color([0.018, 0.018, 0.019]).mat(0.8); g.tube(P, 0.014, 6, false);
+    } else if (care || bikes || press || r < 0.3) {
+      w = 0.17 + 0.09 * rnd(); const h = 0.10 + 0.09 * rnd(), n = 1 + Math.floor(rnd() * 3), c = care ? WHITE : KRAFT, i = pick(rnd, INK);
+      for (let k = 0; k < n; k++) carton(x + w / 2, y + k * (h + 0.002), w - 0.02, h, c, care ? [0.55, 0.62, 0.6] : WHITE, care ? INK[2] : i);
+    } else if (r < 0.65) { const c = pick(rnd, GLASS), l = rnd() < 0.8 ? [0.66, 0.62, 0.5] : null; w = 0.27; for (let k = 0; k < 3; k++) bottle(x + 0.05 + k * 0.085, (k % 2) * 0.03 - 0.015, c, 0.28 + 0.02 * (k % 2), l); }
+    else { w = 0.42; if (x + w > x1) break; crate(x + w / 2, 0.4, [[0.52, 0.05, 0.03], [0.62, 0.24, 0.02], [0.28, 0.40, 0.05], [0.60, 0.48, 0.05]]); }
+    x += w + 0.03 + 0.07 * rnd();
+  }
 }
 
 /** Store banne rayé : de x0 à x1, accroché à la hauteur y, avancée dz, lambrequin. */

@@ -77,8 +77,9 @@ export function placeDecals(world) {
       s += (rnd() < 0.35 ? 9 : 40 + 190 * (1 - f)) * (0.6 + 0.8 * rnd());
       if (s >= c.s1 - 25 || !paved(s) || vill(s) > 0.3) continue;
       const h = world.halfAt(s), word = rnd() < 0.72, rect = word ? words[Math.floor(rnd() * words.length)] : signs[Math.floor(rnd() * signs.length)];
-      const hu = word ? Math.min(h - 0.5, 1.2 + rnd() * 1.0) : 0.4 + rnd() * 0.35;
-      add({ s, u: (rnd() - 0.5) * 2 * Math.max(0, h - hu - 0.35), hv: word ? hu * (0.36 + rnd() * 0.16) : hu * (1.1 + rnd() * 0.4), hu, rot: (rnd() - 0.5) * 0.16, kind: T.PAINT, a: 0.35 + rnd() * 0.45, rect, tint: cols[Math.floor(rnd() * cols.length)] });
+      // dans une seule voie, entre la ligne médiane et la rive ; le plus souvent à droite, celle des coureurs
+      const free = h - 0.62, hu = word ? Math.min(free / 2, 0.85 + rnd() * 0.45) : 0.4 + rnd() * 0.35, side = rnd() < 0.72 ? 1 : -1;
+      add({ s, u: side * (0.14 + hu + rnd() * Math.max(0, free - 2 * hu)), hv: word ? hu * (0.46 + rnd() * 0.2) : hu * (1.1 + rnd() * 0.4), hu, rot: (rnd() - 0.5) * 0.06, kind: T.PAINT, a: 0.35 + rnd() * 0.45, rect, tint: cols[Math.floor(rnd() * cols.length)] });
     }
   }
   // lignes de la course
@@ -88,7 +89,7 @@ export function placeDecals(world) {
   for (const k of koms) line(k.s1, 0.2, 2, 0.95);
   const fin = R.toS ? R.toS(R.length) : s1 - 1;
   line(fin, 0.5, 3, 1);
-  if (paved(fin - 9)) add({ s: fin - 9, hv: 0.9, hu: Math.min(2.4, world.halfAt(fin) - 0.4), kind: T.PAINT, a: 0.95, rect: ART.arrivee });
+  if (paved(fin - 9)) for (const side of [-1, 1]) { const w = (world.halfAt(fin) - 0.62) / 2; add({ s: fin - 9, u: side * (0.14 + w), hv: 0.7, hu: w, kind: T.PAINT, a: 0.95, rect: ART.arrivee }); }
   return out.sort((a, b) => a.s - b.s);
 }
 
@@ -216,7 +217,7 @@ void roadDecals(vec2 uv2, float cellF, vec2 g1, vec2 g2, float px, inout vec3 al
       // réparation : enrobé plus récent, bord scellé d'un cordon de bitume, à peine plus haut que la route
       vec2 e = hs - abs(q); float wob = 0.05 * (vnoise(q * 5.0 + sd * 70.0) - 0.5), b = min(e.x, e.y) + wob, w = max(0.006, px);
       float in1 = smoothstep(-w, w, b), rim = in1 * (1.0 - smoothstep(0.035 - w, 0.035 + w, b));
-      vec3 neuf = alb * mix(0.42, 0.80, sd) * vec3(1.0, 1.0, 1.02);
+      vec3 neuf = alb * mix(0.60, 0.88, sd) * vec3(1.0, 1.0, 1.02);
       alb = mix(alb, neuf, in1 * a); alb = mix(alb, vec3(0.022), rim * 0.75 * a); rough = mix(rough, 0.62, rim * a);
       tn = normalize(tn + vec3(-sign(q.x) * step(e.x, e.y), -sign(q.y) * step(e.y, e.x), 0.0) * -0.25 * rim * (1.0 - smoothstep(0.02, 0.06, px)));
     } else if (kd < 2.5) {

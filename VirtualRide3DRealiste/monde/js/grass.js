@@ -38,7 +38,7 @@ vec2 muv = (wp - uMapV.xy) / uMapV.z;
 vec4 G = texture2D(tVGH, muv);
 vec4 C = texture2D(tVGC, muv);
 float dist = length(vec3(wp.x, G.x + uMapV.w, wp.y) - uCamG);
-float keep = min(1.0, pow(uGQ.y / max(dist, 0.1), 1.55));
+float keep = min(1.0, pow(uGQ.y / max(dist, 0.1), 1.55));   // uGQ.y suit la focale : au téléobjectif, l'herbe est vue de près
 vec2 rnd = h22(wp * 3.17 + aB.w * 7.0);
 // touffes : hauteur, port et teinte varient ensemble
 float cl = vnoise(wp * 1.15), cl2 = vnoise(wp * 0.31 + 4.7), tuft = 0.55 + 0.9 * cl * (0.5 + cl2);
@@ -47,6 +47,7 @@ float alive = step(aB.z, keep) * step(rnd.x * 0.9 + 0.05, G.y * (0.55 + 0.75 * c
 float hgt = G.z * tuft * (0.55 + 0.75 * rnd.y) * (0.25 + 0.75 * edge) * smoothstep(0.35, 3.5, dist);   // écartée devant l'objectif
 // moins de brins au loin : plus larges, à couverture égale
 float wid = (0.0042 + 0.0050 * aB.w) * min(pow(1.0 / keep, 0.80), 11.0) * (0.75 + 0.5 * smoothstep(0.1, 0.5, G.z));
+wid = min(wid, 0.075 * hgt);   // un brin court reste un brin, pas un cône
 vec4 gN = texture2D(tVGN, muv);
 float lift = 0.10 * (1.0 - smoothstep(1.0, 1.7, gN.z * 8.0));   // l'accotement de la route recouvre le bord du terrain
 float t = aT.x, ang = aB.w * 6.2831853 + cl2 * 5.0;
@@ -167,7 +168,8 @@ export class Grass {
     this.group.visible = gh !== null && p.y - gh < Q.R * 0.8;   // vue d'hélicoptère : la texture du sol suffit
     if (!this.group.visible) return;
     this.ground.update(dt, camera);
-    this.uCam.copy(p); this.uQ.w = dt;
+    const zoom = Math.min(2.2, Math.max(1, 0.43 / Math.tan(camera.fov * Math.PI / 360)));   // 1 jusqu'à 24 mm
+    this.uCam.copy(p); this.uQ.w = dt; this.uQ.y = Q.d0 * zoom;
     const ci = Math.floor(p.x / PATCH), cj = Math.floor(p.z / PATCH), S = this._s, C = this.cells, L = this.levels, R = Q.R + 4;
     this.uGO.set(ci * PATCH, 0, cj * PATCH);
     camera.updateMatrixWorld();
@@ -180,7 +182,7 @@ export class Grass {
       S.center.set(wx, y, wz);
       if (!this.frustum.intersectsSphere(S)) continue;
       const d = Math.max(0, Math.hypot(d2, p.y - y) - PATCH * 0.75);
-      let i = L.length - 1; while (i > 0 && d < L[i].near) i--;
+      let i = L.length - 1; while (i > 0 && d < L[i].near * zoom) i--;
       const l = L[i], A = l.geo.attributes.aP.array;
       if (l.k * 2 + 2 > A.length) continue;
       A[l.k * 2] = C[q] * PATCH; A[l.k++ * 2 + 1] = C[q + 1] * PATCH;

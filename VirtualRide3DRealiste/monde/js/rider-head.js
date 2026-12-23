@@ -37,18 +37,18 @@ export function headForms(HF, M, J, detail) {
     // branche et angle de la mâchoire, pommette, joue creuse d'un coureur affûté
     L.push(cone(at(sx * 0.053, -0.054, 0.0), at(sx * (f ? 0.012 : 0.016), -0.1, 0.06), (f ? 0.0145 : 0.017) * q, 0.0155 * q, 0.022));
     L.push(elp(ell(at(sx * 0.044, -0.02, 0.0585), U, X, 0.021 * q, 0.013 * q, 0.02 * q), 0.026));
-    L.push(cut(ball(at(sx * 0.069, -0.059, 0.066), 0.0195 * q, 0.03)));
+    L.push(cut(ball(at(sx * (f ? 0.0725 : 0.07), -0.059, 0.066), (f ? 0.0155 : 0.0185) * q, 0.03)));
     // cou : du derrière de l'oreille à la clavicule
     L.push(cone(at(sx * 0.054, -0.056, -0.034), J.neck.clone().addScaledVector(X, sx * 0.026).add(V(0, -0.012, 0.04)), 0.0135, 0.0125, 0.022));
   }
   L.push(ball(at(0, -0.099, 0.0675), (f ? 0.0185 : 0.0215) * q, 0.026));                             // menton
   L.push(elp(ell(at(0, 0.0205, 0.0835), U, X, 0.05 * q, (f ? 0.0095 : 0.012) * q, 0.0135 * q), 0.018));   // arcades
   for (const sx of [-1, 1]) L.push(cut(ball(at(sx * 0.0325, 0.0, 0.099), 0.0255 * q, 0.013)));       // orbites
-  L.push(cone(at(0, 0.004, 0.0865), at(0, -0.04, 0.1115), 0.0072 * q, 0.0105 * q, 0.012));           // arête du nez
-  L.push(ball(at(0, -0.0445, 0.1115), 0.0112 * q, 0.008));                                           // pointe
+  L.push(cone(at(0, 0.004, 0.0865), at(0, -0.04, 0.1115), (f ? 0.0058 : 0.0072) * q, (f ? 0.0086 : 0.0105) * q, 0.012));           // arête du nez
+  L.push(ball(at(0, -0.0445, f ? 0.1105 : 0.1115), (f ? 0.0093 : 0.0112) * q, 0.008));                                           // pointe
   for (const sx of [-1, 1]) {
-    L.push(ball(at(sx * 0.0118, -0.0475, 0.1), 0.0083 * q, 0.007));                                  // aile du nez
-    L.push(cut(ball(at(sx * 0.0062, -0.0585, 0.1045), 0.0044 * q, 0.004)));                          // narine
+    L.push(ball(at(sx * (f ? 0.0102 : 0.0118), -0.0475, 0.1), (f ? 0.0068 : 0.0083) * q, 0.007));                                  // aile du nez
+    L.push(cut(ball(at(sx * (f ? 0.0055 : 0.0062), -0.0585, 0.1045), (f ? 0.0036 : 0.0044) * q, 0.004)));                          // narine
   }
   L.push(elp(ell(at(0, -0.0668, 0.0912), U, X, 0.0215 * q, (f ? 0.0062 : 0.0053) * q, 0.0082 * q), 0.006));   // lèvres
   L.push(elp(ell(at(0, -0.0787, 0.0892), U, X, 0.0185 * q, (f ? 0.0075 : 0.0068) * q, 0.0082 * q), 0.006));
@@ -163,9 +163,14 @@ export function headgear(HF, M, gear, detail) {
         if (peak) d = smin(d, sdRoundCone(H.x + (x - H.x) * 0.2, y, z, peak[0], peak[1], 0.0085, 0.006), 0.008);
         return d;
       },
-      inner: (x, y, z) => ss(0.0022, 0.006, -shell(x, y, z)),
+      inner: (x, y, z) => Math.max(0, Math.min(1, -shell(x, y, z) / 0.02)),       // profondeur sous la coque (20 mm : 1)
       cull: (x, y, z) => { const [u, f] = uf(y, z); return u > helmetRim(f) + 0.02 && shell(x, y, z) < -0.017; },
     });
+    if (detail) {
+      // calotte sombre sous la coque : par les aérations, on voit la chevelure dans l'ombre, pas le jour de l'autre côté
+      const C = ell(at(0, 0.017, -0.01), U, X, 0.0775 * hs, 0.092 * hs, 0.1 * hs);
+      P.push({ part: 'helmet', grid: 0.016, d: (x, y, z) => { const [u, f] = uf(y, z); return Math.max(sdEllipsoidF(x, y, z, C), helmetRim(f) + 0.012 - u); }, inner: () => 1 });
+    }
     // jugulaire : de la tempe et de l'arrière de l'oreille jusque sous le menton
     for (const sx of [-1, 1]) {
       const j = at(sx * 0.0735, -0.054, 0.012), c = at(sx * 0.03, -0.114, 0.04);

@@ -117,12 +117,12 @@ export function advance(a, o, dt, c) {
   }
   a.chain = (a.chain + (a.crank - before) * 0.105) % 0.0254;    // m de chaîne passés (deux maillons par période)
   if (a.crank > 1e4) a.crank -= TAU * 1000;
-  /* --- souffle : de 14 à 52 par minute, lèvres entrouvertes puis bouche ouverte --- */
+  /* --- souffle : de 14 à 52 par minute, bouche fermée, puis lèvres entrouvertes, puis bouche ouverte --- */
   const hard = Math.max(a.effort, a.fatigue * 0.9);
   a.breathPh = (a.breathPh + dt * TAU * (0.24 + 0.63 * hard)) % TAU;
   a.breath = 0.5 + 0.5 * Math.sin(a.breathPh + 0.4 * Math.sin(a.breathPh));
   const e2 = clamp(hard, 0, 1) ** 1.6;
-  let jaw = 0.025 + e2 * (0.13 + 0.1 * a.breath);
+  let jaw = ease(0.5, 0.75, hard) * (0.012 + 0.018 * a.breath) + ease(0.72, 1.05, hard) * (0.1 + 0.1 * a.breath);
   /* --- tête et regard --- */
   a.glanceT -= dt;
   if (a.glanceT < 0) {

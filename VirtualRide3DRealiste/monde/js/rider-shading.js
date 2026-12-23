@@ -9,7 +9,7 @@
    Le relief est une hauteur (m) calculée au pixel, changée en normale par ses dérivées ; chaque détail s'efface quand il devient plus fin
    que le pixel (ni scintillement ni moirage). */
 import * as THREE from 'three';
-import { REGION as R, BONES } from './body.js';
+import { REGION as R, BONES, EDGE } from './body.js';
 import { KIND } from './gbuffer.js';
 import { NOISE } from './glsl.js';
 import { FLUTTER } from './cloth.js';
@@ -66,7 +66,7 @@ vec3 bodyMorph(vec3 p, vec3 n) {
   if (aLoc.w > 29.5) {
     // mèches : elles volettent, de plus en plus vers la pointe
     float t = fract(aLoc.w), v = rowState(0, y).x;
-    p += t * t * (0.004 + 0.0011 * min(v, 15.0)) * vec3(sin(uTimeR * 9.0 + aRef.x * 900.0), 0.6 * sin(uTimeR * 7.3 + aRef.x * 1300.0), 0.5 * sin(uTimeR * 11.0 + aRef.x * 700.0));
+    p += t * t * (0.0025 + 0.0011 * min(v, 15.0)) * vec3(sin(uTimeR * 9.0 + aRef.x * 900.0), 0.6 * sin(uTimeR * 7.3 + aRef.x * 1300.0), 0.5 * sin(uTimeR * 11.0 + aRef.x * 700.0));
   }
   return p;
 }
@@ -96,12 +96,13 @@ void lodFade(float f) {
 `;
 /** Normale déformée par une hauteur h (m) connue au pixel (dérivées d'écran). */
 export const BUMP = /* glsl */`
-vec3 bumpN(vec3 N, vec3 P, float h, float amt) {
+vec3 bumpN(vec3 N, vec3 P, float h, float jump) {
   vec3 sx = dFdx(P), sy = dFdy(P), r1 = cross(sy, N), r2 = cross(N, sx);
   float det = dot(sx, r1);
-  vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2) * amt / max(abs(det), 1e-12);
-  // pente bornée : au bord d'une matière, la hauteur saute d'un pixel à l'autre (sinon : des points brillants)
-  return normalize(N - g * min(1.0, 0.7 / max(length(g), 1e-6)));
+  vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2) / max(abs(det), 1e-12);
+  // pente bornée ; au-delà de jump, ce n'est plus un relief mais un saut d'une matière à l'autre : rien (sinon, des points brillants)
+  float s = length(g);
+  return normalize(N - g * min(1.0, 0.7 / max(s, 1e-6)) * (1.0 - smoothstep(jump, jump * 1.5, s)));
 }
 `;
 
@@ -126,10 +127,10 @@ uniform vec3 uShorts, uSock, uShoe, uGlove;
 uniform float uWetB;
 uniform sampler2D uKit;       // planche des dossards et des inscriptions (kitAtlas)
 // surface au pixel
-float bRough, bMetal, bCoat, bCoatR, bAO, bH, bSss, bSpec; vec3 bSheen, bHairT, bHairC; int bKind;
+float bRough, bMetal, bCoat, bCoatR, bAO, bH, bSss, bSpec; vec3 bSheen, bHairT, bHairC; int bKind; bool bSuit;
 float band(float x, float a, float b, float w) { return smoothstep(a - w, a + w, x) * (1.0 - smoothstep(b - w, b + w, x)); }
 float seam(float d, float r) { return exp(-d * d / (r * r)); }
-vec3 hairColor(float seed) { float k = fract(seed * 7.31); return k < 0.35 ? vec3(0.022, 0.013, 0.008) : k < 0.65 ? vec3(0.05, 0.026, 0.013) : k < 0.85 ? vec3(0.14, 0.078, 0.034) : vec3(0.24, 0.15, 0.065); }
+vec3 hairColor(float seed) { float k = fract(seed * 7.31); return k < 0.35 ? vec3(0.022, 0.013, 0.008) : k < 0.65 ? vec3(0.05, 0.026, 0.013) : k < 0.85 ? vec3(0.14, 0.078, 0.034) : vec3(0.25, 0.145, 0.07); }
 // inscription ou chiffre de la planche : case i d'une grille 8 × 8
 float kit(vec2 uv, float i) { uv = clamp(uv, 0.0, 1.0); vec2 c = vec2(mod(i, 8.0), floor(i / 8.0)); return texture(uKit, (c + vec2(uv.x, 1.0 - uv.y)) / 8.0).r; }
 float word(vec2 uv, float line) { if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0; return texture(uKit, vec2(uv.x, (line + 1.0 - uv.y) / 8.0)).r; }
@@ -147,21 +148,24 @@ vec3 skinSurface(vec3 tone, float px, vec4 s0, vec4 s3, int code, bool ok) {
     // joues, nez, oreilles et pommettes plus rouges ; l'effort et le froid les empourprent
     red += (0.35 + 0.65 * effort) * (0.55 * exp(-pow2((ax - 0.043) / 0.022) - pow2((u + 0.032) / 0.022)) * smoothstep(0.02, 0.05, f) + 0.45 * exp(-pow2(ax / 0.016) - pow2((u + 0.045) / 0.016)) * smoothstep(0.09, 0.105, f) + 0.5 * smoothstep(0.076, 0.084, ax));
     // cheveux courts sous le casque, favoris et nuque ; barbe rasée de quelques-uns
-    float n = vnoise3(p * vec3(700.0, 420.0, 700.0));
+    float n = mix(0.5, vnoise3(p * vec3(700.0, 420.0, 700.0)), 1.0 - smoothstep(0.0006, 0.0016, px));
     float line = smoothstep(0.004, -0.012, f - 0.012 + 0.35 * max(0.0, -u - 0.02)) * smoothstep(-0.062, -0.045, u) * smoothstep(0.052, 0.062, ax + 0.9 * max(0.0, -f - 0.02));
     line *= 1.0 - smoothstep(0.0775, 0.0795, ax) * smoothstep(-0.045, -0.03, f);
     hair = line * (0.62 + 0.38 * n);
     float beard = fract(s0.w * 13.7);
     float zone = max(smoothstep(-0.046, -0.062, u - 0.55 * max(0.0, ax - 0.03) + 0.02 * smoothstep(0.05, 0.03, ax)) * smoothstep(-0.02, 0.015, f), 0.8 * exp(-pow2(ax / 0.024) - pow2((u + 0.06) / 0.006)) * smoothstep(0.07, 0.085, f));
     zone *= 1.0 - smoothstep(0.02, 0.008, length(vec2(ax * 0.55, u + 0.0725))) * 0.9;
-    hair = max(hair, zone * step(vLook.w, 9.5) * smoothstep(0.35, 0.95, beard) * (0.35 + 0.5 * n));
+    hair = max(hair, zone * step(vLook.w, 9.5) * smoothstep(0.35, 0.95, beard) * (0.34 + 0.24 * n));
     // sourcils
     float bx = clamp((ax - 0.014) / 0.034, 0.0, 1.0), by = u - 0.0235 - 0.006 * bx * (1.6 - bx);
-    hair = max(hair, (1.0 - smoothstep(0.0022, 0.0042, abs(by) * (0.7 + bx))) * step(0.012, ax) * smoothstep(0.052, 0.045, ax) * step(0.05, f) * (0.6 + 0.4 * n));
+    float brow = (1.0 - smoothstep(0.0018, 0.0046, abs(by) * (0.7 + bx))) * step(0.012, ax) * smoothstep(0.052, 0.045, ax) * step(0.05, f) * (0.7 + 0.3 * n);
+    hair = max(hair, brow); c *= 1.0 - 0.55 * brow;
     // lèvres et intérieur de la bouche : la bande étroite de la commissure s'étire quand la mâchoire descend
     float lip = (1.0 - smoothstep(0.75, 1.05, length(vec2(ax / 0.0225, (u + 0.0726) / 0.0118)))) * smoothstep(0.075, 0.085, f);
     c = mix(c, c * vec3(0.93, 0.62, 0.6), lip * 0.75);
-    float mo = smoothstep(0.0214, 0.0188, ax) * (1.0 - smoothstep(0.0005, 0.0013, abs(u + 0.0727))) * step(0.06, f);
+    // bouche fermée : un simple trait d'ombre entre les lèvres ; il devient l'intérieur sombre de la bouche quand la mâchoire descend
+    float open = smoothstep(0.012, 0.05, rowState(2, int(vSkinTone.w + 0.5)).x);
+    float mo = smoothstep(0.0214, 0.0188, ax) * (1.0 - smoothstep(0.0003 + 0.0002 * open, 0.0011 + 0.0002 * open, abs(u + 0.0727 + 0.0006 * (1.0 - open) * cos(ax * 260.0)))) * step(0.06, f) * (0.55 + 0.45 * open);
     c = mix(c, vec3(0.035, 0.008, 0.007), mo); bSpec *= 1.0 - 0.8 * mo; hair *= 1.0 - mo;
     bRough = mix(bRough, 0.36, lip);
     // narines
@@ -170,7 +174,7 @@ vec3 skinSurface(vec3 tone, float px, vec4 s0, vec4 s3, int code, bool ok) {
     h += 0.00035 * lip * (sin(vLoc.x * 5200.0) * 0.5);
     // ride du lion et pattes d'oie à l'effort
     float sq = rowState(4, int(vSkinTone.w + 0.5)).w;
-    h -= sq * 0.0007 * (seam(ax - 0.006 - 0.15 * (u - 0.02), 0.0011) * band(u, 0.012, 0.034, 0.004) + seam(fract((u + 0.4 * (ax - 0.05)) * 210.0) - 0.5, 0.25) * band(ax, 0.05, 0.06, 0.003) * band(u, -0.012, 0.012, 0.004) * 0.5);
+    h -= smoothstep(0.3, 0.9, sq) * 0.0006 * (seam(ax - 0.006 - 0.15 * (u - 0.02), 0.0011) * band(u, 0.012, 0.034, 0.004) + seam(fract((u + 0.4 * (ax - 0.05)) * 210.0) - 0.5, 0.25) * band(ax, 0.05, 0.06, 0.003) * band(u, -0.012, 0.012, 0.004) * 0.5);
   } else if (ok) {
     // bronzage du cycliste : la peau que la manche, le cuissard ou la chaussette couvre d'habitude reste claire près de l'ourlet
     float e = code == 2 ? vLoc.x : code == 5 ? vLoc.x : code == 6 ? -vLoc.x : 1.0;
@@ -190,10 +194,10 @@ vec3 skinSurface(vec3 tone, float px, vec4 s0, vec4 s3, int code, bool ok) {
   // l'effort rougit toute la peau
   red += 0.22 * effort;
   c *= mix(vec3(1.0), vec3(1.05, 0.85, 0.81), clamp(red, 0.0, 1.0));
-  if (hair > 0.0) { vec3 hc = hairColor(s0.w); c = mix(c, hc * 1.1, hair * 0.88); bSss *= 1.0 - 0.8 * hair; bRough = mix(bRough, 0.62, hair); h += 0.0006 * hair * vnoise3(p * vec3(1100.0, 500.0, 1100.0)); }
+  if (hair > 0.0) { vec3 hc = hairColor(s0.w); c = mix(c, min(hc * 1.1, c * 0.75), hair * 0.88); bSss *= 1.0 - 0.8 * hair; bRough = mix(bRough, 0.62, hair); h += 0.0006 * hair * vnoise3(p * vec3(1100.0, 500.0, 1100.0)); }
   // pores et fins plis
   float fine = 1.0 - smoothstep(0.0005, 0.0014, px);
-  if (fine > 0.0) h += fine * (0.00014 * vnoise3(p * 1500.0) + 0.00022 * vnoise3(p * 620.0));
+  if (fine > 0.0) h += fine * (0.00006 * vnoise3(p * 1500.0) + 0.0001 * vnoise3(p * 620.0));
   // sueur : un film brillant, irrégulier, avec des gouttes
   float film = sweat * (0.35 + 0.65 * smoothstep(0.35, 0.75, vnoise3(p * 48.0)));
   if (fine > 0.0) { float dr = smoothstep(0.7, 0.86, vnoise3(p * vec3(420.0, 300.0, 420.0))) * sweat; h += fine * dr * 0.0007; film = max(film, dr); }
@@ -205,10 +209,10 @@ vec3 skinSurface(vec3 tone, float px, vec4 s0, vec4 s3, int code, bool ok) {
   return c;
 }
 
-vec3 clothSurface(int reg, vec3 col, float px, vec4 s0, vec4 s1, vec4 s3, int code, bool ok, float hem) {
+vec3 clothSurface(int reg, vec3 col, float px, vec4 s0, vec4 s1, vec4 s3, int code, bool ok) {
   bKind = 0; bSpec = 0.55;
   vec3 p = vRef.xyz, c = col;
-  float h = 0.0, fine = 1.0 - smoothstep(0.0006, 0.002, px), v = vLoc.x, a = vLoc.y, sweat = s0.z;
+  float h = 0.0, fine = 1.0 - smoothstep(0.0006, 0.002, px), fs = 1.0 - smoothstep(0.0006, 0.0016, px), v = vLoc.x, a = vLoc.y, sweat = s0.z;
   bool jersey = reg == ${R.JERSEY};
   bRough = jersey ? 0.68 : 0.5; bSheen = c * 0.35 + (jersey ? 0.05 : 0.018);
   // plis : bruit étiré en travers de la traction ; l'amplitude suit la pose
@@ -242,20 +246,17 @@ vec3 clothSurface(int reg, vec3 col, float px, vec4 s0, vec4 s1, vec4 s3, int co
     float dorsal = step(0.0, vLoc.z), aa = abs(a), w = max(px, 0.0005);
     // flancs d'une maille plus sombre, coutures
     float sd = aa - 0.15 - 0.02 * v, under = 1.0 - smoothstep(0.24, 0.32, v);   // jusque sous l'aisselle
-    c *= 1.0 - 0.18 * smoothstep(-w, w, sd) * under;
-    float st = seam(sd, 0.0012 + w * 0.6) * under; h -= 0.0009 * st; c *= 1.0 - 0.22 * st;
-    // bande élastique du bas
-    float eb = band(v, -0.002, 0.011, w);
-    h += 0.0007 * eb; c *= 1.0 - 0.16 * eb; h -= 0.0008 * seam(v - 0.0125, 0.0012);
+    if (bSuit) c = mix(c, uShorts + 0.004, smoothstep(-w, w, sd) * under); else c *= 1.0 - 0.18 * smoothstep(-w, w, sd) * under;
+    float st = seam(sd, 0.0012 + w * 0.6) * under; h -= 0.0009 * fs * st; c *= 1.0 - 0.22 * st;
     if (dorsal > 0.5) {
       // trois poches : ouvertures élastiques, coutures verticales
-      float top = 0.128 - 0.02 * smoothstep(0.035, 0.115, aa), in3 = 1.0 - smoothstep(0.112, 0.114, aa);
-      float ln = seam(v - top, 0.0014 + w * 0.5) * in3, vt = (seam(aa - 0.0365, 0.001 + w * 0.5) + seam(aa - 0.113, 0.001 + w * 0.5)) * step(v, top) * step(0.012, v);
-      h += (0.0016 * smoothstep(top + 0.002, top - 0.001, v) * in3 - 0.0007 * vt); c *= 1.0 - 0.5 * ln - 0.28 * vt;
+      float top = 0.128 - 0.02 * smoothstep(0.035, 0.115, aa), in3 = bSuit ? 0.0 : 1.0 - smoothstep(0.112, 0.114, aa);
+      float ln = seam(v - top, 0.0014 + w * 0.5) * in3, vt = (seam(aa - 0.0365, 0.001 + w * 0.5) + seam(aa - 0.113, 0.001 + w * 0.5)) * step(v, top) * step(0.012, v) * (bSuit ? 0.0 : 1.0);
+      h += (0.0016 * smoothstep(top + 0.002, top - 0.001, v) * in3 - 0.0007 * fs * vt); c *= 1.0 - 0.5 * ln - 0.28 * vt;
       c *= 1.0 - 0.35 * band(v, top, top + 0.012, 0.004) * in3 * (0.4 + 0.6 * smoothstep(0.03, 0.06, aa));   // ombre dans l'ouverture
       // barre et gel qui dépassent des poches des côtés
       vec2 q = vec2(aa - 0.074, v - top - 0.004);
-      float snack = (1.0 - smoothstep(0.0125 - w, 0.0125 + w, abs(q.x))) * band(q.y, -0.002, 0.011, w) * step(0.35, fract(s0.w * 5.3 + (a > 0.0 ? 0.5 : 0.0)));
+      float snack = (1.0 - smoothstep(0.0125 - w, 0.0125 + w, abs(q.x))) * band(q.y, -0.002, 0.011, w) * step(0.35, fract(s0.w * 5.3 + (a > 0.0 ? 0.5 : 0.0))) * (bSuit ? 0.0 : 1.0);
       if (snack > 0.0) { vec3 wrap = a > 0.0 ? vec3(0.75, 0.55, 0.05) : vec3(0.65, 0.08, 0.06); c = mix(c, wrap, snack); bRough = mix(bRough, 0.28, snack); h += 0.0022 * snack; }
       // dossards sur les hanches : papier plastifié, épinglé, froissé
       vec2 b = vec2(a - sign(a) * 0.0755, v - 0.066);
@@ -288,27 +289,32 @@ vec3 clothSurface(int reg, vec3 col, float px, vec4 s0, vec4 s1, vec4 s3, int co
     } else {
       // fermeture à glissière et sa patte
       float z = abs(p.x), zip = 1.0 - smoothstep(0.0022, 0.0022 + w, z);
-      h += 0.001 * (1.0 - smoothstep(0.004, 0.007, z)); c = mix(c, vec3(0.03), zip * 0.85); bMetal = zip * 0.4 * fine;
-      h -= 0.0008 * seam(z - 0.0075, 0.001);
+      h += 0.001 * fs * (1.0 - smoothstep(0.004, 0.007, z)); c = mix(c, vec3(0.03), zip * 0.85); bMetal = zip * 0.4 * fine;
+      h -= 0.0008 * fs * seam(z - 0.0075, 0.001);
       float wd = word(vec2(p.x / 0.2 + 0.5, (v - 0.29) / 0.046), 2.0 + floor(vAccent.w + 0.5));
       c = mix(c, dot(c, vec3(0.33)) > 0.28 ? vec3(0.02) : vec3(0.88), wd * 0.95);
       c *= 1.0 - 0.3 * max(uWetB, sweat * smoothstep(0.12, 0.0, abs(p.x)) * band(v, 0.2, 0.32, 0.05));
     }
+  } else if (jersey && code == 3 && ok) {
+    // combinaison de chrono : avant-bras en tissu côtelé (il tient l'air au plus près de la peau), poignet sombre
+    float w = max(px, 0.0005), ang = atan(vLoc.y, vLoc.z), cuff = smoothstep(0.15 - w, 0.15 + w, v);
+    h += 0.0004 * sin(ang * 38.0) * (1.0 - smoothstep(0.0009, 0.0022, px)) * smoothstep(0.03, 0.036, v) - 0.0006 * fs * seam(v - 0.033, 0.001);
+    c = mix(c, uShorts + 0.004, cuff); c *= 1.0 - 0.25 * seam(v - 0.033, 0.0012 + w * 0.6);
   } else if (reg == ${R.SHORTS}) {
     float w = max(px, 0.0005);
     if (code == 5 && ok) {
       // bande de maintien siliconée au bas du cuissard, couture extérieure, inscription
       float g = smoothstep(-0.038 - w, -0.038 + w, v);
-      bRough = mix(bRough, 0.7, g); h += 0.0005 * g; h -= 0.0007 * seam(v + 0.039, 0.0011);
+      bRough = mix(bRough, 0.7, g); h += 0.0005 * g; h -= 0.0007 * fs * seam(v + 0.039, 0.0011);
       c += g * vec3(0.012);
       float ang = atan(vLoc.y, vLoc.z), sd = seam((ang - 1.95) * 0.08, 0.0012 + w * 0.5) + seam((ang - 0.75) * 0.08, 0.0012 + w * 0.5);
-      h -= 0.0007 * sd; c = mix(c, c * 0.6 + 0.012, sd * 0.6);
-      float wd = word(vec2((v + 0.105) / 0.062 * 0.5 + 0.5, (p.x < 0.0 ? -1.0 : 1.0) * (ang - 1.35) * 0.08 / 0.028 + 0.5), 2.0 + floor(vAccent.w + 0.5));
+      h -= 0.0007 * fs * sd; c = mix(c, c * 0.6 + 0.012, sd * 0.6);
+      float wd = word(vec2((p.x < 0.0 ? 1.0 : -1.0) * (v + 0.105) / 0.124 + 0.5, (1.35 - ang) * 0.08 / 0.028 + 0.5), 2.0 + floor(vAccent.w + 0.5));
       c = mix(c, mix(vec3(0.75), vJersey.rgb, 0.5), wd * 0.9);
       c = mix(c, vJersey.rgb * 0.75, g * band(v, -0.012, -0.006, w) * 0.9);
     } else if (code == 0 && ok && vLoc.z > 0.0) {
       // contour de la peau de chamois
-      float sd = seam(abs(a) - 0.058 - 0.5 * max(0.0, -v - 0.02), 0.0013 + w * 0.5); h -= 0.0008 * sd; c = mix(c, c * 0.55, sd * 0.6);
+      float sd = seam(abs(a) - 0.058 - 0.5 * max(0.0, -v - 0.02), 0.0013 + w * 0.5); h -= 0.0008 * fs * sd; c = mix(c, c * 0.55, sd * 0.6);
     }
     float sp = s3.x * smoothstep(0.42, 0.68, 0.5 * vnoise3(p * 190.0) + 0.3 * vnoise3(p * 47.0) + 0.3 * vnoise3(p * 430.0)) * (code == 0 ? smoothstep(0.12, 0.02, abs(a)) * step(0.0, vLoc.z) : smoothstep(0.02, -0.04, vLoc.z) * 0.8);
     c = mix(c, vec3(0.085, 0.066, 0.048), clamp(sp, 0.0, 0.85)); bRough = mix(bRough, 0.8, sp);
@@ -322,7 +328,6 @@ vec3 clothSurface(int reg, vec3 col, float px, vec4 s0, vec4 s1, vec4 s3, int co
     vec3 q = p * (jersey ? 1150.0 : 1500.0);
     h += knit * 0.00007 * (sin(q.x + q.y) * sin(q.y - q.z + sin(q.x) * 0.5));
   }
-  h += 0.0007 * smoothstep(0.1, 0.3, hem);
   bH = h;
   return c;
 }
@@ -330,10 +335,10 @@ vec3 clothSurface(int reg, vec3 col, float px, vec4 s0, vec4 s1, vec4 s3, int co
 vec3 eyeSurface(vec4 s0, vec4 s2, vec4 s4, float px) {
   // a, b : angles depuis l'axe de l'œil ; paupières : deux arcs qui se ferment
   float a = vLoc.x * vLoc.z, b = vLoc.y, open = 1.0 - s2.y, w = max(fwidth(b), 0.012);
-  float k = 1.0 - pow2(a / 0.92), top = mix(-0.2, 0.42 - 0.08 * s4.w, open) * k - 0.03 * a, bot = mix(-0.2, -0.32 + 0.06 * s4.w, open) * k - 0.02 * a;
+  float k = 1.0 - pow2(a / 0.92), top = mix(-0.2, 0.36 - 0.07 * s4.w, open) * k - 0.03 * a, bot = mix(-0.2, -0.32 + 0.06 * s4.w, open) * k - 0.02 * a;
   float in0 = smoothstep(-w, w, top - b) * smoothstep(-w, w, b - bot) * step(0.0, k);
   bKind = 1; bSss = 1.0; bRough = 0.45; bSpec = 0.8; bCoat = 0.15; bCoatR = 0.35; bAO *= 0.85;
-  vec3 lid = vSkinTone.rgb * vec3(0.93, 0.8, 0.76);
+  vec3 lid = vSkinTone.rgb * vec3(0.92, 0.83, 0.79);
   bH = 0.0009 * smoothstep(0.0, 0.14, max(b - top, bot - b));
   lid *= 1.0 - 0.35 * seam(b - top - 0.17, 0.035);                                        // pli de la paupière
   float lash = smoothstep(0.1, 0.0, abs(b - top)) * step(top, b + 0.01);
@@ -345,7 +350,7 @@ vec3 eyeSurface(vec4 s0, vec4 s2, vec4 s4, float px) {
   float fib = 0.6 + 0.8 * vnoise(vec2(an * 9.0, r * 9.0 + s0.w * 50.0)) * smoothstep(0.1, 0.45, r);
   // la cornée réfracte : le bord de l'iris opposé à la lumière s'éclaire ; ici, un dégradé vers le bas
   iris *= fib * (1.0 + 0.9 * smoothstep(0.1, -0.35, q.y)) * (1.0 - 0.75 * smoothstep(0.4, 0.47, r));
-  vec3 e = mix(iris, vec3(0.4, 0.36, 0.34) * (1.0 - 0.25 * pow2(a / 0.9)), smoothstep(0.455, 0.49, r));
+  vec3 e = mix(iris, vec3(0.5, 0.47, 0.45) * (1.0 - 0.25 * pow2(a / 0.9)), smoothstep(0.455, 0.49, r));
   e = mix(e, vec3(0.42, 0.1, 0.08), smoothstep(0.62, 0.86, -a) * 0.6);                    // caroncule, côté du nez
   e = mix(vec3(0.004), e, smoothstep(0.15, 0.175, r));
   e *= 1.0 - 0.6 * smoothstep(0.17, 0.0, top - b);                                        // ombre de la paupière et des cils
@@ -354,30 +359,8 @@ vec3 eyeSurface(vec4 s0, vec4 s2, vec4 s4, float px) {
   return mix(lid, e, in0);
 }
 
-vec3 bodyAlbedo() {
-  int row = int(vSkinTone.w + 0.5);
-  vec4 s0 = rowState(0, row), s1 = rowState(1, row), s2 = rowState(2, row), s3 = rowState(3, row), s4 = rowState(4, row);
-  int RG = int(vRef.w + 0.5);
-  float px = length(fwidth(vRef.xyz)) * 0.6;
-  int code = int(vLoc.w + 0.5); bool ok = abs(vLoc.w - float(code)) < 0.02 && fwidth(vLoc.w) < 0.02;
-  bRough = 0.5; bMetal = 0.0; bCoat = 0.0; bCoatR = 0.15; bSheen = vec3(0.0); bAO = vFx.x; bH = 0.0; bSss = 0.0; bSpec = 1.0; bKind = 0;
-  // peau, maillot, cuissard, chaussette ou gant : la zone la plus présente au pixel. Les poids des deux zones d'un bord (ourlet de
-  // la manche, du cuissard, de la chaussette, col, gant) se croisent exactement sur le bord : une ligne nette entre les sommets.
-  float hem = 0.0;
-  if (dot(vRegW, vec4(1.0)) > 0.01) {
-    float m = max(max(vRegW.x, vRegW.y), max(vRegW.z, vRegW.w));
-    // chaussette ou gant : les pieds sont en bas, les mains en haut (pose de référence)
-    RG = m == vRegW.x ? ${R.JERSEY} : m == vRegW.y ? ${R.SHORTS} : m == vRegW.z ? ${R.SKIN} : (vRef.y < 0.62 ? ${R.SOCK} : ${R.GLOVE});
-    // ourlet : une bande un peu plus sombre au bord du tissu, côté tissu
-    float second = vRegW.x + vRegW.y + vRegW.z + vRegW.w - m;
-    hem = RG == ${R.SKIN} ? 0.0 : smoothstep(0.08, 0.3, second);
-    // la peau au ras du tissu est dans son ombre
-    if (RG == ${R.SKIN}) bAO *= 1.0 - 0.45 * smoothstep(0.2, 0.5, second);
-  }
-  float crowd = step(float(uCrowdRow), float(row));
-  if (RG == ${R.SKIN}) return skinSurface(vSkinTone.rgb, px, s0, s3, code, ok);
-  if (RG == ${R.JERSEY}) return clothSurface(RG, (crowd > 0.5 ? vJersey.rgb : jerseyColor(vRef.xyz, vLoc.y, code == 0 && ok)) * (1.0 - 0.25 * hem), px, s0, s1, s3, crowd > 0.5 && code == 0 ? 9 : code, ok, hem);
-  if (RG == ${R.SHORTS}) return clothSurface(RG, crowd > 0.5 ? vAccent.rgb * (1.0 - 0.25 * hem) : uShorts + vec3(0.02) * hem, px, s0, s1, s3, crowd > 0.5 ? 9 : code, ok, hem);
+// matières d'une pièce : chaussette, chaussure, casque, verres, gant, cheveux, œil, sangles
+vec3 partSurface(int RG, int code, bool ok, float px, float crowd, vec4 s0, vec4 s2, vec4 s3, vec4 s4) {
   if (RG == ${R.SOCK}) {
     bRough = 0.88; vec3 c = crowd > 0.5 ? vec3(0.08) : uSock;
     bSheen = c * 0.3;
@@ -387,7 +370,7 @@ vec3 bodyAlbedo() {
       if (crowd < 0.5) c = mix(c, vJersey.rgb * 0.9, band(vLoc.x, 0.024, 0.036, w) + band(vLoc.x, 0.042, 0.046, w));
       c = mix(c, vec3(0.1, 0.08, 0.06), s3.x * 0.8 * smoothstep(0.3, 0.7, vnoise3(vRef.xyz * 190.0)));
     }
-    return c * (1.0 - 0.18 * hem);
+    return c;
   }
   if (RG == ${R.SHOE}) {
     // empeigne en microfibre : panneaux, perforations, renfort au talon et à la pointe
@@ -399,12 +382,15 @@ vec3 bodyAlbedo() {
     c *= 1.0 - 0.8 * hole; bH -= 0.0008 * hole;
     if (crowd < 0.5) c = mix(c, vJersey.rgb, band(u + 0.12 * f, -0.036, -0.029, w) * band(f, -0.05, 0.05, w) * 0.9);
     bRough = 0.42; bCoat = 0.35; bCoatR = 0.25; bSpec = 0.8;
+    // bord de la semelle de carbone : une ligne nette, au-dessus de la jonction des deux pièces
+    float so = 1.0 - smoothstep(-0.062 - w, -0.062 + w, u); c = mix(c, vec3(0.018), so); bH *= 1.0 - so;
     float d = s3.x * smoothstep(0.25, 0.7, vnoise3(vRef.xyz * 150.0) + 0.25 * smoothstep(-0.02, -0.07, u));
     c = mix(c, vec3(0.09, 0.072, 0.052), d * 0.85); bRough = mix(bRough, 0.85, d); bCoat *= 1.0 - d;
     return c;
   }
   if (RG == ${R.HELMET}) {
-    float in1 = smoothstep(10.12, 10.45, vLoc.w), w = max(px, 0.0006), rim = vLoc.y - (-0.002 + 0.24 * vLoc.z - 0.006 * exp(-pow2((vLoc.z + 0.035) / 0.04)));
+    float w = max(px, 0.0006), dp = (vLoc.w - 10.0) * 0.02, in1 = smoothstep(0.0036 - w, 0.0036 + w + 0.0008, dp),       // profondeur sous la coque
+       rim = vLoc.y - (-0.002 + 0.24 * vLoc.z - 0.006 * exp(-pow2((vLoc.z + 0.035) / 0.04)));
     vec3 c = vLook.rgb;
     // bande basse noire (coque inférieure), filet, bandeau d'accent au sommet
     float low = 1.0 - smoothstep(0.0105 - w, 0.0105 + w, rim + 0.05 * max(0.0, -vLoc.z - 0.06));
@@ -434,14 +420,14 @@ vec3 bodyAlbedo() {
       c = mix(c, vJersey.rgb * 0.75, top * band(vLoc.x, 0.03, 0.05, w) * band(vLoc.y, -0.03, 0.03, w) * 0.85);
       bH = 0.0012 * band(vLoc.x, 0.004, 0.02, 0.002) + 0.0008 * vnoise(vLoc.xy * 170.0) - 0.0006 * seam(vLoc.x - 0.026, 0.001);
     }
-    return c * (1.0 - 0.2 * hem);
+    return c;
   }
   if (RG == ${R.HAIR}) {
     vec3 hc = crowd > 0.5 ? hairColor(vLook.x) : hairColor(s0.w);
     bKind = 2; bRough = 0.6; bSpec = 0.0; bHairC = hc;
     float st = vnoise3(vRef.xyz * vec3(900.0, 90.0, 900.0));
     if (vLoc.w < 29.5) bH = 0.0016 * vnoise3(vRef.xyz * vec3(330.0, 40.0, 240.0)) * (1.0 - smoothstep(0.002, 0.006, px));
-    return hc * (0.55 + 0.75 * st);
+    return hc * (vLoc.w > 29.5 ? 0.72 + 0.42 * st : 0.55 + 0.75 * st);
   }
   if (RG == ${R.EYE}) return eyeSurface(s0, s2, s4, px);
   if (RG == ${R.SOLE}) { bRough = 0.35; bCoat = 0.4; return vec3(0.018); }
@@ -449,6 +435,56 @@ vec3 bodyAlbedo() {
   if (RG == ${R.DIAL}) { bRough = 0.35; bCoat = 0.6; bMetal = 0.4; return vec3(0.05); }
   // sangles tissées
   bRough = 0.75; bSheen = vec3(0.02); bH = 0.00025 * sin(vRef.y * 2600.0) * (1.0 - smoothstep(0.0004, 0.0012, px)); return vec3(0.02);
+}
+
+vec3 bodyAlbedo() {
+  int row = int(vSkinTone.w + 0.5);
+  vec4 s0 = rowState(0, row), s1 = rowState(1, row), s2 = rowState(2, row), s3 = rowState(3, row), s4 = rowState(4, row);
+  int RG = int(vRef.w + 0.5);
+  float px = length(fwidth(vRef.xyz)) * 0.6;
+  int code = int(vLoc.w + 0.5); bool ok = abs(vLoc.w - float(code)) < 0.02 && fwidth(vLoc.w) < 0.02;
+  bRough = 0.5; bMetal = 0.0; bCoat = 0.0; bCoatR = 0.15; bSheen = vec3(0.0); bAO = vFx.x; bH = 0.0; bSss = 0.0; bSpec = 1.0; bKind = 0;
+  bSuit = code == 8; if (bSuit) code = 0;
+  float crowd = step(float(uCrowdRow), float(row));
+  if (dot(vRegW, vec4(1.0)) < 0.01) return partSurface(RG, code, ok, px, crowd, s0, s2, s3, s4);
+  // peau, maillot, cuissard, chaussette ou gant : la zone la plus présente au pixel, et sa voisine. Les poids varient en ligne
+  // droite avec la distance au bord (body.js) : e, la distance du pixel au bord, donne une ligne lissée au pixel et un ourlet à l'échelle.
+  int wear = vRef.y < 0.62 ? ${R.SOCK} : ${R.GLOVE}, OT = ${R.SKIN};      // les pieds sont en bas, les mains en haut (pose de référence)
+  float m = max(max(vRegW.x, vRegW.y), max(vRegW.z, vRegW.w)), n = 0.0;
+  RG = m == vRegW.x ? ${R.JERSEY} : m == vRegW.y ? ${R.SHORTS} : m == vRegW.z ? ${R.SKIN} : wear;
+  if (RG != ${R.JERSEY} && vRegW.x > n) { n = vRegW.x; OT = ${R.JERSEY}; }
+  if (RG != ${R.SHORTS} && vRegW.y > n) { n = vRegW.y; OT = ${R.SHORTS}; }
+  if (RG != ${R.SKIN} && vRegW.z > n) { n = vRegW.z; OT = ${R.SKIN}; }
+  if (RG != wear && vRegW.w > n) { n = vRegW.w; OT = wear; }
+  float e = ${EDGE} * (m - n), w = clamp(px * 1.2, 0.0002, 0.006);
+  vec3 c;
+  if (RG == ${R.SKIN}) c = skinSurface(vSkinTone.rgb, px, s0, s3, code, ok);
+  else if (RG == ${R.JERSEY}) c = clothSurface(RG, crowd > 0.5 ? vJersey.rgb : jerseyColor(vRef.xyz, vLoc.y, code == 0 && ok), px, s0, s1, s3, crowd > 0.5 && code == 0 ? 9 : code, ok);
+  else if (RG == ${R.SHORTS}) c = clothSurface(RG, crowd > 0.5 ? vAccent.rgb : uShorts, px, s0, s1, s3, crowd > 0.5 ? 9 : code, ok);
+  else c = partSurface(RG, code, ok, px, crowd, s0, s2, s3, s4);
+  // le relief de chaque matière s'éteint au bord, puis le tissu du dessus y monte de son épaisseur, en arrondi
+  bH *= smoothstep(0.3 * w, 2.0 * w + 0.001, e);
+  bool under = RG == ${R.SKIN} || (RG == ${R.SHORTS} && OT == ${R.JERSEY}) || (RG == ${R.JERSEY} && OT == wear);
+  if (bSuit && !under && OT == ${R.SHORTS}) {
+    // combinaison : un passepoil et une couture plate entre le haut et l'empiècement sombre
+    c = mix(c, vAccent.rgb * 0.8 + 0.03, 1.0 - smoothstep(0.004 - w, 0.004 + w, e)); bH -= 0.0005 * seam(e - 0.005, 0.001 + w);
+  } else if (under) {
+    // la peau (ou le cuissard) au ras du tissu : dans son ombre
+    float k = exp(-e / 0.0022); bAO *= 1.0 - 0.5 * k; c *= 1.0 - 0.22 * k;
+  } else {
+    // ourlet : le tissu replié (11 mm), plus épais, et sa double piqûre
+    float fold = 1.0 - smoothstep(0.0112 - w, 0.0112 + w, e), fs = 1.0 - smoothstep(0.0003, 0.0008, px);
+    bH += (0.0007 + 0.0004 * fold) * smoothstep(0.0, 0.0024 + w, e) - 0.0005 * fs * (seam(e - 0.0098, 0.0007) + seam(e - 0.0125, 0.0007));
+    c *= 1.0 - 0.1 * fold - 0.2 * (1.0 - smoothstep(0.0, 0.0016 + w, e)) - 0.16 * seam(e - 0.0112, 0.0014 + 0.6 * w);
+  }
+  // le bord lui-même : les deux matières mêlées selon la part du pixel que chacune couvre
+  float cov = 0.5 * clamp(1.0 - e / w, 0.0, 1.0);
+  if (cov > 0.0) {
+    vec3 o = OT == ${R.JERSEY} ? (crowd > 0.5 ? vJersey.rgb : jerseyColor(vRef.xyz, vLoc.y, code == 0)) * 0.72 : OT == ${R.SHORTS} ? (crowd > 0.5 ? vAccent.rgb : uShorts) * 0.8
+      : OT == ${R.SKIN} ? min(vSkinTone.rgb * 1.1 + 0.03, vec3(0.9)) * 0.75 : (crowd > 0.5 ? vec3(0.08) : OT == ${R.SOCK} ? uSock : uGlove) * 0.8;
+    c = mix(c, o, cov);
+  }
+  return c;
 }
 `;
 
@@ -521,7 +557,7 @@ export function bodyMaterial(engine, U, colors, crowdRow) {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(bRough, 0.04, 1.0);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = bMetal;')
       .replace('#include <normal_fragment_maps>', `bN0 = normal;
-        normal = bumpN(normal, -vViewPosition, bH, 1.0);
+        normal = bumpN(normal, -vViewPosition, bH, 1.1);
         if (bKind == 2) {
           // direction de la mèche : portée par chaque sommet des tubes (hair.js), ou vers le bas du crâne pour une calotte
           vec3 up = normalize((viewMatrix * vec4(0.0, 1.0, 0.25, 0.0)).xyz);
@@ -542,7 +578,7 @@ export function bodyMaterial(engine, U, colors, crowdRow) {
         if (bSss > 0.01) iblIrradiance *= mix(vec3(1.0), vec3(1.05, 0.985, 0.96), bSss);
         if (bKind == 2) { radiance *= 0.25; }`);
   };
-  m.customProgramCacheKey = () => 'body-v3';
+  m.customProgramCacheKey = () => 'body-v6';
   engine.prepare(m, { kind: KIND.CHARACTER });
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (shader) => {

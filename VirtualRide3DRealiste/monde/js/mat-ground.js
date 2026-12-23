@@ -128,8 +128,11 @@ Lay layerBiplanar(int i, vec3 Q, vec3 dpx, vec3 dpy, vec3 N, float sc, bool full
 Lay layMix(Lay a, Lay b, float t) { return Lay(mix(a.a, b.a, t), mix(a.h, b.h, t), normalize(mix(a.n, b.n, t)), mix(a.r, b.r, t), mix(a.o, b.o, t)); }
 // roche ou éboulis à la distance d : la texture grandit d'un facteur 5 par palier, deux échelles mélangées au passage de l'un à l'autre
 Lay layerRock(int i, vec3 Q, vec3 dpx, vec3 dpy, vec3 N, float d, vec3 V, inout float sun) {
-  float f = clamp(log(max(d, 1.0) / 30.0) / 1.609, 0.0, 2.0), fl = floor(f), t = smoothstep(0.35, 0.65, f - fl);
-  float s0 = pow(5.0, fl), pk = i == 4 ? POM * (1.0 - smoothstep(7.0, 14.0, d)) : 0.0;
+  // l'échelle varie aussi d'un endroit à l'autre : gros blocs ici, roche menue là ; les joints ondulent au lieu de suivre l'horizontale
+  vec3 q = Q; q.y = Q.y * 0.6;
+  float big = vnoise3(q / 9.0 + 3.0) - 0.5, f = clamp(log(max(d, 1.0) / 30.0) / 1.609 + 0.9 * big, 0.0, 2.0), fl = floor(f), t = smoothstep(0.35, 0.65, f - fl);
+  float s0 = pow(5.0, fl); Q.y += s0 * (1.8 * big + 0.7 * (vnoise3(q / (3.1 * s0)) - 0.5));
+  float  pk = i == 4 ? POM * (1.0 - smoothstep(7.0, 14.0, d)) : 0.0;
   if (t < 0.01) return layerBiplanar(i, Q, dpx, dpy, N, s0, true, pk, V, sun);
   if (t > 0.99) return layerBiplanar(i, Q, dpx, dpy, N, s0 * 5.0, true, 0.0, V, sun);
   return layMix(layerBiplanar(i, Q, dpx, dpy, N, s0, true, 0.0, V, sun), layerBiplanar(i, Q, dpx, dpy, N, s0 * 5.0, true, 0.0, V, sun), t);
@@ -143,7 +146,9 @@ float tufts(vec2 p, float h, float d) {
 }
 // strates à l'échelle de la montagne : bancs clairs et sombres, inclinés et ployés (−1..1) ; aa : épaisseur d'un pixel en altitude
 float strata(vec3 P, float bend, float aa) {
-  float y = P.y + dot(P.xz, vec2(0.11, -0.07)) + 46.0 * bend;
+  // lits ployés, pincés par endroits ; ils s'effacent là où la roche est massive
+  float y = P.y + dot(P.xz, vec2(0.11, -0.07)) + 46.0 * bend + 13.0 * vnoise3(P / vec3(58.0, 90.0, 58.0)) + 4.5 * vnoise3(P / vec3(17.0, 24.0, 17.0) + 9.0);
+  float sm = smoothstep(0.30, 0.66, vnoise3(P / vec3(84.0, 46.0, 84.0) + 21.0));
   float s = 0.0;
   for (int k = 0; k < 3; k++) {
     float w = k == 0 ? 31.0 : k == 1 ? 9.5 : 3.1, q = y / w + float(k) * 7.3, i = floor(q), t = q - i;
@@ -185,7 +190,7 @@ void groundShade() {
   w[0] = vW0.x; w[1] = vW0.y; w[2] = vW0.z; w[3] = vW0.w; w[4] = vW1.x; w[5] = vW1.y; w[6] = vW1.z; w[7] = vW1.w; w[8] = 0.0;
   float sl = sqrt(max(0.0, 1.0 - N.y * N.y)) / max(N.y, 0.05);   // pente (tangente)
   float relief = smoothstep(0.03, 0.25, abs(big) + abs(cav));    // versants érodés (nul près de la route)
-  float str = strata(P, n4, length(vec2(dpx.y, dpy.y)));
+  float str = sl > 0.3 || w[4] > 0.01 ? strata(P, n4, length(vec2(dpx.y, dpy.y))) : 0.0;
   // bandes propres : l'herbe jaunit par plaques, la terre se montre sur les bosses
   float vg = w[0] + w[1], gs = w[0] / max(vg, 1e-3), mixd = smoothstep(0.03, 0.25, gs) * step(vStripe, 0.5), n0 = vnoise(P.xz / 2.3);
   float green = smoothstep(0.18, 0.82, 0.45 * n1 + 0.35 * n3 + 0.20 * n2 - 0.22 * cav + 0.45 * (n0 - 0.5));
@@ -248,7 +253,16 @@ void groundShade() {
   alb /= tot; rough /= tot; ao /= tot; hh /= tot; wr /= tot; wv /= tot;
   vec3 n = normalize(ns);
   // strates de la montagne : bancs clairs et sombres, l'arête d'un banc accroche la lumière
-  alb *= 1.0 + wr * clamp(str, -0.55, 0.55) * 0.85 * smoothstep(0.35, 0.8, sl);
+  alb *= 1.0 + wr * clamp(str, -0.55, 0.55) * 0.70 * smoothstep(0.35, 0.8, sl);
+  if (wr > 0.02 && sl > 0.5) {
+    // fractures raides, pans plus clairs (éboulement récent) ou plus sombres (ruissellement) : la paroi se lit en blocs
+    vec3 F = P + 5.0 * (vnoise3(P / 13.0) - 0.5);
+    float c1 = abs(vnoise3(F / vec3(15.0, 52.0, 15.0)) - 0.5), c2 = abs(vnoise3(F / vec3(5.2, 15.0, 5.2) + 11.0) - 0.5), pan = vnoise3(F / vec3(26.0, 40.0, 26.0) + 5.0), aa1 = clamp(1.0 - dist / 1600.0, 0.0, 1.0), aa2 = clamp(1.0 - dist / 420.0, 0.0, 1.0);
+    float cr = smoothstep(0.050, 0.0, c1) * aa1 * 0.75 + smoothstep(0.045, 0.0, c2) * aa2 * 0.45, k = wr * smoothstep(0.5, 1.1, sl);
+    alb *= 1.0 - 0.55 * min(cr, 1.0) * k; ao *= 1.0 - 0.45 * min(cr, 1.0) * k;
+    alb *= 1.0 + k * (pan - 0.5) * 0.75;
+    alb = mix(alb, alb * vec3(1.16, 0.99, 0.80), k * smoothstep(0.55, 0.75, pan));
+  }
   alb = mix(alb, alb * vec3(1.10, 0.97, 0.82), wr * smoothstep(0.45, 0.8, n4) * 0.7);
   // mousse sur la roche à l'ombre et à l'humidité (creux, faces peu pentues, basse altitude)
   float moss = wr * (1.0 - up) * smoothstep(0.35, 0.9, N.y) * smoothstep(0.45, 0.75, n3 * 0.5 + n1 * 0.5 + (0.5 - hh) * 0.35) * (1.0 - sn);
@@ -281,7 +295,25 @@ void groundShade() {
     n = normalize(n + normalize(vec3(-rd.y, 0.0, rd.x)) * slopeR * (sk < 1.5 || sk > 3.5 ? bare : 0.35));
     if (sk < 1.5) { alb *= mix(1.0, 0.78 + 0.34 * ridge, bare); ao *= mix(1.0, 0.75 + 0.25 * ridge, bare); }
     else if (sk < 2.5) alb = mix(alb, uVineRow, smoothstep(0.82, 0.95, ridge) * 0.75);
-    else if (sk < 3.5) { float row = smoothstep(0.5, 0.9, ridge); alb = mix(alb, uLavender, row * 0.85); rough = mix(rough, 0.8, row); }
+    else if (sk < 3.5) {
+      // lavande : buissons en boule serrés sur le rang. Le rayon visuel traverse le relief du rang (0,6 m) : vus de biais, les rangs se
+      // cachent l'un l'autre ; épis violets sur le dessus, feuillage gris-vert dessous, terre claire entre deux
+      vec2 pr = vec2(-rd.y, rd.x); float al = dot(P.xz, rd), va = dot(V.xz, pr) / max(V.y, 0.06), vl = dot(V.xz, rd) / max(V.y, 0.06), z = 0.0, hr = 0.0, xr = 0.0, a2 = al, near3 = 1.0 - smoothstep(90.0, 220.0, dist);
+      for (int k = 0; k < 14; k++) {
+        z = 0.62 * (1.0 - (float(k) + 0.5) / 14.0);
+        float xa = across + va * z, row = floor(xa / spacing + 0.5); a2 = al + vl * z; xr = xa - row * spacing;
+        float bush = abs(fract(a2 / 0.85 + h11(row) * 7.0) - 0.5), wd = 0.66 + 0.16 * vnoise(vec2(a2 * 0.8, row * 3.1)) - 0.55 * bush * bush;
+        hr = 0.62 * sqrt(max(0.0, 1.0 - xr * xr / (wd * wd))) * (0.80 + 0.35 * vnoise(vec2(a2 * 7.0, xa * 7.0)));
+        if (hr >= z) break;
+      }
+      float on = step(z, hr) * step(0.02, hr), top = smoothstep(0.12, 0.45, hr), sp = vnoise(vec2(a2 * 16.0, xr * 16.0));
+      vec3 leaf = mix(vec3(0.050, 0.062, 0.036), vec3(0.105, 0.118, 0.080), sp), fl = uLavender * mix(0.55, 1.45, sp) * mix(vec3(0.9, 0.95, 1.0), vec3(1.2, 0.95, 0.95), vnoise(vec2(al * 0.4, across * 0.3)));
+      vec3 lav = mix(leaf, fl, top * smoothstep(0.25, 0.60, sp + 0.35 * top)) * (0.40 + 0.60 * top);
+      float far3 = clamp(0.42 + 0.35 * abs(va) * 0.6 / spacing, 0.0, 0.92);
+      alb = mix(mix(alb, mix(leaf, uLavender, 0.62), far3), mix(alb * mix(0.62, 1.0, smoothstep(0.6, 1.2, abs(xr))), lav, on), near3);
+      vec3 nb = normalize(vec3(pr.x * xr * 1.5, 0.75, pr.y * xr * 1.5) + 0.7 * vec3(sp - 0.5, 0.0, vnoise(vec2(xr * 15.0, a2 * 15.0)) - 0.5));
+      n = normalize(mix(n, nb, on * near3)); rough = mix(rough, 0.85, on); ao *= mix(1.0, 0.55 + 0.45 * top, on * near3);
+    }
     else if (sk < 4.5) alb = mix(alb, vec3(0.05, 0.08, 0.02), smoothstep(0.4, 0.9, ridge) * 0.6);
     else alb = mix(alb, vec3(0.06, 0.09, 0.025), smoothstep(0.5, 0.9, ridge) * 0.5);
   }

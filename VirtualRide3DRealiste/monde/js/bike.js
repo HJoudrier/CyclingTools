@@ -316,11 +316,13 @@ function wheel(spec, tire, front, wide) {
   const wall = T.wall ? [...T.wall, 0.8, 0, 0, 0, K.TIRE] : MAT.rubber;
   g.lathe(tp, tp.map((p, k) => (k < NP * 0.25 || k > NP * 0.75 ? wall : MAT.rubber)), 96, c);
   if (T.knobs && !LOW) {
+    // gravier : pavés bas et longs, serrés ; VTT : crampons hauts. Les rangées des bords sont décalées d'un demi-pas
+    const big = T.knobs > 0.008, hx = big ? 0.0085 : 0.0048, hy = big ? 0.0055 : 0.0022, hz = big ? 0.0062 : 0.0082;
     for (let k = 0; k < 64; k++) {
-      const a = (k / 64) * Math.PI * 2;
       for (const sx of [-0.6, 0, 0.6]) {
+        const a = ((k + (sx ? 0.5 : 0)) / 64) * Math.PI * 2;
         const p = V(sx * tr, Math.cos(a) * (rimR + tr * 1.55), Math.sin(a) * (rimR + tr * 1.55));
-        g.box(p, T.knobs * 0.9, 0.006, 0.006, MAT.matte, -a, 0);
+        g.box(p, hx, hy, hz, MAT.matte, -a, 0);
       }
     }
   }

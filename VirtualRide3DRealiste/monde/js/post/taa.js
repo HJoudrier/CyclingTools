@@ -7,7 +7,7 @@
      - il est écourté là où il ne vaut rien : zone découverte (la profondeur d'avant était devant, ou l'objet d'avant ne
        bougeait pas de même), pluie, eau et particules (sans vitesse), feuillage.
    L'historique est rangé en valeurs comprimées c / (1 + max(c)) : les points brillants isolés n'explosent pas. RCAS_FRAG rend
-   l'image linéaire, avec une netteté adaptée au contraste local (AMD FSR 1, RCAS). LITE (qualité moyenne) : 5 voisins, historique
+   l'image linéaire, avec une netteté adaptée au contraste local (AMD FSR 1, RCAS). LITE (qualité moyenne) : historique
    bilinéaire, pas d'historique de profondeur ni de vitesse. */
 import { GBUFFER_READ, DEPTH_READ } from '../gbuffer.js';
 import { EXPOSURE_GLSL } from './exposure.js';
@@ -19,7 +19,7 @@ uniform sampler2D tHistZ;
 #endif
 uniform sampler2D tColor, tHist, tOpaque;
 uniform vec2 uOut;        // résolution de sortie (px)
-uniform float uReset, uRatio;
+uniform float uReset, uRatio, uFall;
 varying vec2 vUv;
 vec3 squash(vec3 c) { return c / (1.0 + max(c.r, max(c.g, c.b))); }
 vec3 toY(vec3 c) { return vec3(dot(c, vec3(0.25, 0.5, 0.25)), 0.5 * (c.r - c.b), dot(c, vec3(-0.25, 0.5, -0.25))); }
@@ -46,9 +46,6 @@ void main() {
   vec3 m1 = vec3(0.0), m2 = vec3(0.0), sharp = vec3(0.0), wide = vec3(0.0);
   float ws = 0.0, ww = 0.0, zc = 1e9, z0 = 1e9, n = 0.0;
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-#ifdef LITE
-    if (x * y != 0) continue;
-#endif
     ivec2 q = clamp(i0 + ivec2(x, y), ivec2(0), lim);
     vec3 c = toY(squash(min(texelFetch(tColor, q, 0).rgb * K, vec3(400.0))));
     vec2 d = c0 + vec2(x, y) + 0.5 - p;
@@ -79,7 +76,7 @@ void main() {
   // longueur de l'historique (nombre d'images qui comptent)
   float N = kind == 2 ? 8.0 : mix(14.0, 8.0, smoothstep(1.0, 8.0, px));
   vec3 co = toY(squash(min(texelFetch(tOpaque, i0, 0).rgb * K, vec3(400.0)))), cc = toY(squash(min(texelFetch(tColor, i0, 0).rgb * K, vec3(400.0))));
-  N = mix(N, 4.0, smoothstep(0.02, 0.15, abs(co.x - cc.x) + abs(co.y - cc.y) + abs(co.z - cc.z)));   // transparents
+  N = mix(N, uFall > 0.0 ? 0.6 : 4.0, smoothstep(0.02, 0.15, abs(co.x - cc.x) + abs(co.y - cc.y) + abs(co.z - cc.z)));   // transparents ; un flocon, qui n'est là qu'une image, doit compter tout de suite
   float len = min(h.a, N);
 #ifndef LITE
   // zone découverte : ce qui était là avant était nettement plus près

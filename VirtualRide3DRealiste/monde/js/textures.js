@@ -173,12 +173,12 @@ vec4 fRock(vec2 uv) {
   float NX = 2.0 + floor(4.0 * fract(r * 7.7)), x = w.x * NX + r * 7.0, c = floor(x), fx = x - c, rb = h12(vec2(mod(c, NX), mod(b, NB)) + 3.7);
   float dx = min(fx, 1.0 - fx) / NX, gap = min(dy * 1.4, mix(0.2, dx, step(0.72, rb)));
   // tous les joints ne s'ouvrent pas : ils s'effacent par places
-  float open = smoothstep(0.44, 0.66, pvfbm(uv, 8.0, 4, 44.0));
-  float cut = 1.0 - (1.0 - smoothstep(0.0, 0.004 + 0.016 * open, gap)) * open;
+  float open = smoothstep(0.52, 0.76, pvfbm(uv, 5.0, 5, 44.0));
+  float cut = 1.0 - (1.0 - smoothstep(0.0, 0.004 + 0.012 * open, gap)) * open * 0.8;
   float e1, e2, e3, f1 = facet(w, 5.0, 60.1, e1), f2 = facet(w + 0.02 * f1, 12.0, 61.1, e2), f3 = facet(w + 0.01 * f2, 31.0, 62.1, e3);
   float n = pfbm(w, 6.0, 7, 45.0), rg = 1.0 - abs(pfbm(uv, 9.0, 6, 50.0)) * 2.0;
   float lam = 0.5 + 0.5 * sin((w.y * 40.0 + 2.5 * n) * TAU);   // feuillets, sur certains bancs seulement
-  float h = 0.17 * mix(r, rb, 0.5) + 0.30 * f1 + 0.19 * f2 + 0.08 * f3 + 0.20 * n + 0.10 * rg + 0.022 * lam * step(0.6, r) + 0.04;
+  float h = 0.13 * mix(r, rb, 0.5) + 0.34 * f1 + 0.19 * f2 + 0.08 * f3 + 0.20 * n + 0.10 * rg + 0.022 * lam * step(0.6, r) + 0.04;
   h -= 0.15 * (1.0 - cut);
   return vec4(clamp(h, 0.0, 1.0), max((1.0 - cut) * 0.8, 0.35 * (1.0 - e1) * open), mix(mix(r, rb, 0.35), f1, 0.4), n);
 }

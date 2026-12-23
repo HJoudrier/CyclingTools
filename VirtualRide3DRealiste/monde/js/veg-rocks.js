@@ -61,7 +61,7 @@ export function stumpGeometry(seed) {
   return mergeGeometries(g);
 }
 
-/** Matériau : o = {engine, u, ground {A, B}, layer (sol), tile (m), bark (facultatif : écorce au lieu du sol), range}. */
+/** Matériau : o = {engine, u, ground {A, B}, layer (sol), tile (m), bark (facultatif : écorce au lieu du sol), lying (tronc couché le long de x : l'écorce suit), range}. */
 export function makeRockMaterial(o) {
   const { engine, u } = o, S = engine.shared, tex = o.bark || o.ground;
   const uni = { uRA: { value: tex.A }, uRB: { value: tex.B }, uSnowR: u.uSnow, uWetR: u.uWet, uRangeR: { value: o.range || new THREE.Vector4(-2, -1, 250, 300) }, uCamR: S.uCamPos, uDitF: S.uFrame, uDitJ: S.uJitter };
@@ -86,9 +86,11 @@ export function makeRockMaterial(o) {
         if (vegFade(vRF, gl_FragCoord.xy)) discard;
         { vec3 N = normalize(vRN), w = pow(abs(N), vec3(5.0)); w /= dot(w, vec3(1.0));
           float L = ${o.layer.toFixed(1)}; vec3 q = vRP / ${o.tile.toFixed(2)};
-          vec4 A = texture(uRA, vec3(q.zy, L)) * w.x + texture(uRA, vec3(q.xz, L)) * w.y + texture(uRA, vec3(q.xy, L)) * w.z;
-          vec4 bx = texture(uRB, vec3(q.zy, L)), by = texture(uRB, vec3(q.xz, L)), bz = texture(uRB, vec3(q.xy, L));
-          vec3 g = vec3(0.0, bx.y - 0.5, bx.x - 0.5) * w.x + vec3(by.x - 0.5, 0.0, by.y - 0.5) * w.y + vec3(bz.x - 0.5, bz.y - 0.5, 0.0) * w.z;
+          vec2 qy = q.${o.lying ? 'zx' : 'xz'}, qz = q.${o.lying ? 'yx' : 'xy'};
+          vec4 A = texture(uRA, vec3(q.zy, L)) * w.x + texture(uRA, vec3(qy, L)) * w.y + texture(uRA, vec3(qz, L)) * w.z;
+          vec4 bx = texture(uRB, vec3(q.zy, L)), by = texture(uRB, vec3(qy, L)), bz = texture(uRB, vec3(qz, L));
+          vec2 gy = by.${o.lying ? 'yx' : 'xy'} - 0.5, gz = bz.${o.lying ? 'yx' : 'xy'} - 0.5;
+          vec3 g = vec3(0.0, bx.y - 0.5, bx.x - 0.5) * w.x + vec3(gy.x, 0.0, gy.y) * w.y + vec3(gz.x, gz.y, 0.0) * w.z;
           rkN = normalize(N + g * 1.8); rkR = bx.z * w.x + by.z * w.y + bz.z * w.z; rkO = bx.w * w.x + by.w * w.y + bz.w * w.z;
           vec3 c = A.rgb * A.rgb * vColor.rgb * ${(o.gain || 1).toFixed(2)};
           float up = vRW.x;
@@ -109,7 +111,7 @@ export function makeRockMaterial(o) {
       }
       void main() {`);
   };
-  m.customProgramCacheKey = () => 'pierre-' + o.layer + (o.bark ? 'e' : 's') + (o.moss ? 'm' : '') + o.tile + '-' + (o.gain || 1);
+  m.customProgramCacheKey = () => 'pierre-' + o.layer + (o.bark ? 'e' : 's') + (o.lying ? 'c' : '') + (o.moss ? 'm' : '') + o.tile + '-' + (o.gain || 1);
   engine.prepare(m);
   return m;
 }

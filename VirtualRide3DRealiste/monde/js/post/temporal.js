@@ -28,11 +28,12 @@ export class Temporal {
         z.minFilter = z.magFilter = THREE.NearestFilter; }
       return rt;
     });
+    this.snowfall = 0;   // il neige (weather.js) : les flocons ne sont pas moyennés avec le passé
     this.i = 0;
     this.ratio = 1;
     this.rt = engine.target(4, 4);
     this.taa = engine.pass(TAA_FRAG, Object.assign({
-      tColor: { value: null }, tHist: { value: null }, tHistZ: { value: null }, uOut: { value: new THREE.Vector2() }, uReset: { value: 1 }, uRatio: { value: 1 },
+      tColor: { value: null }, tHist: { value: null }, tHistZ: { value: null }, uOut: { value: new THREE.Vector2() }, uReset: { value: 1 }, uRatio: { value: 1 }, uFall: { value: 0 },
     }, this.exposure.uniforms), lite ? { defines: { LITE: 1 } } : {});
     this.rcas = engine.pass(RCAS_FRAG, { tColor: { value: null }, uSharp: { value: 0.95 } });
   }
@@ -59,6 +60,7 @@ export class Temporal {
     u.tHist.value = a.textures[0];
     u.tHistZ.value = this.lite ? null : a.textures[1];
     u.uReset.value = ctx.cut ? 1 : 0;
+    u.uFall.value = this.snowfall;
     E.draw(this.taa, b);
     this.i = 1 - this.i;
     this.rcas.uniforms.tColor.value = b.textures[0];

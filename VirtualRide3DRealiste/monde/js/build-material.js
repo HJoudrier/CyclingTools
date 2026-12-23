@@ -120,8 +120,12 @@ vec3 bSurface(vec3 col, vec3 V) {
     float run = vnoise(vec2(along * 13.0, wp.y * 0.6)) * 0.7 + vnoise(vec2(along * 37.0, wp.y * 1.7)) * 0.3;
     a *= 1.0 - 0.52 * smoothstep(0.38, 0.8, run + 0.25 * vBMask.y) * vBMask.y;
   }
-  float w = smoothstep(0.42, 0.62, vBMask.z * (0.45 + 0.75 * nC) * (0.6 + 0.8 * nB));
-  a = mix(a, a * 1.35 + vec3(0.05, 0.048, 0.044), w * (1.0 - bMetal));
+  // usure : écaillures de quelques millimètres et fines griffures, groupées là où la main et la pluie passent, pas de grandes taches
+  if (vBMask.z > 0.004) {
+    float fin = vnoise3(wp * 55.0) * 0.6 + vnoise3(wp * vec3(160.0, 21.0, 160.0)) * 0.4;
+    float w = smoothstep(0.40, 0.50, vBMask.z * (0.25 + 0.55 * nC) * (0.5 + 0.9 * nB) * (0.35 + 1.5 * fin));
+    a = mix(a, a * 1.3 + vec3(0.035, 0.033, 0.030), w * 0.8 * (1.0 - bMetal));
+  }
   float ms = smoothstep(0.35, 0.65, vBMask.w * (0.35 + 1.1 * nB) + 0.15 * (nC - 0.5) * vBMask.w);
   a = mix(a, mix(a, mix(vec3(0.052, 0.056, 0.024), vec3(0.13, 0.125, 0.07), nC), 0.72), ms * 0.85);
   bRough = mix(bRough, 0.95, ms);
@@ -195,7 +199,7 @@ export function buildMaterial(engine, { textures, atlas, u }) {
       .replace('#include <lights_fragment_maps>', /* glsl */`#include <lights_fragment_maps>
         if (bGlass > 0.5) { vec3 rw = reflect(normalize(vBPos - cameraPosition), normalize(vBNor)); radiance *= 0.22 + 0.78 * smoothstep(0.02, 0.4, rw.y); }`);
   };
-  m.customProgramCacheKey = () => 'decor-v2';
+  m.customProgramCacheKey = () => 'decor-v3';
   engine.prepare(m);
   return m;
 }

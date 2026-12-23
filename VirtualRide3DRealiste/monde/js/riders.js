@@ -342,11 +342,13 @@ export class Riders {
         // roue avant : elle tourne sur son axe et avec la fourche
         w.makeRotationAxis(ax, a.bar); _b.makeTranslation(0, -L.htBot.y, -L.htBot.z); w.multiply(_b); _b.makeTranslation(0, L.htBot.y, L.htBot.z); w.premultiply(_b);
         _b.makeTranslation(L.frontAxle.x, L.frontAxle.y, L.frontAxle.z); w.multiply(_b).premultiply(this._m);
+        w.multiply(_b.makeRotationX(a.wheel));
         if (o._d < 30 || isMe) this._veil(w, M.spokes.front, v);
-        w.multiply(_b.makeRotationX(a.wheel)); part(M.front, PIECE.FRONT, w, f);
+        part(M.front, PIECE.FRONT, w, f);
         w.makeTranslation(L.rearAxle.x, L.rearAxle.y, L.rearAxle.z).premultiply(this._m);
+        w.multiply(_b.makeRotationX(a.wheel));
         if (o._d < 30 || isMe) this._veil(w, M.spokes.rear, v);
-        w.multiply(_b.makeRotationX(a.wheel)); part(M.rear, PIECE.REAR, w, f);
+        part(M.rear, PIECE.REAR, w, f);
         w.makeRotationX(a.crank).setPosition(L.BB).premultiply(this._m); part(M.crank, PIECE.CRANK, w, f);
       } else {
         // la matrice du vélo entier sert aussi au maillage allégé

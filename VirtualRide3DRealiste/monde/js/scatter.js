@@ -65,6 +65,7 @@ export class Scatter {
     const stone = makeRockMaterial({ engine: E, u, ground: W.tex.ground, layer: 4, tile: 1.3, moss: true, gain: 0.95, range: V4(Q.stone) });
     const block = makeRockMaterial({ engine: E, u, ground: W.tex.ground, layer: 4, tile: 2.6, moss: true, gain: 0.85, range: V4(Q.wood * 1.6) });
     const wood = makeRockMaterial({ engine: E, u, bark: W.tex.bark, layer: BARK.OAK, tile: 1.4, moss: true, gain: 0.9, range: V4(Q.wood) });
+    const trunk = makeRockMaterial({ engine: E, u, bark: W.tex.bark, layer: BARK.OAK, tile: 1.4, moss: true, gain: 0.9, lying: true, range: V4(Q.wood) });
     // light : maillage de l'ombre au-delà de la première cascade (un lot par cascade, js/shadows.js) ; sans lui, pas d'ombre portée
     const M = (geo, mat, r, light) => ({ m: veg._inst(geo, mat, 256), r, shade: light && E.csm.groups.map((g, c) => veg._shadow(g, c ? light : geo)) });
     const log = logGeometry(75), stump = stumpGeometry(76);
@@ -72,7 +73,7 @@ export class Scatter {
     this.bins = {
       cross: M(plantGeometry('cross'), plant, Q.plant), fern: M(plantGeometry('fern'), fern, Q.fern), mat: M(plantGeometry('mat'), plant, Q.plant),
       stone0: M(rockGeometry(71, 1, 0.6), stone, Q.stone), stone1: M(rockGeometry(72, 1, 0.5), stone, Q.stone), boulder0: M(rockGeometry(73, 6), block, Q.wood * 1.6, rockGeometry(73, 2)), boulder1: M(rockGeometry(74, 6, 0.55), block, Q.wood * 1.6, rockGeometry(74, 2, 0.55)),
-      log: M(log, wood, Q.wood, log), stump: M(stump, wood, Q.wood, stump),
+      log: M(log, trunk, Q.wood, log), stump: M(stump, wood, Q.wood, stump),
     };
     for (const k of ['cross', 'fern', 'mat']) this._lay(this.bins[k].m, 256);
     this.names = Object.keys(this.bins);
@@ -134,8 +135,14 @@ export class Scatter {
           const s = Math.min(0.35 + 1.0 * v * v, (road - 1.5) / 1.5);
           if (s > 0.25 && c.slope < 1) put(v < 0.5 ? 'boulder0' : 'boulder1', x, y - 0.05 - 0.3 * s * c.slope, z, s, 0, l, l, l, k);
         }
-        else if (key === 'log') put('log', x, y, z, 0.8 + 0.8 * v, 0, l * 0.8, l * 0.8, l * 0.8, k);
-        else put('stump', x, y, z, 0.6 + 0.6 * v, 0, l * 0.9, l * 0.9, l * 0.9, k);
+        else if (key === 'log') {
+          // couché en travers de la pente, comme il s'arrête en roulant ; jamais sur une paroi, sur une bosse ni à portée de la chaussée
+          const s = 0.8 + 0.8 * v, nx = d.nor[k * 3], nl = Math.hypot(nx, nz), a = nl > 0.06 ? Math.atan2(-nx, -nz) : v * 6.283, ex = Math.cos(a) * 2.2 * s, ez = -Math.sin(a) * 2.2 * s;
+          const h1 = T.h(x + ex, z + ez), h2 = T.h(x - ex, z - ez);
+          if (road < 2.8 * s + 0.6 || c.slope > 0.75 || Math.abs(h1 - h2) > 0.9 * s || Math.abs((h1 + h2) / 2 - y) > 0.22 * s) break;
+          put('log', x, (h1 + h2 + 2 * y) / 4 - 0.03, z, s, 0, l * 0.8, l * 0.8, l * 0.8, k); L.log[L.log.length - F + 4] = a;
+        }
+        else if (road > 1.2) put('stump', x, y, z, 0.6 + 0.6 * v, 0, l * 0.9, l * 0.9, l * 0.9, k);
         break;
       }
     }

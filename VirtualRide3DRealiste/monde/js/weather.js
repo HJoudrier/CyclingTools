@@ -51,17 +51,17 @@ void main() {
   vec3 streak = (viewMatrix * vec4(uVelRel * (0.8 + 0.4 * rnd) * uShutter, 0.0)).xyz;
   float w;
   if (uSnowMode > 0.5) {
-    w = mix(0.0035, 0.0095, rnd * rnd);
-    float seen = max(w, 0.9 * uPx * z);
-    vA = min(1.0, w * w / (seen * seen) * 1.6);
+    w = mix(0.0045, 0.012, rnd * rnd);
+    float seen = max(w, 0.8 * uPx * z);
+    vA = min(1.0, w / seen * 1.2);
     streak += vec3(0.0, 1.0, 0.0) * 1e-5;
     vec2 dir = normalize(streak.xy), side = vec2(-dir.y, dir.x);
     mv.xy += side * position.x * 2.0 * seen + dir * position.y * (2.0 * seen + length(streak.xy));
   } else {
-    // goutte de 1 à 2 mm : jamais plus fine qu'un demi-pixel, mais d'autant plus transparente
+    // goutte de 1 à 2 mm : jamais plus fine qu'un tiers de pixel, mais d'autant plus transparente
     w = mix(0.0007, 0.0014, rnd);
-    float seen = max(w, 0.5 * uPx * z);
-    vA = pow(w / seen, 0.62);
+    float seen = max(w, 0.34 * uPx * z);
+    vA = pow(w / seen, 0.7);
     vec2 side = normalize(vec2(-streak.y, streak.x) + 1e-6);
     mv.xyz += vec3(side * position.x * 2.0 * seen, 0.0) + streak * position.y;
   }
@@ -120,7 +120,7 @@ void main() {
       float s = max(0.011 / cell, 0.75 * uPx * r / cell);
       a += vis * smoothstep(s, s * 0.3, length(f - o)) * step(h12(id + 9.1), uAmount) * min(1.0, 0.02 / (s * cell)) * 0.8;
     } else {
-      float w = max(0.05, r * uPx * 2.2), col = floor(x / w), rnd = h11(col + float(i) * 191.0);
+      float w = max(0.05, r * uPx * 1.6), col = floor(x / w), rnd = h11(col + float(i) * 191.0);
       float ph = (y + uTimeP * 8.5 * (0.85 + 0.3 * rnd)) / 1.9 + rnd * 53.0, k = floor(ph);
       float on = step(h12(vec2(col, k) + float(i) * 31.0), uAmount * 0.55), t = fract(ph), xx = fract(x / w) - 0.5;
       a += vis * on * smoothstep(0.0, 0.12, t) * smoothstep(0.34, 0.2, t) * max(0.0, 1.0 - 9.0 * xx * xx) * 0.10;
@@ -239,6 +239,7 @@ export class Weather {
 
     // particules
     const amount = this.rain;
+    this.engine.temporal.snowfall = snowing && amount > 0.01 ? 1 : 0;
     this.mesh.visible = this.curtain.visible = amount > 0.01;
     if (!this.mesh.visible) return;
     U.uTimeP.value += dt;

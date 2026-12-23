@@ -110,6 +110,7 @@ float remap(float v, float a, float b, float c, float d) { return c + (v - a) / 
 vec2 cloudMap(vec2 q) {      // présence, hauteur du sommet
   vec4 w = textureLod(tWeather, q / ${WEATHER_TILE}.0, 0.0);
   float t = 1.0 - uCloudCover, cov = smoothstep(t - 0.1, t + 0.28, w.r) * 0.88;
+  cov *= smoothstep(0.10, 0.42, cov);     // pas de miettes isolées au bord des trouées
   cov = max(cov, uCl.w);
   return vec2(cov, mix(mix(0.4, 1.0, w.g), 1.0, uCl.z * uCl.z * 0.7) * (0.45 + 0.55 * cov));
 }

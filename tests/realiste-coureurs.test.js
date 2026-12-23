@@ -103,3 +103,31 @@ test('coureurs : la chaîne est une boucle fermée qui engrène le plateau et le
   assert.ok(Math.abs(Math.max(...pts.map((p) => p.z)) - (L.BB.z + 0.0995)) < 0.003);
   assert.ok(pts.every((p) => p.y > 0.12 && p.x === -0.0515));
 });
+
+test('coureurs : la vitrine (sans cascades d\'ombres, sans atmosphère) construit, équipe et anime son cycliste', async () => {
+  // même « monde » que js/vitrine.js : csm null, prepare neutre ; seule la planche des dossards demande un canevas, ici factice
+  const ctx2d = new Proxy({}, { get: (o, k) => (k in o ? o[k] : k === 'measureText' ? () => ({ width: 100 }) : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
+  const had = globalThis.document;
+  globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctx2d }) };
+  try {
+    const { Riders } = await load('riders.js'), { QUALITY } = await load('engine.js'), T = await import('three');
+    const src = require('fs').readFileSync(path.join(__dirname, '..', 'VirtualRide3DRealiste', 'monde', 'js', 'vitrine.js'), 'utf8');
+    assert.match(src, /csm: null/, 'la vitrine n\'a pas de cascades : si cela change, ce test doit suivre');
+    const camera = new T.PerspectiveCamera(30, 1, 0.05, 50); camera.position.set(-2.7, 1.5, 1.4);
+    const world = {
+      engine: { renderer: null, scene: new T.Scene(), camera, Q: QUALITY.moyenne, prepare: (m) => m, csm: null },
+      atmo: { u: { uWet: { value: 0 } } }, terrain: { heightAt: () => 0 }, halfAt: () => 3,
+      path: { sample: (s, o) => Object.assign(o || {}, { x: 0, y: -0.04, z: 0, tx: 0, tz: 1, rx: 1, rz: 0, grade: 0, curv: 0 }) },
+    };
+    const me = { id: 'me', name: 'Toi', color: '#eb6834', kind: 'avatar', s: 0, lat: 0, v: 3.5, P: 150, cp: 280 };
+    const riders = new Riders(world, { me: { gear: { frame: 'alu', wheels: 'alu' } }, noBots: true });
+    for (const gear of [null, { frame: 'tt', wheels: 'disc', position: 'tt_pro', helmet: 'tt', clothing: 'skinsuit_tt', sex: 'f' }]) {
+      if (gear) riders.setGear(gear);
+      riders.set([me], 'me');
+      for (let i = 0; i < 5; i++) riders.update(1 / 60, camera);
+      const M = [...riders.models.values()][0];
+      assert.ok(M.fine.mesh.count >= 1 && M.bike.mesh.count >= 1, 'le cycliste et son vélo sont dessinés');
+      for (const x of riders.boneTex.image.data.subarray(0, 16 * 18)) assert.ok(Number.isFinite(x), 'os finis');
+    }
+  } finally { globalThis.document = had; }
+});

@@ -1,5 +1,5 @@
-/* Virtual Ride 3D Réaliste — cheveux en mèches : la queue de cheval qui sort du casque (près d'une centaine de mèches en tubes effilés,
-   ombrées par rider-shading.js : Kajiya et Kay) et son mouvement secondaire. Une chaîne de deux segments (intégration de Verlet, longueurs
+/* Virtual Ride 3D Réaliste — cheveux en mèches : la queue de cheval qui sort du casque (une masse pleine et lisse, couverte de fines
+   mèches en tubes effilés, ombrées par rider-shading.js : Kajiya et Kay) et son mouvement secondaire. Une chaîne de deux segments (intégration de Verlet, longueurs
    fixes) suit la tête avec retard : pesanteur, vent de la course, secousses de la danseuse, appui sur la nuque ; elle donne deux os de plus
    que les mèches suivent. */
 import * as THREE from 'three';
@@ -24,15 +24,29 @@ export function ponytailGeometry(J, M, hairCol, strands = 90) {
   const curve = new THREE.QuadraticBezierCurve3(a, b.clone().lerp(a, 0.1).add(V(0, 0.014, 0)), c.clone());
   const rnd = (i, k) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
   const pos = [], nor = [], si = [], sw = [], ref = [], loc = [], index = [], N = 9, S = 3;
+  // rayon de la chevelure le long de la queue : serrée dans l'élastique, un renflement doux, une pointe effilée
+  const girth = (t) => 0.0085 + 0.0135 * ss(0.02, 0.26, t) * (1 - ss(0.4, 1.02, t)) - 0.0062 * ss(0.62, 1.02, t);
+  const weights = (t) => { const w2 = ss(0.35, 0.65, t), w0 = 1 - ss(0, 0.12, t); return [w0, (1 - w2) * (1 - w0), w2, 0]; };
+  // masse : un seul tube, sous les mèches ; sa coordonnée de matière tourne autour (reflets en long)
+  const RN = 13, RS = 11;
+  for (let k = 0; k <= RN; k++) {
+    const t = k / RN * 0.97, p = curve.getPoint(t), T = curve.getTangent(t), v = new THREE.Vector3().crossVectors(T, X).normalize(), R = girth(t) * (k === RN ? 0.15 : 0.9);
+    for (let q = 0; q <= RS; q++) {
+      const c = q / RS * Math.PI * 2, n = X.clone().multiplyScalar(Math.cos(c)).addScaledVector(v, Math.sin(c)), o = p.clone().addScaledVector(X, Math.cos(c) * R * 1.15).addScaledVector(v, Math.sin(c) * R);
+      pos.push(o.x, o.y, o.z); nor.push(n.x, n.y, n.z); si.push(B.head, hairCol, hairCol + 1, 0); sw.push(...weights(t));
+      ref.push(0.5, p.y, 3 + 0.05 * Math.abs(Math.sin(c / 2 * 3)), REGION.HAIR); loc.push(T.x, T.y, T.z, 30 + Math.min(0.96, t));
+      if (k < RN && q < RS) { const a0 = k * (RS + 1) + q, b0 = a0 + RS + 1; index.push(a0, a0 + 1, b0, a0 + 1, b0 + 1, b0); }
+    }
+  }
   for (let s = 0; s < strands; s++) {
     // départ serré dans l'élastique, renflement, puis pointe effilée ; quelques mèches folles
-    const an = rnd(s, 1) * Math.PI * 2, rr = Math.sqrt(rnd(s, 2)), len = 0.72 + 0.32 * rnd(s, 3), wild = rnd(s, 4) > 0.88 ? 1.7 : 1, w = 0.0019 + 0.0016 * rnd(s, 5);
+    const an = rnd(s, 1) * Math.PI * 2, rr = 0.8 + 0.24 * rnd(s, 2), len = 0.84 + 0.2 * rnd(s, 3), wild = rnd(s, 4) > 0.93 ? 1.25 : 1, w = 0.0011 + 0.0011 * rnd(s, 5);
     const pts = [];
     for (let k = 0; k <= N; k++) {
       const t = k / N * len, p = curve.getPoint(Math.min(1, t)), T = curve.getTangent(Math.min(1, t));
       const u = X.clone(), v = new THREE.Vector3().crossVectors(T, u).normalize();
-      const R = (0.0085 + 0.0175 * ss(0.02, 0.3, t) * (1 - 0.62 * ss(0.45, 1.05, t))) * rr * wild;
-      const tw = an + 0.7 * t * (rnd(s, 6) - 0.5) + 0.25 * Math.sin(t * 9 + s);
+      const R = girth(t) * rr * (1 + (wild - 1) * t);
+      const tw = an + 0.5 * t * (rnd(s, 6) - 0.5) + 0.1 * Math.sin(t * 7 + s);
       pts.push(p.addScaledVector(u, Math.cos(tw) * R * 1.15).addScaledVector(v, Math.sin(tw) * R));
     }
     const base = pos.length / 3;
@@ -40,12 +54,11 @@ export function ponytailGeometry(J, M, hairCol, strands = 90) {
       const T = pts[Math.min(N, k + 1)].clone().sub(pts[Math.max(0, k - 1)]).normalize();
       const u = new THREE.Vector3().crossVectors(T, X).normalize(), v = new THREE.Vector3().crossVectors(T, u), t = k / N, r = w * (1 - 0.8 * t * t) * (k === 0 ? 0.7 : 1);
       // poids : la tête à l'attache, le premier segment, puis le second
-      const w2 = ss(0.35, 0.65, t), w0 = 1 - ss(0, 0.12, t), w1 = (1 - w2) * (1 - w0);
       for (let q = 0; q < S; q++) {
         const c0 = Math.cos(q / S * 6.2832), s0 = Math.sin(q / S * 6.2832), n = u.clone().multiplyScalar(c0).addScaledVector(v, s0), p = pts[k].clone().addScaledVector(n, r);
         pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z);
-        si.push(B.head, hairCol, hairCol + 1, 0); sw.push(w0, w1, w2, 0);
-        ref.push(rnd(s, 7), p.y, p.z, REGION.HAIR); loc.push(T.x, T.y, T.z, 30 + Math.min(0.96, t));
+        si.push(B.head, hairCol, hairCol + 1, 0); sw.push(...weights(t));
+        ref.push(rnd(s, 7), p.y, rnd(s, 8), REGION.HAIR); loc.push(T.x, T.y, T.z, 30 + Math.min(0.96, t));
       }
     }
     for (let k = 0; k < N; k++) for (let q = 0; q < S; q++) { const a0 = base + k * S + q, a1 = base + k * S + (q + 1) % S; index.push(a0, a1, a0 + S, a1, a1 + S, a0 + S); }

@@ -5,7 +5,7 @@
      PaceYourRide → vitrine : gear {gear, color, bg, dark, rider} ; run {on}
      vitrine → PaceYourRide : hello {view: 'showroom'} ; status {state: 'ready'}
    Ouverte seule, elle lit l'équipement dans l'adresse : vitrine.html?frame=tt&wheels=disc&position=tt_pro&helmet=tt&sex=f…
-   Pour contrôler les modèles : v (m/s), P (W), pose (standing, tuck, victoire, boire), avance (secondes de simulation avant l'image), pluie (0 à 1), et
+   Pour contrôler les modèles : v (m/s ; 3,5 : on voit les rayons), P (W, 150 : bouche fermée), pose (standing, tuck, victoire, boire), avance (secondes de simulation avant l'image), pluie (0 à 1), et
    planche=lacet/tangage/distance/x/y/z;… : plusieurs vues côte à côte (angles en rad, point visé en m), figées. */
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -165,7 +165,7 @@ window.addEventListener('resize', resize);
 resize();
 if (host) { const hello = () => { if (!S.got) { post({ type: 'hello', view: 'showroom' }); setTimeout(hello, 1000); } }; hello(); }
 
-const ME = { id: q.get('id') || 'me', name: 'Toi', color: S.color, kind: 'avatar', s: 0, lat: 0, v: +(q.get('v') || 9), P: +(q.get('P') || 220), cp: 280, standing: q.get('pose') === 'standing', tuck: q.get('pose') === 'tuck' };
+const ME = { id: q.get('id') || 'me', name: 'Toi', color: S.color, kind: 'avatar', s: 0, lat: 0, v: +(q.get('v') || 3.5), P: +(q.get('P') || 150), cp: 280, standing: q.get('pose') === 'standing', tuck: q.get('pose') === 'tuck' };
 const SHEET = (q.get('planche') || '').split(';').filter(Boolean).map((t) => t.split('/').map(Number));
 let skip = +(q.get('avance') || 0), frozen = false;
 world.atmo.u.uWet.value = +(q.get('pluie') || 0);
