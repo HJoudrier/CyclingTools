@@ -3,6 +3,7 @@
    casques (route à aérations profondes, aéro, ville, chrono) avec leurs sangles et leur molette, lunettes (écran, monture, branches).
    Repère de la tête : x de côté, u vers le haut, f vers l'avant (m, tête à l'échelle 1), voir headFrame. */
 import * as THREE from 'three';
+import { FACE } from './rider-face.js';
 import { V, ss, sdRoundCone, sdEllipsoidF, smin, carve, ell, cone, elp, ball, cut } from './rider-sdf.js';
 
 const X = V(1, 0, 0);
@@ -17,43 +18,45 @@ export function headFrame(J, M) {
   return { H, U, F, hs, at, uf };
 }
 
-export const EYE = { x: 0.031, u: 0.001, f: 0.0655, r: 0.0128 };
+export const EYE = { x: 0.032, u: 0.001, f: FACE.eyeF, r: FACE.eye };
 
 /** Formes du cou et de la tête ; detail : visage modelé (le modèle vu de près ; 'solid', paliers légers : narines dessinées, pas creusées), sinon les volumes seuls. */
-export function headForms(HF, M, J, detail) {
+export function headForms(HF, M, J, detail, S = FACE) {
   const { at, U, hs } = HF, L = [];
   L.push(cone(J.neck.clone(), at(0, -0.058, -0.03), M.neckR + 0.01, M.neckR, 0.05));
   L.push(elp(ell(at(0, 0.016, -0.008), U, X, 0.077 * hs, 0.098 * hs, 0.098 * hs), 0.03));          // crâne
-  L.push(elp(ell(at(0, -0.042, 0.03), U, X, 0.064 * hs, 0.076 * hs, 0.064 * hs), 0.035));           // visage, mâchoire
+  L.push(elp(ell(at(0, -0.042, 0.03), U, X, 0.059 * hs, 0.076 * hs, 0.061 * hs), 0.035));           // visage, mâchoire
   if (!detail) {
     L.push(ball(at(0, -0.098, 0.066), 0.023 * hs, 0.03));                                            // menton
-    L.push(cone(at(0, -0.002, 0.089), at(0, -0.043, 0.112), 0.008, 0.0125, 0.015));                  // nez
+    L.push(cone(at(0, 0.0, 0.086), at(0, -0.037, 0.107), 0.0065, 0.011, 0.012));                  // nez
     L.push(elp(ell(at(0, 0.02, 0.084), U, X, 0.05 * hs, 0.012, 0.014), 0.02));                       // arcades
     for (const sx of [-1, 1]) L.push(elp(ell(at(sx * 0.077, -0.012, -0.012), U, X, 0.01, 0.03 * hs, 0.018 * hs), 0.012));   // oreilles
     return L;
   }
-  const f = M.f, q = hs;
+  const f = M.f, q = hs, jw = S.jaw * (f ? 0.94 : 1), nw = S.noseW * (f ? 0.88 : 1), lp = S.lips * (f ? 1.08 : 1);
   for (const sx of [-1, 1]) {
-    // branche et angle de la mâchoire, pommette douce, joue pleine jusqu'à la mâchoire
-    L.push(cone(at(sx * 0.053, -0.054, 0.0), at(sx * (f ? 0.012 : 0.016), -0.1, 0.06), (f ? 0.0145 : 0.017) * q, 0.0155 * q, 0.022));
-    L.push(elp(ell(at(sx * 0.0415, -0.023, 0.0565), U, X, 0.021 * q, 0.017 * q, 0.0185 * q), 0.032));
-    L.push(elp(ell(at(sx * 0.041, -0.054, 0.046), U, X, (f ? 0.0155 : 0.0165) * q, 0.028 * q, 0.0235 * q), 0.024));
-    L.push(elp(ell(at(sx * 0.0255, -0.047, 0.0725), U, X, 0.0215 * q, 0.024 * q, 0.0165 * q), 0.018));   // joue pleine à côté du nez et au-dessus de la lèvre
+    // branche et angle de la mâchoire, pommette douce, joue pleine
+    L.push(cone(at(sx * 0.0465 * jw, -0.057, 0.006), at(sx * 0.0165 * jw, -0.0985, 0.063), 0.0135 * q, 0.0145 * q, 0.028));
+    L.push(elp(ell(at(sx * 0.04, -0.022, 0.053), U, X, 0.0225 * q, 0.019 * q, 0.0195 * q), 0.034));
+    L.push(elp(ell(at(sx * 0.036, -0.0515, 0.049), U, X, 0.0225 * S.cheek * q, 0.031 * q, 0.0265 * S.cheek * q), 0.03));
     // cou : du derrière de l'oreille à la clavicule
-    L.push(cone(at(sx * 0.054, -0.056, -0.034), J.neck.clone().addScaledVector(X, sx * 0.026).add(V(0, -0.012, 0.04)), 0.0135, 0.0125, 0.022));
+    L.push(cone(at(sx * 0.052, -0.056, -0.034), J.neck.clone().addScaledVector(X, sx * 0.026).add(V(0, -0.012, 0.04)), 0.0135, 0.0125, 0.024));
   }
-  L.push(ball(at(0, -0.099, 0.0675), (f ? 0.0185 : 0.0215) * q, 0.026));                             // menton
-  L.push(elp(ell(at(0, 0.0205, 0.0835), U, X, 0.05 * q, (f ? 0.0095 : 0.012) * q, 0.0135 * q), 0.018));   // arcades
-  for (const sx of [-1, 1]) L.push(cut(ball(at(sx * 0.0325, 0.0, 0.099), 0.0255 * q, 0.013)));       // orbites
-  L.push(cone(at(0, 0.004, 0.0865), at(0, -0.04, 0.1115), (f ? 0.0058 : 0.0072) * q, (f ? 0.0086 : 0.0105) * q, 0.012));           // arête du nez
-  L.push(ball(at(0, -0.0445, f ? 0.1105 : 0.1115), (f ? 0.0093 : 0.0112) * q, 0.008));                                           // pointe
+  L.push(elp(ell(at(0, -0.066, 0.066), U, X, 0.031 * q, 0.027 * q, 0.0245 * q), 0.026));             // autour de la bouche : un seul arrondi, du nez au menton
+  L.push(ball(at(0, -0.1, 0.071), (f ? 0.0165 : 0.0185) * S.chin * q, 0.026));                       // menton
+  L.push(elp(ell(at(0, 0.0215, 0.0795), U, X, 0.046 * q, (f ? 0.0095 : 0.011) * q, (f ? 0.0118 : 0.0128) * q), 0.022));   // arcades
+  for (const sx of [-1, 1]) L.push(cut(elp(ell(at(sx * 0.033, 0.0005, 0.0985), U, X, 0.0245 * q, 0.0195 * q, 0.0235 * q), 0.016)));       // orbites
+  const tip = 0.1075 + S.noseF;
+  L.push(cone(at(0, 0.003, 0.0845), at(0, -0.0365, tip - 0.0025), 0.0048 * nw * q, 0.0068 * nw * q, 0.014));                       // arête du nez
+  L.push(ball(at(0, -0.0402, tip - 0.001), 0.0088 * nw * q, 0.009));                                                                       // pointe
   for (const sx of [-1, 1]) {
-    L.push(ball(at(sx * (f ? 0.0102 : 0.0118), -0.0475, 0.1), (f ? 0.0068 : 0.0083) * q, 0.007));                                  // aile du nez
-    if (detail !== 'solid') L.push(cut(ball(at(sx * (f ? 0.0055 : 0.0062), -0.0585, 0.1045), (f ? 0.0036 : 0.0044) * q, 0.004)));                          // narine
+    L.push(ball(at(sx * 0.0112 * nw, -0.043, 0.0965), 0.0068 * nw * q, 0.009));                                                   // aile du nez
+    if (detail !== 'solid') L.push(cut(ball(at(sx * 0.0055 * nw, -0.0515, 0.1005), 0.0032 * nw * q, 0.004)));                      // narine
   }
-  L.push(elp(ell(at(0, -0.0668, 0.0912), U, X, 0.0215 * q, (f ? 0.0084 : 0.0078) * q, 0.0098 * q), 0.006));   // lèvres
-  L.push(elp(ell(at(0, -0.0795, 0.0892), U, X, 0.0195 * q, (f ? 0.0102 : 0.0096) * q, 0.0106 * q), 0.006));
-  L.push(cut(elp(ell(at(0, -0.0915, 0.0985), U, X, 0.016 * q, 0.004 * q, 0.006 * q), 0.008)));       // pli sous la lèvre
+  L.push(cut(elp(ell(at(0, -0.0565, 0.0985), U, X, 0.0045 * q, 0.0055 * q, 0.004 * q), 0.007)));        // sillon entre le nez et la lèvre
+  L.push(elp(ell(at(0, -0.0662, 0.0872), U, X, 0.0205 * q, 0.0068 * lp * q, 0.0102 * q), 0.007));      // lèvres
+  L.push(elp(ell(at(0, -0.0768, 0.0862), U, X, 0.0178 * q, 0.0078 * lp * q, 0.0112 * q), 0.007));
+  L.push(cut(elp(ell(at(0, -0.0885, 0.0985), U, X, 0.016 * q, 0.0045 * q, 0.007 * q), 0.01)));         // pli sous la lèvre
   for (const sx of [-1, 1]) {
     // oreille : le pavillon, un peu décollé, creusé de sa conque
     const n = V(sx, 0, 0).addScaledVector(HF.F, -0.32).normalize();
@@ -71,7 +74,7 @@ export function eyeMesh(HF, sx, n = 16, big = 1) {
   const right = new THREE.Vector3().crossVectors(U, dir).normalize(), up = new THREE.Vector3().crossVectors(dir, right).normalize();
   const pos = [], nor = [], loc = [], index = [];
   for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
-    const a = (i / n * 2 - 1) * 1.15, b = (j / n * 2 - 1) * 0.95;
+    const a = (i / n * 2 - 1) * 1.2, b = (j / n * 2 - 1) * 0.9;
     const nn = dir.clone().multiplyScalar(Math.cos(a) * Math.cos(b)).addScaledVector(right, Math.sin(a) * Math.cos(b)).addScaledVector(up, Math.sin(b));
     const p = c.clone().addScaledVector(nn, r);
     pos.push(p.x, p.y, p.z); nor.push(nn.x, nn.y, nn.z); loc.push(a, b, sx, 20);
@@ -86,8 +89,8 @@ const FACE_C = [-0.03, 0];             // centre (u, f) d'où le visage est vu :
 // colonnes (rad, d'un côté) serrées au nez, aux yeux et à l'oreille ; rangées (u, f) : sous le casque, sourcils, paupières, nez, narines, lèvres, menton
 const FACE_COLS = [[0.063, 0.13, 0.22, 0.32, 0.44, 0.58, 0.75, 0.95, 1.2, 1.42, 1.58, 1.7, 1.84, 1.98, 2.2, 2.6], [0.1, 0.22, 0.38, 0.6, 0.88, 1.2, 1.5, 1.7, 1.9, 2.3]];
 const FACE_ROWS = [
-  [[0.037, 0.088], [0.028, 0.093], [0.0205, 0.097], [0.011, 0.088], [0.001, 0.082], [-0.012, 0.088], [-0.028, 0.09], [-0.04, 0.092], [-0.052, 0.092], [-0.0605, 0.094], [-0.0668, 0.0985], [-0.0727, 0.096], [-0.0787, 0.0965], [-0.0905, 0.092], [-0.1, 0.089], [-0.112, 0.08], [-0.119, 0.066]],
-  [[0.037, 0.088], [0.0205, 0.097], [0.006, 0.083], [-0.014, 0.088], [-0.034, 0.091], [-0.0475, 0.092], [-0.0605, 0.094], [-0.0727, 0.097], [-0.0905, 0.092], [-0.104, 0.088], [-0.119, 0.066]],
+  [[0.07, 0.066], [0.04, 0.086], [0.0225, 0.0915], [0.011, 0.084], [0.001, 0.08], [-0.012, 0.085], [-0.026, 0.09], [-0.0365, 0.0915], [-0.0455, 0.0925], [-0.0525, 0.0915], [-0.062, 0.093], [-0.0712, 0.0935], [-0.0785, 0.0945], [-0.0885, 0.089], [-0.099, 0.0885], [-0.11, 0.081], [-0.117, 0.066]],
+  [[0.07, 0.066], [0.0225, 0.0915], [0.005, 0.082], [-0.014, 0.086], [-0.032, 0.0905], [-0.0455, 0.0925], [-0.0555, 0.0915], [-0.0712, 0.0945], [-0.0885, 0.089], [-0.102, 0.0875], [-0.117, 0.066]],
 ];
 const faceDir = (x, u, f) => [Math.atan2(x, f - FACE_C[1]), Math.atan2(u - FACE_C[0], Math.hypot(x, f - FACE_C[1]))];
 const FACE_TOP = faceDir(0, ...FACE_ROWS[0][0])[1], FACE_LOW = faceDir(0, ...FACE_ROWS[0][16])[1];
@@ -165,7 +168,7 @@ export function hairMesh(HF, head) {
 }
 
 /** Bord du casque (u) au point f : bas sur la nuque, deux doigts au-dessus des sourcils, un peu creusé au-dessus de l'oreille. */
-export const helmetRim = (f) => -0.002 + 0.24 * f + 0.28 * Math.max(0, f - 0.045) - 0.006 * Math.exp(-(((f + 0.035) / 0.04) ** 2));
+export const helmetRim = (f) => -0.002 + 0.24 * f + 0.42 * Math.max(0, f - 0.045) - 0.006 * Math.exp(-(((f + 0.035) / 0.04) ** 2));
 
 /**
  * Casque plein, sans aération : la coque (shell, champ de distance) lue le long de rayons partis de son centre, du sommet au bord. Peu de

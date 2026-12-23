@@ -13,6 +13,7 @@ import { REGION as R, BONES, EDGE } from './body.js';
 import { KIND } from './gbuffer.js';
 import { NOISE } from './glsl.js';
 import { FLUTTER } from './cloth.js';
+import { FACE } from './rider-face.js';
 
 /* Une ligne de la texture des os, par coureur : os (15 du corps, 2 de la queue de cheval, le bidon), les mêmes à l'image précédente (dans
    le repère actuel du coureur), les quatre pièces du vélo à l'image précédente (cadre, roues, pédalier), puis l'état. */
@@ -47,16 +48,16 @@ export function faceTraits(h, out = [], o = 0) {
 const FACE_MOVE = /* glsl */`
 vec3 faceMove(vec3 q, vec4 a, vec4 b) {
   float x = abs(q.x), s = q.x < 0.0 ? -1.0 : 1.0, u = q.y, f = q.z, front = smoothstep(0.0, 0.04, f);
-  float hollow = exp(-pow2((x - 0.06) / 0.017) - pow2((u + 0.058) / 0.02) - pow2((f - 0.06) / 0.03)), bone = exp(-pow2((x - 0.052) / 0.015) - pow2((u + 0.018) / 0.011)) * front;
-  vec3 d = vec3(0.6 * s, 0.0, 0.8) * a.x * (0.0035 * bone - 0.0125 * hollow);
-  float lips = exp(-pow2(x / 0.022) - pow2((u + 0.0735) / 0.012)) * smoothstep(0.07, 0.085, f);
-  d.z -= 0.0022 * a.x * lips; d.y -= (u + 0.0727) * 0.28 * a.x * lips;
-  float nose = exp(-pow2(x / 0.015)) * (1.0 - smoothstep(-0.044, -0.004, u)) * smoothstep(-0.063, -0.053, u) * smoothstep(0.082, 0.1, f);
-  d += vec3(q.x * 0.28 * b.z, -0.0035 * a.y, 0.009 * a.y) * nose;
-  d.x += s * 0.003 * a.z * exp(-pow2((x - 0.031) / 0.018) - pow2((u - 0.006) / 0.022)) * front;
-  d.x += q.x * 0.1 * b.x * (1.0 - smoothstep(-0.075, -0.03, u)) * smoothstep(-0.135, -0.105, u) * smoothstep(-0.02, 0.03, f);
-  d.yz += vec2(-0.0055, 0.003) * max(b.y, 0.4 * b.y) * exp(-pow2(x / 0.03)) * (1.0 - smoothstep(-0.107, -0.09, u)) * smoothstep(0.03, 0.06, f);
-  d.z += 0.0015 * b.w * exp(-pow2((x - 0.03) / 0.025) - pow2((u - 0.021) / 0.008)) * front;
+  float hollow = exp(-pow2((x - 0.052) / 0.02) - pow2((u + 0.056) / 0.022) - pow2((f - 0.055) / 0.03)), bone = exp(-pow2((x - 0.05) / 0.017) - pow2((u + 0.018) / 0.013)) * front;
+  vec3 d = vec3(0.6 * s, 0.0, 0.8) * a.x * (0.0022 * bone - 0.0075 * hollow);
+  float lips = exp(-pow2(x / 0.022) - pow2((u + 0.0715) / 0.012)) * smoothstep(0.07, 0.085, f);
+  d.z -= 0.0014 * a.x * lips; d.y -= (u + 0.0712) * 0.2 * a.x * lips;
+  float nose = exp(-pow2(x / 0.0145)) * (1.0 - smoothstep(-0.038, -0.004, u)) * smoothstep(-0.055, -0.046, u) * smoothstep(0.08, 0.097, f);
+  d += vec3(q.x * 0.22 * b.z, -0.0022 * a.y, 0.006 * a.y) * nose;
+  d.x += s * 0.0024 * a.z * exp(-pow2((x - 0.032) / 0.018) - pow2((u - 0.006) / 0.022)) * front;
+  d.x += q.x * 0.08 * b.x * (1.0 - smoothstep(-0.075, -0.03, u)) * smoothstep(-0.135, -0.105, u) * smoothstep(-0.02, 0.03, f);
+  d.yz += vec2(-0.0045, 0.002) * max(b.y, 0.4 * b.y) * exp(-pow2(x / 0.03)) * (1.0 - smoothstep(-0.107, -0.09, u)) * smoothstep(0.03, 0.06, f);
+  d.z += 0.0012 * b.w * exp(-pow2((x - 0.03) / 0.025) - pow2((u - 0.021) / 0.009)) * front;
   return d;
 }
 `;
@@ -96,17 +97,17 @@ vec3 bodyMorph(vec3 p, vec3 n) {
     float a = s2.x * aFx.z, u = aLoc.y + 0.028, f = aLoc.z + 0.012;
     vec2 d = vec2(u * cos(a) - f * sin(a), u * sin(a) + f * cos(a)) - vec2(u, f);
     float ax = abs(aLoc.x);
-    d.x -= s4.w * 0.0032 * exp(-pow2((aLoc.y - 0.021) / 0.009)) * smoothstep(0.05, 0.075, aLoc.z);
+    d.x -= s4.w * 0.0028 * exp(-pow2((aLoc.y - 0.021) / 0.009)) * smoothstep(0.05, 0.075, aLoc.z);
     d.x += s4.w * 0.0026 * exp(-pow2((aLoc.y + 0.024) / 0.012) - pow2((ax - 0.036) / 0.016)) * smoothstep(0.03, 0.06, aLoc.z);
     // coins des lèvres tirés à l'effort
-    float mc = exp(-pow2((aLoc.y + 0.072) / 0.009) - pow2((ax - 0.022) / 0.009)) * smoothstep(0.05, 0.08, aLoc.z);
+    float mc = exp(-pow2((aLoc.y + 0.071) / 0.009) - pow2((ax - 0.022) / 0.009)) * smoothstep(0.05, 0.08, aLoc.z);
     p.x += sign(aLoc.x) * mc * 0.0035 * s4.w;
     vec3 g = faceMove(aLoc.xyz, rowState(7, y), rowState(8, y)); p.x += g.x; d += g.yz;
     p.y += d.x * 0.9359 - d.y * 0.3523;
     p.z += d.x * 0.3523 + d.y * 0.9359;
   }
   if (aFx.w > 0.01) { float v = rowState(0, y).x; p += n * aFx.w * flutterAmp(v) * (flutter(aRef.xyz, uTimeR + rowState(0, y).w * 9.0, v) + 0.35); }
-  if (aLoc.w > 19.5 && aLoc.w < 21.5) { vec4 a = rowState(7, y); p.x += aLoc.z * 0.0029 * a.z; p += n * 0.0011 * a.w; }      // l'œil : sa place, sa taille
+  if (aLoc.w > 19.5 && aLoc.w < 21.5) { vec4 a = rowState(7, y); p.x += aLoc.z * 0.0023 * a.z; p += n * 0.0009 * a.w; }      // l'œil : sa place, sa taille
   if (aLoc.w > 13.5 && aLoc.w < 21.5) {
     // même tête pour tout le peloton : lunettes (14) ou yeux nus (21), selon le coureur ; le reste se réduit à un point
     bool bare = fract(rowState(0, y).w * 5.3) < 0.4;
@@ -206,32 +207,35 @@ vec3 skinSurface(vec3 tone, float px, vec4 s0, vec4 s3, int code, bool ok) {
   if (code == 1) {
     float ax = abs(vLoc.x), u = vLoc.y, f = vLoc.z;
     // joues, nez, oreilles et pommettes plus rouges ; l'effort et le froid les empourprent
-    red += (0.35 + 0.65 * effort) * (0.55 * exp(-pow2((ax - 0.043) / 0.022) - pow2((u + 0.032) / 0.022)) * smoothstep(0.02, 0.05, f) + 0.45 * exp(-pow2(ax / 0.016) - pow2((u + 0.045) / 0.016)) * smoothstep(0.09, 0.105, f) + 0.5 * smoothstep(0.076, 0.084, ax));
+    red += (0.35 + 0.65 * effort) * (0.55 * exp(-pow2((ax - 0.043) / 0.022) - pow2((u + 0.032) / 0.022)) * smoothstep(0.02, 0.05, f) + 0.3 * exp(-pow2(ax / 0.016) - pow2((u + 0.038) / 0.014)) * smoothstep(0.09, 0.104, f) + 0.5 * smoothstep(0.076, 0.084, ax));
     // cheveux courts sous le casque, favoris et nuque ; barbe rasée de quelques-uns
     float n = mix(0.5, vnoise3(p * vec3(700.0, 420.0, 700.0)), 1.0 - smoothstep(0.0006, 0.0016, px));
     float line = smoothstep(0.004, -0.012, f - 0.012 + 0.35 * max(0.0, -u - 0.02)) * smoothstep(-0.062, -0.045, u) * smoothstep(0.052, 0.062, ax + 0.9 * max(0.0, -f - 0.02));
     line *= 1.0 - smoothstep(0.0775, 0.0795, ax) * smoothstep(-0.045, -0.03, f);
     hair = line * (0.62 + 0.38 * n);
     float beard = fract(s0.w * 13.7);
-    float zone = max(smoothstep(-0.046, -0.062, u - 0.55 * max(0.0, ax - 0.03) + 0.02 * smoothstep(0.05, 0.03, ax)) * smoothstep(-0.02, 0.015, f), 0.8 * exp(-pow2(ax / 0.024) - pow2((u + 0.06) / 0.006)) * smoothstep(0.07, 0.085, f));
-    zone *= 1.0 - smoothstep(0.02, 0.008, length(vec2(ax * 0.55, u + 0.0725))) * 0.9;
-    hair = max(hair, zone * step(vLook.w, 9.5) * smoothstep(0.35, 0.95, beard) * (0.34 + 0.24 * n));
-    // sourcils
-    float bx = clamp((ax - 0.014) / 0.034, 0.0, 1.0), by = u - 0.0235 - 0.006 * bx * (1.6 - bx);
-    float brow = (1.0 - smoothstep(0.0018, 0.0046, abs(by) * (0.7 + bx))) * step(0.012, ax) * smoothstep(0.052, 0.045, ax) * step(0.05, f) * (0.7 + 0.3 * n);
-    hair = max(hair, brow); c *= 1.0 - 0.55 * brow;
+    float zone = max(smoothstep(-0.046, -0.082, u - 0.55 * max(0.0, ax - 0.03) + 0.012 * smoothstep(0.05, 0.03, ax)) * smoothstep(-0.02, 0.03, f), 0.7 * exp(-pow2(ax / 0.022) - pow2((u + 0.0565) / 0.005)) * smoothstep(0.07, 0.085, f));
+    zone *= 1.0 - smoothstep(0.02, 0.008, length(vec2(ax * 0.55, u + 0.0715))) * 0.9;
+    hair = max(hair, zone * step(vLook.w, 9.5) * smoothstep(${(0.55 - 0.45 * FACE.beard).toFixed(2)}, 0.95, beard) * (0.34 + 0.24 * n) * ${Math.min(1, 0.3 + FACE.beard).toFixed(2)});
+    // sourcils : une courbe douce, épaisse vers le nez, qui s'affine et redescend vers la tempe
+    float bx = clamp((ax - 0.0145) / 0.0335, 0.0, 1.0), by = u - 0.0212 - (${FACE.browU.toFixed(4)}) - 0.0045 * sin(2.3 * bx + 0.15);
+    float brow = (1.0 - smoothstep(0.35, 1.0, abs(by) / (${(0.0043 * FACE.brow).toFixed(5)} * mix(1.0, 0.42, bx * bx)))) * smoothstep(0.0125, 0.0175, ax) * smoothstep(0.049, 0.043, ax) * step(0.05, f) * (0.72 + 0.28 * n);
+    hair = max(hair, brow * 0.92); c *= 1.0 - 0.4 * brow;
     // lèvres et intérieur de la bouche : la bande étroite de la commissure s'étire quand la mâchoire descend
     float thin = rowState(7, int(vSkinTone.w + 0.5)).x;
-    float lip = (1.0 - smoothstep(0.75, 1.05, length(vec2(ax / 0.0235, (u + 0.0738 - 0.0008 * thin) / mix(0.0158, 0.0122, thin))))) * smoothstep(0.075, 0.085, f);
-    c = mix(c, c * vec3(0.88, 0.5, 0.48), lip * 0.85);
+    // contour : arc de Cupidon en haut, lèvre du bas un peu plus charnue ; commissures fines
+    float mx = clamp(ax / 0.0238, 0.0, 1.0), lv = u + 0.0716 - 0.0017 * mx * mx, full = ${(FACE.lips).toFixed(2)} * mix(1.08, 0.84, thin);
+    float upper = 0.0086 * full * (1.0 - pow2(mx)) * (0.9 + 0.22 * exp(-pow2((ax - 0.005) / 0.004))), lower = 0.0096 * full * (1.0 - mx * mx * mx);
+    float lip = (1.0 - smoothstep(0.72, 1.12, lv > 0.0 ? lv / max(upper, 0.0004) : -lv / max(lower, 0.0004))) * smoothstep(0.0245, 0.0215, ax) * smoothstep(0.075, 0.084, f);
+    c = mix(c, c * (lv > 0.0 ? vec3(0.82, 0.53, 0.52) : vec3(0.93, 0.61, 0.59)), lip * 0.8);
     // bouche fermée : un simple trait d'ombre entre les lèvres ; il devient l'intérieur sombre de la bouche quand la mâchoire descend
     float open = smoothstep(0.012, 0.05, rowState(2, int(vSkinTone.w + 0.5)).x);
-    float mo = smoothstep(0.0214, 0.0188, ax) * (1.0 - smoothstep(0.0003 + 0.0002 * open, 0.0011 + 0.0002 * open, abs(u + 0.0727 + 0.0006 * (1.0 - open) * cos(ax * 260.0)))) * step(0.06, f) * (0.55 + 0.45 * open);
+    float mo = smoothstep(0.0214, 0.0188, ax) * (1.0 - smoothstep(0.0003 + 0.0002 * open, 0.0011 + 0.0002 * open, abs(lv - 0.0004 * (1.0 - open) * (1.0 - exp(-pow2(ax / 0.004)))))) * step(0.06, f) * (0.55 + 0.45 * open);
     c = mix(c, vec3(0.035, 0.008, 0.007), mo); bSpec *= 1.0 - 0.8 * mo; hair *= 1.0 - mo;
     bRough = mix(bRough, 0.36, lip);
     // narines
-    float no = (1.0 - smoothstep(0.55, 1.0, length(vec2((ax - 0.0064) / 0.0045, (u + 0.0555) / 0.0036)))) * smoothstep(0.088, 0.094, f);
-    c *= 1.0 - (DETAIL ? 0.85 : 0.4) * no; bAO *= 1.0 - (DETAIL ? 0.6 : 0.0) * no;
+    float no = (1.0 - smoothstep(0.5, 1.0, length(vec2((ax - 0.0062) / 0.0038, (u + 0.0495) / 0.0022)))) * smoothstep(0.088, 0.094, f);
+    c *= 1.0 - (DETAIL ? 0.65 : 0.4) * no; bAO *= 1.0 - (DETAIL ? 0.5 : 0.0) * no;
     h += 0.00005 * lip * sin(vLoc.x * 5200.0) * (1.0 - smoothstep(0.0002, 0.0005, px));
     // ride du lion et pattes d'oie à l'effort
     float sq = rowState(4, int(vSkinTone.w + 0.5)).w;
@@ -400,24 +404,24 @@ vec3 clothSurface(int reg, vec3 col, float px, vec4 s0, vec4 s1, vec4 s3, int co
 vec3 eyeSurface(vec4 s0, vec4 s2, vec4 s4, float px) {
   // a, b : angles depuis l'axe de l'œil ; paupières : deux arcs qui se ferment
   float a = vLoc.x * vLoc.z, b = vLoc.y, open = (1.0 - s2.y) * (1.0 + 0.09 * rowState(7, int(vSkinTone.w + 0.5)).w), w = max(fwidth(b), 0.012);
-  float k = 1.0 - pow2(a / 0.92), top = mix(-0.2, 0.36 - 0.07 * s4.w, open) * k - 0.03 * a, bot = mix(-0.2, -0.32 + 0.06 * s4.w, open) * k - 0.02 * a;
+  float ka = clamp(a / 0.94, -1.0, 1.0), k = 1.0 - ka * ka, top = mix(-0.2, 0.34 - 0.06 * s4.w, open) * k * (1.0 - 0.16 * ka) + 0.05 * a, bot = mix(-0.2, -0.27 + 0.05 * s4.w, open) * k * (1.0 + 0.2 * ka) + 0.05 * a;
   float in0 = smoothstep(-w, w, top - b) * smoothstep(-w, w, b - bot) * step(0.0, k);
   bKind = 1; bSss = 1.0; bRough = 0.45; bSpec = 0.8; bCoat = 0.15; bCoatR = 0.35; bAO *= 0.85;
-  vec3 lid = vSkinTone.rgb * vec3(0.92, 0.83, 0.79);
+  vec3 lid = mix(vec3(dot(vSkinTone.rgb, vec3(0.2126, 0.7152, 0.0722))), vSkinTone.rgb, 0.78) * 0.9 * vec3(1.0, 0.93, 0.91);      // la peau autour, un peu rosée
   bH = 0.0009 * smoothstep(0.0, 0.14, max(b - top, bot - b));
-  lid *= 1.0 - 0.35 * seam(b - top - 0.17, 0.035);                                        // pli de la paupière
-  float lash = smoothstep(0.1, 0.0, abs(b - top)) * step(top, b + 0.01);
+  lid *= 1.0 - 0.3 * seam(b - top - 0.15, 0.04) * step(0.0, k);                                        // pli de la paupière
+  float lash = max(smoothstep(0.12, 0.05, abs(b - top)) * step(top, b + 0.03), 0.45 * smoothstep(0.05, 0.0, abs(b - bot))) * smoothstep(-0.02, 0.12, k);
   lid = mix(lid, vec3(0.012), lash * 0.9);
   if (in0 < 0.01) return lid;
   vec2 q = vec2(vLoc.x - s4.x, b - s4.y);
-  float r = length(q), an = atan(q.y, q.x), sd = darkSkin() ? 0.9 : fract(s0.w * 3.77);
-  vec3 iris = sd < 0.45 ? vec3(0.13, 0.062, 0.026) : sd < 0.7 ? vec3(0.1, 0.17, 0.25) : sd < 0.85 ? vec3(0.1, 0.15, 0.075) : vec3(0.05, 0.026, 0.014);
+  float r = length(q) * ${(0.47 / FACE.iris).toFixed(3)}, an = atan(q.y, q.x), sd = darkSkin() ? 0.9 : fract(s0.w * 3.77);
+  vec3 iris = sd < 0.45 ? vec3(0.075, 0.034, 0.014) : sd < 0.7 ? vec3(0.075, 0.13, 0.2) : sd < 0.85 ? vec3(0.07, 0.095, 0.045) : vec3(0.035, 0.018, 0.01);
   float fib = 0.6 + 0.8 * vnoise(vec2(an * 9.0, r * 9.0 + s0.w * 50.0)) * smoothstep(0.1, 0.45, r);
   // la cornée réfracte : le bord de l'iris opposé à la lumière s'éclaire ; ici, un dégradé vers le bas
   iris *= fib * (1.0 + 0.9 * smoothstep(0.1, -0.35, q.y)) * (1.0 - 0.75 * smoothstep(0.4, 0.47, r));
-  vec3 e = mix(iris, vec3(0.5, 0.47, 0.45) * (1.0 - 0.25 * pow2(a / 0.9)), smoothstep(0.455, 0.49, r));
-  e = mix(e, vec3(0.42, 0.1, 0.08), smoothstep(0.62, 0.86, -a) * 0.6);                    // caroncule, côté du nez
-  e = mix(vec3(0.004), e, smoothstep(0.15, 0.175, r));
+  vec3 e = mix(iris, vec3(0.52, 0.49, 0.47) * (1.0 - 0.25 * pow2(a / 0.9)), smoothstep(0.455, 0.49, r));
+  e = mix(e, vec3(0.42, 0.1, 0.08), smoothstep(0.7, 0.92, -a) * 0.5);                    // caroncule, côté du nez
+  e = mix(vec3(0.004), e, smoothstep(0.175, 0.2, r));
   e *= 1.0 - 0.6 * smoothstep(0.17, 0.0, top - b);                                        // ombre de la paupière et des cils
   bH = mix(bH, -0.0006 * smoothstep(0.5, 0.0, r) , in0);
   bRough = mix(bRough, 0.3, in0); bCoat = mix(bCoat, 1.0, in0); bCoatR = mix(bCoatR, 0.04, in0); bSss = mix(bSss, 0.25, in0);
@@ -658,7 +662,7 @@ export function bodyMaterial(engine, U, colors, crowdRow) {
         if (bSss > 0.01) iblIrradiance *= mix(vec3(1.0), vec3(1.05, 0.985, 0.96), bSss);
         if (bKind == 2) { radiance *= 0.25; }`);
   };
-  m.customProgramCacheKey = () => 'body-v14' + (tel ? 't' : '');
+  m.customProgramCacheKey = () => 'body-v15' + (tel ? 't' : '');
   engine.prepare(m, { kind: KIND.CHARACTER });
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (shader) => {
@@ -667,7 +671,7 @@ export function bodyMaterial(engine, U, colors, crowdRow) {
       .replace('#include <common>', '#include <common>\n' + BODY_VERT_PARS)
       .replace('#include <begin_vertex>', 'vec3 transformed = (skinMat(0) * vec4(bodyMorph(position, normal), 1.0)).xyz;');
   };
-  depth.customProgramCacheKey = () => 'body-depth-5';
+  depth.customProgramCacheKey = () => 'body-depth-6';
   return { material: m, depth };
 }
 

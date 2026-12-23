@@ -855,7 +855,7 @@ export function buildBody(J, gear, h, fine) {
         }
         if (lo[3] === 1) {
           // mâchoire : ce qui descend quand la bouche s'ouvre (sous la ligne des lèvres, en avant de l'oreille)
-          fx[q + 2] = ss(-0.0712, -0.0742, lo[1]) * ss(-0.035, 0.03, lo[2]);
+          fx[q + 2] = ss(-0.0698, -0.0726, lo[1]) * ss(-0.035, 0.03, lo[2]);
         }
         fx[q + 3] = body.ease(g, x, y, z);
       } else {

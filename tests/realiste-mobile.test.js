@@ -387,3 +387,25 @@ test('mains en mouvement : du creux du cintre à la cocotte, la main reste rigid
   assert.ok(J.wrR.clone().sub(J.elR).angleTo(J.hdR.clone().sub(J.wrR)) < 1e-3, 'main dans le prolongement du bras');
   assert.ok(J.wrL.distanceTo(P.grips[0].W) < 1e-9);
 });
+
+test('visages : proportions réelles, joues pleines, traits dans l\'ordre, dans les trois styles', async () => {
+  const { STYLES, FACE, FACE_STYLE } = await imp('rider-face.js'), H = await imp('rider-head.js'), B = await imp('body.js'), K = await imp('bike.js'), { evalGroup } = await imp('rider-sdf.js');
+  assert.equal(FACE_STYLE, 'naturel'); assert.equal(FACE, STYLES.naturel);
+  const L = K.frameLayout('aero'), M = B.morphology('m'), J = B.joints(K.plan(L, 'hoods', false, M), 0, L.BB, M), HF = H.headFrame(J, M), jaws = {};
+  assert.ok(H.EYE.x * 2 > 0.058 && H.EYE.x * 2 < 0.068, 'écart des pupilles');
+  for (const [name, S] of Object.entries(STYLES)) {
+    const forms = H.headForms(HF, M, J, 'solid', S), d = (x, u, f) => { const p = HF.at(x, u, f); return evalGroup(forms, p.x, p.y, p.z); };
+    const last = (f) => { let a = 0; for (let t = 0; t < 0.15; t += 0.0005) if (f(t) < 0) a = t; return a; };
+    const front = (x, u) => last((t) => d(x, u, t)), side = (u, f) => last((t) => d(t, u, f));
+    const nose = front(0, -0.04), brow = front(0, 0.0215), lip = front(0, -0.0665), chin = front(0, -0.1), eye = front(H.EYE.x, 0);
+    assert.ok(nose - lip > 0.006 && nose - lip < 0.024, `${name} : nez ${nose}, lèvre ${lip}`);
+    assert.ok(lip - chin > -0.003 && lip - chin < 0.014, `${name} : lèvre ${lip}, menton ${chin}`);
+    assert.ok(brow > eye + 0.003, name + ' : œil sous l\'arcade');
+    const globe = S.eyeF + S.eye; assert.ok(globe > eye && globe - eye < 0.012, `${name} : œil ni enfoui ni exorbité (${globe - eye})`);
+    // de la pommette à la mâchoire, le visage se resserre sans creux : la joue ne passe jamais sous la corde
+    const bone = side(-0.022, 0.03), cheek = side(-0.05, 0.03), jaw = side(-0.078, 0.03); jaws[name] = side(-0.1, 0.055);
+    assert.ok(bone > cheek && cheek > jaw && cheek > (bone + jaw) / 2 - 0.001, `${name} : joue creusée ${bone} ${cheek} ${jaw}`);
+    assert.ok(bone * 2 > 0.12 && bone * 2 < 0.155, `${name} : largeur ${bone * 2}`);
+  }
+  assert.ok(jaws.doux < jaws.naturel && jaws.naturel < jaws.affirme, 'mâchoires des trois styles');
+});

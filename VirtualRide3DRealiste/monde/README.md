@@ -26,6 +26,7 @@ Il faut un navigateur récent avec **WebGL 2** (Chrome, Edge, Firefox, Safari ; 
 | `demo=marmottes`, `hc`, `campagne` ; `seed=1234` ; `at=600` ; `n=24` | démonstration : parcours, graine, départ (m), nombre de coureurs |
 | `hour=18.5`, `doy=196`, `wx=pluie` (`nuageux`, `couvert`, `orage`, `neige`) | démonstration : heure, jour de l'année, temps |
 | `frame=tt&wheels=disc&position=tt_pro&sex=f…` | démonstration et vitrine : l'équipement |
+| `visage=naturel`, `doux`, `affirme` | style des visages des coureurs |
 | `capture=1` | outils de développement : pas de boucle d'affichage, les images sont demandées une à une |
 
 ## Commandes
@@ -151,7 +152,7 @@ Les fichiers sont dans `js/`, sauf mention contraire.
 | `build-kit.js`, `build-house.js`, `build-church.js`, `build-lines.js`, `build-material.js`, `build-textures.js`, `build-stream.js` | décor construit : pièces, maisons, église, ouvrages en ligne, matériau, textures, chargement par îlots |
 | `props.js`, `props-kit.js`, `props-batch.js`, `props-signs.js` | mobilier, accessoires et panneaux |
 | `riders.js`, `rider-anim.js`, `rider-crowd.js`, `rider-shading.js`, `rider-bike.js`, `simplify.js` | coureurs, animation, public, matières du corps et du vélo ; corps allégés par fusion d'arêtes |
-| `body.js`, `rider-sdf.js`, `rider-head.js`, `rider-hands.js`, `bike.js`, `cloth.js`, `hair.js` | modelage du corps, de la tête et des mains ; vélos ; tissus ; cheveux |
+| `body.js`, `rider-sdf.js`, `rider-head.js`, `rider-face.js`, `rider-hands.js`, `bike.js`, `cloth.js`, `hair.js` | modelage du corps, de la tête et des mains ; vélos ; tissus ; cheveux |
 | `water.js`, `water-shader.js`, `water-waves.js` | lacs, mares, rivières |
 | `vfx.js`, `vfx-presets.js`, `vfx-shader.js`, `vfx-fluid.js`, `vfx-debris.js`, `vfx-cover.js` | particules, fumée, bidons |
 | `feel.js`, `feel-core.js`, `input.js` | sensations (secousses, vibrations) ; manette |
