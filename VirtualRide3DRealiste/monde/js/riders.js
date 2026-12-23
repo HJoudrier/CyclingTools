@@ -71,6 +71,7 @@ class Batch {
 /** Ombres d'un modèle : un petit lot par cascade (js/shadows.js), avec le maillage complet dans la première, celle du sujet, et le plus léger ensuite. */
 class Casters {
   constructor(csm, near, far, mat, depth, cap, attrs) {
+    if (!csm) { this.lots = []; return; }        // vitrine : pas de cascades, les modèles gardent leur ombre ordinaire
     this.lots = csm.groups.map((g, i) => { const src = i ? far : near; return src ? new Batch(g, src.mesh.geometry, mat, depth, cap, attrs, true) : null; });
     if (near) near.mesh.castShadow = false;
     if (far) far.mesh.castShadow = false;
@@ -311,7 +312,7 @@ export class Riders {
       T[o4 + ST.headY] = L.htBot.y; T[o4 + ST.headZ] = L.htBot.z; T[o4 + ST.axisY] = ax.y; T[o4 + ST.axisZ] = ax.z;
       T[o4 + ST.cadence] += ((S.cadence * 9.5493) - T[o4 + ST.cadence]) * (fresh ? 1 : 1 - Math.exp(-dt * 2));
       // cascades où l'ombre du coureur peut se voir (js/shadows.js)
-      const sun = this.engine.csm.mask(x, y + 0.9, z, 1.2);
+      const sun = this.engine.csm && this.engine.csm.mask(x, y + 0.9, z, 1.2);
       /* --- niveau de détail : d'après la taille à l'écran, avec une marge ; l'ancien et le nouveau se fondent en un tiers de seconde --- */
       const V = a.body, K = a.bike, d = o._d;
       V.aWho[0] = row;
