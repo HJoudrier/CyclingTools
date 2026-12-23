@@ -71,7 +71,7 @@ vec2 shDisc(int k, float n, float r, vec2 e, float m) { vec2 o = shVogel(k, n) *
 // cv : courbure du récepteur (0 : plan ; 1 : rayon de 12 cm ou moins). Sur un bras ou un pli de maillot, le plan tangent ne vaut que sur
 // quelques centimètres : disque réduit, et les occulteurs à moins de 1,5 cm (la surface elle-même) ne comptent pas.
 #ifdef VR_LITE
-// moteur léger : quatre prises matérielles en croix tournée près de la caméra, deux au-delà
+// moteur léger : au bord des ombres, quatre prises matérielles en croix tournée près de la caméra ; deux au-delà et ailleurs
 const vec2 SH4[4] = vec2[4](vec2(0.35, 0.94), vec2(-0.35, -0.94), vec2(-0.94, 0.35), vec2(0.94, -0.35));
 float csmTap(int i, vec3 L, vec3 n, float cv) {
   float tx = uShB[i].x;
@@ -81,7 +81,8 @@ float csmTap(int i, vec3 L, vec3 n, float cv) {
   float bias = (tx * (0.3 + 0.35 * min(gl, 3.0)) + 0.012 * cv) * uShB[i].y, r = tx * (i == 0 ? 1.1 : 0.8), s = 0.0;
   vec2 base = shTile(i), lo = base + 1.5 * uShP.y, hi = base + 0.5 - 1.5 * uShP.y, at = c.xy * 0.5 + base;
   for (int k = 0; k < 2; k++) { vec2 o = SH4[k] * r; s += texture(tShPcf, vec3(clamp(at + o * uShC[i].w * 0.5, lo, hi), c.z + dot(g, o) * uShB[i].y - bias)); }
-  if (i > 0) return s * 0.5;
+  // les deux premières prises d'accord (plein soleil ou pleine ombre : presque toute l'image) : les deux autres ne changeraient rien
+  if (i > 0 || s < 0.002 || s > 1.998) return s * 0.5;
   for (int k = 2; k < 4; k++) { vec2 o = SH4[k] * r; s += texture(tShPcf, vec3(clamp(at + o * uShC[i].w * 0.5, lo, hi), c.z + dot(g, o) * uShB[i].y - bias)); }
   return s * 0.25;
 }

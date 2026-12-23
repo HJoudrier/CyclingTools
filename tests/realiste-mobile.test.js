@@ -276,3 +276,9 @@ test('mobile : des roues plus rondes, sans un budget de triangles qui s’envole
   assert.ok(far.wheels[1] > far.wheels[0] && far.wheels[1] < far.static.attributes.position.count);
   assert.equal(tri(buildBike(G).front), tri(buildBike(G, 0, { round: false }).front), 'ordinateur : inchangé');
 });
+
+test('mobile : deux lectures d’ombre suffisent quand elles sont d’accord, quatre au bord des ombres', () => {
+  const s = require('fs').readFileSync(path.join(MONDE, 'shadows.js'), 'utf8'), a = s.indexOf('// moteur léger : au bord des ombres'), tap = s.slice(a, s.indexOf('#else', a));
+  assert.ok(a > 0);
+  assert.match(tap, /for \(int k = 0; k < 2; k\+\+\)[\s\S]*if \(i > 0 \|\| s < 0\.002 \|\| s > 1\.998\) return s \* 0\.5;[\s\S]*for \(int k = 2; k < 4; k\+\+\)[\s\S]*return s \* 0\.25;/);
+});

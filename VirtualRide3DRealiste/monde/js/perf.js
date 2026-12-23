@@ -209,6 +209,6 @@ export async function bench(E, say = () => {}, n = 12) {
     const again = await time('image entière');
     rows.sort((a, b) => b[1] - a[1]);
     return `BANC D'ESSAI ${W}×${H} · ${info.calls} appels · ${(info.tris / 1e6).toFixed(2)} M tri\n${f1(first.ms)} ms image entière (à la fin : ${f1(again.ms).trim()})\n${f1(half)} ms à 50 % · ${f1(tiny).trim()} ms à 10 %\n`
-      + `${f1(verts)} ms sans les pixels\n${f1(bare)} ms sans rien dessiner (processeur ${f1(first.cpu).trim()})\ngain en retirant :\n${rows.map(([k, v]) => `${f1(v)}  ${k}`).join('\n')}\ngain sans leur matière (toutes : ${f1(all.length ? all[0][1] : 0).trim()}) :\n${flat.filter(([, v]) => Math.abs(v) >= 1).map(([k, v]) => `${v.toFixed(1)} ${k}`).join(' · ')}`;
+      + `${f1(verts)} ms sans les pixels\n${f1(bare)} ms sans rien dessiner (processeur ${f1(first.cpu).trim()})\ngain en retirant :\n${rows.map(([k, v]) => `${f1(v)}  ${k}`).join('\n')}\ngain sans leur matière (toutes : ${f1(all.length ? all[0][1] : 0).trim()}) :\n${flat.filter(([, v]) => Math.abs(v) >= 1).map(([k, v]) => `${v.toFixed(1)} ${k}`).reduce((t, x, i) => t + (!i ? '' : i % 2 ? ' · ' : '\n') + x, '')}`;
   } finally { scale(keep.scale); if (keep.auto) E.setAutoScale(true); }
 }
