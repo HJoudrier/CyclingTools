@@ -56,3 +56,51 @@ test('mobile : tier() prend les réglages du palier, et ceux de la qualité aill
   assert.deepEqual(Object.values(QUALITY).map((q) => tier(q, T, L)), ['tel', 'por', 'm', 'h', 'u']);
   assert.ok(!QUALITY.moyenne.lite && !QUALITY.haute.lite && !QUALITY.ultra.lite);
 });
+
+test('mobile : le codage de la lumière dans la cible à 10 bits est réversible, croissant et borné', async () => {
+  const { encodeL, decodeL, LMAX } = await imp('lite.js');
+  let last = -1;
+  for (const c of [0, 1e-4, 0.002, 0.05, 0.18, 1, 4, 20, 60]) {
+    const e = encodeL(c);
+    assert.ok(e > last && e < 1, `codage croissant et sous 1 (${c})`); last = e;
+    assert.ok(Math.abs(decodeL(e) - c) <= 1e-6 + c * 1e-6, `aller-retour (${c})`);
+  }
+  assert.equal(encodeL(LMAX * 100), encodeL(LMAX), 'au-delà : borné');
+  assert.equal(encodeL(-1), 0);
+  // un pas de 10 bits autour du gris moyen : moins de 1,5 % de la luminance, sous le seuil de visibilité une fois tramé
+  const q = Math.round(encodeL(0.18) * 1023) / 1023;
+  assert.ok((decodeL(q + 1 / 1023) - decodeL(q)) / 0.18 < 0.015);
+});
+
+test('mobile : l\'exposition calculée suit les mesures du moteur complet, du plein jour à la nuit', async () => {
+  const { meanLuminance, exposureFor } = await imp('lite.js');
+  // luminance moyenne mesurée, éclairement direct, hauteur du soleil (sinus), ciel, couverture
+  const M = [[0.0262, 3.23, 0.145, 0.2347, 0.52], [0.2101, 6.2, 0.684, 0.3836, 0.52], [0.2237, 6.47, 0.889, 0.44, 0.52], [0.0285, 3.8, 0.184, 0.2456, 0.52],
+    [0.0043, 0.43, 0.026, 0.1936, 0.52], [0.0003, 0, -0.3, 0.0015, 0.52], [0.0831, 6.4, 0.835, 0.4252, 0.72], [0.0336, 0.287, 0.835, 0.4844, 0.96], [0.0305, 0.285, 0.835, 0.4019, 0.98]];
+  for (const [want, sun, y, sky, cover] of M) {
+    const gap = Math.log2(exposureFor(meanLuminance({ sun, y, sky, cover })).k / exposureFor(want).k);
+    assert.ok(Math.abs(gap) < 0.7, `écart de ${gap.toFixed(2)} diaphragme pour ${want}`);
+  }
+  const night = exposureFor(meanLuminance({ sun: 0, y: -1, sky: 0 })), noon = exposureFor(meanLuminance({ sun: 6.5, y: 0.9, sky: 0.44, cover: 0 }));
+  assert.ok(night.k > noon.k && Number.isFinite(night.k), 'on ouvre la nuit, sans excès');
+  assert.ok(night.key < noon.key, 'et la nuit reste sombre à l\'image');
+});
+
+test('mobile : le moteur léger offre tout ce que le reste du monde demande au moteur', async () => {
+  const { LiteEngine } = await imp('lite.js'), { Engine } = await imp('engine.js');
+  assert.ok(LiteEngine.prototype instanceof Engine);
+  // les étapes qui créent les cibles et les passes du moteur complet doivent toutes être remplacées : sinon, un téléphone les paierait
+  for (const k of ['_buildTargets', '_buildPasses', 'attachAtmosphere', 'prepare', 'prepareUnlit', 'addTransparent', 'resize', '_applyScale', 'render']) {
+    assert.ok(Object.hasOwn(Engine.prototype, k), `${k} existe dans le moteur complet`);
+    assert.ok(Object.hasOwn(LiteEngine.prototype, k), `${k} est propre au moteur léger`);
+  }
+});
+
+test('mobile : les systèmes du monde ont tous un réglage par palier léger', async () => {
+  const fs = require('fs');
+  for (const f of ['shadows', 'clouds', 'lights', 'water', 'vfx', 'weather', 'sky-air', 'vegetation', 'grass', 'scatter', 'terrain', 'riders', 'rider-crowd', 'build-stream', 'props-batch']) {
+    const src = fs.readFileSync(path.join(MONDE, f + '.js'), 'utf8'), m = src.match(/LIGHT = (\[[\s\S]*?\]);/);
+    assert.ok(m, `${f}.js : table LIGHT`);
+    assert.equal(new Function('return ' + m[1])().length, 2, `${f}.js : un réglage pour « mobile », un pour « portable »`);
+  }
+});

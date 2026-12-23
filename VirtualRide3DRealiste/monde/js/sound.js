@@ -53,6 +53,12 @@ export class Sound {
     }
   }
 
+  /** Page cachée : le contexte est suspendu, puis repris si le son est allumé. */
+  hush(hidden) {
+    if (!this.ctx || this.given) return;
+    if (hidden) this.ctx.suspend(); else if (this.on) this.ctx.resume();
+  }
+
   /** Ouvre le contexte et calcule la banque ; résout quand tout peut sonner. */
   async start() {
     let C = this.given;

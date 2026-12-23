@@ -41,13 +41,13 @@ const App = {
     // contexte d'essai, sur une autre toile : les options du vrai sont fixées par le moteur
     const gl = document.createElement('canvas').getContext('webgl2');
     if (!gl) {
-      this.fail('Ce navigateur n\'a pas WebGL 2 : le monde réaliste demande un PC ou une console de salon récents (Chrome, Edge, Firefox, Safari à jour).');
-      // la version cartoon tourne partout ; dans le cadre de l'écran de course, elle a sa propre page
-      const a = document.createElement('a');
-      a.textContent = 'Ouvrir la version cartoon';
-      a.href = /[?&]pyr(=|&|$)/.test(location.search) ? '../../VirtualRide3D/index.html' : '../../VirtualRide3D/univers/index.html';
-      a.target = '_top'; a.style.color = 'inherit';
-      $('ld-hint').replaceChildren(a);
+      this.fail('Ce navigateur n\'a pas WebGL 2 : le monde réaliste demande un appareil récent et un navigateur à jour (Chrome, Edge, Firefox, Safari).');
+      this.offerCartoon();
+      return;
+    }
+    if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) {
+      this.fail('La puce graphique de cet appareil ne sait pas calculer la lumière du monde réaliste (rendu en virgule flottante).');
+      this.offerCartoon();
       return;
     }
     try {
@@ -58,6 +58,16 @@ const App = {
       this.fail('Impossible de démarrer le rendu 3D : ' + e.message);
       return;
     }
+    // le système peut reprendre la carte graphique (application en arrière-plan sur un téléphone, pilote relancé) : rien n'est récupérable
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      this.ready = false;
+      this.fail('L\'affichage 3D a été interrompu par l\'appareil.');
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'ld-again'; b.textContent = 'Recharger la vue';
+      b.addEventListener('click', () => location.reload());
+      $('ld-hint').replaceChildren(b);
+    });
     if (Q.get('scale')) { this.engine.autoScale = false; this.engine.scale = Math.max(0.3, Math.min(1, +Q.get('scale'))); this.engine._applyScale(); }
     this.perf = new Profiler(this.engine);
     this.sound = new Sound();
@@ -73,6 +83,15 @@ const App = {
   progress(f, text) {
     $('ld-fill').style.width = Math.round(Math.max(0, Math.min(1, f)) * 100) + '%';
     if (text) $('ld-text').textContent = text;
+  },
+
+  /** La version cartoon tourne partout ; dans le cadre de l'écran de course, elle a sa propre page. */
+  offerCartoon() {
+    const a = document.createElement('a');
+    a.textContent = 'Ouvrir la version cartoon';
+    a.href = /[?&]pyr(=|&|$)/.test(location.search) ? '../../VirtualRide3D/index.html' : '../../VirtualRide3D/univers/index.html';
+    a.target = '_top'; a.style.color = 'inherit';
+    $('ld-hint').replaceChildren(a);
   },
 
   fail(text) {
@@ -202,6 +221,9 @@ const App = {
     $('b-cam').addEventListener('click', () => this.camera());
     $('b-sound').addEventListener('click', () => this.setSound(!this.sound.on));
     $('b-full').addEventListener('click', () => this.fullscreen());
+    $('b-full').hidden = !document.documentElement.requestFullscreen;   // Safari sur iPhone n'a pas de plein écran pour une page
+    // page cachée (appel, autre application) : le son se tait ; l'image s'arrête d'elle-même
+    document.addEventListener('visibilitychange', () => this.sound.hush(document.hidden));
     $('b-quality').addEventListener('click', () => $('menu').classList.toggle('hidden'));
     $('m-close').addEventListener('click', () => $('menu').classList.add('hidden'));
     const seg = $('m-quality');
@@ -215,6 +237,7 @@ const App = {
       });
       seg.appendChild(b);
     }
+    $('m-fps').textContent = this.engine.Q.fps || 60;
     $('m-auto').checked = this.engine.autoScale;
     $('m-auto').addEventListener('change', (e) => { this.engine.autoScale = e.target.checked; if (!e.target.checked) { this.engine.scale = 1; this.engine._applyScale(); } });
     this._stats = Q.get('stats') === '1';
@@ -236,7 +259,11 @@ const App = {
   fullscreen() {
     const d = document;
     if (d.fullscreenElement) d.exitFullscreen().catch(() => {});
-    else d.documentElement.requestFullscreen().catch(() => {});
+    else {
+      // sur un téléphone, en largeur dès que le plein écran est là (refusé ailleurs, sans conséquence)
+      const wide = () => { const o = window.screen.orientation; if (this.engine.Q.lite === 1 && o && o.lock) o.lock('landscape').catch(() => {}); };
+      d.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(wide, () => {});
+    }
   },
 };
 

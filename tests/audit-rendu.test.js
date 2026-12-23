@@ -70,7 +70,7 @@ test('audit rendu : mémoire des textures (formats, mips générés, niveaux exp
 });
 
 test('audit rendu : les paliers de qualité sont lus dans le moteur, pas supposés', () => {
-  assert.deepEqual(A.listQualities(), ['moyenne', 'haute', 'ultra']);
+  assert.deepEqual(A.listQualities(), ['mobile', 'portable', 'moyenne', 'haute', 'ultra']);
   assert.deepEqual(A.listQualities('export const QUALITY = {\n  leger: { label: \'L\' },\n  moyenne: { label: \'M\' },\n};'), ['leger', 'moyenne']);
   assert.deepEqual(A.listQualities('rien'), []);
 });

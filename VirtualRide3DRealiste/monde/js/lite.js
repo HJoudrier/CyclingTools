@@ -3,7 +3,7 @@
      1. ombres : quelques petites cascades, les lointaines rarement refaites ;
      2. la scène entière en UNE passe, multi-échantillonnée : objets opaques, ciel (en dernier : il ne coûte que là où il se voit), puis
         eau, pluie et particules. Chaque matériau calcule sa brume et l'ombre des nuages, applique l'exposition et code sa lumière ;
-     3. un halo en deux réductions, et la mesure de l'image ;
+     3. un halo (une image réduite et ses niveaux), et la mesure de l'image ;
      4. l'image finale : décodage, halo, vignettage, étalonnage (la même table de couleurs que le moteur complet), netteté, tramage.
    Pas de G-buffer, de profondeur relue, ni d'historique : ni reflets d'écran, ni occlusion ou lumière indirecte en espace écran, ni
    accumulation temporelle, ni flou. La cible est en RGB10_A2, un format entier de 4 octets que tout appareil WebGL 2 sait
@@ -37,11 +37,12 @@ const DECODE_GLSL = `vec3 liteDec(vec3 e) { vec3 q = e * e; return q / max(1.0 -
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const LUM = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 
-/** Luminance moyenne d'un paysage sous cette lumière. s : { sun (éclairement direct face au soleil), y (hauteur du soleil, sinus), sky
- *  (luminance du ciel), day (0 la nuit, 1 le jour) }. */
+/** Luminance moyenne d'une image de paysage sous cette lumière, calée sur les mesures du moteur complet (de l'aube à la nuit, par beau temps,
+ *  sous les nuages et sous la pluie). s : { sun (éclairement direct face au soleil), y (hauteur du soleil, sinus), sky (luminance du ciel),
+ *  cover (couverture nuageuse, 0 à 1) }. Le soleil rasant éclaire peu une image faite de versants, d'arbres et de leurs ombres. */
 export function meanLuminance(s) {
-  const flat = s.sun * Math.max(s.y, 0.12) * 0.62, amb = s.sky * Math.PI * 0.75;
-  return 0.15 / Math.PI * (flat + amb) + 0.10 * s.sky + 2e-4;
+  const y = Math.max(s.y, 0), shade = 1 - 0.65 * smooth(0.52, 0.72, s.cover || 0);
+  return 0.045 * s.sun * shade * Math.pow(y, 1.3) + 0.07 * Math.pow(Math.max(s.sky, 0), 1.5) + 2e-4;
 }
 
 /** Exposition pour une luminance moyenne, selon la règle de l'exposition automatique (js/post/exposure.js) : { k (facteur), key (gris moyen
@@ -262,7 +263,7 @@ export class LiteEngine extends Engine {
     const A = this.atmo;
     let k = this.manualExposure > 0 ? this.manualExposure : 1;
     if (!(this.manualExposure > 0) && A) {
-      const x = exposureFor(meanLuminance({ sun: LUM(A.lightColor) * A.lightIntensity, y: A.lightDir.y, sky: LUM(A.u.uCloudAmb.value) }));
+      const x = exposureFor(meanLuminance({ sun: LUM(A.lightColor) * A.lightIntensity, y: A.lightDir.y, sky: LUM(A.u.uCloudAmb.value), cover: A.cur && A.cur.cover }));
       k = x.k;
       this.eye.uniforms.uKey.value = x.key;
       const old = this._expo;
