@@ -289,7 +289,8 @@ export class LiteEngine extends Engine {
     r.setClearColor(0x000000, 0);
     r.setRenderTarget(this.csm ? this.csm.atlas : this.rtScene);
     r.render(this.scene, cam);
-    this.draw(this.halo, this.rtHalo);
+    // halo et mesure de l'image : une image sur deux et une sur six ; à cette échelle, le retard ne se voit pas
+    if (ctx.cut || this.frame % 2 === 0) this.draw(this.halo, this.rtHalo);
     this._eyeT = (this._eyeT || 0) + dt;
     if (ctx.cut || this.frame % 6 === 0) {
       this.eye.uniforms.uMix.value = ctx.cut ? 1 : 1 - Math.exp(-this._eyeT * 1.6);

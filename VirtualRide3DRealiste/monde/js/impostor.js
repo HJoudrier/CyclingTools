@@ -41,14 +41,14 @@ void impBasis(vec2 c, out vec3 n, out vec3 r, out vec3 u) {
  * list : [{lods | geometry, height, radius}] ; px : pixels par vue. Donne à chaque modèle imp = {layer, S (demi-côté du cadre), cy, w, h}.
  * Rend {A, N} : tableaux de textures (couleurs prémultipliées par la couverture).
  */
-export function bakeImpostors(renderer, list, atlas, bark, px, samples = 4) {
+export function bakeImpostors(renderer, list, atlas, bark, px, { samples = 4, pxN = px } = {}) {
   const W = FRAMES * px, SS = 2, D = list.length;
-  const mk = () => {
-    const rt = new THREE.WebGLArrayRenderTarget(W, W, D, { depthBuffer: false, type: THREE.UnsignedByteType });
+  const mk = (p) => {
+    const rt = new THREE.WebGLArrayRenderTarget(FRAMES * p, FRAMES * p, D, { depthBuffer: false, type: THREE.UnsignedByteType });
     Object.assign(rt.texture, { colorSpace: THREE.NoColorSpace, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 2 });
     return rt;
   };
-  const rtA = mk(), rtN = mk(), big = new THREE.WebGLRenderTarget(W * SS, W * SS, { samples, type: THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+  const rtA = mk(px), rtN = mk(pxN), big = new THREE.WebGLRenderTarget(W * SS, W * SS, { samples, type: THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
   const mat = new THREE.ShaderMaterial({
     uniforms: { uVA: { value: atlas.A }, uVN: { value: atlas.N }, uBA: { value: bark.A }, uOut: { value: 0 }, uS: { value: 1 }, uNdir: { value: new THREE.Vector3() }, uCy: { value: 0 }, uTone: { value: new THREE.Vector3(1, 1, 1) } },
     vertexShader: 'attribute vec4 aMat; varying vec2 vU; flat varying float vL; varying float vAo; varying vec3 vN, vP; uniform float uCy; void main() { vU = uv; vL = aMat.x; vAo = aMat.y; vN = normal; vP = position - vec3(0.0, uCy, 0.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',

@@ -29,8 +29,8 @@ const DETAIL = [
 ];
 // paliers légers : en plus, mailles des corps intermédiaire et lointain, et du porteur d'ombre du joueur ; les vélos y ont moins de facettes
 const LIGHT = [
-  { me: [0.0215, 0.0085, 0.0098], bot: [0.030, 0.0135, 0.016], near: 1, fine: 5, mid: 13, strands: 24, body: [0.036, 0.056], cast: 0.034, thin: true, parts: 1, far: 2 },
-  { me: [0.0165, 0.0062, 0.0074], bot: [0.022, 0.0092, 0.0112], near: 3, fine: 6, mid: 22, strands: 48, body: [0.026, 0.044], cast: 0.030, thin: false, parts: 0, far: 1 },
+  { me: [0.0215, 0.0085, 0.0098], bot: [0.030, 0.0135, 0.016], near: 1, fine: 5, mid: 10, strands: 24, body: [0.039, 0.058], cast: 0.036, shade: 45, thin: true, parts: 1, far: 2 },
+  { me: [0.0165, 0.0062, 0.0074], bot: [0.022, 0.0092, 0.0112], near: 3, fine: 6, mid: 22, strands: 48, body: [0.026, 0.044], cast: 0.030, shade: 90, thin: false, parts: 0, far: 1 },
 ];
 const BODY_ATTRS = [['aTint', 4], ['aWho', 3]], BIKE_ATTRS = [['aPaint', 4], ['aPaint2', 4]];
 
@@ -320,7 +320,7 @@ export class Riders {
       T[o4 + ST.headY] = L.htBot.y; T[o4 + ST.headZ] = L.htBot.z; T[o4 + ST.axisY] = ax.y; T[o4 + ST.axisZ] = ax.z;
       T[o4 + ST.cadence] += ((S.cadence * 9.5493) - T[o4 + ST.cadence]) * (fresh ? 1 : 1 - Math.exp(-dt * 2));
       // cascades où l'ombre du coureur peut se voir (js/shadows.js)
-      const sun = this.engine.csm && this.engine.csm.mask(x, y + 0.9, z, 1.2);
+      const sun = this.engine.csm && !(o._d > D.shade && !isMe) && this.engine.csm.mask(x, y + 0.9, z, 1.2);
       /* --- niveau de détail : d'après la taille à l'écran, avec une marge ; l'ancien et le nouveau se fondent en un tiers de seconde --- */
       const V = a.body, K = a.bike, d = o._d;
       V.aWho[0] = row;

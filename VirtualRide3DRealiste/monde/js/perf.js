@@ -6,7 +6,7 @@
    - Profiler (stats=1 ou case du menu) : temps de la carte graphique, temps du processeur, appels et triangles de chaque passe. Le temps de
      la carte graphique vient de EXT_disjoint_timer_query_webgl2 (Chrome, Edge) ; ailleurs, seul celui du processeur est affiché. Le
      profileur ne fait qu'entourer les étapes du moteur : débranché, il ne coûte rien. */
-import { Mesh, Scene } from 'three';
+import { Mesh, Scene, FrontSide, BackSide, DoubleSide } from 'three';
 
 export class Budget {
   /** ms : temps par image laissé aux constructions ; patience : images d'attente au plus avant de passer outre. */
@@ -32,12 +32,21 @@ export function prepareShaders(engine) {
   const r = engine.renderer, S = engine.scene, cam = engine.camera, jobs = [];
   // sans l'extension, la compilation reste au pilote : rien à attendre
   const go = r.extensions.has('KHR_parallel_shader_compile') ? (s, c) => jobs.push(r.compileAsync(s, c)) : (s, c) => { r.compile(s, c); };
+  // un maillage encore vide n'a pas les attributs de sa forme finale : son programme ne servirait à rien
+  const empty = [];
+  S.traverse((o) => { if (o.material && o.geometry && !o.geometry.attributes.position && !o.isPoints) { empty.push([o, o.material]); o.material = null; } });
   go(S, cam);
   // ombres : mêmes objets, avec leur matériau de profondeur
-  const swap = [];
-  S.traverse((o) => { if (o.castShadow && o.customDepthMaterial && o.material) { swap.push([o, o.material]); o.material = o.customDepthMaterial; } else if (o.material) { swap.push([o, o.material]); o.material = null; } });
+  const swap = [], back = { [FrontSide]: BackSide, [BackSide]: FrontSide, [DoubleSide]: DoubleSide };
+  S.traverse((o) => { if (o.castShadow && o.customDepthMaterial && o.material) {
+    // réglé comme le fera la carte d'ombre de three.js (face opposée, découpe) : sinon le programme serait à recompiler à la première image
+    const m = o.material, d = o.customDepthMaterial;
+    d.side = m.shadowSide !== null ? m.shadowSide : back[m.side]; d.alphaMap = m.alphaMap; d.alphaTest = m.alphaToCoverage ? 0.5 : m.alphaTest; d.map = m.map;
+    swap.push([o, m]); o.material = d;
+  } else if (o.material) { swap.push([o, o.material]); o.material = null; } });
   go(S, cam);
   for (const [o, m] of swap) o.material = m;
+  for (const [o, m] of empty) o.material = m;
   // passes plein écran du moteur et des systèmes (engine.passMats) : un triangle chacune, dans une scène à part
   if (engine.passMats) {
     const T = new Scene();

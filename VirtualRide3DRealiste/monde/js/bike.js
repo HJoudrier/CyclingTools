@@ -196,6 +196,7 @@ class GB {
   // cadre), sections fermées ; sq : section plus ou moins carrée (2 : ellipse). Matière : (longueur, angle, rayon).
   tube(pts, r0, r1, mat, sides, prof, caps, sq) {
     sides = sides || 12; prof = prof || 1; sq = sq || 2;
+    if (LOW > 1 && !Array.isArray(r0) && r0 < 0.0075) return;   // câbles, chaîne, tiges : moins d'un pixel
     const R = Array.isArray(r0) ? r0 : null;
     let keep = pts.map((p, k) => k);
     if (THIN) sides = Math.max(5, Math.round(sides * 0.6));

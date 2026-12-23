@@ -603,7 +603,7 @@ void main() {
 }
 `;
 
-function bake(renderer, size, src, tiles, reliefs) {
+function bake(renderer, size, src, tiles, reliefs, encode) {
   const layers = tiles.length, levels = Math.log2(size) + 1;
   const wrap = { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, depthBuffer: false };
   const array = () => {
@@ -616,12 +616,15 @@ function bake(renderer, size, src, tiles, reliefs) {
   const rtA = array(), rtB = array();
   const work = Object.assign({ type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter }, wrap);
   const rtF = new THREE.WebGLRenderTarget(size, size, work), rtS = new THREE.WebGLRenderTarget(size, size, Object.assign({ count: 3 }, work));
-  const u = {
+  const init = {
     uLayer: { value: 0 }, tField: { value: rtF.texture }, uTexel: { value: 1 / size }, uTile: { value: 1 }, uRelief: { value: 0.01 },
     tA: { value: rtS.textures[0] }, tN: { value: rtS.textures[1] }, tO: { value: rtS.textures[2] }, uLod: { value: 0 }, uOut: { value: 0 },
   };
+  // les mêmes uniformes d'une famille à l'autre : le programme du codage est commun
+  const u = encode.u || (encode.u = init);
+  for (const k in init) u[k].value = init[k].value;
   const make = (frag) => new THREE.ShaderMaterial({ uniforms: u, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: frag, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
-  const mField = make(COMMON + src + FIELD_MAIN), mSurface = make(COMMON + src + SURFACE_MAIN), mEncode = make(ENCODE_MAIN);
+  const mField = make(COMMON + src + FIELD_MAIN), mSurface = make(COMMON + src + SURFACE_MAIN), mEncode = encode.mat || (encode.mat = make(ENCODE_MAIN));   // le même programme pour toutes les familles
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mField);
   quad.frustumCulled = false;
   const scene = new THREE.Scene(); scene.add(quad);
@@ -640,18 +643,20 @@ function bake(renderer, size, src, tiles, reliefs) {
   }
   renderer.setRenderTarget(prev);
   renderer.autoClear = prevAuto;
-  for (const x of [mField, mSurface, mEncode, rtF, rtS]) x.dispose();
+  for (const x of [mField, mSurface, rtF, rtS]) x.dispose();
   quad.geometry.dispose();
   return { A: rtA.texture, B: rtB.texture, rts: [rtA, rtB] };
 }
 
 /** Calcule toutes les textures (quelques centaines de millisecondes) : {ground, road, bark}, chacune {A, B}. */
 export function bakeAll(renderer, big = 1024) {   // 2 mm par texel sur l'enrobé ; à 2048, 535 Mo de plus sans différence visible à hauteur de coureur
-  return {
-    ground: bake(renderer, big, GROUND_SRC, GROUND_TILE, GROUND_RELIEF),
-    road: bake(renderer, big, ROAD_SRC, ROAD_TILE, ROAD_RELIEF),
-    bark: bake(renderer, big / 2, BARK_SRC, BARK_RELIEF.map(() => 1.6), BARK_RELIEF),
+  const enc = {}, out = {
+    ground: bake(renderer, big, GROUND_SRC, GROUND_TILE, GROUND_RELIEF, enc),
+    road: bake(renderer, big, ROAD_SRC, ROAD_TILE, ROAD_RELIEF, enc),
+    bark: bake(renderer, big / 2, BARK_SRC, BARK_RELIEF.map(() => 1.6), BARK_RELIEF, enc),
   };
+  enc.mat.dispose();
+  return out;
 }
 
 /** Fonctions GLSL d'échantillonnage des tableaux de textures (albédo et normale décodés). */

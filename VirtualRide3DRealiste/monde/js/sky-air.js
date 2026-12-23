@@ -81,9 +81,9 @@ export class Air {
       vertexShader: DUST_VERT, fragmentShader: DUST_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     }));
     dust.renderOrder = 9;
-    const heat = this.heat = new THREE.Mesh(E._fsMesh.geometry, E.pass(HEAT_FRAG, this.U, { transparent: true }));
-    heat.renderOrder = -20;    // avant toute autre transparence : elle repart de l'image opaque
-    for (const m of [dust, heat]) { m.frustumCulled = false; m.visible = false; E.addTransparent(m); }
+    const heat = this.heat = world.Q.level > 0 ? new THREE.Mesh(E._fsMesh.geometry, E.pass(HEAT_FRAG, this.U, { transparent: true })) : null;
+    if (heat) heat.renderOrder = -20;    // avant toute autre transparence : elle repart de l'image opaque
+    for (const m of [dust, heat]) if (m) { m.frustumCulled = false; m.visible = false; E.addTransparent(m); }
   }
 
   /** T : température (°C) ; rain, wet : 0 à 1. */
@@ -96,8 +96,8 @@ export class Air {
     this.dust.visible = U.uDust.value > 0.02;
     // air chaud : soleil haut, sol sec, plus de 23 °C, peu de vent
     U.uHeat.value = dry * clear * smooth(22, 32, T) * smooth(0.45, 0.8, sy) * (1 - 0.6 * smooth(4, 10, A.wind.length()));
-    this.heat.visible = this.world.Q.level > 0 && U.uHeat.value > 0.05;
+    if (this.heat) this.heat.visible = U.uHeat.value > 0.05;
   }
 
-  dispose() { this.dust.geometry.dispose(); this.dust.material.dispose(); this.heat.material.dispose(); }
+  dispose() { this.dust.geometry.dispose(); this.dust.material.dispose(); if (this.heat) this.heat.material.dispose(); }
 }

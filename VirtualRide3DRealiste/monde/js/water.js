@@ -153,7 +153,7 @@ export class Water {
   }
 
   _render() {
-    if (this._drawn && (this.near === false || (this.cfg.every && this.engine.frame % this.cfg.every))) return;
+    if (this._drawn && (this.near === false || (this.cfg.every && this.engine.frame % this.cfg.every === 0))) return;
     const t = this.time;
     for (let i = 0; i < this.waves.length; i++) { const o = this.waves[i]; this.ondes[i].w = (o.p - o.w * t) % (Math.PI * 2); }
     this.engine.draw(this.clapotMat, this.rtClapot);

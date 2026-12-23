@@ -24,7 +24,7 @@ export const VQ = [
   { lod: [42, 120, 230], atlas: 512, imp: 160, fill: 0.95, fine: 490, far: [1750, 2100], clump: 32, blend: 800, shrubs: 1.4, motion: true },
 ];
 const LIGHT = [
-  { lod: [6, 22, 56], atlas: 256, imp: 96, fill: 0.36, fine: 190, far: [760, 920], clump: 46, blend: 0, shrubs: 0.4, motion: false },
+  { lod: [6, 21, 54], atlas: 256, imp: 96, impN: 56, fill: 0.36, fine: 190, far: [760, 920], clump: 46, blend: 0, shrubs: 0.4, motion: false },
   { lod: [11, 36, 82], atlas: 256, imp: 96, fill: 0.44, fine: 230, far: [950, 1150], clump: 40, blend: 0, shrubs: 0.6, motion: false },
 ];
 const STRIDE = 10, CELL = 32;
@@ -151,7 +151,7 @@ export class Vegetation {
 
   _bakeImp() {
     const list = this.list.filter((m) => !SMALL.has(m.kind));
-    this.imp = bakeImpostors(this.engine.renderer, list, this.atlas, this.world.tex.bark, this.Q.imp, this.world.Q.msaa);
+    this.imp = bakeImpostors(this.engine.renderer, list, this.atlas, this.world.tex.bark, this.Q.imp, { samples: this.world.Q.msaa, pxN: this.Q.impN });
     for (const m of list) if (m.clump) { m.geometry.dispose(); m.geometry = null; }
   }
 
