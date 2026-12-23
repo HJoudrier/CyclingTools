@@ -63,6 +63,11 @@ vec3 bodyMorph(vec3 p, vec3 n) {
     p.z += d.x * 0.3523 + d.y * 0.9359;
   }
   if (aFx.w > 0.01) { float v = rowState(0, y).x; p += n * aFx.w * flutterAmp(v) * (flutter(aRef.xyz, uTimeR + rowState(0, y).w * 9.0, v) + 0.35); }
+  if (aLoc.w > 13.5 && aLoc.w < 21.5) {
+    // même tête pour tout le peloton : lunettes (14) ou yeux nus (21), selon le coureur ; le reste se réduit à un point
+    bool bare = fract(rowState(0, y).w * 5.3) < 0.4;
+    if (aLoc.w < 14.5 ? bare : aLoc.w > 20.5 && !bare) p = vec3(0.0, 1.2, 0.0);
+  }
   if (aLoc.w > 29.5) {
     // mèches : elles volettent, de plus en plus vers la pointe
     float t = fract(aLoc.w), v = rowState(0, y).x;
@@ -140,7 +145,8 @@ uniform sampler2D uKit;       // planche des dossards et des inscriptions (kitAt
 float bRough, bMetal, bCoat, bCoatR, bAO, bH, bSss, bSpec; vec3 bSheen, bHairT, bHairC; int bKind; bool bSuit;
 float band(float x, float a, float b, float w) { return smoothstep(a - w, a + w, x) * (1.0 - smoothstep(b - w, b + w, x)); }
 float seam(float d, float r) { return exp(-d * d / (r * r)); }
-vec3 hairColor(float seed) { float k = fract(seed * 7.31); return k < 0.35 ? vec3(0.022, 0.013, 0.008) : k < 0.65 ? vec3(0.05, 0.026, 0.013) : k < 0.85 ? vec3(0.14, 0.078, 0.034) : vec3(0.25, 0.145, 0.07); }
+bool darkSkin() { return dot(vSkinTone.rgb, vec3(0.2126, 0.7152, 0.0722)) < 0.3; }      // cheveux et yeux foncés
+vec3 hairColor(float seed) { float k = fract(seed * 7.31) * (darkSkin() ? 0.34 : 1.0); return k < 0.35 ? vec3(0.022, 0.013, 0.008) : k < 0.65 ? vec3(0.05, 0.026, 0.013) : k < 0.85 ? vec3(0.14, 0.078, 0.034) : vec3(0.25, 0.145, 0.07); }
 // inscription ou chiffre de la planche : case i d'une grille 8 × 8
 float kit(vec2 uv, float i) { uv = clamp(uv, 0.0, 1.0); vec2 c = vec2(mod(i, 8.0), floor(i / 8.0)); return texture(uKit, (c + vec2(uv.x, 1.0 - uv.y)) / 8.0).r; }
 float word(vec2 uv, float line) { if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0; return texture(uKit, vec2(uv.x, (line + 1.0 - uv.y) / 8.0)).r; }
@@ -180,7 +186,7 @@ vec3 skinSurface(vec3 tone, float px, vec4 s0, vec4 s3, int code, bool ok) {
     bRough = mix(bRough, 0.36, lip);
     // narines
     float no = (1.0 - smoothstep(0.55, 1.0, length(vec2((ax - 0.0064) / 0.0045, (u + 0.0555) / 0.0036)))) * smoothstep(0.088, 0.094, f);
-    c *= 1.0 - 0.85 * no; bAO *= 1.0 - 0.6 * no;
+    c *= 1.0 - (DETAIL ? 0.85 : 0.4) * no; bAO *= 1.0 - (DETAIL ? 0.6 : 0.0) * no;
     h += 0.00005 * lip * sin(vLoc.x * 5200.0) * (1.0 - smoothstep(0.0002, 0.0005, px));
     // ride du lion et pattes d'oie à l'effort
     float sq = rowState(4, int(vSkinTone.w + 0.5)).w;
@@ -359,7 +365,7 @@ vec3 eyeSurface(vec4 s0, vec4 s2, vec4 s4, float px) {
   lid = mix(lid, vec3(0.012), lash * 0.9);
   if (in0 < 0.01) return lid;
   vec2 q = vec2(vLoc.x - s4.x, b - s4.y);
-  float r = length(q), an = atan(q.y, q.x), sd = fract(s0.w * 3.77);
+  float r = length(q), an = atan(q.y, q.x), sd = darkSkin() ? 0.9 : fract(s0.w * 3.77);
   vec3 iris = sd < 0.45 ? vec3(0.13, 0.062, 0.026) : sd < 0.7 ? vec3(0.1, 0.17, 0.25) : sd < 0.85 ? vec3(0.1, 0.15, 0.075) : vec3(0.05, 0.026, 0.014);
   float fib = 0.6 + 0.8 * vnoise(vec2(an * 9.0, r * 9.0 + s0.w * 50.0)) * smoothstep(0.1, 0.45, r);
   // la cornée réfracte : le bord de l'iris opposé à la lumière s'éclaire ; ici, un dégradé vers le bas
@@ -445,6 +451,7 @@ vec3 partSurface(int RG, int code, bool ok, float px, float crowd, vec4 s0, vec4
     bKind = 2; bRough = 0.6; bSpec = 0.0; bHairC = hc;
     float st = vnoise3(vRef.xyz * vec3(900.0, 90.0, 900.0));
     if (vLoc.w < 29.5) bH = 0.0016 * vnoise3(vRef.xyz * vec3(330.0, 40.0, 240.0)) * (1.0 - smoothstep(0.002, 0.006, px));
+    if (!DETAIL) hc *= 0.72;
     return hc * (vLoc.w > 29.5 ? 0.72 + 0.42 * st : 0.55 + 0.75 * st);
   }
   if (RG == ${R.EYE}) return eyeSurface(s0, s2, s4, px);
@@ -606,7 +613,7 @@ export function bodyMaterial(engine, U, colors, crowdRow) {
         if (bSss > 0.01) iblIrradiance *= mix(vec3(1.0), vec3(1.05, 0.985, 0.96), bSss);
         if (bKind == 2) { radiance *= 0.25; }`);
   };
-  m.customProgramCacheKey = () => 'body-v10' + (tel ? 't' : '');
+  m.customProgramCacheKey = () => 'body-v12' + (tel ? 't' : '');
   engine.prepare(m, { kind: KIND.CHARACTER });
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (shader) => {
@@ -615,7 +622,7 @@ export function bodyMaterial(engine, U, colors, crowdRow) {
       .replace('#include <common>', '#include <common>\n' + BODY_VERT_PARS)
       .replace('#include <begin_vertex>', 'vec3 transformed = (skinMat(0) * vec4(bodyMorph(position, normal), 1.0)).xyz;');
   };
-  depth.customProgramCacheKey = () => 'body-depth-3';
+  depth.customProgramCacheKey = () => 'body-depth-4';
   return { material: m, depth };
 }
 

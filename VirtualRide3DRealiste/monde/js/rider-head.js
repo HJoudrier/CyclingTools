@@ -19,7 +19,7 @@ export function headFrame(J, M) {
 
 export const EYE = { x: 0.031, u: 0.001, f: 0.0655, r: 0.0128 };
 
-/** Formes du cou et de la tête ; detail : visage modelé (le modèle vu de près), sinon les volumes seuls. */
+/** Formes du cou et de la tête ; detail : visage modelé (le modèle vu de près ; 'solid', paliers légers : narines dessinées, pas creusées), sinon les volumes seuls. */
 export function headForms(HF, M, J, detail) {
   const { at, U, hs } = HF, L = [];
   L.push(cone(J.neck.clone(), at(0, -0.058, -0.03), M.neckR + 0.01, M.neckR, 0.05));
@@ -49,7 +49,7 @@ export function headForms(HF, M, J, detail) {
   L.push(ball(at(0, -0.0445, f ? 0.1105 : 0.1115), (f ? 0.0093 : 0.0112) * q, 0.008));                                           // pointe
   for (const sx of [-1, 1]) {
     L.push(ball(at(sx * (f ? 0.0102 : 0.0118), -0.0475, 0.1), (f ? 0.0068 : 0.0083) * q, 0.007));                                  // aile du nez
-    L.push(cut(ball(at(sx * (f ? 0.0055 : 0.0062), -0.0585, 0.1045), (f ? 0.0036 : 0.0044) * q, 0.004)));                          // narine
+    if (detail !== 'solid') L.push(cut(ball(at(sx * (f ? 0.0055 : 0.0062), -0.0585, 0.1045), (f ? 0.0036 : 0.0044) * q, 0.004)));                          // narine
   }
   L.push(elp(ell(at(0, -0.0668, 0.0912), U, X, 0.0215 * q, (f ? 0.0062 : 0.0053) * q, 0.0082 * q), 0.006));   // lèvres
   L.push(elp(ell(at(0, -0.0787, 0.0892), U, X, 0.0185 * q, (f ? 0.0075 : 0.0068) * q, 0.0082 * q), 0.006));
@@ -65,8 +65,8 @@ export function headForms(HF, M, J, detail) {
 }
 
 /** Un œil : calotte de sphère tournée vers l'avant (indices, positions, normales, coordonnées angulaires de l'œil). */
-export function eyeMesh(HF, sx, n = 16) {
-  const { at, U, F, hs } = HF, c = at(sx * EYE.x, EYE.u, EYE.f), r = EYE.r * hs;
+export function eyeMesh(HF, sx, n = 16, big = 1) {
+  const { at, U, F, hs } = HF, c = at(sx * EYE.x, EYE.u, EYE.f), r = EYE.r * hs * big;
   const dir = F.clone().addScaledVector(X, sx * 0.14).normalize();
   const right = new THREE.Vector3().crossVectors(U, dir).normalize(), up = new THREE.Vector3().crossVectors(dir, right).normalize();
   const pos = [], nor = [], loc = [], index = [];
@@ -78,6 +78,90 @@ export function eyeMesh(HF, sx, n = 16) {
   }
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + n + 1; index.push(a, a + 1, b, a + 1, b + 1, b); }
   return { pos: new Float32Array(pos), nor: new Float32Array(nor), loc: new Float32Array(loc), index };
+}
+
+/* ---- tête des paliers légers : la grille du corps (1 à 4 cm) efface le nez, la bouche et les lunettes ; ici, chaque maille est à sa place */
+
+const FACE_C = [-0.03, 0];             // centre (u, f) d'où le visage est vu : chaque point de la peau a sa direction (côté, hauteur)
+// colonnes (rad, d'un côté) serrées au nez, aux yeux et à l'oreille ; rangées (u, f) : sous le casque, sourcils, paupières, nez, narines, lèvres, menton
+const FACE_COLS = [[0.063, 0.13, 0.22, 0.32, 0.44, 0.58, 0.75, 0.95, 1.2, 1.42, 1.58, 1.7, 1.84, 1.98, 2.2, 2.6], [0.1, 0.22, 0.38, 0.6, 0.88, 1.2, 1.5, 1.7, 1.9, 2.3]];
+const FACE_ROWS = [
+  [[0.037, 0.088], [0.028, 0.093], [0.0205, 0.097], [0.011, 0.088], [0.001, 0.082], [-0.012, 0.088], [-0.028, 0.09], [-0.04, 0.092], [-0.052, 0.092], [-0.0605, 0.094], [-0.0668, 0.0985], [-0.0727, 0.096], [-0.0787, 0.0965], [-0.0887, 0.092], [-0.1, 0.089], [-0.112, 0.08], [-0.119, 0.066]],
+  [[0.037, 0.088], [0.0205, 0.097], [0.006, 0.083], [-0.014, 0.088], [-0.034, 0.091], [-0.0475, 0.092], [-0.0605, 0.094], [-0.0727, 0.097], [-0.0887, 0.092], [-0.104, 0.088], [-0.119, 0.066]],
+];
+const faceDir = (x, u, f) => [Math.atan2(x, f - FACE_C[1]), Math.atan2(u - FACE_C[0], Math.hypot(x, f - FACE_C[1]))];
+const FACE_TOP = faceDir(0, ...FACE_ROWS[0][0])[1], FACE_LOW = faceDir(0, ...FACE_ROWS[0][16])[1];
+
+/** Bas de la maille fine selon le côté (rad) : sous le menton devant, à la naissance des cheveux derrière. */
+const faceLow = (a) => { const k = Math.max(0, Math.min(1, (Math.abs(a) - 1.2) / 1.2)); return FACE_LOW + (-0.42 - FACE_LOW) * k * k * (3 - 2 * k); };
+
+/** Le point (coordonnées de tête) est-il là où faceMesh remplace la maille du corps ? Elles se recouvrent le long du cou. */
+export function inFace(x, u, f, bare) {
+  const [a, b] = faceDir(x, u, f);
+  if (Math.hypot(x, u - FACE_C[0], f - FACE_C[1]) > (b < -0.4 ? 0.118 : 0.17)) return false;       // ni l'épaule, ni le haut du torse
+  return b > faceLow(a) - 0.1 && !(bare && b > FACE_TOP - 0.1);
+}
+
+/** Tête et cou, du bord du casque au col : la surface de sdf lue dans les directions utiles. neck : bas du cou, r : son rayon ; lod 0 (1 224 triangles), 1 (528). */
+export function faceMesh(HF, sdf, lod, neck, r) {
+  const { U, F, hs, at } = HF, C = at(0, ...FACE_C), half = FACE_COLS[lod], cols = [-Math.PI, ...half.map((a) => -a).reverse(), 0, ...half, Math.PI], rows = FACE_ROWS[lod].map((r) => faceDir(0, r[0], r[1])[1]);
+  const pos = [], index = [], nc = cols.length, nr = rows.length + 2;
+  for (const b0 of rows) for (const a of cols) {
+    const b = b0 < 0 ? b0 * faceLow(a) / FACE_LOW : b0;
+    const d = U.clone().multiplyScalar(Math.sin(b)).addScaledVector(F, Math.cos(b) * Math.cos(a)).addScaledVector(X, Math.cos(b) * Math.sin(a));
+    const at1 = (t) => sdf(C.x + d.x * t, C.y + d.y * t, C.z + d.z * t);
+    let t = 0.04 * hs; while (t < 0.14 && at1(t) < 0) t += 0.002;
+    let lo = t - 0.002, hi = t; for (let k = 0; k < 12; k++) { const m = (lo + hi) / 2; if (at1(m) < 0) lo = m; else hi = m; }
+    const p = C.clone().addScaledVector(d, lo + 0.0006); pos.push(p.x, p.y, p.z);
+  }
+  // le cou : deux anneaux autour de son axe, le dernier caché dans le col
+  const top = at(0, -0.058, -0.03), ax = neck.clone().sub(top), e = V(0, -ax.z, ax.y).normalize(); if (e.dot(F) < 0) e.negate();
+  for (const k of [0.4, 0.95]) for (const a of cols) {
+    const o = top.clone().addScaledVector(ax, k), d = e.clone().multiplyScalar(Math.cos(a)).addScaledVector(X, Math.sin(a));
+    let lo = 0, hi = r * 1.3; for (let q = 0; q < 14; q++) { const m = (lo + hi) / 2; if (sdf(o.x + d.x * m, o.y + d.y * m, o.z + d.z * m) < 0) lo = m; else hi = m; }
+    o.addScaledVector(d, k > 0.5 ? lo - 0.004 : lo + 0.0006); pos.push(o.x, o.y, o.z);
+  }
+  for (let j = 0; j < nr - 1; j++) for (let i = 0; i < nc - 1; i++) { const a = j * nc + i, b = a + nc; index.push(a, b, a + 1, a + 1, b, b + 1); }
+  return { pos: new Float32Array(pos), index };
+}
+
+/** Assemble une maille à partir de bandes de points [p, normale, matière] de même longueur. */
+const strips = (list, w, HF) => {
+  const pos = [], nor = [], loc = [], index = [];
+  for (const rows of list) {
+    const o = pos.length / 3, n = rows[0].length;
+    for (const row of rows) for (const [p, q] of row) { const [u, f] = HF.uf(p.y, p.z); pos.push(p.x, p.y, p.z); nor.push(q.x, q.y, q.z); loc.push((p.x - HF.H.x) / HF.hs, u, f, w); }
+    for (let j = 0; j < rows.length - 1; j++) for (let i = 0; i < n - 1; i++) { const a = o + j * n + i, b = a + n; index.push(a, b, a + 1, a + 1, b, b + 1); }
+  }
+  return { pos: new Float32Array(pos), nor: new Float32Array(nor), loc: new Float32Array(loc), index };
+};
+
+/** Lunettes de sport : écran courbe échancré au nez, barre du haut, branches. big : grand écran ; w : matière (14 : portées par une partie du peloton). */
+export function glassesMesh(HF, big, w) {
+  const { at, U, F } = HF, top = big ? 0.026 : 0.019, bot = big ? 0.038 : 0.027, n = 14, S = (k) => k * k * (3 - 2 * k);
+  const low = (ax) => (ax < 0.018 ? -0.005 - (bot - 0.005) * S(ax / 0.018) : -bot + 0.35 * Math.max(0, ax - 0.045));
+  const pt = (a, u, out) => { const k = Math.sqrt(1 - (u / 0.08) ** 2), x = 0.085 * k * Math.sin(a), f = 0.012 + 0.1 * k * Math.cos(a); const N = V(0, 0, 0).addScaledVector(X, x / 0.085 ** 2).addScaledVector(U, u / 0.08 ** 2).addScaledVector(F, (f - 0.012) / 0.1 ** 2).normalize(); return [at(x, u, f).addScaledVector(N, out), N]; };
+  const A = Array.from({ length: n + 1 }, (_, i) => { const s = i / n * 2 - 1; return 1.3 * (0.6 * s + 0.4 * s ** 3); }), xOf = (a) => Math.abs(0.085 * Math.sin(a)), dn = U.clone().negate();
+  const lens = strips([[0, 0.5, 1].map((t) => A.map((a) => { const l = low(xOf(a)); return pt(a, top + (l - top) * t, 0); }))], w, HF);
+  const back = (p, q) => [p[0].clone().addScaledVector(p[1], -0.011), q];
+  const bar = [A.map((a) => back(pt(a, top + 0.004, 0.0015), U)), A.map((a) => [pt(a, top + 0.004, 0.0015)[0], U]), A.map((a) => pt(a, top + 0.0035, 0.0017)), A.map((a) => pt(a, top - 0.0025, 0.0017))];
+  const edge = [A.map((a) => [pt(a, low(xOf(a)), 0)[0], dn]), A.map((a) => back(pt(a, low(xOf(a)), 0), dn))];
+  // branche : de la charnière à l'oreille, une face vers l'extérieur et une vers le haut
+  const arms = [-1, 1].map((sx) => { const p = (u, f, x) => at(sx * x, u, f), o = V(sx, 0, 0), row = (u, q) => { const r = [[p(u, 0.04, 0.0832), q], [p(u - 0.007, -0.014, 0.0862), q]]; return sx > 0 ? r : r.reverse(); }; return [row(0.0045, o), row(-0.003, o)]; });
+  return { lens, frame: strips([bar, edge, ...arms], w, HF) };
+}
+
+/** Cheveux qui dépassent du casque : devant l'oreille et sur la nuque. head : champ de la tête. */
+export function hairMesh(HF, head) {
+  const { at, F, hs } = HF, n = 32, rows = [[], [], []], S = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
+  for (let i = 0; i <= n; i++) {
+    const ph = 0.95 + (Math.PI * 2 - 1.9) * i / n, d = V(0, 0, 0).addScaledVector(X, Math.sin(ph)).addScaledVector(F, Math.cos(ph));      // d'une tempe à l'autre, par la nuque
+    const cast = (u, out) => { const o = at(0, u, -0.01); let a = 0.02, b = 0.11; for (let k = 0; k < 18; k++) { const m = (a + b) / 2; if (head(o.x + d.x * m, o.y + d.y * m, o.z + d.z * m) < 0) a = m; else b = m; } return o.addScaledVector(d, a + out * hs); };
+    const f0 = -0.01 + 0.088 * Math.cos(ph), rim = helmetRim(f0), front = S((f0 - 0.006) / 0.014), nape = S((-0.046 - f0) / 0.02), len = 0.002 + 0.03 * front + 0.034 * nape;
+    const thick = 0.0065 * Math.max(front * 0.8, nape);
+    rows[0].push([cast(rim + 0.014, 0.004), d.clone()]); rows[1].push([cast(rim - len * 0.55, thick), d.clone()]); rows[2].push([cast(rim - len, -0.001), d.clone().addScaledVector(HF.U, -0.5).normalize()]);
+  }
+  return strips([rows], 10, HF);
 }
 
 /** Bord du casque (u) au point f : bas sur la nuque, deux doigts au-dessus des sourcils, un peu creusé au-dessus de l'oreille. */
@@ -218,6 +302,10 @@ export function headgear(HF, M, gear, detail) {
         return d;
       } });
     }
+  }
+  if (gear.face) {                                        // visage en maille dessinée (faceMesh) : lunettes en mailles dessinées, visibles à toutes les distances
+    if ((gear.glasses || 'sport') !== 'none' && helmet !== 'tt') { const g = glassesMesh(HF, gear.glasses === 'shield', gear.mixed ? 14 : 10); P.push({ part: 'lens', mesh: g.lens }, { part: 'frame', mesh: g.frame }); }
+    return P;
   }
   // lunettes : écran courbe devant les yeux, creusé pour le nez ; monture et branches
   if ((gear.glasses || 'sport') !== 'none' && helmet !== 'tt') {

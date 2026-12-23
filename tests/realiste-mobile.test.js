@@ -315,3 +315,24 @@ test('course : une image en retard ne fait pas reculer un coureur ; une reprise 
   let a = 0, sent = 0, at = 0; for (let k = 1; k < 600; k++) { const t = k / 24; if (k % 7 !== 3 && k % 11 !== 5) { at = t; sent = 10 * t - (k % 5) * 0.08; } const n = follow(a, sent + 10 * Math.min(0.3, t - at), 1 / 24); assert.ok(n >= a); a = n; }
   assert.ok(Math.abs(a - 10 * 599 / 24) < 3);
 });
+
+test('visage des coureurs : nez, yeux ou lunettes et cheveux restent sur tous les modèles, même allégés', async () => {
+  const { simplify } = await imp('simplify.js'), H = await imp('rider-head.js'), B = await imp('body.js'), { standing } = await imp('rider-crowd.js');
+  const G = { frame: 'aero', wheels: 'c65', position: 'hoods', helmet: 'road', clothing: 'fitted', glasses: 'sport', socks: 'classic', shoes: 'carbon', sex: 'm', solid: true, face: true };
+  const M = B.morphology('m'), J = standing(0.185), HF = H.headFrame(J, M), R = B.REGION;
+  const count = (g, k) => { let n = 0; for (let t = 0; t < g.index.count; t += 3) if (g.attributes.aRef.getW(g.index.getX(t)) === k) n++; return n; };
+  for (const [gear, h, eyes] of [[{ ...G, mixed: true }, 0.039, true], [G, 0.026, false], [{ ...G, glasses: 'none' }, 0.039, true]]) {
+    const g = B.buildBody(J, gear, h), K = g.userData.keep; let kept = 0; for (let t = 0; t < g.index.count; t += 3) if (K[g.index.getX(t)]) kept++;
+    const s = simplify(g, 1500 + kept, (q, i) => q.attributes.aRef.getW(i) === R.HELMET || !!K[i]);
+    assert.ok(kept < 2400, `peu de triangles : ${kept}`);
+    assert.equal(count(s, R.EYE) > 0, eyes); assert.equal(count(s, R.LENS) > 0, gear.glasses !== 'none'); assert.ok(count(s, R.HAIR) > 40);
+    // le nez dépasse des joues, et la peau du visage a des sommets à la bouche et aux yeux
+    const P = g.attributes.position, loc = g.attributes.aLoc; let nose = 0, cheek = 0, mouth = 0;
+    for (let i = 0; i < P.count; i++) { if (!K[i] || Math.abs(loc.getW(i) - 1) > 0.01) continue; const x = Math.abs(loc.getX(i)), u = loc.getY(i), f = loc.getZ(i); if (x < 0.004 && u < -0.03 && u > -0.056) nose = Math.max(nose, f); if (x > 0.03 && x < 0.05 && u < -0.03 && u > -0.056) cheek = Math.max(cheek, f); if (u < -0.066 && u > -0.08 && f > 0.08) mouth++; }
+    assert.ok(nose - cheek > 0.02, `nez ${nose}, joue ${cheek}`); assert.ok(mouth >= 3);
+  }
+  // la maille du corps s'arrête sous celle de la tête, jamais au-delà
+  assert.equal(H.inFace(0, 0, 0.09), true); assert.equal(H.inFace(0, -0.2, 0.05), false); assert.equal(H.inFace(0, -0.1, -0.2), false);
+  assert.equal(H.inFace(0, 0.09, 0.02, true), false);
+  assert.ok(HF.hs > 0.8);
+});

@@ -23,7 +23,7 @@
 import * as THREE from 'three';
 import { CRANK, FOOT, footPitch } from './bike.js';
 import { V, clamp, ss, sdRoundCone, sdEllipsoidF as sdEll, smin, ell, cone, elp, ball, evalGroup } from './rider-sdf.js';
-import { headFrame, headForms, headgear, helmetRim, helmetMesh, eyeMesh, EYE } from './rider-head.js';
+import { headFrame, headForms, headgear, helmetRim, helmetMesh, eyeMesh, faceMesh, hairMesh, inFace, EYE } from './rider-head.js';
 import { handFrame, handForms, gloveEdge } from './rider-hands.js';
 
 export const BONES = ['pelvis', 'chest', 'head', 'uarmL', 'farmL', 'handL', 'uarmR', 'farmR', 'handR', 'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR'];
@@ -325,7 +325,7 @@ function bodyModel(J, M, gear, detail) {
     }
   }
   const nHead = trunk.length;                                                               // à partir d'ici : cou et tête
-  for (const p of headForms(HF, M, J, detail)) trunk.push(p);
+  for (const p of headForms(HF, M, J, gear.face ? 'solid' : detail)) trunk.push(p);
   /* --- bras --- */
   const arms = [];
   for (const [s, sx] of [['L', -1], ['R', 1]]) {
@@ -761,11 +761,13 @@ export function buildBody(J, gear, h, fine) {
   for (const k in J) if (J[k] && J[k].isVector3 && k !== 'latP') box.expandByPoint(J[k]);
   box.expandByScalar(0.24);
   const parts = [];
+  // gear.face (paliers légers, et modèles éloignés sur PC) : la tête a sa propre maille ; celle du corps s'arrête à son bord
+  const face = gear.face ? (x, y, z) => { const [u, f] = body.HF.uf(y, z); return inFace((x - J.head.x) / body.HF.hs, u, f, gear.helmet === 'none' || !gear.solid); } : null;
   if (!fine) {
-    const { pos, index } = surfaceNets(body.sdf, box, h);
+    const { pos, index } = extract(body.sdf, box, h, face);
     parts.push({ pos, index, sdf: body.sdf, body: true, h });
   } else {
-    const Z = body.zones, hid = (x, y, z) => body.hidden(body.groupOf(x, y, z), x, y, z);
+    const Z = body.zones, hid = (x, y, z) => (face && face(x, y, z)) || body.hidden(body.groupOf(x, y, z), x, y, z);
     const zd = (x, y, z) => { let m = -1; for (const q of Z) if (Math.abs(x - q.center.x) < q.half.x && Math.abs(y - q.center.y) < q.half.y && Math.abs(z - q.center.z) < q.half.z) m = Math.max(m, q.d(x, y, z)); return m; };
     parts.push(Object.assign(extract(body.sdf, box, h, (x, y, z) => zd(x, y, z) > 0 || hid(x, y, z)), { sdf: body.sdf, body: true, h }));
     // les deux surfaces se recouvrent d'une maille : même champ, mêmes normales, le raccord ne se voit pas
@@ -773,12 +775,21 @@ export function buildBody(J, gear, h, fine) {
       const hq = fine[q.key], b = new THREE.Box3(q.center.clone().sub(q.half), q.center.clone().add(q.half));
       parts.push(Object.assign(extract(body.sdf, b, hq, (x, y, z) => q.d(x, y, z) < -h * 1.2 || hid(x, y, z), 2.2), { sdf: body.sdf, body: true, h: hq }));
     }
-    if ((gear.glasses === 'none' || !gear.glasses) && gear.helmet !== 'tt') for (const sx of [-1, 1]) {
+    if (!face && (gear.glasses === 'none' || !gear.glasses) && gear.helmet !== 'tt') for (const sx of [-1, 1]) {
       const e = eyeMesh(body.HF, sx);
       parts.push({ pos: e.pos, nor: e.nor, loc: e.loc, index: e.index, regionFixed: REGION.EYE, boneFixed: B.head, h: 0.002 });
     }
   }
+  if (face) {
+    parts.push(Object.assign(faceMesh(body.HF, body.sdf, h > 0.03 && !fine ? 1 : 0, J.neck, M.neckR + 0.01), { sdf: body.sdf, body: true, h: 0.005, keep: true }));
+    if (gear.helmet !== 'none' && gear.helmet !== 'tt') parts.push(Object.assign(hairMesh(body.HF, body.sdf), { regionFixed: REGION.HAIR, boneFixed: B.head, h: 0.002, keep: true }));
+    if ((gear.glasses === 'none' || !gear.glasses || gear.mixed || gear.helmet === 'none') && gear.helmet !== 'tt') for (const sx of [-1, 1]) {
+      const e = eyeMesh(body.HF, sx, fine ? 8 : 5, 1.1); if (gear.mixed) for (let i = 3; i < e.loc.length; i += 4) e.loc[i] = 21;
+      parts.push(Object.assign(e, { regionFixed: REGION.EYE, boneFixed: B.head, h: 0.002, keep: true }));
+    }
+  }
   for (const a of acc) {
+    if (a.mesh) { parts.push(Object.assign(a.mesh, { regionFixed: a.region, boneFixed: a.bone, h: 0.002, keep: true })); continue; }
     if (a.shell) { parts.push(Object.assign(helmetMesh(body.HF, a.shell, fine ? 40 : 20, fine ? 9 : 4), { regionFixed: a.region, boneFixed: a.bone, h: 0.002 })); continue; }
     if (a.thin && h > 0.02) continue;                  // au loin, ni verres ni jugulaire
     const ah = a.grid ? a.grid : fine ? Math.max(0.0021, (a.region === REGION.HELMET ? Math.min(0.0066, fine.head * 1.25) : a.region === REGION.DIAL ? 0.0034 : a.region === REGION.LENS ? Math.min(0.0038, fine.head * 0.8) : a.thin ? fine.head * 0.8 : h * (a.fine || 0.6))) : a.thin ? Math.max(0.0028, h * 0.3) : Math.min(0.02, Math.max(0.006, h * 0.65));
@@ -797,10 +808,11 @@ export function buildBody(J, gear, h, fine) {
   const index = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
   let vo = 0, io = 0;
   const skins = [];
-  const helm = fine ? acc.filter((a) => a.region === REGION.HELMET).map((a) => a.d) : [], H = J.head, HF = body.HF;
+  const keep = new Uint8Array(nv), helm = fine || face ? acc.filter((a) => a.region === REGION.HELMET && a.d).map((a) => a.d) : [], H = J.head, HF = body.HF;
   const SLOT = { [REGION.JERSEY]: 0, [REGION.SHORTS]: 1, [REGION.SKIN]: 2, [REGION.SOCK]: 3, [REGION.GLOVE]: 3 };
   for (const p of parts) {
-    const n = p.pos.length / 3, e = p.regionFixed === REGION.LENS ? 0.0006 : p.h * 0.5;
+    const n = p.pos.length / 3; if (p.keep) keep.fill(1, vo, vo + n);
+    const e = p.regionFixed === REGION.LENS ? 0.0006 : p.h * 0.5;
     const label = p.body ? new Uint8Array(n) : null, radius = p.body ? new Float32Array(n) : null;
     for (let i = 0; i < n; i++) {
       const x = p.pos[i * 3], y = p.pos[i * 3 + 1], z = p.pos[i * 3 + 2], o = (vo + i) * 3, q = (vo + i) * 4;
@@ -823,7 +835,7 @@ export function buildBody(J, gear, h, fine) {
         regW[q + SLOT[R.b]] += 0.5 + s;
         body.matter(g, x, y, z, lo);
         for (let k = 0; k < 4; k++) loc[q + k] = lo[k];
-        if (h < 0.03) {
+        if (h < 0.03 || p.keep) {
           // occlusion précalculée : le champ de distance le long de la normale (aisselles, entrejambe, sous le menton et le casque)
           let ao = 0;
           const near = helm.length && (x - H.x) ** 2 + (y - H.y) ** 2 + (z - H.z) ** 2 < 0.05;
@@ -853,14 +865,16 @@ export function buildBody(J, gear, h, fine) {
       }
     }
     if (p.body) { p.label = label; p.radius = radius; skins.push(p); p.first = vo; }
-    // chaque triangle tourne sa face vers l'extérieur (la normale du champ)
+    // chaque triangle tourne sa face vers l'extérieur (la normale du champ) ; maille dessinée : d'après ses trois sommets
     for (let k = 0; k < p.index.length; k += 3) {
       let a = p.index[k], b = p.index[k + 1], c = p.index[k + 2];
       const Q = p.pos, oa = (vo + a) * 3;
       const ux = Q[b * 3] - Q[a * 3], uy = Q[b * 3 + 1] - Q[a * 3 + 1], uz = Q[b * 3 + 2] - Q[a * 3 + 2];
       const wx = Q[c * 3] - Q[a * 3], wy = Q[c * 3 + 1] - Q[a * 3 + 1], wz = Q[c * 3 + 2] - Q[a * 3 + 2];
       const fx1 = uy * wz - uz * wy, fy1 = uz * wx - ux * wz, fz1 = ux * wy - uy * wx;
-      if (fx1 * nor[oa] + fy1 * nor[oa + 1] + fz1 * nor[oa + 2] < 0) { const t = b; b = c; c = t; }
+      let gx = nor[oa], gy = nor[oa + 1], gz = nor[oa + 2];
+      if (p.keep) for (const v of [b, c]) { const q = (vo + v) * 3; gx += nor[q]; gy += nor[q + 1]; gz += nor[q + 2]; }
+      if (fx1 * gx + fy1 * gy + fz1 * gz < 0) { const t = b; b = c; c = t; }
       index[io + k] = a + vo; index[io + k + 1] = b + vo; index[io + k + 2] = c + vo;
     }
     vo += n; io += p.index.length;
@@ -880,6 +894,7 @@ export function buildBody(J, gear, h, fine) {
   g.setAttribute('aFx', new THREE.BufferAttribute(fx, 4));
   g.setIndex(new THREE.BufferAttribute(index, 1));
   g.computeBoundingSphere();
+  g.userData.keep = keep;                                 // visage, lunettes, cheveux : déjà au juste nombre de triangles (js/simplify.js les laisse)
   return g;
 }
 

@@ -117,7 +117,9 @@ export function pickLod(lod, d, D, first, room, hold) {
 }
 
 // allègement du corps : le casque a déjà le nombre de facettes voulu, le retoucher le cabosserait
-const isHelmet = (g, i) => g.attributes.aRef.getW(i) === REGION.HELMET;
+const isHelmet = (g, i) => g.attributes.aRef.getW(i) === REGION.HELMET || !!(g.userData.keep && g.userData.keep[i]);
+/** Allège le corps à n triangles, sans compter le visage, les lunettes et les cheveux, laissés tels quels. */
+const slim = (g, n) => { const K = g.userData.keep, I = g.index; let k = 0; if (K) for (let t = 0; t < I.count; t += 3) if (K[I.getX(t)]) k++; return simplify(g, n + k, isHelmet); };
 
 export class Riders {
   /** opts : {me : {name, color, gear}} */
@@ -178,8 +180,9 @@ export class Riders {
   _model(key, G, cap) {
     if (this.models.has(key)) return this.models.get(key);
     const me = cap === 1, D = this.detail, lite = !!D.body, bike = lite ? buildBike(G, me ? 0 : D.parts, { thin: me ? D.thin : true, parts: true, round: true }) : buildBike(G);
-    const wear = lite ? Object.assign({ solid: true }, G) : G;      // paliers légers : casque plein, à la surface lisse (js/rider-head.js)
-    // le corps ne dépend que de la morphologie, de la position et de la tenue : les coureurs virtuels le partagent
+    // paliers légers, et coureurs éloignés sur PC : casque plein, à la surface lisse, et tête en maille dessinée (js/rider-head.js)
+    const away = Object.assign({ solid: true, face: true, mixed: lite && !me }, G), wear = lite ? away : G;
+    // le corps ne dépend que de la morphologie, de la position et de la tenue : les coureurs virtuels le partagent (mixed : lunettes pour les uns, yeux nus pour les autres)
     const bodyKey = me ? key : 'bot|' + G.sex;
     let BD = this.bodies.get(bodyKey);
     if (!BD) {
@@ -193,13 +196,14 @@ export class Riders {
       if (pony) {
         const rest = ponytailRest(J, morph);
         hair = { rest, inv: ponytailInverse(rest) };
-        fineGeo = mergeGeometries([fineGeo, ponytailGeometry(J, morph, COL.HAIR, me ? D.strands : 36)]);
+        const keep = fineGeo.userData.keep;
+        fineGeo = mergeGeometries([fineGeo, ponytailGeometry(J, morph, COL.HAIR, me ? D.strands : 36)]); fineGeo.userData.keep = keep;
       }
       // au loin : une maille plus grosse, ou en mode léger le corps intermédiaire allégé (js/simplify.js) ; pour le joueur, ce modèle ne sert qu'aux ombres
-      let midGeo = me ? null : buildBody(J, wear, lite ? D.body : 0.021);
-      const coarseGeo = lite ? simplify(midGeo || buildBody(J, wear, D.body), D.tris, isHelmet) : buildBody(J, G, 0.036);
-      if (D.full) fineGeo = simplify(fineGeo, D.full[me ? 0 : 1], isHelmet);
-      if (D.half && midGeo) midGeo = simplify(midGeo, D.half, isHelmet);
+      let midGeo = me ? null : buildBody(J, away, lite ? D.body : 0.021);
+      const coarseGeo = lite ? slim(midGeo || buildBody(J, wear, D.body), D.tris) : buildBody(J, away, 0.036);
+      if (D.full) fineGeo = slim(fineGeo, D.full[me ? 0 : 1]);
+      if (D.half && midGeo) midGeo = slim(midGeo, D.half);
       for (const g of [fineGeo, midGeo, coarseGeo]) if (g) { renameSkin(g); if (lite) packGeometry(g); }
       const racing = G.position === 'hoods' || G.position === 'drops' || G.position === 'tops';
       BD = { morph, P, fineGeo, midGeo, coarseGeo, hair, restInv: restInverse(J), stand: plan(bike.layout, 'hoods', true, morph), tops: racing && bike.layout.F.bar !== 'flat' ? plan(bike.layout, 'tops', false, morph) : null };
