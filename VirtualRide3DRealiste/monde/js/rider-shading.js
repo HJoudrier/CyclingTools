@@ -177,8 +177,8 @@ vec3 skinSurface(vec3 tone, float px, vec4 s0, vec4 s3, int code, bool ok) {
     float brow = (1.0 - smoothstep(0.0018, 0.0046, abs(by) * (0.7 + bx))) * step(0.012, ax) * smoothstep(0.052, 0.045, ax) * step(0.05, f) * (0.7 + 0.3 * n);
     hair = max(hair, brow); c *= 1.0 - 0.55 * brow;
     // lèvres et intérieur de la bouche : la bande étroite de la commissure s'étire quand la mâchoire descend
-    float lip = (1.0 - smoothstep(0.75, 1.05, length(vec2(ax / 0.0225, (u + 0.0726) / 0.0118)))) * smoothstep(0.075, 0.085, f);
-    c = mix(c, c * vec3(0.93, 0.62, 0.6), lip * 0.75);
+    float lip = (1.0 - smoothstep(0.75, 1.05, length(vec2(ax / 0.0235, (u + 0.0738) / 0.0152)))) * smoothstep(0.075, 0.085, f);
+    c = mix(c, c * vec3(0.88, 0.5, 0.48), lip * 0.85);
     // bouche fermée : un simple trait d'ombre entre les lèvres ; il devient l'intérieur sombre de la bouche quand la mâchoire descend
     float open = smoothstep(0.012, 0.05, rowState(2, int(vSkinTone.w + 0.5)).x);
     float mo = smoothstep(0.0214, 0.0188, ax) * (1.0 - smoothstep(0.0003 + 0.0002 * open, 0.0011 + 0.0002 * open, abs(u + 0.0727 + 0.0006 * (1.0 - open) * cos(ax * 260.0)))) * step(0.06, f) * (0.55 + 0.45 * open);
@@ -613,7 +613,7 @@ export function bodyMaterial(engine, U, colors, crowdRow) {
         if (bSss > 0.01) iblIrradiance *= mix(vec3(1.0), vec3(1.05, 0.985, 0.96), bSss);
         if (bKind == 2) { radiance *= 0.25; }`);
   };
-  m.customProgramCacheKey = () => 'body-v12' + (tel ? 't' : '');
+  m.customProgramCacheKey = () => 'body-v13' + (tel ? 't' : '');
   engine.prepare(m, { kind: KIND.CHARACTER });
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (shader) => {

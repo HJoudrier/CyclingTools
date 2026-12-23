@@ -34,10 +34,10 @@ export function headForms(HF, M, J, detail) {
   }
   const f = M.f, q = hs;
   for (const sx of [-1, 1]) {
-    // branche et angle de la mâchoire, pommette, joue creuse d'un coureur affûté
+    // branche et angle de la mâchoire, pommette douce, joue pleine jusqu'à la mâchoire
     L.push(cone(at(sx * 0.053, -0.054, 0.0), at(sx * (f ? 0.012 : 0.016), -0.1, 0.06), (f ? 0.0145 : 0.017) * q, 0.0155 * q, 0.022));
-    L.push(elp(ell(at(sx * 0.044, -0.02, 0.0585), U, X, 0.021 * q, 0.013 * q, 0.02 * q), 0.026));
-    L.push(cut(ball(at(sx * (f ? 0.076 : 0.072), -0.06, 0.066), (f ? 0.0145 : 0.018) * q, (f ? 0.02 : 0.025))));
+    L.push(elp(ell(at(sx * 0.0415, -0.023, 0.0565), U, X, 0.021 * q, 0.017 * q, 0.0185 * q), 0.032));
+    L.push(elp(ell(at(sx * 0.041, -0.054, 0.046), U, X, (f ? 0.0155 : 0.0165) * q, 0.028 * q, 0.0235 * q), 0.024));
     L.push(elp(ell(at(sx * 0.0255, -0.047, 0.0725), U, X, 0.0215 * q, 0.024 * q, 0.0165 * q), 0.018));   // joue pleine à côté du nez et au-dessus de la lèvre
     // cou : du derrière de l'oreille à la clavicule
     L.push(cone(at(sx * 0.054, -0.056, -0.034), J.neck.clone().addScaledVector(X, sx * 0.026).add(V(0, -0.012, 0.04)), 0.0135, 0.0125, 0.022));
@@ -51,9 +51,9 @@ export function headForms(HF, M, J, detail) {
     L.push(ball(at(sx * (f ? 0.0102 : 0.0118), -0.0475, 0.1), (f ? 0.0068 : 0.0083) * q, 0.007));                                  // aile du nez
     if (detail !== 'solid') L.push(cut(ball(at(sx * (f ? 0.0055 : 0.0062), -0.0585, 0.1045), (f ? 0.0036 : 0.0044) * q, 0.004)));                          // narine
   }
-  L.push(elp(ell(at(0, -0.0668, 0.0912), U, X, 0.0215 * q, (f ? 0.0062 : 0.0053) * q, 0.0082 * q), 0.006));   // lèvres
-  L.push(elp(ell(at(0, -0.0787, 0.0892), U, X, 0.0185 * q, (f ? 0.0075 : 0.0068) * q, 0.0082 * q), 0.006));
-  L.push(cut(elp(ell(at(0, -0.0887, 0.0985), U, X, 0.016 * q, 0.004 * q, 0.006 * q), 0.008)));       // pli sous la lèvre
+  L.push(elp(ell(at(0, -0.0668, 0.0912), U, X, 0.0215 * q, (f ? 0.0084 : 0.0078) * q, 0.0098 * q), 0.006));   // lèvres
+  L.push(elp(ell(at(0, -0.0795, 0.0892), U, X, 0.0195 * q, (f ? 0.0102 : 0.0096) * q, 0.0106 * q), 0.006));
+  L.push(cut(elp(ell(at(0, -0.0915, 0.0985), U, X, 0.016 * q, 0.004 * q, 0.006 * q), 0.008)));       // pli sous la lèvre
   for (const sx of [-1, 1]) {
     // oreille : le pavillon, un peu décollé, creusé de sa conque
     const n = V(sx, 0, 0).addScaledVector(HF.F, -0.32).normalize();
@@ -86,8 +86,8 @@ const FACE_C = [-0.03, 0];             // centre (u, f) d'où le visage est vu :
 // colonnes (rad, d'un côté) serrées au nez, aux yeux et à l'oreille ; rangées (u, f) : sous le casque, sourcils, paupières, nez, narines, lèvres, menton
 const FACE_COLS = [[0.063, 0.13, 0.22, 0.32, 0.44, 0.58, 0.75, 0.95, 1.2, 1.42, 1.58, 1.7, 1.84, 1.98, 2.2, 2.6], [0.1, 0.22, 0.38, 0.6, 0.88, 1.2, 1.5, 1.7, 1.9, 2.3]];
 const FACE_ROWS = [
-  [[0.037, 0.088], [0.028, 0.093], [0.0205, 0.097], [0.011, 0.088], [0.001, 0.082], [-0.012, 0.088], [-0.028, 0.09], [-0.04, 0.092], [-0.052, 0.092], [-0.0605, 0.094], [-0.0668, 0.0985], [-0.0727, 0.096], [-0.0787, 0.0965], [-0.0887, 0.092], [-0.1, 0.089], [-0.112, 0.08], [-0.119, 0.066]],
-  [[0.037, 0.088], [0.0205, 0.097], [0.006, 0.083], [-0.014, 0.088], [-0.034, 0.091], [-0.0475, 0.092], [-0.0605, 0.094], [-0.0727, 0.097], [-0.0887, 0.092], [-0.104, 0.088], [-0.119, 0.066]],
+  [[0.037, 0.088], [0.028, 0.093], [0.0205, 0.097], [0.011, 0.088], [0.001, 0.082], [-0.012, 0.088], [-0.028, 0.09], [-0.04, 0.092], [-0.052, 0.092], [-0.0605, 0.094], [-0.0668, 0.0985], [-0.0727, 0.096], [-0.0787, 0.0965], [-0.0905, 0.092], [-0.1, 0.089], [-0.112, 0.08], [-0.119, 0.066]],
+  [[0.037, 0.088], [0.0205, 0.097], [0.006, 0.083], [-0.014, 0.088], [-0.034, 0.091], [-0.0475, 0.092], [-0.0605, 0.094], [-0.0727, 0.097], [-0.0905, 0.092], [-0.104, 0.088], [-0.119, 0.066]],
 ];
 const faceDir = (x, u, f) => [Math.atan2(x, f - FACE_C[1]), Math.atan2(u - FACE_C[0], Math.hypot(x, f - FACE_C[1]))];
 const FACE_TOP = faceDir(0, ...FACE_ROWS[0][0])[1], FACE_LOW = faceDir(0, ...FACE_ROWS[0][16])[1];
