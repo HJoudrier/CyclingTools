@@ -40,7 +40,11 @@ uniform vec3 uCamPos;
 uniform vec2 uRes, uJitter;      // résolution de rendu (px) ; gigue de l'image (en NDC)
 uniform float uFrame, uTimeE;
 const float SKY_Z = 9.0e4;
+#ifdef VR_LITE
+float linZ(vec2 uv) { return 1.0e5; }       // moteur léger (js/lite.js) : pas de profondeur relue
+#else
 float linZ(vec2 uv) { return textureLod(tLinZ, uv, 0.0).r; }
+#endif
 vec3 viewPos(vec2 uv, float z) { vec2 n = uv * 2.0 - 1.0; return vec3((n.x + uProj[2][0]) / uProj[0][0], (n.y + uProj[2][1]) / uProj[1][1], -1.0) * z; }
 vec3 worldPos(vec2 uv, float z) { return (uCamWorld * vec4(viewPos(uv, z), 1.0)).xyz; }
 vec2 viewToUv(vec3 p) { vec4 c = uProj * vec4(p, 1.0); return c.xy / c.w * 0.5 + 0.5; }

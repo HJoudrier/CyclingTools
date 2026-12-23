@@ -73,7 +73,7 @@ async function lock() {
           if (o.wx) { W.atmo.setWeather(o.wx, true); if (W.weather) { const p = /pluie|orage/.test(o.wx), n = o.wx === 'neige'; W.weather.rain = p ? (o.wx === 'orage' ? 0.9 : 0.55) : n ? 0.45 : 0; W.weather.wet = p ? 1 : 0; W.weather.snow = n ? 1 : 0; } }
           if (o.cam) A.director.set(o.cam);
           if (o.at) { const d = W.route.sStart + (+o.at) - A.driver.me.s; for (const r of A.driver.riders) r.s += d; A.director.cut = true; }
-          E.lens && E.cut !== undefined && (E.cut = true);
+          if (E.cut !== undefined) E.cut = true;
           E.compositeMat.uniforms.uDebug.value = +(o.debug || 0);
           let val; if (o.js) val = await (0, eval)('(A, E, W) => (' + o.js + ')')(A, E, W);
           if (o.at || o.cam) for (let k = 0; k < 400; k++) { A.director.update(1 / 60, A.driver.focus()); W.update(1 / 60, E.camera); const p = W.terrain.pendingNear(E.camera.position, 600); if (p.total && !p.left) break; await new Promise((r) => setTimeout(r, 50)); }

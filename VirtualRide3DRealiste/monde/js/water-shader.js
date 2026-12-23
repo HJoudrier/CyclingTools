@@ -71,7 +71,10 @@ vEauP = transformed;
 `;
 
 export const eauPars = (ssrSteps, detail) => NOISE + /* glsl */`
-uniform sampler2D tClapot, tFlux, tOpaque;
+uniform sampler2D tClapot, tFlux;
+#ifndef VR_LITE
+uniform sampler2D tOpaque;
+#endif
 uniform vec2 uVentE;         // direction du vent (cos, sin)
 uniform float uTempsE, uPente, uGelE, uMoutons, uPluieE, uCaustique;
 varying vec3 vEauP;
@@ -178,6 +181,11 @@ normal = normalize((viewMatrix * vec4(eauN, 0.0)).xyz);
 roughnessFactor = clamp(pow(4.0e-7 + max(eauVar, 0.0), 0.25), 0.03, 0.75);
 roughnessFactor = mix(roughnessFactor, 0.85, max(eauEcume, eauGel * eauNeige));
 
+#ifdef VR_LITE
+// moteur léger : pas d'image ni de profondeur à relire ; la profondeur théorique donne la couleur, et la transparence le fond
+float eauD = max(vEau.y, 0.0), eauD0 = eauD * 0.35;
+eauEcume = max(eauEcume, (1.0 - smoothstep(0.05, vEau.z > 1.5 ? 0.9 : 0.5, vEau.x)) * (1.0 - smoothstep(60.0, 180.0, eauDist)) * (1.0 - eauGel) * 0.45 * smoothstep(0.42, 0.85, texture2D(tClapot, vEauP.xz / 3.1 + 0.02 * uTempsE).a));
+#else
 // ce qu'on voit à travers : l'image opaque, décalée par la réfraction
 vec2 eauUv = gl_FragCoord.xy / uRes;
 float eauZ = vViewPosition.z, eauRayon = eauDist / max(eauZ, 1e-3);
@@ -193,6 +201,7 @@ float eauD0 = clamp(vEauP.y - worldPos(eauUv, eauZ0).y, 0.0, 30.0);
 // écume là où l'eau touche une berge, un rocher, une pile
 float eauBord = (1.0 - smoothstep(0.02, vEau.z > 1.5 ? 0.16 : 0.09, eauD0)) * (1.0 - smoothstep(60.0, 180.0, eauDist)) * (1.0 - eauGel);
 { float mo = texture2D(tClapot, vEauP.xz / 3.1 + 0.02 * uTempsE).a; eauEcume = max(eauEcume, eauBord * smoothstep(0.42, 0.85, mo) * (vEau.z > 1.5 ? 0.85 : 0.5) * smoothstep(0.0, 0.015, eauD0)); }
+#endif
 
 // absorption (Beer-Lambert, par mètre) et lumière renvoyée par l'eau : lac de montagne clair à laiteux, mare trouble, rivière
 vec3 eauSig, eauVol;
@@ -237,6 +246,11 @@ outgoingLight = (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) 
 
 /** Après le brouillard de la surface : le fond (déjà embrumé dans l'image opaque) vu à travers l'eau. */
 export const EAU_FOND = /* glsl */`
+#ifdef VR_LITE
+// le fond transparaît par mélange avec ce qui est déjà dessiné
+gl_FragColor.a = clamp(1.0 - dot(eauT, vec3(0.3, 0.5, 0.2)) * 0.8 * (1.0 - eauF * eauFilm) * (1.0 - eauOpaq), 0.0, 1.0);
+gl_FragColor.rgb /= max(gl_FragColor.a, 0.12);
+#else
 {
   vec3 fond = texture2D(tOpaque, eauUv2).rgb;
   #ifdef EAU_CAUSTIQUES
@@ -252,6 +266,7 @@ export const EAU_FOND = /* glsl */`
   gl_FragColor.rgb += fond * eauT * (1.0 - eauF * eauFilm) * (1.0 - eauOpaq);
   gl_FragColor.a = 1.0;
 }
+#endif
 `;
 
 /* ---------------------------------------------------------------- rive mouillée */

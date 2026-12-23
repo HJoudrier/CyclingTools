@@ -58,7 +58,7 @@ export class World {
     this.atmo = new Atmosphere(E, { lat: route.lat0, lon: route.lon0, doy: this.doy, hour: num(this.opts.hour, 10.5) });
     E.attachAtmosphere(this.atmo);
     // éclairage commun à tous les matériaux : enregistré avant que le premier ne soit compilé
-    this.gi = this.add(new GI(this));
+    if (!this.Q.lite) this.gi = this.add(new GI(this));
     this.lights = this.add(new Lights(this));
     // un paysage d'hiver (ambiance de Bike3D) en saison froide : la neige reste au sol
     this.snowBase = this.season.snowy > 0.5 && L.amb.id === 'hiver' ? 0.85 : 0;

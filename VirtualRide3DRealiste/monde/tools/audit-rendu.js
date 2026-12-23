@@ -28,7 +28,7 @@ const http = require('http');
 
 const ROOT = path.resolve(__dirname, '..', '..', '..');
 const BUDGETS_FILE = path.join(__dirname, 'budgets-rendu.json');
-const ENGINE_FILE = path.join(ROOT, 'VirtualRide3DRealiste', 'monde', 'js', 'engine.js');
+const ENGINE_FILE = path.join(ROOT, 'VirtualRide3DRealiste', 'monde', 'js', 'quality.js');
 
 /* ---------- appareils et scènes ---------- */
 

@@ -90,7 +90,11 @@ void main() {
     float x = vQ.x * 2.0, a = (1.0 - x * x) * smoothstep(0.5, 0.15, abs(vQ.y));
     // une goutte est une petite lentille : elle montre, retourné, le paysage derrière elle, surtout le ciel
     vec2 uv = clamp(gl_FragCoord.xy / uRes + vec2(-x * 0.05, 0.10 + 0.10 * vRnd), vec2(0.002), vec2(0.998));
+    #ifdef VR_LITE
+    vec3 c = uColP * 1.15 + vLamp * 1.6;
+    #else
     vec3 c = min(textureLod(tOpaque, uv, 0.0).rgb, vec3(8.0)) * 0.75 + uColP * 0.45 + vLamp * 1.6;
+    #endif
     gl_FragColor = vec4(c, a * vA * uOpacity);
   }
 }

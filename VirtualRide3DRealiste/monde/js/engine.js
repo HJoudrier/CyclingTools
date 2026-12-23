@@ -21,12 +21,9 @@ import { ScreenLight } from './post/screenlight.js';
 import { Temporal } from './post/temporal.js';
 import { Lens } from './post/lens.js';
 import { DynamicResolution } from './post/dynres.js';
+import { QUALITY } from './quality.js';
 
-export const QUALITY = {
-  moyenne: { level: 0, label: 'Moyenne', renderScale: 0.77, shadowFar: 450, ao: true, maxDpr: 1, terrain: [300, 1200, 5000] },
-  haute: { level: 1, label: 'Haute', renderScale: 1, shadowFar: 800, ao: true, maxDpr: 1.25, terrain: [420, 1700, 7500] },
-  ultra: { level: 2, label: 'Ultra', renderScale: 1, shadowFar: 1300, ao: true, maxDpr: 2, terrain: [520, 2200, 10000] },
-};
+export { QUALITY };
 
 /** Calques de rendu : passe opaque (défaut), passe transparente. */
 export const LAYER = { OPAQUE: 0, TRANSPARENT: 1 };

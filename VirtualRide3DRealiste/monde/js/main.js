@@ -1,9 +1,10 @@
 /* Virtual Ride 3D Réaliste — démarrage de la vue : moteur, monde, caméras, coureurs ; pilotée par PaceYourRide (index.html?pyr, dans le
    cadre de l'écran de course ou une fenêtre à part : js/bridge.js), ou seule en démonstration (index.html : un parcours d'exemple de
-   Bike3D et un petit peloton qui roule tout seul). Paramètres de l'adresse : q=moyenne|haute|ultra (qualité), demo=marmottes|hc|campagne,
+   Bike3D et un petit peloton qui roule tout seul). Paramètres de l'adresse : q=mobile|portable|moyenne|haute|ultra (qualité), demo=marmottes|hc|campagne,
    hud=1 (compteur), stats=1 (images par seconde et temps de chaque passe), cam=chase|tv|heli|rider|roadside|drone|auto, hour=14.5, wx=pluie|orage|neige|nuageux. */
 import * as THREE from 'three';
-import { Engine, QUALITY } from './engine.js';
+import { createEngine } from './lite.js';
+import { QUALITY, chooseQuality, readDevice } from './quality.js';
 import { World } from './world.js';
 import { Director, CAMERAS } from './cameras.js';
 import { Riders } from './riders.js';
@@ -26,11 +27,10 @@ const Q = new URLSearchParams(location.search);
 const QKEY = 'pyr.realiste.qualite';
 const CAPTURE = Q.get('capture') === '1';
 
-function qualityName() {
-  const q = Q.get('q');
-  if (q && QUALITY[q]) return q;
-  try { const s = localStorage.getItem(QKEY); if (s && QUALITY[s]) return s; } catch (e) { /* stockage indisponible */ }
-  return 'haute';
+function qualityName(gl) {
+  let saved = null;
+  try { saved = localStorage.getItem(QKEY); } catch (e) { /* stockage indisponible */ }
+  return chooseQuality(Q.get('q'), saved, readDevice(gl));
 }
 
 const App = {
@@ -38,7 +38,9 @@ const App = {
 
   init() {
     const canvas = $('view');
-    if (!canvas.getContext('webgl2')) {
+    // contexte d'essai, sur une autre toile : les options du vrai sont fixées par le moteur
+    const gl = document.createElement('canvas').getContext('webgl2');
+    if (!gl) {
       this.fail('Ce navigateur n\'a pas WebGL 2 : le monde réaliste demande un PC ou une console de salon récents (Chrome, Edge, Firefox, Safari à jour).');
       // la version cartoon tourne partout ; dans le cadre de l'écran de course, elle a sa propre page
       const a = document.createElement('a');
@@ -49,7 +51,9 @@ const App = {
       return;
     }
     try {
-      this.engine = new Engine(canvas, qualityName());
+      this.engine = createEngine(canvas, qualityName(gl));
+      const x = gl.getExtension('WEBGL_lose_context');   // les téléphones n'accordent que quelques contextes
+      if (x) x.loseContext();
     } catch (e) {
       this.fail('Impossible de démarrer le rendu 3D : ' + e.message);
       return;

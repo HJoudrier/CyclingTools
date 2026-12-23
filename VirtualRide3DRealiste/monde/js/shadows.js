@@ -18,12 +18,17 @@
    Dans les matériaux éclairés, `gSunShadow` (0 à 1) donne l'ombre du soleil au pixel, après lights_fragment_begin. */
 import * as THREE from 'three';
 import { ReliefShadow, RELIEF_GLSL } from './shadow-relief.js';
+import { tier } from './quality.js';
 
 /** Réglages par niveau : tuile de l'atlas (px), cascades, prises PCF, recherche d'occulteurs (0 : PCF seul), cadence de mise à jour. */
 const TABLE = [
   { tile: 1536, n: 3, pcf: 6, search: 0, every: [1, 1, 3] },
   { tile: 2048, n: 4, pcf: 16, search: 8, every: [1, 1, 2, 4] },
   { tile: 2048, n: 4, pcf: 22, search: 14, every: [1, 1, 2, 3] },
+];
+const LIGHT = [
+  { tile: 1024, n: 2, pcf: 4, search: 0, every: [1, 3] },
+  { tile: 1536, n: 3, pcf: 6, search: 0, every: [1, 2, 4] },
 ];
 const MARGIN = 500;        // recul vers le soleil (m) : portée des objets qui font de l'ombre hors de la vue
 const REACH = 600;         // longueur d'ombre considérée pour l'élimination hors champ (m)
@@ -171,7 +176,7 @@ export function cascadeSpheres(n, focus, k, far) {
 class SunShadows {
   constructor(engine) {
     this.engine = engine;
-    const T = this.T = TABLE[engine.Q.level], n = this.cascades = T.n;
+    const T = this.T = tier(engine.Q, TABLE, LIGHT), n = this.cascades = T.n;
     this.maxFar = engine.Q.shadowFar;
     this.lightDirection = new THREE.Vector3(-1, -1, -1).normalize();   // sens de la lumière (world.js la fait suivre le soleil)
     this._dir = new THREE.Vector3();
@@ -181,8 +186,8 @@ class SunShadows {
     const depth = new THREE.DepthTexture(px, px, THREE.UnsignedIntType);
     depth.compareFunction = THREE.LessEqualCompare;
     depth.minFilter = depth.magFilter = THREE.LinearFilter;
-    // la couleur de l'atlas garde la même profondeur, lisible sans comparaison (recherche des occulteurs)
-    const atlas = this.atlas = new THREE.WebGLRenderTarget(px, px, { type: THREE.FloatType, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: depth, depthBuffer: true });
+    // la couleur de l'atlas garde la même profondeur, lisible sans comparaison (recherche des occulteurs ; inutile aux paliers légers, qui s'en passent)
+    const atlas = this.atlas = new THREE.WebGLRenderTarget(px, px, { type: engine.Q.lite ? THREE.UnsignedByteType : THREE.FloatType, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: depth, depthBuffer: true });
     atlas.scissorTest = true;
     this.spheres = [];
     this.relief = new ReliefShadow(engine);
@@ -352,6 +357,6 @@ export function patchChunks() {
 export function setupShadows(engine) {
   patchChunks();
   if (engine.csm) engine.csm.dispose();
-  engine.screenLight.extendSurface();
+  if (engine.screenLight) engine.screenLight.extendSurface();
   return new SunShadows(engine);
 }

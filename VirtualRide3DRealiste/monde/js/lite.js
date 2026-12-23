@@ -1,0 +1,294 @@
+/* Virtual Ride 3D Réaliste — moteur léger, pour téléphone et console portable (qualités « mobile » et « portable »). Même interface que le
+   moteur complet (js/engine.js), mais une image tient en quelques passes, ce que demandent les cartes graphiques à tuiles :
+     1. ombres : quelques petites cascades, les lointaines rarement refaites ;
+     2. la scène entière en UNE passe, multi-échantillonnée : objets opaques, ciel (en dernier : il ne coûte que là où il se voit), puis
+        eau, pluie et particules. Chaque matériau calcule sa brume et l'ombre des nuages, applique l'exposition et code sa lumière ;
+     3. un halo en deux réductions, et la mesure de l'image ;
+     4. l'image finale : décodage, halo, vignettage, étalonnage (la même table de couleurs que le moteur complet), netteté, tramage.
+   Pas de G-buffer, de profondeur relue, ni d'historique : ni reflets d'écran, ni occlusion ou lumière indirecte en espace écran, ni
+   accumulation temporelle, ni flou. La cible est en RGB10_A2, un format entier de 4 octets que tout appareil WebGL 2 sait
+   multi-échantillonner : la luminance exposée c y est rangée sous la forme √(c / (1 + c)), sans palier visible jusqu'à 60 fois le blanc.
+   L'exposition est calculée d'après le ciel (exposureFor), puis corrigée d'après l'image (EYE_FRAG). */
+import * as THREE from 'three';
+import { Engine } from './engine.js';
+import { SKY_LOOKUP, CLOUDS_GLSL, FOG_GLSL } from './atmosphere.js';
+import { DEPTH_READ } from './gbuffer.js';
+import { Grade, GRADE_GLSL } from './post/grade.js';
+import { PhotoCamera, NITS } from './post/photo.js';
+import { ScaleGovernor } from './post/dynres.js';
+import { QUALITY } from './quality.js';
+
+/** Plus grande luminance exposée représentable. */
+export const LMAX = 64;
+
+/** Codage d'une luminance exposée dans [0, 1], et l'inverse (mêmes formules que le GLSL ci-dessous). */
+export const encodeL = (c) => { const x = Math.min(Math.max(c, 0), LMAX); return Math.sqrt(x / (1 + x)); };
+export const decodeL = (e) => { const q = e * e; return q / Math.max(1 - q, 1 / (1 + LMAX)); };
+
+export const ENCODE_GLSL = /* glsl */`
+#ifndef VR_ENCODE
+#define VR_ENCODE
+uniform float uExpoL;    // exposition (luminance de scène → image exposée)
+vec3 liteEnc(vec3 c) { c = clamp(c * uExpoL, 0.0, ${LMAX}.0); return sqrt(c / (1.0 + c)); }
+#endif
+`;
+const DECODE_GLSL = `vec3 liteDec(vec3 e) { vec3 q = e * e; return q / max(1.0 - q, vec3(${(1 / (1 + LMAX)).toFixed(6)})); }\n`;
+
+const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const LUM = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+
+/** Luminance moyenne d'un paysage sous cette lumière. s : { sun (éclairement direct face au soleil), y (hauteur du soleil, sinus), sky
+ *  (luminance du ciel), day (0 la nuit, 1 le jour) }. */
+export function meanLuminance(s) {
+  const flat = s.sun * Math.max(s.y, 0.12) * 0.62, amb = s.sky * Math.PI * 0.75;
+  return 0.15 / Math.PI * (flat + amb) + 0.10 * s.sky + 2e-4;
+}
+
+/** Exposition pour une luminance moyenne, selon la règle de l'exposition automatique (js/post/exposure.js) : { k (facteur), key (gris moyen
+ *  visé dans l'image exposée : plus bas la nuit, qui doit rester la nuit) }. */
+export function exposureFor(L) {
+  const ev = Math.max(9.2, Math.min(18, Math.log2(L * NITS * 8))), key = 0.085 + 0.095 * smooth(9.5, 13.5, ev);
+  return { k: key * NITS * 8 * Math.pow(2, -ev), key: key * Math.min(1, L * NITS * 8 / Math.pow(2, 9.2)) };
+}
+
+const BLOOM_FRAG = /* glsl */`
+uniform sampler2D tSrc;
+uniform vec2 uTexel;
+varying vec2 vUv;
+${DECODE_GLSL}
+#ifdef FIRST
+#define RD(c) min(liteDec(c), vec3(24.0))
+#else
+#define RD(c) (c)
+#endif
+void main() {
+  vec3 s = vec3(0.0); float w = 0.0;
+  for (int i = 0; i < 9; i++) {
+    vec2 o = vec2(float(i % 3) - 1.0, float(i / 3) - 1.0);
+    vec3 c = RD(textureLod(tSrc, vUv + o * uTexel, 0.0).rgb);
+    float k = (2.0 - abs(o.x)) * (2.0 - abs(o.y));
+#ifdef FIRST
+    k /= 1.0 + 0.5 * max(c.r, max(c.g, c.b));
+#endif
+    s += c * k; w += k;
+  }
+  gl_FragColor = vec4(s / w, 1.0);
+}
+`;
+
+const FINAL_FRAG = GRADE_GLSL + /* glsl */`
+uniform sampler2D tSrc, tB0, tB1, tEye;
+uniform vec2 uTexel;
+uniform vec3 uWhite;
+uniform float uAspect, uFrameN, uSharp;
+varying vec2 vUv;
+${DECODE_GLSL}
+void main() {
+  // netteté dans l'espace codé (perceptif), bornée par les voisins : pas de liseré
+  vec3 e = textureLod(tSrc, vUv, 0.0).rgb;
+  vec3 n = textureLod(tSrc, vUv + vec2(0.0, uTexel.y), 0.0).rgb, s = textureLod(tSrc, vUv - vec2(0.0, uTexel.y), 0.0).rgb;
+  vec3 a = textureLod(tSrc, vUv + vec2(uTexel.x, 0.0), 0.0).rgb, b = textureLod(tSrc, vUv - vec2(uTexel.x, 0.0), 0.0).rgb;
+  vec3 lo = min(min(n, s), min(a, b)), hi = max(max(n, s), max(a, b));
+  e = clamp(e + (e - 0.25 * (n + s + a + b)) * uSharp, min(lo, e), max(hi, e));
+  vec3 c = liteDec(e);
+  c = mix(c, 0.6 * textureLod(tB0, vUv, 0.0).rgb + 0.4 * textureLod(tB1, vUv, 0.0).rgb, 0.05);
+  c *= textureLod(tEye, vec2(0.5), 0.0).r * 4.0;
+  vec2 d = (vUv - 0.5) * vec2(uAspect, 1.0);
+  c *= 1.0 - 0.28 * smoothstep(0.35, 1.15, length(d));
+  c = grade(max(c * uWhite, 0.0));
+  float h = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * mod(uFrameN, 64.0), vec2(0.06711056, 0.00583715))));
+  gl_FragColor = vec4(c + (h - 0.5) / 255.0, 1.0);
+}
+`;
+
+/* Accommodation : l'exposition calculée ignore l'ombre d'un nuage ou d'une forêt ; une moyenne de l'image (en luminance logarithmique, le
+   haut du cadre comptant peu), lissée dans le temps dans une texture 1 × 1, corrige l'image finale de moins de deux diaphragmes. */
+const EYE_FRAG = /* glsl */`
+uniform sampler2D tSrc;
+uniform float uKey, uMix;    // gris moyen visé ; part de la nouvelle mesure
+void main() {
+  float s = 0.0, w = 0.0;
+  for (int i = 0; i < 48; i++) {
+    vec2 uv = (vec2(float(i % 8), float(i / 8)) + 0.5) / vec2(8.0, 6.0), d = uv - vec2(0.5, 0.38);
+    float k = 0.15 + exp(-dot(d, d) * 7.0);
+    s += k * log2(clamp(dot(textureLod(tSrc, uv, 0.0).rgb, vec3(0.2126, 0.7152, 0.0722)), 2.0e-3, 4.0)); w += k;
+  }
+  gl_FragColor = vec4(clamp(uKey / exp2(s / w), 0.55, 3.5) / 4.0, 0.0, 0.0, uMix);
+}
+`;
+
+/** Codage ajouté à la fin d'un shader, selon la façon dont le matériau se mêle à l'image. */
+function encodeTail(mat) {
+  const custom = mat.blending === THREE.CustomBlending;
+  if (custom && mat.blendSrc === THREE.ZeroFactor) return '';                                                    // multiplie l'image : pas une lumière
+  if (custom && mat.blendDst === THREE.OneMinusSrcAlphaFactor && mat.blendSrc === THREE.OneFactor)               // couleur prémultipliée
+    return 'gl_FragColor.rgb = liteEnc(gl_FragColor.rgb / max(gl_FragColor.a, 1.0e-4)) * gl_FragColor.a;';
+  return 'gl_FragColor.rgb = liteEnc(gl_FragColor.rgb);';
+}
+
+export class LiteEngine extends Engine {
+  constructor(canvas, name) {
+    super(canvas, name);
+    this.dynres.gov = new ScaleGovernor(1000 / this.Q.fps);
+  }
+
+  _buildTargets() {
+    this.shared.uExpoL = { value: 1 };
+    const rt = this.rtScene = new THREE.WebGLRenderTarget(4, 4, { samples: this.Q.msaa, depthBuffer: true, resolveDepthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    rt.texture.type = 'UNSIGNED_INT_2_10_10_10_REV';   // sans constante three.js : le nom WebGL est repris tel quel
+    rt.texture.internalFormat = 'RGB10_A2';
+    this.rtB0 = this.target(4, 4); this.rtB1 = this.target(4, 4);
+    this.rtEye = this.target(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+  }
+
+  _buildPasses() {
+    this.photo = new PhotoCamera();
+    this.temporal = { jitter: () => false, snowfall: 0 };   // réglé par weather.js ; sans effet ici
+    this.grade = new Grade(this);
+    this.compositeMat = { uniforms: { uDebug: { value: 0 } } };   // les outils de mise au point la cherchent
+    const T = () => ({ value: new THREE.Vector2() });
+    this.bloom0 = this.pass(BLOOM_FRAG, { tSrc: { value: this.rtScene.texture }, uTexel: T() }, { defines: { FIRST: 1 } });
+    this.bloom1 = this.pass(BLOOM_FRAG, { tSrc: { value: this.rtB0.texture }, uTexel: T() });
+    this.eye = this.pass(EYE_FRAG, { tSrc: { value: this.rtB1.texture }, uKey: { value: 0.18 }, uMix: { value: 1 } }, { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
+    this.finalMat = this.pass(FINAL_FRAG, {
+      tSrc: { value: this.rtScene.texture }, tB0: { value: this.rtB0.texture }, tB1: { value: this.rtB1.texture }, tGrade: { value: this.grade.texture }, tEye: { value: this.rtEye.texture },
+      uTexel: T(), uWhite: { value: this.white }, uAspect: { value: 1.78 }, uFrameN: { value: 0 }, uSharp: { value: 0.35 },
+    });
+  }
+
+  attachAtmosphere(atmo) {
+    this.atmo = atmo; this.ctx.atmo = atmo;
+    this.fogUniforms = atmo.fogUniforms();
+    atmo.dome.traverse((o) => { o.renderOrder += 100; });   // ciel après les objets opaques : seulement là où rien ne le cache
+    this.scene.add(atmo.dome);
+  }
+
+  prepare(mat, opts = {}) {
+    const own = mat.onBeforeCompile, ownKey = mat.customProgramCacheKey;
+    if (this.csm) this.csm.setupMaterial(mat);
+    const csmHook = this.csm ? mat.onBeforeCompile : null;
+    mat.userData.prepared = true;
+    mat.defines = Object.assign(mat.defines || {}, { VR_LITE: 1 });
+    mat.onBeforeCompile = (shader, renderer) => {
+      if (csmHook) csmHook.call(mat, shader, renderer);
+      if (own && own !== csmHook) own.call(mat, shader, renderer);
+      Object.assign(shader.uniforms, this.shared, this.fogUniforms);
+      shader.uniforms.uCamWorldG = this.shared.uCamWorld;
+      this.surface.patch(shader);
+      // `gMotion` (déplacement d'un sommet animé) ne sert qu'au moteur complet
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvec3 gMotion = vec3(0.0);');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\n' + DEPTH_READ + SKY_LOOKUP + CLOUDS_GLSL + FOG_GLSL + ENCODE_GLSL)
+        .replace('#include <opaque_fragment>', 'outgoingLight *= cloudShadow(gWorldPos); outgoingLight = applyFog(outgoingLight, uCamPos, gWorldPos, gl_FragCoord.xy / uRes);\n#include <opaque_fragment>')
+        .replace(/}\s*$/, encodeTail(mat) + '\n}');
+    };
+    mat.customProgramCacheKey = () => ownKey.call(mat) + '|' + this.surface.key() + '|lite' + (opts.transparent ? 't' : '');
+    return mat;
+  }
+
+  prepareUnlit(mat) {
+    mat.userData.prepared = true;
+    const own = mat.onBeforeCompile;
+    mat.defines = Object.assign(mat.defines || {}, { VR_LITE: 1 });
+    mat.onBeforeCompile = (shader, renderer) => {
+      if (own) own.call(mat, shader, renderer);
+      shader.uniforms.uExpoL = this.shared.uExpoL;
+      shader.fragmentShader = ENCODE_GLSL + shader.fragmentShader.replace(/}\s*$/, encodeTail(mat) + '\n}');
+    };
+    return mat;
+  }
+
+  addTransparent(obj) {
+    obj.traverse((o) => {
+      const m = o.material;
+      if (m && m.isShaderMaterial && !m.userData.prepared) {
+        m.userData.prepared = true;
+        m.defines = Object.assign(m.defines || {}, { VR_LITE: 1 });
+        m.uniforms.uExpoL = this.shared.uExpoL;
+        m.fragmentShader = ENCODE_GLSL + m.fragmentShader.replace(/}\s*$/, encodeTail(m) + '\n}');
+        m.needsUpdate = true;
+      }
+    });
+    return super.addTransparent(obj);
+  }
+
+  resize() {
+    const w = Math.max(2, this.canvas.clientWidth || window.innerWidth), h = Math.max(2, this.canvas.clientHeight || window.innerHeight);
+    // l'écran d'un téléphone a bien plus de points qu'il n'en faut : la sortie est plafonnée, le navigateur l'étire
+    const dpr = Math.min(window.devicePixelRatio || 1, this.Q.maxDpr, Math.sqrt(2 * this.Q.maxPx / (w * h)));
+    this.cssW = w; this.cssH = h;
+    this.outW = Math.round(w * dpr); this.outH = Math.round(h * dpr);
+    this.renderer.setSize(this.outW, this.outH, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this._applyScale(true);
+  }
+
+  _applyScale(force) {
+    const k = this.scale * Math.min(1, Math.sqrt(this.Q.maxPx / (this.outW * this.outH)));
+    const W = Math.max(2, Math.round(this.outW * k)), H = Math.max(2, Math.round(this.outH * k));
+    if (!force && W === this.W && H === this.H) return;
+    this.W = W; this.H = H;
+    this.shared.uRes.value.set(W, H);
+    this.rtScene.setSize(W, H);
+    const w0 = Math.max(2, W >> 2), h0 = Math.max(2, H >> 2);
+    this.rtB0.setSize(w0, h0); this.rtB1.setSize(Math.max(2, w0 >> 2), Math.max(2, h0 >> 2));
+    this.bloom0.uniforms.uTexel.value.set(1.5 / W, 1.5 / H);
+    this.bloom1.uniforms.uTexel.value.set(1.8 / w0, 1.8 / h0);
+    this.finalMat.uniforms.uTexel.value.set(1 / W, 1 / H);
+    this.finalMat.uniforms.uAspect.value = W / H;
+    Object.assign(this.ctx, { W, H, outW: this.outW, outH: this.outH });
+    if (this.csm) this.csm.updateFrustums();
+    if (force) this.cut = true;
+  }
+
+  /** Exposition de l'image à venir, d'après le ciel ; elle s'adapte en une demi-seconde, tout de suite à un changement de plan. */
+  _expose(dt) {
+    const A = this.atmo;
+    let k = this.manualExposure > 0 ? this.manualExposure : 1;
+    if (!(this.manualExposure > 0) && A) {
+      const x = exposureFor(meanLuminance({ sun: LUM(A.lightColor) * A.lightIntensity, y: A.lightDir.y, sky: LUM(A.u.uCloudAmb.value) }));
+      k = x.k;
+      this.eye.uniforms.uKey.value = x.key;
+      const old = this._expo;
+      if (old && !this.cut) k = old * Math.pow(k / old, 1 - Math.exp(-dt * 2));
+      this._expo = k;
+    }
+    this.shared.uExpoL.value = k * this.exposureComp;
+  }
+
+  render(dt) {
+    const r = this.renderer, cam = this.camera, ctx = this.ctx;
+    this.time += dt;
+    r.info.reset();
+    if (this.autoScale) this.dynres.begin();
+    if (this.csm) this.csm.update();
+    this._camera(dt);
+    ctx.dt = dt; ctx.frame = this.frame; ctx.cut = this.cut;
+    for (const f of this.frameHooks) f(ctx);
+    this._expose(dt);
+    this.grade.update(dt, this.cut);
+    // toute la scène en une passe (les ombres sont dessinées juste avant par three.js)
+    r.shadowMap.needsUpdate = true;
+    cam.layers.enable(0); cam.layers.enable(1);
+    r.setClearColor(0x000000, 0);
+    r.setRenderTarget(this.rtScene);
+    r.render(this.scene, cam);
+    this.draw(this.bloom0, this.rtB0);
+    this.draw(this.bloom1, this.rtB1);
+    this.eye.uniforms.uMix.value = ctx.cut ? 1 : 1 - Math.exp(-dt * 1.6);
+    this.draw(this.eye, this.rtEye);
+    this.finalMat.uniforms.uFrameN.value = this.frame;
+    this.draw(this.finalMat, null);
+    this.dynres.end();
+    this.cut = false;
+    this.frame++;
+    this._trackFps(dt);
+  }
+}
+
+/** Le moteur de cette qualité. */
+export function createEngine(canvas, name) {
+  const q = QUALITY[name];
+  return q && q.lite ? new LiteEngine(canvas, name) : new Engine(canvas, name);
+}
