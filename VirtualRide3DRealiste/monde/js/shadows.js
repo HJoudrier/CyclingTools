@@ -64,6 +64,22 @@ float csmShadowFast(vec3 vp) {
 #endif
 `;
 
+/** À placer après SHADOW_GLSL. */
+export const SHADOW_LEAF = /* glsl */`
+// feuillage sur téléphone : deux prises dans la première cascade qui contient le point, sans fondu ; les feuilles cachent la différence ; lisible aussi au sommet
+float leafShadow(vec3 vp) {
+  vec3 L = uShRot * vp;
+  for (int i = 0; i < CSM_CASCADES; i++) {
+    vec3 c = shCoord(i, L); float e = shEdge(c);
+    if (e <= 0.0) continue;
+    vec2 at = c.xy * 0.5 + shTile(i), o = vec2(0.35, 0.94) * uShB[i].x * uShC[i].w * 0.5; float z = c.z - 2.0 * uShB[i].x * uShB[i].y;
+    float s = 0.5 * (texture(tShPcf, vec3(at + o, z)) + texture(tShPcf, vec3(at - o, z)));
+    return i == CSM_CASCADES - 1 ? mix(1.0, s, e) : s;
+  }
+  return 1.0;
+}
+`;
+
 const SHADOW_FULL = SHADOW_GLSL + /* glsl */`
 float gSunShadow = 1.0;
 // disque de filtrage, resserré dans le sens de la pente (la profondeur extrapolée le long du plan du récepteur reste bornée)
@@ -118,18 +134,8 @@ float csmTap(int i, vec3 L, vec3 n, float cv) {
 }
 #endif
 #ifdef VR_LEAF
-// feuillage sur téléphone : deux prises dans la première cascade qui contient le point, sans fondu ; les feuilles cachent la différence
-float csmShadow(vec3 vp, vec3 n, vec3 fn, float cv) {
-  vec3 L = uShRot * vp;
-  for (int i = 0; i < CSM_CASCADES; i++) {
-    vec3 c = shCoord(i, L); float e = shEdge(c);
-    if (e <= 0.0) continue;
-    vec2 at = c.xy * 0.5 + shTile(i), o = SH4[0] * uShB[i].x * uShC[i].w * 0.5; float z = c.z - 2.0 * uShB[i].x * uShB[i].y;
-    float s = 0.5 * (texture(tShPcf, vec3(at + o, z)) + texture(tShPcf, vec3(at - o, z)));
-    return i == CSM_CASCADES - 1 ? mix(1.0, s, e) : s;
-  }
-  return 1.0;
-}
+`+ SHADOW_LEAF + /* glsl */`
+float csmShadow(vec3 vp, vec3 n, vec3 fn, float cv) { return leafShadow(vp); }
 #else
 // vp : position (vue) ; n : normale lissée (vue) ; fn : normale de la facette (vue) ; cv : courbure (0 à 1)
 float csmShadow(vec3 vp, vec3 n, vec3 fn, float cv) {
@@ -153,12 +159,17 @@ const DIRECT = /* glsl */`
 {
   DirectionalLight directionalLight = directionalLights[0];    // les cascades sont une seule et même lumière
   getDirectionalLightInfo(directionalLight, directLight);
+  #if defined( VR_FLATS ) || defined( VR_LEAF )
+  // sol, route et feuillage du téléphone : surfaces lisses, sans courbure à mesurer
+  vec3 shFn = nonPerturbedNormal; const float shCv = 0.0;
+  #else
   vec3 shFn = cross(dFdx(vViewPosition), dFdy(vViewPosition));
   float shL = length(shFn);
   // courbure (1/m) : variation de la normale lissée rapportée à celle de la position
   float shCv = clamp(length(fwidth(nonPerturbedNormal)) / max(length(fwidth(vViewPosition)), 1e-5) * 0.12, 0.0, 1.0);
   shFn = shL > 1e-12 ? shFn / shL : normal;
   shFn *= dot(shFn, geometryViewDir) < 0.0 ? -1.0 : 1.0;
+  #endif
   #ifndef DOUBLE_SIDED
   if (dot(geometryNormal, directLight.direction) > 0.0)
   #endif

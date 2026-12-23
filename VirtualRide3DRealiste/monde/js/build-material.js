@@ -201,7 +201,7 @@ export function buildMaterial(engine, { textures, atlas, u }) {
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += bEmis;');
   };
   m.customProgramCacheKey = () => 'decor-v4';
-  engine.prepare(m);
+  engine.prepare(m, { air: true });
   return m;
 }
 

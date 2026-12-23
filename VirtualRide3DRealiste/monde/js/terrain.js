@@ -7,7 +7,7 @@
    La matière du sol (couches, mélange par la hauteur, anti-répétition, roche, neige…) est dans mat-ground.js. */
 import * as THREE from 'three';
 import { GROUND_SHADE, GROUND_SHADE_LITE, matDefines } from './mat-ground.js';
-import { GROUND_LITE, noiseTexture } from './mat-lite.js';
+import { GROUND_LITE, solidLit, noiseTexture } from './mat-lite.js';
 
 const LEVELS = [
   { size: 128, seg: 64 },
@@ -58,7 +58,7 @@ function patchGround(mat, uniforms, lite) {
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n' + TERRAIN_VERT);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + (lite ? GROUND_LITE + GROUND_SHADE_LITE : GROUND_SHADE))
-      .replace('#include <map_fragment>', '#include <map_fragment>\ngroundShade();\ndiffuseColor.rgb = gAlb;')
+      .replace('#include <map_fragment>', '#include <map_fragment>\ngroundShade();\ndiffuseColor.rgb = gAlb;' + (lite ? solidLit('gAlb', 'gNorm', 'gRough', '0.0', 'gAO', 'gSun') : ''))
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gNorm, 0.0)).xyz);')
       .replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\nreflectedLight.directDiffuse *= gSun; reflectedLight.directSpecular *= gSun;')
@@ -96,7 +96,7 @@ export class Terrain {
       uTree: { value: L.P.treeLine }, uSnowLine: { value: L.P.snowLine }, uForestFar: { value: this.Q.terrain[1] },
       uRowDir: { value: new THREE.Vector2(L.bio.rowDir[0], L.bio.rowDir[1]) }, uVineRow: { value: C('#2f4a1c') }, uLavender: { value: C('#5d4a8c') },
     }, this.Q.lite > 0);
-    this.engine.prepare(this.material);
+    this.engine.prepare(this.material, { air: true, flat: true });
     this.indexCache = new Map();
     this.pending = new Map();
     this.workers = [];

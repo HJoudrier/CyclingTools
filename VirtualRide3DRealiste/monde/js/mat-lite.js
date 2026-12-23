@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { GROUND_LAYERS } from './mat-ground.js';
 import { ROAD_PARS, ROAD_WEATHER } from './mat-road.js';
 import { DECALS_GLSL } from './decals.js';
+import { half, halfTex } from './glsl.js';
 
 const SIZE = 256;
 /** Cellules de bruit sur la largeur de la texture, par canal. */
@@ -52,7 +53,7 @@ float nv(vec2 p) { return textureLod(uNz, p / 26.0, 0.0).g; }
 `;
 
 /** Fonctions du sol allégé (voir groundShade dans js/mat-ground.js). */
-export const GROUND_LITE = GROUND_LAYERS + NZ + /* glsl */`
+export const GROUND_LITE = halfTex(GROUND_LAYERS) + NZ + /* glsl */`
 // bancs de roche : trois épaisseurs lues d'un coup le long de l'altitude, ployées par les bruits du sol
 float strataL(vec3 P, vec4 a, float n4, float dist) {
   float y = P.y + dot(P.xz, vec2(0.11, -0.07)) + 46.0 * n4 + 13.0 * a.r + 4.5 * a.g;
@@ -76,7 +77,7 @@ void rockL(int i, vec3 Q, vec3 dpx, vec3 dpy, vec3 N, float d, float big, out ve
 }
 `;
 
-export const ROAD_SHADE_LITE = GROUND_LAYERS + DECALS_GLSL + NZ + ROAD_PARS + /* glsl */`
+export const ROAD_SHADE_LITE = halfTex(GROUND_LAYERS) + DECALS_GLSL + NZ + half(halfTex(ROAD_PARS) + /* glsl */`
 void roadShade() {
   float u = vRUV.x, v = vRUV.y, au = abs(u);
   vec3 V = cameraPosition - vRP; float dist = length(V);
@@ -175,7 +176,7 @@ void roadShade() {
 ` + ROAD_WEATHER.replace(/\bvnoise\(/g, 'nv(') + `
   rNorm = nw; rAlb = max(alb, vec3(0.0)); rRough = clamp(rough, 0.035, 1.0); rAO = ao; rMetal = metal;
 }
-`;
+`, 'u v au V dist N0 dp1 dp2 g1 g2 px p2 p1 e1 e2 Tw Bw uv sec si jl jw k2 tc ti tr ty w0 joint seal cw cw1 crack aa wob dashE dashC ln k0 k6 ka kb lane bw basin s1 s2');
 
 /** Carte d'ambiance : côté (px) et projection octaédrique ; les bords de la carte tombent sur les centres des texels extrêmes. */
 export const AMB = 16;
@@ -199,18 +200,49 @@ void main() {
 }
 `;
 
-/** Remplace envmap_physical_pars_fragment de three.js : la carte d'ambiance pour le mat, la carte d'environnement pour ce qui brille. */
-export const ENV_LITE = /* glsl */`
-#ifdef USE_ENVMAP
-uniform sampler2D tAmb;
-vec3 ambOct(vec3 vd) {
-  vec3 d = (vec4(vd, 0.0) * viewMatrix).xyz;
+/** Lecture de la carte d'ambiance dans une direction du monde. */
+const AMB_READ = /* glsl */`
+vec3 ambWorld(vec3 d) {
   d /= abs(d.x) + abs(d.y) + abs(d.z);
   vec2 p = d.y >= 0.0 ? d.xz : (1.0 - abs(d.zx)) * vec2(d.x < 0.0 ? -1.0 : 1.0, d.z < 0.0 ? -1.0 : 1.0);
   return textureLod(tAmb, p * ${OCT} + 0.5, 0.0).rgb * envMapIntensity;
 }
-vec3 getIBLIrradiance(const in vec3 normal) { return PI * ambOct(normal); }
+`;
+
+/** Feuillage du téléphone : toute sa lumière (soleil, ombre reçue, ciel, lumière qui traverse la feuille, brillance, brume) est calculée aux
+ *  sommets, comme dans les jeux pour téléphone ; il ne reste au pixel qu'une lecture de l'atlas et trois produits. Les normales d'un houppier sont
+ *  gonflées et sans relief propre à ce palier : calculée au pixel, cette lumière serait la même. À placer après FOG_GLSL et SHADOW_LEAF.
+ *  couleur = feuille × vLfD + feuille traversée × vLfT + vLfS. */
+export const LEAF_VERT = /* glsl */`
+uniform sampler2D tAmb;
+uniform float envMapIntensity;
+varying vec3 vLfD, vLfT, vLfS;
+` + AMB_READ + /* glsl */`
+// N : normale (vue) ; P : position (vue) ; ao : ciel visible ; rough : rugosité ; air : transmission de l'air, lum : lumière de l'air et part du soleil
+void leafLight(vec3 N, vec3 P, float ao, float rough, vec3 air, vec4 lum) {
+  vec3 V = normalize(-P), L = (viewMatrix * vec4(uLightDir, 0.0)).xyz, H = normalize(L + V);
+  float nl = dot(N, L), vl = max(dot(-V, L), 0.0), s = lum.a > 0.002 ? lum.a * leafShadow(P) : 0.0, oc = 0.92 * ao, v3 = vl * vl * vl;
+  vec3 sun = uLightColor * (s * RECIPROCAL_PI), amb = ambWorld((vec4(N, 0.0) * viewMatrix).xyz);
+  vLfD = (sun * max(nl, 0.0) * mix(0.72, 1.0, ao) + amb * (0.96 * oc)) * air;
+  vLfT = sun * (mix(0.72, 1.0, ao) * clamp(0.45 - 0.55 * nl, 0.0, 1.0) * (0.55 + 2.6 * v3 * v3)) * air;
+  float a = rough * rough, a2 = a * a, nh = max(dot(N, H), 0.0), lh = max(dot(L, H), 0.0), d = nh * nh * (a2 - 1.0) + 1.00001, f = 0.036 * ao;
+  vec4 r = rough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
+  float k = min(r.x * r.x, exp2(-9.28 * max(dot(N, V), 0.0))) * r.x + r.y;
+  vLfS = (sun * (max(nl, 0.0) * f * a2 / (d * d * max(0.1, lh * lh) * (a * 4.0 + 2.0))) + amb * ((f * (r.z - 1.04 * k) + 0.25 * ao * (r.w + 1.04 * k)) * oc * oc)) * air + lum.rgb;
+}
+`;
+
+/** Remplace envmap_physical_pars_fragment de three.js : la carte d'ambiance pour le mat, la carte d'environnement pour ce qui brille. */
+export const ENV_LITE = /* glsl */`
+#ifdef USE_ENVMAP
+uniform sampler2D tAmb;
+` + AMB_READ + /* glsl */`vec3 ambOct(vec3 vd) { return ambWorld((vec4(vd, 0.0) * viewMatrix).xyz); }
+vec3 gAmb;      // lumière reçue par la surface : sert aussi de reflet aux matières tout à fait mates
+vec3 getIBLIrradiance(const in vec3 normal) { gAmb = ambOct(normal); return PI * gAmb; }
 vec3 getIBLRadiance(const in vec3 viewDir, const in vec3 normal, const in float roughness) {
+  #ifdef VR_AIR
+  if (roughness > 0.8) return gAmb;
+  #endif
   float r2 = roughness * roughness;
   vec3 r = normalize(mix(reflect(-viewDir, normal), normal, r2 * r2));
   if (roughness > 0.65) return ambOct(r);
@@ -223,6 +255,33 @@ vec3 getIBLRadiance(const in vec3 viewDir, const in vec3 normal, const in float 
 }
 #endif
 `;
+
+/** Sol et route du téléphone, sans lampe alentour : toute la lumière en une vingtaine de lignes (mêmes formules que ci-dessous), à la place de la
+ *  chaîne d'éclairage de three.js. A : albédo, N : normale (monde), rough, metal, ao, k : part du soleil laissée par le grain. */
+const SOLID_LIT = /* glsl */`
+#ifdef VR_AIR
+if (uLtN < 0.5) {
+  vec3 V = normalize(vViewPosition), Nv = (viewMatrix * vec4(A_N, 0.0)).xyz, L = (viewMatrix * vec4(uLightDir, 0.0)).xyz, H = normalize(L + V);
+  float nl = dot(Nv, L), nh = max(dot(Nv, H), 0.0), lh = max(dot(L, H), 0.0), rg = max(A_R, 0.0525), a = rg * rg, a2 = a * a, d = nh * nh * (a2 - 1.0) + 1.00001, sh = 0.0;
+  if (nl > 0.0 && vAirL.a > 0.002) {
+    sh = vAirL.a * A_S;
+    #ifndef VR_NOSH
+    vec3 ng = normalize(vNormal); sh *= csmShadow(-vViewPosition, ng, ng, 0.0);
+    #endif
+  }
+  mediump vec3 dif = A_A * (1.0 - A_M), f0 = mix(vec3(0.04), A_A, A_M), amb = ambWorld(A_N);
+  vec3 sun = uLightColor * (sh * max(nl, 0.0) * RECIPROCAL_PI);
+  mediump vec4 r = rg * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
+  mediump float k = min(r.x * r.x, exp2(-9.28 * max(dot(Nv, V), 0.0))) * r.x + r.y;
+  mediump vec3 s = f0 * (r.z - 1.04 * k) + (r.w + 1.04 * k), rad = rg > 0.8 ? amb : getIBLRadiance(V, Nv, rg);
+  vec3 c = sun * (dif + f0 * (a2 / (d * d * max(0.1, lh * lh) * (a * 4.0 + 2.0)))) + amb * dif * ((1.0 - max(s.r, max(s.g, s.b))) * A_O) + rad * s * (A_O * A_O);
+  gl_FragColor = vec4(liteEnc(c * vAirT + vAirL.rgb), 1.0); return;
+}
+#endif
+`;
+
+/** Éclairage court du téléphone, au nom des variables de la matière. */
+export const solidLit = (alb, norm, rough, metal, ao, sun) => '\n' + SOLID_LIT.replace(/A_A/g, alb).replace(/A_N/g, norm).replace(/A_R/g, rough).replace(/A_M/g, metal).replace(/A_O/g, ao).replace(/A_S/g, sun);
 
 /** À la suite de lights_physical_pars_fragment : lobe direct et reflet ambiant par des formules courtes, pour les matières simples. */
 export const LIGHT_LITE = /* glsl */`

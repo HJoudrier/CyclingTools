@@ -7,6 +7,8 @@ import * as THREE from 'three';
 const N = 512, HALF = 8000;      // texels ; demi-côté (m)
 
 export const RELIEF_GLSL = /* glsl */`
+#ifndef VR_RELIEF
+#define VR_RELIEF
 uniform sampler2D tShRel;
 uniform vec4 uShRel;             // xy : coin (m), z : 1 / côté, w : altitude de référence (m)
 // part du soleil laissée par le relief au point wp (monde)
@@ -18,6 +20,7 @@ float reliefShadow(vec3 wp) {
   vec2 s = textureLod(tShRel, uv, 0.0).rg;
   return mix(1.0, smoothstep(-s.g, s.g, wp.y - uShRel.w - s.r), k);
 }
+#endif
 `;
 
 const MARCH = /* glsl */`

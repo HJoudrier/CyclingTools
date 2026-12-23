@@ -10,6 +10,8 @@ import { KIND } from './gbuffer.js';
 import { NOISE } from './glsl.js';
 import { BARK } from './textures.js';
 import { ALPHA_CUT, LAYER, LAYERS } from './veg-atlas.js';
+import { SHADOW_GLSL, SHADOW_LEAF } from './shadows.js';
+import { LEAF_VERT } from './mat-lite.js';
 
 /** Gain de couverture d'un rameau vu de loin (feuilles plus petites qu'un pixel) : ramure serrée des résineux, ajourée des feuillus et du mélèze. */
 export const FAR_GAIN = `float farGain(float layer) { return layer > ${LAYER.SPRUCE - 0.5} && layer < ${LAYER.CYPRESS + 0.5} && abs(layer - ${LAYER.LARCH.toFixed(1)}) > 0.5 ? 1.5 : 1.05; }
@@ -157,12 +159,28 @@ transformed += offV;
   #endif
 }
 `;
+// téléphone (moteur léger, palier Mobile) : lumière des feuilles calculée aux sommets
+const LEAF_PARS = `
+#ifdef VR_LEAF
+uniform float uWetV;
+${SHADOW_GLSL}${SHADOW_LEAF}${LEAF_VERT}
+#endif
+`;
+const LEAF_MAIN = /* glsl */`
+#ifdef VR_LEAF
+vLfD = vLfT = vLfS = vec3(0.0);
+if (LAY_V > -0.5 && vFadeV < 1.5) leafLight(normalize(vNormal), mvPosition.xyz, vAoV, 0.66 - 0.23 * uWetV, vAirT, vAirL);
+#endif
+`;
 const FRAG_PARS = DITHER + BARK_GLSL + FAR_GAIN + /* glsl */`
 uniform highp sampler2DArray uVA, uVN, uBA, uBB;
 uniform float uDecid[${LAYERS}], uCover, uWetV, uSnowV;
 varying vec2 vUvV; varying float vAoV; varying float vRandV; varying float vFadeV;
 flat varying float vLayV; flat varying float vCardV;
 vec4 vegN;
+#ifdef VR_LEAF
+varying vec3 vLfD, vLfT, vLfS;
+#endif
 `;
 
 /**
@@ -180,7 +198,8 @@ export function makeVegMaterial(o) {
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uni);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uDtV;\n' + VERT_PARS)
+      .replace('#include <common>', '#include <common>\nuniform float uDtV;\n' + VERT_PARS + LEAF_PARS)
+      .replace('#include <project_vertex>', '#include <project_vertex>\n' + LEAF_MAIN)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERT_MAIN + (o.motion ? 'gMotion = mat3(instanceMatrix) * (offV - treeWind(position, aPiv, aMat.z, aMat.w, ipV, wdV * sqrt(s2V), uTimeV - uDtV));\n' : ''));
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + FRAG_PARS + SEASON)
@@ -223,7 +242,14 @@ export function makeVegMaterial(o) {
           diffuseColor.a = 1.0;
         }
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.82, 0.88), uSnowV * smoothstep(0.35, 0.8, normalize(vNormal * mat3(viewMatrix)).y) * (vegLeaf ? 0.75 * vAoV : 0.6));
-        diffuseColor.rgb *= 1.0 - 0.25 * uWetV;`)
+        diffuseColor.rgb *= 1.0 - 0.25 * uWetV;
+        #ifdef VR_LEAF
+        if (vegLeaf && uLtN < 0.5) {      // une lampe alentour (js/lights.js) : éclairage complet
+          vec3 c = diffuseColor.rgb;
+          gl_FragColor = vec4(liteEnc(c * (vLfD + vLfT * vec3(0.961, 0.899, 0.341) * ((1.0 - 0.75 * smoothstep(0.16, 0.40, c.b)) * (0.35 + 0.65 * vAoV))) + vLfS), diffuseColor.a);
+          return;
+        }
+        #endif`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = (vegLeaf ? 0.66 : vegN.z) * (1.0 - 0.35 * uWetV);')
       .replace('#include <normal_fragment_begin>', /* glsl */`
         float faceDirection = gl_FrontFacing ? 1.0 : -1.0;

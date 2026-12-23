@@ -117,6 +117,6 @@ export function makeRockMaterial(o) {
       void main() {`);
   };
   m.customProgramCacheKey = () => 'pierre-' + o.layer + (o.bark ? 'e' : 's') + (o.lying ? 'c' : '') + (o.moss ? 'm' : '') + o.tile + '-' + (o.gain || 1);
-  engine.prepare(m);
+  engine.prepare(m, { air: true });
   return m;
 }

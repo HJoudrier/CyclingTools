@@ -149,3 +149,17 @@ vec2 ripples(vec2 p, float t) {
 }
 #endif
 `;
+
+/** Lectures de textures de couleurs ou de normales en demi-précision (voir `half`). */
+export const halfTex = (src) => src.replace(/\bsampler2DArray\b/g, 'mediump sampler2DArray').replace(/\bvec4 (tex[AB]g?\(.*?\) \{) vec4/g, 'mediump vec4 $1 mediump vec4');
+
+/** Demi-précision (« mediump ») pour les variables d'un shader, sauf celles de la liste : une puce de téléphone fait alors deux calculs à la fois. À
+ *  garder entières : positions, distances, coordonnées de texture et leurs dérivées, très petits nombres. */
+export const half = (src, keep) => {
+  const K = new Set(keep.split(' '));
+  return src.replace(/(^|[;{])([ \t]*)((?:float|vec[234]) (?!\w+\s*\()([^;{}]*))(?=;)/gm, (m, a, b, decl, list) => {
+    const names = []; let d = 0, w = '', on = true;
+    for (const c of list + ',') { if (c === '(' || c === '[') d++; else if (c === ')' || c === ']') d--; if (d === 0 && c === ',') { names.push(w.trim()); w = ''; on = true; } else if (d === 0 && /[=[]/.test(c)) on = false; else if (on && d === 0) w += c; }
+    return names.some((n) => K.has(n)) ? m : `${a}${b}mediump ${decl}`;
+  });
+};

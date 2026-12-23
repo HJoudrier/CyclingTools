@@ -9,7 +9,7 @@
    - mousse, neige accumulée, forêt vue de loin, humidité et flaques.
    Lectures de texture par pixel : herbe ou terre seule de près 2 à 6 ; trois couches 18 au plus ; roche 4 à 8 (+ 10 de parallaxe à
    moins de 14 m) ; au-delà de 450 m : 1 par couche. */
-import { NOISE, RIPPLES } from './glsl.js';
+import { NOISE, RIPPLES, half } from './glsl.js';
 import { SAMPLE, GROUND_TILE, GROUND_RELIEF } from './textures.js';
 
 const arr = (a) => a.map((x) => x.toFixed(4)).join(', ');
@@ -216,7 +216,7 @@ const LAYERS_2 = /* glsl */`  // les deux couches les plus fortes : une lecture 
 
 /** Sol complet du terrain (lite : version du moteur léger, qui lit ses bruits dans une texture et deux couches ; fonctions dans js/mat-lite.js) : varyings vWPos, vWNorm, vW0, vW1, vTint, vStripe, vLoc (position précise), vMac (couche de la carte de relief ou −1, creux par sommet). */
 const groundShade = (lite) => /* glsl */`
-uniform sampler2DArray uMacro;
+uniform ${lite ? 'mediump ' : ''}sampler2DArray uMacro;
 uniform float uWet, uSnow, uRainT, uTimeT, uTree, uSnowLine, uForestFar;
 uniform vec2 uRowDir;
 uniform vec3 uVineRow, uLavender;
@@ -363,4 +363,4 @@ ${lite ? `    vec3 ck = textureLod(uNz, vec2(P.x + 0.8 * P.z + 9.0 * n0, P.y / 3
 
 export const GROUND_SHADE = GROUND_LAYERS + groundShade(false);
 /** Sans ses fonctions : à placer après GROUND_LITE (js/mat-lite.js). */
-export const GROUND_SHADE_LITE = groundShade(true);
+export const GROUND_SHADE_LITE = half(groundShade(true), 'P V dist Q dpx dpy m Ng lg fuv rd across spacing ph aaF fade ridge pr al va vl near3 z hr xr a2 xa row bush wd on top sp leaf fl lav far3 nb na level r vWPos vLoc vMUv slopeR');

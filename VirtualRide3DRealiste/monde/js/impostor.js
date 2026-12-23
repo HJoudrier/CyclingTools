@@ -260,7 +260,18 @@ export function makeImpostorMaterial(o) {
         impDeep = (iN.a - 0.5) * vSunI.w;
         impNorm = normalize(vec3(vRot.x * impNorm.x + vRot.y * impNorm.z, impNorm.y, -vRot.y * impNorm.x + vRot.x * impNorm.z) + vec3(0.0, 1e-3, 0.0));
         ic = mix(ic, vec3(0.78, 0.82, 0.88), uSnowV * smoothstep(0.1, 0.7, impNorm.y) * 0.6);
-        diffuseColor.rgb = ic * (1.0 - 0.25 * uWetV);`)
+        diffuseColor.rgb = ic * (1.0 - 0.25 * uWetV);
+        #ifdef VR_LEAF
+        if (uLtN < 0.5) {
+          // téléphone, sans lampe alentour : la même lumière en quelques produits, sans les brillances (un vingtième de la clarté d'un houppier vu de loin)
+          vec3 c = diffuseColor.rgb, lv = (viewMatrix * vec4(uSunV, 0.0)).xyz;
+          float oc = mix(0.22, 0.80, impOcc), nl = dot(impNorm, uSunV), vl = max(dot(normalize(vViewPosition), -lv), 0.0), v3 = vl * vl * vl, sh = vAirL.a * impSun;
+          if (sh > 0.002) sh *= leafShadow(lv * vShR - vViewPosition * (1.0 - impDeep / length(vViewPosition)));
+          vec3 tr = c * vec3(0.8525, 0.7975, 0.3025) * ((1.0 - 0.75 * smoothstep(0.16, 0.40, c.b)) * (0.35 + 0.65 * impOcc) * impSun * leafI);
+          c = uLightColor * (sh * RECIPROCAL_PI) * (c * max(nl, 0.0) + tr * (clamp(0.45 - 0.55 * nl, 0.0, 1.0) * (0.55 + 2.6 * v3 * v3))) + ambWorld(impNorm) * (c * (0.97 * oc) + 0.022 * oc * oc);
+          gl_FragColor = vec4(liteEnc(c * vAirT + vAirL.rgb), al); return;
+        }
+        #endif`)
       // ombre reçue : lue du côté du soleil, à la profondeur photographiée du houppier (sinon le panneau tourné vers la lumière couperait l'arbre en deux)
       .replace('#include <lights_fragment_begin>', 'vec3 impVP = vViewPosition * (1.0 - impDeep / length(vViewPosition)) - (viewMatrix * vec4(uSunV, 0.0)).xyz * vShR;\n#define vViewPosition impVP\n#include <lights_fragment_begin>\n#undef vViewPosition')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = 0.72;')

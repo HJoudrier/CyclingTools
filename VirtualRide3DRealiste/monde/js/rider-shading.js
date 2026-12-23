@@ -615,6 +615,13 @@ export function bodyMaterial(engine, U, colors, crowdRow) {
       .replace('#include <begin_vertex>', `vec3 restP = bodyMorph(position, normal);
         vec3 transformed = (skinM * vec4(restP, 1.0)).xyz;`)
       .replace('#include <project_vertex>', `#include <project_vertex>
+        // vue cycliste : les bras passent plus près de l'objectif que sa limite proche (0,34 m), qui les découperait en lanières ; leur
+        // profondeur y est ramenée juste au-delà, dans l'ordre. Le reste de l'image garde toute la précision du tampon de profondeur
+        if (rowState(3, int(aWho.x + 0.5)).y > 0.5) {
+          // le buste étant caché, le haut des bras plonge vers le bas de l'image : on ne voit pas où il s'arrête
+          if (aLoc.w > 1.5 && aLoc.w < 3.5) { float dn = max(0.0, 0.42 - gl_Position.w); gl_Position.y -= projectionMatrix[1][1] * 15.0 * dn * dn; }
+          gl_Position.z = max(gl_Position.z, gl_Position.w * (0.002 * clamp(gl_Position.w, 0.0, 0.5) - 0.9999));
+        }
         ${engine.shared ? `gMotion = mat3(modelMatrix) * mat3(instanceMatrix) * (transformed - (skinMat(${COL.PREV * 4}) * vec4(restP, 1.0)).xyz);` : ''}`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <normal_pars_fragment>', '#include <normal_pars_fragment>\nuniform int uCrowdRow;\n' + NOISE + (tel ? flatNoise(pars) : pars))
@@ -630,7 +637,7 @@ export function bodyMaterial(engine, U, colors, crowdRow) {
         #include <lights_fragment_begin>
         #undef DOUBLE_SIDED
         #undef vViewPosition`)
-      .replace('#include <map_fragment>', '#include <map_fragment>\nlodFade(vJersey.w);\nif (rowState(3, int(vSkinTone.w + 0.5)).y > 0.5 && (vLoc.w < 1.5 || (vLoc.w > 7.5 && vLoc.w < 11.6) || vLoc.w > 12.5)) discard;   // vue cycliste : ni tête ni buste, seulement bras et jambes\ndiffuseColor.rgb = bodyAlbedo();')
+      .replace('#include <map_fragment>', '#include <map_fragment>\nlodFade(vJersey.w);\nif (rowState(3, int(vSkinTone.w + 0.5)).y > 0.5 && (vLoc.w < 1.98 || (vLoc.w > 7.5 && vLoc.w < 11.6) || vLoc.w > 12.5)) discard;   // vue cycliste : ni tête ni buste, seulement bras et jambes\ndiffuseColor.rgb = bodyAlbedo();')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(bRough, 0.04, 1.0);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = bMetal;')
       .replace('#include <normal_fragment_maps>', `bN0 = normal;
@@ -662,7 +669,7 @@ export function bodyMaterial(engine, U, colors, crowdRow) {
         if (bKind == 2) { radiance *= 0.25; }`);
   };
   m.customProgramCacheKey = () => 'body-v15' + (tel ? 't' : '');
-  engine.prepare(m, { kind: KIND.CHARACTER });
+  engine.prepare(m, { kind: KIND.CHARACTER, air: true });
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, U);

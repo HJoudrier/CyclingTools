@@ -457,3 +457,25 @@ test('cintre : aucun étranglement, du milieu au bout, sur tous les cadres', asy
     }
   }
 });
+
+test('demi-précision : les couleurs et les poids seulement, jamais les positions ni les coordonnées de texture', async () => {
+  const { half, halfTex } = await imp('glsl.js');
+  assert.equal(half('vec3 P = vP, V = c - P; float a = f(b, c), d = 1.0;\nfloat g(vec2 p) { return 0.0; }', 'P'), 'vec3 P = vP, V = c - P; mediump float a = f(b, c), d = 1.0;\nfloat g(vec2 p) { return 0.0; }');
+  assert.equal(half('float x = min(P, 1.0), w[9];', 'P'), 'mediump float x = min(P, 1.0), w[9];', 'un nom lu dans une expression ne compte pas');
+  assert.match(halfTex('uniform sampler2DArray t; vec4 texA(sampler2DArray t, vec2 uv) { vec4 a = b; }'), /uniform mediump sampler2DArray t; mediump vec4 texA\(mediump sampler2DArray t, vec2 uv\) \{ mediump vec4 a/);
+  const { GROUND_SHADE_LITE, GROUND_SHADE } = await imp('mat-ground.js'), { ROAD_SHADE_LITE } = await imp('mat-lite.js');
+  assert.doesNotMatch(GROUND_SHADE, /mediump/, 'le moteur complet reste en pleine précision');
+  for (const s of [GROUND_SHADE_LITE, ROAD_SHADE_LITE]) {
+    assert.ok(s.match(/mediump (float|vec)/g).length > 25);
+    for (const m of s.matchAll(/mediump (?:float|vec[234]) ([^;{}]*);/g)) assert.doesNotMatch(m[1], /^(P|Q|dist|fuv|uv|vRUV|u|px|dpx|dpy|g1|g2)\b/, m[1]);
+  }
+});
+
+test('téléphone : feuillage éclairé aux sommets, sol et route par un éclairage court ; l\'éclairage complet revient près d\'une lampe', async () => {
+  const src = (f) => require('fs').readFileSync(path.join(MONDE, f), 'utf8'), { LEAF_VERT, solidLit } = await imp('mat-lite.js'), { SHADOW_LEAF } = await imp('shadows.js');
+  assert.match(LEAF_VERT, /void leafLight\(/); assert.match(SHADOW_LEAF, /float leafShadow\(vec3 vp\)/);
+  assert.match(src('veg-material.js'), /if \(vegLeaf && uLtN < 0\.5\)/); assert.match(src('impostor.js'), /#ifdef VR_LEAF\s+if \(uLtN < 0\.5\)/);
+  const s = solidLit('gAlb', 'gNorm', 'gRough', '0.0', 'gAO', 'gSun');
+  assert.match(s, /#ifdef VR_AIR\s+if \(uLtN < 0\.5\)/); assert.doesNotMatch(s, /\bA_[A-Z]\b/, 'tous les noms sont remplacés');
+  for (const f of ['terrain.js', 'road.js']) assert.match(src(f), /air: true, flat: true/);
+});

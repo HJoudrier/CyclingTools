@@ -6,7 +6,7 @@
    - la matière au pixel est dans mat-road.js, les décalcomanies (réparations, peintures, plaques…) dans decals.js. */
 import * as THREE from 'three';
 import { ROAD_VERT_PARS, ROAD_VERT, ROAD_SHADE } from './mat-road.js';
-import { ROAD_SHADE_LITE, noiseTexture } from './mat-lite.js';
+import { ROAD_SHADE_LITE, noiseTexture, solidLit } from './mat-lite.js';
 import { matDefines } from './mat-ground.js';
 import { decalUniforms, WRAP, CELL } from './decals.js';
 
@@ -83,7 +83,7 @@ function roadMaterial(world, uniforms) {
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n' + ROAD_VERT);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + (lite ? ROAD_SHADE_LITE : ROAD_SHADE))
-      .replace('#include <map_fragment>', '#include <map_fragment>\nroadShade();\ndiffuseColor.rgb = rAlb;')
+      .replace('#include <map_fragment>', '#include <map_fragment>\nroadShade();\ndiffuseColor.rgb = rAlb;' + (lite ? solidLit('rAlb', 'rNorm', 'rRough', 'rMetal', 'rAO', 'rSun') : ''))
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rRough;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = rMetal;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(rNorm, 0.0)).xyz);')
@@ -91,7 +91,7 @@ function roadMaterial(world, uniforms) {
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= rAO; reflectedLight.indirectSpecular *= rAO * rAO;');
   };
   m.customProgramCacheKey = () => (lite ? 'road-lite' : 'road-v2');
-  engine.prepare(m, { air: true });
+  engine.prepare(m, { air: true, flat: true });
   return m;
 }
 

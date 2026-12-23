@@ -125,8 +125,8 @@ void main() {
 }
 `;
 
-/* Téléphone : brume, ombre des nuages et ombre du relief varient lentement ; pour le feuillage, l'herbe et la route, elles sont calculées aux
-   sommets (prepare, option air) et seulement interpolées au pixel. vAirT : transmission de l'air × ombre des nuages ; vAirL : lumière de l'air,
+/* Téléphone : brume, ombre des nuages et ombre du relief varient lentement ; elles sont calculées aux
+   sommets (prepare, option air ; leaf : feuillage ; flat : sol et route, sans courbure ni ombre propre) et seulement interpolées au pixel. vAirT : transmission de l'air × ombre des nuages ; vAirL : lumière de l'air,
    puis part du soleil que le relief laisse passer. */
 const AIR_VARY = 'varying vec3 vAirT; varying vec4 vAirL;\n';
 const AIR_VERT = /* glsl */`
@@ -209,7 +209,7 @@ export class LiteEngine extends Engine {
     const csmHook = this.csm ? mat.onBeforeCompile : null;
     mat.userData.prepared = true;
     const air = opts.air && this.Q.lite === 1;
-    mat.defines = Object.assign(mat.defines || {}, { VR_LITE: 1 }, air ? { VR_AIR: 1 } : {}, air && opts.leaf ? { VR_LEAF: 1 } : {});
+    mat.defines = Object.assign(mat.defines || {}, { VR_LITE: 1 }, air ? { VR_AIR: 1 } : {}, air && opts.leaf ? { VR_LEAF: 1 } : {}, air && opts.flat ? { VR_FLATS: 1 } : {});
     mat.onBeforeCompile = (shader, renderer) => {
       if (csmHook) csmHook.call(mat, shader, renderer);
       if (own && own !== csmHook) own.call(mat, shader, renderer);
