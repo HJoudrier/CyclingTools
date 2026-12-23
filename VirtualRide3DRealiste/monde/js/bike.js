@@ -27,7 +27,7 @@ const WHEELS = {
 };
 const TIRES = { race: { r: 0.016, wall: [0.45, 0.3, 0.16] }, road: { r: 0.018 }, tubeless: { r: 0.019 }, training: { r: 0.02 }, gravel: { r: 0.029, wall: [0.4, 0.28, 0.15], knobs: 0.006 }, mtb: { r: 0.035, knobs: 0.01 } };
 export const POSITIONS = {
-  upright: { grip: 'tops', e: 1.0 }, tops: { grip: 'tops', e: 0.97 }, hoods: { grip: 'hoods', e: 0.97 }, hoods_bent: { grip: 'hoods', e: 0.8 },
+  upright: { grip: 'tops', e: 1.0 }, tops: { grip: 'tops', e: 0.975 }, hoods: { grip: 'hoods', e: 0.98 }, hoods_bent: { grip: 'hoods', e: 0.81 },
   drops: { grip: 'drops', e: 0.86 }, forearms: { grip: 'forearms', tuckK: 0.4 }, tt: { grip: 'pads', tuckK: 0.25 }, tt_pro: { grip: 'pads', tuckK: 0.25, pro: true },
 };
 const has = (t, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(t, k);
@@ -70,25 +70,65 @@ export function frameLayout(id) {
   return L;
 }
 
-/** Prises des mains (repère du vélo), comme _cockpit de Bike3D. */
+/** Cotes du poste de pilotage (repère du vélo) ; la place des mains : gripFrames. */
 function cockpit(F, ht) {
   const ck = {};
   if (F.bar === 'drop' || F.bar === 'aero') {
     const aero = F.bar === 'aero', by = ht.y + (aero ? 0.012 : 0.025), bz = ht.z + 0.14, w = 0.21, fl = F.flare;
-    Object.assign(ck, { by, bz, w, fl, hoods: [w + fl * 0.15 - 0.005, by + 0.045, bz + 0.08], tops: [0.15, by + 0.038, bz - 0.005], drops: [w + fl * 0.7, by - 0.075, bz + 0.07], forearm: [0.14, by + 0.048, bz - 0.02], forearmHand: [0.1, by + 0.035, bz + 0.24], dropBar: true });
+    Object.assign(ck, { by, bz, w, fl, tops: 0.15, forearm: [0.14, by + 0.048, bz - 0.02], forearmHand: [0.1, by + 0.035, bz + 0.24], dropBar: true });
   } else if (F.bar === 'tt') {
     const by = ht.y - 0.015, bz = ht.z + 0.115;
-    Object.assign(ck, { by, bz, hoods: [0.205, by + 0.038, bz + 0.1], tops: [0.12, by + 0.04, bz], drops: [0.205, by + 0.038, bz + 0.1], dropsE: 0.86 });
+    Object.assign(ck, { by, bz, dropsE: 0.86 });
   } else if (F.bar === 'flat') {
     const by = ht.y + 0.05, bz = ht.z + 0.11;
-    Object.assign(ck, { by, bz, hoods: [0.29, by + 0.04, bz], tops: [0.29, by + 0.04, bz], drops: [0.29, by + 0.04, bz] });
+    Object.assign(ck, { by, bz });
   } else {
     const by = ht.y + 0.06, bz = ht.z + 0.07;
-    Object.assign(ck, { by, bz, hoods: [0.27, by + 0.06, bz - 0.12], tops: [0.27, by + 0.06, bz - 0.12], drops: [0.27, by + 0.06, bz - 0.12] });
+    Object.assign(ck, { by, bz });
   }
   if (!ck.dropsE) ck.dropsE = ck.dropBar ? 0.86 : 0.8;
   return ck;
 }
+
+/** Cintre de route, du milieu à l'extrémité droite (points lissés) ; ck : cotes du poste de pilotage. */
+export function barPath({ by, bz, w, fl }, sx = 1) {
+  return smoothPath([V(0, by, bz), V(sx * (w - 0.03), by, bz + 0.002), V(sx * w, by + 0.006, bz + 0.05), V(sx * (w + fl * 0.15), by + 0.01, bz + 0.1), V(sx * (w + fl * 0.4), by - 0.035, bz + 0.122), V(sx * (w + fl * 0.8), by - 0.09, bz + 0.095), V(sx * (w + fl), by - 0.115, bz + 0.035)], 5);
+}
+
+/** Longueur (m) du poignet à la prise de la main : l'avant-bras de la morphologie la compte. */
+export const WRIST = 0.07;
+
+/**
+ * Les deux mains sur une prise : [{ W : poignet, q : orientation de la main (x : côté, y : dos de la main, z : vers les doigts), k : forme }].
+ * k = 'tops' (paume à plat sur le haut du cintre), 'hoods' (sur la cocotte : paume tournée vers l'intérieur, index et majeur le long du levier),
+ * 'drops' (au creux du cintre : poing fermé, paume vers l'intérieur). C'est le guidon qui oriente la main ; l'avant-bras suit.
+ */
+export function gripFrames(L, grip, co) {
+  const F = L.F, ck = L.cockpit, { by, bz } = ck, road = !!ck.dropBar;
+  let k, C, out, dir, off;                                    // C : point tenu ; out : dos de la main ; dir : vers les doigts ; off : C dans le repère de la main
+  if (road && grip === 'drops') {
+    // le creux : là où le cintre redescend, sous la cocotte
+    const p = barPath(ck), top = p.reduce((m, v, i) => (v.y > p[m].y ? i : m), 0); let i = top; while (i < p.length - 2 && p[i].y > by - 0.062) i++;
+    const A = p[i - 1].clone().sub(p[i + 1]).normalize(); k = 'drops'; C = p[i].clone(); out = V(1, 0, 0).addScaledVector(A, -A.x).normalize(); dir = A.clone().negate().cross(out); off = V(0, -0.0322, 0.078);
+  } else if ((road && grip === 'tops') || F.bar === 'flat') {
+    k = 'tops'; C = road ? V(ck.tops, by, bz + 0.001) : V(0.295, by, bz); out = V(0, 1, 0); dir = V(-0.12, -0.12, 1); off = V(0, -0.017 - (!road ? 0.0165 : F.bar === 'aero' ? 0.008 : 0.0145), 0.078);
+  } else {
+    k = 'hoods'; off = V(-0.005, -0.0355, 0.05); out = V(0.88, 0.47, 0);
+    if (co && grip !== 'hoods') { C = V(co.ext[0], co.ext[1] - 0.012, co.ext[2] - 0.035); dir = V(0, 0.12, 1); out = V(1, 0.15, 0); }          // prolongateurs
+    else if (grip === 'forearms' && ck.forearmHand) { C = V(ck.forearmHand[0], ck.forearmHand[1] - 0.02, ck.forearmHand[2] - 0.03); dir = V(-0.1, -0.05, 1); }
+    else if (road) { C = V(ck.w + ck.fl * 0.15, by + 0.027, bz + 0.086); dir = V(-0.04, -0.28, 1); }
+    else if (F.bar === 'tt') { C = V(0.205, by - 0.008, bz + 0.09); dir = V(0, -0.2, 1); }
+    else { C = V(0.262, by + 0.024, bz - 0.095); dir = V(-0.3, -0.25, 1); }
+  }
+  dir.normalize(); out.addScaledVector(dir, -out.dot(dir)).normalize();
+  return [-1, 1].map((sx) => {
+    const y = V(out.x * sx, out.y, out.z), z = V(dir.x * sx, dir.y, dir.z), x = y.clone().cross(z), q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+    return { W: V(C.x * sx, C.y, C.z).sub(V(off.x * sx, off.y, off.z).applyQuaternion(q)), q, k };
+  });
+}
+
+/** Milieu de la paume d'une prise. */
+export const palmOf = (G) => V(0, 0, WRIST).applyQuaternion(G.q).add(G.W);
 
 /** Manchettes et prolongateurs : position des coudes et des mains. */
 export function clipOns(L, pro) {
@@ -109,7 +149,7 @@ export function footPitch(phi, stand) {
   return 0.35 - 0.21 * Math.cos(phi - 1.83) + 0.12 * (stand || 0);
 }
 
-const MORPH = { shoulderX: 0.178, upperArm: 0.333, foreArm: 0.307, torso: 0.52, thigh: 0.435, shin: 0.435 };
+const MORPH = { shoulderX: 0.178, upperArm: 0.333, foreArm: 0.327, torso: 0.52, thigh: 0.435, shin: 0.435 };
 /** Hauteur des hanches (leur milieu) : au-dessus de la selle, là où le genou reste fléchi de 37° en bas du coup de pédale (la
  *  moyenne mesurée chez des coureurs professionnels ; entre 7 et 10 cm au-dessus de la selle : les ischions sont posés dessus,
  *  l'articulation est plus haut). */
@@ -128,17 +168,15 @@ export function plan(L, posId, stand, morph) {
   const side = (p) => [V(-p[0], p[1], p[2]), V(p[0], p[1], p[2])];
   const pelvis = V(0, hipHeight(L, M), L.saddle.z + 0.02);
   const TORSO = M.torso || MORPH.torso;
-  let hands, elbows = null, e = P.e;
+  let elbows = null, e = P.grip === 'drops' ? ck.dropsE : P.e;
   const co = P.grip === 'pads' || (P.grip === 'forearms' && L.F.bar === 'tt') ? clipOns(L, P.pro) : null;
-  if (P.grip === 'pads' && co) { hands = side(co.ext); elbows = side(co.pad); }
-  else if (P.grip === 'forearms' && ck.forearm) { hands = side(ck.forearmHand); elbows = side(ck.forearm); }
-  else if (P.grip === 'forearms' && co) { hands = side(co.ext); elbows = side(co.pad); }
-  else if (P.grip === 'drops') { hands = side(ck.drops); e = ck.dropsE; }
-  else hands = side(ck[P.grip] || ck.hoods);
+  if (P.grip === 'forearms' && ck.forearm) elbows = side(ck.forearm);
+  else if (co) elbows = side(co.pad);
+  const grips = gripFrames(L, P.grip, co);
   let a = 0.6;
   if (elbows) a = Math.asin(Math.max(0.05, Math.min(0.95, (elbows[1].y + M.upperArm * 0.9 - pelvis.y) / TORSO)));
   else {
-    const h = hands[1], reach = (M.upperArm + M.foreArm) * e;
+    const h = grips[1].W, reach = (M.upperArm + M.foreArm - WRIST) * e;
     let lo = 0.08, hi = 1.3;
     for (let k = 0; k < 22; k++) {
       a = (lo + hi) / 2;
@@ -146,10 +184,14 @@ export function plan(L, posId, stand, morph) {
       if (d < reach) lo = a; else hi = a;
     }
   }
-  if (stand) { pelvis.y += 0.075; pelvis.z += 0.17; a = 0.66; }
+  if (stand) {
+    // épaules au-dessus du cintre, aussi hautes que le bras le permet sans se tendre
+    pelvis.y += 0.075; pelvis.z += 0.17; a = 0.66;
+    const h = grips[1].W, far = (M.upperArm + M.foreArm - WRIST) * 0.945;
+    while (a > 0.2 && Math.hypot(h.x - M.shoulderX, h.y - pelvis.y - TORSO * Math.sin(a), h.z - pelvis.z - TORSO * Math.cos(a)) > far) a -= 0.01;
+  }
   const shoulder = V(0, pelvis.y + TORSO * Math.sin(a), pelvis.z + TORSO * Math.cos(a));
-  const drops = ck.dropBar && (P.grip === 'hoods' || P.grip === 'tops') ? side(ck.drops) : null;
-  return { pelvis, shoulder, hands, elbows, drops, pro: !!P.pro, tuckK: P.tuckK || 1, clipOns: co };
+  return { pelvis, shoulder, hands: grips.map(palmOf), elbows, grips, drops: ck.dropBar && (P.grip === 'hoods' || P.grip === 'tops') ? gripFrames(L, 'drops', null) : null, pro: !!P.pro, tuckK: P.tuckK || 1, clipOns: co };
 }
 
 /* ---------------------------------------------------------------- constructeur de géométrie */
@@ -523,14 +565,14 @@ function bikeStatic(L, gear) {
   if (F.bar === 'drop' || F.bar === 'aero') {
     const { by, bz, w, fl } = ck;
     stem(aero ? 0.0165 : 0.0155, 0.016, aero ? MAT.carbon : MAT.black, aero ? 1.5 : 1, V(0, by, bz));
-    const right = [V(0, by, bz), V(w - 0.03, by, bz + 0.002), V(w, by + 0.006, bz + 0.05), V(w + fl * 0.15, by + 0.01, bz + 0.1), V(w + fl * 0.4, by - 0.035, bz + 0.122), V(w + fl * 0.8, by - 0.09, bz + 0.095), V(w + fl, by - 0.115, bz + 0.035)];
+    const right = V(w + fl, by - 0.115, bz + 0.035);
     for (const sx of [-1, 1]) {
-      const m = (p) => V(p.x * sx, p.y, p.z), pts = smoothPath(right.map(m), 5);
+      const pts = barPath(ck, sx);
       // partie haute nue (profilée sur un cintre aéro), puis guidoline
       const cutAt = 6;
       g.tube(pts.slice(0, cutAt + 1), aero ? 0.0128 : 0.0158, aero ? 0.0122 : 0.0125, aero ? MAT.carbon : MAT.black, 12, aero ? 0.5 : 1);
       g.tube(pts.slice(cutAt), 0.0132, 0.0132, MAT.tape, 12);
-      const tail = m(right[6]); g.tube([tail, tail.clone().add(V(0, -0.001, -0.004))], 0.0142, 0.012, MAT.black, 12);
+      const tail = V(right.x * sx, right.y, right.z); g.tube([tail, tail.clone().add(V(0, -0.001, -0.004))], 0.0142, 0.012, MAT.black, 12);
       // cocotte : corps en caoutchouc, corne, levier de frein courbe, palettes de changement de vitesse
       const x = sx * (w + fl * 0.15);
       g.tube(smoothPath([V(x, by + 0.014, bz + 0.048), V(x, by + 0.024, bz + 0.075), V(x, by + 0.03, bz + 0.105), V(x, by + 0.046, bz + 0.128), V(x, by + 0.063, bz + 0.133)], 3), [0.0125, 0.0148, 0.0165, 0.0168, 0.0162, 0.0158, 0.0156, 0.0155, 0.0152, 0.0146, 0.0138, 0.0128, 0.0105], 0, MAT.hood, 14, 1.35, true, 2.5);

@@ -10,7 +10,7 @@
    Repère : celui du vélo (y en haut, z vers l'avant) ; côté 0 : x < 0. */
 import * as THREE from 'three';
 import { joints, boneEnds, boneFrame, fitPelvisToLegs, B, BONES } from './body.js';
-import { WHEEL_R } from './bike.js';
+import { WHEEL_R, palmOf } from './bike.js';
 import { headFrame } from './rider-head.js';
 import { V, clamp, ss } from './rider-sdf.js';
 
@@ -158,6 +158,9 @@ const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.
 const lerpP = (p, q, t) => p.clone().lerp(q, t);
 const DOWN = -0.3;
 
+/** Fait passer une main (en place) de sa prise à une autre : k de 0 à 1. */
+export const mixGrip = (g, to, k) => { g.W.lerp(to.W, k); g.q.slerp(to.q, k); return g; };
+
 /** Rotation d'un point autour de l'axe de direction du vélo (L : cotes du cadre). */
 export function steerPoint(p, L, ang) {
   if (!ang) return p;
@@ -194,20 +197,20 @@ export function poseRider(M, a, D, base, dt) {
   const tk = clamp(a.tuck.x, 0, 1) * (1 - st1) * (S.tuckK || 1), tp = M.plans.tops ? clamp(a.tops.x, 0, 1) * (1 - st1) : 0, low = clamp(a.low.x, 0, 1) * (1 - st1) * (1 - tk) * (1 - tp) * (S.elbows ? 0 : 1);
   const P = {
     pelvis: lerpP(S.pelvis, T.pelvis, st), shoulder: lerpP(S.shoulder, T.shoulder, st),
-    hands: [lerpP(S.hands[0], T.hands[0], st1), lerpP(S.hands[1], T.hands[1], st1)],
+    hands: null, grips: [0, 1].map((i) => mixGrip({ W: S.grips[i].W.clone(), q: S.grips[i].q.clone(), k: S.grips[i].k }, T.grips[i], st1)), free: [0, 0],
     elbows: S.elbows && st1 < 0.5 ? S.elbows : null, bends: null,
   };
-  if (tp > 0.001) { P.shoulder.lerp(M.plans.tops.shoulder, tp); P.hands[0].lerp(M.plans.tops.hands[0], tp); P.hands[1].lerp(M.plans.tops.hands[1], tp); }
+  if (tp > 0.001) { P.shoulder.lerp(M.plans.tops.shoulder, tp); P.grips.forEach((g, i) => mixGrip(g, M.plans.tops.grips[i], tp)); }
   if (sp > 0.001) {
     // sprint : mains en bas du cintre, dos plat, épaules au-dessus des poignets
     P.pelvis.y += 0.012 * sp; P.shoulder.y -= 0.115 * sp; P.shoulder.z += 0.035 * sp;
-    if (S.drops) { P.hands[0].lerp(S.drops[0], sp); P.hands[1].lerp(S.drops[1], sp); }
+    if (S.drops) P.grips.forEach((g, i) => mixGrip(g, S.drops[i], sp));
   }
   if (low > 0.001) { P.shoulder.y -= 0.05 * low; P.shoulder.z += 0.018 * low; }
   if (tk > 0.01) {
     // recroquevillé : le bassin bascule en avant sur la selle (il ne descend presque pas), les épaules descendent sur le cintre
     P.pelvis.y -= 0.012 * tk; P.pelvis.z += 0.025 * tk; P.shoulder.y -= 0.15 * tk; P.shoulder.z += 0.075 * tk;
-    if (S.drops) { P.hands[0].lerp(S.drops[0], tk); P.hands[1].lerp(S.drops[1], tk); }
+    if (S.drops) P.grips.forEach((g, i) => mixGrip(g, S.drops[i], tk));
   }
   // le haut du corps d'un coureur reste presque immobile assis ; en danseuse, il monte et descend à chaque coup de pédale
   const eff = clamp(a.effort, 0, 1), c = a.crank, moving = a.out.cadence > 0 ? 1 : 0, bob = moving * Math.sin(c * 2 + 0.4) * (0.0022 + 0.002 * eff + 0.007 * st1);
@@ -217,10 +220,11 @@ export function poseRider(M, a, D, base, dt) {
   // les cuisses), les épaules presque pas ; les bras se plient un peu quand le cintre s'éloigne
   const up = (a.sway || 0) * st1;
   for (const [p, k] of [[P.pelvis, 0.7], [P.shoulder, 0.9]]) { const { x, y } = p, cu = Math.cos(up * k), su = Math.sin(up * k); p.x = x * cu + y * su; p.y = y * cu - x * su; }
-  P.shoulder.y -= 0.28 * Math.abs(up); P.shoulder.x += a.shoulder.x * 0.12 * (1 - st1);
+  P.shoulder.y -= 0.34 * Math.abs(up); P.shoulder.x += a.shoulder.x * 0.12 * (1 - st1);
   // en virage, le buste se porte un peu vers l'intérieur
   P.shoulder.x += clamp(-a.roll, -0.5, 0.5) * 0.06 * (1 - st1);
-  for (const h of P.hands) steerPoint(h, L, a.bar);
+  if (a.bar) { _q.setFromAxisAngle(_ax.copy(L.htTop).sub(L.htBot).normalize(), a.bar); for (const g of P.grips) { steerPoint(g.W, L, a.bar); g.q.premultiply(_q); } }
+  P.hands = P.grips.map(palmOf);
   const inner = a.roll < 0 ? 1 : 0, open = moving ? 0 : ss(0.16, 0.4, Math.abs(a.roll));
   const jo = {
     look: a.look.x * 0.35, roll: 0.03 * Math.cos(c) * moving * (1 - st1) + up, stand: st1, upright: up, shRoll: a.shoulder.x * (1 - 0.4 * tk) + up, shYaw: a.look.x * 0.05,
@@ -237,6 +241,7 @@ export function poseRider(M, a, D, base, dt) {
       // les bras passent par l'avant et le côté avant de se lever (pas à travers le buste)
       const to = P.shoulder.clone().add(V(sx * mo.shoulderX, 0, 0)).add(g), k2 = clamp(vic, 0, 1), arc = Math.sin(k2 * Math.PI);
       P.hands[i].lerp(to, clamp(vic, 0, 1.06)); P.hands[i].x += sx * 0.16 * arc; P.hands[i].z += 0.14 * arc;
+      P.free[i] = ss(0, 0.35, vic);
       P.bends[i] = V(sx * 0.55, -0.45, -0.7).lerp(V(sx * 1, one ? -0.35 : 0.05, -0.12), k2).normalize();
     }
   }
@@ -251,7 +256,7 @@ export function poseRider(M, a, D, base, dt) {
     a.headBack = 0.3 * bot.tip;
     const hold = bot.c.clone().addScaledVector(bot.d, 0.03 + 0.05 * (1 - bot.k)).add(V(-0.034, 0.004, 0.012 * (1 - bot.k)));
     P.hands[0].lerp(hold, bot.grip); P.hands[0].x -= 0.13 * Math.sin(bot.grip * Math.PI) * (bot.k < 0.01 ? 1 : 0);
-    P.bends = P.bends || [null, null];
+    P.free[0] = Math.max(P.free[0], ss(0, 0.5, bot.grip)); P.bends = P.bends || [null, null];
     P.bends[0] = V(-0.55, -0.45, -0.7).lerp(V(-0.85, -0.5, 0.1), bot.k).normalize();
   } else a.headBack = 0;
   // en danseuse, le bassin se lève de ce que la jambe permet (jamais jambe tendue ni pied décollé de la pédale)

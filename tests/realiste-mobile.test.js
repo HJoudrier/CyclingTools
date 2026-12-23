@@ -347,3 +347,43 @@ test('traits du visage : propres à chaque coureur, stables, et dans les bornes 
   let near = 9; for (let a = 0; a < all.length; a++) for (let b = a + 1; b < all.length; b++) near = Math.min(near, Math.hypot(...all[a].map((v, i) => v - all[b][i])));
   assert.ok(near > 0.25, `deux coureurs trop semblables : ${near}`);
 });
+
+test('mains sur le cintre : à plat en haut, tournées vers l\'intérieur sur les cocottes et au creux, le tube dans la main, deux doigts sur le levier', async () => {
+  const K = await imp('bike.js'), B = await imp('body.js'), H = await imp('rider-hands.js'), THREE = await import(pathToFileURL(path.join(MONDE, '../vendor/three/three.module.min.js')).href);
+  const V = (x, y, z) => new THREE.Vector3(x, y, z), seg = (p, a, b) => { const d = b.clone().sub(a), t = Math.max(0, Math.min(1, p.clone().sub(a).dot(d) / d.lengthSq())); return p.distanceTo(a.clone().addScaledVector(d, t)); };
+  for (const frame of ['aero', 'gravel', 'endurance']) for (const sex of ['m', 'f']) for (const grip of ['tops', 'hoods', 'drops']) {
+    const L = K.frameLayout(frame), M = B.morphology(sex), P = K.plan(L, grip, false, M), J = B.joints(P, 0, L.BB, M), { by, bz, w, fl } = L.cockpit, name = `${frame} ${sex} ${grip}`;
+    for (const [s, sx, i] of [['L', -1, 0], ['R', 1, 1]]) {
+      const h = H.handFrame(J['wr' + s], J['hd' + s], J['hx' + s], sx), forms = H.handForms(h, J.grip, true), F = forms.fingers;
+      // côté de la paume : vers le bas en haut du cintre, vers le vélo ailleurs ; l'auriculaire du côté extérieur ou en bas
+      if (grip === 'tops') { assert.ok(h.u.y > 0.95, name + ' : main à plat'); assert.ok(h.o.x * sx > 0.9, name); } else { assert.ok(h.u.x * sx > 0.8, name + ' : paume vers l\'intérieur'); assert.ok(h.o.y < -0.7, name + ' : pouce en haut'); }
+      // le tube tenu ne traverse pas la main : il passe entre la paume et les doigts
+      const tube = K.barPath(L.cockpit, sx); let near = 9, at = null;
+      if (grip === 'hoods') { at = V(sx * (w + fl * 0.15), by + 0.027, bz + 0.086); near = 0; } else for (const p of tube) { const d = p.distanceTo(h.at(0, 0.078, -0.03)); if (d < near) { near = d; at = p; } }
+      assert.ok(near < 0.03, `${name} : cintre à ${near} m du creux de la main`);
+      const palm = h.at(0, 0.062, 0), gap = -at.clone().sub(palm).dot(h.u); assert.ok(gap > 0.018 && gap < 0.045, `${name} : cintre à ${gap} m sous la paume`);
+      const x = Math.abs(palm.x); assert.ok(grip === 'tops' ? x > 0.1 && x < 0.19 : x > 0.19 && x < 0.3, `${name} : main à ${x} m du milieu`);
+      // doigts : refermés derrière le tube, ou le long du levier
+      const lever = [V(sx * (w + fl * 0.15), by + 0.028, bz + 0.128), V(sx * (w + fl * 0.22), by - 0.004, bz + 0.143), V(sx * (w + fl * 0.32), by - 0.045, bz + 0.139), V(sx * (w + fl * 0.42), by - 0.085, bz + 0.126)];
+      const toLever = (p) => Math.min(...[0, 1, 2].map((k) => seg(p, lever[k], lever[k + 1])));
+      if (grip === 'hoods') { for (const f of F.slice(0, 2)) for (const p of f.slice(2)) assert.ok(toLever(p) < 0.034 && toLever(p) > 0.009, `${name} : doigt à ${toLever(p)} m du levier`); }
+      if (grip === 'drops') for (const f of F.slice(0, 4)) assert.ok(f[3].clone().sub(palm).dot(h.u) < -0.045 && f[3].clone().sub(palm).dot(h.f) < 0.02, name + ' : poing fermé');
+      if (grip === 'tops') for (const f of F.slice(0, 4)) assert.ok(f[1].clone().sub(palm).dot(h.u) > -0.012, name + ' : doigts à plat');
+      // le poignet se plie de moins de 50°, le bras n'est ni tendu ni étiré
+      assert.ok(J['wr' + s].clone().sub(J['el' + s]).angleTo(h.f) < 0.87, name + ' : poignet');
+      assert.ok(Math.abs(J['wr' + s].distanceTo(J['el' + s]) - (M.foreArm - K.WRIST)) < 1e-6 && J['sh' + s].distanceTo(J['wr' + s]) < M.upperArm + M.foreArm - K.WRIST - 0.005, name + ' : bras');
+    }
+  }
+});
+
+test('mains en mouvement : du creux du cintre à la cocotte, la main reste rigide et tournée comme la prise ; bras levé, elle suit l\'avant-bras', async () => {
+  const K = await imp('bike.js'), { mixGrip } = await imp('rider-anim.js'), B = await imp('body.js'), L = K.frameLayout('aero'), M = B.morphology('m');
+  const P = K.plan(L, 'hoods', false, M); assert.equal(P.drops.length, 2);
+  for (const k of [0, 0.3, 0.7, 1]) {
+    const g = P.grips.map((q, i) => mixGrip({ W: q.W.clone(), q: q.q.clone(), k: q.k }, P.drops[i], k)), J = B.joints({ ...P, grips: g }, 0, L.BB, M);
+    for (const [s, i] of [['L', 0], ['R', 1]]) { assert.ok(J['wr' + s].distanceTo(g[i].W) < 1e-9); assert.ok(Math.abs(J['wr' + s].distanceTo(J['hd' + s]) - 0.1) < 1e-9); }
+  }
+  const up = P.shoulder.clone(); up.y += 0.45; up.x += 0.3; const J = B.joints({ ...P, hands: [P.hands[0], up], free: [0, 1] }, 0, L.BB, M);
+  assert.ok(J.wrR.clone().sub(J.elR).angleTo(J.hdR.clone().sub(J.wrR)) < 1e-3, 'main dans le prolongement du bras');
+  assert.ok(J.wrL.distanceTo(P.grips[0].W) < 1e-9);
+});

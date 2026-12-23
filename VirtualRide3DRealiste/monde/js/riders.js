@@ -31,8 +31,8 @@ const DETAIL = [
 // paliers légers : en plus, maille du corps intermédiaire et triangles du corps lointain, qui porte aussi les ombres ; les vélos y ont moins de facettes
 // (full, half, bike : triangles du corps détaillé (joueur, voisin), du corps intermédiaire et du vélo lointain, allégés eux aussi)
 const LIGHT = [
-  { me: [0.027, 0.0108, 0.0122], bot: [0.036, 0.0165, 0.0195], near: 1, fine: 5, mid: 6.5, strands: 24, body: 0.039, full: [13000, 9000], half: 3000, tris: 1500, shade: 45, thin: true, parts: 1, far: 2, bike: 1500 },
-  { me: [0.0165, 0.0062, 0.0074], bot: [0.022, 0.0092, 0.0112], near: 3, fine: 6, mid: 22, strands: 48, body: 0.026, tris: 3000, shade: 90, thin: false, parts: 0, far: 1 },
+  { me: [0.027, 0.0108, 0.0088], bot: [0.036, 0.0165, 0.0155], near: 1, fine: 5, mid: 6.5, strands: 24, body: 0.039, full: [13000, 9000], half: 3000, tris: 1500, shade: 45, thin: true, parts: 1, far: 2, bike: 1500 },
+  { me: [0.0165, 0.0062, 0.0068], bot: [0.022, 0.0092, 0.0112], near: 3, fine: 6, mid: 22, strands: 48, body: 0.026, tris: 3000, shade: 90, thin: false, parts: 0, far: 1 },
 ];
 const BODY_ATTRS = [['aTint', 4], ['aWho', 3]], BIKE_ATTRS = [['aPaint', 4], ['aPaint2', 4]];
 
@@ -119,7 +119,14 @@ export function pickLod(lod, d, D, first, room, hold) {
 // allègement du corps : le casque a déjà le nombre de facettes voulu, le retoucher le cabosserait
 const isHelmet = (g, i) => g.attributes.aRef.getW(i) === REGION.HELMET || !!(g.userData.keep && g.userData.keep[i]);
 /** Allège le corps à n triangles, sans compter le visage, les lunettes et les cheveux, laissés tels quels. */
-const slim = (g, n) => { const K = g.userData.keep, I = g.index; let k = 0; if (K) for (let t = 0; t < I.count; t += 3) if (K[I.getX(t)]) k++; return simplify(g, n + k, isHelmet); };
+/** Sommets du bord d'un morceau de surface (arête d'une seule facette) : ils restent en place, sinon le raccord d'un morceau à l'autre s'effile en pointes. */
+const borders = (g) => {
+  const I = g.index.array, n = g.attributes.position.count, seen = new Map(), open = new Uint8Array(n);
+  for (let t = 0; t < I.length; t += 3) for (let k = 0; k < 3; k++) { const a = I[t + k], b = I[t + (k + 1) % 3], e = a < b ? a * n + b : b * n + a; seen.set(e, (seen.get(e) || 0) + 1); }
+  for (const [e, c] of seen) if (c === 1) { open[e % n] = 1; open[Math.floor(e / n)] = 1; }
+  return open;
+};
+const slim = (g, n) => { const K = g.userData.keep, I = g.index; let k = 0; if (K) for (let t = 0; t < I.count; t += 3) if (K[I.getX(t)]) k++; const open = borders(g); return simplify(g, n + k, (q, i) => open[i] || isHelmet(q, i)); };
 
 export class Riders {
   /** opts : {me : {name, color, gear}} */

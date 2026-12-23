@@ -21,7 +21,7 @@
    Repère : celui du vélo de Bike3D (y en haut, z vers l'avant, x vers la gauche du coureur ; roue de 0,34 m, boîtier en
    (0 ; 0,28 ; −0,08)). */
 import * as THREE from 'three';
-import { CRANK, FOOT, footPitch } from './bike.js';
+import { CRANK, FOOT, footPitch, WRIST } from './bike.js';
 import { V, clamp, ss, sdRoundCone, sdEllipsoidF as sdEll, smin, ell, cone, elp, ball, evalGroup } from './rider-sdf.js';
 import { headFrame, headForms, headgear, helmetRim, helmetMesh, eyeMesh, faceMesh, hairMesh, inFace, EYE } from './rider-head.js';
 import { handFrame, handForms, gloveEdge } from './rider-hands.js';
@@ -120,15 +120,20 @@ export function joints(P, crank, BB, morph, opts = {}) {
   for (const [s, i] of [['L', 0], ['R', 1]]) {
     const sx = s === 'L' ? -1 : 1;
     const sh = J.latC ? shoulder.clone().addScaledVector(J.latC, sx * morph.shoulderX) : V(shoulder.x + sx * morph.shoulderX, shoulder.y, shoulder.z);
-    const hand = P.hands[i].clone();
-    let elbow;
-    if (P.elbows) elbow = P.elbows[i].clone();
-    else elbow = ik(sh, hand, morph.upperArm, morph.foreArm, (P.bends && P.bends[i]) || V(sx * 0.55, -0.45, -0.7).normalize());
-    J['sh' + s] = sh; J['el' + s] = elbow;
-    // poignet en retrait de la prise (la paume entoure le cintre)
-    const fdir = hand.clone().sub(elbow).normalize();
-    J['wr' + s] = hand.clone().addScaledVector(fdir, -0.07);
-    J['hd' + s] = hand.clone().addScaledVector(fdir, 0.03);
+    const pole = (P.bends && P.bends[i]) || V(sx * 0.55, -0.45, -0.7).normalize(), G = P.grips && P.grips[i], free = G ? (P.free ? P.free[i] : 0) : 1;
+    // main libre (bras levé, bidon) : dans le prolongement de l'avant-bras, paume vers l'intérieur ; sur le guidon, c'est la prise qui place le
+    // poignet et oriente la main (P.grips, voir gripFrames dans bike.js)
+    let W = null, q = null;
+    if (free > 0) {
+      const hand = P.hands[i], el = P.elbows ? P.elbows[i] : ik(sh, hand, morph.upperArm, morph.foreArm, pole), f = hand.clone().sub(el).normalize();
+      W = hand.clone().addScaledVector(f, -WRIST);
+      const y = V(sx, 0, 0).addScaledVector(f, -sx * f.x).normalize();
+      q = new THREE.Quaternion().setFromRotationMatrix(_m.makeBasis(y.clone().cross(f), y, f));
+    }
+    if (free < 1) { W = W ? G.W.clone().lerp(W, free) : G.W.clone(); q = q ? G.q.clone().slerp(q, free) : G.q; }
+    J['sh' + s] = sh; J['wr' + s] = W; J['hd' + s] = V(0, 0, WRIST + 0.03).applyQuaternion(q).add(W);
+    J['el' + s] = P.elbows ? P.elbows[i].clone() : ik(sh, W, morph.upperArm, morph.foreArm - WRIST, pole);
+    J['hx' + s] = V(1, 0, 0).applyQuaternion(q); J.grip = G ? G.k : null;
   }
   for (const [s, sx] of [['L', -1], ['R', 1]]) {
     const { pedal, ankle, toe } = legTargets(sx, crank, BB, opts);
@@ -183,8 +188,8 @@ export function boneEnds(J) {
   const lat = LAT;
   return [
     [J.pelvis, J.chest, J.latP || lat], [J.chest, J.neck, J.latC || lat], [J.neck, J.head, lat],
-    [J.shL, J.elL, lat], [J.elL, J.wrL, lat], [J.wrL, J.hdL, lat],
-    [J.shR, J.elR, lat], [J.elR, J.wrR, lat], [J.wrR, J.hdR, lat],
+    [J.shL, J.elL, lat], [J.elL, J.wrL, lat], [J.wrL, J.hdL, J.hxL || lat],
+    [J.shR, J.elR, lat], [J.elR, J.wrR, lat], [J.wrR, J.hdR, J.hxR || lat],
     [J.hipL, J.knL, lat], [J.knL, J.anL, lat], [J.anL, J.toeL, lat],
     [J.hipR, J.knR, lat], [J.knR, J.anR, lat], [J.anR, J.toeR, lat],
   ];
@@ -212,7 +217,7 @@ export function morphology(sex) {
   const f = sex === 'f';
   return {
     f, shoulderX: f ? 0.16 : 0.178, hipX: f ? 0.09 : 0.088, torso: f ? 0.49 : 0.52, neck: f ? 0.156 : 0.165, pelvisLen: f ? 0.056 : 0.058,
-    upperArm: f ? 0.312 : 0.333, foreArm: f ? 0.293 : 0.307, thigh: f ? 0.428 : 0.435, shin: f ? 0.425 : 0.435,
+    upperArm: f ? 0.312 : 0.333, foreArm: f ? 0.312 : 0.327, thigh: f ? 0.428 : 0.435, shin: f ? 0.425 : 0.435,
     chestW: f ? 0.14 : 0.158, chestD: f ? 0.098 : 0.106, waistW: f ? 0.116 : 0.129, hipW: f ? 0.15 : 0.144, glute: f ? 0.074 : 0.069,
     armR: f ? 0.036 : 0.042, thighR: f ? 0.079 : 0.08, calfR: f ? 0.051 : 0.055, neckR: f ? 0.048 : 0.056, headS: f ? 0.94 : 1,
   };
@@ -288,7 +293,7 @@ function distSeg(x, y, z, a, b) {
 
 /** Le corps dans la pose J : groupes de formes (buste et tête, bras, jambes), champ de distance, et pour un point de la surface :
  *  son groupe, son os de départ, sa zone de tenue. */
-function bodyModel(J, M, gear, detail) {
+function bodyModel(J, M, gear, detail, fingers) {
   const X = LAT;
   const T = makeTrunk(J, M);
   const HF = headFrame(J, M);
@@ -346,11 +351,11 @@ function bodyModel(J, M, gear, detail) {
     L.push(cone(sh.clone().lerp(el, 0.72).addScaledVector(bend, -0.016), el.clone().addScaledVector(bend, -0.019).addScaledVector(dU, 0.006), 0.018, 0.0125, 0.02));
     L.push(cone(el, wr, r * 0.82, 0.026, 0.026));
     L.push(elp(ell(el.clone().lerp(wr, 0.28), dF, X, r * 0.95, LF * 0.3, r * 0.86), 0.03));                                                       // avant-bras
-    // main fermée sur le cintre
-    const hf = handForms(handFrame(wr, dF, sx), detail);
+    // main sur sa prise
+    const H = handFrame(wr, hd, J['hx' + s], sx), hf = handForms(H, J.grip, fingers);
     for (const p of hf.list) L.push(p);
     const bis = dU.clone().add(dF).normalize();
-    arms.push({ list: L, joint: sh, k: 0.055, r0: 0.1, r1: 0.2, path: [sh, el, wr, hd], R: 0.09, s, sx, sh, el, wr, hd, dU, LU, dF, LF, bis, bend, fingers: hf.fingers, bones: [B['uarm' + s], B['farm' + s], B['hand' + s]] });
+    arms.push({ list: L, joint: sh, k: 0.055, r0: 0.1, r1: 0.2, path: [sh, el, wr, hd], R: 0.09, s, sx, sh, el, wr, hd, H, dU, LU, dF, LF, bis, bend, fingers: hf.fingers, bones: [B['uarm' + s], B['farm' + s], B['hand' + s]] });
   }
   /* --- jambes --- */
   const legs = [];
@@ -452,9 +457,9 @@ function bodyModel(J, M, gear, detail) {
     if (g <= 2) {
       const A = arms[g - 1];
       const past = (x - A.el.x) * A.bis.x + (y - A.el.y) * A.bis.y + (z - A.el.z) * A.bis.z > 0;
-      const tw = (x - A.wr.x) * A.dF.x + (y - A.wr.y) * A.dF.y + (z - A.wr.z) * A.dF.z;
+      const f = A.H.f, tw = (x - A.wr.x) * f.x + (y - A.wr.y) * f.y + (z - A.wr.z) * f.z;
       // gant de route : il s'arrête au milieu de la première phalange (mains détaillées)
-      if (past && tw > 0.05 && gloves && !long && A.fingers.length) return edge(REGION.GLOVE, REGION.SKIN, gloveEdge(A.fingers, x, y, z));
+      if (past && tw > 0.05 && gloves && !long && A.fingers.length) return edge(REGION.GLOVE, REGION.SKIN, gloveEdge(A.fingers, x, y, z, fingers ? 0.02 : 0.027));
       if (past && tw > -0.03) return gloves ? edge(long ? REGION.JERSEY : REGION.SKIN, REGION.GLOVE, tw - 0.012) : long ? edge(REGION.JERSEY, REGION.SKIN, tw + 0.012) : solid(REGION.SKIN);
       if (past || long) return solid(long ? REGION.JERSEY : REGION.SKIN);
       const tu = (x - A.sh.x) * A.dU.x + (y - A.sh.y) * A.dU.y + (z - A.sh.z) * A.dU.z;
@@ -487,11 +492,8 @@ function bodyModel(J, M, gear, detail) {
       const A = arms[g - 1];
       const past = (x - A.el.x) * A.bis.x + (y - A.el.y) * A.bis.y + (z - A.el.z) * A.bis.z > 0;
       const p = past ? A.el : A.sh, d = past ? A.dF : A.dU, t = (x - p.x) * d.x + (y - p.y) * d.y + (z - p.z) * d.z;
-      if (past && t > A.LF) {
-        const h = handFrame(A.wr, A.dF, A.sx), q = h.palm;
-        o[0] = t - A.LF; o[1] = (x - q.x) * A.sx; o[2] = (x - q.x) * h.hup.x + (y - q.y) * h.hup.y + (z - q.z) * h.hup.z; o[3] = 4;
-        return;
-      }
+      const h = A.H, dx = x - A.wr.x, dy = y - A.wr.y, dz = z - A.wr.z, tw = dx * h.f.x + dy * h.f.y + dz * h.f.z;
+      if (past && tw > 0) { o[0] = tw; o[1] = dx * h.o.x + dy * h.o.y + dz * h.o.z; o[2] = dx * h.u.x + dy * h.u.y + dz * h.u.z; o[3] = 4; return; }
       o[0] = past ? t : t - sleeve * A.LU; o[1] = (x - p.x - d.x * t) * A.sx;
       o[2] = (x - p.x - d.x * t) * A.bend.x + (y - p.y - d.y * t) * A.bend.y + (z - p.z - d.z * t) * A.bend.z; o[3] = past ? 3 : 2;
       return;
@@ -545,7 +547,7 @@ function bodyModel(J, M, gear, detail) {
       if (Math.abs(x - J.pelvis.x) < 0.03 && y < J.pelvis.y - 0.04 && Math.abs(z - J.pelvis.z) < 0.16) return B.pelvis;
     }
     if ((x - j[1].x) * G.bis.x + (y - j[1].y) * G.bis.y + (z - j[1].z) * G.bis.z <= 0) return G.bones[0];
-    const d2 = g <= 2 ? G.dF : G.dS;
+    const d2 = g <= 2 ? G.H.f : G.dS;
     return (x - j[2].x) * d2.x + (y - j[2].y) * d2.y + (z - j[2].z) * d2.z > (g <= 2 ? 0 : 0.012) ? G.bones[2] : G.bones[1];
   }
   /** Lissage supplémentaire des poids (0 à 1) : autour des hanches (raccord progressif du bassin à la cuisse) et au milieu du dos. */
@@ -582,7 +584,7 @@ function bodyModel(J, M, gear, detail) {
   // extraites à part, d'une grille plus fine ; > 0 dans la zone. Loin des articulations : elles suivent un seul os.
   const hz = nd.clone().addScaledVector(nv, 0.35), zones = [];
   zones.push({ key: 'head', center: HF.at(0, 0.0, 0.01), half: V(0.115, 0.15, 0.155), d: (x, y, z) => (x - J.neck.x) * hz.x + (y - J.neck.y) * hz.y + (z - J.neck.z) * hz.z - 0.076 });
-  for (const A of arms) zones.push({ key: 'hand', center: A.wr.clone().addScaledVector(A.dF, 0.078), half: V(0.075, 0.085, 0.085), d: (x, y, z) => (x - A.wr.x) * A.dF.x + (y - A.wr.y) * A.dF.y + (z - A.wr.z) * A.dF.z - 0.04 });
+  for (const A of arms) zones.push({ key: 'hand', center: A.H.at(0.008, 0.052, -0.022), half: V(0.09, 0.115, 0.115), d: (x, y, z) => (x - A.wr.x) * A.H.f.x + (y - A.wr.y) * A.H.f.y + (z - A.wr.z) * A.H.f.z });
   /** Surface cachée (le crâne sous le casque, le pied dans la chaussure) : elle n'est pas dessinée. */
   const hidden = (g, x, y, z) => {
     if (g === 0) { if (gear.helmet === 'none' || gear.helmet === 'tt') return false; const [u, f] = HF.uf(y, z); return u > helmetRim(f) + 0.024 && headish(x, y, z); }
@@ -754,11 +756,11 @@ function extract(sdf, box, h, drop, bandK) {
  */
 export function buildBody(J, gear, h, fine) {
   const M = morphology(gear.sex);
-  const body = bodyModel(J, M, gear, !!fine);
+  const body = bodyModel(J, M, gear, !!fine, !!fine && fine.hand < 0.015);   // doigts séparés : seulement si la maille peut les suivre
   const acc = accessoryPrims(J, M, gear, body.HF, !!fine);
   // boîte : autour des articulations (le coureur sur son vélo, le spectateur debout, bras levés)
   const box = new THREE.Box3();
-  for (const k in J) if (J[k] && J[k].isVector3 && k !== 'latP') box.expandByPoint(J[k]);
+  for (const k in J) if (J[k] && J[k].isVector3 && k !== 'latP' && k !== 'hxL' && k !== 'hxR') box.expandByPoint(J[k]);
   box.expandByScalar(0.24);
   const parts = [];
   // gear.face (paliers légers, et modèles éloignés sur PC) : la tête a sa propre maille ; celle du corps s'arrête à son bord
@@ -768,12 +770,14 @@ export function buildBody(J, gear, h, fine) {
     parts.push({ pos, index, sdf: body.sdf, body: true, h });
   } else {
     const Z = body.zones, hid = (x, y, z) => (face && face(x, y, z)) || body.hidden(body.groupOf(x, y, z), x, y, z);
-    const zd = (x, y, z) => { let m = -1; for (const q of Z) if (Math.abs(x - q.center.x) < q.half.x && Math.abs(y - q.center.y) < q.half.y && Math.abs(z - q.center.z) < q.half.z) m = Math.max(m, q.d(x, y, z)); return m; };
+    // la grande maille s'arrête au poignet, avant le pouce qu'elle rendrait en pointes ; le raccord de la main est sous le bord du gant
+    for (const q of Z) if (q.key === 'hand') { q.cut = Math.max(0.01, 0.05 - h); q.from = Math.min(0.016, q.cut - 0.008); } else { q.cut = 0; q.from = -h * 1.2; }
+    const zd = (x, y, z) => { let m = -1; for (const q of Z) if (Math.abs(x - q.center.x) < q.half.x && Math.abs(y - q.center.y) < q.half.y && Math.abs(z - q.center.z) < q.half.z) m = Math.max(m, q.d(x, y, z) - q.cut); return m; };
     parts.push(Object.assign(extract(body.sdf, box, h, (x, y, z) => zd(x, y, z) > 0 || hid(x, y, z)), { sdf: body.sdf, body: true, h }));
     // les deux surfaces se recouvrent d'une maille : même champ, mêmes normales, le raccord ne se voit pas
     for (const q of Z) {
       const hq = fine[q.key], b = new THREE.Box3(q.center.clone().sub(q.half), q.center.clone().add(q.half));
-      parts.push(Object.assign(extract(body.sdf, b, hq, (x, y, z) => q.d(x, y, z) < -h * 1.2 || hid(x, y, z), 2.2), { sdf: body.sdf, body: true, h: hq }));
+      parts.push(Object.assign(extract(body.sdf, b, hq, (x, y, z) => q.d(x, y, z) < q.from || hid(x, y, z), 2.2), { sdf: body.sdf, body: true, h: hq }));
     }
     if (!face && (gear.glasses === 'none' || !gear.glasses) && gear.helmet !== 'tt') for (const sx of [-1, 1]) {
       const e = eyeMesh(body.HF, sx);
@@ -865,7 +869,7 @@ export function buildBody(J, gear, h, fine) {
       }
     }
     if (p.body) { p.label = label; p.radius = radius; skins.push(p); p.first = vo; }
-    // chaque triangle tourne sa face vers l'extérieur (la normale du champ) ; maille dessinée : d'après ses trois sommets
+    // chaque triangle tourne sa face vers l'extérieur (la normale du champ, d'après ses trois sommets)
     for (let k = 0; k < p.index.length; k += 3) {
       let a = p.index[k], b = p.index[k + 1], c = p.index[k + 2];
       const Q = p.pos, oa = (vo + a) * 3;
@@ -873,7 +877,7 @@ export function buildBody(J, gear, h, fine) {
       const wx = Q[c * 3] - Q[a * 3], wy = Q[c * 3 + 1] - Q[a * 3 + 1], wz = Q[c * 3 + 2] - Q[a * 3 + 2];
       const fx1 = uy * wz - uz * wy, fy1 = uz * wx - ux * wz, fz1 = ux * wy - uy * wx;
       let gx = nor[oa], gy = nor[oa + 1], gz = nor[oa + 2];
-      if (p.keep) for (const v of [b, c]) { const q = (vo + v) * 3; gx += nor[q]; gy += nor[q + 1]; gz += nor[q + 2]; }
+      for (const v of [b, c]) { const q = (vo + v) * 3; gx += nor[q]; gy += nor[q + 1]; gz += nor[q + 2]; }
       if (fx1 * gx + fy1 * gy + fz1 * gz < 0) { const t = b; b = c; c = t; }
       index[io + k] = a + vo; index[io + k + 1] = b + vo; index[io + k + 2] = c + vo;
     }
