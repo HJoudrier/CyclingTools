@@ -139,7 +139,7 @@ Fichiers dans `VirtualRide3DRealiste/monde/js/`. « Impossible » : WebGL 2 n'ex
 | Albédo, normales, rugosité, hauteur, occlusion | fait (9 sols, 7 chaussées, 8 écorces et murs, calculés au chargement) | textures.js |
 | Normales de détail, textures de détail | fait (deux échelles sur la roche, carte de relief par tuile au loin) | mat-ground.js, terrain-worker.js |
 | Compensation énergétique, BRDF GGX | fait par three.js (table DFG) | — |
-| POM avec auto-ombrage | fait en haute et ultra : pavés, chemins, enrobé dégradé, roche proche ; coupé en moyenne. L'enrobé sain n'en a pas (relief < 5 mm) | mat-road.js, mat-ground.js |
+| POM avec auto-ombrage | fait en haute et ultra : pavés, chemins, enrobé dégradé, roche proche ; coupé en moyenne. Rangs de lavande : relief calculé dans les trois niveaux. L'enrobé sain n'en a pas (relief < 5 mm) | mat-road.js, mat-ground.js |
 | Tesselation | impossible (pas d'étage de tesselation) ; équivalent : maille du terrain en 3 niveaux | terrain.js |
 | Déplacement, micro-déplacement | équivalent : relief calculé dans les sommets du terrain (maille de 2 m), POM en dessous | terrain-worker.js |
 | Triplanaire | équivalent : biplanaire (2 plans au lieu de 3, moins de lectures) sur roche et éboulis | mat-ground.js |
@@ -160,7 +160,7 @@ Fichiers dans `VirtualRide3DRealiste/monde/js/`. « Impossible » : WebGL 2 n'ex
 | Mousse, vieillissement | fait (roche humide, écorces, âges d'enrobé) | mat-ground.js, textures.js |
 | Matériaux procéduraux | fait (aucun fichier image) | textures.js |
 | Mélange des terrains, couches de paysage | fait | mat-ground.js |
-| Sculpture du terrain | équivalent : érosion calculée (ravines, crêtes, strates) loin de la route ; pas d'outil de sculpture | terrain-worker.js |
+| Sculpture du terrain | équivalent : érosion calculée (ravines, crêtes, strates) loin de la route ; pentes bornées, vires et contreforts sur les parois à partir de l'accotement ; pas d'outil de sculpture | terrain-worker.js |
 | Texturation virtuelle (et en temps réel) | équivalent partiel : cartes de relief par tuile, dont les couches sont prêtées aux tuiles chargées ; pas de pages virtuelles | terrain.js |
 | Mipmapping | fait (mips calculés, variance des normales reportée dans la rugosité, dite Toksvig) | textures.js |
 | Streaming de textures | équivalent partiel : seules les cartes de relief suivent les tuiles ; les autres textures tiennent en mémoire | terrain.js |
@@ -463,13 +463,18 @@ Temps GPU réel : non mesuré (rendu logiciel sur cette machine).
 
 Vecteurs de mouvement (`gMotion`) écrits pour corps, vélos, roues et drapeaux, avec `KIND.CHARACTER`.
 
+- Bords de la tenue (col, manches, cuissard, chaussettes, gants) : les poids de zone portent la distance au bord ; ligne lissée au pixel par dérivée, ourlet replié et piqûre (body.js, rider-shading.js).
+- Rayons : géométrie jusqu'à 5 m/s environ, puis éventails de flou tournant avec la roue, presque transparents (rider-bike.js).
+- Bouche fermée sous 50 % d'effort, entrouverte ensuite, ouverte au-delà de 75 % environ (rider-anim.js).
+- Vitrine : sans WebGL 2, un message et l'état `error` pour la page hôte (vitrine.html) ; sa construction sans cascades est gardée par tests/realiste-coureurs.test.js.
+
 ### Coût (7 coureurs à l'écran)
 
 | | moyenne | haute | ultra |
 |---|---|---|---|
 | Appels, passe principale | 16 | 18 | 16 |
-| Triangles, passe principale | 385 k | 464 k | 647 k |
-| Corps du joueur (+ vélo 30 k) | 62 k | 78 k | 86 k |
+| Triangles, passe principale (selon la distance des voisins) | 378 k | 464 à 580 k | 635 k |
+| Corps du joueur (+ vélo 30 k) | 61 k | 76 k | 84 k |
 | Corps des voisins détaillés | 44 k | 50 k | 58 k |
 | Voisins détaillés visés | 3 | 8 | 14 |
 

@@ -122,3 +122,16 @@ test('terrain : deux passages de la route côte à côte, 350 m plus haut : une 
   }
   assert.ok(jump < 45 && jump < shared, `${jump.toFixed(0)} m en 2 m (relief partagé : ${shared.toFixed(0)} m)`);
 });
+
+test('terrain : la chaussée reste dégagée partout dans les parcours de démonstration, croisements compris', () => {
+  for (const name of ['col-hors-categorie', 'col-des-marmottes']) {
+    const gpx = fs.readFileSync(path.join(ROOT, 'VirtualRide3D/univers/samples', name + '.gpx'), 'utf8');
+    const pts = [...gpx.matchAll(/<trkpt[^>]*lat="([^"]+)"[^>]*lon="([^"]+)"[^>]*>(?:\s*<ele>([^<]+)<\/ele>)?/g)].map((m) => ({ lat: +m[1], lon: +m[2], ele: +m[3] }));
+    const { T } = worker(pts), R = T.route, o = {}, H = (a, b) => T.sampleAt(a * 2, b * 2, o).h;
+    for (let i = 40; i < R.n - 40; i += name === 'col-hors-categorie' && i < 160 ? 1 : 6) for (const l of [-3.2, 0, 3.2]) {
+      const x = (R.x[i] - R.tz[i] * l) / 2, z = (R.z[i] + R.tx[i] * l) / 2, a = Math.floor(x), b = Math.floor(z), u = x - a, v = z - b;
+      const h = (H(a, b) * (1 - u) + H(a + 1, b) * u) * (1 - v) + (H(a, b + 1) * (1 - u) + H(a + 1, b + 1) * u) * v;
+      assert.ok(h - R.y[i] < 0.05, `${name} : ${(h - R.y[i]).toFixed(1)} m au-dessus de la route à ${Math.round(i * R.spacing - R.sStart)} m`);
+    }
+  }
+});

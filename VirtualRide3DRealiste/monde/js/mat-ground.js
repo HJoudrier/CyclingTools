@@ -155,7 +155,7 @@ float strata(vec3 P, float bend, float aa) {
     float a = h11(i * 1.7 + 3.1 + float(k) * 11.0), b = h11((i + 1.0) * 1.7 + 3.1 + float(k) * 11.0);
     s += (mix(a, b, smoothstep(0.80, 1.0, t)) - 0.5) * (k == 0 ? 0.8 : k == 1 ? 0.75 : 0.45) * (1.0 - smoothstep(0.25, 0.8, aa / w));
   }
-  return s;
+  return s * (0.25 + 0.75 * sm);
 }
 `;
 
@@ -307,10 +307,10 @@ void groundShade() {
         if (hr >= z) break;
       }
       float on = step(z, hr) * step(0.02, hr), top = smoothstep(0.12, 0.45, hr), sp = vnoise(vec2(a2 * 16.0, xr * 16.0));
-      vec3 leaf = mix(vec3(0.050, 0.062, 0.036), vec3(0.105, 0.118, 0.080), sp), fl = uLavender * mix(0.55, 1.45, sp) * mix(vec3(0.9, 0.95, 1.0), vec3(1.2, 0.95, 0.95), vnoise(vec2(al * 0.4, across * 0.3)));
-      vec3 lav = mix(leaf, fl, top * smoothstep(0.25, 0.60, sp + 0.35 * top)) * (0.40 + 0.60 * top);
+      vec3 leaf = mix(vec3(0.050, 0.062, 0.036), vec3(0.105, 0.118, 0.080), sp), fl = mix(vec3(dot(uLavender, vec3(0.33))), uLavender, 0.68) * mix(0.35, 1.25, sp) * mix(vec3(0.9, 0.95, 1.0), vec3(1.2, 0.95, 0.95), vnoise(vec2(al * 0.4, across * 0.3)));
+      vec3 lav = mix(leaf, fl, top * smoothstep(0.38, 0.80, sp + 0.30 * top)) * (0.22 + 0.78 * top * top);
       float far3 = clamp(0.42 + 0.35 * abs(va) * 0.6 / spacing, 0.0, 0.92);
-      alb = mix(mix(alb, mix(leaf, uLavender, 0.62), far3), mix(alb * mix(0.62, 1.0, smoothstep(0.6, 1.2, abs(xr))), lav, on), near3);
+      alb = mix(mix(alb, mix(leaf, mix(vec3(dot(uLavender, vec3(0.33))), uLavender, 0.68), 0.5), far3), mix(alb * mix(0.62, 1.0, smoothstep(0.6, 1.2, abs(xr))), lav, on), near3);
       vec3 nb = normalize(vec3(pr.x * xr * 1.5, 0.75, pr.y * xr * 1.5) + 0.7 * vec3(sp - 0.5, 0.0, vnoise(vec2(xr * 15.0, a2 * 15.0)) - 0.5));
       n = normalize(mix(n, nb, on * near3)); rough = mix(rough, 0.85, on); ao *= mix(1.0, 0.55 + 0.45 * top, on * near3);
     }

@@ -281,7 +281,7 @@ class Slopes {
     if (pts) for (let k = 0; k < pts.length; k++) {
       const p = pts[k], dx = this.px[p] - x, dz = this.pz[p] - z, d2 = dx * dx + dz * dz;
       if (d2 >= REACH * REACH) continue;
-      const d = Math.sqrt(d2), y = this.py[p], e = d > 6 ? d - 6 : 0, g = 2.5 + 0.9 * e + e * e / 700, f = 1 - d / REACH, w = f * f / (d2 + 9) * this.pw[p], o = y + 4 + 18 * Math.max(0, d - 9), u = y - 2 - 20 * Math.max(0, d - 8 - this.pv[p]);
+      const d = Math.sqrt(d2), y = this.py[p], e = d > 6 ? d - 6 : 0, g = 2.5 + 0.9 * e + e * e / 700, f = 1 - d / REACH, w = f * f / (d2 + 9) * this.pw[p], o = y + 4 + 22 * Math.max(0, d - 20), u = y - 2 - 20 * Math.max(0, d - 8 - this.pv[p]);
       if (u > flo) flo = u;
       if (o < sky) sky = o;
       if (y - g > lo) lo = y - g;
@@ -344,6 +344,21 @@ class Slopes {
     return b;
   }
 
+  // croisement très en contrebas : hauteur permise d'après la route la plus proche sous l'altitude top, au mètre près
+  under(x, z, top) {
+    const pts = this.cells.get((Math.floor(x / HASH) + 32768) * 65536 + Math.floor(z / HASH) + 32768) || [];
+    let best = 1e18, y = 1e9;
+    for (let k = 0; k < pts.length; k++) {
+      const p = pts[k], q = p + 1 < this.px.length ? p + 1 : p;
+      if (this.py[p] > top) continue;
+      const ax = this.px[p], az = this.pz[p], bx = this.px[q] - ax, bz = this.pz[q] - az, t = clamp(((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz || 1), 0, 1);
+      const dx = ax + bx * t - x, dz = az + bz * t - z, d2 = dx * dx + dz * dz;
+      if (d2 < best) { best = d2; y = this.py[p] + (this.py[q] - this.py[p]) * t; }
+    }
+    const d = Math.sqrt(best);
+    return y - 0.12 + 0.4 * Math.max(0, d - 6) + 22 * Math.max(0, d - 12);
+  }
+
   // bas, haut, moyenne, part de moyenne, pente en (x, z) ; null loin de la route
   at(x, z) {
     const fx = x / LAT, fz = z / LAT, ix = Math.floor(fx), iz = Math.floor(fz), tx = fx - ix, tz = fz - iz, v = this._v;
@@ -398,9 +413,11 @@ function sampleAt(x, z, o, minWave) {
       // une rivière très en contrebas (gorge à pic au bord de la route) est comblée ; il en reste un ravin sec sous les ponts
       const gorge = smoothstep(25, 60, v[0] - o.wl), deep = gorge * (o.dr < 200 ? smoothstep(30, 62, slopes.bridge(x, z)) : 1), bed = smoothstep(o.rw + 3, o.rw + 18, o.dr);
       const kk = k * Math.max(deep, bed) * smoothstep(1.12, 1.4, o.lakeRn);
-      if (gorge > 0 && deep < 1) o.h += (slopes.by - 28 - o.h) * gorge * Math.max(k, 1 - smoothstep(o.rw + 2, o.rw + 4, o.dr));
-      if (kk > 0) o.h += (Math.max(slopes.height(x, z, o.h, minWave || 8), v[6]) - o.h) * kk;
-      if (o.h > v[5]) o.h = v[5];
+      if (gorge > 0 && deep < 1) o.h += (slopes.by - 28 - o.h) * gorge * Math.max(k, 1 - smoothstep(o.rw + 2, o.rw + 4, o.dr), o.roadY > slopes.by + 60 ? 1 - deep * deep * deep : 0);
+      if (kk > 0) o.h += (Math.max(slopes.height(x, z, o.h, minWave || 8), Math.min(v[6], v[1] + 12)) - o.h) * kk;
+      // l'approche du ciel est progressive : un sommet du maillage n'est jamais coupé seul à côté d'un voisin laissé debout
+      const w = smoothstep(v[5] - 4, v[5], o.h);
+      if (w > 0) o.h += (Math.min(o.h, v[5], slopes.under(x, z, o.h - 20)) - o.h) * w;
       if (gorge > 0.5 && o.dr < 1e8) { o.dr = 1e9; if (o.lakeRn > 1.07) o.waterLevel = -1e9; }
       o.under = o.waterLevel > o.h + 0.02;
     }
