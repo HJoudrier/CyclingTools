@@ -1,0 +1,624 @@
+# Techniques graphiques du monde réaliste
+
+Inventaire technique par technique : ce qui est fait, ce qui a un équivalent, ce qui est impossible en WebGL 2 (pas de ray tracing matériel, de calcul, de meshlets ni de dessin indirect) et ce qui n'est pas fait. Le rendu a été vérifié sans carte graphique : **aucun temps GPU n'a été mesuré**.
+
+## Éclairage : illumination globale et lumières locales
+
+Fichiers : `js/gi.js`, `js/gi-glsl.js`, `js/heightfield.js`, `js/lights.js`, `js/lights-units.js`, `js/lights-cluster.js`, `js/lights-sources.js` ; tests `tests/realiste-lumiere.test.js`.
+
+| Technique | État | Où, comment |
+|---|---|---|
+| Illumination globale (GI) | fait | gi.js : sondes autour de la caméra, relief, arbres et maisons compris |
+| GI en temps réel | fait | gi.js : une cascade de sondes recalculée à chaque image |
+| GI précalculée | non fait | la GI est dynamique ; rien n'est cuit |
+| Cartes d'éclairage | non fait | monde généré et heure variable |
+| Sondes lumineuses | fait | gi.js : 3 cascades (4, 16, 64 m) × 4 étages qui suivent le relief |
+| Volumes d'irradiance | fait | gi.js : atlas 3D, interpolation trilinéaire |
+| DDGI | équivalent | gi.js : rayons par sonde, hystérésis, rebonds ; rayons dans un champ de hauteur, pas de carte de profondeur par sonde |
+| Cache de radiance | fait | gi.js : surfaces du champ de hauteur éclairées par tranches (rtLit) |
+| GI par surfels | non fait | |
+| GI par voxels (VXGI) | non fait | |
+| GI hybride de type Lumen | équivalent | sondes (gi.js) + rebond en espace écran (post/sl-*, autre domaine) |
+| Éclairage indirect à rebonds multiples | fait | gi-glsl.js : le cache relit les sondes, un rebond de plus par passage |
+| Transfert de couleur | fait | couleurs du sol, de la route, des toits et du feuillage (heightfield.js) |
+| Éclairage du ciel | fait | rayons qui sortent : carte d'environnement du ciel |
+| Occlusion de l'éclairage du ciel | fait | relief, arbres, maisons ; diffus et reflets |
+| Harmoniques sphériques (SH) | fait | ordre 1 (4 coefficients), reconstruction non linéaire |
+| Éclairage basé sur une image (IBL) | fait | PMREM du ciel calculé (atmosphere.js), occulté par gi.js |
+| Environnement HDRI | équivalent | ciel calculé en HDR, pas de photo HDRI |
+| Lumière directionnelle | fait | soleil et lune (atmosphere.js), prise en compte par la GI |
+| Ponctuelles / spots / rectangulaires | fait | lights.js, `world.lights.add({type: 'point' / 'spot' / 'rect'})` ; aucune ponctuelle nue n'est posée dans le décor |
+| Lumières surfaciques LTC | équivalent | lights.js : diffus exact (facteur de forme du polygone) ; spéculaire par point représentatif, sans table LTC |
+| Profils IES | fait | lights-units.js : 4 profils paramétriques, pas de lecture de fichier .ies |
+| Fonctions de lumière / gobos / masques | fait | phare à coupure, montants de lanterne, volets de projecteur |
+| Éclairage par émission | équivalent | verres et vitres émissifs, doublés d'une lumière ; l'émission seule n'éclaire pas |
+| Éclairages pratiques | fait | lampadaires, fenêtres, phare, feux arrière |
+| Éclairage motivé | fait | chaque lumière a son objet visible |
+| Éclairage à trois points, contre-jour, appoint | fait | plateau de l'arrivée, la nuit (lights-sources.js `_race`) |
+| Portails lumineux | non fait | pas d'intérieur visité |
+| Éclairage direct par clusters | fait | lights-cluster.js : 16 × 9 × 24 blocs |
+| Éclairage par tuiles | équivalent | compris dans les blocs |
+| Échantillonnage de nombreuses lumières | équivalent | tri par importance, 6 / 12 / 16 par bloc ; pas de tirage aléatoire |
+| ReSTIR | non fait | |
+| Type MegaLights | non fait | |
+| Prévention des fuites de lumière | fait | étages au-dessus du sol, sondes écartées des maisons, décalage le long de la normale |
+| Unités physiques | fait | lumens, candelas, lux ; échelle variable selon l'heure (`luxPerUnit`) |
+| Température en kelvins | fait | `kelvin(T)` |
+| Éclairage selon l'heure | fait | cellule photoélectrique par lampe, crépuscule, nuit, orage |
+| BVH, TLAS / BLAS | non fait | champ de hauteur à deux niveaux à la place |
+| Ray tracing matériel, requêtes de rayons | impossible | absents de WebGL2 |
+| RTGI | équivalent | rayons logiciels des sondes dans le champ de hauteur |
+| Path tracing | non fait | |
+| Échantillonnage par importance | fait pour les reflets (tirage GGX des normales visibles) ; non fait pour les rayons de la GI | post/sl-trace.js |
+| Caustiques RT, translucidité RT | non fait | |
+
+### Coût
+
+| | moyenne | haute | ultra |
+|---|---|---|---|
+| Sondes par image (une cascade) | 2 304 | 4 096 | 6 400 |
+| Rayons par sonde | 20 | 32 | 48 |
+| Rayons par image | 46 000 | 131 000 | 307 000 |
+| Cache de surface par image (texels) | 512 × 16 | 512 × 32 | 512 × 32 |
+| Lumières visibles au plus / par bloc | 96 / 6 | 200 / 12 | 255 / 16 |
+
+- Passes : 2 plein écran de petite taille par image (cache, lancer), plus 16 copies de texture. Après un saut (heure changée, téléportation) : 4 tours complets sur une image.
+- Appels de dessin : 2 au plus (diodes, mâts de l'arrivée), plus l'ombre des mâts. Triangles : négligeables.
+- Échantillonneurs par matériau : + 3 (sondes, lumières, blocs). Maximum relevé : 14 en moyenne, 15 en ultra.
+- Processeur : champ de hauteur rempli en 1,5 ms par image au plus, blocs de lumières refaits à chaque image.
+- Temps sur une vraie carte graphique : non mesuré (rendu logiciel seulement).
+
+## Ombres, occlusion, reflets, débruitage
+
+Fichiers dans `VirtualRide3DRealiste/monde/js/`. « Impossible » : WebGL 2 n'expose ni ray tracing matériel ni BVH.
+
+| Technique | État | Fichier, raison |
+|---|---|---|
+| Cartes d'ombres | fait (un atlas pour toutes les cascades, 2 lectures par matériau au lieu d'une carte par cascade) | shadows.js |
+| Ombres en cascade (CSM) | fait (3 ou 4 cascades stabilisées, la première serrée sur le sujet filmé) | shadows.js |
+| Fondu entre cascades | fait | shadows.js |
+| Cartes d'ombres virtuelles | équivalent partiel (première cascade à 0,7 cm par texel autour du sujet) ; pas de pages virtuelles | shadows.js |
+| PCF | fait (disque de Vogel fixe de 6, 16 ou 22 prises, sans grain) | shadows.js |
+| PCSS | fait en haute et ultra | shadows.js |
+| Ombres de contact | fait en haute et ultra (rayon court dans la profondeur) | post/sl-resolve.js |
+| Ombres en espace écran | fait (même passe que les ombres de contact) | post/sl-resolve.js |
+| Ombres par champs de distance | non fait (pas de champ de distance du décor) ; au loin : ombre du relief jusqu'à 8 km | shadow-relief.js |
+| Ombres de capsule | non fait (les coureurs ont leur vraie ombre et l'occlusion) | — |
+| Ombres tracées par rayons | impossible en matériel ; équivalents : rayons dans la carte d'altitudes et dans la profondeur | shadow-relief.js, post/sl-resolve.js |
+| Biais / biais de pente | fait (en mètres, plan du récepteur, normale, courbure de la surface) | shadows.js |
+| Occlusion ambiante (AO) | fait | post/sl-ao.js |
+| SSAO | remplacé par GTAO | post/sl-ao.js |
+| HBAO+ | remplacé par GTAO | post/sl-ao.js |
+| GTAO | fait (masque de visibilité de 32 secteurs, multi-rebond) | post/sl-ao.js, post/sl-resolve.js |
+| Occlusion basée sur l'horizon | fait (même passe) | post/sl-ao.js |
+| RTAO | impossible en matériel | — |
+| AO par champs de distance | non fait | — |
+| AO précalculée | faite pour la végétation seulement (dans son atlas) | veg-atlas.js |
+| Occlusion spéculaire | fait (cône de visibilité, plancher de Lagarde) | post/sl-resolve.js |
+| Micro-ombres | équivalent (ombres de contact) | post/sl-resolve.js |
+| Normales inclinées | fait en haute et ultra | post/sl-ao.js, post/sl-resolve.js |
+| SSGI | fait en haute et ultra, débruitée | post/sl-ao.js, post/sl-denoise.js |
+| SSR | fait en haute et ultra | post/sl-ssr.js |
+| SSR Hi-Z | fait (40 ou 64 pas) | post/sl-trace.js |
+| SSR stochastique | fait (tirage GGX des normales visibles) | post/sl-ssr.js |
+| Reflets brillants | fait jusqu'à une rugosité de 0,55 | post/sl-ssr.js |
+| Reflets hybrides | équivalent (écran, puis ciel atténué par l'occlusion) | post/sl-resolve.js |
+| Sondes de réflexion | ciel seulement (carte d'environnement filtrée) ; pas de sondes locales | atmosphere.js |
+| Captures de réflexion | ciel seulement, recalculé selon l'heure et le temps | atmosphere.js |
+| Cubemaps corrigées par parallaxe | non fait (pas de sonde locale) | — |
+| Reflets planaires | non fait (la scène serait dessinée deux fois ; la SSR couvre route et eau) | — |
+| Reflets RT, ombres RT | impossible en matériel | — |
+| Fresnel | fait (matériaux et SSR) | post/sl-common.js |
+| Reflets spéculaires | fait (GGX de three.js, vernis pris en compte par la SSR) | post/screenlight.js |
+| Anticrénelage spéculaire | fait (variance de la normale) | post/screenlight.js |
+| Débruitage, SVGF | fait (accumulation temporelle, variance, filtre à trous, rejet des valeurs isolées) | post/sl-denoise.js |
+| Débruitage type NRD | équivalent pour les reflets (point virtuel, flou selon la rugosité et l'âge) | post/sl-denoise.js |
+| Bruit bleu | fait (64 × 64, void and cluster) | post/sl-noise.js |
+
+### Coût par niveau
+
+| | moyenne | haute | ultra |
+|---|---|---|---|
+| Atlas d'ombres | 3072² (75 Mo) | 4096² (134 Mo) | 4096² (134 Mo) |
+| Cascades, cadence (images) | 3 : 1, 1, 3 | 4 : 1, 1, 2, 4 | 4 : 1, 1, 2, 3 |
+| Lectures d'ombre par pixel et cascade (recherche + filtre) | 6 | 8 + 16 | 14 + 22 |
+| Occlusion (demi-résolution) | 1 tranche × 4 pas, 2 m | 1 × 7, 4 m | 2 × 9, 5 m |
+| Passes à trous | 2 | 3 | 3 |
+| SSGI, SSR, ombres de contact | non | oui | oui |
+| Dessin des ombres, mesuré par image (vue de poursuite) | 184 appels, 2,3 M triangles | 312 appels, 5,4 M | 400 appels, 10,0 M |
+
+Non mesuré : le temps sur une vraie carte graphique (les captures passent par un rendu logiciel, dont les durées ne veulent rien dire).
+
+## Matériaux, terrain et route
+
+Fichiers dans `VirtualRide3DRealiste/monde/js/`. « Impossible » : WebGL 2 n'expose pas la fonction.
+
+| Technique | État | Fichier, raison |
+|---|---|---|
+| PBR, métal/rugosité | fait (MeshStandardMaterial de three.js, matière calculée au pixel) | mat-ground.js, mat-road.js |
+| Albédo, normales, rugosité, hauteur, occlusion | fait (9 sols, 7 chaussées, 8 écorces et murs, calculés au chargement) | textures.js |
+| Normales de détail, textures de détail | fait (deux échelles sur la roche, carte de relief par tuile au loin) | mat-ground.js, terrain-worker.js |
+| Compensation énergétique, BRDF GGX | fait par three.js (table DFG) | — |
+| POM avec auto-ombrage | fait en haute et ultra : pavés, chemins, enrobé dégradé, roche proche ; coupé en moyenne. L'enrobé sain n'en a pas (relief < 5 mm) | mat-road.js, mat-ground.js |
+| Tesselation | impossible (pas d'étage de tesselation) ; équivalent : maille du terrain en 3 niveaux | terrain.js |
+| Déplacement, micro-déplacement | équivalent : relief calculé dans les sommets du terrain (maille de 2 m), POM en dessous | terrain-worker.js |
+| Triplanaire | équivalent : biplanaire (2 plans au lieu de 3, moins de lectures) sur roche et éboulis | mat-ground.js |
+| Matériaux à couches, mélange de matériaux | fait (9 couches, 3 lues au plus par pixel, 2 en moyenne) | mat-ground.js |
+| Mélange des couleurs de sommets | fait (poids des couches et teinte par sommet) | terrain-worker.js |
+| Mélange selon la hauteur | fait | mat-ground.js, mat-road.js |
+| Atlas | fait pour les décalcomanies ; ailleurs, tableaux de textures | decals.js, textures.js |
+| Feuilles de bordure (trim sheets) | non fait (bords de chaussée et marquages calculés au pixel) | — |
+| Textures répétables | fait (bruits périodiques) | textures.js, glsl.js |
+| Anti-répétition, texturation stochastique | fait (pavage hexagonal) ; portée 70 / 260 / 400 m | mat-ground.js |
+| Décalcomanies | fait, déterministes : reprises d'enrobé, fissures colmatées, huile, freinages, regards, passages piétons, lignes, encouragements peints | decals.js |
+| Décalcomanies différées | équivalent : listes par tranche de 8 m lues dans le shader de la route (clustered), avant l'éclairage | decals.js |
+| Décalcomanies sur maillage | non fait (l'équivalent ci-dessus évite tri et scintillement) | — |
+| Usure des arêtes, patine, crasse | fait (bords d'enrobé rongés, peinture usée, traces de roues, poussière) | mat-road.js |
+| Courbure | fait (tirée des mipmaps de hauteur pour les textures, creux et bosses pour le terrain) | textures.js, terrain-worker.js |
+| Humidité, flaques | fait (film, flaques à niveau, ondes de gouttes, séchage par les traces) | mat-road.js, mat-ground.js, glsl.js |
+| Neige | fait (accumulation selon pente et relief, traces dégagées sur la route, neige éternelle) | mat-ground.js, mat-road.js |
+| Mousse, vieillissement | fait (roche humide, écorces, âges d'enrobé) | mat-ground.js, textures.js |
+| Matériaux procéduraux | fait (aucun fichier image) | textures.js |
+| Mélange des terrains, couches de paysage | fait | mat-ground.js |
+| Sculpture du terrain | équivalent : érosion calculée (ravines, crêtes, strates) loin de la route ; pas d'outil de sculpture | terrain-worker.js |
+| Texturation virtuelle (et en temps réel) | équivalent partiel : cartes de relief par tuile, dont les couches sont prêtées aux tuiles chargées ; pas de pages virtuelles | terrain.js |
+| Mipmapping | fait (mips calculés, variance des normales reportée dans la rugosité, dite Toksvig) | textures.js |
+| Streaming de textures | équivalent partiel : seules les cartes de relief suivent les tuiles ; les autres textures tiennent en mémoire | terrain.js |
+| Génération de routes | fait (maillage le long du tracé partagé) | road.js |
+| Outils de spline | équivalent : courbe lissée dans le code, pas d'éditeur | road.js |
+| LOD du terrain, streaming | fait (tuiles de 128, 512 et 2 048 m, calculées dans des fils séparés, jupes aux jonctions) | terrain.js, terrain-worker.js |
+
+### Coût
+
+| | Moyenne | Haute | Ultra |
+|---|---|---|---|
+| Passes ajoutées par image | 0 | 0 | 0 |
+| Échantillonneurs actifs, route (dont 6 pour la matière) | non compté | 14 sur 16 | 14 sur 16 |
+| Échantillonneurs actifs, terrain (dont 3 pour la matière) | non compté | 11 sur 16 | 11 sur 16 |
+| Couches de sol lues par pixel, au plus | 2 | 3 | 3 |
+| Portée du pavage hexagonal | 70 m | 260 m | 400 m |
+| Parallaxe | non | moins de 16 m | moins de 16 m |
+| Côté des textures de sol et de route | 1024 | 1024 | 1024 |
+| Mémoire des textures de sol et de route (calculée : 2 tableaux RGBA8 avec mips) | 180 Mo environ | 180 Mo environ | 180 Mo environ |
+
+Échantillonneurs comptés dans les programmes compilés (`getActiveUniform`). Lectures par pixel, estimées d'après le code : enrobé sain 2 à 6, bord fatigué 2 à 6 de plus, accotement 4 à 12, parallaxe 6 à 19 de plus de près ; sol 2 à 18, roche 4 à 8 (10 à 14 de plus en parallaxe). Les décalcomanies n'ajoutent ni appel de dessin ni triangle. Images par seconde non mesurées (rendu logiciel).
+
+## Atmosphère, ciel et météo
+
+| Technique | Statut | Précision | Fichier (monde/js) |
+|---|---|---|---|
+| Soleil et ciel physiques | fait | Tables de transmittance, diffusion multiple et ciel vu (Hillaire 2020) ; disque assombri au bord, aplati à l'horizon | sky-lut.js, sky-dome.js |
+| HDRI | équivalent | Aucun fichier image : le ciel calculé (nuages compris) est converti en carte d'environnement PMREM, refaite au plus toutes les 2 s, au moins toutes les 10 s | atmosphere.js |
+| Atmosphère physique, Rayleigh, Mie, ozone | fait | Terre sphérique : ombre de la Terre et ceinture de Vénus au crépuscule. Gain artistique au crépuscule (jusqu'à ×3,2) | sky-lut.js |
+| Perspective aérienne | fait | Extinction différente en rouge, vert et bleu, diffusion à la couleur du ciel visé | atmosphere.js (FOG_GLSL) |
+| Brouillard en hauteur, exponentiel en hauteur | fait | Intégrale analytique le long du rayon, rapportée au fond de vallée ; plafond de nuages sur les sommets par temps couvert | atmosphere.js |
+| Brume de vallée du matin | fait | Nappes au fond de vallée au lever du jour, d'après l'humidité de la course (valeur fixe sans météo) | froxels.js, atmosphere.js |
+| Brouillard volumétrique, par froxels | fait (haute, ultra) | 128×72×48 ou 160×90×64, jusqu'à 420 m, reprojection temporelle ; analytique seul en moyenne | froxels.js |
+| Rayons divins | fait (haute, ultra) | Froxels ombrés par les cascades, le relief lointain et les nuages ; phare du vélo dans la brume | froxels.js |
+| Rayons crépusculaires (nuages) | fait | Dans le ciel seulement : l'air sous les nuages diffuse moins que sous les trouées ; effet discret | clouds.js |
+| Nuages volumétriques | fait | Lancer de rayons, bruits 3D Perlin-Worley et Worley ; cumulus, stratus, nimbostratus, cumulonimbus ; Beer-Powder, double Henyey-Greenstein, diffusion multiple approchée. Panorama refait en 16 images, accumulé. Les cirrus sont une couche 2D | clouds.js |
+| Ombres des nuages | fait | Carte d'ombre intégrée dans la même densité ; appliquée à la composition, pas à la lumière directe seule | clouds.js, atmosphere.js |
+| Dôme céleste | fait | | sky-dome.js |
+| Champ d'étoiles | fait | Étoiles brillantes à leur place (coordonnées approchées), 5 000 autres tirées au sort, couleurs, scintillement, rotation sidérale ; Voie lactée procédurale | sky-stars.js, astro.js |
+| Clair de lune | fait | Phase, mers procédurales, lumière cendrée, halo dans l'air et les nuages ; éclairement augmenté par rapport au réel | sky-dome.js, atmosphere.js |
+| Système météorologique | fait | Six temps, transitions douces, orage avec éclairs ramifiés et lueur dans les nuages, sol mouillé et neige | atmosphere.js, weather.js |
+| Particules de pluie et de neige | fait | Gouttes qui réfractent l'image, éclairées par le ciel et le phare, inclinées par la vitesse ; rideaux et voiles lointains en plein écran | weather.js |
+| Système de vent | fait en partie | Rafales cohérentes (uGust, WIND_GLSL) lues par la pluie, la neige, les poussières et la brume ; l'herbe et les arbres gardent leur propre onde, avec la même direction et la même force | atmosphere.js |
+| Poussière, brume | fait | Grains visibles seulement au soleil (ombres), surtout à contre-jour | sky-air.js |
+| Ondulation thermique | fait (haute, ultra) | Au ras du sol au-delà de 45 m, soleil haut et plus de 22 °C ; pas de mirage | sky-air.js |
+| Éclairage selon l'heure de la journée | fait | Couleur et force du soleil, relais de la lune, ciel couvert gris neutre jusque dans la carte d'environnement | atmosphere.js |
+
+### Coût (compté dans le code, pas mesuré sur une vraie carte graphique)
+
+| | moyenne | haute | ultra |
+|---|---|---|---|
+| Panorama des nuages | 1024×320 | 2048×640 | 3072×896 |
+| Pixels de nuages par image, pas au plus | 20 000, 28 | 82 000, 48 | 172 000, 72 |
+| Ombre des nuages (refaite au besoin) | 192² | 256² | 384² |
+| Bruit 3D de forme (au chargement) | 64³ | 96³ | 128³ |
+| Froxels : 2 passes par image | aucun | 1024×432 | 1280×720 |
+| Gouttes ou flocons au plus | 9 000 | 22 000 | 42 000 |
+| Poussières | 700 | 2 200 | 4 000 |
+
+- Appels en plus : étoiles 1 ; pluie ou neige 2 ; poussières 1 ; ondulation 1 (plein écran).
+- Tables du ciel (192×128, deux passes) : seulement quand le soleil a tourné d'environ 0,001 rad.
+- Échantillonneurs : fogUniforms() en a 3 (1 auparavant), dans la composition et les matériaux transparents. Aucun ajouté aux matériaux opaques.
+- Changement brusque d'heure ou de temps : tout le panorama est refait en une image (à-coup possible).
+
+## Eau, effets, sensations, audio
+
+Fichiers dans /home/user/CyclingTools/VirtualRide3DRealiste/monde/js/ sauf mention contraire.
+
+### Techniques
+
+| Technique | État | Fichier et précision |
+|---|---|---|
+| Océan FFT | non fait | Inutile ici : sur un lac de quelques centaines de mètres, le vent lève 3 à 10 cm de clapot (calcul de fetch JONSWAP, `water-waves.js`, testé). Une somme de 24/40/56 ondes de Gerstner dans une tuile de 8 m donne le même spectre |
+| Vagues de Gerstner | fait | `water-waves.js`, `water-shader.js` : clapot de la tuile + 3 vagues longues qui déplacent le maillage des lacs |
+| Caustiques | fait | haute et ultra ; déterminant de la réfraction des vagues, sur le fond vu à travers l'eau, sous le soleil seulement |
+| Brouillard sous-marin | équivalent | absorption et lumière diffusée par l'épaisseur d'eau traversée ; la caméra ne plonge jamais |
+| Réfraction | fait | image opaque décalée selon la normale et l'épaisseur |
+| Écume | fait | berges, rochers, piles, rapides, moutons par vent fort |
+| Vagues de rivage | fait | trains qui avancent vers la berge, ressac de la ligne d'eau |
+| Cartes de flux | fait | `bakeFlux` : vitesse selon la pente, contournement des rochers et des piles (rivières) |
+| Couleur selon la profondeur | fait | Beer-Lambert par canal ; lac, mare et rivière distincts |
+| Reflets de l'eau | fait | haute 24 pas / ultra 40 pas en espace écran, repli sur la carte d'environnement ; moyenne : carte d'environnement seule |
+| Surfaces mouillées | fait | bande mouillée des rives (haute, ultra), rochers mouillés ; la route mouillée relève des matériaux |
+| Ondulations de pluie | fait | impacts par maille, près de la caméra |
+| Lacs gelés l'hiver | fait | glace, neige soufflée, fissures |
+| Systèmes de particules | fait | `vfx.js`, `vfx-presets.js` |
+| Particules GPU | fait | sans état : écrites à la naissance, trajectoire calculée dans le shader de sommets |
+| Effets de type Niagara | équivalent | tables de natures et de recettes ; pas d'éditeur graphique |
+| Textures flipbook | fait | planche de 64 vignettes fondues entre elles |
+| Particules douces | fait | fondu selon la profondeur, ombre portée reçue, brouillard |
+| Simulation de fluides | équivalent | Navier-Stokes 2D sur GPU au chargement, rejoué par les particules ; pas de fluide interactif en cours de jeu |
+| Fumée / feu | fait / non fait | fumée des fumigènes et des cheminées ; pas de feu, aucun n'a sa place sur le parcours |
+| Destruction, fracturation | non fait | rien ne se casse dans une course sur route |
+| Corps rigides | fait | `vfx-debris.js` : bidons (rebond, roulement, repos), testé |
+| Physique des véhicules | non fait | la vitesse et la position viennent de PaceYourRide ; les simuler ici les contredirait |
+| Corps souples | non fait | rien à l'écran ne le demande (tissu : voir coureurs) |
+| Débris | fait | gravillons avec rebonds analytiques, boue, bidons |
+| Effets d'impact | fait | choc du bidon, étincelles rares sur gros pavés, éclaboussure de flaque |
+| Effets en espace écran | équivalent | réfraction et reflets de l'eau ; les gouttes sur l'objectif relèvent de l'image |
+| Arrêt sur impact | non fait | figer l'image fausserait la vitesse affichée d'une course réelle |
+| Tolérance après une chute (coyote time) | non fait | pas de saut dans le jeu |
+| Tampon des entrées | fait | `input.js` : relevé à 4 ms, appui bref conservé 0,25 s environ, testé |
+| Retours visuels et sonores (« juice ») | fait | `feel.js` : sprint, freinage, dépassement, sommet, col, arrivée, changement de revêtement |
+| Haptique | fait, non essayé sur matériel | manette (moteurs, gâchettes si disponibles) et téléphone |
+| Commandes réactives | fait | courbe de gâchette, zone morte, appuis relevés hors de l'image |
+| Courbes d'interpolation | fait | `feel-core.js` |
+| Audio spatial, HRTF | fait | `audio-core.js`, `audio-scape.js` : 22 voix (peloton 7, public 3, rivières 2, sons brefs 5, ambiance 4, tonnerre 1) |
+| Occlusion / obstruction | fait | relief seulement (8 sondages) : atténuation et passe-bas ; les bâtiments ne masquent pas |
+| Zones de réverbération, convolution | fait | 5 réponses synthétisées : ouvert, vallée, village, forêt, pont |
+| Ambisonie | équivalent | lit d'ambiance sur 4 sources HRTF fixes dans le monde |
+| Audio procédural | fait | `audio-bank.js` : 24 sons calculés, aucun fichier |
+| Musique adaptative | fait | `music.js` ; **coupée par défaut**, case « Musique » du menu |
+| Mixage dynamique | fait | 6 bus, atténuation sous le public et le tonnerre, compresseur puis limiteur |
+| Détection de la surface des pas | équivalent | son des pneus selon 10 revêtements et l'eau au sol |
+| Effet Doppler | fait | peloton (hauteur et cliquets) |
+| Paysages sonores | fait | oiseaux, grillons, cigales, chouette, sonnailles, feuillage selon heure, saison, altitude, temps |
+
+### Coût
+
+| | moyenne | haute | ultra |
+|---|---|---|---|
+| Eau, maillage total du parcours marmottes (appels / triangles, avant tri par la vue) | 8 / 5 500 | 9 / 10 700 | 9 / 15 300 |
+| Rochers d'eau (idem) | 12 / 25 500 | 12 / 41 000 | 12 / 41 000 |
+| Passe des vagues par image | 1 en 256² | 1 en 256² | 1 en 512² |
+| Particules : 1 appel, 2 triangles chacune, maximum | 1 536 | 4 096 | 8 192 |
+| Oiseaux : 1 appel | 10 | 22 | 34 |
+| Échantillonneurs actifs de l'eau | 14 | 15 | 15 |
+| Échantillonneurs actifs des particules / rochers | 7 / 9 | 7 / 10 | 7 / 10 |
+
+Les échantillonneurs sont comptés dans les programmes compilés. Le temps GPU n'est pas mesuré : la machine d'essai n'a pas de carte graphique.
+Audio : banque calculée en 0,4 à 0,7 s au premier démarrage du son, par morceaux ; mise à jour 0,8 à 1,6 ms par appel en moyenne,
+pointes de 11 à 17 ms, première mise à jour 26 ms (processeur de la machine d'essai, chargé).
+
+### Rendu audio hors ligne (OfflineAudioContext, 28 s, qualité haute)
+
+| Passage | Niveau moyen (dBFS) | Crête (dBFS) |
+|---|---|---|
+| Asphalte | −23 à −27 | −6,8 |
+| Gros pavés | −16 | −4,1 |
+| Gravier meuble | −20 à −24 | −3,3 |
+| Roue libre | −24 à −36 | −7,2 |
+| Sprint | −20 à −32 | −7,4 |
+| Public | −18 à −22 | −5,5 |
+| Pluie et orage | −14 à −19 | −3,2 |
+| Arrivée | −13 à −14 | −2,8 |
+
+Aucune seconde muette ni saturée. Le timbre n'a été écouté par personne.
+
+## Végétation et couverture du sol — techniques et coût
+
+| Technique | État | Fichier (VirtualRide3DRealiste/monde/js) |
+|---|---|---|
+| Animation du vent, rafales cohérentes arbres / herbe / ombres | fait | veg-material.js (GUST, TREE_WIND), grass.js, impostor.js |
+| Vent sur les sommets | fait | veg-material.js, grass.js |
+| Pivot Painter (tronc, branche, rameau, feuille) | équivalent : pivots dans les attributs de sommets (aPiv, aMat), pas en texture | foliage.js, veg-material.js |
+| Instanciation de l'herbe | fait : carrés de 4 m, 3 ou 4 niveaux imbriqués, élimination hors champ par carré | grass.js |
+| Interaction avec l'herbe | fait dans le code (souffle des coureurs, public qui écrase) ; effet non contrôlé isolément en capture | veg-ground.js |
+| Raccord de l'herbe à la couleur du sol | fait : carte du sol dessinée avec le shader du terrain | veg-ground.js |
+| Imposteurs d'arbres, imposteurs octaédriques | fait : 6 × 6 vues (demi-octaèdre), normale et profondeur, trois vues avec parallaxe de près | impostor.js |
+| Panneaux | fait : imposteurs à une vue au loin | impostor.js |
+| Translucidité, rétroéclairage des feuilles | fait : dans RE_Direct, donc coupée par l'ombre du soleil | veg-material.js |
+| Ombrage du feuillage double face | fait | veg-material.js |
+| Alpha-to-coverage, couverture conservée dans les mipmaps | fait ; rameaux lointains en couverture proportionnelle | veg-material.js, veg-atlas.js |
+| Transition LOD tramée | fait : chaque arbre a son seuil, trame sur 3 % de la distance, motif variable d'une image à l'autre | veg-material.js (LODFADE, DITHER) |
+| Répartition procédurale, règles de biome, PCG | fait : déterministe (graine + position), colonies par espèce | veg-rules.js, vegetation.js, scatter.js |
+| Couverture végétale au sol, rochers et débris | fait | scatter.js, veg-rocks.js, vegetation.js |
+| LOD, simplification des maillages | fait : 3 modèles par essence + imposteur (tirage stable des rameaux, surface conservée) | foliage.js |
+| HLOD | fait : bosquets entiers en un imposteur sur l'horizon | vegetation.js (_clumps, _horizon) |
+| Instanciation, maillages instanciés hiérarchiques | fait / équivalent : cellules de 32 m triées par distance, listes recopiées | vegetation.js |
+| Détails de silhouette | fait | foliage.js |
+| Élimination par tronc de vue et selon la distance | fait | vegetation.js, scatter.js, grass.js |
+
+### Coût mesuré (vue de poursuite, démo par défaut ; appels / milliers de triangles, passe visible)
+
+| | moyenne | haute | ultra |
+|---|---|---|---|
+| Arbres et arbustes (3 niveaux) | 47 / 318 | 59 / 636 | 68 / 1024 |
+| Imposteurs | 32 / 48 | 51 / 115 | 77 / 175 |
+| Plantes et pierres du sol | 9 / 105 | 9 / 573 | 9 / 1323 |
+| Herbe | 3 / 122 | 4 / 1257 | 4 / 2455 |
+| **Total** | **91 / 593** | **123 / 2581** | **158 / 4977** |
+| Ombres des modèles, par cascade (hors imposteurs, pierres, bois) | 23 / 75 | 35 / 341 | 41 / 678 |
+
+Moyenne : mesure prise avant les derniers réglages (accotement, éclat des feuilles), qui ne changent pas le nombre de triangles.
+
+Passes ajoutées : carte des passages (256 × 256, à chaque image tant que la caméra est près du sol) ; carte du sol (256 / 512 / 768 pixels, 3 cibles),
+redessinée tous les 6 m environ ou à l'arrivée d'une tuile.
+Échantillonneurs propres : modèles et plantes 4, imposteurs 2, pierres 2, herbe 4.
+Mémoire des imposteurs (calculée, non mesurée) : environ 120 Mo en moyenne, 220 Mo en haute, 340 Mo en ultra.
+
+## Décor construit et création du monde — techniques et coût
+
+Fichiers dans /home/user/CyclingTools/VirtualRide3DRealiste/monde/js.
+
+| Technique | État | Fichier |
+|---|---|---|
+| Kitbashing | fait : tout est assemblé à partir de pièces (boîtes, profils, tubes, volets, fenêtres, menuiseries) | build-kit.js, build-house.js, props-kit.js |
+| Ressources modulaires | fait : trois styles de village (montagne, sud, nord), environ 36 pièces de mobilier | build-house.js, props-kit.js |
+| Biseautage, chanfrein | fait : boîtes à arêtes rabattues | build-kit.js (box) |
+| Normales pondérées | fait | build-kit.js |
+| Groupes de lissage | équivalent : normales écrites sommet par sommet, arêtes vives dédoublées | build-kit.js |
+| Détails de silhouette | fait : débords, rives de tuiles, cheminées, lucarnes, génoises, chevrons | build-house.js |
+| Feuilles de bordure (trim sheets) | équivalent : 12 matières en tableau de textures et moulures en vraie géométrie, pas de feuille dépliée | build-textures.js |
+| Usure des arêtes, masques de crasse, coulures, mousse | fait : masques portés par les sommets, déchiquetés par du bruit | build-material.js |
+| Intérieurs suggérés derrière les vitres (interior mapping) | fait | build-material.js |
+| LOD | fait : 3 niveaux pour les bâtiments, 2 pour le mobilier ; bascule nette, sans fondu | build-stream.js, props-batch.js |
+| HLOD | fait : village entier fusionné en une géométrie, visible jusqu'à l'horizon | village-build.js |
+| Instanciation | fait : tout le mobilier dans un seul lot | props-batch.js |
+| Maillages instanciés hiérarchiques | équivalent : réduction par distance, puis tri par vue | props-batch.js |
+| Élimination par tronc de vue | fait, pour la caméra et pour chaque cascade d'ombre | props-batch.js ; sphères des îlots pour build-stream.js |
+| Élimination selon la distance | fait : portée par pièce et par qualité | props-kit.js, build-stream.js |
+| Élimination par occlusion | non fait : au plus 82 appels au total, une requête par îlot coûterait plus qu'elle ne rend | — |
+| Streaming de monde | fait : îlots construits par tranches de 3 à 4 ms, oubliés en s'éloignant | build-stream.js |
+| Partitionnement du monde | fait : îlots de 34 m par côté de rue, 60 m pour les ouvrages en ligne | village-build.js |
+| PCG | fait : règles lisant le paysage, déterministes selon la graine | village-plan.js, props.js |
+| Couches de données | équivalent : village, course (arches, barrières, public), abords sont des règles séparées ; pas de couches activables en jeu | roadside.js, props.js |
+| Instances de niveau | équivalent : le plan de village est un gabarit rejoué à chaque lieu avec sa graine et son style | village-plan.js |
+| Outils de spline | fait : profils extrudés le long de la route (trottoirs, glissières, ponts, murets, haies, clôtures, lignes électriques) | build-lines.js |
+| Mise en scène de l'environnement | fait : entrée aérée, cœur dense, place comme seul vide | village-plan.js |
+| Narration environnementale | fait : ferme et tracteur, coupe de bois, belvédère, campement de col, aire d'arrivée | props.js |
+| Composition, lignes directrices | fait : clocher dans l'axe, trottoirs, égouts des toits, guirlandes et poteaux vers le point de fuite | village-plan.js, props.js |
+| Lisibilité des silhouettes | fait : église plus haute que tout, toits par style | village-plan.js, build-church.js |
+| Repères d'échelle, encombrement, accessoires | fait | props-kit.js, village-plan.js |
+| Regroupement des appels de dessin | fait : un matériau pour tout le décor, une géométrie par îlot, multi-dessin pour le mobilier | build-material.js, props-batch.js |
+| Géométrie virtuelle type Nanite | impossible en WebGL 2 (ni calcul ni atomiques) ; remplacée par LOD et HLOD | — |
+| Meshlets | impossible : pas de mesh shader dans le navigateur | — |
+| Rendu piloté par le GPU | impossible en WebGL 2 : sélection faite par le processeur | — |
+| Dessin indirect | impossible en WebGL 2 ; équivalent : multi-dessin (WEBGL_multi_draw) | props-batch.js |
+
+### Coût du décor (calculé hors navigateur, ombres exclues)
+
+Pire point relevé sur chaque parcours, avec un tronc de vue simplifié. Budget : 1,2 M de triangles et 150 appels en haute.
+
+| Parcours | moyenne (k triangles / appels) | haute | ultra |
+|---|---|---|---|
+| Col des Marmottes | 303 / 44 | 398 / 47 | 478 / 57 |
+| Col hors catégorie | 322 / 57 | 413 / 71 | 544 / 82 |
+| Balade en campagne | 318 / 52 | 410 / 56 | 455 / 63 |
+
+Les maxima de triangles et d'appels ne tombent pas au même endroit.
+
+Construction en roulant (simulée sous Node) : 0,12 ms par image en moyenne ; pointe vers 20 ms ; 20 à 26 images sur 5 195 dépassent 8 ms.
+Mémoire des géométries : au plus 35 Mo. Échantillonneurs propres au matériau : 3.
+Temps GPU réel : non mesuré (rendu logiciel sur cette machine).
+
+### Contrôles
+
+- Captures en moyenne (hors catégorie), haute (Marmottes, deux séries) et ultra (campagne) : aucune erreur de console.
+- Rayon englobant NaN : absent de ces quatre séries ; test sur maisons, église, mobilier, ouvrages en ligne. Contrôle des îlots des trois parcours sous Node : 0 sur 1 174.
+- tests/realiste*.test.js au vert, dont 7 pour le décor.
+- lamps et windows lus par lights-sources.js ; footprints par heightfield.js ; chimneys par vfx.js.
+- Appels de la scène entière, ombres comprises, tous systèmes : 266 à 416 en moyenne, 508 à 647 en haute, 757 à 1 092 en ultra.
+
+## Coureurs et vélos — techniques et coût
+
+### Techniques (fichiers dans `VirtualRide3DRealiste/monde/js/`)
+
+| Technique | État | Fichier |
+|---|---|---|
+| Animation squelettique | fait (15 os + 2 de cheveux, texture d'os) | riders.js, body.js |
+| Control rig | équivalent (rig calculé par code) | rider-anim.js |
+| IK | fait (bras, jambes) | body.js |
+| IK du corps entier | équivalent (bassin ajusté aux jambes, épaules au geste) | body.js, rider-anim.js |
+| IK des pieds | fait sur les pédales ; public posé sans IK | body.js |
+| Motion matching | non fait (aucune capture de mouvement) | — |
+| Mélange d'animations | fait | rider-anim.js |
+| Espaces de mélange | équivalent (poses pondérées par effort, vitesse et pente) | rider-anim.js |
+| Machines à états | fait (8 états) | rider-anim.js |
+| Mouvement de racine | non fait (la position vient de la course) | — |
+| Déformation du mouvement | équivalent (gestes recalés sur la bouche, le bidon et le cintre) | rider-anim.js |
+| Animation procédurale | fait | rider-anim.js, rider-crowd.js |
+| Animation additive | fait (balancement, souffle, regard, corrections du guidon) | rider-anim.js |
+| Ragdoll | non fait (pas de chute dans le jeu) | — |
+| Animation physique | équivalent (ressorts amortis) | rider-anim.js |
+| Simulation de vêtements | équivalent (ondes et plis selon le vent et la pose) | cloth.js, rider-shading.js |
+| Cheveux | fait (Kajiya-Kay) | rider-shading.js, hair.js |
+| Cheveux en mèches | fait pour la queue de cheval, de près | hair.js |
+| Animation faciale | fait (bouche, paupières, regard, plissement) | rider-anim.js, rider-shading.js |
+| Formes de fusion | équivalent (déplacements calculés au sommet) | rider-shading.js |
+| Ombrage des yeux | fait | rider-shading.js, rider-head.js |
+| Ombrage de la peau | fait | rider-shading.js |
+| Mouvements secondaires | fait (queue de cheval, tissu, épaules) | hair.js, rider-anim.js |
+| Retargeting | équivalent (mêmes poses de public, deux morphologies) | rider-crowd.js |
+| Vernis | fait | rider-bike.js, rider-shading.js |
+| Anisotropie | fait (lumière directe ; carbone et alu en haute/ultra) | rider-bike.js |
+| Sheen | fait | rider-shading.js |
+| Iridescence | équivalent (couche mince analytique) | rider-shading.js |
+| SSS | fait (enveloppement par canal selon la courbure) | rider-shading.js |
+| SSS en espace écran | non fait | — |
+| Translucidité | équivalent (drapeaux, cheveux à contre-jour) | cloth.js, rider-shading.js |
+| Transmission | non fait (verres miroités opaques) | — |
+| Biseautage | fait (vélo de près) | bike.js |
+| Normales pondérées | équivalent (normales analytiques) | bike.js, body.js |
+| Groupes de lissage | équivalent (arêtes dédoublées) | bike.js |
+| Écrasement et étirement | équivalent (tassement du corps, thorax) | rider-anim.js |
+| Anticipation | fait | rider-anim.js |
+| Prolongement du mouvement | fait | rider-anim.js |
+| Annulation d'animation | fait (l'effort interrompt le geste de boire) | rider-anim.js |
+| Lisibilité des silhouettes | fait (blocs de couleur, motifs) | rider-shading.js, riders.js |
+
+Vecteurs de mouvement (`gMotion`) écrits pour corps, vélos, roues et drapeaux, avec `KIND.CHARACTER`.
+
+### Coût (7 coureurs à l'écran)
+
+| | moyenne | haute | ultra |
+|---|---|---|---|
+| Appels, passe principale | 16 | 18 | 16 |
+| Triangles, passe principale | 385 k | 464 k | 647 k |
+| Corps du joueur (+ vélo 30 k) | 62 k | 78 k | 86 k |
+| Corps des voisins détaillés | 44 k | 50 k | 58 k |
+| Voisins détaillés visés | 3 | 8 | 14 |
+
+- À multiplier par les cascades d'ombre. Aucune passe ajoutée. 2 textures par matériau de corps ; vélo : la même paire.
+- Calcul d'une pose : environ 0,024 ms par coureur, mesuré sous Node avant les dernières retouches. Le nombre d'images par seconde sur RTX 3060 n'est pas mesuré.
+- Le corps du joueur dépasse un peu 80 k en ultra. Le public ajoute au plus 12 appels : 8 pour les corps, 4 seulement si les deux niveaux de détail et les drapeaux sont affichés ensemble.
+
+## Image finale, anticrénelage et caméras
+
+| Technique | Statut | Précision | Fichier (monde/js) |
+|---|---|---|---|
+| HDR (rendu à grande dynamique) | fait | Tampons en demi-flottants jusqu'à la dernière passe ; sortie écran 8 bits sRGB tramée, pas de sortie HDR | engine.js, post/lens.js |
+| Mappage tonal | fait | Courbe AgX dans une table 3D | post/grade.js |
+| ACES | équivalent | AgX à la place : ACES fait virer l'orange et durcit les ombres | post/grade.js |
+| AgX | fait | | post/grade.js |
+| Courbe tonale cinématographique | fait | Pied et épaule de la courbe AgX, contraste propre à chaque ambiance | post/grade.js |
+| Étalonnage | fait | Huit ambiances (matin, midi, soir, nuit, couvert, pluie, orage, neige) mêlées sans rupture | post/grade.js |
+| LUT | fait | 32 × 32 × 32, calculée par la carte graphique ; aucun fichier | post/grade.js |
+| Balance des blancs | fait | En kelvins, adaptation de Bradford | post/grade.js |
+| Exposition automatique | fait | Histogramme de 64 classes sur la carte graphique, moyenne écrêtée, adaptation asymétrique, immédiate à une coupe | post/exposure.js |
+| EV100 | fait | Exposition exprimée et bornée en EV100 (9,2 à 18) ; la cible baisse au crépuscule pour que la nuit reste sombre | post/exposure.js, post/photo.js |
+| Exposition locale | fait (haute, ultra) | Filtre guidé 128 × 72 ; corrige un tiers de l'écart au-delà d'un diaphragme et demi | post/local.js |
+| Bloom | fait | Six étages (cinq en moyenne), sans seuil, énergie répartie (4,5 %) | post/bloom.js |
+| Reflets de lentille | fait | Voile, étoile et fantômes, seulement si le soleil est visible (masquage mesuré sur la profondeur) | post/flare.js |
+| Effets anamorphiques | fait en partie | Traînée horizontale du soleil ; pas de bokeh ovale ni d'image étirée | post/flare.js |
+| Profondeur de champ | fait (haute, ultra) | Lentille mince, demi-résolution, avant-plan et arrière-plan séparés | post/dof.js |
+| Bokeh | fait (haute, ultra) | 42 ou 70 lectures ; disque rond à grande ouverture, polygone à huit lames diaphragme fermé | post/dof.js |
+| Flou de mouvement, par objet | fait (haute, ultra) | Vitesse de chaque pixel et durée d'obturation réelle, tuiles de 32 pixels, 18 ou 24 lectures au plus | post/motion.js |
+| Aberration chromatique | fait (haute, ultra) | Moins d'un pixel et demi dans les coins en 1080p | post/lens.js |
+| Vignettage | fait | Loi en cos⁴, corrigée en partie, d'après la focale | post/lens.js |
+| Grain | fait | Discret, monte avec la sensibilité calculée ; tramage triangulaire | post/lens.js |
+| Distorsion de l'objectif | fait (haute, ultra) | Vue cycliste seulement | post/lens.js |
+| Netteté | fait | RCAS, adaptée au contraste local | post/taa.js |
+| Caméra physique | fait | Focale, ouverture, obturation, mise au point ; elles règlent flou, mouvement et grain. La luminosité, elle, vient de l'exposition automatique | post/photo.js |
+| Caméra cinéma, distance focale et capteur | fait | Capteur 36 × 20,25 mm, focales de 12,5 à 135 mm, une optique par caméra | post/photo.js, cameras.js |
+| Secousses de caméra et de l'écran | fait | Revêtement (continu) et chocs, bruit lisse ; tremblement de l'opérateur | cameras.js, camkit.js |
+| Retard et lissage de la caméra | fait | Ressorts critiques, dans le repère de la route | camkit.js, cameras.js |
+| Anticipation de la caméra | fait | Le regard entre dans le virage avant le coureur, plus loin quand la vitesse monte | cameras.js |
+| TAA | fait | Catmull-Rom, boîte de variance YCoCg, rejet par la profondeur et par la vitesse ; version allégée en moyenne | post/taa.js, post/temporal.js |
+| TSR | équivalent | Super-résolution temporelle propre au jeu, historique à la résolution de sortie ; ce n'est pas celle d'Unreal | post/taa.js |
+| FSR | équivalent | Seule la passe RCAS de FSR 1 est reprise ; ni FSR 2, ni FSR 3 | post/taa.js |
+| DLSS | impossible | Bibliothèque native réservée à certaines cartes, inaccessible au navigateur ; remplacé par la super-résolution temporelle | post/taa.js |
+| XeSS | impossible | Idem | post/taa.js |
+| MSAA | non fait | Essayé puis retiré : il moyennait les vitesses du G-buffer et laissait des points sur les bords en mouvement | engine.js |
+| FXAA | non fait | Sans intérêt après l'accumulation temporelle | |
+| SMAA | non fait | Idem | |
+| Reprojection temporelle | fait | Pixels, ciel et zones découvertes | post/taa.js |
+| Gigue | fait | Halton (2, 3), 8 positions par pixel de sortie, jusqu'à 32 | post/temporal.js |
+| Vecteurs de mouvement | fait | Par pixel ; absents pour l'eau et les particules, dont l'historique est écourté | gbuffer.js |
+| Résolution dynamique | fait | Six paliers de 100 à 50 %, d'après le temps réel de la carte graphique (Chrome, Edge), sinon l'intervalle entre les images | post/dynres.js |
+| Génération d'images | impossible | Le navigateur ne laisse pas décider de l'instant d'affichage d'une image intercalée | |
+| Composition | fait | Poursuite décentrée, moto TV aux deux tiers avec le vide devant le coureur, place choisie pour que personne ne le masque | cameras.js |
+| Lignes directrices | fait | La poursuite se décale pour que la ligne de la route parte vers l'horizon | cameras.js |
+| Scénarisation des couleurs | fait | Une ambiance par heure et par temps | post/grade.js |
+| Hiérarchie des valeurs | fait en partie | Contraste par ambiance, exposition locale, fond flou au téléobjectif ; rien ne met le sujet en valeur dans l'éclairage | post/grade.js, post/local.js, cameras.js |
+
+### Coût par qualité (passes et lectures ; aucun temps mesuré sur une vraie carte graphique)
+
+| Étape | Moyenne | Haute | Ultra |
+|---|---|---|---|
+| Résolution de rendu (avant résolution dynamique) | 77 % | 100 % | 100 % |
+| Exposition : réduction, histogramme, adaptation | oui | oui | oui |
+| Accumulation temporelle | 5 voisins, historique bilinéaire | 9 voisins, Catmull-Rom, profondeur et vitesse | comme haute |
+| RCAS | oui | oui | oui |
+| Profondeur de champ | non | 42 lectures en demi-résolution, rien si tout est net | 70 lectures |
+| Flou de mouvement | non | 3 à 18 lectures ; une seule sur une tuile immobile | 3 à 24 |
+| Halo | 5 étages depuis le quart | 6 étages depuis la moitié | 6 étages |
+| Exposition locale | non | 128 × 72 | 128 × 72 |
+| Passe finale | sans distorsion ni aberration | complète | complète |
+| Table des couleurs | seulement quand l'ambiance change | idem | idem |
+
+## Performances
+
+Fichiers dans /home/user/CyclingTools/VirtualRide3DRealiste/monde/js/.
+Mesures à 1920 × 1080, échelle 100 %, parcours « marmottes », moyennes sur 12 images. La machine d'essai n'a pas de carte graphique :
+appels, triangles, passes et octets sont exacts ; **aucun temps de carte graphique n'a été mesuré**, et aucune fluidité n'est garantie par ces chiffres.
+
+### Avant / après
+
+| Qualité, lieu | Appels | Triangles (M) | dont ombres (M) | Passes |
+|---|---|---|---|---|
+| Moyenne, montagne | 403 → 336 | 3,69 → 2,21 | 2,24 → 0,91 | 32 → 32 |
+| Moyenne, village | 424 → 357 | 5,30 → 2,81 | → 1,30 | 32 → 32 |
+| Moyenne, arrivée | 373 → 315 | 13,70 → 4,17 | 9,36 → 2,03 | 34 → 34 |
+| Haute, montagne | 580 → 462 | 9,09 → 5,09 | 5,04 → 1,34 | 55 → 55 |
+| Haute, village | 600 → 483 | 10,67 → 5,79 | 6,61 → 2,11 | 50 → 50 |
+| Haute, arrivée | 526 → 421 | 18,62 → 6,54 | 12,32 → 2,34 | 52 → 52 |
+| Ultra, montagne | 694 → 523 | 15,93 → 8,56 | 8,77 → 1,79 | 55 → 55 |
+| Ultra, village | 733 → 578 | 17,02 → 9,02 | 10,18 → 2,43 | 50 → 50 |
+| Ultra, arrivée | 671 → 536 | 24,05 → 9,75 | 15,39 → 3,03 | 52 → 52 |
+
+| Mémoire (textures + tampons, Mo) | Avant | Après | Plus grande texture |
+|---|---|---|---|
+| Moyenne | 624 + 77 à 112 | 627 + 67 à 94 | 3 072 |
+| Haute | 1 194 + 111 à 150 | 1 222 + 105 à 138 | 4 096 |
+| Ultra | 2 071 + 147 à 192 | 1 428 + 138 à 177 | 6 144 → 4 096 |
+
+Les « avant » comptent ici les niveaux réduits des imposteurs, que la première version de la sonde oubliait (+29, +53 et +82 Mo) : cette
+correction est calculée, pas remesurée. Entre les deux relevés, le travail sur l'image a ajouté deux cibles plein écran (+32 Mo en haute et ultra).
+
+Budget PC (1 500 appels, 12 M triangles, 30 passes, 2 048 Mo, 4 096 px) : tenu partout **sauf les passes** (32 à 34 en moyenne, 50 à 55 en
+haute et ultra). **Visée de 1 Go en haute non atteinte** : environ 1,33 à 1,36 Go.
+
+Pointes du processeur, 700 images en roulant en haute (valeurs relatives, machine lente) : mise à jour du monde 5,9 → 4,6 ms en moyenne,
+77,7 → 25,3 ms au pire ; création d'une tuile d'arbres 47 ms d'un bloc, désormais par tranches d'environ 2 ms.
+Audit officiel (tools/audit-rendu.js, cible pc, scène de jour, une caméra, échelle 0,2) en moyenne et haute : tout est tenu sauf les passes
+(33,3 et 55 pour 30). Ultra n'a pas été passée à cet audit : un premier essai à échelle 0,5 a dépassé le délai d'une capture.
+
+Fuites : monde reconstruit trois fois dans la même page, mêmes géométries, textures, programmes et octets dès la première reconstruction (moyenne et haute ; ultra non essayée).
+
+### Techniques
+
+| Technique | Statut | Précision | Fichier |
+|---|---|---|---|
+| Budget d'images | fait | Constructions partagées en 3, 4 ou 5 ms par image, sans attente sans fin | perf.js, world.js |
+| Profilage du GPU | fait, non vérifié sur une vraie carte | Requêtes TIME_ELAPSED par passe, `stats=1` ; sans l'extension, temps processeur, appels et triangles | perf.js |
+| Regroupement des appels de dessin | fait | Instances et BatchedMesh (végétation, coureurs, public, mobilier) | vegetation.js, riders.js, props-batch.js |
+| Calcul asynchrone | impossible | Pas de file de calcul en WebGL 2 ; le relief est calculé dans un worker | terrain-worker.js |
+| Mise en cache des shaders | équivalent | Clés de programme partagées ; le cache sur disque est celui du navigateur | engine.js |
+| Précompilation des PSO | équivalent | Programmes compilés pendant le chargement, ombres et passes plein écran comprises, en parallèle si le pilote le permet | perf.js, engine.js, main.js |
+| Ombrage à taux variable | impossible | Aucune extension WebGL ; éclairage en espace écran en demi-résolution à la place | post/screenlight.js |
+| Réduction du surdessin | fait en partie | Opaque avant transparent, feuillage découpé sans transparence, herbe et arbres allégés avec la distance ; pas de passe de profondeur préalable | grass.js, vegetation.js |
+| Streaming de mémoire | fait | Tuiles de relief, d'arbres et îlots chargés puis libérés ; textures toutes en mémoire | terrain.js, build-stream.js |
+| Rendu sans liaison | impossible | Tableaux de textures à la place | textures.js |
+| Graphe de rendu | non fait | Ordre des passes écrit à la main ; un graphe permettrait de réutiliser des cibles | engine.js |
+| Élimination par occlusion | non fait | En montagne et sur route ouverte, peu d'objets sont cachés ; les requêtes arrivent une image trop tard | |
+| Occlusion Hi-Z | non fait | Relire la pyramide sur le processeur bloquerait l'image ; la pyramide existante sert aux reflets | post/screenlight.js |
+| Élimination par tronc de vue | fait | Vue, et chaque cascade d'ombre séparément | shadows.js |
+| Élimination selon la distance | fait | Par famille d'objets ; une ombre plus petite qu'un texel n'est pas dessinée | shadows.js, scatter.js |
+| Streaming du monde | fait | Construction étalée sur plusieurs images | vegetation.js, build-stream.js |
+| Rendu piloté par le GPU | impossible | Ni shader de calcul ni tampon de stockage | |
+| Dessin indirect | impossible | `WEBGL_multi_draw` réduit les appels, la liste reste faite par le processeur | props-batch.js |
+| Meshlets | impossible | Pas de mesh shaders | |
+| HLOD | fait | Bosquets, imposteurs, îlots de village simplifiés | vegetation.js, impostor.js, build-stream.js |
+| Résolution dynamique | fait | Voir « Image finale » | post/dynres.js |
+
+### Pistes restantes
+
+- Passes : la plupart viennent du post-traitement et de l'éclairage en espace écran (en haute, relevé en montagne : environ 22 passes en
+  pleine ou demi-résolution, sans compter la scène, et une quinzaine plus petites pour le halo, l'exposition et le flou). Descendre à 30 demande d'en fusionner ou d'en retirer, donc un choix d'image.
+- Mémoire en haute : 304 Mo de cibles en demi-flottants. Le format R11G11B10F en gagnerait une partie, au risque de paliers dans le ciel ;
+  un partage des cibles entre étapes éviterait ce risque. Imposteurs : 210 Mo.
+
+### Changements visibles, voulus
+
+- Imposteurs : occultation du ciel, ombre des rameaux et transmission alignées sur les arbres proches. Teinte moyenne d'une forêt vue
+  d'hélicoptère : 107/129/109 contre 106/127/114 pour la même forêt toute en géométrie. Définition d'origine conservée (160 px en ultra).
+  Les étages de branches restent un peu moins marqués que sur le modèle complet.
+- Bord de route : arbres, glissière et talus sur la visée comptés pendant toute la durée du plan ; sans place dégagée, la moto TV prend le
+  relais (7 places sur 74 le long du parcours, dont le km 3). Six points contrôlés à l'image.
+- Neige de jour : la bande claire n'était pas le phare mais la neige laissée sur l'axe de la route ; elle est maintenant en plaques.
+  Le faisceau des feux est par ailleurs éteint de jour (vérifié à midi sous la neige).
