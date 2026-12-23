@@ -283,6 +283,37 @@ if (uLtN < 0.5) {
 /** Éclairage court du téléphone, au nom des variables de la matière. */
 export const solidLit = (alb, norm, rough, metal, ao, sun) => '\n' + SOLID_LIT.replace(/A_A/g, alb).replace(/A_N/g, norm).replace(/A_R/g, rough).replace(/A_M/g, metal).replace(/A_O/g, ao).replace(/A_S/g, sun);
 
+/** Le même éclairage court pour les autres objets opaques (coureurs, vélos, murets, rochers), une fois connues leur couleur, leur normale et leur
+ *  rugosité. ao, aoS : ciel visible (mat, reflet) ; spec : force du reflet ; rough : rugosité d'après rg et gr, celle de la courbure ; at : point où
+ *  lire l'ombre ; diffuse : part éclairée par canal, d'après nl ; amb : teinte de la lumière du ciel ; skip : cas laissés à three.js. */
+export const objectLit = ({ ao = '1.0', aoS = '1.0', spec = '1.0', rough = 'rg', at = '-vViewPosition', diffuse = 'vec3(max(nl, 0.0))', amb = '1.0', skip = 'false' } = {}) => /* glsl */`
+if (uLtN < 0.5 && !(${skip})) {
+  vec3 V = normalize(vViewPosition), L = (viewMatrix * vec4(uLightDir, 0.0)).xyz, H = normalize(L + V), nx = dFdx(nonPerturbedNormal), ny = dFdy(nonPerturbedNormal);
+  float nl = dot(normal, L), nv = max(dot(normal, V), 0.0), sh = 0.0;
+  vec3 dl = ${diffuse}, gx = max(abs(nx), abs(ny));
+  if (max(dl.r, max(dl.g, dl.b)) > 0.0 && vAirL.a > 0.002) {
+    sh = vAirL.a;
+    #ifndef VR_NOSH
+    if (receiveShadow) {
+      vec3 px = dFdx(vViewPosition), py = dFdy(vViewPosition), fn = cross(px, py); float fl = length(fn);
+      fn = fl > 1e-12 ? fn / fl : normal; fn *= dot(fn, V) < 0.0 ? -1.0 : 1.0;
+      sh *= csmShadow(${at}, nonPerturbedNormal, fn, clamp(length(abs(nx) + abs(ny)) / max(length(abs(px) + abs(py)), 1e-5) * 0.12, 0.0, 1.0));
+    }
+    #endif
+  }
+  float gr = max(max(gx.x, gx.y), gx.z), rg = min(max(roughnessFactor, 0.0525) + gr, 1.0); rg = ${rough};
+  float nh = max(dot(normal, H), 0.0), lh = max(dot(L, H), 0.0), a = rg * rg, a2 = a * a, d = nh * nh * (a2 - 1.0) + 1.00001;
+  mediump float aoD = ${ao}, sp = ${spec};
+  mediump vec3 dif = diffuseColor.rgb * (1.0 - metalnessFactor), f0 = mix(vec3(0.04 * sp), diffuseColor.rgb, metalnessFactor), amb = ambWorld((vec4(normal, 0.0) * viewMatrix).xyz);
+  mediump vec4 r = rg * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
+  mediump float k = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y;
+  mediump vec3 s = f0 * (r.z - 1.04 * k) + mix(1.0, sp, 0.6) * (r.w + 1.04 * k), rad = rg > 0.8 ? amb : getIBLRadiance(V, normal, rg);
+  vec3 sun = uLightColor * (sh * RECIPROCAL_PI);
+  vec3 c = sun * (dl * dif + f0 * (max(nl, 0.0) * a2 / (d * d * max(0.1, lh * lh) * (a * 4.0 + 2.0)))) + amb * dif * (${amb} * ((1.0 - max(s.r, max(s.g, s.b))) * aoD)) + rad * s * (${aoS}) + totalEmissiveRadiance;
+  gl_FragColor = vec4(liteEnc(c * vAirT + vAirL.rgb), 1.0); return;
+}
+`;
+
 /** À la suite de lights_physical_pars_fragment : lobe direct et reflet ambiant par des formules courtes, pour les matières simples. */
 export const LIGHT_LITE = /* glsl */`
 #if !defined( USE_CLEARCOAT ) && !defined( USE_SHEEN ) && !defined( USE_ANISOTROPY ) && !defined( USE_IRIDESCENCE )

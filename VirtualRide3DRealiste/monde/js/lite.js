@@ -17,7 +17,7 @@ import { Grade, GRADE_GLSL } from './post/grade.js';
 import { PhotoCamera, NITS } from './post/photo.js';
 import { ScaleGovernor } from './post/dynres.js';
 import { QUALITY } from './quality.js';
-import { ENV_LITE, LIGHT_LITE } from './mat-lite.js';
+import { ENV_LITE, LIGHT_LITE, objectLit } from './mat-lite.js';
 import { RELIEF_GLSL } from './shadow-relief.js';
 
 /** Plus grande luminance exposée représentable. */
@@ -81,7 +81,9 @@ uniform vec3 uWhite;
 uniform float uAspect;
 varying vec2 vUv;
 varying vec3 vWide, vGain;
+varying vec4 vNS, vEW;      // les quatre voisins : connus avant le calcul du point, la puce les lit d'avance
 void main() {
+  vNS = uv.xyxy + vec4(0.0, uTexel.y, 0.0, -uTexel.y); vEW = uv.xyxy + vec4(uTexel.x, 0.0, -uTexel.x, 0.0);
   vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0);
   // halo large : quatre lectures d'un niveau réduit, assez écartées pour que ses carrés ne se voient pas
   vec2 o = uTexel * 24.0;
@@ -95,15 +97,16 @@ uniform vec2 uTexel;
 uniform float uFrameN, uSharp;
 varying vec2 vUv;
 varying vec3 vWide, vGain;
+varying vec4 vNS, vEW;
 ${DECODE_GLSL}
 void main() {
   // netteté dans l'espace codé (perceptif), bornée par les voisins : pas de liseré
-  mediump vec3 e = textureLod(tSrc, vUv, 0.0).rgb;
-  mediump vec3 n = textureLod(tSrc, vUv + vec2(0.0, uTexel.y), 0.0).rgb, s = textureLod(tSrc, vUv - vec2(0.0, uTexel.y), 0.0).rgb;
-  mediump vec3 a = textureLod(tSrc, vUv + vec2(uTexel.x, 0.0), 0.0).rgb, b = textureLod(tSrc, vUv - vec2(uTexel.x, 0.0), 0.0).rgb;
+  mediump vec3 e = texture(tSrc, vUv).rgb;
+  mediump vec3 n = texture(tSrc, vNS.xy).rgb, s = texture(tSrc, vNS.zw).rgb;
+  mediump vec3 a = texture(tSrc, vEW.xy).rgb, b = texture(tSrc, vEW.zw).rgb;
   mediump vec3 lo = min(min(n, s), min(a, b)), hi = max(max(n, s), max(a, b));
   e = clamp(e + (e - 0.25 * (n + s + a + b)) * uSharp, min(lo, e), max(hi, e));
-  vec3 c = grade(max((0.95 * liteDec(e) + 0.03 * textureLod(tHalo, vUv, 0.0).rgb + vWide) * vGain, 0.0));
+  vec3 c = grade(max((0.95 * liteDec(e) + 0.03 * texture(tHalo, vUv).rgb + vWide) * vGain, 0.0));
   float h = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * mod(uFrameN, 64.0), vec2(0.06711056, 0.00583715))));
   gl_FragColor = vec4(c + (h - 0.5) / 255.0, 1.0);
 }
@@ -223,6 +226,7 @@ export class LiteEngine extends Engine {
         .replace('#include <common>', '#include <common>\n' + (air ? AIR_VARY : '') + DEPTH_READ + SKY_LOOKUP + CLOUDS_GLSL + FOG_GLSL + ENCODE_GLSL)
         .replace('#include <envmap_physical_pars_fragment>', ENV_LITE)
         .replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + LIGHT_LITE)
+        .replace('#include <lights_physical_fragment>', (air && opts.lit ? objectLit(opts.lit) : '') + '\n#include <lights_physical_fragment>')
         .replace('#include <opaque_fragment>', (air ? 'outgoingLight = outgoingLight * vAirT + vAirL.rgb;' : 'outgoingLight *= cloudShadow(gWorldPos); outgoingLight = applyFog(outgoingLight, uCamPos, gWorldPos, gl_FragCoord.xy / uRes);') + '\n#include <opaque_fragment>')
         .replace(/}\s*$/, encodeTail(mat) + '\n}')
         // banc d'essai (js/perf.js) : la même forme d'une couleur unie, pour savoir ce que coûte sa matière

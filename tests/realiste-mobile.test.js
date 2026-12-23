@@ -479,3 +479,19 @@ test('téléphone : feuillage éclairé aux sommets, sol et route par un éclair
   assert.match(s, /#ifdef VR_AIR\s+if \(uLtN < 0\.5\)/); assert.doesNotMatch(s, /\bA_[A-Z]\b/, 'tous les noms sont remplacés');
   for (const f of ['terrain.js', 'road.js']) assert.match(src(f), /air: true, flat: true/);
 });
+
+test('téléphone : coureurs, vélos, murets et rochers par un éclairage court ; cheveux et abords d\'une lampe gardent le leur', async () => {
+  const src = (f) => require('fs').readFileSync(path.join(MONDE, f), 'utf8'), { objectLit } = await imp('mat-lite.js');
+  const s = objectLit({ ao: 'AO', spec: 'SP', skip: 'HAIR' });
+  assert.match(s, /if \(uLtN < 0\.5 && !\(HAIR\)\)/); assert.match(s, /aoD = AO, sp = SP;/); assert.doesNotMatch(s, /\$\{|undefined/);
+  assert.match(s, /if \(receiveShadow\)/); assert.match(s, /totalEmissiveRadiance/);
+  for (const f of ['rider-bike.js', 'rider-shading.js', 'build-material.js', 'veg-rocks.js']) assert.match(src(f), /air: true, lit: /, f);
+  assert.match(src('rider-shading.js'), /skip: 'bKind == 2'/);
+  assert.match(src('lite.js'), /air && opts\.lit \? objectLit\(opts\.lit\) : ''/);
+});
+
+test('passe finale : lectures aux coordonnées préparées par le vertex shader', () => {
+  const s = require('fs').readFileSync(path.join(MONDE, 'lite.js'), 'utf8'), frag = s.slice(s.indexOf('const FINAL_FRAG'), s.indexOf('const EYE_FRAG'));
+  assert.equal((frag.match(/texture\(t(Src|Halo), v(Uv|NS\.xy|NS\.zw|EW\.xy|EW\.zw)\)/g) || []).length, 6);
+  assert.doesNotMatch(frag, /textureLod\(t(Src|Halo)/);
+});

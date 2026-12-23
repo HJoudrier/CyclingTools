@@ -512,8 +512,10 @@ vec3 partSurface(int RG, int code, bool ok, float px, float crowd, vec4 s0, vec4
 
 vec3 bodyAlbedo() {
   int row = int(vSkinTone.w + 0.5);
-  vec4 s0 = rowState(0, row), s1 = rowState(1, row), s2 = rowState(2, row), s3 = rowState(3, row), s4 = rowState(4, row);
   int RG = int(vRef.w + 0.5);
+  // la pose ne sert qu'aux plis du tissu, le regard qu'aux yeux
+  vec4 s0 = rowState(0, row), s1 = DETAIL ? rowState(1, row) : vec4(0.0), s2 = vec4(0.0), s3 = rowState(3, row), s4 = vec4(0.0);
+  if (RG == ${R.EYE}) { s2 = rowState(2, row); s4 = rowState(4, row); }
   float px = length(fwidth(vRef.xyz)) * 0.6;
   int code = int(vLoc.w + 0.5); bool ok = abs(vLoc.w - float(code)) < 0.02 && fwidth(vLoc.w) < 0.02;
   bRough = 0.5; bMetal = 0.0; bCoat = 0.0; bCoatR = 0.15; bSheen = vec3(0.0); bAO = vFx.x; bH = 0.0; bSss = 0.0; bSpec = 1.0; bKind = 0;
@@ -564,6 +566,8 @@ vec3 bodyAlbedo() {
 /** Éclairage direct : peau (diffusion par canal), cheveux (Kajiya et Kay), sinon le modèle physique de three.js. */
 const BODY_LIGHT = /* glsl */`
 vec3 bN0;      // normale lissée (sans relief), repère de vue
+// part éclairée par canal, sans relief (éclairage court) : même profil que RE_Direct_Rider
+vec3 skinWrap(float nl) { if (bSss < 0.01) return vec3(max(nl, 0.0)); vec3 w = bSss * (0.35 + 0.65 * vFx.y) * vec3(0.36, 0.17, 0.11); return clamp((nl + w) / ((1.0 + w) * (1.0 + w)), 0.0, 1.0); }
 void RE_Direct_Rider(const in IncidentLight l, const in vec3 gp, const in vec3 N, const in vec3 Vd, const in vec3 Nc, const in PhysicalMaterial m, inout ReflectedLight o) {
   if (bKind == 2) {
     vec3 T = bHairT, H = normalize(l.direction + Vd);
@@ -598,6 +602,12 @@ void RE_Direct_Rider(const in IncidentLight l, const in vec3 gp, const in vec3 N
 #undef RE_Direct
 #define RE_Direct RE_Direct_Rider
 `;
+
+/** Éclairage court du téléphone (objectLit, mat-lite.js) : la peau garde sa diffusion par canal ; les cheveux, le leur, au complet. */
+const SHORT = {
+  ao: 'bAO', aoS: 'clamp(pow(nv + bAO, 1.0 + 6.0 * bAO) - 1.0 + bAO, 0.0, 1.0)', spec: 'bSpec', rough: 'mix(rg, clamp(bCoatR + 0.12 + gr, 0.0525, 1.0), 0.5 * bCoat)',
+  at: 'L * 0.02 - vViewPosition', diffuse: 'skinWrap(nl)', amb: 'mix(vec3(1.0), vec3(1.05, 0.985, 0.96), bSss)', skip: 'bKind == 2',
+};
 
 /** Matériau du corps et matériau d'ombre ; U : uniformes communs des coureurs ; crowdRow : première ligne du public. */
 export function bodyMaterial(engine, U, colors, crowdRow) {
@@ -669,7 +679,7 @@ export function bodyMaterial(engine, U, colors, crowdRow) {
         if (bKind == 2) { radiance *= 0.25; }`);
   };
   m.customProgramCacheKey = () => 'body-v15' + (tel ? 't' : '');
-  engine.prepare(m, { kind: KIND.CHARACTER, air: true });
+  engine.prepare(m, { kind: KIND.CHARACTER, air: true, lit: SHORT });
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, U);

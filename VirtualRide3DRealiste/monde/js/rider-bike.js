@@ -226,7 +226,7 @@ export function bikeMaterial(engine, U) {
       .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nirradiance *= kAO; iblIrradiance *= kAO; radiance *= kAO;');
   };
   m.customProgramCacheKey = () => 'bike-v3' + (tel ? 't' : '');
-  engine.prepare(m, { kind: KIND.CHARACTER, air: true });
+  engine.prepare(m, { kind: KIND.CHARACTER, air: true, lit: { ao: 'kAO', aoS: 'kAO', rough: 'mix(rg, clamp(kCoatR + 0.1 + gr, 0.0525, 1.0), 0.6 * kCoat)' } });
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (shader) => {
     shader.uniforms.uBones = U.uBones;

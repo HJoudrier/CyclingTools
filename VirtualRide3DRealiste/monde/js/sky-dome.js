@@ -40,7 +40,8 @@ float bolt(vec3 d) {
 #endif
 void main() {
   vec3 d = normalize(vDir);
-  vec3 L = skyView(d) * uSunE;
+  vec2 at = skyUv(d);
+  vec3 L = textureLod(uSkyView, at, 0.0).rgb * uSunE;
   float above = smoothstep(-0.02, 0.005, d.y);
   vec4 cl = d.y > -0.017 ? skyPano(d) : vec4(0.0);
   vec3 trait = vec3(0.0);     // éclair, devant les nuages
@@ -88,7 +89,8 @@ void main() {
   }
   // brume : le bas du ciel se fond dans le lointain (la même couleur que le brouillard)
   float od = uFogDensity * exp(-max(uCam.y - uFogBase, -200.0) / uFogHeight) * uFogHeight / max(d.y + 0.012, 0.012);
-  L = mix(skyLut(vec3(d.x, max(d.y, 0.015), d.z)) * uSunE, L, exp(-min(od * 0.8, 20.0) * smoothstep(0.5, 0.0, d.y)));
+  // au-dessus de 30°, elle n'y ajoute rien ; ailleurs, sauf au ras de l'horizon, la même case de la table que le ciel dégagé
+  if (d.y < 0.5) L = mix(textureLod(uSkyLut, d.y > 0.015 ? at : skyUv(vec3(d.x, 0.015, d.z)), 0.0).rgb * uSunE, L, exp(-min(od * 0.8, 20.0) * smoothstep(0.5, 0.0, d.y)));
   gl_FragColor = vec4(L + trait, 1.0);
 }
 `;
