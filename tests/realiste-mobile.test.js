@@ -129,6 +129,17 @@ test('mobile : les corps allégés gardent tous leurs membres', async () => {
   }
 });
 
+test('mobile : le halo est refait dès que la résolution change, sans attendre son tour', async () => {
+  const { LiteEngine } = await imp('lite.js'), any = () => new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => 1 : any(), set: () => true, apply: () => any() });
+  const drawn = [], E = new Proxy({ frame: 1, scale: 1, outW: 800, outH: 400, Q: { maxPx: 1e6 }, W: 0, H: 0, ctx: {}, frameHooks: [], cut: false, csm: null, halo: { uniforms: any() }, draw: (m) => drawn.push(m), _applyScale: LiteEngine.prototype._applyScale },
+    { get: (t, k) => k in t ? t[k] : k === 'haloLost' ? undefined : any() });
+  const halo = (frame) => { drawn.length = 0; E.frame = frame; LiteEngine.prototype.render.call(E, 1 / 30); return drawn.includes(E.halo); };
+  assert.equal(halo(1), false, 'une image sur deux en temps normal');
+  E.scale = 0.67; E._applyScale();
+  assert.equal(halo(1), true, 'taille changée : refait tout de suite');
+  assert.equal(halo(1), false, 'puis retour au rythme normal');
+});
+
 test('mobile : les sommets compactés gardent leurs valeurs', async () => {
   const { packGeometry } = await imp('riders.js'), { buildBike } = await imp('bike.js'), THREE = await import(pathToFileURL(path.join(MONDE, '../vendor/three/three.module.min.js')).href);
   const g = buildBike({ frame: 'aero', wheels: 'c65' }, 2).static, src = {}; for (const k in g.attributes) src[k] = g.attributes[k];

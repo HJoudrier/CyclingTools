@@ -256,6 +256,7 @@ export class LiteEngine extends Engine {
     this.shared.uRes.value.set(W, H);
     this.rtScene.setSize(W, H);
     this.rtHalo.setSize(Math.max(2, W >> 2), Math.max(2, H >> 2));
+    this.haloLost = true;   // taille changée : contenu perdu, à refaire dès cette image (sinon un éclair sombre)
     this.halo.uniforms.uTexel.value.set(1.5 / W, 1.5 / H);
     this.finalMat.uniforms.uTexel.value.set(1 / W, 1 / H);
     this.finalMat.uniforms.uAspect.value = W / H;
@@ -297,7 +298,7 @@ export class LiteEngine extends Engine {
     r.setRenderTarget(this.csm ? this.csm.atlas : this.rtScene);
     r.render(this.scene, cam);
     // halo et mesure de l'image : une image sur deux et une sur six ; à cette échelle, le retard ne se voit pas
-    if (ctx.cut || this.frame % 2 === 0) this.draw(this.halo, this.rtHalo);
+    if (ctx.cut || this.haloLost || this.frame % 2 === 0) { this.draw(this.halo, this.rtHalo); this.haloLost = false; }
     this._eyeT = (this._eyeT || 0) + dt;
     if (ctx.cut || this.frame % 6 === 0) {
       this.eye.uniforms.uMix.value = ctx.cut ? 1 : 1 - Math.exp(-this._eyeT * 1.6);
