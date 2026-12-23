@@ -46,9 +46,10 @@ export function meanLuminance(s) {
 }
 
 /** Exposition pour une luminance moyenne, selon la règle de l'exposition automatique (js/post/exposure.js) : { k (facteur), key (gris moyen
- *  visé dans l'image exposée : plus bas la nuit, qui doit rester la nuit) }. */
+ *  visé dans l'image exposée : plus bas la nuit, qui doit rester la nuit) }. La nuit est un demi-diaphragme plus claire que sur grand écran :
+ *  un téléphone se regarde rarement dans le noir. */
 export function exposureFor(L) {
-  const ev = Math.max(9.2, Math.min(18, Math.log2(L * NITS * 8))), key = 0.085 + 0.095 * smooth(9.5, 13.5, ev);
+  const ev = Math.max(9.2, Math.min(18, Math.log2(L * NITS * 8))), key = (0.085 + 0.095 * smooth(9.5, 13.5, ev)) * (1.55 - 0.55 * smooth(9.2, 11.5, ev));
   return { k: key * NITS * 8 * Math.pow(2, -ev), key: key * Math.min(1, L * NITS * 8 / Math.pow(2, 9.2)) };
 }
 

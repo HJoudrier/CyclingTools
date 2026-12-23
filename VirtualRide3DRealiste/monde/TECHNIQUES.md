@@ -627,3 +627,33 @@ Fuites : monde reconstruit trois fois dans la même page, mêmes géométries, t
   relais (20 places sur 74 au dernier relevé, dont aucune à cause des maisons ou du public). Six points contrôlés à l'image.
 - Neige de jour : la bande claire n'était pas le phare mais la neige laissée sur l'axe de la route ; elle est maintenant en plaques.
   Le faisceau des feux est par ailleurs éteint de jour (vérifié à midi sous la neige).
+
+## Moteur léger : téléphones et consoles portables
+
+Fichiers : `js/lite.js` (passes), `js/quality.js` (choix et réglages), `js/simplify.js` (corps allégés), et une table `LIGHT` en tête de chaque système.
+
+**Principe.** La carte graphique d'un téléphone dessine par tuiles : ce qui coûte, c'est de changer de cible, de relire une image et de remplir des tampons larges. Le moteur léger dessine donc la scène entière en **une passe**, et chaque matériau fait lui-même ce que le moteur complet fait en plusieurs passes plein écran.
+
+| Moteur complet | Moteur léger |
+| --- | --- |
+| cible HDR flottante et G-buffer | une cible entière RGB10_A2 multi-échantillonnée ; la lumière exposée c y est rangée sous la forme √(c / (1 + c)) |
+| brouillard, ombre des nuages et exposition en passes plein écran | calculés dans chaque matériau |
+| accumulation temporelle | multi-échantillonnage × 2, découpe des feuillages adoucie par la couverture |
+| illumination globale par sondes | lumière du ciel, tirée de son image filtrée selon la rugosité |
+| exposition mesurée sur l'image | exposition calculée d'après le ciel, corrigée par une petite mesure ; nuit un demi-diaphragme plus claire |
+| halo en plusieurs niveaux, objectif complet | un halo, vignettage, la même table d'étalonnage |
+| silhouettes par grille grossière | corps d'origine allégé par fusion d'arêtes : 640 triangles pour un spectateur lointain, membres compris |
+
+**Coût mesuré** (`tools/audit-rendu.js --limites mobile`, qui coupe les extensions et bride les limites comme un téléphone ; 20 coureurs, parcours « marmottes »). Les budgets sont dans `tools/budgets-rendu.json`.
+
+| | Budget téléphone | Mobile, jour | pluie | nuit | Budget portable | Portable, jour |
+| --- | --- | --- | --- | --- | --- | --- |
+| Appels de dessin | 250 | 180 | 162 | 163 | 500 | 283 |
+| Triangles | 600 000 | 511 000 | 467 000 | 472 000 | 2 000 000 | 1 788 000 |
+| Passes | 8 | 7 | 7 | 7 | 14 | 11 |
+| Textures et tampons | 256 Mo | 235 Mo | 235 Mo | 235 Mo | 768 Mo | 464 Mo |
+| Programmes | 80 | 79 | 80 | 80 | 120 | 79 |
+
+Aux endroits les plus chargés du parcours « campagne », en Mobile : village 519 000 triangles, arrivée avec public 566 000. Dans la scène à contre-jour en portrait, l'audit relève 9 passes : à moins d'une image par seconde (rendu logiciel), les mises à jour espacées dans le temps tombent toutes à chaque image. Au pas de temps de 1/30 s, la même scène en demande 7 à 8, 7,3 en moyenne.
+
+**Pas vérifié** : aucun essai sur un vrai téléphone ni sur une vraie console portable. Les appels, triangles, passes et octets sont exacts ; la cadence, la chauffe et la batterie ne sont pas connues. La mémoire et les programmes de shader sont proches du budget : ajouter un matériau en Mobile demande d'en retirer un.

@@ -75,6 +75,7 @@ export class Bridge {
       if (!down || !this.ready) return;
       const tap = performance.now() - down.t < 350 && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 12;
       down = null;
+      if (this.embedded) this.post({ type: 'touch' });      // la page profite du geste pour passer en plein écran (téléphone)
       if (tap) this.app.camera();
     });
     this.app.setSound(false);

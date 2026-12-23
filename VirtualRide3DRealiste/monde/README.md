@@ -1,6 +1,6 @@
 # Virtual Ride 3D Réaliste — le monde réaliste 🏔️
 
-La course de PaceYourRide dans un **monde 3D réaliste**, rendu dans le navigateur avec [three.js](https://threejs.org) (r185, WebGL 2), pour **PC et consoles de salon** : il demande une carte graphique (ombres en cascade, illumination globale, post-traitement HDR, herbe en géométrie, forêts jusqu'à l'horizon). Il remplace le paysage cartoon de Bike3D sur l'écran de course de l'application **Virtual Ride 3D Réaliste** (`VirtualRide3DRealiste/`), avec **le même protocole** : PaceYourRide simule, ce monde montre.
+La course de PaceYourRide dans un **monde 3D réaliste**, rendu dans le navigateur avec [three.js](https://threejs.org) (r185, WebGL 2), du **téléphone** au **PC**. Deux moteurs dessinent le même monde : le **complet** pour PC et consoles de salon (ombres en cascade, illumination globale, post-traitement HDR, herbe en géométrie, forêts jusqu'à l'horizon) et le **léger** pour téléphones, tablettes et consoles portables (qualités Mobile et Portable, voir [Qualités](#qualités)). Il remplace le paysage cartoon de Bike3D sur l'écran de course de l'application **Virtual Ride 3D Réaliste** (`VirtualRide3DRealiste/`), avec **le même protocole** : PaceYourRide simule, ce monde montre.
 
 **Le même monde que l'univers cartoon.** Le tracé (`B3D.Route`) et le paysage (`B3D.Landscape` : relief, rivières et ponts, lacs et mares, villages, champs, forêts, alpages, biomes) sont ceux de Bike3D, chargés depuis `VirtualRide3D/univers/js/` avec **la même graine** : tous les joueurs d'une course en direct roulent dans le même monde, et c'est le même monde que dans Virtual Ride 3D, rendu autrement.
 
@@ -12,14 +12,14 @@ Le détail technique par technique (fait, équivalent, impossible en WebGL 2, no
 - Seul, en démonstration : `VirtualRide3DRealiste/monde/index.html` (servir la racine du dépôt : `python3 -m http.server 8000`, puis `http://localhost:8000/VirtualRide3DRealiste/monde/`). Un parcours d'exemple de Bike3D et un peloton qui roule tout seul ; ↑ ↓ la puissance, ← → la place sur la route, C la caméra.
 - Page d'essai du pont (développement, non publiée) : `monde/tools/essai-pont.html` joue le rôle de PaceYourRide (parcours d'exemple, peloton, météo et heure réglables, revêtements).
 
-Il faut un navigateur récent avec **WebGL 2** (Chrome, Edge, Firefox, Safari ; le navigateur de la Xbox, Edge, convient) et une carte graphique. Les pages sont des **modules ES** : elles doivent être servies (pas d'ouverture par double-clic).
+Il faut un navigateur récent avec **WebGL 2** (Chrome, Edge, Firefox, Safari ; le navigateur de la Xbox, Edge, convient) ; sur PC, une vraie carte graphique pour Moyenne, Haute et Ultra. Les pages sont des **modules ES** : elles doivent être servies (pas d'ouverture par double-clic).
 
 ### Paramètres de l'adresse
 
 | Paramètre | Effet |
 | --- | --- |
-| `q=moyenne`, `haute`, `ultra` | qualité graphique (celle choisie dans le menu ⚙️ est gardée ; `haute` par défaut) |
-| `scale=0.6` | résolution fixe (de 0,3 à 1) ; sans lui, résolution adaptative visant 60 images par seconde |
+| `q=mobile`, `portable`, `moyenne`, `haute`, `ultra` | qualité graphique (celle choisie dans le menu ⚙️ est gardée ; sinon, d'après l'appareil : téléphone → `mobile`, tablette et console portable → `portable`, le reste → `haute`) |
+| `scale=0.6` | résolution fixe (de 0,3 à 1) ; sans lui, résolution adaptative visant 60 images par seconde (30 en `mobile`) |
 | `stats=1` | images par seconde, résolution, appels de dessin, triangles, et le détail de chaque passe (temps de la carte graphique sous Chrome et Edge, sinon du processeur) |
 | `hud=1` | compteur de la vue |
 | `cam=chase`, `tv`, `heli`, `rider`, `roadside`, `drone`, `auto` | caméra de départ |
@@ -59,7 +59,7 @@ Le menu ⚙️ règle la qualité, la résolution adaptative, l'affichage des me
 
 ## Ordre des passes
 
-Une image (`js/engine.js`) :
+Une image du moteur complet (`js/engine.js`) :
 
 1. ombres en cascade ;
 2. passe opaque : couleur HDR et G-buffer (normale, rugosité, vitesse, couleur de base), sans multi-échantillonnage ;
@@ -72,7 +72,33 @@ Une image (`js/engine.js`) :
 
 Avant la passe opaque, les systèmes font leurs propres calculs sur la carte graphique (sondes, brouillard volumétrique, simulations).
 
+Une image du **moteur léger** (`js/lite.js`), faite pour les cartes graphiques à tuiles des téléphones, qui paient cher chaque changement de cible :
+
+1. ombres en cascade, petites et bornées au proche (les lointaines ne sont pas refaites à chaque image) ;
+2. toute la scène en une passe multi-échantillonnée, dans une cible entière de 4 octets par pixel : chaque matériau calcule sa brume, l'ombre des nuages et son exposition ;
+3. halo (une image sur deux) et mesure de la lumière (une sur six) ;
+4. image finale : halo, vignettage, étalonnage, netteté, tramage, puis l'écran.
+
 ## Qualités
+
+### Mobile et Portable (moteur léger)
+
+| | Mobile | Portable |
+| --- | --- | --- |
+| Pour | téléphone | tablette, console portable (Steam Deck, ROG Ally, Legion Go) |
+| Cadence visée par la résolution adaptative | 30 images par seconde | 60 |
+| Pixels calculés, au plus | 0,92 million | 1,08 million |
+| Anticrénelage | multi-échantillonnage × 2 | multi-échantillonnage × 2 |
+| Ombres portées | jusqu'à 90 m | jusqu'à 200 m |
+| Terrain (trois niveaux) | 150 m / 700 m / 3,2 km | 260 m / 1 km / 4,2 km |
+| Herbe | 46 m | 58 m |
+| Lampes locales par bloc, au plus | 3 | 5 |
+| Gouttes ou flocons, au plus | 3 500 | 7 000 |
+| Public | jusqu'à 95 m, un sur deux au-delà de 25 m | jusqu'à 200 m |
+
+Ce que le moteur léger n'a pas : illumination globale par sondes, occlusion, reflets et lumière indirecte en espace écran, brouillard volumétrique, accumulation temporelle, profondeur de champ et flou de mouvement, traces dans l'herbe. L'eau y reflète le ciel seul. Il n'utilise ni filtrage des textures flottantes ni mélange dans des cibles flottantes, que beaucoup de téléphones n'ont pas.
+
+### Moyenne, Haute et Ultra (moteur complet)
 
 | | Moyenne | Haute (défaut) | Ultra |
 | --- | --- | --- | --- |
@@ -110,6 +136,7 @@ Les fichiers sont dans `js/`, sauf mention contraire.
 | `index.html`, `css/monde.css` | la vue : chargement, annonces, compteur de la fenêtre à part, boutons, réglages |
 | `main.js`, `world.js` | démarrage et boucle ; le monde d'un parcours (tracé et paysage de Bike3D) et ses systèmes |
 | `engine.js`, `gbuffer.js`, `surface.js` | passes et qualités ; G-buffer ; extensions communes aux matériaux éclairés |
+| `quality.js`, `lite.js` | qualités, choix d'après l'appareil et réglages par palier ; moteur léger (Mobile, Portable) |
 | `shadows.js`, `shadow-relief.js` | ombres en cascade ; ombre longue du relief |
 | `gi.js`, `gi-glsl.js`, `heightfield.js` | illumination globale par sondes et le monde simplifié qu'elle parcourt |
 | `lights.js`, `lights-units.js`, `lights-cluster.js`, `lights-sources.js` | lumières locales : unités, répartition par blocs, lampes du monde |
@@ -123,7 +150,7 @@ Les fichiers sont dans `js/`, sauf mention contraire.
 | `roadside.js`, `village-plan.js`, `village-build.js` | bord de route ; plan et construction des villages |
 | `build-kit.js`, `build-house.js`, `build-church.js`, `build-lines.js`, `build-material.js`, `build-textures.js`, `build-stream.js` | décor construit : pièces, maisons, église, ouvrages en ligne, matériau, textures, chargement par îlots |
 | `props.js`, `props-kit.js`, `props-batch.js`, `props-signs.js` | mobilier, accessoires et panneaux |
-| `riders.js`, `rider-anim.js`, `rider-crowd.js`, `rider-shading.js`, `rider-bike.js` | coureurs, animation, public, matières du corps et du vélo |
+| `riders.js`, `rider-anim.js`, `rider-crowd.js`, `rider-shading.js`, `rider-bike.js`, `simplify.js` | coureurs, animation, public, matières du corps et du vélo ; corps allégés par fusion d'arêtes |
 | `body.js`, `rider-sdf.js`, `rider-head.js`, `rider-hands.js`, `bike.js`, `cloth.js`, `hair.js` | modelage du corps, de la tête et des mains ; vélos ; tissus ; cheveux |
 | `water.js`, `water-shader.js`, `water-waves.js` | lacs, mares, rivières |
 | `vfx.js`, `vfx-presets.js`, `vfx-shader.js`, `vfx-fluid.js`, `vfx-debris.js`, `vfx-cover.js` | particules, fumée, bidons |
