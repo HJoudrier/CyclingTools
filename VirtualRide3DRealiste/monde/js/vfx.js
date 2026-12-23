@@ -166,7 +166,7 @@ export class Vfx {
     const cold = breathVisible(T, env ? Number(env.rh) : NaN), O = this._o, d = this._dir, p = this._v;
     O.dir = d;
     for (const o of near) {
-      const q = W.path.sample(o.s, this.q), lat = o.lat || 0, v = o.v || 0, x = q.x + q.rx * lat, z = q.z + q.rz * lat, y = q.y + 0.04;
+      const q = W.path.sample(o.s, this.q), lat = o.lat || 0, v = o.v || 0, x = q.x + q.rx * lat, z = q.z + q.rz * lat, y = q.y + 0.04 + (W.roadLift ? W.roadLift(o.s, lat) : 0);
       let st = this.riders.get(o.id);
       if (!st) { st = { souffle: Math.random() * 2, surf: '', s: o.s }; this.riders.set(o.id, st); }
       const surf = W.surfaceAt(o.s), r = wheelRates(surf, v, wet, this.r);

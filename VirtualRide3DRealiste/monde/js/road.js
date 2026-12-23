@@ -95,6 +95,24 @@ function roadMaterial(world, uniforms) {
   return m;
 }
 
+/** Profil en travers de la chaussée, demi-largeur h : [décalage (m), hauteur (m) par rapport à son bord], de gauche à droite ; bombée au
+ *  centre, accotements qui descendent. */
+export function roadProfile(h) {
+  const cr = Math.min(0.06, 0.02 * h);
+  return [
+    [-(h + 1.2), -0.15], [-(h + 0.45), -0.05], [-h, 0], [-h * 0.55, cr * 0.7], [0, cr],
+    [h * 0.55, cr * 0.7], [h, 0], [h + 0.45, -0.05], [h + 1.2, -0.15],
+  ];
+}
+
+/** Hauteur de la chaussée (m, par rapport à son bord) à lat mètres de l'axe : ce qui roule dessus se pose là. */
+export function roadRise(lat, h) {
+  const P = roadProfile(h);
+  if (lat <= P[0][0]) return P[0][1];
+  for (let k = 1; k < P.length; k++) if (lat <= P[k][0]) { const [a, y0] = P[k - 1], [b, y1] = P[k]; return y0 + (y1 - y0) * (lat - a) / (b - a); }
+  return P[P.length - 1][1];
+}
+
 /** Construit la chaussée : un maillage par tronçon de 200 m (les tronçons hors de vue ne sont pas dessinés). */
 export function buildRoad(world) {
   const { engine, landscape: L, route, path } = world;
@@ -119,14 +137,6 @@ export function buildRoad(world) {
     for (let k = Math.max(0, i - reach); k <= Math.min(n - 1, i + reach); k++) c = Math.max(c, Math.abs(route.curv[k]));
     cont[i] = c > 1 / 180 ? 1 : 0;
   }
-  // profil en travers : décalages (m, au-delà du bord de la chaussée pour les accotements) et hauteur
-  const prof = (h) => {
-    const cr = Math.min(0.06, 0.02 * h);   // bombement
-    return [
-      [-(h + 1.2), -0.15], [-(h + 0.45), -0.05], [-h, 0], [-h * 0.55, cr * 0.7], [0, cr],
-      [h * 0.55, cr * 0.7], [h, 0], [h + 0.45, -0.05], [h + 1.2, -0.15],
-    ];
-  };
   const NP = 9, far = [];      // paliers légers : tronçons lointains, aux sections plus espacées
   for (let s0 = 0; s0 < route.sEnd; s0 += CH) {
     const s1 = Math.min(route.sEnd, s0 + CH);
@@ -140,7 +150,7 @@ export function buildRoad(world) {
       const i = Math.min(n - 1, Math.round(s / sp));
       const dup = route.dup[i];
       if (first) { ox = q.x; oy = q.y; oz = q.z; first = false; }
-      const h = halfAt(i), P = prof(h);
+      const h = halfAt(i), P = roadProfile(h);
       const base = vcount;
       for (let k = 0; k < NP; k++) {
         const [lat, dy] = P[k];

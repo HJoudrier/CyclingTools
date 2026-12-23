@@ -84,6 +84,34 @@ export function eyeMesh(HF, sx, n = 16) {
 export const helmetRim = (f) => -0.002 + 0.24 * f + 0.28 * Math.max(0, f - 0.045) - 0.006 * Math.exp(-(((f + 0.035) / 0.04) ** 2));
 
 /**
+ * Casque plein, sans aération : la coque (shell, champ de distance) lue le long de rayons partis de son centre, du sommet au bord. Peu de
+ * triangles, une silhouette et un bord lisses ; puis l'épaisseur du bord et un retour sombre vers l'intérieur. segs : facettes du tour,
+ * rings : du sommet au bord. Rend {pos, nor, loc, index}, comme eyeMesh.
+ */
+export function helmetMesh(HF, shell, segs, rings) {
+  const { at, U, F, H, hs, uf } = HF, C = at(0, 0.026, -0.016), pos = [], nor = [], loc = [], index = [], d = V(0, 0, 0), p = V(0, 0, 0);
+  const cast = (th, ph) => {                                       // point de la coque dans la direction (angle au sommet, tour)
+    d.copy(U).multiplyScalar(Math.cos(th)).addScaledVector(X, Math.sin(th) * Math.cos(ph)).addScaledVector(F, Math.sin(th) * Math.sin(ph));
+    let a = 0, b = 0.3; for (let k = 0; k < 26; k++) { const m = (a + b) / 2; p.copy(C).addScaledVector(d, m); if (shell(p.x, p.y, p.z) < 0) a = m; else b = m; }
+    return p;
+  };
+  const above = (q) => { const [u, f] = uf(q.y, q.z); return u - helmetRim(f); };
+  const put = (q, n, inner) => { const [u, f] = uf(q.y, q.z); pos.push(q.x, q.y, q.z); nor.push(n.x, n.y, n.z); loc.push((q.x - H.x) / hs, u, f, 10 + inner); };
+  const grad = (q) => { const e = 1e-3; return V(shell(q.x + e, q.y, q.z) - shell(q.x - e, q.y, q.z), shell(q.x, q.y + e, q.z) - shell(q.x, q.y - e, q.z), shell(q.x, q.y, q.z + e) - shell(q.x, q.y, q.z - e)).normalize(); };
+  const rows = rings + 4, down = U.clone().negate();
+  for (let s = 0; s <= segs; s++) {
+    const ph = s / segs * Math.PI * 2;
+    let a = 0.5, b = 2.6; for (let k = 0; k < 24; k++) { const m = (a + b) / 2; if (above(cast(m, ph)) > 0) a = m; else b = m; }
+    for (let k = 0; k <= rings; k++) { const q = cast(a * k / rings, ph).clone(); put(q, grad(q), 0); }
+    const e = cast(a, ph).clone(), n = grad(e), out = n.clone().addScaledVector(U, -n.dot(U)).normalize();   // vers l'extérieur, dans le plan du bord
+    const lip = e.clone().addScaledVector(out, -0.004).addScaledVector(U, -0.004), inn = e.clone().addScaledVector(out, -0.018).addScaledVector(U, -0.001), up = inn.clone().addScaledVector(U, 0.028).addScaledVector(out, -0.006);
+    put(lip, out.clone().addScaledVector(U, -0.8).normalize(), 0); put(inn, down, 1); put(up, out.clone().negate(), 1);
+  }
+  for (let s = 0; s < segs; s++) for (let k = 0; k < rows - 1; k++) { const i = s * rows + k, j = i + rows; if (k) index.push(i, j, i + 1); index.push(i + 1, j, j + 1); }
+  return { pos: new Float32Array(pos), nor: new Float32Array(nor), loc: new Float32Array(loc), index };
+}
+
+/**
  * Accessoires de la tête : [{ d, part, h (pas de grille relatif), inner(x, y, z) → part intérieure sombre (0 à 1), cull }].
  * part : 'helmet', 'lens', 'strap', 'hair'. detail : aérations, molette, branches (le modèle vu de près).
  */
@@ -136,6 +164,7 @@ export function headgear(HF, M, gear, detail) {
         vent(sx * 0.03, -0.112, sx * 0.027, -0.142, 0.0085, 0.01);
       }
     }
+    if (gear.solid) vents.length = 0;                    // casque plein
     const peak = city ? [at(0, 0.052, 0.1), at(0, 0.043, 0.142)] : null;
     const shell = (x, y, z) => {
       let d = sdEllipsoidF(x, y, z, E);
@@ -143,7 +172,7 @@ export function headgear(HF, M, gear, detail) {
       return d;
     };
     P.push({
-      part: 'helmet',
+      part: 'helmet', shell: gear.solid && !city ? shell : null,
       d: (x, y, z) => {
         const s = shell(x, y, z), [u, f] = uf(y, z);
         let d = Math.max(s, -(s + 0.021));                             // coque de 21 mm
@@ -154,7 +183,7 @@ export function headgear(HF, M, gear, detail) {
             const p = vents[i], dx = x - p.cx, dy = y - p.cy, dz = z - p.cz, m = p.R + 0.02;
             if (dx * dx + dy * dy + dz * dz < m * m) d = carve(d, p.d(x, y, z), 0.006);
           }
-        } else if (!aero) {
+        } else if (!aero && !gear.solid) {
           const lx = (x - H.x) / hs;
           for (const c of [-0.05, -0.025, 0, 0.025, 0.05]) {
             const len = Math.abs(c) > 0.04 ? 0.045 : Math.abs(c) > 0.01 ? 0.065 : 0.078;
@@ -167,7 +196,7 @@ export function headgear(HF, M, gear, detail) {
       inner: (x, y, z) => Math.max(0, Math.min(1, -shell(x, y, z) / 0.02)),       // profondeur sous la coque (20 mm : 1)
       cull: (x, y, z) => { const [u, f] = uf(y, z); return u > helmetRim(f) + 0.02 && shell(x, y, z) < -0.017; },
     });
-    if (detail) {
+    if (detail && !gear.solid) {
       // calotte sombre sous la coque : par les aérations, on voit la chevelure dans l'ombre, pas le jour de l'autre côté
       const C = ell(at(0, 0.017, -0.01), U, X, 0.0775 * hs, 0.092 * hs, 0.1 * hs);
       P.push({ part: 'helmet', grid: 0.016, d: (x, y, z) => { const [u, f] = uf(y, z); return Math.max(sdEllipsoidF(x, y, z, C), helmetRim(f) + 0.012 - u); }, inner: () => 1 });

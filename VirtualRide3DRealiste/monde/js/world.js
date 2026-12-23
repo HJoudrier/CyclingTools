@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { Atmosphere } from './atmosphere.js';
 import { Terrain } from './terrain.js';
-import { RoadPath, buildRoad, SURFACE_IDS, SURFACE_INFO } from './road.js';
+import { RoadPath, buildRoad, roadRise, SURFACE_IDS, SURFACE_INFO } from './road.js';
 import { bakeAll } from './textures.js';
 import { GI } from './gi.js';
 import { Lights } from './lights.js';
@@ -130,6 +130,12 @@ export class World {
   halfAt(s) {
     const L = this.landscape, i = clamp(Math.round(s / this.route.spacing), 0, this.route.n - 1);
     return L.bridgeMask[i] ? L.roadHalf : L.surfHalf[i];
+  }
+
+  /** Hauteur (m) de la chaussée bombée au-dessus de son bord, à lat mètres de l'axe : interpolée d'un mètre à l'autre, comme le maillage. */
+  roadLift(s, lat) {
+    const a = Math.floor(s), y = roadRise(lat, this.halfAt(a));
+    return y + (roadRise(lat, this.halfAt(a + 1)) - y) * (s - a);
   }
 
   /** Revêtement (identifiant) à l'abscisse s. */

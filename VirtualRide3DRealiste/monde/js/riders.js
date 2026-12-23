@@ -8,7 +8,7 @@
    Matières : rider-shading.js (corps), rider-bike.js (vélos) ; cheveux : hair.js ; public : rider-crowd.js. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { restJoints, buildBody, restInverse, morphology } from './body.js';
+import { REGION, restJoints, buildBody, restInverse, morphology } from './body.js';
 import { buildBike, plan, normGear } from './bike.js';
 import { bodyMaterial, kitAtlas, packTint, COL, ST, ROW_W } from './rider-shading.js';
 import { bikeMaterial, veilGeometry, veilMaterial, PIECE } from './rider-bike.js';
@@ -116,6 +116,9 @@ export function pickLod(lod, d, D, first, room, hold) {
   return d < f && first && room ? 0 : d < m ? 1 : 2;
 }
 
+// allègement du corps : le casque a déjà le nombre de facettes voulu, le retoucher le cabosserait
+const isHelmet = (g, i) => g.attributes.aRef.getW(i) === REGION.HELMET;
+
 export class Riders {
   /** opts : {me : {name, color, gear}} */
   constructor(world, opts) {
@@ -174,7 +177,8 @@ export class Riders {
   /** Modèle (corps fin et simplifiés, vélo) d'un équipement, avec ses lots instanciés. */
   _model(key, G, cap) {
     if (this.models.has(key)) return this.models.get(key);
-    const me = cap === 1, D = this.detail, lite = !!D.body, bike = lite ? buildBike(G, me ? 0 : D.parts, { thin: me ? D.thin : true, parts: true }) : buildBike(G);
+    const me = cap === 1, D = this.detail, lite = !!D.body, bike = lite ? buildBike(G, me ? 0 : D.parts, { thin: me ? D.thin : true, parts: true, round: true }) : buildBike(G);
+    const wear = lite ? Object.assign({ solid: true }, G) : G;      // paliers légers : casque plein, à la surface lisse (js/rider-head.js)
     // le corps ne dépend que de la morphologie, de la position et de la tenue : les coureurs virtuels le partagent
     const bodyKey = me ? key : 'bot|' + G.sex;
     let BD = this.bodies.get(bodyKey);
@@ -183,7 +187,7 @@ export class Riders {
       const P = plan(bike.layout, G.position, false, morph);
       const J = restJoints(P, bike.layout.BB, morph);
       const [h, head, hand] = me ? D.me : D.bot;
-      let fineGeo = buildBody(J, G, h, { head, hand });
+      let fineGeo = buildBody(J, wear, h, { head, hand });
       const pony = G.sex === 'f' && G.helmet !== 'none' && G.helmet !== 'tt';
       let hair = null;
       if (pony) {
@@ -192,18 +196,18 @@ export class Riders {
         fineGeo = mergeGeometries([fineGeo, ponytailGeometry(J, morph, COL.HAIR, me ? D.strands : 36)]);
       }
       // au loin : une maille plus grosse, ou en mode léger le corps intermédiaire allégé (js/simplify.js) ; pour le joueur, ce modèle ne sert qu'aux ombres
-      let midGeo = me ? null : buildBody(J, G, lite ? D.body : 0.021);
-      const coarseGeo = lite ? simplify(midGeo || buildBody(J, G, D.body), D.tris) : buildBody(J, G, 0.036);
-      if (D.full) fineGeo = simplify(fineGeo, D.full[me ? 0 : 1]);
-      if (D.half && midGeo) midGeo = simplify(midGeo, D.half);
+      let midGeo = me ? null : buildBody(J, wear, lite ? D.body : 0.021);
+      const coarseGeo = lite ? simplify(midGeo || buildBody(J, wear, D.body), D.tris, isHelmet) : buildBody(J, G, 0.036);
+      if (D.full) fineGeo = simplify(fineGeo, D.full[me ? 0 : 1], isHelmet);
+      if (D.half && midGeo) midGeo = simplify(midGeo, D.half, isHelmet);
       for (const g of [fineGeo, midGeo, coarseGeo]) if (g) { renameSkin(g); if (lite) packGeometry(g); }
       const racing = G.position === 'hoods' || G.position === 'drops' || G.position === 'tops';
       BD = { morph, P, fineGeo, midGeo, coarseGeo, hair, restInv: restInverse(J), stand: plan(bike.layout, 'hoods', true, morph), tops: racing && bike.layout.F.bar !== 'flat' ? plan(bike.layout, 'tops', false, morph) : null };
       this.bodies.set(bodyKey, BD);
     }
     const { morph, fineGeo, midGeo, coarseGeo } = BD;
-    const far = buildBike(G, lite ? D.far : 1);
-    if (D.bike) far.static = simplify(far.static, D.bike);
+    const far = buildBike(G, lite ? D.far : 1, { round: lite });
+    if (D.bike) far.static = simplify(far.static, D.bike, (g, i) => i >= far.wheels[0] && i < far.wheels[1]);
     if (lite) for (const g of [far.static, bike.static, bike.front, bike.rear, bike.crank]) packGeometry(g);
     const bodyLot = (geo, n) => new Batch(this.group, geo, this.bodyMat, this.bodyDepth, n, BODY_ATTRS), bikeLot = (geo, n) => new Batch(this.group, geo, this.bikeMat, this.bikeDepth, n, BIKE_ATTRS);
     const M = {
@@ -302,7 +306,7 @@ export class Riders {
       const isMe = o.id === this.meId;
       if (!isMe && o._d > VIS_D) continue;
       const q = path.sample(o.s, this._pq), lat = o.lat || 0, v = Math.max(0, o.v || 0);
-      const x = q.x + q.rx * lat, z = q.z + q.rz * lat, y = q.y + 0.04, tx = q.tx, tz = q.tz, grade = q.grade;
+      const x = q.x + q.rx * lat, z = q.z + q.rz * lat, y = q.y + 0.04 + (W.roadLift ? W.roadLift(o.s, lat) : 0), tx = q.tx, tz = q.tz, grade = q.grade;
       const a = this.state.get(o.id) || this._newState(o);
       const sex = o.sex === 'f' || (o.sex === undefined && this.meGear.sex === 'f') ? 'f' : 'm';
       const M = isMe && meM ? meM : this._botModel(sex, a.h % 3 === 0 ? 1 : 0);

@@ -229,3 +229,50 @@ test('mobile : les arbres sont dessinés du plus proche au plus lointain, avant 
   assert.match(s, /Q\.lite\) cellMesh\.mesh\.renderOrder = 4 \+ slot\.level/);
   assert.match(s, /Q\.lite\) e\.mesh\.renderOrder = 6/);
 });
+
+test('route : ce qui roule se pose sur le bombement de la chaussée, exactement comme son maillage', async () => {
+  const { roadRise, roadProfile } = await imp('road.js');
+  assert.ok(Math.abs(roadRise(0, 3.2) - 0.06) < 1e-9, 'au milieu : 6 cm au-dessus du bord');
+  for (const h of [1.5, 2.5, 3.2, 4]) {
+    for (const [lat, y] of roadProfile(h)) assert.ok(Math.abs(roadRise(lat, h) - y) < 1e-9);
+    assert.ok(Math.abs(roadRise(h, h)) < 1e-9 && Math.abs(roadRise(0.7, h) - roadRise(-0.7, h)) < 1e-9);
+    for (let l = -h - 2; l < h + 2; l += 0.05) assert.ok(Math.abs(roadRise(l + 0.05, h) - roadRise(l, h)) < 0.008, 'sans marche');
+  }
+  const fs = require('fs');
+  for (const f of ['riders.js', 'vfx.js']) assert.match(fs.readFileSync(path.join(MONDE, f), 'utf8'), /y = q\.y \+ 0\.04 \+ \(W\.roadLift \? W\.roadLift\(o\.s, lat\) : 0\)/, f);
+});
+
+test('mobile : casque plein et lisse, que l’allègement ne cabosse pas ; les aérations restent sur ordinateur', async () => {
+  const B = await imp('body.js'), K = await imp('bike.js'), { helmetMesh, helmetRim, headFrame, headgear } = await imp('rider-head.js'), { simplify } = await imp('simplify.js');
+  const M = B.morphology('m'), { standing } = await imp('rider-crowd.js'), J = standing(0.185), HF = headFrame(J, M);
+  const G = K.normGear({ frame: 'aero', position: 'hoods', clothing: 'fitted', helmet: 'road', sex: 'm' }), wear = { solid: true, ...G };
+  const shell = headgear(HF, M, wear, true).find((a) => a.part === 'helmet').shell;
+  assert.ok(shell && !headgear(HF, M, G, true).find((a) => a.part === 'helmet').shell);
+  assert.ok(!headgear(HF, M, { ...wear, helmet: 'city' }, true).find((a) => a.part === 'helmet').shell, 'le casque de ville garde sa visière');
+  const segs = 20, rings = 4, h = helmetMesh(HF, shell, segs, rings), rows = rings + 4;
+  for (const a of [h.pos, h.nor, h.loc]) assert.ok(a.every(Number.isFinite));
+  for (let s = 0; s <= segs; s++) {
+    for (let k = 0; k <= rings; k++) { const i = (s * rows + k) * 3; assert.ok(Math.abs(shell(h.pos[i], h.pos[i + 1], h.pos[i + 2])) < 1e-3, 'sur la coque'); }
+    const e = (s * rows + rings) * 4; assert.ok(Math.abs(h.loc[e + 1] - helmetRim(h.loc[e + 2])) < 1e-4, 'le bord suit sa ligne');
+  }
+  // le casque traverse l'allègement sans perdre un triangle
+  const R = B.REGION.HELMET, count = (g) => { let n = 0; for (let i = 0; i < g.index.count; i++) if (g.attributes.aRef.getW(g.index.getX(i)) === R) n++; return n / 3; };
+  const body = B.buildBody(J, wear, 0.039), low = simplify(body, 1500, (g, i) => g.attributes.aRef.getW(i) === R);
+  assert.equal(count(low), count(body));
+  assert.ok(low.index.count / 3 <= 1500);
+});
+
+test('mobile : des roues plus rondes, sans un budget de triangles qui s’envole', async () => {
+  const { buildBike } = await imp('bike.js'), G = { frame: 'aero', wheels: 'c65' };
+  // plus grand creux entre deux sommets de la bande de roulement, par rapport au cercle
+  const flat = (g) => { const p = g.attributes.position, A = []; let R = 0; for (let i = 0; i < p.count; i++) R = Math.max(R, Math.hypot(p.getY(i), p.getZ(i))); for (let i = 0; i < p.count; i++) if (Math.hypot(p.getY(i), p.getZ(i)) > R - 1e-4) A.push(Math.atan2(p.getZ(i), p.getY(i))); A.sort((a, b) => a - b); let m = 0; for (let i = 1; i < A.length; i++) m = Math.max(m, A[i] - A[i - 1]); return R * (1 - Math.cos(m / 2)); };
+  const tri = (g) => g.index.count / 3;
+  for (const [low, thin, max] of [[0, true, 0.0005], [1, true, 0.0015]]) {
+    const old = buildBike(G, low, { thin, parts: true }), now = buildBike(G, low, { thin, parts: true, round: true });
+    assert.ok(flat(now.front) < max && flat(now.front) < flat(old.front) * 0.5, `${flat(old.front)} puis ${flat(now.front)} m`);
+    if (!low) assert.ok(tri(now.front) <= tri(old.front));
+  }
+  const far = buildBike(G, 2, { round: true });
+  assert.ok(far.wheels[1] > far.wheels[0] && far.wheels[1] < far.static.attributes.position.count);
+  assert.equal(tri(buildBike(G).front), tri(buildBike(G, 0, { round: false }).front), 'ordinateur : inchangé');
+});

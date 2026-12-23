@@ -4,8 +4,9 @@
    poignet ou une cheville ne disparaît pas. */
 import * as THREE from 'three';
 
-/** Rend une copie de geo (indexée) ramenée à `target` triangles au plus, ou au plus près si la surface ne s'y prête pas. */
-export function simplify(geo, target) {
+/** Rend une copie de geo (indexée) ramenée à `target` triangles au plus, ou au plus près si la surface ne s'y prête pas. keep(geo, i) : le
+ *  sommet i reste (formes déjà au juste nombre de facettes : casque plein, roues). */
+export function simplify(geo, target, keep) {
   const P = geo.attributes.position.array, n = P.length / 3, src = geo.index.array, nt = src.length / 3, T = new Uint32Array(src);
   const dead = new Uint8Array(nt), gone = new Uint8Array(n), near = Array.from({ length: n }, () => []), Q = new Float64Array(n * 10);
   const normal = (a, b, c, o) => {
@@ -37,12 +38,13 @@ export function simplify(geo, target) {
     }
     return true;
   };
+  const held = new Uint8Array(n); if (keep) for (let i = 0; i < n; i++) held[i] = keep(geo, i) ? 1 : 0;
   let left = nt;
   for (let pass = 0; pass < 60 && left > target; pass++) {
     // les fusions les moins coûteuses d'abord, au plus une par voisinage et par passe
     const list = [], lock = new Uint8Array(n), before = left;
     for (let u = 0; u < n; u++) {
-      if (gone[u]) continue;
+      if (gone[u] || held[u]) continue;
       const R = ring(u); let best = -1, bc = Infinity;
       for (const v of R) { const c = cost(u, v); if (c < bc && fits(u, v, R)) { bc = c; best = v; } }
       if (best >= 0) list.push([bc, u, best]);

@@ -408,7 +408,11 @@ vec3 partSurface(int RG, int code, bool ok, float px, float crowd, vec4 s0, vec4
     vec3 c = vLook.rgb;
     // bande basse noire (coque inférieure), filet, bandeau d'accent au sommet
     float low = 1.0 - smoothstep(0.0105 - w, 0.0105 + w, rim + 0.05 * max(0.0, -vLoc.z - 0.06));
-    c = mix(c, vAccent.rgb, band(abs(vLoc.x), 0.0125, 0.0165, w) * step(0.05, vLoc.y));
+    float net = band(abs(vLoc.x), 0.0125, 0.0165, w);
+    #ifndef VR_LITE
+    net *= step(0.05, vLoc.y);                               // casque plein des paliers légers : le filet court d'un bord à l'autre
+    #endif
+    c = mix(c, vAccent.rgb, net);
     c = mix(c, vec3(0.018), low);
     bH = -0.0008 * seam(rim + 0.05 * max(0.0, -vLoc.z - 0.06) - 0.0105, 0.0012);
     float wd = word(vec2((vLoc.x > 0.0 ? -1.0 : 1.0) * (vLoc.z + 0.012) / 0.075 + 0.5, (rim - 0.02) / 0.02), 2.0 + floor(vAccent.w + 0.5)) * smoothstep(0.06, 0.075, abs(vLoc.x));
