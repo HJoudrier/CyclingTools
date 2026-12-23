@@ -61,6 +61,7 @@ export class Vegetation {
     if (L.amb.id === 'hiver') u.uBare.value = Math.max(u.uBare.value, 0.9);
     this.coverNames = []; for (const [k, v] of Object.entries(window.B3D.Landscape.COVER)) this.coverNames[v] = k;
     this.atlas = bakeVegAtlas(E.renderer, Q.atlas, { bloom: bloom(world.doy), samples: world.Q.msaa });
+    if (world.Q.lite === 1) this.atlas.A.anisotropy = this.atlas.N.anisotropy = 1;   // des feuilles tournées en tous sens : ruineux sur un téléphone
     this.models = buildModels();
     this.list = Object.values(this.models).flat();
     this.list.forEach((m, i) => { m.index = i; });
@@ -75,6 +76,7 @@ export class Vegetation {
     E.scene.add(this.group);
     for (const m of this.list) if (!m.clump) {
       m.draw = m.lods.map((g, i) => this._inst(g, this.lods[i].material, 32));
+      if (world.Q.lite) m.draw.forEach((d, i) => { d.renderOrder = 1 + i; });   // du plus proche au plus lointain, avant la route et le sol : ce qu'un arbre cache n'est pas calculé
       // ombres : un lot par cascade et par niveau ; la première cascade garde le modèle intermédiaire, les plus lointaines le plus léger
       m.shade = E.csm.groups.map((g, c) => (c < 2 ? [1, 2] : [2]).map((i) => this._shadow(g, m.lods[i], this.lods[0].depth)));
     }
@@ -239,6 +241,7 @@ export class Vegetation {
       cellMesh = new ImpostorCell(ni, M.one.material, M.one.depth);
       for (let i = 0; i < n; i++) { if (i % 256 === 0) yield; const o = i * FIELDS, m = this.list[data[o + 5]]; if (m.imp) cellMesh.push(data[o], data[o + 1], data[o + 2], data[o + 3], data[o + 4], m, data[o + 6], data[o + 7], data[o + 8], data[o + 9], data[o + 10]); }
       cellMesh.done(); cellMesh.level = slot.level;
+      if (this.world.Q.lite) cellMesh.mesh.renderOrder = 4 + slot.level;
       this.group.add(cellMesh.mesh);
     }
     const tile = { level: slot.level, data, cells, imp: cellMesh, rocks: Float32Array.from(rocks), cx: d.x0 + d.size / 2, cz: d.z0 + d.size / 2, half: d.size * 0.7072 };
@@ -341,6 +344,7 @@ export class Vegetation {
     if (!list.length) return;
     const M = this.impMat[2], e = new ImpostorCell(list.length, M.one.material, M.one.depth);
     for (const a of list) e.push(...a);
+    if (this.world.Q.lite) e.mesh.renderOrder = 6;
     e.done(); e.level = 2; e.mesh.castShadow = false;   // plus loin que les cartes d'ombres
     this.group.add(e.mesh);
     this.tiles.set(key, { level: 2, imp: e, cells: [], data: null, rocks: new Float32Array(0), cx: d.x0 + d.size / 2, cz: d.z0 + d.size / 2, half: d.size * 0.7072 });

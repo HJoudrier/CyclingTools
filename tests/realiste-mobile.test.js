@@ -209,3 +209,23 @@ test('mobile : aucun fondu tramé à l\'écran dans le moteur léger (rien ne le
   assert.match(lite(DITHER), /bool vegFade\([^)]*\) \{ return false; \}/);
   assert.match(LODFADE, /float lodPart/);
 });
+
+test('mobile : brume et ombres lentes aux sommets, feuillage sans relief ; rien de cela hors du téléphone', async () => {
+  const fs = require('fs'), src = (f) => fs.readFileSync(path.join(MONDE, f), 'utf8'), lite = src('lite.js');
+  assert.match(lite, /const air = opts\.air && this\.Q\.lite === 1;/);
+  assert.match(lite, /air \? 'outgoingLight = outgoingLight \* vAirT \+ vAirL\.rgb;' : 'outgoingLight \*= cloudShadow\(gWorldPos\); outgoingLight = applyFog/);
+  for (const f of ['road.js', 'grass.js', 'impostor.js', 'veg-material.js']) assert.match(src(f), /prepare\(m, \{[^}]*air: true/, f);
+  assert.ok(!/VR_LEAF|VR_AIR/.test(src('engine.js') + src('surface.js')), 'le moteur complet ne définit pas ces raccourcis');
+  // chaque raccourci garde sa version complète
+  const { FOG_GLSL } = await imp('atmosphere.js'), sh = src('shadows.js');
+  assert.match(FOG_GLSL, /return fogAir\(cam, wp, T, L\) \? c \* T \+ L : c;/);
+  assert.equal((sh.match(/float csmShadow\(vec3 vp/g) || []).length, 2);
+  assert.match(src('impostor.js'), /#define SHADE0 0\n#define SHADE1 3/);
+});
+
+test('mobile : les arbres sont dessinés du plus proche au plus lointain, avant la route et le sol', () => {
+  const fs = require('fs'), s = fs.readFileSync(path.join(MONDE, 'vegetation.js'), 'utf8');
+  assert.match(s, /Q\.lite\) m\.draw\.forEach\(\(d, i\) => \{ d\.renderOrder = 1 \+ i; \}\)/);
+  assert.match(s, /Q\.lite\) cellMesh\.mesh\.renderOrder = 4 \+ slot\.level/);
+  assert.match(s, /Q\.lite\) e\.mesh\.renderOrder = 6/);
+});

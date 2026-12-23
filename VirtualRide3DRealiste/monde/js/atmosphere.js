@@ -35,7 +35,9 @@ float fogSlab(float y0, float s, float l, float H) {
 }
 #ifdef VR_LITE
 // moteur léger : la même brume, sans volume ; l'air pur n'a pas besoin d'une intégrale, et ce qui est tout près se passe de brume
-vec3 applyFog(vec3 c, vec3 cam, vec3 wp, vec2 suv) {
+// T : part de la lumière qui traverse l'air jusqu'à la caméra ; L : lumière que l'air y ajoute ; faux si l'on est trop près pour que cela se voie
+bool fogAir(vec3 cam, vec3 wp, out vec3 T, out vec3 L) {
+  T = vec3(1.0); L = vec3(0.0);
   vec3 ray = wp - cam;
   float dist = max(length(ray), 1e-3);
   vec3 rd = ray / dist;
@@ -44,14 +46,16 @@ vec3 applyFog(vec3 c, vec3 cam, vec3 wp, vec2 suv) {
   if (uMist.w > 0.0) { float k = wp.y - uCloudAlt + 60.0; ceil0 = uMist.w * smoothstep(0.0, 160.0, k) * dist * clamp(k / max(wp.y - cam.y, 1.0), 0.0, 1.0); }
   od = max(od, 0.0);
   float air = dist * exp(-max(cam.y + 0.5 * ray.y, 0.0) / 8000.0);
-  if (od + ceil0 + 36.4e-6 * air < 0.0025) return c;
-  vec3 T = exp(-(vec3(od + ceil0) + vec3(6.4, 14.9, 36.4) * 1e-6 * air));
+  if (od + ceil0 + 36.4e-6 * air < 0.0025) return false;
+  T = exp(-(vec3(od + ceil0) + vec3(6.4, 14.9, 36.4) * 1e-6 * air));
   vec3 S = skyLut(normalize(vec3(rd.x, max(rd.y, 0.015), rd.z))) * uSunE;
   S *= 1.0 - 0.32 * ceil0 / (od + ceil0 + 1e-4);
   float g = 1.5184 - 1.44 * dot(rd, uLightDir);
   S += uLightColor * (0.011497 / (g * sqrt(g)));
-  return c * T + S * (1.0 - T);
+  L = S * (1.0 - T);
+  return true;
 }
+vec3 applyFog(vec3 c, vec3 cam, vec3 wp, vec2 suv) { vec3 T, L; return fogAir(cam, wp, T, L) ? c * T + L : c; }
 #else
 vec3 applyFog(vec3 c, vec3 cam, vec3 wp, vec2 suv) {
   vec3 ray = wp - cam;

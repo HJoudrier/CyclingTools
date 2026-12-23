@@ -197,13 +197,13 @@ export async function bench(E, say = () => {}, n = 12) {
     const gone = rows.slice();
     // matière seule : les mêmes formes, d'une couleur unie (le reste de l'écart avec « en retirant » : sommets et remplissage)
     const flat = [], all = [];
-    for (const [name, L] of [...[...groups].filter(([k]) => /^(coureurs|végétation|terrain|route|herbe)$/.test(k)), ['toutes', null]]) {
+    for (const [name, L] of [...[...groups].filter(([k]) => /^(coureurs|végétation|terrain|route|herbe)$/.test(k)), ['ombres reçues', null], ['toutes', null]]) {
       const mats = new Set((L || [...groups.values()].flat()).map((o) => o.material).filter((m) => m && m.userData && m.userData.prepared && m.isMeshStandardMaterial));
       if (!mats.size) continue;
-      const set = (on) => { for (const m of mats) { if (on) m.defines.VR_FLAT = 1; else delete m.defines.VR_FLAT; m.needsUpdate = true; } };
+      const key = name === 'ombres reçues' ? 'VR_NOSH' : 'VR_FLAT', set = (on) => { for (const m of mats) { if (on) m.defines[key] = 1; else delete m.defines[key]; m.needsUpdate = true; } };
       rows.length = 0;
       await row(`matière ${name}`, () => { set(true); E.render(1 / 30); finish(); }, () => { set(false); E.render(1 / 30); finish(); });
-      (L ? flat : all).push([name, rows[0][1]]);
+      (name === 'toutes' ? all : flat).push([name, rows[0][1]]);
     }
     rows.length = 0; rows.push(...gone); flat.sort((a, b) => b[1] - a[1]);
     const again = await time('image entière');

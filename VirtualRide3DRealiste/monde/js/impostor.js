@@ -177,9 +177,16 @@ vec3 impUv(vec2 c, vec2 uv) { return vec3((c + clamp(uv, 0.004, 0.996)) / NF, vR
 
 // ombre des rameaux voisins : trois pas vers le soleil dans la profondeur photographiée (le fond, au plan médian, n'arrête rien)
 const SHADE = /* glsl */`
+#ifdef VR_LEAF
+#define SHADE0 1
+#define SHADE1 2      // téléphone : le pas du milieu seulement
+#else
+#define SHADE0 0
+#define SHADE1 3
+#endif
 float impShade(vec2 c, vec3 p) {
   float o = 0.0;
-  for (int k = 0; k < 3; k++) {
+  for (int k = SHADE0; k < SHADE1; k++) {
     float t = k == 0 ? 0.014 : k == 1 ? 0.034 : 0.075;
     vec3 q = p + vSunI.xyz * t; float d = texture(uIN, impUv(c, q.xy), 0.5).a;
     o = max(o, smoothstep(0.004, 0.022, d - q.z) * smoothstep(0.503, 0.515, d));
@@ -268,7 +275,7 @@ export function makeImpostorMaterial(o) {
   };
   m.defines = Object.assign(m.defines || {}, o.blend ? { IMP_BLEND: 1 } : {});
   m.customProgramCacheKey = () => 'imposteur' + (o.blend ? '3' : '1');
-  engine.prepare(m, { kind: KIND.FOLIAGE });
+  engine.prepare(m, { kind: KIND.FOLIAGE, air: true, leaf: true });
 
   const depth = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
   depth.onBeforeCompile = (shader) => {

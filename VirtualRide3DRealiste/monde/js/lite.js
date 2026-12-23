@@ -18,6 +18,7 @@ import { PhotoCamera, NITS } from './post/photo.js';
 import { ScaleGovernor } from './post/dynres.js';
 import { QUALITY } from './quality.js';
 import { ENV_LITE, LIGHT_LITE } from './mat-lite.js';
+import { RELIEF_GLSL } from './shadow-relief.js';
 
 /** Plus grande luminance exposée représentable. */
 export const LMAX = 64;
@@ -124,6 +125,14 @@ void main() {
 }
 `;
 
+/* Téléphone : brume, ombre des nuages et ombre du relief varient lentement ; pour le feuillage, l'herbe et la route, elles sont calculées aux
+   sommets (prepare, option air) et seulement interpolées au pixel. vAirT : transmission de l'air × ombre des nuages ; vAirL : lumière de l'air,
+   puis part du soleil que le relief laisse passer. */
+const AIR_VARY = 'varying vec3 vAirT; varying vec4 vAirL;\n';
+const AIR_VERT = /* glsl */`
+{ vec3 aP = (uCamWorldG * mvPosition).xyz, aT, aL; fogAir(uCamPos, aP, aT, aL); vAirT = aT * cloudShadow(aP); vAirL = vec4(aL, reliefShadow(aP)); }
+`;
+
 /** Codage ajouté à la fin d'un shader, selon la façon dont le matériau se mêle à l'image. */
 function encodeTail(mat) {
   const custom = mat.blending === THREE.CustomBlending;
@@ -153,6 +162,8 @@ export class LiteEngine extends Engine {
     this.dynres.gov = new ScaleGovernor(1000 / this.Q.fps, 0.59);   // plus bas, feuillages et rayons scintillent trop
     // un processeur graphique de téléphone paie chaque changement de cible : l'atlas des ombres est posé d'emblée, la cible de la scène
     // ne l'est qu'une fois les ombres dessinées (three.js revient d'ordinaire à la scène entre les deux)
+    // filtrage anisotrope : huit lectures par accès sur ordinateur, deux au plus sur un téléphone
+    if (this.Q.lite === 1) { const C = this.renderer.capabilities, most = Math.min(2, C.getMaxAnisotropy()); C.getMaxAnisotropy = () => most; }
     const S = this.renderer.shadowMap, shadows = S.render;
     S.render = (lights, scene, camera) => {
       shadows.call(S, lights, scene, camera);
@@ -197,7 +208,8 @@ export class LiteEngine extends Engine {
     if (this.csm) this.csm.setupMaterial(mat);
     const csmHook = this.csm ? mat.onBeforeCompile : null;
     mat.userData.prepared = true;
-    mat.defines = Object.assign(mat.defines || {}, { VR_LITE: 1 });
+    const air = opts.air && this.Q.lite === 1;
+    mat.defines = Object.assign(mat.defines || {}, { VR_LITE: 1 }, air ? { VR_AIR: 1 } : {}, air && opts.leaf ? { VR_LEAF: 1 } : {});
     mat.onBeforeCompile = (shader, renderer) => {
       if (csmHook) csmHook.call(mat, shader, renderer);
       if (own && own !== csmHook) own.call(mat, shader, renderer);
@@ -205,12 +217,13 @@ export class LiteEngine extends Engine {
       shader.uniforms.uCamWorldG = this.shared.uCamWorld;
       this.surface.patch(shader);
       // `gMotion` (déplacement d'un sommet animé) ne sert qu'au moteur complet
-      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvec3 gMotion = vec3(0.0);');
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvec3 gMotion = vec3(0.0);' + (air ? '\nuniform mat4 uCamWorldG;\n' + DEPTH_READ + SKY_LOOKUP + CLOUDS_GLSL + FOG_GLSL + RELIEF_GLSL + AIR_VARY : ''));
+      if (air) shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + AIR_VERT);
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\n' + DEPTH_READ + SKY_LOOKUP + CLOUDS_GLSL + FOG_GLSL + ENCODE_GLSL)
+        .replace('#include <common>', '#include <common>\n' + (air ? AIR_VARY : '') + DEPTH_READ + SKY_LOOKUP + CLOUDS_GLSL + FOG_GLSL + ENCODE_GLSL)
         .replace('#include <envmap_physical_pars_fragment>', ENV_LITE)
         .replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + LIGHT_LITE)
-        .replace('#include <opaque_fragment>', 'outgoingLight *= cloudShadow(gWorldPos); outgoingLight = applyFog(outgoingLight, uCamPos, gWorldPos, gl_FragCoord.xy / uRes);\n#include <opaque_fragment>')
+        .replace('#include <opaque_fragment>', (air ? 'outgoingLight = outgoingLight * vAirT + vAirL.rgb;' : 'outgoingLight *= cloudShadow(gWorldPos); outgoingLight = applyFog(outgoingLight, uCamPos, gWorldPos, gl_FragCoord.xy / uRes);') + '\n#include <opaque_fragment>')
         .replace(/}\s*$/, encodeTail(mat) + '\n}')
         // banc d'essai (js/perf.js) : la même forme d'une couleur unie, pour savoir ce que coûte sa matière
         .replace(/void main\(\)\s*{/, '$&\n#ifdef VR_FLAT\ngl_FragColor = vec4(0.3, 0.3, 0.3, 1.0); return;\n#endif\n');

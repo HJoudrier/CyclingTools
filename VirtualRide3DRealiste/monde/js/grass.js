@@ -164,7 +164,7 @@ export class Grass {
         .replace('#include <aomap_fragment>', 'reflectedLight.directDiffuse *= mix(0.55, 1.0, gOcc); reflectedLight.indirectDiffuse *= gOcc; reflectedLight.indirectSpecular *= gOcc * gOcc;');
     };
     m.customProgramCacheKey = () => 'herbe-2';
-    return this.engine.prepare(m, { kind: KIND.FOLIAGE });
+    return this.engine.prepare(m, { kind: KIND.FOLIAGE, air: true, leaf: true });
   }
 
   update(dt, camera) {

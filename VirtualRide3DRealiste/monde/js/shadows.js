@@ -116,6 +116,20 @@ float csmTap(int i, vec3 L, vec3 n, float cv) {
   return s / float(CSM_PCF);
 }
 #endif
+#ifdef VR_LEAF
+// feuillage sur téléphone : deux prises dans la première cascade qui contient le point, sans fondu ; les feuilles cachent la différence
+float csmShadow(vec3 vp, vec3 n, vec3 fn, float cv) {
+  vec3 L = uShRot * vp;
+  for (int i = 0; i < CSM_CASCADES; i++) {
+    vec3 c = shCoord(i, L); float e = shEdge(c);
+    if (e <= 0.0) continue;
+    vec2 at = c.xy * 0.5 + shTile(i), o = SH4[0] * uShB[i].x * uShC[i].w * 0.5; float z = c.z - 2.0 * uShB[i].x * uShB[i].y;
+    float s = 0.5 * (texture(tShPcf, vec3(at + o, z)) + texture(tShPcf, vec3(at - o, z)));
+    return i == CSM_CASCADES - 1 ? mix(1.0, s, e) : s;
+  }
+  return 1.0;
+}
+#else
 // vp : position (vue) ; n : normale lissée (vue) ; fn : normale de la facette (vue) ; cv : courbure (0 à 1)
 float csmShadow(vec3 vp, vec3 n, vec3 fn, float cv) {
   vec3 L = uShRot * vp, nl = normalize(uShRot * normalize(n + fn * 1.05));
@@ -130,6 +144,7 @@ float csmShadow(vec3 vp, vec3 n, vec3 fn, float cv) {
   }
   return s + w;                                        // au-delà de la dernière cascade : pas d'ombre
 }
+#endif
 `;
 
 const DIRECT = /* glsl */`
@@ -146,10 +161,16 @@ const DIRECT = /* glsl */`
   #ifndef DOUBLE_SIDED
   if (dot(geometryNormal, directLight.direction) > 0.0)
   #endif
+  #ifndef VR_NOSH
   if (receiveShadow) {
+    #ifdef VR_AIR
+    gSunShadow = vAirL.a;
+    #else
     gSunShadow = reliefShadow(gWorldPos);
+    #endif
     if (gSunShadow > 0.002) gSunShadow *= csmShadow(-vViewPosition, nonPerturbedNormal, shFn, shCv);
   }
+  #endif
   directLight.color *= gSunShadow;
   RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
 }

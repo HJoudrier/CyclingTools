@@ -193,7 +193,11 @@ export function makeVegMaterial(o) {
         if (vegLeaf) {
           vec3 tc = vec3(vUvV, floor(vLayV + 0.5));
           vec4 a = texture(uVA, tc);
+          #ifdef VR_LEAF
+          vegN = vec4(0.5, 0.5, 0.62, 0.8);      // téléphone : feuilles sans relief propre, moyennes de la carte
+          #else
           vegN = texture(uVN, tc);
+          #endif
           // bord net à toutes les distances, réparti sur les échantillons du pixel
           float al = clamp((a.a - ${ALPHA_CUT.toFixed(2)}) / max(fwidth(a.a), 0.02) + 0.5, 0.0, 1.0);
           // feuilles plus petites qu'un pixel : le rameau reste ajouré (couverture tirée au pixel), il ne devient pas une plaque
@@ -224,6 +228,9 @@ export function makeVegMaterial(o) {
       .replace('#include <normal_fragment_begin>', /* glsl */`
         float faceDirection = gl_FrontFacing ? 1.0 : -1.0;
         vec3 normal = normalize(vNormal);
+        #ifdef VR_LEAF
+        if (!vegLeaf)
+        #endif
         {
           vec3 dp1 = dFdx(-vViewPosition), dp2 = dFdy(-vViewPosition); vec2 du1 = dFdx(vUvV), du2 = dFdy(vUvV);
           vec3 p2 = cross(dp2, normal), p1 = cross(normal, dp1);
@@ -245,7 +252,7 @@ export function makeVegMaterial(o) {
   };
   if (o.plant) m.defines.VEG_PLANT = 1;
   m.customProgramCacheKey = () => 'veg-' + (o.motion ? 'm' : 's') + (o.plant ? 'p' : '');
-  engine.prepare(m, { kind: KIND.FOLIAGE });
+  engine.prepare(m, { kind: KIND.FOLIAGE, air: true, leaf: true });
 
   const depth = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
   depth.onBeforeCompile = (shader) => {

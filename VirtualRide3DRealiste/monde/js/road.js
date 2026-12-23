@@ -91,7 +91,7 @@ function roadMaterial(world, uniforms) {
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= rAO; reflectedLight.indirectSpecular *= rAO * rAO;');
   };
   m.customProgramCacheKey = () => (lite ? 'road-lite' : 'road-v2');
-  engine.prepare(m);
+  engine.prepare(m, { air: true });
   return m;
 }
 
