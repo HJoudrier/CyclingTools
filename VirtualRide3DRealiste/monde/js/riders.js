@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { REGION, restJoints, buildBody, restInverse, morphology } from './body.js';
 import { buildBike, plan, normGear } from './bike.js';
-import { bodyMaterial, kitAtlas, packTint, COL, ST, ROW_W } from './rider-shading.js';
+import { bodyMaterial, faceTraits, kitAtlas, packTint, COL, ST, ROW_W } from './rider-shading.js';
 import { bikeMaterial, veilGeometry, veilMaterial, PIECE } from './rider-bike.js';
 import { newState, advance, poseRider } from './rider-anim.js';
 import { ponytailGeometry, ponytailInverse, ponytailRest, Ponytail } from './hair.js';
@@ -255,7 +255,7 @@ export class Riders {
     Object.assign(a, {
       stand: 0, pony: new Ponytail(), v: 0, lod: 0, lodOld: 0, lodT: 1, far: false, seen: false, col: null, colSrc: '',
       B: new Float32Array(COL.N * 16), M: new THREE.Matrix4(), parts: [0, 1, 2, 3].map(() => new THREE.Matrix4()), age: -1,
-      skin: SKINS[a.h % SKINS.length], number: 2 + (a.h >>> 7) % 217,
+      skin: SKINS[a.h % SKINS.length], number: 2 + (a.h >>> 7) % 217, face: faceTraits(a.h),
       body: { aTint: [0, 0, 0, 0], aWho: [0, 1, 0] }, bike: { aPaint: [0, 0, 0, 1], aPaint2: [0, 0, 0, 0] },
     });
     this.state.set(o.id, a);
@@ -342,7 +342,7 @@ export class Riders {
       if (fresh) T.copyWithin(P, base, base + COL.N * 16);
       a.M.copy(this._m); a.age = stamp;
       const S = a.out, o4 = base + COL.STATE * 4, L = M.layout, hide = isMe && this.cameraMode === 'rider' ? 1 : 0;
-      T[o4 + ST.speed] = v; T[o4 + ST.effort] = Math.min(1, a.effort); T[o4 + ST.sweat] = a.sweat; T[o4 + ST.seed] = (a.h % 9973) / 9973;
+      T[o4 + ST.speed] = v; T[o4 + ST.effort] = Math.min(1, a.effort); T[o4 + ST.sweat] = a.sweat; T[o4 + ST.seed] = (a.h % 9973) / 9973; T.set(a.face, o4 + ST.face);
       T[o4 + ST.stand] = a.stand; T[o4 + ST.hipL] = S.hipL; T[o4 + ST.hipR] = S.hipR; T[o4 + ST.breath] = a.breath;
       T[o4 + ST.jaw] = S.jaw; T[o4 + ST.lid] = S.lid; T[o4 + ST.steer] = a.bar; T[o4 + ST.chain] = a.chain;
       T[o4 + ST.dirt] = a.dirt; T[o4 + ST.hide] = hide; T[o4 + ST.spin] = v; T[o4 + ST.number] = isMe ? 1 : a.number;

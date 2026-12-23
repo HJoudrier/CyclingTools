@@ -18,9 +18,9 @@ import { FLUTTER } from './cloth.js';
    le repère actuel du coureur), les quatre pièces du vélo à l'image précédente (cadre, roues, pédalier), puis l'état. */
 export const COL = { HAIR: BONES.length, BOTTLE: BONES.length + 2, N: BONES.length + 3 };
 COL.PREV = COL.N; COL.PARTS = COL.N * 2; COL.STATE = (COL.PARTS + 4) * 4;
-export const ROW_W = COL.STATE + 7;
-/** Champs d'état (rang du flottant dans les 7 derniers textels). */
-export const ST = { speed: 0, effort: 1, sweat: 2, seed: 3, stand: 4, hipL: 5, hipR: 6, breath: 7, jaw: 8, lid: 9, steer: 10, chain: 11, dirt: 12, hide: 13, spin: 14, number: 15, gazeX: 16, gazeY: 17, wet: 18, squint: 19, headY: 20, headZ: 21, axisY: 22, axisZ: 23, cadence: 24 };
+export const ROW_W = COL.STATE + 9;
+/** Champs d'état (rang du flottant dans les 9 derniers textels). */
+export const ST = { speed: 0, effort: 1, sweat: 2, seed: 3, stand: 4, hipL: 5, hipR: 6, breath: 7, jaw: 8, lid: 9, steer: 10, chain: 11, dirt: 12, hide: 13, spin: 14, number: 15, gazeX: 16, gazeY: 17, wet: 18, squint: 19, headY: 20, headZ: 21, axisY: 22, axisZ: 23, cadence: 24, face: 28 };
 
 export const BONE_FN = /* glsl */`
 uniform highp sampler2D uBones;
@@ -28,7 +28,40 @@ mat4 rowMat(int c, int y) { return mat4(texelFetch(uBones, ivec2(c, y), 0), texe
 vec4 rowState(int k, int y) { return texelFetch(uBones, ivec2(${COL.STATE} + k, y), 0); }
 `;
 
-const BODY_VERT_PARS = BONE_FN + FLUTTER + /* glsl */`
+/**
+ * Traits d'un coureur, d'après son identité (h, entier) : il garde le même visage d'une image, d'une distance et d'une course à l'autre.
+ * [maigreur (0 : joues pleines et lèvres charnues, 1 : joues creusées, pommettes et lèvres fines), longueur du nez, écart des yeux, taille des
+ * yeux, largeur de la mâchoire, menton, largeur du nez, arcades], de -1 à 1 sauf le premier.
+ */
+export function faceTraits(h, out = [], o = 0) {
+  let s = (h ^ 0x5bd1e995) >>> 0;
+  for (let i = 0; i < 8; i++) {
+    s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), s | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    const w = ((t ^ (t >>> 14)) >>> 0) / 2147483648 - 1, v = Math.sign(w) * Math.abs(w) ** 0.65;      // peu de visages moyens : deux voisins se distinguent
+    out[o + i] = i ? v : 0.5 + 0.5 * v;
+  }
+  return out;
+}
+
+/** Déplacement (côté, haut, avant, m) d'un point q du visage selon les traits a et b du coureur (textels 7 et 8 de son état). */
+const FACE_MOVE = /* glsl */`
+vec3 faceMove(vec3 q, vec4 a, vec4 b) {
+  float x = abs(q.x), s = q.x < 0.0 ? -1.0 : 1.0, u = q.y, f = q.z, front = smoothstep(0.0, 0.04, f);
+  float hollow = exp(-pow2((x - 0.06) / 0.017) - pow2((u + 0.058) / 0.02) - pow2((f - 0.06) / 0.03)), bone = exp(-pow2((x - 0.052) / 0.015) - pow2((u + 0.018) / 0.011)) * front;
+  vec3 d = vec3(0.6 * s, 0.0, 0.8) * a.x * (0.0035 * bone - 0.0125 * hollow);
+  float lips = exp(-pow2(x / 0.022) - pow2((u + 0.0735) / 0.012)) * smoothstep(0.07, 0.085, f);
+  d.z -= 0.0022 * a.x * lips; d.y -= (u + 0.0727) * 0.28 * a.x * lips;
+  float nose = exp(-pow2(x / 0.015)) * (1.0 - smoothstep(-0.044, -0.004, u)) * smoothstep(-0.063, -0.053, u) * smoothstep(0.082, 0.1, f);
+  d += vec3(q.x * 0.28 * b.z, -0.0035 * a.y, 0.009 * a.y) * nose;
+  d.x += s * 0.003 * a.z * exp(-pow2((x - 0.031) / 0.018) - pow2((u - 0.006) / 0.022)) * front;
+  d.x += q.x * 0.1 * b.x * (1.0 - smoothstep(-0.075, -0.03, u)) * smoothstep(-0.135, -0.105, u) * smoothstep(-0.02, 0.03, f);
+  d.yz += vec2(-0.0055, 0.003) * max(b.y, 0.4 * b.y) * exp(-pow2(x / 0.03)) * (1.0 - smoothstep(-0.107, -0.09, u)) * smoothstep(0.03, 0.06, f);
+  d.z += 0.0015 * b.w * exp(-pow2((x - 0.03) / 0.025) - pow2((u - 0.021) / 0.008)) * front;
+  return d;
+}
+`;
+
+const BODY_VERT_PARS = BONE_FN + FLUTTER + FACE_MOVE + /* glsl */`
 uniform float uTimeR;
 attribute vec4 aSkinI;
 attribute vec4 aSkinW;
@@ -45,7 +78,16 @@ mat4 skinMat(int c0) {
   return rowMat(c0 + int(aSkinI.x + 0.5) * 4, y) * aSkinW.x + rowMat(c0 + int(aSkinI.y + 0.5) * 4, y) * aSkinW.y
     + rowMat(c0 + int(aSkinI.z + 0.5) * 4, y) * aSkinW.z + rowMat(c0 + int(aSkinI.w + 0.5) * 4, y) * aSkinW.w;
 }
-// déformations avant le squelette : bouche, sourcils (cibles de forme du visage), tissu au vent
+// normale du visage déformé : deux tangentes suivies par faceMove (tête penchée de 20,6° dans la pose de référence)
+vec3 faceNormal(vec3 n) {
+  if (aLoc.w < 0.5 || aLoc.w > 1.5 || aLoc.z < -0.02) return n;
+  int y = int(aWho.x + 0.5); vec4 a = rowState(7, y), b = rowState(8, y);
+  vec3 m = vec3(n.x, dot(n.yz, vec2(0.9359, 0.3523)), dot(n.yz, vec2(-0.3523, 0.9359)));
+  vec3 t = normalize(abs(m.y) < 0.9 ? cross(vec3(0.0, 1.0, 0.0), m) : cross(vec3(1.0, 0.0, 0.0), m)), r = cross(m, t), o = faceMove(aLoc.xyz, a, b);
+  m = normalize(cross(t + (faceMove(aLoc.xyz + t * 0.003, a, b) - o) / 0.003, r + (faceMove(aLoc.xyz + r * 0.003, a, b) - o) / 0.003));
+  return vec3(m.x, m.y * 0.9359 - m.z * 0.3523, m.y * 0.3523 + m.z * 0.9359);
+}
+// déformations avant le squelette : traits du coureur, bouche, sourcils (cibles de forme du visage), tissu au vent
 vec3 bodyMorph(vec3 p, vec3 n) {
   int y = int(aWho.x + 0.5);
   if (aLoc.w > 0.5 && aLoc.w < 1.5) {
@@ -59,10 +101,12 @@ vec3 bodyMorph(vec3 p, vec3 n) {
     // coins des lèvres tirés à l'effort
     float mc = exp(-pow2((aLoc.y + 0.072) / 0.009) - pow2((ax - 0.022) / 0.009)) * smoothstep(0.05, 0.08, aLoc.z);
     p.x += sign(aLoc.x) * mc * 0.0035 * s4.w;
+    vec3 g = faceMove(aLoc.xyz, rowState(7, y), rowState(8, y)); p.x += g.x; d += g.yz;
     p.y += d.x * 0.9359 - d.y * 0.3523;
     p.z += d.x * 0.3523 + d.y * 0.9359;
   }
   if (aFx.w > 0.01) { float v = rowState(0, y).x; p += n * aFx.w * flutterAmp(v) * (flutter(aRef.xyz, uTimeR + rowState(0, y).w * 9.0, v) + 0.35); }
+  if (aLoc.w > 19.5 && aLoc.w < 21.5) { vec4 a = rowState(7, y); p.x += aLoc.z * 0.0029 * a.z; p += n * 0.0011 * a.w; }      // l'œil : sa place, sa taille
   if (aLoc.w > 13.5 && aLoc.w < 21.5) {
     // même tête pour tout le peloton : lunettes (14) ou yeux nus (21), selon le coureur ; le reste se réduit à un point
     bool bare = fract(rowState(0, y).w * 5.3) < 0.4;
@@ -177,7 +221,8 @@ vec3 skinSurface(vec3 tone, float px, vec4 s0, vec4 s3, int code, bool ok) {
     float brow = (1.0 - smoothstep(0.0018, 0.0046, abs(by) * (0.7 + bx))) * step(0.012, ax) * smoothstep(0.052, 0.045, ax) * step(0.05, f) * (0.7 + 0.3 * n);
     hair = max(hair, brow); c *= 1.0 - 0.55 * brow;
     // lèvres et intérieur de la bouche : la bande étroite de la commissure s'étire quand la mâchoire descend
-    float lip = (1.0 - smoothstep(0.75, 1.05, length(vec2(ax / 0.0235, (u + 0.0738) / 0.0152)))) * smoothstep(0.075, 0.085, f);
+    float thin = rowState(7, int(vSkinTone.w + 0.5)).x;
+    float lip = (1.0 - smoothstep(0.75, 1.05, length(vec2(ax / 0.0235, (u + 0.0738 - 0.0008 * thin) / mix(0.0158, 0.0122, thin))))) * smoothstep(0.075, 0.085, f);
     c = mix(c, c * vec3(0.88, 0.5, 0.48), lip * 0.85);
     // bouche fermée : un simple trait d'ombre entre les lèvres ; il devient l'intérieur sombre de la bouche quand la mâchoire descend
     float open = smoothstep(0.012, 0.05, rowState(2, int(vSkinTone.w + 0.5)).x);
@@ -354,7 +399,7 @@ vec3 clothSurface(int reg, vec3 col, float px, vec4 s0, vec4 s1, vec4 s3, int co
 
 vec3 eyeSurface(vec4 s0, vec4 s2, vec4 s4, float px) {
   // a, b : angles depuis l'axe de l'œil ; paupières : deux arcs qui se ferment
-  float a = vLoc.x * vLoc.z, b = vLoc.y, open = 1.0 - s2.y, w = max(fwidth(b), 0.012);
+  float a = vLoc.x * vLoc.z, b = vLoc.y, open = (1.0 - s2.y) * (1.0 + 0.09 * rowState(7, int(vSkinTone.w + 0.5)).w), w = max(fwidth(b), 0.012);
   float k = 1.0 - pow2(a / 0.92), top = mix(-0.2, 0.36 - 0.07 * s4.w, open) * k - 0.03 * a, bot = mix(-0.2, -0.32 + 0.06 * s4.w, open) * k - 0.02 * a;
   float in0 = smoothstep(-w, w, top - b) * smoothstep(-w, w, b - bot) * step(0.0, k);
   bKind = 1; bSss = 1.0; bRough = 0.45; bSpec = 0.8; bCoat = 0.15; bCoatR = 0.35; bAO *= 0.85;
@@ -561,7 +606,7 @@ export function bodyMaterial(engine, U, colors, crowdRow) {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\n' + BODY_VERT_PARS + BODY_VARY)
       .replace('#include <beginnormal_vertex>', `mat4 skinM = skinMat(0);
-        vec3 objectNormal = normalize((skinM * vec4(normal, 0.0)).xyz);
+        vec3 objectNormal = normalize((skinM * vec4(faceNormal(normal), 0.0)).xyz);
         vRegW = aRegW; vRef = aRef; vJersey = vec4(tint(aTint.x), aWho.y); vAccent = vec4(tint(aTint.y), mod(floor(rowState(0, int(aWho.x + 0.5)).w * 97.0), 6.0)); vLook = vec4(tint(aTint.z), aWho.z); vSkinTone = vec4(tint(aTint.w), aWho.x); vLoc = aLoc; vFx = aFx;
         if (aLoc.w > 29.5) vLoc.xyz = normalize(normalMatrix * mat3(instanceMatrix) * mat3(skinM) * aLoc.xyz);   // mèche : sa direction, en repère de vue`)
       .replace('#include <begin_vertex>', `vec3 restP = bodyMorph(position, normal);
@@ -613,7 +658,7 @@ export function bodyMaterial(engine, U, colors, crowdRow) {
         if (bSss > 0.01) iblIrradiance *= mix(vec3(1.0), vec3(1.05, 0.985, 0.96), bSss);
         if (bKind == 2) { radiance *= 0.25; }`);
   };
-  m.customProgramCacheKey = () => 'body-v13' + (tel ? 't' : '');
+  m.customProgramCacheKey = () => 'body-v14' + (tel ? 't' : '');
   engine.prepare(m, { kind: KIND.CHARACTER });
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (shader) => {
@@ -622,7 +667,7 @@ export function bodyMaterial(engine, U, colors, crowdRow) {
       .replace('#include <common>', '#include <common>\n' + BODY_VERT_PARS)
       .replace('#include <begin_vertex>', 'vec3 transformed = (skinMat(0) * vec4(bodyMorph(position, normal), 1.0)).xyz;');
   };
-  depth.customProgramCacheKey = () => 'body-depth-4';
+  depth.customProgramCacheKey = () => 'body-depth-5';
   return { material: m, depth };
 }
 

@@ -102,10 +102,10 @@ export function inFace(x, u, f, bare) {
   return b > faceLow(a) - 0.1 && !(bare && b > FACE_TOP - 0.1);
 }
 
-/** Tête et cou, du bord du casque au col : la surface de sdf lue dans les directions utiles. neck : bas du cou, r : son rayon ; lod 0 (1 224 triangles), 1 (528). */
+/** Tête et cou, du bord du casque au col : la surface de sdf lue dans les directions utiles. neck : bas du cou, r : son rayon ; lod 0 (1 292 triangles), 1 (572). */
 export function faceMesh(HF, sdf, lod, neck, r) {
   const { U, F, hs, at } = HF, C = at(0, ...FACE_C), half = FACE_COLS[lod], cols = [-Math.PI, ...half.map((a) => -a).reverse(), 0, ...half, Math.PI], rows = FACE_ROWS[lod].map((r) => faceDir(0, r[0], r[1])[1]);
-  const pos = [], index = [], nc = cols.length, nr = rows.length + 2;
+  const pos = [], index = [], nc = cols.length, nr = rows.length + 3;
   for (const b0 of rows) for (const a of cols) {
     const b = b0 < 0 ? b0 * faceLow(a) / FACE_LOW : b0;
     const d = U.clone().multiplyScalar(Math.sin(b)).addScaledVector(F, Math.cos(b) * Math.cos(a)).addScaledVector(X, Math.cos(b) * Math.sin(a));
@@ -114,12 +114,12 @@ export function faceMesh(HF, sdf, lod, neck, r) {
     let lo = t - 0.002, hi = t; for (let k = 0; k < 12; k++) { const m = (lo + hi) / 2; if (at1(m) < 0) lo = m; else hi = m; }
     const p = C.clone().addScaledVector(d, lo + 0.0006); pos.push(p.x, p.y, p.z);
   }
-  // le cou : deux anneaux autour de son axe, le dernier caché dans le col
+  // le cou : trois anneaux autour de son axe, un peu au-dessus des grandes facettes du corps ; le dernier rentre dans le col
   const top = at(0, -0.058, -0.03), ax = neck.clone().sub(top), e = V(0, -ax.z, ax.y).normalize(); if (e.dot(F) < 0) e.negate();
-  for (const k of [0.4, 0.95]) for (const a of cols) {
+  for (const k of [0.3, 0.68, 1]) for (const a of cols) {
     const o = top.clone().addScaledVector(ax, k), d = e.clone().multiplyScalar(Math.cos(a)).addScaledVector(X, Math.sin(a));
     let lo = 0, hi = r * 1.3; for (let q = 0; q < 14; q++) { const m = (lo + hi) / 2; if (sdf(o.x + d.x * m, o.y + d.y * m, o.z + d.z * m) < 0) lo = m; else hi = m; }
-    o.addScaledVector(d, k > 0.5 ? lo - 0.004 : lo + 0.0006); pos.push(o.x, o.y, o.z);
+    o.addScaledVector(d, k > 0.9 ? lo - 0.006 : lo + 0.0035); pos.push(o.x, o.y, o.z);
   }
   for (let j = 0; j < nr - 1; j++) for (let i = 0; i < nc - 1; i++) { const a = j * nc + i, b = a + nc; index.push(a, b, a + 1, a + 1, b, b + 1); }
   return { pos: new Float32Array(pos), index };

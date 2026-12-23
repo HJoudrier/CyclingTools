@@ -336,3 +336,14 @@ test('visage des coureurs : nez, yeux ou lunettes et cheveux restent sur tous le
   assert.equal(H.inFace(0, 0.09, 0.02, true), false);
   assert.ok(HF.hs > 0.8);
 });
+
+test('traits du visage : propres à chaque coureur, stables, et dans les bornes prévues', async () => {
+  const { faceTraits, ST, COL, ROW_W } = await imp('rider-shading.js');
+  assert.ok(ST.face + 8 <= ROW_W * 4 - COL.STATE * 4, 'les traits tiennent dans la ligne du coureur');
+  const all = Array.from({ length: 128 }, (_, i) => faceTraits((i * 2654435761) >>> 0));
+  assert.deepEqual(faceTraits(12345), faceTraits(12345));
+  for (const t of all) { assert.equal(t.length, 8); t.forEach((v, i) => assert.ok(v >= (i ? -1 : 0) && v <= 1)); }
+  for (let i = 0; i < 8; i++) { const v = all.map((t) => t[i]); assert.ok(Math.min(...v) < (i ? -0.8 : 0.1) && Math.max(...v) > (i ? 0.8 : 0.9), `trait ${i} : d'un extrême à l'autre`); }
+  let near = 9; for (let a = 0; a < all.length; a++) for (let b = a + 1; b < all.length; b++) near = Math.min(near, Math.hypot(...all[a].map((v, i) => v - all[b][i])));
+  assert.ok(near > 0.25, `deux coureurs trop semblables : ${near}`);
+});
