@@ -10,6 +10,7 @@ import { KIND } from './gbuffer.js';
 import { GUST, TRANSMISSION } from './veg-material.js';
 import { VegGround } from './veg-ground.js';
 import { rng } from './veg-rules.js';
+import { tier } from './quality.js';
 
 const PATCH = 4;
 /** Par qualité : brins au m² près de la caméra, rayon (m), distance où la densité commence à baisser, segments par niveau. */
@@ -18,6 +19,7 @@ export const GQ = [
   { dens: 190, R: 135, d0: 10, seg: [4, 2, 1, 1], px: 512 },
   { dens: 250, R: 170, d0: 13, seg: [4, 2, 1, 1], px: 768 },
 ];
+const LIGHT = [{ dens: 64, R: 46, d0: 6, seg: [1, 1], px: 256 }, { dens: 80, R: 58, d0: 7, seg: [2, 1, 1], px: 256 }];
 /** Part des brins dessinés à la distance d. */
 export function density(d, d0) { return Math.min(1, Math.pow(d0 / Math.max(d, 0.1), 1.55)); }
 
@@ -35,7 +37,9 @@ varying vec3 vRoot, vTip, vGN; varying float vT, vFar; varying vec2 vSide;
 const VERT = /* glsl */`
 vec2 loc = aP + aB.xy, wp = loc + uGO.xz;
 vec2 muv = (wp - uMapV.xy) / uMapV.z;
-vec4 G = texture2D(tVGH, muv);
+// interpolation à la main : une texture flottante n'est pas toujours filtrable (téléphones)
+ivec2 gS = textureSize(tVGH, 0); vec2 gT = clamp(muv * vec2(gS) - 0.5, vec2(0.0), vec2(gS) - 1.001), gF = fract(gT); ivec2 gI = ivec2(gT);
+vec4 G = mix(mix(texelFetch(tVGH, gI, 0), texelFetch(tVGH, gI + ivec2(1, 0), 0), gF.x), mix(texelFetch(tVGH, gI + ivec2(0, 1), 0), texelFetch(tVGH, gI + ivec2(1, 1), 0), gF.x), gF.y);
 vec4 C = texture2D(tVGC, muv);
 float dist = length(vec3(wp.x, G.x + uMapV.w, wp.y) - uCamG);
 float keep = min(1.0, pow(uGQ.y / max(dist, 0.1), 1.55));   // uGQ.y suit la focale : au téléobjectif, l'herbe est vue de près
@@ -89,7 +93,7 @@ vRoot = mix(own * 0.75, base, max(tie, 0.72)); vTip = mix(own * 1.18, base * 1.0
 export class Grass {
   constructor(world) {
     this.world = world;
-    const E = this.engine = world.engine, Q = this.Q = GQ[world.Q.level] || GQ[1], u = world.atmo.u;
+    const E = this.engine = world.engine, Q = this.Q = tier(world.Q, GQ, LIGHT), u = world.atmo.u;
     this.ground = new VegGround(world, Math.ceil((Q.R * 2 + 24) / 8) * 8, Q.px);
     this.uGO = new THREE.Vector3(); this.uCam = new THREE.Vector3(); this.uQ = new THREE.Vector4(Q.R, Q.d0, 1, 0);
     this.uniforms = Object.assign({ uTimeV: u.uTime, uWindV: u.uWind, uCamG: { value: this.uCam }, uGO: { value: this.uGO }, uGQ: { value: this.uQ }, uGreen: { value: world.season.green } }, this.ground.uniforms);

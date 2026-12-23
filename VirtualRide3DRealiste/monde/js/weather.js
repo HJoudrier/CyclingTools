@@ -15,9 +15,10 @@ import { DEPTH_READ } from './gbuffer.js';
 import { SKY_LOOKUP } from './sky-lut.js';
 import { WIND_GLSL } from './atmosphere.js';
 import { Air } from './sky-air.js';
+import { tier } from './quality.js';
 
 const BOX = new THREE.Vector3(30, 16, 30);
-const COUNT = [9000, 22000, 42000];
+const COUNT = [9000, 22000, 42000], LIGHT = [3500, 7000];
 
 const LAMP = /* glsl */`
 uniform vec3 uLampP, uLampD, uLampC;
@@ -159,7 +160,7 @@ export class Weather {
   constructor(world) {
     this.world = world;
     const E = this.engine = world.engine, A = world.atmo;
-    this.count = COUNT[world.Q.level];
+    this.count = tier(world.Q, COUNT, LIGHT);
     this.u = A.u;
     this.wet = 0; this.snow = this.u.uSnow.value; this.rain = 0;
     this.env = null;

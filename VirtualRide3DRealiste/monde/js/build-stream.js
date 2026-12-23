@@ -7,16 +7,18 @@
    où son ombre peut se voir (js/shadows.js, mask). */
 import * as THREE from 'three';
 import { Geo } from './build-kit.js';
+import { tier } from './quality.js';
 
 /** Portées par niveau de qualité : k multiplie la distance de passage au niveau 0, far les distances d'affichage. */
 const TABLE = [{ k: 0.5, far: 0.75, ms: 3 }, { k: 1, far: 1, ms: 3 }, { k: 1.6, far: 1.35, ms: 4 }];
+const LIGHT = [{ k: 0.3, far: 0.5, ms: 2 }, { k: 0.42, far: 0.7, ms: 3 }];
 const DROP = 130;            // m : au-delà de la portée du niveau 0, avant d'oublier sa géométrie
 const COARSE = 60;           // m : demi-côté d'une cascade à partir duquel l'ombre se contente du niveau 1
 
 export class Stream {
   constructor(engine, group, mat, budget) {
     this.budget = budget;   // temps de construction partagé avec la végétation (js/perf.js)
-    this.engine = engine; this.group = group; this.mat = mat; this.T = TABLE[engine.Q.level];
+    this.engine = engine; this.group = group; this.mat = mat; this.T = tier(engine.Q, TABLE, LIGHT);
     this.chunks = []; this.job = null; this.at = new THREE.Vector3(1e9, 0, 0); this._g = new Geo(1 << 16);
     engine.csm.onCascade.push((i) => { for (const c of this.chunks) if (c.cast !== false && c.mesh.visible) { const g = c.mesh.geometry.boundingSphere; c.mesh.castShadow = !g || (engine.csm.mask(c.x + g.center.x, c.y + g.center.y, c.z + g.center.z, g.radius) >> i & 1) === 1; } });
   }

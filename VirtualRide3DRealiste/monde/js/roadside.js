@@ -22,6 +22,7 @@ import { rail, bridge, stand } from './build-lines.js';
 import { M, KINDS, hash2 } from './build-kit.js';
 import { truss } from './props-kit.js';
 import { chimneyTops } from './build-house.js';
+import { tier } from './quality.js';
 
 const ARCH = {
   depart: [0.52, 0.03, 0.035], arrivee: null, sprint: [0.02, 0.24, 0.07], kom: [0.62, 0.61, 0.58], feed: [0.56, 0.19, 0.02], flamme: [0.52, 0.02, 0.025],
@@ -34,7 +35,7 @@ export class Roadside {
     this.path = world.path;
     this.group = new THREE.Group(); this.group.name = 'bord de route'; E.scene.add(this.group);
     this.crowd = []; this.lamps = []; this.windows = []; this.footprints = []; this.chimneys = [];
-    this.textures = bakeBuildTextures(E.renderer, world.Q.level ? 1024 : 512);
+    this.textures = bakeBuildTextures(E.renderer, tier(world.Q, [512, 1024, 1024], [256, 512]));
     const signs = makeSigns(), o = { textures: this.textures, atlas: signs.texture, u: world.atmo.u };
     const site = new Site({ L, route, path: world.path, halfAt: (s) => world.halfAt(s) });
     this.decor = { site, signs, plans: [], stream: new Stream(E, this.group, buildMaterial(E, o), world.budget), batch: new PropBatch(E, buildMaterial(E, o), signs) };

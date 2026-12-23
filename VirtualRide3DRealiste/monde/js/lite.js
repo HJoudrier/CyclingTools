@@ -56,20 +56,12 @@ uniform sampler2D tSrc;
 uniform vec2 uTexel;
 varying vec2 vUv;
 ${DECODE_GLSL}
-#ifdef FIRST
-#define RD(c) min(liteDec(c), vec3(24.0))
-#else
-#define RD(c) (c)
-#endif
 void main() {
   vec3 s = vec3(0.0); float w = 0.0;
   for (int i = 0; i < 9; i++) {
     vec2 o = vec2(float(i % 3) - 1.0, float(i / 3) - 1.0);
-    vec3 c = RD(textureLod(tSrc, vUv + o * uTexel, 0.0).rgb);
-    float k = (2.0 - abs(o.x)) * (2.0 - abs(o.y));
-#ifdef FIRST
-    k /= 1.0 + 0.5 * max(c.r, max(c.g, c.b));
-#endif
+    vec3 c = min(liteDec(textureLod(tSrc, vUv + o * uTexel, 0.0).rgb), vec3(24.0));
+    float k = (2.0 - abs(o.x)) * (2.0 - abs(o.y)) / (1.0 + 0.5 * max(c.r, max(c.g, c.b)));
     s += c * k; w += k;
   }
   gl_FragColor = vec4(s / w, 1.0);
@@ -77,12 +69,17 @@ void main() {
 `;
 
 const FINAL_FRAG = GRADE_GLSL + /* glsl */`
-uniform sampler2D tSrc, tB0, tB1, tEye;
+uniform sampler2D tSrc, tHalo, tEye;
 uniform vec2 uTexel;
 uniform vec3 uWhite;
 uniform float uAspect, uFrameN, uSharp;
 varying vec2 vUv;
 ${DECODE_GLSL}
+// halo large : quatre lectures d'un niveau réduit, assez écartées pour que ses carrés ne se voient pas
+vec3 wide(vec2 p) {
+  vec2 o = uTexel * 24.0;
+  return 0.25 * (textureLod(tHalo, p + o * vec2(1.0, 0.35), 2.6).rgb + textureLod(tHalo, p + o * vec2(-0.35, 1.0), 2.6).rgb + textureLod(tHalo, p - o * vec2(1.0, 0.35), 2.6).rgb + textureLod(tHalo, p - o * vec2(-0.35, 1.0), 2.6).rgb);
+}
 void main() {
   // netteté dans l'espace codé (perceptif), bornée par les voisins : pas de liseré
   vec3 e = textureLod(tSrc, vUv, 0.0).rgb;
@@ -91,7 +88,7 @@ void main() {
   vec3 lo = min(min(n, s), min(a, b)), hi = max(max(n, s), max(a, b));
   e = clamp(e + (e - 0.25 * (n + s + a + b)) * uSharp, min(lo, e), max(hi, e));
   vec3 c = liteDec(e);
-  c = mix(c, 0.6 * textureLod(tB0, vUv, 0.0).rgb + 0.4 * textureLod(tB1, vUv, 0.0).rgb, 0.05);
+  c = mix(c, 0.6 * textureLod(tHalo, vUv, 0.0).rgb + 0.4 * wide(vUv), 0.05);
   c *= textureLod(tEye, vec2(0.5), 0.0).r * 4.0;
   vec2 d = (vUv - 0.5) * vec2(uAspect, 1.0);
   c *= 1.0 - 0.28 * smoothstep(0.35, 1.15, length(d));
@@ -111,7 +108,7 @@ void main() {
   for (int i = 0; i < 48; i++) {
     vec2 uv = (vec2(float(i % 8), float(i / 8)) + 0.5) / vec2(8.0, 6.0), d = uv - vec2(0.5, 0.38);
     float k = 0.15 + exp(-dot(d, d) * 7.0);
-    s += k * log2(clamp(dot(textureLod(tSrc, uv, 0.0).rgb, vec3(0.2126, 0.7152, 0.0722)), 2.0e-3, 4.0)); w += k;
+    s += k * log2(clamp(dot(textureLod(tSrc, uv, 2.0).rgb, vec3(0.2126, 0.7152, 0.0722)), 2.0e-3, 4.0)); w += k;
   }
   gl_FragColor = vec4(clamp(uKey / exp2(s / w), 0.55, 3.5) / 4.0, 0.0, 0.0, uMix);
 }
@@ -126,10 +123,31 @@ function encodeTail(mat) {
   return 'gl_FragColor.rgb = liteEnc(gl_FragColor.rgb);';
 }
 
+/**
+ * three.js demande d'office le filtrage des textures flottantes, que bien des téléphones n'ont pas. On le refuse partout aux paliers légers :
+ * une texture qui en dépendrait se verrait sur l'ordinateur du développeur, pas seulement sur le téléphone d'un joueur.
+ */
+function portableContext(canvas) {
+  canvas.getContext = function (...a) {
+    delete canvas.getContext;
+    const gl = canvas.getContext(...a);
+    if (gl) { const ext = gl.getExtension; gl.getExtension = (n) => (n === 'OES_texture_float_linear' || n === 'EXT_float_blend' ? null : ext.call(gl, n)); }
+    return gl;
+  };
+  return canvas;
+}
+
 export class LiteEngine extends Engine {
   constructor(canvas, name) {
-    super(canvas, name);
+    super(portableContext(canvas), name);
     this.dynres.gov = new ScaleGovernor(1000 / this.Q.fps);
+    // un processeur graphique de téléphone paie chaque changement de cible : l'atlas des ombres est posé d'emblée, la cible de la scène
+    // ne l'est qu'une fois les ombres dessinées (three.js revient d'ordinaire à la scène entre les deux)
+    const S = this.renderer.shadowMap, shadows = S.render;
+    S.render = (lights, scene, camera) => {
+      shadows.call(S, lights, scene, camera);
+      if (scene === this.scene && this.csm && this.renderer.getRenderTarget() === this.csm.atlas) this.renderer.setRenderTarget(this.rtScene);
+    };
   }
 
   _buildTargets() {
@@ -137,7 +155,7 @@ export class LiteEngine extends Engine {
     const rt = this.rtScene = new THREE.WebGLRenderTarget(4, 4, { samples: this.Q.msaa, depthBuffer: true, resolveDepthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
     rt.texture.type = 'UNSIGNED_INT_2_10_10_10_REV';   // sans constante three.js : le nom WebGL est repris tel quel
     rt.texture.internalFormat = 'RGB10_A2';
-    this.rtB0 = this.target(4, 4); this.rtB1 = this.target(4, 4);
+    this.rtHalo = this.target(4, 4, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     this.rtEye = this.target(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
   }
 
@@ -147,11 +165,10 @@ export class LiteEngine extends Engine {
     this.grade = new Grade(this);
     this.compositeMat = { uniforms: { uDebug: { value: 0 } } };   // les outils de mise au point la cherchent
     const T = () => ({ value: new THREE.Vector2() });
-    this.bloom0 = this.pass(BLOOM_FRAG, { tSrc: { value: this.rtScene.texture }, uTexel: T() }, { defines: { FIRST: 1 } });
-    this.bloom1 = this.pass(BLOOM_FRAG, { tSrc: { value: this.rtB0.texture }, uTexel: T() });
-    this.eye = this.pass(EYE_FRAG, { tSrc: { value: this.rtB1.texture }, uKey: { value: 0.18 }, uMix: { value: 1 } }, { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
+    this.halo = this.pass(BLOOM_FRAG, { tSrc: { value: this.rtScene.texture }, uTexel: T() });
+    this.eye = this.pass(EYE_FRAG, { tSrc: { value: this.rtHalo.texture }, uKey: { value: 0.18 }, uMix: { value: 1 } }, { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
     this.finalMat = this.pass(FINAL_FRAG, {
-      tSrc: { value: this.rtScene.texture }, tB0: { value: this.rtB0.texture }, tB1: { value: this.rtB1.texture }, tGrade: { value: this.grade.texture }, tEye: { value: this.rtEye.texture },
+      tSrc: { value: this.rtScene.texture }, tHalo: { value: this.rtHalo.texture }, tGrade: { value: this.grade.texture }, tEye: { value: this.rtEye.texture },
       uTexel: T(), uWhite: { value: this.white }, uAspect: { value: 1.78 }, uFrameN: { value: 0 }, uSharp: { value: 0.35 },
     });
   }
@@ -231,10 +248,8 @@ export class LiteEngine extends Engine {
     this.W = W; this.H = H;
     this.shared.uRes.value.set(W, H);
     this.rtScene.setSize(W, H);
-    const w0 = Math.max(2, W >> 2), h0 = Math.max(2, H >> 2);
-    this.rtB0.setSize(w0, h0); this.rtB1.setSize(Math.max(2, w0 >> 2), Math.max(2, h0 >> 2));
-    this.bloom0.uniforms.uTexel.value.set(1.5 / W, 1.5 / H);
-    this.bloom1.uniforms.uTexel.value.set(1.8 / w0, 1.8 / h0);
+    this.rtHalo.setSize(Math.max(2, W >> 2), Math.max(2, H >> 2));
+    this.halo.uniforms.uTexel.value.set(1.5 / W, 1.5 / H);
     this.finalMat.uniforms.uTexel.value.set(1 / W, 1 / H);
     this.finalMat.uniforms.uAspect.value = W / H;
     Object.assign(this.ctx, { W, H, outW: this.outW, outH: this.outH });
@@ -272,12 +287,15 @@ export class LiteEngine extends Engine {
     r.shadowMap.needsUpdate = true;
     cam.layers.enable(0); cam.layers.enable(1);
     r.setClearColor(0x000000, 0);
-    r.setRenderTarget(this.rtScene);
+    r.setRenderTarget(this.csm ? this.csm.atlas : this.rtScene);
     r.render(this.scene, cam);
-    this.draw(this.bloom0, this.rtB0);
-    this.draw(this.bloom1, this.rtB1);
-    this.eye.uniforms.uMix.value = ctx.cut ? 1 : 1 - Math.exp(-dt * 1.6);
-    this.draw(this.eye, this.rtEye);
+    this.draw(this.halo, this.rtHalo);
+    this._eyeT = (this._eyeT || 0) + dt;
+    if (ctx.cut || this.frame % 6 === 0) {
+      this.eye.uniforms.uMix.value = ctx.cut ? 1 : 1 - Math.exp(-this._eyeT * 1.6);
+      this._eyeT = 0;
+      this.draw(this.eye, this.rtEye);
+    }
     this.finalMat.uniforms.uFrameN.value = this.frame;
     this.draw(this.finalMat, null);
     this.dynres.end();

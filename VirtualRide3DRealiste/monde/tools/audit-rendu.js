@@ -227,6 +227,7 @@ function reduceGl(a, b) {
     passesPerFrame: (b.binds - a.binds) / n,
     readPixelsPerFrame: (b.reads - a.reads) / n,
     programs: b.programs,
+    lourdes: b.levels.map((t) => { const l = t.lv[0] || {}; return { mo: +(textureBytes(t.lv, t.gen) / 1048576).toFixed(1), taille: [l.w, l.h, l.d].filter((x) => x > 1).join('×'), fmt: '0x' + (l.fmt || 0).toString(16) }; }).sort((x, y) => y.mo - x.mo).slice(0, 24),
     memoryMB: (texBytes + rbBytes) / 1048576,
     textureMB: texBytes / 1048576,
     bufferMB: rbBytes / 1048576,

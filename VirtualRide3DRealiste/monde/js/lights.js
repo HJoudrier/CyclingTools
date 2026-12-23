@@ -13,10 +13,12 @@ import * as THREE from 'three';
 import { iesTable, goboTable, solidAngle, kelvin, luxPerUnit, IES_NAMES, GOBO_NAMES, IES_N, GOBO_N } from './lights-units.js';
 import { Clusters, TILES_X, TILES_Y, SLICES, PER_CLUSTER, Z_NEAR, Z_FAR, Z_SCALE } from './lights-cluster.js';
 import { Sources } from './lights-sources.js';
+import { tier } from './quality.js';
 
 const MAX = 255, W = 256, H = 40, ROW_IES = 4, ROW_GOBO = 8;
 /** Lumières par bloc et lumières visibles au plus, par niveau de qualité. */
 const SETTINGS = [{ per: 6, max: 96 }, { per: 12, max: 200 }, { per: PER_CLUSTER, max: MAX }];
+const LIGHT = [{ per: 3, max: 24 }, { per: 5, max: 64 }];
 const TYPES = { point: 0, spot: 1, rect: 2 };
 const E_MIN = 0.012;   // éclairement (unités de scène) en dessous duquel une lumière est négligée
 
@@ -141,7 +143,7 @@ export class Lights {
   constructor(world) {
     this.world = world;
     const E = this.engine = world.engine;
-    this.S = SETTINGS[E.Q.level];
+    this.S = tier(E.Q, SETTINGS, LIGHT);
     this.list = new Set();
     this.lux = 1;
     // données des lumières, profils et masques

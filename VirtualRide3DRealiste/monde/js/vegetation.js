@@ -15,12 +15,17 @@ import { bakeImpostors, makeImpostorMaterial, ImpostorCell } from './impostor.js
 import { rockGeometry, hayGeometry, makeRockMaterial } from './veg-rocks.js';
 import { Scatter } from './scatter.js';
 import { rng, cellSeed, hash2, patch, treeKind, understory, bloom, colony, ling } from './veg-rules.js';
+import { tier } from './quality.js';
 
 /** Réglages par qualité : distances des niveaux (m), pixels de l'atlas et des imposteurs, densification, début des bosquets. */
 export const VQ = [
   { lod: [13, 42, 92], atlas: 256, imp: 96, fill: 0.40, fine: 230, far: [950, 1150], clump: 40, blend: 0, shrubs: 0.5, motion: false },
   { lod: [26, 78, 160], atlas: 512, imp: 128, fill: 0.75, fine: 390, far: [1350, 1620], clump: 32, blend: 420, shrubs: 1, motion: true },
   { lod: [42, 120, 230], atlas: 512, imp: 160, fill: 0.95, fine: 490, far: [1750, 2100], clump: 32, blend: 800, shrubs: 1.4, motion: true },
+];
+const LIGHT = [
+  { lod: [6, 22, 56], atlas: 256, imp: 96, fill: 0.36, fine: 190, far: [760, 920], clump: 46, blend: 0, shrubs: 0.4, motion: false },
+  { lod: [11, 36, 82], atlas: 256, imp: 96, fill: 0.44, fine: 230, far: [950, 1150], clump: 40, blend: 0, shrubs: 0.6, motion: false },
 ];
 const STRIDE = 10, CELL = 32;
 const SMALL = new Set(['vine', 'sapling']);   // pas d'imposteur
@@ -48,14 +53,14 @@ export class TileReader {
 export class Vegetation {
   constructor(world) {
     this.world = world;
-    const E = this.engine = world.engine, Q = this.Q = VQ[world.Q.level] || VQ[1], u = this.u = world.atmo.u, L = this.landscape = world.landscape;
+    const E = this.engine = world.engine, Q = this.Q = tier(world.Q, VQ, LIGHT), u = this.u = world.atmo.u, L = this.landscape = world.landscape;
     // saison : feuilles colorées, arbres nus
     u.uAutumn = u.uAutumn || { value: world.season.autumn };
     u.uBare = u.uBare || { value: world.season.bare * 0.95 };
     if (L.amb.id === 'automne') u.uAutumn.value = Math.max(u.uAutumn.value, 0.8);
     if (L.amb.id === 'hiver') u.uBare.value = Math.max(u.uBare.value, 0.9);
     this.coverNames = []; for (const [k, v] of Object.entries(window.B3D.Landscape.COVER)) this.coverNames[v] = k;
-    this.atlas = bakeVegAtlas(E.renderer, Q.atlas, { bloom: bloom(world.doy) });
+    this.atlas = bakeVegAtlas(E.renderer, Q.atlas, { bloom: bloom(world.doy), samples: world.Q.msaa });
     this.models = buildModels();
     this.list = Object.values(this.models).flat();
     this.list.forEach((m, i) => { m.index = i; });
@@ -146,7 +151,7 @@ export class Vegetation {
 
   _bakeImp() {
     const list = this.list.filter((m) => !SMALL.has(m.kind));
-    this.imp = bakeImpostors(this.engine.renderer, list, this.atlas, this.world.tex.bark, this.Q.imp);
+    this.imp = bakeImpostors(this.engine.renderer, list, this.atlas, this.world.tex.bark, this.Q.imp, this.world.Q.msaa);
     for (const m of list) if (m.clump) { m.geometry.dispose(); m.geometry = null; }
   }
 

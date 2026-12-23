@@ -11,12 +11,17 @@
 import * as THREE from 'three';
 import { NOISE } from './glsl.js';
 import { SKY_VIEW } from './sky-lut.js';
+import { tier } from './quality.js';
 
 /** Réglages par qualité : taille du bruit 3D, du panorama, nombre de tranches (images pour un tour), pas du lancer de rayons. */
 const SETTINGS = [
   { noise: 64, w: 1024, h: 320, slices: 16, steps: 28, light: 4, shadow: 192 },
   { noise: 96, w: 2048, h: 640, slices: 16, steps: 48, light: 5, shadow: 256 },
   { noise: 128, w: 3072, h: 896, slices: 16, steps: 72, light: 6, shadow: 384 },
+];
+const LIGHT = [
+  { noise: 48, w: 1024, h: 288, slices: 24, steps: 24, light: 3, shadow: 128, every: 5 },
+  { noise: 64, w: 1024, h: 320, slices: 24, steps: 28, light: 4, shadow: 192 },
 ];
 const WEATHER_TILE = 28000, SHAPE_TILE = 5600, DETAIL_TILE = 800, SHADOW_SIZE = 16000;
 
@@ -274,7 +279,7 @@ export class Clouds {
   /** u : uniformes partagés de l'atmosphère, complétés ici (panorama, carte d'ombre). */
   constructor(engine, u, uSkyView) {
     this.engine = engine; this.u = u;
-    const S = this.S = SETTINGS[engine.Q.level];
+    const S = this.S = tier(engine.Q, SETTINGS, LIGHT);
     // bruits, calculés une fois
     this.shape = this._bake3(SHAPE_FRAG, S.noise);
     this.detail = this._bake3(DETAIL_FRAG, 32);
@@ -342,7 +347,8 @@ export class Clouds {
     this._shadow(eye, full || jump);
     if (full) this.rush = 0; else if (jump) { this.rush = 2; this.slice = 0; }
     let fresh = full;
-    const n = full ? 2 : this.rush ? 4 : 1;   // d'un coup : un second tour, le bruit du premier s'atténue
+    // paliers légers : une tranche toutes les `every` images
+    const n = full ? 2 : this.rush ? 4 : S.every && E.frame % S.every ? 0 : 1;   // d'un coup : un second tour, le bruit du premier s'atténue
     for (let k = 0; k < n; k++) {
       if (full || this.slice === 0) {
         // un tour garde les mêmes réglages du début à la fin : pas de couture entre les tranches

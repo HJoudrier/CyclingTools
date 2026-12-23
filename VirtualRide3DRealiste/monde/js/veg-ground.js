@@ -88,6 +88,7 @@ export class VegGround {
     const E = this.engine = world.engine, U = world.terrain.material;
     this.rt = new THREE.WebGLRenderTarget(px, px, { count: 3, type: THREE.FloatType, depthBuffer: true, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
     this.rt.textures[1].type = THREE.HalfFloatType; this.rt.textures[2].type = THREE.UnsignedByteType;
+    this.rt.textures[0].minFilter = this.rt.textures[0].magFilter = THREE.NearestFilter;   // hauteurs : interpolées par le shader de l'herbe
     this.scene = new THREE.Scene(); this.scene.matrixWorldAutoUpdate = false;
     this.cam = new THREE.PerspectiveCamera();
     this.meshes = new Map();
@@ -157,7 +158,7 @@ export class VegGround {
       r.autoClear = true; r.setClearAlpha(0); r.setRenderTarget(this.rt); r.render(this.scene, this.cam);
       r.setClearAlpha(cl); r.autoClear = auto; r.setRenderTarget(old);
     }
-    this._wake(dt, p);
+    if (this.world.Q.lite !== 1) this._wake(dt, p);   // sur téléphone, l'herbe ne garde pas la trace des passages
   }
 
   // coureurs et public proches ; aucune allocation

@@ -11,11 +11,16 @@ import { SAMPLE, GROUND } from './textures.js';
 import { SSR_TRACE_GLSL } from './post/sl-trace.js';
 import { rng, clapotWaves, clapotSlope, longWaves, planRiver, riverPoint, bakeFlux, fetchSea, FLUX } from './water-waves.js';
 import { CLAPOT_L, ECUME_FRAG, clapotFrag, EAU_VERT_PARS, EAU_VERT, eauPars, EAU_NORMAL, EAU_REFLET, EAU_FINAL, EAU_FOND, RIVE_VERT, RIVE_FRAG } from './water-shader.js';
+import { tier } from './quality.js';
 
 const LEVELS = [
   { waves: 24, tile: 256, ssr: 0, detail: false, ring: 6, shore: false, rocks: 0.6 },
   { waves: 40, tile: 256, ssr: 24, detail: true, ring: 3.5, shore: true, rocks: 1 },
   { waves: 56, tile: 512, ssr: 40, detail: true, ring: 2.5, shore: true, rocks: 1 },
+];
+const LIGHT = [
+  { waves: 16, tile: 128, ssr: 0, detail: false, ring: 9, shore: false, rocks: 0.35, every: 2, flux: 2048 },
+  { waves: 24, tile: 256, ssr: 0, detail: false, ring: 6, shore: false, rocks: 0.6 },
 ];
 const VISIBLE = 2500;      // m : au-delà, le clapot n'est plus recalculé
 
@@ -109,7 +114,7 @@ class Nappe {
 export class Water {
   constructor(world) {
     this.world = world;
-    const L = world.landscape, E = this.engine = world.engine, cfg = this.cfg = LEVELS[E.Q.level] || LEVELS[1];
+    const L = world.landscape, E = this.engine = world.engine, cfg = this.cfg = tier(E.Q, LEVELS, LIGHT);
     this.group = new THREE.Group(); this.group.name = 'eau';
     this.bodies = [];           // { x, z, r } : pour savoir si l'eau est assez proche
     this.sources = [];          // points de rivière qui bruissent (sons) : { x, y, z, force }
@@ -148,7 +153,7 @@ export class Water {
   }
 
   _render() {
-    if (this.near === false && this._drawn) return;
+    if (this._drawn && (this.near === false || (this.cfg.every && this.engine.frame % this.cfg.every))) return;
     const t = this.time;
     for (let i = 0; i < this.waves.length; i++) { const o = this.waves[i]; this.ondes[i].w = (o.p - o.w * t) % (Math.PI * 2); }
     this.engine.draw(this.clapotMat, this.rtClapot);
@@ -188,7 +193,7 @@ export class Water {
     const W = this.world, path = W.path, sp = W.route.spacing, piers = [], q = {};
     for (const [a, b] of L.bridges || []) { path.sample((a + b) / 2 * sp, q); piers.push({ x: q.x, z: q.z, r: Math.min(1.5, L.roadHalf * 0.5) }); }
     const plans = this.plans = rivers.map((rv, r) => planRiver(rv, (W.seed ^ (0x31a7 + r * 977)) >>> 0, piers));
-    const F = bakeFlux(rivers, plans);
+    const F = bakeFlux(rivers, plans, this.cfg.flux);
     const tex = this.flux = new THREE.DataTexture(F.data, F.w, F.h, THREE.RGBAFormat, THREE.UnsignedByteType);
     tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.needsUpdate = true;
     this.u.tFlux.value = tex;

@@ -17,6 +17,9 @@ const LEVELS = [
 /** Carte de relief des tuiles lointaines par niveau de qualité : pixels de côté, couches (nombre de tuiles qui peuvent en avoir une). */
 const MACRO = [{ size: 128, layers: 110 }, { size: 256, layers: 168 }, { size: 256, layers: 250 }];
 
+/** Paliers légers : mailles par côté de tuile (les tuiles proches de la route gardent leurs 2 m), carte de relief, ombre portée par le sol. */
+const LIGHT = [{ seg: [64, 32, 48], size: 128, layers: 64, cast: false }, { seg: [64, 48, 64], size: 128, layers: 110, cast: true }];
+
 const TERRAIN_VERT_PARS = /* glsl */`
 attribute vec4 aW0;
 attribute vec4 aW1;
@@ -71,11 +74,13 @@ export class Terrain {
     this.group = new THREE.Group();
     this.group.name = 'terrain';
     this.engine.scene.add(this.group);
-    this.levels = LEVELS.map((d, i) => Object.assign({}, d, { ring: this.Q.terrain[i], tiles: new Map() }));
+    const F = this.Q.lite ? LIGHT[this.Q.lite - 1] : null;
+    this.levels = LEVELS.map((d, i) => Object.assign({}, d, F && { seg: F.seg[i] }, { ring: this.Q.terrain[i], tiles: new Map() }));
+    this.cast = !(F && !F.cast);
     const L = world.landscape;
     const C = (h) => new THREE.Color(h);
     // cartes de relief : un tableau de textures, dont les couches sont prêtées aux tuiles
-    const gl = this.engine.gl, mc = MACRO[this.Q.level], n = Math.min(mc.layers, gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS));
+    const gl = this.engine.gl, mc = F || MACRO[this.Q.level], n = Math.min(mc.layers, gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS));
     this.macro = new THREE.DataArrayTexture(new Uint8Array(mc.size * mc.size * 4 * n), mc.size, mc.size, n);
     Object.assign(this.macro, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 4, needsUpdate: true });
     this.macroSize = mc.size;
@@ -101,14 +106,14 @@ export class Terrain {
     this.lastCam = new THREE.Vector3(1e9, 0, 0);
     // ombre du relief proche : chaque tuile seulement dans les cascades où elle peut se voir (js/shadows.js)
     const csm = this.engine.csm;
-    if (csm) csm.onCascade.push((i) => {
+    if (csm && this.cast) csm.onCascade.push((i) => {
       for (const l of [0, 1]) for (const s of this.levels[l].tiles.values()) if (s.mesh) { const c = s.sphere; s.mesh.castShadow = (csm.mask(c.x, c.y, c.z, c.r) >> i & 1) === 1; }
     });
   }
 
   /** Lance les fils de calcul ; résout quand ils ont construit le paysage. */
   start() {
-    const n = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
+    const n = Math.max(1, Math.min(this.Q.lite === 1 ? 2 : 4, (navigator.hardwareConcurrency || 4) - 1));
     const url = new URL('./terrain-worker.js', import.meta.url);
     const init = this.world.workerInit;
     const ps = [];
@@ -211,7 +216,7 @@ export class Terrain {
     mesh.matrixAutoUpdate = false;
     mesh.updateMatrix();
     mesh.receiveShadow = true;
-    mesh.castShadow = m.level < 2;
+    mesh.castShadow = m.level < 2 && this.cast;
     this.group.add(mesh);
     slot.mesh = mesh;
     const b = g.boundingSphere; slot.sphere = { x: m.x0 + b.center.x, y: b.center.y, z: m.z0 + b.center.z, r: b.radius };

@@ -125,11 +125,12 @@ export function buildRoad(world) {
       [h * 0.55, cr * 0.7], [h, 0], [h + 0.45, -0.05], [h + 1.2, -0.15],
     ];
   };
-  const NP = 9;
+  const NP = 9, far = [];      // paliers légers : tronçons lointains, aux sections plus espacées
   for (let s0 = 0; s0 < route.sEnd; s0 += CH) {
     const s1 = Math.min(route.sEnd, s0 + CH);
     const rows = Math.ceil((s1 - s0) / step) + 1;
     const pos = [], nor = [], uv = [], road = [], idx = [], v0 = Math.floor(s0 / WRAP) * WRAP;   // abscisse repliée : précise en fin de long parcours
+    const rowsOK = new Uint8Array(rows);
     let ox = 0, oz = 0, oy = 0, first = true, vcount = 0, prevOK = false;
     for (let r = 0; r < rows; r++) {
       const s = Math.min(s1, s0 + r * step);
@@ -149,6 +150,7 @@ export function buildRoad(world) {
       }
       const ok = !dup;
       if (r > 0 && ok && prevOK) {
+        rowsOK[r] = 1;
         for (let k = 0; k < NP - 1; k++) {
           const a = base - NP + k, b = a + 1, c = base + k, d = c + 1;
           idx.push(a, b, c, b, d, c);
@@ -171,7 +173,24 @@ export function buildRoad(world) {
     mesh.matrixAutoUpdate = false;
     mesh.updateMatrix();
     group.add(mesh);
+    if (engine.Q.lite) {
+      const lod = (n) => {
+        const out = [];
+        for (let r = 0; r < rows - 1; r += n) {
+          const e = Math.min(rows - 1, r + n);
+          let ok = 1; for (let k = r + 1; k <= e; k++) ok &= rowsOK[k];
+          // section interrompue (route parcourue deux fois) : les mailles fines
+          for (let r0 = r; r0 < e; r0 += ok ? n : 1) if (ok || rowsOK[r0 + 1]) for (const k of n > 6 ? [0, 2, 4, 6] : [0, 1, 2, 3, 4, 5, 6, 7]) {
+            const w = n > 6 ? 2 : 1, a = r0 * NP + k, c = (ok ? e : r0 + 1) * NP + k; out.push(a, a + w, c, a + w, c + w, c);
+          }
+        }
+        return new (vcount > 65535 ? THREE.Uint32BufferAttribute : THREE.Uint16BufferAttribute)(out, 1);
+      };
+      far.push({ g, c: g.boundingSphere.center.clone().add(mesh.position), r: g.boundingSphere.radius, i: [g.index, lod(4), lod(12)], at: 0 });
+    }
   }
   engine.scene.add(group);
-  return { group, material: mat, decals: decals.count, dispose() { for (const u of Object.values(decals.uniforms)) if (u.value && u.value.isTexture) u.value.dispose(); } };
+  /** Choix de la finesse des tronçons d'après leur distance (rien à faire hors des paliers légers). */
+  const update = (p) => { for (const f of far) { const d = f.c.distanceTo(p) - f.r, k = d < 90 ? 0 : d < 420 ? 1 : 2; if (k !== f.at) { f.at = k; f.g.setIndex(f.i[k]); } } };
+  return { group, material: mat, decals: decals.count, update, dispose() { for (const u of Object.values(decals.uniforms)) if (u.value && u.value.isTexture) u.value.dispose(); } };
 }

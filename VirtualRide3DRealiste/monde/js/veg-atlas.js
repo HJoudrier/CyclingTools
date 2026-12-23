@@ -376,7 +376,7 @@ export function buildMips(A, N, s, mipsA, mipsN, l) {
 
 /** Photographie toutes les couches : {A, N} (tableaux de textures), size : pixels par couche. */
 export function bakeVegAtlas(renderer, size, o) {
-  const rt = new THREE.WebGLRenderTarget(size, size, { samples: 4, type: THREE.UnsignedByteType, depthBuffer: true, generateMipmaps: false, minFilter: THREE.LinearFilter });
+  const rt = new THREE.WebGLRenderTarget(size, size, { samples: o.samples || 4, type: THREE.UnsignedByteType, depthBuffer: true, generateMipmaps: false, minFilter: THREE.LinearFilter });
   const mat = new THREE.ShaderMaterial({ uniforms: { uOut: { value: 0 } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, blending: THREE.NoBlending });
   const cam = new THREE.OrthographicCamera(-0.5, 0.5, 1, 0, 0.1, 10);
   cam.position.z = 5;

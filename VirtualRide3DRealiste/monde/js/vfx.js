@@ -10,6 +10,7 @@ import { partVert, PART_FRAG, OISEAU_VERT, OISEAU_FRAG } from './vfx-shader.js';
 import { bakeSmoke } from './vfx-fluid.js';
 import { Debris } from './vfx-debris.js';
 import { treesAt } from './vfx-cover.js';
+import { tier } from './quality.js';
 
 // max : particules vivantes ; riders : coureurs dont les roues projettent quelque chose ; far : portée (m) ; k : part des quantités
 const LEVELS = [
@@ -17,6 +18,7 @@ const LEVELS = [
   { max: 4096, riders: 12, far: 60, k: 1, birds: 22, jac: 14 },
   { max: 8192, riders: 24, far: 90, k: 1.4, birds: 34, jac: 18 },
 ];
+const LIGHT = [{ max: 640, riders: 3, far: 22, k: 0.35, birds: 6, jac: 4 }, { max: 1024, riders: 5, far: 32, k: 0.5, birds: 10, jac: 6 }];
 const STRIDE = 17;
 const SMOKES = [[0.62, 0.07, 0.04], [0.75, 0.32, 0.03], [0.62, 0.62, 0.64], [0.06, 0.20, 0.55]];
 
@@ -25,7 +27,7 @@ function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>>
 export class Vfx {
   constructor(world) {
     this.world = world; this.engine = world.engine;
-    const E = this.engine, cfg = this.cfg = LEVELS[E.Q.level] || LEVELS[1];
+    const E = this.engine, cfg = this.cfg = tier(E.Q, LEVELS, LIGHT);
     this.time = 0; this.head = 0; this.dirty0 = 0; this.dirtyN = 0; this.lastDeath = 0;
     this.rnd = Math.random;          // effets de passage, sans incidence sur le monde partagé
     this.planche = bakeSmoke(E, cfg.jac);

@@ -8,9 +8,10 @@ import { buildBody, restInverse, boneEnds, boneFrame, B, BONES } from './body.js
 import { Flags } from './cloth.js';
 import { V, clamp } from './rider-sdf.js';
 import { packTint } from './rider-shading.js';
+import { tier } from './quality.js';
 
 export const CROWD_ROWS = 16;
-const NEAR = [9, 18, 18], MID = [30, 48, 60], FAR = 260;   // m, par qualité : corps détaillé, simplifié, puis silhouette (quelques pixels par membre)
+const REACH = [[9, 30, 260], [18, 48, 260], [18, 60, 260]], LIGHT = [[4, 14, 120], [7, 22, 200]];   // m, par qualité : corps détaillé, simplifié, puis silhouette (quelques pixels par membre)
 const ACTS = ['attend', 'applaudit', 'drapeau', 'leve', 'attend', 'crie', 'filme', 'applaudit', 'cloche', 'saute', 'attend', 'applaudit', 'drapeau', 'leve', 'filme', 'crie'];
 const UP = [3, 9, 13, 5, 2, 12, 15, 1], CALM = [0, 1, 4, 6, 7, 8, 10, 11, 14, 12];   // poses des plus et des moins démonstratifs
 export const FLAG_ROWS = ACTS.map((a, i) => (a === 'drapeau' ? i : -1)).filter((i) => i >= 0);
@@ -126,11 +127,11 @@ export class Crowd {
     const T = this.world.terrain;
     for (const M of this.models) for (const k in M) M[k].begin();
     this.flags.begin();
-    const lv = E.Q.level, near2 = NEAR[lv] ** 2, mid2 = MID[lv] ** 2;
+    const [near2, mid2, far2] = tier(E.Q, REACH, LIGHT).map((d) => d * d);
     let near = 0, n = 0;
     for (let i = 0; i < this.list.length; i++) {
       const c = this.list[i], dx = c.x - cam.x, dz = c.z - cam.z, d2 = dx * dx + dz * dz;
-      if (d2 > FAR * FAR) continue;
+      if (d2 > far2) continue;
       if (d2 < 1600) near++;
       // pieds au sol : hauteur du terrain à l'endroit exact, relue tant que la tuile fine n'est pas là ; un peu enfoncé
       // dans une pente (le corps ne s'y plie pas). « gy » fourni : trottoir, déjà connu.

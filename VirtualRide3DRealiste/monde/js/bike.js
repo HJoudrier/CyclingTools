@@ -170,7 +170,8 @@ const MAT = {
   cable: [0.02, 0.02, 0.02, 0.45, 0.0, 0.2, 0, K.CABLE], screen: [0.03, 0.035, 0.04, 0.12, 0.0, 1.0, 0, K.SCREEN], reflector: [0.6, 0.05, 0.03, 0.3, 0, 0.5, 0, K.PLAIN],
 };
 
-let LOW = false;   // vélo lointain : géométrie allégée
+let LOW = 0;       // vélo lointain : géométrie allégée (1), réduite à la silhouette (2)
+let THIN = false;  // mêmes pièces que le vélo complet, moins de facettes (paliers légers, js/quality.js)
 
 class GB {
   constructor() { this.p = []; this.n = []; this.c = []; this.m = []; this.t = []; this.i = []; this.steer = 0; }
@@ -197,7 +198,8 @@ class GB {
     sides = sides || 12; prof = prof || 1; sq = sq || 2;
     const R = Array.isArray(r0) ? r0 : null;
     let keep = pts.map((p, k) => k);
-    if (LOW) { sides = Math.max(4, Math.round(sides / 2)); if (pts.length > 4) keep = keep.filter((k) => k % 2 === 0 || k === pts.length - 1); }
+    if (THIN) sides = Math.max(5, Math.round(sides * 0.6));
+    if (LOW) { sides = LOW > 1 ? 3 : Math.max(4, Math.round(sides / 2)); if (pts.length > 4) keep = keep.filter((k) => k % 2 === 0 || k === pts.length - 1); }
     const P = keep.map((k) => pts[k]), n = P.length, base = this.count;
     const side = V(1, 0, 0);
     let len = 0;
@@ -258,7 +260,8 @@ class GB {
   // révolution autour de l'axe x (roues) ou d'un axe donné : profil [(rayon, x)] ; mats par segment. Matière : (angle, abscisse du profil).
   lathe(profile, mats, segs, center, axis) {
     segs = segs || 64;
-    if (LOW) segs = Math.max(12, Math.round(segs / 4));
+    if (THIN) segs = Math.max(20, Math.round(segs / 2));
+    if (LOW) segs = LOW > 1 ? 12 : Math.max(12, Math.round(segs / 4));
     const base = this.count, n = profile.length;
     const q = axis ? new THREE.Quaternion().setFromUnitVectors(V(1, 0, 0), axis) : null;
     for (let s = 0; s <= segs; s++) {
@@ -281,7 +284,8 @@ class GB {
   }
   // couronne plate d'axe x entre deux rayons (plateau, pignon, disque), deux faces et la tranche ; matière : (rayon, angle, aux)
   annulus(x, th, r0, r1, segs, mat, aux) {
-    if (LOW) segs = Math.max(10, Math.round(segs / 3));
+    if (THIN) segs = Math.max(16, Math.round(segs / 2));
+    if (LOW) segs = LOW > 1 ? 8 : Math.max(10, Math.round(segs / 3));
     for (const sg of [-1, 1]) {
       const base = this.count;
       for (let s = 0; s <= segs; s++) { const a = s / segs * Math.PI * 2; for (const r of [r0, r1]) this.v(V(x + sg * th / 2, Math.cos(a) * r, Math.sin(a) * r), V(sg, 0, 0), mat, r, a, aux); }
@@ -308,7 +312,7 @@ function wheel(spec, tire, front, wide) {
   const lent = !front && spec.rear === 'lenticular';
   const W = spec.rear ? WHEELS[front ? spec.front : 'c80'] : spec;
   // pneu : tore, flanc beige éventuel, crampons
-  const tp = [], NP = LOW ? 8 : 16;
+  const tp = [], NP = LOW > 1 ? 4 : LOW ? 8 : 16;
   for (let k = 0; k <= NP; k++) {
     const a = -Math.PI * 0.85 + (k / NP) * Math.PI * 1.7;
     tp.push([rimR + tr * 0.6 + Math.cos(a) * tr, Math.sin(a) * tr * 0.92]);
@@ -336,7 +340,7 @@ function wheel(spec, tire, front, wide) {
   } else {
     // profil caréné : flancs bombés, nez arrondi du côté du moyeu, gorge du pneu
     const inner = rimR - depth, deep = Math.min(1, depth / 0.045), prof = [[rimR + 0.002, half * 0.85], [rimR - 0.001, half]];
-    const N = LOW ? 3 : 7;
+    const N = LOW > 1 ? 1 : LOW ? 3 : 7;
     for (let k = 0; k <= N; k++) { const u = k / N, y = Math.cos(u * Math.PI / 2) ** (0.75 + 0.1 * deep); prof.push([rimR - 0.006 - (depth - 0.006) * u, half * (1 + 0.1 * deep * Math.sin(u * 2.6)) * Math.max(0, y)]); }
     const full = prof.concat(prof.slice(0, -1).reverse().map(([r, x]) => [r, -x]));
     g.lathe(full, [rimMat], 84, c);
@@ -489,7 +493,7 @@ function bikeStatic(L, gear) {
   g.box(sad.clone().add(V(0, -0.034, 0.004)), 0.021, 0.0085, 0.019, MAT.darkMetal, 0, 0.003);
   // selle : coque d'un seul tenant, large derrière, étroite au bec, galbée, 2 cm d'épaisseur ; le dessus est à la hauteur de la selle
   {
-    const NZ = LOW ? 6 : 18, NS = LOW ? 8 : 22, TH = 0.01, base = g.count;
+    const NZ = LOW > 1 ? 4 : LOW ? 6 : 18, NS = LOW > 1 ? 5 : LOW ? 8 : 22, TH = 0.01, base = g.count;
     const at = (tt, a) => {
       const z = sad.z - 0.12 + tt * 0.27, wdt = 0.072 * (1 - ss01((tt - 0.02) / 0.62) * 0.74) * Math.min(1, 0.55 + 4.5 * (tt + 0.01)) + 0.002, y0 = sad.y + 0.012 * Math.sin(tt * Math.PI) - 0.008 * tt;
       const end = Math.sqrt(Math.max(0, 1 - Math.max(0, (tt - 0.93) / 0.07) ** 2)) * Math.sqrt(Math.max(0, 1 - Math.max(0, (0.05 - tt) / 0.05) ** 2 * 0.8));
@@ -637,13 +641,14 @@ function smoothPath(pts, sub) {
 
 /** Les quatre maillages d'un vélo (repères : vélo ; roues centrées sur leur axe ; pédalier centré sur le boîtier) ; low : un seul
  *  maillage allégé (vélo lointain : roues et pédalier fixes). */
-export function buildBike(gear, low) {
+/** low : 0 complet, 1 allégé, 2 silhouette (1 et 2 : un seul maillage) ; opt.thin : moins de facettes ; opt.parts : pièces séparées même allégé. */
+export function buildBike(gear, low, opt = {}) {
   const G = normGear(gear);
   const L = frameLayout(G.frame);
   const W = WHEELS[G.wheels] || WHEELS.c45;
   const wide = G.frame === 'gravel' || G.frame === 'mtb';
   const tire = G.frame === 'mtb' ? 'mtb' : G.frame === 'gravel' && G.tire !== 'mtb' ? 'gravel' : G.tire;
-  LOW = !!low;
+  LOW = +low || 0; THIN = !!opt.thin;
   try {
     const out = {
       layout: L, gear: G,
@@ -653,14 +658,14 @@ export function buildBike(gear, low) {
       crank: crankset(L, G),
       spokes: { front: spokeInfo(W, tire, true), rear: spokeInfo(W, tire, false) },
     };
-    if (low) {
+    if (low && !opt.parts) {
       const at = (g, p) => g.translate(p.x, p.y, p.z);
       at(out.front, L.frontAxle); at(out.rear, L.rearAxle); at(out.crank, L.BB);
       out.static = mergeGeometries([out.static, out.front, out.rear, out.crank]);
       out.front = out.rear = out.crank = null;
     }
     return out;
-  } finally { LOW = false; }
+  } finally { LOW = 0; THIN = false; }
 }
 
 export { R as WHEEL_R };

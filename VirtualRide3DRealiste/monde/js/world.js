@@ -11,6 +11,7 @@ import { GI } from './gi.js';
 import { Lights } from './lights.js';
 import { Budget } from './perf.js';
 import { doyOfAmbiance, season } from './astro.js';
+import { tier } from './quality.js';
 
 const B3D_BASE = new URL('../../../VirtualRide3D/univers/js/', import.meta.url).href;
 
@@ -28,7 +29,7 @@ export class World {
     this.course = course;
     this.loading = true;   // jusqu'à la première image : les constructions ne sont pas étalées
     this.opts = opts;
-    this.budget = new Budget([3, 4, 5][engine.Q.level]);   // temps par image laissé aux constructions (js/perf.js)
+    this.budget = new Budget(tier(engine.Q, [3, 4, 5], [2, 3]));   // temps par image laissé aux constructions (js/perf.js)
     this.systems = [];     // systèmes : { update(dt, camera), dispose?() }
   }
 
@@ -53,7 +54,7 @@ export class World {
     this.season = season(this.doy, route.lat0);
     prog(0.1, 'Textures (enrobé, herbe, roche…)');
     await frame();
-    this.tex = bakeAll(E.renderer);
+    this.tex = bakeAll(E.renderer, this.Q.lite === 1 ? 512 : 1024);
     E.setupShadows();
     this.atmo = new Atmosphere(E, { lat: route.lat0, lon: route.lon0, doy: this.doy, hour: num(this.opts.hour, 10.5) });
     E.attachAtmosphere(this.atmo);
@@ -152,7 +153,7 @@ export class World {
     }
     this.engine.scene.environmentIntensity = A.envIntensity;
     this.budget.begin(this.loading || this.engine.cut);
-    this.terrain.update(camera.position);
+    this.terrain.update(camera.position); this.road.update(camera.position);
     for (const s of this.systems) s.update(dt, camera);
   }
 

@@ -10,10 +10,13 @@ import { rockGeometry, logGeometry, stumpGeometry, makeRockMaterial } from './ve
 import { BARK } from './textures.js';
 import { rng, cellSeed, patch, understory, ling } from './veg-rules.js';
 import { TileReader } from './vegetation.js';
+import { tier } from './quality.js';
 
 const CELL = 16, F = 11;    // élément : x, y, z, échelle, rotation, couche, r, g, b, pente x, pente z
 /** Par qualité : densité, rayon des plantes, des fougères et du bois, des pierres (m). */
 export const SQ = [{ dens: 0.6, plant: 26, fern: 40, wood: 60, stone: 26 }, { dens: 1.5, plant: 46, fern: 75, wood: 110, stone: 50 }, { dens: 2.3, plant: 62, fern: 110, wood: 150, stone: 75 }];
+
+const LIGHT = [{ dens: 0.45, plant: 20, fern: 28, wood: 45, stone: 18 }, { dens: 0.75, plant: 28, fern: 42, wood: 70, stone: 28 }];
 
 /** Plantes : famille de maillage, couche(s), taille (m), variation, teinte par taches. */
 const PLANTS = {
@@ -59,7 +62,7 @@ export class Scatter {
   /** veg : Vegetation (atlas, matériaux, monde). */
   constructor(veg) {
     this.veg = veg; this.world = veg.world;
-    const E = veg.engine, W = veg.world, Q = this.Q = SQ[W.Q.level] || SQ[1], u = veg.u, V4 = (r, k) => new THREE.Vector4(-2, -1, r * (k || 0.72), r);
+    const E = veg.engine, W = veg.world, Q = this.Q = tier(W.Q, SQ, LIGHT), u = veg.u, V4 = (r, k) => new THREE.Vector4(-2, -1, r * (k || 0.72), r);
     const common = { engine: E, u, atlas: veg.atlas, bark: W.tex.bark, plant: true, motion: veg.Q.motion };
     const plant = makeVegMaterial(Object.assign({ range: V4(Q.plant) }, common)).material, fern = makeVegMaterial(Object.assign({ range: V4(Q.fern) }, common)).material;
     const stone = makeRockMaterial({ engine: E, u, ground: W.tex.ground, layer: 4, tile: 1.3, moss: true, gain: 0.95, range: V4(Q.stone) });
