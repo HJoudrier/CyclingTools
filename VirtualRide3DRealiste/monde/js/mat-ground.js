@@ -240,6 +240,9 @@ void groundShade() {
     vec4 m = texture(uMacro, vec3(vMUv, vMLayer));
     vec2 e = m.xy * 2.0 - 1.0; N = normalize(vec3(e.x, sqrt(max(0.02, 1.0 - dot(e, e))), e.y)); cav = m.z * 2.0 - 1.0; big = m.w * 2.0 - 1.0;
   }
+  // mur vertical qui ferme le jour entre deux tuiles (terrain.js) : ses sommets portent la normale du sol ; sa vraie normale en fait une paroi
+  vec3 Ng = cross(dpx, dpy); float lg = length(Ng);
+  if (lg > 0.0 && abs(Ng.y) < 0.02 * lg) { Ng = vec3(Ng.x, 0.05 * lg, Ng.z); N = normalize(dot(Ng, V) < 0.0 ? vec3(-Ng.x, Ng.y, -Ng.z) : Ng); }
 ${lite ? `  vec4 na = nz(P.xz / 488.0), nb = nz(P.xz / 57.7);   // mailles de 61, 19, 6 et 19 m ; de 7, 2,2 et 0,74 m
   float n1 = na.g, n2 = na.r, n3 = na.b, n4 = nz(P.xz / 2640.0).r, n0 = nb.g;`
     : '  float n1 = vnoise(P.xz / 19.0), n2 = vnoise(P.xz / 61.0), n3 = vnoise(P.xz / 6.3), n4 = vnoise(P.xz / 330.0 + 3.7), n0 = vnoise(P.xz / 2.3);'}

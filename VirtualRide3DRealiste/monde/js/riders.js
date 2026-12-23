@@ -105,6 +105,16 @@ function mulInto(r, src, s, out, o) {
   }
 }
 
+/**
+ * Niveau de détail voulu d'un coureur à d mètres : 0 fin, 1 moyen, 2 allégé. first : parmi les plus proches, room : place dans le lot fin.
+ * hold (paliers légers, sans fondu possible) : le niveau se garde bien plus loin qu'il ne se prend, tant que le coureur est à l'écran ;
+ * les changements se font donc le plus souvent hors champ, ou assez loin pour ne pas se voir.
+ */
+export function pickLod(lod, d, D, first, room, hold) {
+  const f = D.fine * (lod !== 0 ? 1 : hold ? 2 : 1.12), m = D.mid * (hold ? lod === 1 ? 1.4 : 1 : lod <= 1 ? 1.1 : 1);
+  return d < f && first && room ? 0 : d < m ? 1 : 2;
+}
+
 export class Riders {
   /** opts : {me : {name, color, gear}} */
   constructor(world, opts) {
@@ -266,17 +276,19 @@ export class Riders {
     const wet = W.atmo.u.uWet.value, line = W.end && W.route ? W.route.sEnd : null, feeds = W.points && W.points.feeds;
     const meM = this.models.get('me|' + this.meKey);
     // rang des plus proches : seuls quelques-uns ont le corps détaillé
+    // (paliers légers : celui qui l'a déjà le garde tant qu'un autre n'est pas nettement plus près, et un coureur visible passe avant un caché)
+    const cull = this.engine.Q && this.engine.Q.lite > 0, rank = (o) => { const a = cull && this.state.get(o.id); return !cull ? o._d : o._d * (a && a.lod === 0 ? 0.7 : 1) * (a && a.seen ? 1 : 1.25); };
     const N = this._near.fill(1e9); let lead = -1e9;
     for (const o of list) {
       if (o.kind !== 'ghost' && o.s > lead) { lead = o.s; this._lead = o.id; }
       if (o.id === this.meId) continue;
       const q = path.sample(o.s, this._pq), d = Math.hypot(q.x + q.rx * (o.lat || 0) - cam.x, q.z + q.rz * (o.lat || 0) - cam.z) * zoom;
       o._d = d;
-      for (let k = 0; k < D.near; k++) if (d < N[k]) { N.copyWithin(k + 1, k, D.near - 1); N[k] = d; break; }
+      const n = o._rank = Math.fround(rank(o));
+      for (let k = 0; k < D.near; k++) if (n < N[k]) { N.copyWithin(k + 1, k, D.near - 1); N[k] = n; break; }
     }
     const nearest = N[D.near - 1];
     // moteur léger : dans un peloton serré, la moitié des coureurs est derrière la caméra ; ils gardent leur pose et leur ombre, sans être dessinés
-    const cull = this.engine.Q && this.engine.Q.lite > 0;
     if (cull) { camera.updateMatrixWorld(); FRUSTUM.setFromProjectionMatrix(_f.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); }
     let row = 0;
     for (const o of list) {
@@ -326,14 +338,15 @@ export class Riders {
       T[o4 + ST.cadence] += ((S.cadence * 9.5493) - T[o4 + ST.cadence]) * (fresh ? 1 : 1 - Math.exp(-dt * 2));
       // cascades où l'ombre du coureur peut se voir (js/shadows.js)
       const sun = this.engine.csm && !(o._d > D.shade && !isMe) && this.engine.csm.mask(x, y + 0.9, z, 1.2);
-      /* --- niveau de détail : d'après la taille à l'écran, avec une marge ; l'ancien et le nouveau se fondent en un tiers de seconde --- */
+      /* --- niveau de détail : d'après la distance, avec une marge ; l'ancien et le nouveau se fondent en un tiers de seconde (bascule nette dans les paliers légers) --- */
       const V = a.body, K = a.bike, d = o._d;
       const seen = !cull || isMe || FRUSTUM.intersectsSphere(BALL.set(this._p2.set(x, y + 0.85, z), 1.9));
-      V.aWho[0] = row;
+      a.seen = seen; V.aWho[0] = row;
       if (isMe) { V.aWho[1] = 1; M.fine.push(this._m, V); }
       else {
-        const m = a.lod === 0 ? 1.12 : 1, want = d < D.fine * m && d <= nearest * m && M.fine.n < M.fine.cap ? 0 : d < D.mid * (a.lod <= 1 ? 1.1 : 1) ? 1 : 2;
-        if (fresh) { a.lod = a.lodOld = want; a.lodT = 1; } else if (want !== a.lod && a.lodT >= 1) { a.lodOld = a.lod; a.lod = want; a.lodT = 0; }
+        const m = !cull && a.lod === 0 ? 1.12 : 1, want = pickLod(a.lod, d, D, o._rank <= nearest * m, M.fine.n < M.fine.cap, cull && seen);
+        // paliers légers : un seul corps à la fois ; sans accumulation d'images pour lisser le tramage, deux corps superposés se verraient (deux casques)
+        if (fresh || cull) { a.lod = a.lodOld = want; a.lodT = 1; } else if (want !== a.lod && a.lodT >= 1) { a.lodOld = a.lod; a.lod = want; a.lodT = 0; }
         a.lodT = Math.min(1, a.lodT + dt * 3);
         const lots = [M.fine, M.mid, M.coarse];
         V.aWho[1] = Math.max(0.002, a.lodT); if (seen) lots[a.lod].push(this._m, V);

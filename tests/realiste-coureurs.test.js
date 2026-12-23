@@ -131,3 +131,16 @@ test('coureurs : la vitrine (sans cascades d\'ombres, sans atmosphère) construi
     }
   } finally { globalThis.document = had; }
 });
+
+test('coureurs : dans les paliers légers, le niveau de détail tient à l\'écran et ne bat jamais d\'une image à l\'autre', async () => {
+  const { pickLod } = await load('riders.js'), D = { fine: 5, mid: 6.5 };
+  // un coureur dépasse et s'éloigne : au plus un changement par niveau, malgré une distance qui tremble
+  let lod = pickLod(2, 3, D, true, true, true), n = 0;
+  assert.equal(lod, 0);
+  for (let k = 0; k < 400; k++) { const w = pickLod(lod, 3 + k * 0.03 + 0.4 * Math.sin(k * 2.1), D, true, true, true); if (w !== lod) { n++; lod = w; } }
+  assert.ok(lod === 2 && n <= 2, n + ' changements');
+  assert.equal(pickLod(0, 9, D, true, true, true), 0, 'gardé tant qu\'il est à l\'écran');
+  assert.equal(pickLod(0, 9, D, true, true, false), 2, 'rendu dès qu\'il n\'y est plus');
+  assert.equal(pickLod(0, 3, D, false, true, true), 1, 'la place va au plus proche');
+  assert.equal(pickLod(1, 3, D, true, false, true), 1, 'lot plein');
+});

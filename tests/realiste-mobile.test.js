@@ -163,3 +163,11 @@ test('textures : une valeur invalide ne peut pas noircir une matière', async ()
   assert.ok(!/dh \* dh \+ sq\(r \* uTile\)/.test(s));       // carré d'une distance de quelques millimètres : nul en demi-précision
   assert.ok(/ao > 0\.1 \? min\(ao, 1\.0\) : 1\.0/.test(s));
 });
+
+test('mobile : aucun fondu tramé à l\'écran dans le moteur léger (rien ne le lisserait, il scintille)', async () => {
+  const { DITHER, LODFADE } = await imp('veg-material.js'), { FADE } = await imp('rider-shading.js');
+  const lite = (src) => { const m = src.match(/#ifdef VR_LITE\n([\s\S]*?)#(?:else|endif)/); assert.ok(m, 'branche légère présente'); return m[1]; };
+  for (const src of [DITHER, FADE]) assert.ok(!/gl_FragCoord|52\.98/.test(lite(src)));
+  assert.match(lite(DITHER), /bool vegFade\([^)]*\) \{ return false; \}/);
+  assert.match(LODFADE, /float lodPart/);
+});

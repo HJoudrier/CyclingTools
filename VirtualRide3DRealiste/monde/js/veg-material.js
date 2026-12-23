@@ -48,9 +48,15 @@ vec3 treeWind(vec3 P, vec4 piv, float sway, float ph, vec3 ip, vec3 wd, float t)
 export const DITHER = /* glsl */`
 #ifndef VR_VDITHER
 #define VR_VDITHER
+#ifdef VR_LITE
+// moteur léger : rien ne lisse un motif fixe à l'écran, il fourmille dès qu'on avance ; ni bruit ni trame
+float vegNoise(vec2 px) { return 0.5; }
+bool vegFade(float f, vec2 px) { return false; }
+#else
 uniform float uDitF; uniform vec2 uDitJ;      // rang et gigue de l'image : le motif change à chaque image si l'accumulation temporelle le lisse
 float vegNoise(vec2 px) { return fract(52.9829189 * fract(dot(px + (dot(uDitJ, uDitJ) > 0.0 ? 5.588238 * mod(uDitF, 32.0) : 0.0), vec2(0.06711056, 0.00583715)))); }
 bool vegFade(float f, vec2 px) { return f >= 1.0 ? false : f >= 0.0 ? vegNoise(px) >= f : vegNoise(px) < 1.0 + f; }
+#endif
 #endif
 `;
 
@@ -63,9 +69,16 @@ vec3 barkTone(bool con) { return con ? vec3(1.85, 1.38, 1.12) : vec3(1.7); }
 /** Fondu d'une instance entre deux niveaux : chacune a son seuil dans la bande (h : tirage), et ne trame que sur 3 % de la distance.
  * R = (entrée x → y, sortie z → w) ; rend f pour vegFade (négatif : entrée), 2 si l'instance est absente. */
 export const LODFADE = /* glsl */`
+#ifdef VR_LITE
+#define LOD_BAND 0.07
+#else
+#define LOD_BAND 0.03
+#endif
+/** Moteur léger : part présente (0–1) d'un niveau pendant le passage ; le nouveau est entier avant que l'ancien ne commence à partir. */
+float lodPart(float f) { return f > 1.5 ? 0.0 : clamp(2.0 * abs(f), 0.0, 1.0); }
 float lodFade(float d, vec4 R, float h) {
   float a = mix(R.x, R.y, h), b = mix(R.z, R.w, h);
-  float i = clamp((d - a) / max(abs(a) * 0.03, 0.01) + 0.5, 0.0, 1.0), o = clamp((b - d) / max(b * 0.03, 0.01) + 0.5, 0.0, 1.0);
+  float i = clamp((d - a) / max(abs(a) * LOD_BAND, 0.01) + 0.5, 0.0, 1.0), o = clamp((b - d) / max(b * LOD_BAND, 0.01) + 0.5, 0.0, 1.0);
   return i <= 0.0 || o <= 0.0 ? 2.0 : i < 1.0 ? -i : o;
 }
 `;
@@ -134,6 +147,12 @@ transformed += offV;
   if (gV <= 0.0) transformed = vec3(0.0, -1.0e5, 0.0);
   #else
   vFadeV = lodFade(dV, uRange, h12(ipV.xz * 0.713 + 1.7));
+  #ifdef VR_LITE
+  // les rameaux poussent ou se retirent un à un sur leur branche, le bois change d'un coup, au milieu du passage : rien n'est tramé à l'écran
+  float pV = lodPart(vFadeV);
+  if (LAY_V > -0.5) transformed = mix(aPiv.xyz, transformed, clamp(pV * 1.7 - 0.7 * fract(aMat.w * 5.31), 0.0, 1.0));
+  else if (abs(vFadeV) < 0.5) vFadeV = 2.0;
+  #endif
   if (vFadeV > 1.5) transformed = vec3(0.0, -1.0e5, 0.0);
   #endif
 }

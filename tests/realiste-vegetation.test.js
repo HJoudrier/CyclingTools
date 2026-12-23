@@ -84,3 +84,43 @@ test('végétation : rameaux et modèles sans sommet invalide, niveaux de détai
     assert.ok(t[0] >= t[1] && t[1] >= t[2], kind + ' : ' + t);
   }
 });
+
+test('végétation : distance à la route exacte, et place laissée à chaque arbre au bord de la chaussée', async () => {
+  const { roadDistance, roadFit } = await imp('vegetation.js'), { buildKind } = await imp('foliage.js'), { rng } = await imp('veg-rules.js');
+  // une route sinueuse, un échantillon tous les 5 m environ
+  const n = 400, x = new Float32Array(n), z = new Float32Array(n);
+  for (let i = 0; i < n; i++) { x[i] = i * 4.2 - 700; z[i] = 60 * Math.sin(i / 17); }
+  const veg = { landscape: { route: { n, x, z } } }, r = rng(3);
+  const slow = (px, pz) => { let b = 1e9; for (let i = 0; i < n - 1; i++) for (let k = 0; k <= 50; k++) b = Math.min(b, Math.hypot(x[i] + (x[i + 1] - x[i]) * k / 50 - px, z[i] + (z[i + 1] - z[i]) * k / 50 - pz)); return b; };
+  for (let k = 0; k < 150; k++) {
+    const px = r() * 1600 - 650, pz = r() * 200 - 100, d = slow(px, pz), got = roadDistance(veg, px, pz);
+    if (d < 32) assert.ok(Math.abs(got - d) < 0.06, `${got} au lieu de ${d}`); else assert.ok(got > 31.9);
+  }
+  const half = 3;
+  for (const kind of ['oak', 'beech', 'spruce', 'bush', 'willow', 'poplar']) {
+    const m = buildKind(kind, 0);
+    assert.equal(roadFit(m, 1, half + 1, half), 0, 'aucun tronc au bord de la chaussée');
+    assert.equal(roadFit(m, 1.1, 60, half), 1.1, 'loin de la route, rien ne change');
+    for (let q = half; q < 25; q += 0.5) {
+      const s = roadFit(m, 1, q, half), over = half - (q - m.radius * s);
+      if (s) assert.ok(over <= (kind === 'oak' || kind === 'beech' ? 2.5 : 0), `${kind} à ${q} m : déborde de ${over.toFixed(1)} m`);
+    }
+  }
+});
+
+test('végétation : un arbre de tuile moyenne suit le sol affiché, à l\'arrivée puis au départ des tuiles fines', async () => {
+  const { Vegetation } = await imp('vegetation.js');
+  // deux arbres (le premier sans imposteur) et un rocher ; seul le carré [0, 128[ change de sol
+  const F = 13, data = new Float32Array(3 * F), rocks = new Float32Array(9), ranges = [];
+  [[10, 99.7, 20, 1], [50, 99.7, 60, 0], [200, 99.9, 20, 0]].forEach(([x, y, z, m], i) => { data[i * F] = x; data[i * F + 1] = y; data[i * F + 2] = z; data[i * F + 5] = m; });
+  rocks[0] = 30; rocks[1] = 99.5; rocks[2] = 30;
+  const iPos = { array: new Float32Array(8), addUpdateRange: (a, b) => ranges.push([a, b]) }, tile = { data, rocks, imp: { a: { iPos } }, seat: Float32Array.of(-0.3, -0.3, -0.1), seatR: Float32Array.of(-0.5) };
+  let h = 103;
+  const veg = { list: [{ imp: {} }, {}], world: { terrain: { heightAt: () => h } } };
+  Vegetation.prototype._reseat.call(veg, tile, 0, 0, 128);
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-4, a + ' au lieu de ' + b);
+  near(data[1], 102.7); near(data[F + 1], 102.7); near(data[2 * F + 1], 99.9); near(rocks[1], 102.5);
+  near(iPos.array[1], 102.7); assert.deepEqual(ranges, [[0, 4]]);
+  h = 100; Vegetation.prototype._reseat.call(veg, tile, 0, 0, 128);
+  near(data[1], 99.7); near(rocks[1], 99.5);
+});

@@ -169,9 +169,26 @@ export class Terrain {
         idx.push(a, c, b, b, c, d);
       }
     }
+    // mur sous une arête de la surface : k → k2 (vers +x ou +z) ; tourné vers +z ou −x, ou de l'autre côté si back
+    const wall = (k, k2, s, back) => { if (back) idx.push(k, k2, s, k2, s + 1, s); else idx.push(k, s, k2, k2, s, s + 1); };
+    const base = V * V;
     // jupes : bord nord, sud, ouest, est (la jupe suit le bord)
+    if (level === 2) {
+      for (let q = 0; q < N; q++) {
+        wall(q, q + 1, base + q, true); wall(N * V + q, N * V + q + 1, base + V + q, false);
+        wall(q * V, (q + 1) * V, base + 2 * V + q, false); wall(q * V + N, (q + 1) * V + N, base + 3 * V + q, true);
+      }
+    }
+    // bords des trous : là où le relief grossier passe au-dessus du relief fin, un mur ferme le jour (on voyait le ciel au travers, en montagne)
+    if (holes && k) {
+      const hole = (i, j) => holes[j * 4 + i] === '1';
+      for (let c = 1; c < 4; c++) for (let q = 0; q < N; q++) {
+        const m = Math.floor(q / sub), l = c * sub, h0 = hole(m, c - 1), h1 = hole(m, c), v0 = hole(c - 1, m), v1 = hole(c, m);
+        if (h0 !== h1) wall(l * V + q, l * V + q + 1, base + (3 + c) * V + q, h0);
+        if (v0 !== v1) wall(q * V + l, (q + 1) * V + l, base + (6 + c) * V + q, v1);
+      }
+    }
     if (level < 2) {
-      const base = V * V;
       const side = (s, edge) => {
         for (let q = 0; q < N; q++) {
           const a = edge(q), b = edge(q + 1), sa = base + s * V + q, sb = sa + 1;
@@ -183,7 +200,7 @@ export class Terrain {
       side(2, (q) => q * V);
       side(3, (q) => q * V + N);
     }
-    const arr = (V * V + 4 * V) > 65535 ? new Uint32Array(idx) : new Uint16Array(idx);
+    const arr = (V * V + 10 * V) > 65535 ? new Uint32Array(idx) : new Uint16Array(idx);
     const attr = new THREE.BufferAttribute(arr, 1);
     this.indexCache.set(key, attr);
     return attr;
@@ -211,7 +228,7 @@ export class Terrain {
     g.setAttribute('aGeo', new THREE.BufferAttribute(geo, 3));
     g.setAttribute('uv', this._uv(m.level));
     g.setIndex(this._index(m.level, slot.holes));
-    g.boundingBox = new THREE.Box3(new THREE.Vector3(0, m.minH - 20, 0), new THREE.Vector3(m.size, m.maxH + 5, m.size));
+    g.boundingBox = new THREE.Box3(new THREE.Vector3(0, m.minH - 64, 0), new THREE.Vector3(m.size, m.maxH + 5, m.size));
     g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
     const mesh = new THREE.Mesh(g, this.material);
     mesh.position.set(m.x0, 0, m.z0);
@@ -233,7 +250,8 @@ export class Terrain {
     if (lv.uv) return lv.uv;
     const V = lv.seg + 1, a = [];
     for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) a.push(i / lv.seg, j / lv.seg);
-    if (level < 2) for (let s = 0; s < 4; s++) for (let q = 0; q < V; q++) a.push(...(s < 2 ? [q / lv.seg, s] : [s - 2, q / lv.seg]));
+    for (let s = 0; s < 4; s++) for (let q = 0; q < V; q++) a.push(...(s < 2 ? [q / lv.seg, s] : [s - 2, q / lv.seg]));
+    if (level) for (let s = 0; s < 6; s++) for (let q = 0; q < V; q++) a.push(...(s < 3 ? [q / lv.seg, (s + 1) / 4] : [(s - 2) / 4, q / lv.seg]));
     return (lv.uv = new THREE.Float32BufferAttribute(a, 2));
   }
 

@@ -166,7 +166,7 @@ Fichiers dans `VirtualRide3DRealiste/monde/js/`. « Impossible » : WebGL 2 n'ex
 | Streaming de textures | équivalent partiel : seules les cartes de relief suivent les tuiles ; les autres textures tiennent en mémoire | terrain.js |
 | Génération de routes | fait (maillage le long du tracé partagé) | road.js |
 | Outils de spline | équivalent : courbe lissée dans le code, pas d'éditeur | road.js |
-| LOD du terrain, streaming | fait (tuiles de 128, 512 et 2 048 m, calculées dans des fils séparés, jupes aux jonctions) | terrain.js, terrain-worker.js |
+| LOD du terrain, streaming | fait (tuiles de 128, 512 et 2 048 m, calculées dans des fils séparés, jupes aux jonctions, murs autour des tuiles plus fines ; les mailles de 512 et 2 048 m sont abaissées sous la route) | terrain.js, terrain-worker.js |
 
 ### Coût
 
@@ -324,7 +324,7 @@ Aucune seconde muette ni saturée. Le timbre n'a été écouté par personne.
 | Translucidité, rétroéclairage des feuilles | fait : dans RE_Direct, donc coupée par l'ombre du soleil | veg-material.js |
 | Ombrage du feuillage double face | fait | veg-material.js |
 | Alpha-to-coverage, couverture conservée dans les mipmaps | fait ; rameaux lointains en couverture proportionnelle | veg-material.js, veg-atlas.js |
-| Transition LOD tramée | fait : chaque arbre a son seuil, trame sur 3 % de la distance, motif variable d'une image à l'autre | veg-material.js (LODFADE, DITHER) |
+| Transition LOD tramée | fait : chaque arbre a son seuil, trame sur 3 % de la distance, motif variable d'une image à l'autre ; aucun tramage dans le moteur léger (voir plus bas) | veg-material.js (LODFADE, DITHER) |
 | Répartition procédurale, règles de biome, PCG | fait : déterministe (graine + position), colonies par espèce | veg-rules.js, vegetation.js, scatter.js |
 | Couverture végétale au sol, rochers et débris | fait | scatter.js, veg-rocks.js, vegetation.js |
 | LOD, simplification des maillages | fait : 3 modèles par essence + imposteur (tirage stable des rameaux, surface conservée) | foliage.js |
@@ -670,3 +670,11 @@ Temps de l'image en rendu logiciel, 844 × 390, parcours de démonstration : 1 9
 Aux endroits les plus chargés du parcours « campagne », en Mobile : village 519 000 triangles, arrivée avec public 566 000. Dans la scène à contre-jour en portrait, l'audit relève 9 passes : à moins d'une image par seconde (rendu logiciel), les mises à jour espacées dans le temps tombent toutes à chaque image. Au pas de temps de 1/30 s, la même scène en demande 7 à 8, 7,3 en moyenne.
 
 **Pas vérifié** : la cadence sur un vrai téléphone depuis cet allègement, aucun essai sur une vraie console portable. Les appels, triangles, passes et octets sont exacts ; la chauffe et la batterie ne sont pas connues. La mémoire et les programmes de shader sont proches du budget : ajouter un matériau en Mobile demande d'en retirer un.
+
+**Niveaux de détail sans tramage.** Le moteur complet mélange deux niveaux par un motif de pixels que l'accumulation temporelle lisse. Le moteur léger n'a pas d'accumulation : le même motif scintillerait. Il change donc de niveau autrement.
+
+- Cycliste : un seul corps à la fois, jamais deux superposés. Le corps détaillé est gardé plus longtemps tant qu'il est à l'écran (`pickLod`, riders.js).
+- Arbre : les rameaux poussent ou se retirent un à un, le bois change d'un coup ; la photo de l'arbre est entière avant que le modèle ne se retire (`lodPart`, veg-material.js).
+- Rocher : relais net entre deux finesses, puis rétrécissement à la limite d'affichage (veg-rocks.js).
+
+**Route dégagée.** Arbres, rochers, foin et bosquets lointains sont placés d'après leur distance exacte au tracé. Un houppier haut (au-dessus de 4 m) peut avancer de 2,5 m au plus sur la chaussée, les autres s'arrêtent au bord (`roadFit`, vegetation.js). Quand une tuile fine arrive ou s'en va, les arbres et les rochers de la tuile moyenne sont reposés sur le sol affiché (`_reseat`).

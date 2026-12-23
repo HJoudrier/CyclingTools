@@ -168,7 +168,7 @@ const VERT_MAIN = /* glsl */`
   transformed = impP;
 }
 `;
-const FRAG_COMMON = OCT + DITHER + /* glsl */`
+const FRAG_COMMON = OCT + DITHER + LODFADE + /* glsl */`
 uniform highp sampler2DArray uIA, uIN;
 uniform float uCover;
 varying vec4 vF0, vF1, vF2; flat varying vec4 vC01, vC2W, vTintF, vRot; varying float vFadeV;
@@ -236,6 +236,9 @@ export function makeImpostorMaterial(o) {
         #endif
         // couverture proportionnelle, tirée au pixel : le houppier reste ajouré et garde sa densité à toute distance
         float al = clamp(impA.a * 1.32 - 0.22 + (vegNoise(gl_FragCoord.xy + vTintF.a * 71.0) - 0.5) * 0.5, 0.0, 1.0);
+        #ifdef VR_LITE
+        al = clamp(al - 1.1 * (1.0 - lodPart(vFadeV)), 0.0, 1.0);      // le houppier s'ajoure depuis ses bords, d'après la photo
+        #endif
         if (uCover < 0.5) al = step(0.5, al);
         if (al < 0.03) discard;
         diffuseColor.a = al;

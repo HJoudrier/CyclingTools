@@ -61,20 +61,25 @@ export function stumpGeometry(seed) {
   return mergeGeometries(g);
 }
 
-/** Matériau : o = {engine, u, ground {A, B}, layer (sol), tile (m), bark (facultatif : écorce au lieu du sol), lying (tronc couché le long de x : l'écorce suit), range}. */
+/** Matériau : o = {engine, u, ground {A, B}, layer (sol), tile (m), bark (facultatif : écorce au lieu du sol), swap (un modèle plus simple prend le relais au loin), lying (tronc couché le long de x : l'écorce suit), range}. */
 export function makeRockMaterial(o) {
   const { engine, u } = o, S = engine.shared, tex = o.bark || o.ground;
-  const uni = { uRA: { value: tex.A }, uRB: { value: tex.B }, uSnowR: u.uSnow, uWetR: u.uWet, uRangeR: { value: o.range || new THREE.Vector4(-2, -1, 250, 300) }, uCamR: S.uCamPos, uDitF: S.uFrame, uDitJ: S.uJitter };
+  const uni = { uSwapR: { value: o.swap ? 1 : 0 }, uRA: { value: tex.A }, uRB: { value: tex.B }, uSnowR: u.uSnow, uWetR: u.uWet, uRangeR: { value: o.range || new THREE.Vector4(-2, -1, 250, 300) }, uCamR: S.uCamPos, uDitF: S.uFrame, uDitJ: S.uJitter };
   const m = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0 });
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uni);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform vec4 uRangeR; uniform vec3 uCamR; varying vec3 vRP, vRN, vRW; varying float vRF, vRSeed;')
+      .replace('#include <common>', '#include <common>\nuniform vec4 uRangeR; uniform vec3 uCamR; uniform float uSwapR; varying vec3 vRP, vRN, vRW; varying float vRF, vRSeed;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         { vec3 ip = instanceMatrix[3].xyz; float d = length(ip - uCamR), sc = length(instanceMatrix[0].xyz);
           vRF = 1.0 - clamp((d - uRangeR.z) / (uRangeR.w - uRangeR.z), 0.0, 1.0);
           float inR = clamp((d - uRangeR.x) / max(uRangeR.y - uRangeR.x, 0.01), 0.0, 1.0);
           if (inR < 1.0) vRF = -inR;
+          #ifdef VR_LITE
+          // moteur léger : deux finesses du même rocher se relaient d'un coup ; le plus lointain rapetisse avant de disparaître
+          if (inR < 1.0) vRF = inR < 0.5 ? 0.0 : 1.0;
+          if (uSwapR > 0.5) vRF = vRF < 0.5 ? 0.0 : 1.0; else transformed *= vRF;
+          #endif
           vRSeed = fract(sin(dot(ip.xz, vec2(12.9898, 78.233))) * 43758.5453);
           vRP = transformed * sc + vRSeed * 17.0; vRN = objectNormal;
           vRW = vec3(normalize(mat3(instanceMatrix) * objectNormal).y, transformed.y * sc, 0.0);

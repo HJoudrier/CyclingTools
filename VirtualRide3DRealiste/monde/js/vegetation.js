@@ -99,6 +99,8 @@ export class Vegetation {
       const key = slot.level + ':' + slot.tx + ',' + slot.tz;
       if (ev === 'add') this.queue.push({ key, slot });
       else { this._drop(key); if (this.job && this.job.key === key) this.job = null; this.queue = this.queue.filter((q) => q.key !== key); this.scatter.drop(slot); }
+      // le sol vient de changer sous les arbres de la tuile moyenne qui contient cette tuile fine
+      if (slot.level === 0) { const t = this.tiles.get('1:' + Math.floor(slot.tx / 4) + ',' + Math.floor(slot.tz / 4)), S = world.terrain.levels[0].size; if (t) this._reseat(t, slot.tx * S, slot.tz * S, S); }
     });
   }
 
@@ -157,7 +159,7 @@ export class Vegetation {
 
   _rocks() {
     const E = this.engine, u = this.u, ground = this.world.tex.ground, V4 = (a, b, c, d) => new THREE.Vector4(a, b, c, d);
-    const near = makeRockMaterial({ engine: E, u, ground, layer: 4, tile: 2.6, moss: true, gain: 0.85, range: V4(-2, -1, 60, 75) });
+    const near = makeRockMaterial({ engine: E, u, ground, layer: 4, tile: 2.6, moss: true, gain: 0.85, swap: true, range: V4(-2, -1, 60, 75) });
     const far = makeRockMaterial({ engine: E, u, ground, layer: 4, tile: 2.6, moss: true, gain: 0.85, range: V4(60, 75, 420, 520) });
     this.rockMats = [near, far];
     const hay = makeRockMaterial({ engine: E, u, ground, layer: 1, tile: 1.3, range: V4(-2, -1, 420, 520) });
@@ -181,6 +183,7 @@ export class Vegetation {
     const ctx = { alt: 0, south, north: 0 };
     const tree = (kind, v, x, y, z, s, yaw, shade) => {
       const vs = this.models[kind], m = vs[Math.floor(v * vs.length) % vs.length], h = hash2(x + 3.7, z - 1.9), h2 = hash2(z, x), h3 = hash2(x * 1.3, z * 0.7);
+      if (!(s = roadFit(m, s, roadDistance(this, x, z), half))) return;
       // teinte de l'arbre : clarté, jaune ou bleuté ; par taches (peuplements) et par individu
       const w = (h - 0.5) * 0.24 + (patch(x, z, 46, seed) - 0.5) * 0.22, l = shade * (0.86 + 0.30 * h2);
       out.push(x, y, z, s, yaw, m.index, l * (1 + w), l * (1 + w * 0.25), l * (1 - w * 0.8), 0.90 + 0.22 * h3, h, s * Math.cos(yaw), s * Math.sin(yaw));
@@ -191,11 +194,13 @@ export class Vegetation {
       const x = veg[i], y = veg[i + 1], z = veg[i + 2], sp = SPECIES[veg[i + 5]], v = (veg[i + 6] + 0.5) / 3, h = hash2(x, z);
       if (sp === 'rock' || sp === 'hay') {
         let s = veg[i + 3], dip = 0, nx = 0, nz = 0;
+        const free = roadDistance(this, x, z) - half;
+        if (sp === 'hay' && free < 2.5) continue;
         if (sp === 'rock') {
           // rochers : jamais à moins de 1,5 m de la chaussée (rayon compris), aucun sur une paroi ; couchés dans la pente et enfouis d'autant
           const k = T.k(x, z), t = d.slope[k];
           if (t > 1) continue;
-          if (d.roadD) { s = Math.min(s, (T.lin(d.roadD, x, z) - half - 1.5) / ROCK_R); if (s < 0.3) continue; }
+          s = Math.min(s, (free - 1.5) / ROCK_R); if (s < 0.3) continue;
           nx = d.nor[k * 3]; nz = d.nor[k * 3 + 2]; dip = 0.45 * s * t;
         }
         rocks.push(x, y - dip, z, s, veg[i + 4], sp === 'hay' ? -1 : veg[i + 6], veg[i + 7], nx, nz); continue;
@@ -234,7 +239,30 @@ export class Vegetation {
       cellMesh.done(); cellMesh.level = slot.level;
       this.group.add(cellMesh.mesh);
     }
-    this.tiles.set(key, { level: slot.level, data, cells, imp: cellMesh, rocks: Float32Array.from(rocks), cx: d.x0 + d.size / 2, cz: d.z0 + d.size / 2, half: d.size * 0.7072 });
+    const tile = { level: slot.level, data, cells, imp: cellMesh, rocks: Float32Array.from(rocks), cx: d.x0 + d.size / 2, cz: d.z0 + d.size / 2, half: d.size * 0.7072 };
+    this.tiles.set(key, tile);
+    if (slot.level === 1) {
+      // hauteur de chaque pied au-dessus du relief de sa tuile : le sol affiché, lui, change quand les tuiles fines arrivent ou s'en vont
+      const seat = (D, F) => { const a = new Float32Array(D.length / F); for (let i = 0; i < a.length; i++) a[i] = D[i * F + 1] - T.h(D[i * F], D[i * F + 2]); return a; };
+      tile.seat = seat(data, FIELDS); tile.seatR = seat(tile.rocks, 9);
+      this._reseat(tile, d.x0, d.z0, d.size);
+    }
+    this.dirty = true;
+  }
+
+  /** Repose sur le sol affiché les arbres et les rochers d'une tuile moyenne, dans le carré de côté size qui commence en (x0, z0). */
+  _reseat(tile, x0, z0, size) {
+    const ground = this.world.terrain, D = tile.data, x1 = x0 + size, z1 = z0 + size, I = tile.imp && tile.imp.a.iPos; let lo = 1e9, hi = -1, k = 0;
+    for (let i = 0; i < tile.seat.length; i++) {
+      const o = i * FIELDS, x = D[o], z = D[o + 2], own = this.list[D[o + 5]].imp ? k++ : -1;      // rang de l'imposteur : même ordre (_build)
+      if (x < x0 || z < z0 || x >= x1 || z >= z1) continue;
+      const h = ground.heightAt(x, z); if (h === null) continue;
+      D[o + 1] = h + tile.seat[i];
+      if (own >= 0) { I.array[own * 4 + 1] = D[o + 1]; if (own < lo) lo = own; if (own > hi) hi = own; }
+    }
+    if (hi >= 0) { I.addUpdateRange(lo * 4, (hi - lo + 1) * 4); I.needsUpdate = true; }
+    const R = tile.rocks;
+    for (let i = 0; i < tile.seatR.length; i++) { const o = i * 9, x = R[o], z = R[o + 2]; if (x < x0 || z < z0 || x >= x1 || z >= z1) continue; const h = ground.heightAt(x, z); if (h !== null) R[o + 1] = h + tile.seatR[i]; }
     this.dirty = true;
   }
 
@@ -303,7 +331,7 @@ export class Vegetation {
       else if (c === 'MEADOW' && p < L.P.meadowTrees * 5) { name = conif > r() ? 'conif' : 'decid'; s *= 0.45; }
       else if (c === 'HEDGE' && p < 0.8) { name = 'decid'; s *= 0.4; }
       else if ((c === 'HEATH' || c === 'GARRIGUE') && p < 0.30) { name = 'scrub'; s *= 0.9; }
-      if (!name) continue;
+      if (!name || roadDistance(this, x, z) < L.roadHalf + this.clumps[name].radius * s * 0.85) continue;      // un bosquet entier ne pousse pas sur la route
       // au-dessus d'une pente, le bosquet s'enfonce un peu pour ne pas flotter
       const w = (hash2(x, z) - 0.5) * 0.22, l = 0.86 + 0.26 * r();
       list.push([x, y - 1.2 - 9 * s * Math.min(0.5, d.slope[k]), z, s, r() * 6.283, this.clumps[name], l * (1 + w), l, l * (1 - w), 0.85 + 0.3 * r(), r()]);
@@ -455,12 +483,29 @@ function putRock(mesh, k, D, o, f) {
   if (mesh.instanceColor) { const C = mesh.instanceColor.array, g = D[o + 6]; C[k * 3] = g * 1.02; C[k * 3 + 1] = g; C[k * 3 + 2] = g * 0.97; }
 }
 
-// distance à l'axe de la route : grille des échantillons du tracé (cases de 24 m)
-function roadDistance(veg, x, z) {
-  const R = veg.landscape.route, C = 24;
+/** Distance (m) à l'axe de la route, exacte jusqu'à 32 m (au-delà : une borne par excès) : les segments du tracé, rangés par cases. */
+export function roadDistance(veg, x, z) {
+  const R = veg.landscape.route, C = 32, key = (i, j) => (i + 32768) * 65536 + j + 32768;
   let g = veg._road;
-  if (!g) { g = veg._road = new Map(); for (let i = 0; i < R.n; i++) { const k = Math.floor(R.x[i] / C) + ',' + Math.floor(R.z[i] / C); const l = g.get(k); if (l) l.push(i); else g.set(k, [i]); } }
-  let best = 1e9; const ix = Math.floor(x / C), iz = Math.floor(z / C);
-  for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = g.get((ix + a) + ',' + (iz + b)); if (l) for (const i of l) { const d = Math.hypot(R.x[i] - x, R.z[i] - z); if (d < best) best = d; } }
-  return best;
+  if (!g) { g = veg._road = new Map(); for (let i = 0; i < R.n; i++) { const k = key(Math.floor(R.x[i] / C), Math.floor(R.z[i] / C)), l = g.get(k); if (l) l.push(i); else g.set(k, [i]); } }
+  let best = 1e18; const ix = Math.floor(x / C), iz = Math.floor(z / C);
+  for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+    const l = g.get(key(ix + a, iz + b));
+    if (l) for (const i of l) for (let k = Math.max(0, i - 1); k <= i && k + 1 < R.n; k++) {
+      const ux = R.x[k + 1] - R.x[k], uz = R.z[k + 1] - R.z[k], px = x - R.x[k], pz = z - R.z[k], f = Math.max(0, Math.min(1, (px * ux + pz * uz) / (ux * ux + uz * uz || 1)));
+      const dx = px - ux * f, dz = pz - uz * f, d = dx * dx + dz * dz; if (d < best) best = d;
+    }
+  }
+  return Math.sqrt(best);
+}
+
+/**
+ * Taille permise à un arbre d'échelle s dont le tronc est à q mètres de l'axe d'une route de demi-largeur half ; 0 : pas de place. Un houppier
+ * haut (au-dessus de 4 m) peut avancer de 2,5 m sur la chaussée ; un buisson, un sapin ou une branche basse s'arrête au bord.
+ */
+export function roadFit(m, s, q, half) {
+  if (q < half + 1.6) return 0;
+  const fit = (room) => { const k = room / (m.radius * s); return k >= 1 ? s : k < 0.5 ? 0 : s * k; }, room = q - half - 0.3;
+  const high = m.o && m.o.gen === 'broad' ? fit(room + 2.5) : 0;
+  return high && (m.o.base || 0) * m.height * high > 4 ? high : fit(room);
 }

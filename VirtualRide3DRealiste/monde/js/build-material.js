@@ -191,7 +191,9 @@ export function buildMaterial(engine, { textures, atlas, u }) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + FRAG_PARS)
       .replace('#include <color_fragment>', /* glsl */`
+        #ifndef VR_LITE      // câbles plus fins qu'un pixel : la trame change à chaque image, elle clignoterait sans accumulation
         if (int(vBMat.w * 255.0 + 0.5) == 5 && fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * mod(uFrameB, 16.0), vec2(0.06711056, 0.00583715)))) > max(0.3, vBuv.y)) discard;
+        #endif
         diffuseColor.rgb = bSurface(vBCol.rgb, normalize(vBPos - cameraPosition));`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = bRough;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = bMetal;')

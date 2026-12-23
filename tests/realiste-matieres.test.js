@@ -135,3 +135,58 @@ test('terrain : la chaussée reste dégagée partout dans les parcours de démon
     }
   }
 });
+
+/** Points d'un parcours de démonstration. */
+function sample(name) {
+  const gpx = fs.readFileSync(path.join(ROOT, 'VirtualRide3D/univers/samples', name + '.gpx'), 'utf8');
+  return [...gpx.matchAll(/<trkpt[^>]*lat="([^"]+)"[^>]*lon="([^"]+)"[^>]*>(?:\s*<ele>([^<]+)<\/ele>)?/g)].map((m) => ({ lat: +m[1], lon: +m[2], ele: +m[3] }));
+}
+/** Hauteur de la maille dessinée d'une tuile en (x, z) : triangles (a, c, b) et (b, c, d). */
+function drawn(t, x, z) {
+  const st = t.size / t.seg, V = t.seg + 1, u = (x - t.x0) / st, v = (z - t.z0) / st, ix = Math.min(t.seg - 1, Math.floor(u)), iz = Math.min(t.seg - 1, Math.floor(v)), a = u - ix, b = v - iz, q = iz * V + ix, H = t.H;
+  return a + b <= 1 ? H[q] * (1 - a - b) + H[q + 1] * a + H[q + V] * b : H[q + V + 1] * (a + b - 1) + H[q + 1] * (1 - b) + H[q + V] * (1 - a);
+}
+const LEVELS = [[1, 512, 32], [1, 512, 64], [2, 2048, 48], [2, 2048, 64]];      // tuiles moyennes et lointaines, téléphone puis ordinateur
+
+test('terrain : les tuiles moyennes et lointaines ne recouvrent jamais la route, et toutes leurs hauteurs sont des nombres', () => {
+  for (const name of ['balade-en-campagne', 'col-des-marmottes']) {
+    const { T } = worker(sample(name)), R = T.route;
+    for (const [level, size, seg] of LEVELS) {
+      const tiles = new Map(), at = (x, z) => { const tx = Math.floor(x / size), tz = Math.floor(z / size), k = tx + ',' + tz; if (!tiles.has(k)) tiles.set(k, T.buildTile({ id: 1, level, tx, tz, size, seg, veg: false, map: 0 }).out); return tiles.get(k); };
+      const every = level === 1 ? 4 : 1;      // une tuile moyenne sur quelques-unes suffit
+      for (let i = 1; i < R.n - 1; i++) {
+        if (Math.floor(R.x[i] / size) % every || Math.floor(R.z[i] / size) % every) continue;
+        for (const l of [-3, 0, 3]) {
+          const x = R.x[i] - R.tz[i] * l, z = R.z[i] + R.tx[i] * l, h = drawn(at(x, z), x, z) - R.y[i];
+          assert.ok(h < 0.1, `${name}, maille de ${size / seg} m : ${h.toFixed(2)} m au-dessus de la route (échantillon ${i})`);
+        }
+      }
+      for (const t of tiles.values()) for (const h of t.pos) assert.ok(h === h, `${name}, maille de ${size / seg} m : hauteur qui n'est pas un nombre`);
+    }
+  }
+});
+
+test('terrain : autour d\'une tuile fine, un mur ferme chaque bord du trou et regarde vers le trou', async () => {
+  const { Terrain } = await import(pathToFileURL(path.join(MONDE, 'terrain.js')).href);
+  const N = 16, V = N + 1, sub = N / 4, holes = '0000011001000000';
+  const at = (k) => {      // position d'un sommet : grille, quatre bords, trois lignes, trois colonnes
+    if (k < V * V) return [k % V, 0, Math.floor(k / V)];
+    const s = Math.floor((k - V * V) / V), q = (k - V * V) % V;
+    return s < 2 ? [q, -24, s * N] : s < 4 ? [(s - 2) * N, -24, q] : s < 7 ? [q, -24, (s - 3) * sub] : [(s - 6) * sub, -24, q];
+  };
+  const idx = Terrain.prototype._index.call({ levels: [{ seg: N }, { seg: N }, { seg: N }], indexCache: new Map() }, 2, holes).array;
+  const hole = (x, z) => x > 0 && z > 0 && x < N && z < N && holes[Math.floor(z / sub) * 4 + Math.floor(x / sub)] === '1';
+  const walls = new Set(); let area = 0;
+  for (let t = 0; t < idx.length; t += 3) {
+    const [a, b, c] = [at(idx[t]), at(idx[t + 1]), at(idx[t + 2])], u = b.map((v, i) => v - a[i]), w = c.map((v, i) => v - a[i]);
+    const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+    if (n[1] > 0) { area += n[1] / 2; continue; }
+    assert.equal(n[1] + 0, 0, 'aucune face retournée');
+    const l = Math.hypot(n[0], n[2]), m = [(a[0] + b[0] + c[0]) / 3, (a[2] + b[2] + c[2]) / 3], out = [m[0] + 0.2 * n[0] / l, m[1] + 0.2 * n[2] / l], back = [m[0] - 0.2 * n[0] / l, m[1] - 0.2 * n[2] / l];
+    if (out[0] < 0 || out[1] < 0 || out[0] > N || out[1] > N) continue;      // bord de la tuile, tourné vers l'extérieur
+    assert.ok(hole(...out) && !hole(...back), 'mur tourné vers le trou en ' + m);
+    walls.add(Math.floor(m[0]) + ',' + Math.floor(m[1]) + ',' + Math.sign(Math.round(n[0])) + ',' + Math.sign(Math.round(n[2])));
+  }
+  assert.equal(area, N * N - 3 * sub * sub);
+  assert.equal(walls.size, 8 * sub, 'les huit côtés du trou en L');
+});

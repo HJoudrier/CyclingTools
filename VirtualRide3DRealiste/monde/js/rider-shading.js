@@ -90,6 +90,10 @@ export const packTint = (c) => { const q = (x) => Math.round(Math.sqrt(Math.max(
 export const FADE = /* glsl */`
 void lodFade(float f) {
   if (f > 0.999) return;
+  #ifdef VR_LITE
+  if (f >= 0.0 ? f < 0.5 : f < -0.5) discard;      // sans accumulation temporelle, un motif fixe à l'écran scintille : bascule nette
+  return;
+  #endif
   float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * mod(uFrameR, 64.0), vec2(0.06711056, 0.00583715))));
   if (f >= 0.0 ? n >= f : n < -f) discard;
 }

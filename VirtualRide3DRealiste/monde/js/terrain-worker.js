@@ -410,10 +410,12 @@ function sampleAt(x, z, o, minWave) {
     // versants : à partir de l'accotement (de la plate-forme dans les villages) ; ni les lits, ni l'approche des ponts
     const edge = L.roadHalf + 2 + 24 * o.vill, k = smoothstep(edge, edge + 5, o.roadD) * (1 - smoothstep(NEAR, REACH, d)), v = d < REACH ? slopes.at(x, z) : null;
     if (v) {
-      // une rivière très en contrebas (gorge à pic au bord de la route) est comblée ; il en reste un ravin sec sous les ponts
-      const gorge = smoothstep(25, 60, v[0] - o.wl), deep = gorge * (o.dr < 200 ? smoothstep(30, 62, slopes.bridge(x, z)) : 1), bed = smoothstep(o.rw + 3, o.rw + 18, o.dr);
+      // une rivière très en contrebas (gorge à pic au bord de la route) est comblée ; il en reste un ravin sec sous les ponts. Sans rivière à
+      // portée, il n'y a pas de gorge (wl vaut alors 0) ; sans pont sur le parcours, le ravin suit la route
+      const gorge = o.dr < 1e8 ? smoothstep(25, 60, v[0] - o.wl) : 0, span = gorge > 0 ? slopes.bridge(x, z) : 1e9, deck = span < 1e8 ? slopes.by : v[0];
+      const deep = gorge * (o.dr < 200 ? smoothstep(30, 62, span) : 1), bed = smoothstep(o.rw + 3, o.rw + 18, o.dr);
       const kk = k * Math.max(deep, bed) * smoothstep(1.12, 1.4, o.lakeRn);
-      if (gorge > 0 && deep < 1) o.h += (slopes.by - 28 - o.h) * gorge * Math.max(k, 1 - smoothstep(o.rw + 2, o.rw + 4, o.dr), o.roadY > slopes.by + 60 ? 1 - deep * deep * deep : 0);
+      if (gorge > 0 && deep < 1) o.h += (deck - 28 - o.h) * gorge * Math.max(k, 1 - smoothstep(o.rw + 2, o.rw + 4, o.dr), o.roadY > deck + 60 ? 1 - deep * deep * deep : 0);
       if (kk > 0) o.h += (Math.max(slopes.height(x, z, o.h, minWave || 8), Math.min(v[6], v[1] + 12)) - o.h) * kk;
       // l'approche du ciel est progressive : un sommet du maillage n'est jamais coupé seul à côté d'un voisin laissé debout
       const w = smoothstep(v[5] - 4, v[5], o.h);
@@ -523,6 +525,40 @@ function mulberry(seed) {
 // plus petite forme (m) que porte la maille de chaque niveau : quatre pas de grille
 const WAVE = [8, 32, 128];
 
+/**
+ * Route dégagée sur une maille grossière : entre deux sommets écartés de 8 à 40 m, le relief passait au-dessus de la chaussée (de plus de
+ * 2 m sur la moitié du parcours), et la route sortait de l'herbe à l'arrivée des tuiles fines. Chaque triangle qui la recouvre est
+ * abaissé au plus court : ses trois sommets descendent selon leur part. H : (N × N) hauteurs dont la première est en (x0, z0).
+ * Rend H, ou une copie corrigée.
+ */
+function clearRoad(H, N, x0, z0, step) {
+  const R = route, size = (N - 1) * step, at = [], gap = 0.12 + 0.015 * step, wide = L.roadHalf + 0.8;
+  for (let i = 0; i < R.n; i++) {
+    if (R.x[i] < x0 - 9 || R.z[i] < z0 - 9 || R.x[i] > x0 + size + 9 || R.z[i] > z0 + size + 9) continue;
+    const a = Math.max(0, i - 1), b = Math.min(R.n - 1, i + 1), tx = R.x[b] - R.x[a], tz = R.z[b] - R.z[a], l = Math.hypot(tx, tz) || 1;
+    for (const k of [-wide, 0, wide]) {
+      const u = (R.x[i] - tz / l * k - x0) / step, v = (R.z[i] + tx / l * k - z0) / step, ix = Math.floor(u), iz = Math.floor(v);
+      if (ix < 0 || iz < 0 || ix >= N - 1 || iz >= N - 1) continue;
+      // triangles de la maille : (a, c, b) et (b, c, d), coupés de b à c
+      const ax = u - ix, az = v - iz, q = iz * N + ix, up = ax + az > 1, w0 = up ? ax + az - 1 : 1 - ax - az, w1 = up ? 1 - az : ax, w2 = up ? 1 - ax : az;
+      at.push(up ? q + N + 1 : q, q + 1, q + N, w0, w1, w2, R.y[i] - gap, 1 / (w0 * w0 + w1 * w1 + w2 * w2));
+    }
+  }
+  if (!at.length) return H;
+  const G = H.slice();
+  for (let pass = 0; pass < 60; pass++) {
+    let worst = 0;
+    for (let k = 0; k < at.length; k += 8) {
+      const e = at[k + 3] * G[at[k]] + at[k + 4] * G[at[k + 1]] + at[k + 5] * G[at[k + 2]] - at[k + 6];
+      if (e <= 0) continue;
+      if (e > worst) worst = e;
+      for (let j = 0; j < 3; j++) G[at[k + j]] -= e * at[k + 3 + j] * at[k + 7];
+    }
+    if (worst < 0.05) break;
+  }
+  return G;
+}
+
 function buildTile(m) {
   const { level, tx, tz, size, seg } = m;
   const N = seg, V = N + 1, NB = N + 3, step = size / N;
@@ -551,8 +587,10 @@ function buildTile(m) {
       }
     }
   }
+  const G = level ? clearRoad(H, NB, x0 - step, z0 - step, step) : H;      // hauteurs dessinées ; la pente et l'éclairage gardent le vrai relief
   // sommets : position (relative à la tuile), normale, poids des 8 matériaux, teinte, rangs ; puis la jupe (bord rabattu vers le bas)
-  const skirt = level < 2 ? 4 * V : 0;
+  // jupes : les quatre bords et, pour les tuiles à trous, les six lignes où un trou peut s'ouvrir (terrain.js, _index)
+  const skirt = (level ? 10 : 4) * V;
   const nv = cnt + skirt;
   const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), w0 = new Float32Array(nv * 4), w1 = new Float32Array(nv * 4), tint = new Float32Array(nv * 3), stripe = new Float32Array(nv), relief = new Float32Array(nv);
   const W = new Float32Array(8), T = new Float32Array(3), ST = new Float32Array(1);
@@ -563,10 +601,11 @@ function buildTile(m) {
       const h = H[hb];
       const dx = (H[hb + 1] - H[hb - 1]) / (2 * step), dz = (H[hb + NB] - H[hb - NB]) / (2 * step);
       const inv = 1 / Math.sqrt(dx * dx + 1 + dz * dz);
-      pos[k * 3] = i * step; pos[k * 3 + 1] = h; pos[k * 3 + 2] = j * step;
+      if (G[hb] < minH) minH = G[hb];
+      pos[k * 3] = i * step; pos[k * 3 + 1] = G[hb]; pos[k * 3 + 2] = j * step;
       nor[k * 3] = -dx * inv; nor[k * 3 + 1] = inv; nor[k * 3 + 2] = -dz * inv;
       const slope = Math.sqrt(dx * dx + dz * dz);
-      slopeA[k] = slope; Hc[k] = h;
+      slopeA[k] = slope; Hc[k] = G[hb];
       o.h = h; o.roadD = info2.roadD[k]; o.dr = info2.dr[k]; o.rw = info2.rw[k]; o.wl = info2.wl[k]; o.lakeRn = info2.lakeRn[k];
       o.under = !!info2.under[k]; o.vill = info2.vill[k]; o.lakePond = !!info2.pond[k];
       cover[k] = weights(x0 + i * step, z0 + j * step, o, slope, W, 0, T, 0, ST, 0);
@@ -577,15 +616,18 @@ function buildTile(m) {
     }
   }
   if (skirt) {
-    const drop = level === 0 ? 5 : 24;
-    let s = cnt;
+    let s = cnt;      // profondeur : plus grande en pente, où la maille voisine s'écarte davantage
     const border = [];
     for (let i = 0; i < V; i++) border.push(i);                         // bord nord (j = 0)
     for (let i = 0; i < V; i++) border.push((V - 1) * V + i);           // bord sud
     for (let j = 0; j < V; j++) border.push(j * V);                     // bord ouest
     for (let j = 0; j < V; j++) border.push(j * V + V - 1);             // bord est
+    if (level) {
+      for (let c = 1; c < 4; c++) for (let i = 0; i < V; i++) border.push(c * N / 4 * V + i);
+      for (let c = 1; c < 4; c++) for (let j = 0; j < V; j++) border.push(j * V + c * N / 4);
+    }
     for (const k of border) {
-      pos[s * 3] = pos[k * 3]; pos[s * 3 + 1] = pos[k * 3 + 1] - drop; pos[s * 3 + 2] = pos[k * 3 + 2];
+      pos[s * 3] = pos[k * 3]; pos[s * 3 + 1] = pos[k * 3 + 1] - (level ? 24 : 6 + 14 * Math.min(4, slopeA[k])); pos[s * 3 + 2] = pos[k * 3 + 2];
       nor.copyWithin(s * 3, k * 3, k * 3 + 3); w0.copyWithin(s * 4, k * 4, k * 4 + 4); w1.copyWithin(s * 4, k * 4, k * 4 + 4);
       tint.copyWithin(s * 3, k * 3, k * 3 + 3); stripe[s] = stripe[k]; relief[s] = relief[k];
       s++;
@@ -675,7 +717,7 @@ function vegetation(m, t, inf, step, V) {
             const conif = y > 950 + 250 * L.noiseC.noise(x / 300, z / 300) || rnd() < 0.15;
             push(x, y - 0.3, z, conif ? sc * 1.1 : sc, conif ? SP.SPRUCE : SP.BROADLEAF, rnd);
           }
-          if (m.level === 0 && rnd() < 0.25) push(x + (rnd() - 0.5) * 3, y - 0.1, z + (rnd() - 0.5) * 3, 0.6 + rnd() * 0.5, SP.BUSH, rnd);
+          if (m.level === 0 && rnd() < 0.25) { const bx = x + (rnd() - 0.5) * 3, bz = z + (rnd() - 0.5) * 3; push(bx, hAt(bx, bz) - 0.1, bz, 0.6 + rnd() * 0.5, SP.BUSH, rnd); }
           break;
         }
         case C.MEADOW:
