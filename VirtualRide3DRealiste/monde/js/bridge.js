@@ -239,7 +239,7 @@ export class Bridge {
       return { s: W && W.route ? W.route.sStart + 30 : 30, lat: 0, v: 0, head: 1.55 };
     }
     const surf = this.world ? this.world.surfaceAt(m.s) : 'asphalt';
-    return { s: m.s, lat: m.lat, v: m.v, head: 1.55, shake: surf.startsWith('cobbles') ? (surf === 'cobbles_hard' ? 1.6 : 1) : surf === 'gravel_loose' || surf === 'dirt' ? 0.4 : 0, lean: m._lean || 0 };
+    return { s: m.s, lat: m.lat, v: m.v, head: 1.55, shake: surf.startsWith('cobbles') ? (surf === 'cobbles_hard' ? 1.6 : 1) : surf === 'gravel_loose' || surf === 'dirt' ? 0.4 : 0, lean: m._lean || 0, stand: m._stand || 0 };
   }
 
   // météo à la position et à l'heure du joueur

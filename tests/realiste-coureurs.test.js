@@ -51,6 +51,28 @@ test('coureurs : jambes jamais tendues en danseuse ni au sprint', async () => {
   assert.strictEqual(a.mode, 'sprint');
 });
 
+test('coureurs : en danseuse, le corps reste vertical et c\'est le vélo qui passe d\'un côté à l\'autre', async () => {
+  for (const sway of [0.8, 1.15]) for (const sex of ['m', 'f']) for (const o of [{ v: 6, P: 330, standing: true }, { v: 15, P: 900, standing: true }]) {
+    const { M, run, rider } = await model(sex), a = rider(), arm = M.morph.upperArm + M.morph.foreArm;
+    a.style.sway = sway;
+    let bike = 0, away = 0, n = 0;
+    // position latérale dans le monde : le vélo tourne autour du contact des pneus (+ : son haut va vers x < 0)
+    const X = (p) => p.x * Math.cos(a.sway) - p.y * Math.sin(a.sway), Y = (p) => p.x * Math.sin(a.sway) + p.y * Math.cos(a.sway);
+    run(a, o, { grade: 0.05 }, 6, (J, t) => {
+      if (t < 3) return;
+      n++; bike = Math.max(bike, Math.abs(a.sway));
+      // la pédale du côté x < 0 pousse quand sin(manivelle) > 0 : le haut du vélo part alors vers x > 0
+      if (Math.abs(Math.sin(a.crank)) < 0.3 || Math.sin(a.crank) * a.sway < 0) away++;
+      // le corps suit le vélo de moins d'un tiers (1 cm près) : le haut du vélo passe sous lui
+      for (const k of ['pelvis', 'neck', 'head']) assert.ok(Math.abs(X(J[k])) < 0.33 * Math.abs(a.sway) * Y(J[k]) + 0.01, k + ' à ' + X(J[k]).toFixed(3) + ' m de l\'aplomb des roues, vélo à ' + a.sway.toFixed(3));
+      assert.ok(Math.abs(X(J.neck)) < 0.04, 'tête et épaules presque immobiles');
+      assert.ok(Math.abs(Y(J.shL) - Y(J.shR)) < 0.03 && Math.abs(Y(J.hipL) - Y(J.hipR)) < 0.03, 'épaules et bassin de niveau');
+      for (const s of ['L', 'R']) assert.ok(J['sh' + s].distanceTo(J['wr' + s]) < arm - 0.07, 'bras assez long');
+    });
+    assert.ok(bike > 0.08 && bike < 0.25, 'vélo penché de ' + bike.toFixed(3)); assert.strictEqual(away, n, 'le vélo s\'écarte de la jambe qui pousse');
+  }
+});
+
 test('coureurs : boire — la main prend le bidon dans la cage, le porte à la bouche, le repose', async () => {
   const { A, L, run, rider, D } = await model(), a = rider();
   run(a, { v: 9, P: 150 }, {}, 2);

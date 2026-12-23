@@ -41,7 +41,7 @@ export function newState(h, s, lat) {
   const rnd = randOf(h ^ 0x5bd1e995), r = () => rnd();
   return {
     h, rnd, t: r() * 50, lastS: s, latPrev: lat, crank: r() * TAU, wheel: 0, steer: 0, bar: 0, roll: 0, chain: 0,
-    style: { cad: 84 + 14 * r(), sway: 0.8 + 0.5 * r(), head: 0.6 + 0.8 * r(), rock: 0.6 + 0.8 * r(), tops: r() < 0.35, duty: 0.35 + 0.3 * r(), period: 24 + 26 * r(), glance: 7 + 13 * r() },
+    style: { cad: 84 + 14 * r(), sway: 0.8 + 0.35 * r(), head: 0.6 + 0.8 * r(), rock: 0.6 + 0.8 * r(), tops: r() < 0.35, duty: 0.35 + 0.3 * r(), period: 24 + 26 * r(), glance: 7 + 13 * r() },
     st: new Spring(0, 7.2, 0.62), sprint: new Spring(0, 6, 0.8), tuck: new Spring(0, 3.6, 0.9), tops: new Spring(0, 2.6, 1), vic: new Spring(0, 5.4, 0.66), low: new Spring(0, 2.2, 1),
     look: new Spring(0, 7, 0.85), nod: new Spring(0, 4.5, 0.9), shoulder: new Spring(0, 6, 0.8),
     mode: 'seated', modeT: 9, standClock: r() * 20, effort: 0.4, fatigue: 0.3, sweat: 0.05 + 0.12 * r(), dirt: 0, breathPh: r() * TAU, breath: 0,
@@ -147,10 +147,11 @@ export function advance(a, o, dt, c) {
   if (a.drink >= 0) jaw = Math.max(jaw * (1 - ease(0.3, 0.36, a.drink)), 0.11 * ease(0.34, 0.4, a.drink) * (1 - ease(0.64, 0.7, a.drink)));
   O.jaw = Math.max(jaw, 0.17 * a.vic.x); O.lid = Math.max(a.blink, 0.12 * a.fatigue + 0.1 * O.squint);
   /* --- guidon : le virage, le balancement en danseuse, et de petites corrections, plus grandes à basse vitesse --- */
-  const pull = Math.sin(a.crank) * S.sway;
+  // le vélo s'écarte de la jambe qui pousse : pédale x < 0 en bas (sin > 0), son haut va vers x > 0 (angle négatif), tiré par le bras du même côté que la jambe
+  const pull = -Math.sin(a.crank) * S.sway;
   a.bar = clamp(c.kappa * 1.07, -0.5, 0.5) + drift(a.t * 2.1, a.h % 59) * (0.006 + 0.035 / (1 + v)) * (v > 0.2 ? 1 : 0) - pull * a.st.x * (0.035 + 0.03 * a.sprint.x) * (pedaling ? 1 : 0);
-  a.sway = (pedaling ? pull : 0) * (0.115 * a.st.x + 0.05 * a.sprint.x + 0.006 * clamp(a.effort, 0, 1));
-  a.shoulder.step((pedaling ? Math.sin(a.crank - 0.35) : 0) * S.rock * (0.012 + 0.035 * clamp(a.effort - 0.5, 0, 1) + 0.045 * a.st.x), dt);
+  a.sway = (pedaling ? pull : 0) * (0.115 * a.st.x + 0.035 * a.sprint.x + 0.006 * clamp(a.effort, 0, 1));
+  a.shoulder.step((pedaling ? Math.sin(a.crank - 0.35) : 0) * S.rock * ((0.012 + 0.035 * clamp(a.effort - 0.5, 0, 1)) * (1 - a.st.x) - 0.015 * a.st.x), dt);
 }
 
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _v = new THREE.Vector3(), _ax = new THREE.Vector3(), _one = new THREE.Vector3(1, 1, 1);
@@ -199,7 +200,7 @@ export function poseRider(M, a, D, base, dt) {
   if (tp > 0.001) { P.shoulder.lerp(M.plans.tops.shoulder, tp); P.hands[0].lerp(M.plans.tops.hands[0], tp); P.hands[1].lerp(M.plans.tops.hands[1], tp); }
   if (sp > 0.001) {
     // sprint : mains en bas du cintre, dos plat, épaules au-dessus des poignets
-    P.pelvis.y += 0.012 * sp; P.pelvis.z -= 0.03 * sp; P.shoulder.y -= 0.115 * sp; P.shoulder.z += 0.035 * sp;
+    P.pelvis.y += 0.012 * sp; P.shoulder.y -= 0.115 * sp; P.shoulder.z += 0.035 * sp;
     if (S.drops) { P.hands[0].lerp(S.drops[0], sp); P.hands[1].lerp(S.drops[1], sp); }
   }
   if (low > 0.001) { P.shoulder.y -= 0.05 * low; P.shoulder.z += 0.018 * low; }
@@ -211,15 +212,18 @@ export function poseRider(M, a, D, base, dt) {
   // le haut du corps d'un coureur reste presque immobile assis ; en danseuse, il monte et descend à chaque coup de pédale
   const eff = clamp(a.effort, 0, 1), c = a.crank, moving = a.out.cadence > 0 ? 1 : 0, bob = moving * Math.sin(c * 2 + 0.4) * (0.0022 + 0.002 * eff + 0.007 * st1);
   P.pelvis.y += bob; P.shoulder.y += bob * 0.6 + 0.0035 * (a.breath - 0.5) * (0.4 + eff);
-  // le corps reste au-dessus de la roue pendant que le vélo se couche d'un côté puis de l'autre
-  const sw = -Math.sin(c) * moving * (0.075 * st1 + 0.02 * sp) * a.style.sway;
-  P.pelvis.x += sw; P.shoulder.x += sw * 1.35 + a.shoulder.x * 0.12;
+  // en danseuse, le corps reste vertical au-dessus des roues et c'est le vélo qui passe d'un côté à l'autre. La pose est donnée dans le repère du
+  // vélo : elle tourne donc de l'angle opposé, autour du contact des pneus. Le bassin suit un peu le vélo (la selle et le cadre passent entre
+  // les cuisses), les épaules presque pas ; les bras se plient un peu quand le cintre s'éloigne
+  const up = (a.sway || 0) * st1;
+  for (const [p, k] of [[P.pelvis, 0.7], [P.shoulder, 0.9]]) { const { x, y } = p, cu = Math.cos(up * k), su = Math.sin(up * k); p.x = x * cu + y * su; p.y = y * cu - x * su; }
+  P.shoulder.y -= 0.28 * Math.abs(up); P.shoulder.x += a.shoulder.x * 0.12 * (1 - st1);
   // en virage, le buste se porte un peu vers l'intérieur
   P.shoulder.x += clamp(-a.roll, -0.5, 0.5) * 0.06 * (1 - st1);
   for (const h of P.hands) steerPoint(h, L, a.bar);
   const inner = a.roll < 0 ? 1 : 0, open = moving ? 0 : ss(0.16, 0.4, Math.abs(a.roll));
   const jo = {
-    look: a.look.x * 0.35, roll: 0.03 * Math.cos(c) * moving * (1 - st1), stand: st1, shRoll: a.shoulder.x * (1 - 0.4 * tk), shYaw: a.look.x * 0.05,
+    look: a.look.x * 0.35, roll: 0.03 * Math.cos(c) * moving * (1 - st1) + up, stand: st1, upright: up, shRoll: a.shoulder.x * (1 - 0.4 * tk) + up, shYaw: a.look.x * 0.05,
     headDown: 0.5 * a.nod.x, kneeOut: [inner === 0 ? open : 0, inner === 1 ? open : 0],
   };
   /* --- victoire : buste redressé, bras levés en V (ou un poing) --- */
@@ -261,7 +265,7 @@ export function poseRider(M, a, D, base, dt) {
     _m.multiply(M.restInv[b]);
     if (b === B.head) {
       // la tête tourne, s'incline et reste droite quand le vélo penche ; pivot à la base du crâne
-      const tilt = clamp(-0.55 * (a.roll + (a.sway || 0)), -0.4, 0.4) - 0.25 * a.look.x * 0.3;
+      const tilt = clamp(-0.55 * (a.roll + (a.sway || 0) - up), -0.4, 0.4) - 0.25 * a.look.x * 0.3;
       _q.setFromEuler(new THREE.Euler(1.1 * a.nod.x - a.headBack - 0.06 * tk, a.look.x * 0.75, tilt, 'YXZ'));
       _v.copy(J.neck).lerp(J.head, 0.35);
       _m2.compose(_v, _q, _one).multiply(new THREE.Matrix4().makeTranslation(-_v.x, -_v.y, -_v.z));

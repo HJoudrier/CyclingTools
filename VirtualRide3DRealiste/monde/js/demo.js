@@ -133,6 +133,6 @@ export class Demo {
     const W = this.world || this.app.world;
     const at = +(new URLSearchParams(location.search).get('at') || 600);
     const m = this.me || { s: W && W.route ? W.route.sStart + at : at, lat: 0.4, v: 0 };
-    return { s: m.s, lat: m.lat || 0, v: m.v || 0, head: 1.55, shake: W && W.ready ? (W.surfaceAt(m.s).startsWith('cobbles') ? 1 : 0) : 0 };
+    return { s: m.s, lat: m.lat || 0, v: m.v || 0, head: 1.55, stand: m._stand || 0, shake: W && W.ready ? (W.surfaceAt(m.s).startsWith('cobbles') ? 1 : 0) : 0 };
   }
 }

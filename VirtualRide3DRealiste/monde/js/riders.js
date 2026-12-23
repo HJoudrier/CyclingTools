@@ -383,7 +383,7 @@ export class Riders {
         rel.toArray(parts, pb);
         a.parts[0].copy(this._m); a.parts[1].copy(this._m); a.parts[2].copy(this._m); a.parts[3].copy(this._m);
       }
-      o._lean = a.roll;
+      o._lean = a.roll; o._stand = a.stand;
       if (isMe) {
         const night = this.world.atmo && this.world.atmo.night !== undefined ? this.world.atmo.night : 0;
         this.lamp.intensity = 45 * night;

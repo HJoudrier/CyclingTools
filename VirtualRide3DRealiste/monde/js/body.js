@@ -94,7 +94,7 @@ export function fitPelvisToLegs(P, crank, BB, morph, opts = {}, maxExt = 0.985) 
  *  P : plan de position {pelvis, shoulder (le milieu des épaules), hands[2], elbows?} ; crank : angle du pédalier ; morph :
  *  morphologie ; opts : {look (la tête tourne), roll (bascule du bassin, rad : la hanche de la jambe qui pousse descend), stand
  *  (0 à 1, en danseuse : talon plus haut), round (dos plus ou moins rond), shRoll, shYaw (les épaules roulent et tournent, rad),
- *  kneeOut [gauche, droite] (genou écarté, 0 à 1)} ; P.bends : côté où chaque coude fléchit (sinon vers l'extérieur et le bas). */
+ *  upright (rad : angle du vélo que le corps ne suit pas, la tête reste à l'aplomb), kneeOut [gauche, droite] (genou écarté, 0 à 1)} ; P.bends : côté où chaque coude fléchit (sinon vers l'extérieur et le bas). */
 export function joints(P, crank, BB, morph, opts = {}) {
   const J = {};
   const pelvis = P.pelvis.clone(), shoulder = P.shoulder.clone();
@@ -111,7 +111,7 @@ export function joints(P, crank, BB, morph, opts = {}) {
   const back = Math.atan2(tdir.y, tdir.z);
   const ha = Math.min(1.5, 0.56 + 0.62 * back) - (opts.headDown || 0) * 0.15;
   const nl = morph.neck || 0.165;
-  J.head = J.neck.clone().add(V(0, Math.sin(ha) * nl, Math.cos(ha) * nl));
+  J.head = J.neck.clone().add(V(Math.sin(ha) * nl * (opts.upright || 0), Math.sin(ha) * nl, Math.cos(ha) * nl));
   J.headLook = opts.look || 0;
   J.headPitch = 0.36;                                  // visage penché vers la route, le casque incliné
   const roll = opts.roll || 0, shR = opts.shRoll || 0, shY = opts.shYaw || 0;

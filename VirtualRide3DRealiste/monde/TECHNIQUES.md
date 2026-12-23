@@ -465,6 +465,7 @@ Vecteurs de mouvement (`gMotion`) écrits pour corps, vélos, roues et drapeaux,
 
 - Bords de la tenue (col, manches, cuissard, chaussettes, gants) : les poids de zone portent la distance au bord ; ligne lissée au pixel par dérivée, ourlet replié et piqûre (body.js, rider-shading.js).
 - Rayons : géométrie jusqu'à 5 m/s environ, puis éventails de flou tournant avec la roue, presque transparents (rider-bike.js).
+- En danseuse, le corps reste vertical au-dessus des roues et le vélo passe d'un côté à l'autre, à l'opposé de la jambe qui pousse ; les épaules suivent le vélo de 10 %, le bassin de 30 % (rider-anim.js, `poseRider`).
 - Bouche fermée sous 50 % d'effort, entrouverte ensuite, ouverte au-delà de 75 % environ (rider-anim.js).
 - Vitrine : sans WebGL 2, un message et l'état `error` pour la page hôte (vitrine.html) ; sa construction sans cascades est gardée par tests/realiste-coureurs.test.js.
 

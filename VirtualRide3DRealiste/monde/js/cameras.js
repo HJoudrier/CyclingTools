@@ -44,6 +44,8 @@ const TV_SPOTS = [[15, -0.5], [10, -0.4], [7, 0.1], [5, 0.7], [3.4, 1.1]];
 
 /** Vue cycliste : cocottes du guidon (avance et hauteur, m, repère du vélo) et leur place dans l'image (0 centre, 1 bas). */
 const HOODS = [0.56, 0.95], HOODS_Y = 0.72;
+/** Vue cycliste : en danseuse, la tête avance au-dessus du cintre (m) ; sans cela, les épaules passent devant l'objectif. */
+const STAND_FWD = 0.13;
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const _a = {}, _b = {};
@@ -323,13 +325,13 @@ export class Director {
     } else if (mode === 'rider') {
       // caméra sur le casque : elle suit la tête (penchée, tremblée par la route) et regarde la route, le cintre au bas de l'image
       // (repère du vélo, qui penche avec la pente : en côte, une verticale passerait devant le guidon)
-      const head = (f.head || 1.55) + 0.05, cg = 1 / Math.hypot(1, grade), sg = grade * cg, fwd = 0.04 * cg - head * sg;
+      const head = (f.head || 1.55) + 0.05, cg = 1 / Math.hypot(1, grade), sg = grade * cg, ahead = 0.04 + STAND_FWD * (f.stand || 0), fwd = ahead * cg - head * sg;
       const lat = Math.sin(f.lean || 0) * head;
-      tgt.set(px + tx * fwd + rx * lat, py + (head * cg + 0.04 * sg) * Math.cos(f.lean || 0), pz + tz * fwd + rz * lat);
+      tgt.set(px + tx * fwd + rx * lat, py + (head * cg + ahead * sg) * Math.cos(f.lean || 0), pz + tz * fwd + rz * lat);
       mm = R.mm - 1.5 * clamp((v - 10) / 10, 0, 1);
       // le cap va chercher le virage ; l'inclinaison place toujours les cocottes (HOODS) à la même hauteur, au bas de l'image
       const b = P.sample(f.s + 7 + v * 0.35, _b), hx = go('lx', b.x + b.rx * f.lat * 0.5 - px, 5), hz = go('lz', b.z + b.rz * f.lat * 0.5 - pz, 5), hl = Math.hypot(hx, hz) || 1;
-      const down = Math.atan2(head - HOODS[1], HOODS[0] - 0.04) - Math.atan(HOODS_Y * SENSOR_H / (2 * (fresh ? mm : S.mm.x))), pitch = go('ly', Math.atan(grade), 4) - down;
+      const down = Math.atan2(head - HOODS[1], HOODS[0] - 0.04 - 0.6 * (ahead - 0.04)) - Math.atan(HOODS_Y * SENSOR_H / (2 * (fresh ? mm : S.mm.x))), pitch = go('ly', Math.atan(grade), 4) - down;
       look.set(tgt.x + hx / hl * Math.cos(pitch), tgt.y + Math.sin(pitch), tgt.z + hz / hl * Math.cos(pitch));
       roll = -(f.lean || 0) * 0.55;
     } else if (mode === 'roadside') {

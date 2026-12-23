@@ -140,6 +140,20 @@ test('caméras : interface, coupes signalées au moteur, coureur dans le champ',
   }
 });
 
+test('caméras : en danseuse, la vue cycliste avance avec la tête, sans quitter la route des yeux', async () => {
+  const THREE = await import('three'), { Director } = await imp('cameras.js'), { PhotoCamera } = await imp('post/photo.js');
+  const path = { sample: (s, o) => Object.assign(o || {}, { x: 0, y: 0, z: -s, tx: 0, tz: -1, rx: 1, rz: 0, grade: 0, curv: 0, i: 0 }) };
+  const view = (stand) => {
+    const engine = { camera: new THREE.PerspectiveCamera(55, 16 / 9, 0.2, 30000), photo: new PhotoCamera(), cut: false };
+    const D = new Director(engine, { path, terrain: { heightAt: () => 0, levels: [] }, halfAt: () => 3, atmo: { lightDir: new THREE.Vector3(0.5, 0.6, 0.6).normalize() } }), f = { s: 40, lat: 0, v: 0, lean: 0, head: 1.55, stand };
+    D.set('rider'); for (let i = 0; i < 120; i++) D.update(1 / 60, f);
+    return { ahead: -engine.camera.position.z - 40, down: -Math.asin(engine.camera.getWorldDirection(new THREE.Vector3()).y) };
+  };
+  const seat = view(0), up = view(1);
+  assert.ok(up.ahead - seat.ahead > 0.1 && up.ahead - seat.ahead < 0.2, 'avance de ' + (up.ahead - seat.ahead).toFixed(2) + ' m');
+  assert.ok(up.down > seat.down && up.down - seat.down < 0.12, 'regard à peine plus bas');
+});
+
 test('caméras : sans place dégagée au bord de la route, la moto TV prend le relais, sans coupes en série', async () => {
   const THREE = await import('three');
   const { Director } = await imp('cameras.js');
