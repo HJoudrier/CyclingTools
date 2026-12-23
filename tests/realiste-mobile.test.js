@@ -427,3 +427,33 @@ test('bras : coude dans l\'axe du cintre et plié vers le bas, un profil sans re
     assert.ok(biceps > fore && fore > elbow - 0.001 && fore < elbow * 1.12 + 0.001 && wrist < elbow * 0.85, `${name} : biceps ${biceps}, coude ${elbow}, avant-bras ${fore}, poignet ${wrist}`);
   }
 });
+
+test('vélo lointain et son ombre : le cadre, la fourche, le guidon et la selle restent entre les roues', async () => {
+  const src = require('fs').readFileSync(path.join(MONDE, 'riders.js'), 'utf8');
+  assert.doesNotMatch(src, /simplify\(far|far\.static = /, 'le modèle lointain est dessiné tel quel : ses roues prendraient tous les triangles');
+  const { buildBike } = await imp('bike.js');
+  for (const frame of ['aero', 'climber', 'allroad', 'gravel', 'tt']) {
+    const far = buildBike({ frame, wheels: 'c65' }, 2, { round: true }), L = far.layout, P = far.static.attributes.position; let fork = 0, bar = 0, saddle = 0, tube = 0;
+    assert.ok(far.static.index.count / 3 < 3500, 'reste léger');
+    for (let i = 0; i < P.count; i++) {
+      const x = Math.abs(P.getX(i)), y = P.getY(i), z = P.getZ(i), d = Math.hypot(y - L.frontAxle.y, z - L.frontAxle.z);
+      if (x > 0.036 && x < 0.075 && d > 0.09 && d < 0.3) fork++;
+      if (y > L.cockpit.by - 0.02 && x > 0.15) bar++; if (y > L.saddle.y - 0.05 && Math.abs(z - L.saddle.z) < 0.15) saddle++; if (x < 0.05 && Math.hypot(y - L.BB.y, z - L.BB.z) < 0.08) tube++;
+    }
+    assert.ok(fork > 4 && bar > 4 && saddle > 4 && tube > 4, `${frame} : fourche ${fork}, guidon ${bar}, selle ${saddle}, boîtier ${tube}`);
+  }
+});
+
+test('cintre : aucun étranglement, du milieu au bout, sur tous les cadres', async () => {
+  const { buildBike, barPath } = await imp('bike.js');
+  for (const frame of ['aero', 'climber', 'allroad', 'gravel']) for (const [low, thin] of [[0, false], [0, true], [1, true]]) {
+    const b = buildBike({ frame, wheels: 'c45' }, low, { thin, parts: true }), g = b.static, P = g.attributes.position, I = g.index, pts = barPath(b.layout.cockpit, 1), A = P.array;
+    // rayon mesuré autour de l'axe du cintre : du milieu d'un tronçon, dans 12 directions, première facette rencontrée
+    const hit = (o, d) => { let best = 1; for (let t = 0; t < I.count; t += 3) { const [i, j, k] = [I.getX(t) * 3, I.getX(t + 1) * 3, I.getX(t + 2) * 3], e1 = [0, 1, 2].map((q) => A[j + q] - A[i + q]), e2 = [0, 1, 2].map((q) => A[k + q] - A[i + q]), s = [0, 1, 2].map((q) => o[q] - A[i + q]); if (Math.abs(s[0]) > 0.15 || Math.abs(s[1]) > 0.1 || Math.abs(s[2]) > 0.1) continue; const X = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], D = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2], p = X(d, e2), det = D(e1, p); if (Math.abs(det) < 1e-14) continue; const u = D(s, p) / det, q = X(s, e1), v = D(d, q) / det, r = D(e2, q) / det; if (u >= 0 && v >= 0 && u + v <= 1 && r > 0 && r < best) best = r; } return best; };
+    for (let i = 1; i < 14; i++) {
+      const o = pts[i].clone().lerp(pts[i + 1], 0.5), dir = pts[i + 1].clone().sub(pts[i]).normalize(), u = o.clone().set(0, 1, 0).addScaledVector(dir, -dir.y).normalize(), w = u.clone().cross(dir);
+      let wide = 0; for (let k = 0; k < 6; k++) { const a = k * Math.PI / 6, d = u.clone().multiplyScalar(Math.cos(a)).addScaledVector(w, Math.sin(a)); wide = Math.max(wide, hit(o.toArray(), d.toArray()) + hit(o.toArray(), d.clone().negate().toArray())); }
+      assert.ok(wide > (low ? 0.0145 : 0.0175), `${frame} ${low} ${thin} : cintre large de ${(wide * 1000).toFixed(1)} mm au point ${i}`);
+    }
+  }
+});

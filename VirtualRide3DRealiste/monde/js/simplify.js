@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 
 /** Rend une copie de geo (indexée) ramenée à `target` triangles au plus, ou au plus près si la surface ne s'y prête pas. keep(geo, i) : le
- *  sommet i reste (formes déjà au juste nombre de facettes : casque plein, roues). */
+ *  sommet i reste (formes déjà au juste nombre de facettes : casque plein). */
 export function simplify(geo, target, keep) {
   const P = geo.attributes.position.array, n = P.length / 3, src = geo.index.array, nt = src.length / 3, T = new Uint32Array(src);
   const dead = new Uint8Array(nt), gone = new Uint8Array(n), near = Array.from({ length: n }, () => []), Q = new Float64Array(n * 10);

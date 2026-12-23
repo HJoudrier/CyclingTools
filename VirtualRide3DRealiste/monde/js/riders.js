@@ -29,9 +29,9 @@ const DETAIL = [
   { me: [0.0125, 0.0044, 0.0053], bot: [0.015, 0.0058, 0.0072], near: 14, fine: 14, mid: 60, strands: 110 },
 ];
 // paliers légers : en plus, maille du corps intermédiaire et triangles du corps lointain, qui porte aussi les ombres ; les vélos y ont moins de facettes
-// (full, half, bike : triangles du corps détaillé (joueur, voisin), du corps intermédiaire et du vélo lointain, allégés eux aussi)
+// (full, half : triangles du corps détaillé (joueur, voisin) et du corps intermédiaire, allégés eux aussi ; far : modèle du vélo lointain, celui des ombres)
 const LIGHT = [
-  { me: [0.027, 0.0108, 0.0088], bot: [0.036, 0.0165, 0.0155], near: 1, fine: 5, mid: 6.5, strands: 24, body: 0.039, full: [13000, 9000], half: 3000, tris: 1500, shade: 45, thin: true, parts: 1, far: 2, bike: 1500 },
+  { me: [0.027, 0.0108, 0.0088], bot: [0.036, 0.0165, 0.0155], near: 1, fine: 5, mid: 6.5, strands: 24, body: 0.039, full: [13000, 9000], half: 3000, tris: 1500, shade: 45, thin: true, parts: 1, far: 2 },
   { me: [0.0165, 0.0062, 0.0068], bot: [0.022, 0.0092, 0.0112], near: 3, fine: 6, mid: 22, strands: 48, body: 0.026, tris: 3000, shade: 90, thin: false, parts: 0, far: 1 },
 ];
 const BODY_ATTRS = [['aTint', 4], ['aWho', 3]], BIKE_ATTRS = [['aPaint', 4], ['aPaint2', 4]];
@@ -218,7 +218,6 @@ export class Riders {
     }
     const { morph, fineGeo, midGeo, coarseGeo } = BD;
     const far = buildBike(G, lite ? D.far : 1, { round: lite });
-    if (D.bike) far.static = simplify(far.static, D.bike, (g, i) => i >= far.wheels[0] && i < far.wheels[1]);
     if (lite) for (const g of [far.static, bike.static, bike.front, bike.rear, bike.crank]) packGeometry(g);
     const bodyLot = (geo, n) => new Batch(this.group, geo, this.bodyMat, this.bodyDepth, n, BODY_ATTRS), bikeLot = (geo, n) => new Batch(this.group, geo, this.bikeMat, this.bikeDepth, n, BIKE_ATTRS);
     const M = {

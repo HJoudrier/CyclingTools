@@ -245,7 +245,10 @@ class GB {
     if (THIN) sides = Math.max(5, Math.round(sides * 0.6));
     if (LOW) { sides = LOW > 1 ? 3 : Math.max(4, Math.round(sides / 2)); if (pts.length > 4) keep = keep.filter((k) => k % 2 === 0 || k === pts.length - 1); }
     const P = keep.map((k) => pts[k]), n = P.length, base = this.count;
-    const side = V(1, 0, 0);
+    // la largeur de la section suit x ; sur un tube qui part en travers du vélo (haut du cintre), elle est transportée de point en point à
+    // partir de la verticale : projeter x y ferait tourner la section d'un quart de tour entre deux points, et le tube se pincerait
+    const side = V(1, 0, 0), span = P[1].clone().sub(P[0]), across = Math.abs(span.x) > 0.8 * span.length();
+    if (across) side.set(0, 1, 0);
     let len = 0;
     for (let k = 0; k < n; k++) {
       const p = P[k], t = k / (n - 1);
@@ -254,7 +257,7 @@ class GB {
       const dir = (k === 0 ? P[1].clone().sub(p) : k === n - 1 ? p.clone().sub(P[k - 1]) : P[k + 1].clone().sub(p).normalize().add(p.clone().sub(P[k - 1]).normalize())).normalize();
       const u = side.clone().addScaledVector(dir, -side.dot(dir));
       if (u.lengthSq() < 1e-6) u.set(0, 1, 0).addScaledVector(dir, -dir.y);
-      u.normalize();
+      u.normalize(); if (across) side.copy(u);
       const w = new THREE.Vector3().crossVectors(dir, u).normalize();
       const r = R ? R[keep[k]] : r0 + (r1 - r0) * t;
       const sx = 1 / Math.sqrt(prof), sz = Math.sqrt(prof), e = 2 / sq;
@@ -570,7 +573,7 @@ function bikeStatic(L, gear) {
       const pts = barPath(ck, sx);
       // partie haute nue (profilée sur un cintre aéro), puis guidoline
       const cutAt = 6;
-      g.tube(pts.slice(0, cutAt + 1), aero ? 0.0128 : 0.0158, aero ? 0.0122 : 0.0125, aero ? MAT.carbon : MAT.black, 12, aero ? 0.5 : 1);
+      g.tube(pts.slice(0, cutAt + 1), aero ? 0.0128 : 0.0158, aero ? 0.0122 : 0.0125, aero ? MAT.carbon : MAT.black, 12, aero ? 2 : 1);
       g.tube(pts.slice(cutAt), 0.0132, 0.0132, MAT.tape, 12);
       const tail = V(right.x * sx, right.y, right.z); g.tube([tail, tail.clone().add(V(0, -0.001, -0.004))], 0.0142, 0.012, MAT.black, 12);
       // cocotte : corps en caoutchouc, corne, levier de frein courbe, palettes de changement de vitesse
