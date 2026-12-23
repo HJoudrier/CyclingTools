@@ -495,7 +495,7 @@ Vecteurs de mouvement (`gMotion`) écrits pour corps, vélos, roues et drapeaux,
 | LUT | fait | 32 × 32 × 32, calculée par la carte graphique ; aucun fichier | post/grade.js |
 | Balance des blancs | fait | En kelvins, adaptation de Bradford | post/grade.js |
 | Exposition automatique | fait | Histogramme de 64 classes sur la carte graphique, moyenne écrêtée, adaptation asymétrique, immédiate à une coupe | post/exposure.js |
-| EV100 | fait | Exposition exprimée et bornée en EV100 (9,2 à 18) ; la cible baisse au crépuscule pour que la nuit reste sombre | post/exposure.js, post/photo.js |
+| EV100 | fait | Exposition exprimée et bornée en EV100 (9,2 à 18) ; la cible baisse au crépuscule pour que la nuit reste sombre ; l'œil accoutumé à l'obscurité relève les seules ombres, dans la table d'étalonnage | post/exposure.js, post/photo.js |
 | Exposition locale | fait (haute, ultra) | Filtre guidé 128 × 72 ; corrige un tiers de l'écart au-delà d'un diaphragme et demi | post/local.js |
 | Bloom | fait | Six étages (cinq en moyenne), sans seuil, énergie répartie (4,5 %) | post/bloom.js |
 | Reflets de lentille | fait | Voile, étoile et fantômes, seulement si le soleil est visible (masquage mesuré sur la profondeur) | post/flare.js |
@@ -537,7 +537,7 @@ Vecteurs de mouvement (`gMotion`) écrits pour corps, vélos, roues et drapeaux,
 |---|---|---|---|
 | Résolution de rendu (avant résolution dynamique) | 77 % | 100 % | 100 % |
 | Exposition : réduction, histogramme, adaptation | oui | oui | oui |
-| Accumulation temporelle | 5 voisins, historique bilinéaire | 9 voisins, Catmull-Rom, profondeur et vitesse | comme haute |
+| Accumulation temporelle | 9 voisins, historique bilinéaire, filtre large sur les roues | 9 voisins, Catmull-Rom, profondeur et vitesse | comme haute |
 | RCAS | oui | oui | oui |
 | Profondeur de champ | non | 42 lectures en demi-résolution, rien si tout est net | 70 lectures |
 | Flou de mouvement | non | 3 à 18 lectures ; une seule sur une tuile immobile | 3 à 24 |
@@ -623,7 +623,7 @@ Fuites : monde reconstruit trois fois dans la même page, mêmes géométries, t
 - Imposteurs : occultation du ciel, ombre des rameaux et transmission alignées sur les arbres proches. Teinte moyenne d'une forêt vue
   d'hélicoptère : 107/129/109 contre 106/127/114 pour la même forêt toute en géométrie. Définition d'origine conservée (160 px en ultra).
   Les étages de branches restent un peu moins marqués que sur le modèle complet.
-- Bord de route : arbres, glissière et talus sur la visée comptés pendant toute la durée du plan ; sans place dégagée, la moto TV prend le
-  relais (7 places sur 74 le long du parcours, dont le km 3). Six points contrôlés à l'image.
+- Bord de route : arbres, glissière, talus, maisons, public et lampadaires sur la visée comptés pendant toute la durée du plan ; sans place dégagée, la moto TV prend le
+  relais (20 places sur 74 au dernier relevé, dont aucune à cause des maisons ou du public). Six points contrôlés à l'image.
 - Neige de jour : la bande claire n'était pas le phare mais la neige laissée sur l'axe de la route ; elle est maintenant en plaques.
   Le faisceau des feux est par ailleurs éteint de jour (vérifié à midi sous la neige).

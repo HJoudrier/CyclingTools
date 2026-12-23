@@ -55,7 +55,9 @@ void main() {
     float dist = length(wp - uCamPos);
     // tAO : occlusion ambiante (r) ; tContact : ombre de contact (r) ; tGI : lumière indirecte à ajouter (rgb, déjà × couleur de base) ;
     // tSSR : correction des reflets à ajouter (rgb : reflet trouvé − reflet du ciel, déjà pondéré par Fresnel et la confiance)
-    if (uAOOn > 0.5) c *= mix(1.0, texture2D(tAO, vUv).r, 1.0 - smoothstep(150.0, 600.0, dist));
+    // un miroir (vitre, chrome) n'est pas assombri par l'occlusion : ce qui lui cache le ciel se voit dans son reflet
+    float mir = gMetal(vUv) * (1.0 - smoothstep(0.06, 0.25, gRoughness(vUv)));
+    if (uAOOn > 0.5) c *= mix(1.0, texture2D(tAO, vUv).r, (1.0 - smoothstep(150.0, 600.0, dist)) * (1.0 - mir));
     if (uContactOn > 0.5) c *= texture2D(tContact, vUv).r;
     if (uGIOn > 0.5) c += texture2D(tGI, vUv).rgb;
     if (uSSROn > 0.5) c = max(c + texture2D(tSSR, vUv).rgb, vec3(0.0));

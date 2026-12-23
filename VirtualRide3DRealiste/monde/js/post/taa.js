@@ -94,7 +94,11 @@ void main() {
   if (lost) len = 0.0;
   // une image sans échantillon tombé dans ce pixel compte peu ; sans passé, on se contente des voisins
   float conf = clamp(ws, 0.02, 1.0);
-  vec3 cur = mix(wide, sharp / max(ws, 1e-4), smoothstep(0.0, 3.0, len) * smoothstep(0.02, 0.2, ws));
+  float fine = smoothstep(0.0, 3.0, len) * smoothstep(0.02, 0.2, ws);
+#ifdef LITE
+  if (kind == 3) fine *= 1.0 - 0.8 * smoothstep(1.0, 5.0, px);   // rayons et pneus qui tournent : sans vitesse d'historique, le filtre large évite l'escalier
+#endif
+  vec3 cur = mix(wide, sharp / max(ws, 1e-4), fine);
   float a = len < 0.5 ? 1.0 : conf / (len + conf);
   gl_FragColor = vec4(clamp(fromY(mix(hy, cur, a)), 0.0, 0.9995), min(len + conf, 14.0));
 }

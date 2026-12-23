@@ -135,12 +135,26 @@ export class Director {
         c += Math.min(12, n * 4) + this._reeds(x, z);
       }
       c += this._screen(x, z, s) + Math.min(4, this._trees(x, z, f0.x, f0.z));
-      let hide = this._crowded(x, z, f0.x, f0.z);
-      for (const d of [-45, -26, -12]) { const q = P.sample(s + d, _a); hide = Math.max(hide, this._crowded(x, z, q.x, q.z)); }
+      let hide = Math.max(this._crowded(x, z, f0.x, f0.z), this._walls(x, z, f0.x, f0.z) ? 10 : 0);
+      for (const d of [-26, -12]) { const q = P.sample(s + d, _a); hide = Math.max(hide, this._crowded(x, z, q.x, q.z), this._walls(x, z, q.x, q.z) ? 10 : 0); }
       c += hide;
       if (c + pref < bestC && c < HIDDEN) { bestC = c + pref; best = { s, x, y, z, side, gy }; }
     }
     return best;
+  }
+
+  /** Une maison coupe-t-elle la visée de a vers b (en plan) ? */
+  _walls(ax, az, bx, bz) {
+    const R = this.world.roadside;
+    for (const f of (R && R.footprints) || []) {
+      const c = Math.cos(f.yaw), s = Math.sin(f.yaw), ex = ax - f.x, ez = az - f.z, dx = bx - ax, dz = bz - az;
+      if (ex * ex + ez * ez > 40000) continue;
+      // segment contre boîte, dans le repère de la maison
+      const u = ex * c - ez * s, v = ex * s + ez * c, du = dx * c - dz * s || 1e-9, dv = dx * s + dz * c || 1e-9;
+      const a0 = (-f.hw - u) / du, a1 = (f.hw - u) / du, b0 = (-f.hd - v) / dv, b1 = (f.hd - v) / dv;
+      if (Math.max(0, Math.min(a0, a1), Math.min(b0, b1)) < Math.min(1, Math.max(a0, a1), Math.max(b0, b1))) return true;
+    }
+    return false;
   }
 
   /** Spectateurs et lampadaires devant l'objectif, sur la visée de a vers b : plus ils sont près, plus ils cachent. */
@@ -151,7 +165,7 @@ export class Director {
     let c = 0;
     for (const list of [R.crowd, R.lamps]) for (const p of list || []) {
       const ex = p.x - ax, ez = p.z - az, t = ex * dx + ez * dz;
-      if (t > 0.2 && t < l && Math.abs(ex * dz - ez * dx) < 0.45 + 0.12 * Math.min(t, 8)) c += t < 8 ? 4 : 1;
+      if (t > 0.2 && t < l && Math.abs(ex * dz - ez * dx) < 0.45 + 0.12 * Math.min(t, 8)) c += t < 8 ? 4 : 0.3;
     }
     return Math.min(16, c);
   }
@@ -187,6 +201,7 @@ export class Director {
       const a = P.sample(f.s + ahead, _b), lat = side * (this.world.halfAt(f.s + ahead) + TV_SPOTS[k >> 1][1]);
       const cx = a.x + a.rx * lat, cz = a.z + a.rz * lat, dx = px - cx, dz = pz - cz, l = Math.hypot(dx, dz);
       let c = (k >> 1) * 0.5 + (k & 1) * 0.9 + (!fresh && this.tv[0] === ahead && this.tv[1] * lat > 0 ? -0.8 : 0);
+      c += this._walls(cx, cz, px, pz) ? 8 : 0.6 * this._crowded(cx, cz, px, pz);
       for (const o of list) {
         const ds = o.s - f.s;
         if (Math.abs(ds) < 0.05 || ds < -2 || ds > ahead + 6) continue;

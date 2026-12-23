@@ -34,7 +34,7 @@ varying vec2 vBuv;
 varying vec4 vBCol, vBMat, vBMask;
 varying vec3 vBPos, vBNor;
 const float bTile[${TEX_TILE.length}] = float[${TEX_TILE.length}](${TEX_TILE.map((t) => t.toFixed(3)).join(', ')});
-float bRough, bMetal, bGlass; vec3 bEmis, bTN;
+float bRough, bMetal; vec3 bEmis, bTN;
 
 // pièce derrière la vitre : p position sur la vitre (m, centrée), hs demi-taille, seed graine, d direction de vue (x droite, y haut, z vers l'intérieur),
 // state : éclairée la nuit (+1), rideaux (+2), sur 3
@@ -79,7 +79,7 @@ mat3 bFrame(vec3 N, vec3 p, vec2 uv) {
 
 vec3 bSurface(vec3 col, vec3 V) {
   int kind = int(vBMat.w * 255.0 + 0.5), layer = int(vBMat.z * 255.0 + 0.5);
-  bRough = vBMat.x; bMetal = vBMat.y; bEmis = vec3(0.0); bTN = vec3(0.0, 0.0, 1.0); bGlass = 0.0;
+  bRough = vBMat.x; bMetal = vBMat.y; bEmis = vec3(0.0); bTN = vec3(0.0, 0.0, 1.0);
   vec3 N = normalize(vBNor);
   if (kind == 1 || kind == 2) {
     vec2 hs = vBMask.xy * 4.0;
@@ -92,9 +92,11 @@ vec3 bSurface(vec3 col, vec3 V) {
     vec3 d = vec3(dot(V, T), V.y, -dot(V, N));
     bEmis = bRoom(vBuv, hs, vBMask.z, d, vBMask.w, col);
     // vitre : reflet un peu plus fort que le verre simple (double vitrage), légèrement ondulée
-    bRough = 0.05; bMetal = 0.8; bGlass = 1.0;
+    bRough = 0.05; bMetal = 0.8;
     bTN = normalize(vec3((vnoise(vBuv * 2.3 + vBMask.z * 90.0) - 0.5) * 0.03, (vnoise(vBuv * 2.1 + 7.0) - 0.5) * 0.03, 1.0));
-    return vec3(0.11, 0.115, 0.12);
+    // une vitre de rue reflète surtout la façade d'en face vers l'horizon : le ciel n'y entre qu'en montant ; dit par la couleur de base, que les
+    // reflets en espace écran relisent (assombrir le seul reflet du ciel leur en ferait retirer plus qu'il n'y en a : taches noires)
+    return vec3(0.11, 0.115, 0.12) * (0.3 + 0.7 * smoothstep(0.02, 0.4, reflect(V, N).y));
   }
   if (kind == 3) { vec4 t = texture(uAtlasB, vBuv); if (t.a < 0.5) discard; return t.rgb * col * (0.92 + 0.08 * vnoise(vBPos.xz * 3.0 + vBPos.y * 5.0)); }
   if (kind == 4) { bEmis = col * (vBMask.x * 4.0 * uNightB + vBMask.y * 2.0); return col * 0.5; }
@@ -194,12 +196,9 @@ export function buildMaterial(engine, { textures, atlas, u }) {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = bRough;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = bMetal;')
       .replace('#include <normal_fragment_maps>', 'if (bTN.z < 0.9999) normal = normalize(bFrame(normal, -vViewPosition, vBuv) * bTN);')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += bEmis;')
-      // une vitre de rue reflète surtout la façade d'en face vers l'horizon : le ciel n'y entre qu'en montant
-      .replace('#include <lights_fragment_maps>', /* glsl */`#include <lights_fragment_maps>
-        if (bGlass > 0.5) { vec3 rw = reflect(normalize(vBPos - cameraPosition), normalize(vBNor)); radiance *= 0.22 + 0.78 * smoothstep(0.02, 0.4, rw.y); }`);
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += bEmis;');
   };
-  m.customProgramCacheKey = () => 'decor-v3';
+  m.customProgramCacheKey = () => 'decor-v4';
   engine.prepare(m);
   return m;
 }

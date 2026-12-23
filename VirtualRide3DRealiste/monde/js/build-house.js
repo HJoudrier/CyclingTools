@@ -312,10 +312,11 @@ function shopFront(g, D, p) {
   if (S.awning) awning(g, x0 + 0.05, x0 + w - 0.05, y1 - 0.02, 0.13, 1.25, S.awning, S.awning2 || [0.66, 0.64, 0.58]);
 }
 
-const CRUST = [[0.50, 0.25, 0.075], [0.42, 0.18, 0.05], [0.58, 0.33, 0.12]];
+const CRUST = [[0.36, 0.16, 0.05], [0.28, 0.11, 0.032], [0.43, 0.22, 0.08]];
 /** Marchandises de la vitrine, selon l'enseigne, de x0 à x1 sur une tablette à la hauteur y (profondeur 14 cm autour de z). */
 function wares(g, rnd, text, x0, x1, y, z) {
-  const loaf = (x, r) => { g.color(pick(rnd, CRUST), 0.8 + 0.4 * rnd()).mat(0.8); g.ball(x, y + r * 0.55, z, r, r * 0.62, 0.065, 8); };
+  const loaf = (x, r) => { g.color(pick(rnd, CRUST), 0.8 + 0.4 * rnd()).mat(0.8); g.ball(x, y + 0.045, z, r, 0.048, 0.062, 10);
+    g.color([0.62, 0.46, 0.27]).mat(0.9); for (const d of [-0.5, 0, 0.5]) g.bar([x + d * r - 0.014, y + 0.092 - 0.03 * d * d, z - 0.026], [x + d * r + 0.018, y + 0.088 - 0.03 * d * d, z + 0.034], 0.006, 4); };   // grignes
   const bottle = (x, dz, c, h, label) => {
     g.color(c).mat(0.12); g.lathe(x, y, z + dz, [[0.036, 0], [0.037, h * 0.6], [0.014, h * 0.78], [0.0135, h * 0.96]], 8);
     if (label) { g.color(label).mat(0.7); g.cyl(x, y + h * 0.18, z + dz, 0.0385, 0.0385, h * 0.26, 8, ''); }

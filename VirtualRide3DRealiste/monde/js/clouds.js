@@ -110,7 +110,6 @@ float remap(float v, float a, float b, float c, float d) { return c + (v - a) / 
 vec2 cloudMap(vec2 q) {      // présence, hauteur du sommet
   vec4 w = textureLod(tWeather, q / ${WEATHER_TILE}.0, 0.0);
   float t = 1.0 - uCloudCover, cov = smoothstep(t - 0.1, t + 0.28, w.r) * 0.88;
-  cov *= smoothstep(0.10, 0.42, cov);     // pas de miettes isolées au bord des trouées
   cov = max(cov, uCl.w);
   return vec2(cov, mix(mix(0.4, 1.0, w.g), 1.0, uCl.z * uCl.z * 0.7) * (0.45 + 0.55 * cov));
 }
@@ -129,7 +128,8 @@ float cloudDens(vec3 q, float h, vec2 m) {
   float e = textureLod(tDetail, (q + vec3(0.0, 0.0, 60.0 * h)) / ${DETAIL_TILE}.0, 0.0).r;
   e = mix(e, textureLod(tDetail, q.zxy / ${DETAIL_TILE / 3.2}.0, 0.0).r, 0.32);
   e = mix(1.0 - e, e, clamp(h * 6.0, 0.0, 1.0));   // filaments à la base, bourgeons au sommet
-  return clamp(remap(d, (1.0 - e) * 0.72 * (1.0 - 0.6 * uCl.w), 1.0, 0.0, 1.0) * 1.7, 0.0, 1.0) * uCl.x * (0.55 + 0.9 * h);
+  float body = mix(smoothstep(0.15, 0.55, d), 1.0, uCl.w);     // ciel ouvert : une miette isolée n'est qu'un voile, pas une goutte blanche
+  return body * clamp(remap(d, (1.0 - e) * 0.72 * (1.0 - 0.6 * uCl.w), 1.0, 0.0, 1.0) * 1.7, 0.0, 1.0) * uCl.x * (0.55 + 0.9 * h);
 }
 // distance d'un rayon d'élévation dy jusqu'à une couche située h mètres plus haut, sur la Terre ronde
 float shell(float h, float dy) { return 2.0 * h / (dy + sqrt(dy * dy + 2.0 * h / RE)); }
