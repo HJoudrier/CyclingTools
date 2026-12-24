@@ -1,10 +1,10 @@
 /* Virtual Ride 3D Réaliste — démarrage de la vue : moteur, monde, caméras, coureurs ; pilotée par PaceYourRide (index.html?pyr, dans le
    cadre de l'écran de course ou une fenêtre à part : js/bridge.js), ou seule en démonstration (index.html : un parcours d'exemple de
    Bike3D et un petit peloton qui roule tout seul). Paramètres de l'adresse : q=mobile|portable|moyenne|haute|ultra (qualité), demo=marmottes|hc|campagne,
-   hud=1 (compteur), stats=1 (images par seconde et temps de chaque passe), bench=1 (banc d'essai de la carte graphique, 10 s après le départ), cam=chase|tv|heli|rider|roadside|drone|auto, hour=14.5, wx=pluie|orage|neige|nuageux. */
+   hud=1 (compteur), stats=1 (images par seconde et temps de chaque passe), bench=1 (banc d'essai de la carte graphique, 10 s après le départ), vr=1 (partie au casque), cam=chase|tv|heli|rider|roadside|drone|auto, hour=14.5, wx=pluie|orage|neige|nuageux. */
 import * as THREE from 'three';
 import { createEngine } from './lite.js';
-import { QUALITY, chooseQuality, readDevice } from './quality.js';
+import { QUALITY, chooseQuality, headsetQuality, readDevice } from './quality.js';
 import { STYLE, ANIME, STYLES, STYLE_KEY } from './style.js';
 import { World } from './world.js';
 import { Director, CAMERAS } from './cameras.js';
@@ -22,6 +22,7 @@ import { Bridge } from './bridge.js';
 import { Demo } from './demo.js';
 import { Pad } from './input.js';
 import { Sound } from './sound.js';
+import { VRView } from './vr.js';
 import { Profiler, prepareShaders, bench } from './perf.js';
 
 const $ = (id) => document.getElementById(id);
@@ -32,7 +33,8 @@ const CAPTURE = Q.get('capture') === '1';
 function qualityName(gl) {
   let saved = null;
   try { saved = localStorage.getItem(QKEY); } catch (e) { /* stockage indisponible */ }
-  return chooseQuality(Q.get('q'), saved, readDevice(gl));
+  const name = chooseQuality(Q.get('q'), saved, readDevice(gl));
+  return Q.get('vr') === '1' ? headsetQuality(name) : name;
 }
 
 const App = {
@@ -74,6 +76,7 @@ const App = {
     this.perf = new Profiler(this.engine);
     this.sound = new Sound();
     this.pad = new Pad();
+    this.vr = new VRView(this);
     this.bindUi();
     // piloté par PaceYourRide, ou démonstration
     this.driver = /[?&]pyr(=|&|$)/.test(location.search) ? new Bridge(this) : new Demo(this, Q.get('demo') || 'marmottes');
@@ -172,7 +175,7 @@ const App = {
 
   loop(now) {
     requestAnimationFrame(this.loop);
-    if (CAPTURE || this._bench === true) return;
+    if (CAPTURE || this._bench === true || this.vr.on) return;      // dans le casque, c'est lui qui donne la cadence (js/vr.js)
     const dt = Math.min(0.1, Math.max(0.0005, (now - (this.last || now)) / 1000));
     this.last = now;
     this.step(dt);
@@ -192,7 +195,7 @@ const App = {
     const focus = this.driver.focus();
     this.director.shake = focus.shake || 0;
     this.feel.update(dt, this, focus);
-    const mode = this.director.update(dt, focus);
+    const mode = this.vr.on ? this.vr.place(dt, focus) : this.director.update(dt, focus);
     if (this.riders) this.riders.cameraMode = mode;
     this.world.update(dt, E.camera);
     E.render(dt);
@@ -231,6 +234,7 @@ const App = {
   /* ---------- interface de la vue ---------- */
 
   toast(html, ms) {
+    if (this.vr.on) { const [a, b] = String(html).split('<small>').map((x) => x.replace(/<[^>]*>/g, '')); this.vr.toast(a, b, ms ? ms + 600 : 0); return; }
     const el = $('toast');
     el.innerHTML = html;
     el.hidden = false;
@@ -241,6 +245,7 @@ const App = {
 
   camera() {
     if (!this.director) return;
+    if (this.vr.on) { this.vr.next(); return; }
     this.director.next();
     this.toast('🎥 ' + this.director.name(), 1100);
     if (this.driver.status) this.driver.status();

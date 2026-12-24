@@ -24,7 +24,7 @@
   const TILES = ['route', 'coureur', 'rivaux', 'style', 'vr', 'pedales'];
   const LEVEL = { weaker: 'moins forts que toi', equal: 'de ton niveau', stronger: 'plus forts que toi', mixed: 'de tous niveaux', worldtour: 'du World Tour', 'worldtour-top': 'les stars du World Tour' };
   const STYLE_INFO = {
-    anime: { say: 'Le plus fluide au téléphone', img: 'campagne' }, realiste: { say: 'Lumière et matières physiques', img: 'realiste' }, cartoon: { say: 'Le seul qui se joue au casque VR', img: 'cartoon' },
+    anime: { say: 'Le plus fluide au téléphone', img: 'campagne' }, realiste: { say: 'Lumière et matières physiques', img: 'realiste' }, cartoon: { say: 'Dessin simple, couleurs vives', img: 'cartoon' },
   };
 
   const S = { p: P.read(), tab: 'route', sub: null, q: '', frame: null, vrOk: null, w: null, help: '', bg: 0, bgKey: '', live: null };
@@ -250,9 +250,9 @@
   }
   function panelVr() {
     const no = S.vrOk === false;
-    return { title: 'Avec un casque VR ?', bg: 'cartoon', help: no, say: no ? 'Aucun casque ici. Ouvre Wattlas dans le navigateur de ton casque (Meta Quest, par exemple).' : 'Le casque se joue dans le style Cartoon.',
+    return { title: 'Avec un casque VR ?', bg: STYLE_INFO[S.p.style].img, help: no, say: no ? 'Aucun casque ici. Ouvre Wattlas dans le navigateur de ton casque (Meta Quest, par exemple).' : `Tu roules dans le style ${P.STYLES[S.p.style].name}, en vue cycliste ou en poursuite.`,
       opts: [{ id: 'sans', name: 'Sans casque', say: 'Sur cet écran', img: IMG('col'), on: !S.p.vr, act: () => set({ vr: false }) },
-        { id: 'avec', name: 'Avec casque VR', say: no ? 'Pas de casque détecté' : 'Passe en style Cartoon', img: IMG('cartoon'), on: S.p.vr, off: no && !S.p.vr, act: () => set({ vr: true }) }] };
+        { id: 'avec', name: 'Avec casque VR', say: no ? 'Pas de casque détecté' : `En style ${P.STYLES[S.p.style].name}`, img: IMG(STYLE_INFO[S.p.style].img), on: S.p.vr, off: no && !S.p.vr, act: () => set({ vr: true }) }] };
   }
 
   const SENSOR = { on: 'Relié', connecting: 'Connexion…', reconnecting: 'Connexion perdue, nouvel essai…', lost: 'Connexion perdue' };

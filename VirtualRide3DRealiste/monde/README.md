@@ -80,6 +80,16 @@ Une image du **moteur léger** (`js/lite.js`), faite pour les cartes graphiques 
 3. halo (une image sur deux) et mesure de la lumière (une sur six) ;
 4. image finale : halo, vignettage, étalonnage, netteté, tramage, puis l'écran.
 
+## Casque de réalité virtuelle
+
+`js/vr.js` (WebXR, `immersive-vr`), dans les deux styles, avec le moteur léger seulement : tout le style Animé, et les qualités Mobile et Portable du style Réaliste. Avec `vr=1` dans l'adresse (partie lancée « Avec casque VR »), une qualité du moteur complet devient Portable ; le navigateur d'un casque autonome (Quest, Pico) reçoit Mobile.
+
+- **Image** : ombres, exposition et systèmes une seule fois, avec une caméra qui voit ce que voient les deux yeux (`unionTan`) ; puis la scène, le halo et l'image finale pour chaque œil (`LiteEngine._stereo`). Les crochets d'image marqués `perEye` (lumières de la nuit) sont refaits pour chaque œil. La résolution adaptative vise la cadence du casque (72 images par seconde), sous le plafond `vrPx` de `js/quality.js` par œil.
+- **Vues** : cycliste (les yeux à la place de ceux du coureur, dont on voit les bras, les jambes et le vélo ; la tête est repliée sur le cou par `js/rider-shading.js`) ou poursuite. La nacelle avance avec le vélo sans retard, l'horizon reste droit, et un effet tunnel assombrit les bords dans les virages serrés et à grande vitesse.
+- **Affichage** : compteur (puissance, vitesse, pente, distance restante, réserve, temps, place) et annonces, dessinés après l'image finale.
+- **Commandes** : contrôleurs relayés à la page comme une manette (`bridge.vrPad`) ; stick droit appuyé, ou pincement des doigts sans contrôleur : changer de vue.
+- **Tests** : `tests/realiste-vr.test.js`. Le rendu a été vérifié avec un casque simulé dans Chromium (deux yeux décentrés) ; sa fluidité n'a pas été mesurée sur un vrai casque.
+
 ## Qualités
 
 ### Mobile et Portable (moteur léger)
@@ -166,6 +176,7 @@ Les fichiers sont dans `js/`, sauf mention contraire.
 | `post/exposure.js`, `post/local.js`, `post/grade.js` | exposition et étalonnage |
 | `post/lens.js`, `post/bloom.js`, `post/dof.js`, `post/motion.js`, `post/flare.js`, `post/photo.js` | objectif et appareil de prise de vue |
 | `bridge.js`, `demo.js` | pilotes : PaceYourRide, démonstration |
+| `vr.js` | casque de réalité virtuelle : nacelle, yeux, compteur, commandes |
 | `vitrine.html`, `js/vitrine.js` | vitrine du matériel |
 | `tools/` | outils de développement (voir ci-dessous) |
 | `vendor/three/` | three.js r185 (module et extensions) |

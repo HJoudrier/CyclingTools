@@ -1,0 +1,332 @@
+/* Virtual Ride 3D Réaliste — casque de réalité virtuelle (WebXR), dans les styles Réaliste et Animé.
+   Une « nacelle » suit le vélo : vue cycliste (à la place des yeux) ou poursuite ; le casque y ajoute les mouvements de la tête. L'horizon reste
+   droit : ni roulis, ni secousses, ni changement de focale. Le moteur léger (js/lite.js) dessine la scène une fois par œil, les ombres une
+   seule fois pour les deux ; le moteur complet, qui garde l'historique de l'image, n'a pas de casque (js/quality.js, headsetQuality).
+   Compteur, annonces et effet tunnel sont posés dans la nacelle et dessinés après l'image finale, à leur vraie couleur.
+   Les manettes sont relayées à Wattlas (bridge.vrPad), comme celles de l'univers cartoon : R3 change de vue ; sans manette, un
+   pincement des doigts fait de même. */
+import * as THREE from 'three';
+
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const wrap = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+const FONT = 'system-ui, "Segoe UI", Roboto, sans-serif';
+const RATE = 72;         // images par seconde demandées au casque
+const FAR = 30000;
+
+/** Demi-angles (tangentes) qui contiennent les deux yeux : projections WebXR (seize nombres, en colonnes) ; marge : écart des yeux et écrans inclinés. */
+export function unionTan(projections, margin = 1.05) {
+  let x = 0, y = 0;
+  for (const e of projections) { x = Math.max(x, (1 + Math.abs(e[8])) / e[0]); y = Math.max(y, (1 + Math.abs(e[9])) / e[5]); }
+  return { x: x * margin, y: y * margin };
+}
+
+/** Taille du rendu d'un œil : celle de l'écran du casque, plafonnée à px points. */
+export function eyeSize(w, h, px) {
+  const k = Math.min(1, Math.sqrt(px / (w * h)));
+  return { w: Math.max(2, Math.round(w * k)), h: Math.max(2, Math.round(h * k)) };
+}
+
+/** Force de l'effet tunnel (0 à 0,9) : virage (rad/s) et grande vitesse (m/s). */
+export const tunnel = (yawRate, v) => clamp(clamp((yawRate - 0.12) / 0.5, 0, 1) * 0.85 + clamp((v - 13) / 10, 0, 1) * 0.25, 0, 0.9);
+
+function canvasPanel(w, h, mw, mh) {
+  const canvas = document.createElement('canvas');
+  canvas.width = w; canvas.height = h;
+  const map = new THREE.CanvasTexture(canvas);      // sans espace de couleur : la toile est recopiée telle quelle
+  map.generateMipmaps = true; map.minFilter = THREE.LinearMipmapLinearFilter; map.anisotropy = 4;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(mw, mh), new THREE.MeshBasicMaterial({ map, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
+  mesh.renderOrder = 20; mesh.visible = false; mesh.frustumCulled = false;
+  return { canvas, ctx: canvas.getContext('2d'), map, mesh };
+}
+
+function tunnelMesh() {
+  const m = new THREE.ShaderMaterial({
+    uniforms: { uK: { value: 0 } },
+    vertexShader: 'varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float uK; varying vec3 vP;
+      void main() { float c = -normalize(vP).z, i = mix(0.92, 0.55, uK), a = (1.0 - smoothstep(i - 0.3, i, c)) * uK; if (a < 0.003) discard; gl_FragColor = vec4(0.03, 0.03, 0.04, a); }`,
+    side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false,
+  });
+  const s = new THREE.Mesh(new THREE.SphereGeometry(0.5, 24, 16), m);
+  s.renderOrder = 10; s.frustumCulled = false; s.visible = false;
+  return s;
+}
+
+const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _a = {}, _b = {};
+
+export class VRView {
+  constructor(app) {
+    this.app = app;
+    this.engine = app.engine;
+    this.supported = false;
+    this.session = null;
+    this.view = 'rider';                              // 'rider' (vue cycliste) ou 'chase' (poursuite)
+    this.comfort = true;
+    this.rig = new THREE.Group();
+    this.scene = new THREE.Scene();                   // compteur, annonces, effet tunnel : dessinés par-dessus l'image finale
+    this.scene.add(this.rig);
+    this.head = new THREE.Group();
+    this.rig.add(this.head);
+    this.anchor = new THREE.Vector3(); this.road = new THREE.Vector3();
+    this.yaw = 0; this.fresh = true; this.yawRate = 0; this.pack = 0;
+    this.eyes = [];
+    this.home = null;                                 // place et cap de la tête au départ : l'origine de la nacelle
+    const X = navigator.xr;
+    if (X && X.isSessionSupported && this.engine.Q.lite) {
+      const ask = () => X.isSessionSupported('immersive-vr').then((ok) => this._found(!!ok), () => this._found(false));
+      ask();
+      if (X.addEventListener) X.addEventListener('devicechange', ask);
+    }
+  }
+
+  get on() { return !!this.session; }
+
+  _found(ok) {
+    if (ok === this.supported) return;
+    this.supported = ok;
+    if (this.app.driver && this.app.driver.status) this.app.driver.status();
+  }
+
+  /** Passe dans le casque ; à appeler depuis un geste. quiet : pas d'annonce en cas de refus. Résout à vrai si l'image y est. */
+  async enter(o) {
+    if (this.session || !this.supported || !this.app.ready) return false;
+    const E = this.engine, gl = E.gl;
+    let s = null;
+    try {
+      s = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] });
+      if (gl.makeXRCompatible) await gl.makeXRCompatible();
+      const layer = new XRWebGLLayer(s, gl, { antialias: false, depth: false, stencil: false, alpha: false, framebufferScaleFactor: 1 });
+      s.updateRenderState({ baseLayer: layer, depthNear: 0.12, depthFar: FAR });
+      this.space = await s.requestReferenceSpace('local');          // assis : l'origine est la tête au lancement
+      this.layer = layer;
+      this.target = new THREE.WebGLRenderTarget(layer.framebufferWidth, layer.framebufferHeight, { depthBuffer: false });
+      E.renderer.setRenderTargetFramebuffer(this.target, layer.framebuffer);
+    } catch (e) {
+      if (s) s.end().catch(() => {});
+      if (!(o && o.quiet)) this.app.toast('Impossible de passer dans le casque<small>' + String(e.message || e).replace(/</g, '') + '</small>', 4000);
+      return false;
+    }
+    this.session = s;
+    this.rate = RATE;
+    if (s.updateTargetFrameRate && s.supportedFrameRates && Array.from(s.supportedFrameRates).includes(RATE)) s.updateTargetFrameRate(RATE).catch(() => {});
+    else if (s.frameRate) this.rate = s.frameRate;
+    s.addEventListener('end', () => this._end());
+    // sans manette (les mains sont sur le guidon du home trainer) : un pincement des doigts change de vue
+    s.addEventListener('select', (e) => { if (!e.inputSource || !e.inputSource.gamepad) this.next(); });
+    if (this.space.addEventListener) this.space.addEventListener('reset', () => { this.home = null; });   // recentrage du casque
+    this._panels();
+    this.home = null; this.fresh = true; this.last = 0; this.msg = null;
+    this.app.sound.hush(false);
+    this._tell(true);
+    this.toast('Dans la course', this.manual());
+    s.requestAnimationFrame((t, f) => this._frame(t, f));
+    return true;
+  }
+
+  exit() { if (this.session) this.session.end().catch(() => {}); }
+
+  /** Rappel des commandes, dans le casque. */
+  manual() { return this.app.driver && this.app.driver.vrPad ? 'Stick droit appuyé : changer de vue. Stick droit haut et bas : effort. Gâchette gauche : frein' : 'Pince les doigts pour changer de vue'; }
+
+  _tell(on) { const d = this.app.driver; if (d && d.post) d.post({ type: 'vr', on }); }
+
+  _end() {
+    const E = this.engine;
+    this.session = null; this.eyes.length = 0;
+    // la toile du casque n'appartient pas à three.js : on oublie la cible sans détruire son tampon
+    this.target = null; this.layer = null;
+    E.setStereo(null);
+    if (this.app.director) this.app.director._cut();
+    this.app.last = 0;
+    this._tell(false);
+  }
+
+  next() {
+    this.view = this.view === 'rider' ? 'chase' : 'rider';
+    this.fresh = true;
+    this.toast(this.name(), '', 1200);
+  }
+  name() { return this.view === 'rider' ? 'Vue cycliste' : 'Poursuite'; }
+
+  /* ---------- une image ---------- */
+
+  _frame(t, frame) {
+    const s = this.session;
+    if (!s) return;
+    s.requestAnimationFrame((a, b) => this._frame(a, b));
+    const pose = frame.getViewerPose(this.space);
+    if (!pose || !pose.views.length) return;                     // casque posé, suivi perdu
+    const dt = clamp((t - (this.last || t - 14)) / 1000, 0.0005, 0.1);
+    this.last = t;
+    this.pose = pose;
+    this._size(pose);
+    this._pads();
+    this.app.step(dt);
+  }
+
+  /** Taille de rendu : d'après la fenêtre d'un œil. */
+  _size(pose) {
+    const E = this.engine, vp = this.layer.getViewport(pose.views[0]);
+    if (!vp || !vp.width || (E.stereo && this._w === vp.width && this._h === vp.height)) return;
+    this._w = vp.width; this._h = vp.height;
+    const z = eyeSize(vp.width, vp.height, E.Q.vrPx);
+    E.setStereo({ w: z.w, h: z.h, px: E.Q.vrPx, rate: this.rate, view: this });
+  }
+
+  _pads() {
+    const P = { left: null, right: null };
+    for (const i of this.session.inputSources || []) if (i && i.gamepad && (i.handedness === 'left' || i.handedness === 'right')) P[i.handedness] = i.gamepad;
+    if (this.app.driver && this.app.driver.vrPad && (P.left || P.right)) this.app.driver.vrPad(P);
+  }
+
+  /**
+   * Place la nacelle, les yeux et la caméra du monde (celle qui choisit ce qui est dessiné : elle voit ce que voient les deux yeux).
+   * f : le coureur suivi (bridge.focus). Renvoie le nom de la caméra pour les coureurs : dans la vue cycliste, sa propre tête est cachée.
+   */
+  place(dt, f) {
+    const E = this.engine, W = this.app.world, P = W.path, pose = this.pose, rider = this.view === 'rider';
+    const q = P.sample(f.s, _a), grade = q.grade, px = q.x + q.rx * f.lat, py = q.y + 0.04, pz = q.z + q.rz * f.lat;
+    let heading;
+    if (rider) {
+      // les yeux du coureur (body.js : tête à 1,40 m de haut et 20 cm en avant de l'axe du vélo, les yeux 10 cm devant ; 7 cm de plus en
+      // hauteur éloignent les épaules quand on tourne la tête : trop près, elles gênent la vue)
+      const head = f.head || 1.55, cg = 1 / Math.hypot(1, grade), sg = grade * cg, ahead = 0.3 + 0.1 * (f.stand || 0), fwd = ahead * cg - head * sg, lat = Math.sin(f.lean || 0) * head;
+      _p.set(px + q.tx * fwd + q.rx * lat, py + (head * cg + ahead * sg) * Math.cos(f.lean || 0), pz + q.tz * fwd + q.rz * lat);
+      const b = P.sample(f.s + 3 + f.v * 0.25, _b);               // le cap va chercher le virage, un peu
+      heading = Math.atan2(-(b.x + b.rx * f.lat - px), -(b.z + b.rz * f.lat - pz));
+    } else {
+      // des coureurs juste derrière : la nacelle monte et recule pour voir par-dessus
+      let n = 0;
+      for (const o of (this.app.driver && this.app.driver.list) || []) { const ds = f.s - o.s; if (ds > 0.3 && ds < 7 && Math.abs(o.lat - f.lat) < 2.2) n++; }
+      this.pack += (Math.min(1, n / 2) - this.pack) * (1 - Math.exp(-dt * 1.2));
+      const back = 4.6 + 2 * this.pack, b = P.sample(f.s - back, _b);
+      _p.set(b.x + b.rx * f.lat * 0.6, Math.max(b.y, py - back * 0.15) + 2.2 + 1.6 * this.pack, b.z + b.rz * f.lat * 0.6);
+      const g = W.terrain.heightAt(_p.x, _p.z);
+      if (g !== null) _p.y = Math.max(_p.y, g + 1.2);
+      heading = Math.atan2(-(px - _p.x), -(pz - _p.z));
+    }
+    if (this.fresh) { this.anchor.copy(_p); this.yaw = heading; this.yawRate = 0; E.cut = true; }
+    // la nacelle avance avec le vélo, sans retard ; seuls ses écarts (danseuse, changement de ligne, bosses) sont adoucis
+    else this.anchor.add(_s.set(q.x, q.y, q.z).sub(this.road));
+    this.road.set(q.x, q.y, q.z);
+    const before = this.yaw;
+    this.anchor.lerp(_p, this.fresh ? 1 : 1 - Math.exp(-dt * (rider ? 30 : 6)));
+    this.yaw = wrap(before + wrap(heading - before) * (1 - Math.exp(-dt * (rider ? 6 : 3))));
+    this.yawRate += (Math.abs(wrap(this.yaw - before)) / dt - this.yawRate) * (1 - Math.exp(-dt * 4));
+    this.fresh = false;
+
+    // la tête du départ est l'origine de la nacelle : on y retranche sa place et son cap
+    const T = pose.transform, o = T.orientation;
+    if (!this.home) {
+      _q.set(o.x, o.y, o.z, o.w); _p.set(0, 0, -1).applyQuaternion(_q);
+      this.home = { p: new THREE.Vector3(T.position.x, T.position.y, T.position.z), yaw: Math.atan2(-_p.x, -_p.z) };
+    }
+    const R = this.rig;
+    R.quaternion.setFromAxisAngle(_up, this.yaw);
+    R.position.copy(this.anchor);
+    R.updateMatrixWorld(true);
+    const base = this._base || (this._base = new THREE.Matrix4());
+    base.copy(R.matrixWorld).multiply(_m.makeRotationY(-this.home.yaw)).multiply(_m.makeTranslation(-this.home.p.x, -this.home.p.y, -this.home.p.z));
+
+    // les yeux
+    const cam = E.camera, V = pose.views;
+    this.eyes.length = V.length;
+    for (let i = 0; i < V.length; i++) {
+      const e = this.eyes[i] || (this.eyes[i] = { cam: new THREE.PerspectiveCamera(), rect: null }), c = e.cam;
+      _m.multiplyMatrices(base, _m.fromArray(V[i].transform.matrix));
+      _m.decompose(c.position, c.quaternion, _s);
+      c.projectionMatrix.fromArray(V[i].projectionMatrix);
+      c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
+      c.near = 0.12; c.far = FAR;
+      c.updateMatrixWorld();
+      e.rect = this.layer.getViewport(V[i]);
+    }
+    // la caméra du monde
+    _m.compose(_p.set(T.position.x, T.position.y, T.position.z), _q.set(o.x, o.y, o.z, o.w), _s.set(1, 1, 1)).premultiply(base);
+    _m.decompose(cam.position, cam.quaternion, _s);
+    const t = unionTan(V.map((v) => v.projectionMatrix)), fov = 2 * Math.atan(t.y) * 180 / Math.PI, aspect = t.x / t.y;
+    if (Math.abs(cam.fov - fov) > 0.01 || Math.abs(cam.aspect - aspect) > 0.001 || cam.near !== 0.12) { cam.fov = fov; cam.aspect = aspect; cam.near = 0.12; cam.updateProjectionMatrix(); }
+    cam.updateMatrixWorld();
+    if (E.photo) E.photo.focus = rider ? 3 : 5;                   // les ombres fines entourent le coureur (js/shadows.js)
+
+    // affichages, dans la nacelle
+    this.head.position.copy(cam.position).sub(R.position).applyQuaternion(_q.copy(R.quaternion).invert());
+    this.head.quaternion.copy(_q).multiply(cam.quaternion);
+    const u = this.tunnelM.material.uniforms.uK, want = this.comfort ? tunnel(this.yawRate, f.v || 0) : 0;
+    u.value += (want - u.value) * (1 - Math.exp(-dt * 5));
+    this.tunnelM.visible = u.value > 0.01;
+    this._hud(rider);
+    return rider ? 'headset' : 'chase';
+  }
+
+  /* ---------- compteur et annonces ---------- */
+
+  _panels() {
+    if (this.dash) return;
+    this.dash = canvasPanel(768, 384, 0.62, 0.31);
+    this.panel = canvasPanel(1024, 320, 1.5, 0.47);
+    this.panel.mesh.position.set(0, 0.36, -1.9);                 // au-dessus de l'horizon : la route reste dégagée
+    this.panel.mesh.rotation.x = 0.12;
+    this.rig.add(this.dash.mesh, this.panel.mesh);
+    this.tunnelM = tunnelMesh();
+    this.head.add(this.tunnelM);
+  }
+
+  _hud(rider) {
+    const now = performance.now(), M = this.dash.mesh, D = this.app.driver && this.app.driver.vrData ? this.app.driver.vrData() : null;
+    // vue cycliste : au-dessus du guidon, comme un compteur ; poursuite : plus bas et plus loin
+    if (rider) { M.position.set(0, -0.6, -0.8); M.rotation.x = -0.72; } else { M.position.set(0, -0.92, -1.15); M.rotation.x = -0.72; }
+    M.scale.setScalar(rider ? 0.75 : 1.15);
+    M.visible = !!D;
+    if (D && now - (this._drawn || 0) > 120) { this._drawn = now; this._draw(D); }
+    if (this.msg && now > this.msg.until) { this.msg = null; this.panel.mesh.visible = false; }
+  }
+
+  /** Annonce au-dessus de la route : titre, précision. */
+  toast(title, sub, ms) {
+    if (!this.panel) return;
+    this.msg = { until: performance.now() + (ms || 4500) };
+    const { ctx: c, canvas, map, mesh } = this.panel, W = canvas.width, H = canvas.height;
+    c.clearRect(0, 0, W, H);
+    c.fillStyle = 'rgba(14, 16, 20, 0.86)'; c.beginPath(); c.roundRect(12, sub ? 12 : 60, W - 24, sub ? H - 24 : H - 120, 36); c.fill();
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#ffffff';
+    const line = (t, y, size, weight, min) => { c.font = `${weight} ${size}px ${FONT}`; while (c.measureText(t).width > W - 110 && size > min) { size -= 2; c.font = `${weight} ${size}px ${FONT}`; } c.fillText(t, W / 2, y); };
+    line(title, sub ? 92 : H / 2, 76, 700, 36);
+    if (sub) {
+      // deux lignes au plus, coupées à un mot
+      c.font = `500 42px ${FONT}`;
+      const words = sub.split(' '), L = [''];
+      for (const w of words) { const t = L[L.length - 1] ? L[L.length - 1] + ' ' + w : w; if (c.measureText(t).width > W - 110 && L.length < 2) L.push(w); else L[L.length - 1] = t; }
+      L.forEach((t, i) => line(t, (L.length > 1 ? 182 : 208) + i * 62, 42, 500, 22));
+    }
+    map.needsUpdate = true;
+    mesh.visible = true;
+  }
+
+  /** Compteur : puissance, vitesse, pente ; réserve ; temps, distance restante, place. */
+  _draw(D) {
+    const { ctx: c, canvas, map } = this.dash, W = canvas.width, H = canvas.height, fr = (x, n) => x.toFixed(n).replace('.', ',');
+    c.clearRect(0, 0, W, H);
+    c.fillStyle = 'rgba(14, 16, 20, 0.82)'; c.beginPath(); c.roundRect(6, 6, W - 12, H - 12, 44); c.fill();
+    c.textBaseline = 'alphabetic';
+    const big = (x, t, unit, size) => {
+      c.textAlign = 'left'; c.fillStyle = '#ffffff'; c.font = `700 ${size}px ${FONT}`; c.fillText(t, x, 138);
+      const w = c.measureText(t).width; c.font = `600 34px ${FONT}`; c.fillStyle = '#d6d3cc'; c.fillText(unit, x + w + 10, 138);
+    };
+    big(40, String(Math.round(D.P)), 'W', 118);
+    big(400, fr(D.v * 3.6, 0), 'km/h', 118);
+    c.font = `600 44px ${FONT}`; c.fillStyle = '#ffffff';
+    c.textAlign = 'left'; c.fillText(`${D.grade < 0 ? '−' : ''}${fr(Math.abs(D.grade * 100), 1)} %`, 40, 214);
+    c.textAlign = 'right'; c.fillText(`${fr(D.left / 1000, 1)} km`, W - 40, 214);
+    // réserve au-dessus du seuil (W′)
+    if (D.w !== null) {
+      const x = 40, w = W - 80, y = 242;
+      c.fillStyle = 'rgba(255, 255, 255, 0.2)'; c.beginPath(); c.roundRect(x, y, w, 26, 13); c.fill();
+      if (D.w > 0.02) { c.fillStyle = D.w > 0.5 ? '#5bd17a' : D.w > 0.2 ? '#ffb340' : '#ff5a4a'; c.beginPath(); c.roundRect(x, y, Math.max(26, w * D.w), 26, 13); c.fill(); }
+    }
+    c.fillStyle = '#ffffff'; c.font = `600 44px ${FONT}`;
+    c.textAlign = 'left'; c.fillText(D.time, 40, 334);
+    c.textAlign = 'right'; if (D.total > 1) c.fillText(`${D.rank}${D.rank === 1 ? 'er' : 'e'} sur ${D.total}`, W - 40, 334);
+    map.needsUpdate = true;
+  }
+}

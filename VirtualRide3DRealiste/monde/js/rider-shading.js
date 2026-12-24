@@ -620,19 +620,22 @@ export function bodyMaterial(engine, U, colors, crowdRow) {
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, U, { uShorts: { value: colors.shorts }, uSock: { value: colors.sock }, uShoe: { value: colors.shoe }, uGlove: { value: colors.glove }, uCrowdRow: { value: crowdRow } });
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\n' + BODY_VERT_PARS + BODY_VARY)
+      .replace('#include <common>', '#include <common>\nuniform vec3 uNeck;\n' + BODY_VERT_PARS + BODY_VARY)
       .replace('#include <beginnormal_vertex>', `mat4 skinM = skinMat(0);
         vec3 objectNormal = normalize((skinM * vec4(faceNormal(normal), 0.0)).xyz);
         vRegW = aRegW; vRef = aRef; vJersey = vec4(tint(aTint.x), aWho.y); vAccent = vec4(tint(aTint.y), mod(floor(rowState(0, int(aWho.x + 0.5)).w * 97.0), 6.0)); vLook = vec4(tint(aTint.z), aWho.z); vSkinTone = vec4(tint(aTint.w), aWho.x); vLoc = aLoc; vFx = aFx;
         if (aLoc.w > 29.5) vLoc.xyz = normalize(normalMatrix * mat3(instanceMatrix) * mat3(skinM) * aLoc.xyz);   // mèche : sa direction, en repère de vue`)
       .replace('#include <begin_vertex>', `vec3 restP = bodyMorph(position, normal);
+        // dans un casque, l'œil est à la place de la tête : elle est repliée sur la base du cou, qui ferme le buste
+        if (rowState(3, int(aWho.x + 0.5)).y > 1.5 && (aLoc.w > 8.5 || (aLoc.w > 0.5 && aLoc.w < 1.5))) restP = uNeck;
         vec3 transformed = (skinM * vec4(restP, 1.0)).xyz;`)
       .replace('#include <project_vertex>', `#include <project_vertex>
         // vue cycliste : les bras passent plus près de l'objectif que sa limite proche (0,34 m), qui les découperait en lanières ; leur
         // profondeur y est ramenée juste au-delà, dans l'ordre. Le reste de l'image garde toute la précision du tampon de profondeur
-        if (rowState(3, int(aWho.x + 0.5)).y > 0.5) {
+        float view = rowState(3, int(aWho.x + 0.5)).y;      // 1 : vue cycliste ; 2 : casque, où tout le corps est montré, sauf la tête
+        if (view > 0.5) {
           // le buste étant caché, le haut des bras plonge vers le bas de l'image : on ne voit pas où il s'arrête
-          if (aLoc.w > 1.5 && aLoc.w < 3.5) { float dn = max(0.0, 0.42 - gl_Position.w); gl_Position.y -= projectionMatrix[1][1] * 15.0 * dn * dn; }
+          if (view < 1.5 && aLoc.w > 1.5 && aLoc.w < 3.5) { float dn = max(0.0, 0.42 - gl_Position.w); gl_Position.y -= projectionMatrix[1][1] * 15.0 * dn * dn; }
           gl_Position.z = max(gl_Position.z, gl_Position.w * (0.002 * clamp(gl_Position.w, 0.0, 0.5) - 0.9999));
         }
         ${engine.shared ? `gMotion = mat3(modelMatrix) * mat3(instanceMatrix) * (transformed - (skinMat(${COL.PREV * 4}) * vec4(restP, 1.0)).xyz);` : ''}`);
@@ -650,7 +653,7 @@ export function bodyMaterial(engine, U, colors, crowdRow) {
         #include <lights_fragment_begin>
         #undef DOUBLE_SIDED
         #undef vViewPosition`)
-      .replace('#include <map_fragment>', '#include <map_fragment>\nlodFade(vJersey.w);\nif (rowState(3, int(vSkinTone.w + 0.5)).y > 0.5 && (vLoc.w < 1.98 || (vLoc.w > 7.5 && vLoc.w < 11.6) || vLoc.w > 12.5)) discard;   // vue cycliste : ni tête ni buste, seulement bras et jambes\ndiffuseColor.rgb = bodyAlbedo();')
+      .replace('#include <map_fragment>', '#include <map_fragment>\nlodFade(vJersey.w);\nfloat hid = rowState(3, int(vSkinTone.w + 0.5)).y;\nif (hid > 1.5 ? vLoc.w > 8.5 && (vLoc.w < 11.6 || vLoc.w > 12.5)   // casque de réalité virtuelle : ni casque ni cheveux\n  : hid > 0.5 && (vLoc.w < 1.98 || (vLoc.w > 7.5 && vLoc.w < 11.6) || vLoc.w > 12.5)) discard;   // vue cycliste : ni tête ni buste, seulement bras et jambes\ndiffuseColor.rgb = bodyAlbedo();')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(bRough, 0.04, 1.0);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = bMetal;')
       .replace('#include <normal_fragment_maps>', `bN0 = normal;

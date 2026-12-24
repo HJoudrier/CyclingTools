@@ -376,6 +376,15 @@ class SunShadows {
     this._frame++;
   }
 
+  /** Casque : les mêmes cascades, vues d'un autre œil (à appeler après `update`). */
+  eye(cam) {
+    for (const g of this.groups) g.visible = false;      // les ombres du premier œil viennent d'être dessinées : leurs porteurs ne sont pas dans la vue
+    const U = this.uniforms, m = cam.matrixWorld, e = this._inv.elements, p = _c.setFromMatrixPosition(m);
+    U.uShRot.value.setFromMatrix4(_m.multiplyMatrices(this._inv, _r.extractRotation(m)));
+    const lx = e[0] * p.x + e[4] * p.y + e[8] * p.z, ly = e[1] * p.x + e[5] * p.y + e[9] * p.z, lz = e[2] * p.x + e[6] * p.y + e[10] * p.z;
+    for (let i = 0; i < this.cascades; i++) { const c = this._ctr[i], v = U.uShC.value[i]; v.set(c.x - lx, c.y - ly, c.z - lz, v.w); }
+  }
+
   dispose() {
     for (const l of this.lights) { l.parent && l.parent.remove(l); l.target.parent && l.target.parent.remove(l.target); }
     this.atlas.depthTexture.dispose();

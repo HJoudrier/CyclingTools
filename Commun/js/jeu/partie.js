@@ -3,8 +3,8 @@
  * choisi. Un seul enregistrement pour tous les styles : parcours, coureur (ou équipe), adversaires, style, casque VR et pédales. Il est toujours complet :
  * à la première visite, un parcours de démonstration, le coureur par défaut et un peloton de son niveau, pour partir en un geste.
  *
- * Le style dit quel jeu s'ouvre : « Animé » et « Réaliste » (VirtualRide3DRealiste, le même monde peint de deux façons), « Cartoon » (VirtualRide3D, le seul
- * qui accepte un casque VR). La vue « carte » ouvre VirtualRide2D. Les réglages avancés restent ceux de chaque jeu (store.state.game) ; ceux que la partie
+ * Le style dit quel jeu s'ouvre : « Animé » et « Réaliste » (VirtualRide3DRealiste, le même monde peint de deux façons), « Cartoon » (VirtualRide3D). Les
+ * trois se jouent aussi dans un casque VR. La vue « carte » ouvre VirtualRide2D. Les réglages avancés restent ceux de chaque jeu (store.state.game) ; ceux que la partie
  * connaît aussi (adversaires, équipe, pédales) sont recopiés dans les deux sens : applyTo au départ, capture quand la page de réglages les change.
  * Module sans DOM (tests/partie.test.js). */
 (function (PYR) {
@@ -18,8 +18,8 @@
 
   /** Styles du jeu : leur dossier, et s'ils acceptent un casque VR. */
   const STYLES = {
-    anime: { name: 'Animé', dir: 'VirtualRide3DRealiste', app: 'jeu3dr' },
-    realiste: { name: 'Réaliste', dir: 'VirtualRide3DRealiste', app: 'jeu3dr' },
+    anime: { name: 'Animé', dir: 'VirtualRide3DRealiste', app: 'jeu3dr', vr: true },
+    realiste: { name: 'Réaliste', dir: 'VirtualRide3DRealiste', app: 'jeu3dr', vr: true },
     cartoon: { name: 'Cartoon', dir: 'VirtualRide3D', app: 'jeu3d', vr: true },
   };
 
@@ -99,7 +99,7 @@
     return n;
   }
 
-  /** Change un choix. Le casque impose un style qui l'accepte ; un autre style, ou la carte, enlève le casque. Renvoie la partie. */
+  /** Change un choix. Le casque demande un monde en 3D : il enlève la carte, et la carte l'enlève. Renvoie la partie. */
   function choose(p, patch) {
     const n = Object.assign({}, p, patch);
     if (patch.vr && !STYLES[n.style].vr) n.style = 'cartoon';

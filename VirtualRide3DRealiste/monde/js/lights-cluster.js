@@ -22,9 +22,10 @@ export class Clusters {
 
   /**
    * Remplit les listes. L : tableau plat, 5 nombres par lumière (centre x, y, z en repère de vue — z négatif devant —, rayon, intensité) ;
-   * n : nombre (≤ 255) ; px, py : cotangentes de la projection (éléments [0][0] et [1][1]).
+   * n : nombre (≤ 255) ; px, py : cotangentes de la projection (éléments [0][0] et [1][1]) ;
+   * ox, oy : décalage de l'image, pour un œil de casque, dont la vue n'est pas centrée.
    */
-  build(L, n, px, py, cap = PER_CLUSTER) {
+  build(L, n, px, py, cap = PER_CLUSTER, ox = 0, oy = 0) {
     const { bytes, count, weight } = this;
     this.data.fill(0); count.fill(0);
     this.dropped = 0;
@@ -37,13 +38,13 @@ export class Clusters {
         if (r2 <= 0) continue;
         const r = Math.sqrt(r2), xa = x - r, xb = x + r, ya = y - r, yb = y + r;
         // bornes à l'écran sur toute la tranche (une demi-tuile pour 1 = bord), un peu élargies pour la gigue
-        const u0 = xa * px / (xa < 0 ? za : zb), u1 = xb * px / (xb > 0 ? za : zb), v0 = ya * py / (ya < 0 ? za : zb), v1 = yb * py / (yb > 0 ? za : zb);
+        const u0 = xa * px / (xa < 0 ? za : zb) + ox, u1 = xb * px / (xb > 0 ? za : zb) + ox, v0 = ya * py / (ya < 0 ? za : zb) + oy, v1 = yb * py / (yb > 0 ? za : zb) + oy;
         const i0 = Math.max(0, Math.floor((u0 * 0.5 + 0.498) * TILES_X)), i1 = Math.min(TILES_X - 1, Math.floor((u1 * 0.5 + 0.502) * TILES_X));
         const j0 = Math.max(0, Math.floor((v0 * 0.5 + 0.498) * TILES_Y)), j1 = Math.min(TILES_Y - 1, Math.floor((v1 * 0.5 + 0.502) * TILES_Y));
         const zm = (za + zb) * 0.5;
         for (let j = j0; j <= j1; j++) for (let k = i0; k <= i1; k++) {
           const c = s * NT + j * TILES_X + k, m = count[c];
-          const cx = ((k + 0.5) / TILES_X * 2 - 1) * zm / px - x, cy = ((j + 0.5) / TILES_Y * 2 - 1) * zm / py - y, cz = zm - z;
+          const cx = ((k + 0.5) / TILES_X * 2 - 1 - ox) * zm / px - x, cy = ((j + 0.5) / TILES_Y * 2 - 1 - oy) * zm / py - y, cz = zm - z;
           const w = I / Math.max(1, cx * cx + cy * cy + cz * cz);
           if (m < cap) { bytes[c * 16 + m] = i + 1; weight[c * PER_CLUSTER + m] = w; count[c] = m + 1; continue; }
           // bloc plein : la moins utile laisse sa place

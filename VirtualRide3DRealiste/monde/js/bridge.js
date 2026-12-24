@@ -107,7 +107,7 @@ export class Bridge {
 
   status(extra) {
     const d = this.app.director;
-    this.post(Object.assign({ type: 'status', state: this.ready ? 'ready' : 'building', seed: this.seed, cam: d ? d.index : 0, sound: this.soundOn }, extra || {}));
+    this.post(Object.assign({ type: 'status', state: this.ready ? 'ready' : 'building', seed: this.seed, cam: d ? d.index : 0, sound: this.soundOn, vr: this.app.vr.supported }, extra || {}));
   }
 
   fail(text) { this.post({ type: 'status', state: 'error', text }); }
@@ -124,6 +124,7 @@ export class Bridge {
 
   onCmd(m) {
     if (m.cmd === 'camera') { if (this.ready) this.app.camera(); }
+    else if (m.cmd === 'vr') { if (this.ready) this.app.vr.enter({ quiet: true }).then((ok) => { if (!ok) this.armVR(true); }); }
     else if (m.cmd === 'sound') { this.soundOn = m.on === undefined ? !this.soundOn : !!m.on; this.app.setSound(this.soundOn); }
     else if (m.cmd === 'reroll') { if (this.course && !this.building) this.build(this.course, (this.seed + 7919) % 1000000); }
     else if (m.cmd === 'hud') { this.hudOn = m.on === undefined ? !this.hudOn : !!m.on; $('hud').classList.toggle('hidden', !this.hudOn || !this.ready); }
@@ -304,6 +305,46 @@ export class Bridge {
     this.padAt = now;
     const val = (b) => (b ? Number(b.value) || (b.pressed ? 1 : 0) : 0);
     this.post({ type: 'pad', src: 'gamepad', axes: Array.from(gp.axes || []).slice(0, 4), buttons: Array.from(gp.buttons || []).slice(0, 17).map(val) });
+  }
+
+  /** Contrôleurs du casque : la même disposition qu'une manette (celle de l'univers cartoon) ; sticks, A B, X Y, grips, gâchettes (frein, sprint), clics. */
+  vrPad(pads) {
+    const now = performance.now();
+    if (!this.hostWin || now - (this.vrPadAt || 0) < 33) return;
+    this.vrPadAt = now;
+    const L = pads.left, R = pads.right;
+    const ax = (gp, i) => (gp && gp.axes && gp.axes.length > i ? Number(gp.axes[i]) || 0 : 0);
+    const bt = (gp, i) => (gp && gp.buttons && gp.buttons[i] ? Number(gp.buttons[i].value) || (gp.buttons[i].pressed ? 1 : 0) : 0);
+    const b = new Array(17).fill(0);
+    b[0] = bt(R, 4); b[1] = bt(R, 5); b[2] = bt(L, 4); b[3] = bt(L, 5); b[4] = bt(L, 1); b[5] = bt(R, 1); b[6] = bt(L, 0); b[7] = bt(R, 0); b[10] = bt(L, 3); b[11] = bt(R, 3);
+    this.post({ type: 'pad', src: 'vr', axes: [ax(L, 2), ax(L, 3), ax(R, 2), ax(R, 3)], buttons: b });
+  }
+
+  /** Carte « Touche ici pour passer dans le casque » : le navigateur ne le lance que d'un geste fait dans cette vue. */
+  armVR(on) {
+    let c = $('casque');
+    if (!c && on) {
+      c = document.createElement('div');
+      c.id = 'casque'; c.className = 'casque';
+      const go = document.createElement('button'), no = document.createElement('button');
+      go.type = no.type = 'button'; go.textContent = 'Touche ici pour passer dans le casque'; no.textContent = 'Annuler';
+      go.addEventListener('click', () => { this.armVR(false); this.app.vr.enter(); });
+      no.addEventListener('click', () => this.armVR(false));
+      c.append(go, no);
+      document.body.appendChild(c);
+    }
+    if (c) c.hidden = !on;
+  }
+
+  /** Ce que montre le compteur du casque (js/vr.js). */
+  vrData() {
+    const F = this.fr, m = this.me, W = this.world;
+    if (!F || !m || !W) return null;
+    const o = F.riders.find((x) => String(x.id) === String(F.me)) || {}, racers = F.riders.filter((x) => x.kind !== 'ghost');
+    return {
+      v: m.v, P: num(o.P, 0), w: Number.isFinite(o.w) ? clamp(o.w, 0, 1) : null, grade: W.path.sample(m.s, {}).grade, left: Math.max(0, W.pyrLen - num(o.s, 0)), time: fmtTime(num(F.t, 0)),
+      rank: racers.filter((x) => x !== o && (x.fin && !o.fin ? true : x.s > o.s)).length + 1, total: racers.length,
+    };
   }
 
   /** Commande de la manette (input.js) : renvoyée au jeu comme une touche. */

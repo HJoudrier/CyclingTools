@@ -54,7 +54,11 @@
     try { u = localStorage.getItem(U3.key); } catch (e) { /* stockage indisponible */ }
     return u && /^(https?:|\.{0,2}\/|[\w.-]+\.html)/.test(u) ? u : (PYR.root || '') + U3.url;
   }
-  function urlOf(hud) { const b = baseUrl(); return b + (b.includes('?') ? '&' : '?') + 'pyr' + (hud ? '&hud=1' : ''); }
+  /** hud : fenêtre à part, avec son compteur. vr=1 : partie au casque (le monde réaliste choisit alors son moteur léger, le seul qui en a un). */
+  function urlOf(hud) {
+    const b = baseUrl(), vr = !hud && PYR.partie && PYR.partie.known() && PYR.partie.read().vr;
+    return b + (b.includes('?') ? '&' : '?') + 'pyr' + (hud ? '&hud=1' : '') + (vr ? '&vr=1' : '');
+  }
 
   /** Fenêtres de vue ouvertes (cadre, fenêtre à part). */
   function targets() {

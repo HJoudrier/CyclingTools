@@ -864,7 +864,7 @@
     // réalité virtuelle : le casque se lance d'ici (la vue n'a plus de bouton VR)
     const vr = PYR.view3d && PYR.view3d.vrSupported()
       ? h('button', { class: 'btn primary h3-vr-go', type: 'button', onclick: () => { if (S.menu && !S.menu.closed) S.menu.close(); PYR.view3d.enterVR(); } }, '🥽 Passer dans le casque')
-      : h('p', { class: 'hint h3-vr-none' }, PYR.appId !== 'jeu3d' ? 'Le casque de réalité virtuelle se joue dans le style Cartoon.' : 'Aucun casque de réalité virtuelle détecté (il faut un casque et un navigateur WebXR, comme celui du Meta Quest).');
+      : h('p', { class: 'hint h3-vr-none' }, PYR.appId === 'jeu3dr' ? 'Aucun casque de réalité virtuelle prêt. Sur ordinateur, choisis « Avec casque VR » sur l’écran de jeu avant de lancer la partie ; sinon, ouvre Wattlas dans le navigateur du casque (Meta Quest, par exemple).' : 'Aucun casque de réalité virtuelle détecté (il faut un casque et un navigateur WebXR, comme celui du Meta Quest).');
     const gfx = PYR.appId === 'jeu3dr'
       ? h('button', { class: 'btn h3-gfx', type: 'button', onclick: () => H.worldSettings(true) }, 'Style et qualité graphique') : null;
     return h('div', { class: 'h3-pane' }, gfx, h('p', { class: 'hint' }, 'Les éléments affichés par-dessus la vue 3D. La touche H masque ou affiche tout le HUD.'), box,
