@@ -80,7 +80,7 @@ const FINAL_VERT = /* glsl */`
 uniform sampler2D tHalo, tEye;
 uniform vec2 uTexel;
 uniform vec3 uWhite;
-uniform float uAspect;
+uniform float uAspect, uVig;
 varying vec2 vUv;
 varying vec3 vWide, vGain;
 varying vec4 vNS, vEW;      // les quatre voisins : connus avant le calcul du point, la puce les lit d'avance
@@ -90,7 +90,7 @@ void main() {
   // halo large : quatre lectures d'un niveau réduit, assez écartées pour que ses carrés ne se voient pas
   vec2 o = uTexel * 24.0;
   vWide = 0.02 * 0.25 * (textureLod(tHalo, uv + o * vec2(1.0, 0.35), 2.6).rgb + textureLod(tHalo, uv + o * vec2(-0.35, 1.0), 2.6).rgb + textureLod(tHalo, uv - o * vec2(1.0, 0.35), 2.6).rgb + textureLod(tHalo, uv - o * vec2(-0.35, 1.0), 2.6).rgb);
-  vGain = uWhite * (textureLod(tEye, vec2(0.5), 0.0).r * 4.0 * (1.0 - 0.28 * smoothstep(0.35, 1.15, length((uv - 0.5) * vec2(uAspect, 1.0)))));
+  vGain = uWhite * (textureLod(tEye, vec2(0.5), 0.0).r * 4.0 * (1.0 - uVig * smoothstep(0.35, 1.15, length((uv - 0.5) * vec2(uAspect, 1.0)))));
 }
 `;
 const FINAL_FRAG = GRADE_GLSL + /* glsl */`
@@ -164,6 +164,7 @@ function portableContext(canvas) {
 export class LiteEngine extends Engine {
   constructor(canvas, name) {
     super(portableContext(canvas), name);
+    this.stereo = null;                                            // casque : voir setStereo
     this.dynres.gov = new ScaleGovernor(1000 / this.Q.fps, 0.59);   // plus bas, feuillages et rayons scintillent trop
     // un processeur graphique de téléphone paie chaque changement de cible : l'atlas des ombres est posé d'emblée, la cible de la scène
     // ne l'est qu'une fois les ombres dessinées (three.js revient d'ordinaire à la scène entre les deux)
@@ -196,7 +197,7 @@ export class LiteEngine extends Engine {
     this.eye = this.pass(EYE_FRAG, { tSrc: { value: this.rtHalo.texture }, uKey: { value: 0.18 }, uMix: { value: 1 } }, { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
     this.finalMat = this.pass(FINAL_FRAG, {
       tSrc: { value: this.rtScene.texture }, tHalo: { value: this.rtHalo.texture }, tGrade: { value: this.grade.texture }, tEye: { value: this.rtEye.texture },
-      uTexel: T(), uWhite: { value: this.white }, uAspect: { value: 1.78 }, uFrameN: { value: 0 }, uSharp: { value: 0.35 },
+      uTexel: T(), uWhite: { value: this.white }, uAspect: { value: 1.78 }, uVig: { value: 0.28 }, uFrameN: { value: 0 }, uSharp: { value: 0.35 },
     }, { vertexShader: FINAL_VERT });
     this.grid = new THREE.PlaneGeometry(2, 2, 24, 24).deleteAttribute('normal');   // mêmes attributs que le triangle de prepareShaders : un seul programme
   }
@@ -265,6 +266,7 @@ export class LiteEngine extends Engine {
   }
 
   resize() {
+    if (this.stereo) return;      // le casque impose sa taille
     const w = Math.max(2, this.canvas.clientWidth || window.innerWidth), h = Math.max(2, this.canvas.clientHeight || window.innerHeight);
     // l'écran d'un téléphone a bien plus de points qu'il n'en faut : la sortie est plafonnée comme la scène, le navigateur l'étire (plus de
     // points dans la passe finale n'ajoutent aucun détail, et elle coûte alors autant que la scène quand la résolution baisse)
@@ -278,7 +280,7 @@ export class LiteEngine extends Engine {
   }
 
   _applyScale(force) {
-    const k = this.scale * Math.min(1, Math.sqrt(this.Q.maxPx / (this.outW * this.outH)));
+    const k = this.scale * Math.min(1, Math.sqrt((this.stereo ? this.stereo.px : this.Q.maxPx) / (this.outW * this.outH)));
     const W = Math.max(2, Math.round(this.outW * k)), H = Math.max(2, Math.round(this.outH * k));
     if (!force && W === this.W && H === this.H) return;
     this.W = W; this.H = H;
@@ -318,9 +320,10 @@ export class LiteEngine extends Engine {
     if (this.csm) this.csm.update();
     this._camera(dt);
     ctx.dt = dt; ctx.frame = this.frame; ctx.cut = this.cut;
-    for (const f of this.frameHooks) f(ctx);
+    for (const f of this.frameHooks) if (!(this.stereo && f.perEye)) f(ctx);
     this._expose(dt);
     if (!ANIME) this.grade.update(dt, this.cut);
+    if (this.stereo) { this._stereo(dt); return; }
     // toute la scène en une passe (les ombres sont dessinées juste avant par three.js)
     r.shadowMap.needsUpdate = true;
     cam.layers.enable(0); cam.layers.enable(1);
@@ -338,6 +341,63 @@ export class LiteEngine extends Engine {
     this.finalMat.uniforms.uFrameN.value = this.frame;
     const M = this._fsMesh, tri = M.geometry;
     M.geometry = this.grid; this.draw(this.finalMat, null); M.geometry = tri;
+    this.dynres.end();
+    this.cut = false;
+    this.frame++;
+    this._trackFps(dt);
+  }
+
+  /** Casque (js/vr.js) : s = { w, h, px (taille du rendu d'un œil et son plafond), rate (images par seconde), view (VRView) } ; null : retour à l'écran. */
+  setStereo(s) {
+    const was = this.stereo;
+    this.stereo = s;
+    this.finalMat.uniforms.uVig.value = s ? 0 : 0.28;      // assombrir les coins de chaque œil se verrait au milieu de l'image
+    if (s) {
+      if (!was) { this._screen = this.dynres.gov; this.dynres.gov = new ScaleGovernor(1000 / s.rate, 0.5); this.scale = 1; }
+      this.outW = s.w; this.outH = s.h;
+      this._applyScale(true);
+    } else if (was) {
+      this.dynres.gov = this._screen; this.dynres.gov.reset(); this.scale = 1;
+      this.renderer.setRenderTarget(null);
+      this.resize();
+    }
+  }
+
+  /** La même image pour chaque œil : ombres, exposition et systèmes sont communs, la scène et l'image finale sont dessinées deux fois. */
+  _stereo(dt) {
+    const r = this.renderer, ctx = this.ctx, S = this.shared, V = this.stereo.view, M = this._fsMesh, tri = M.geometry, head = this.camera;
+    r.setClearColor(0x000000, 0);
+    this._eyeT = (this._eyeT || 0) + dt;
+    this.finalMat.uniforms.uFrameN.value = this.frame;
+    V.eyes.forEach((eye, i) => {
+      const cam = eye.cam;
+      this.camera = cam;                                    // les systèmes « par œil » (lumières) lisent la caméra du moteur
+      S.uProj.value.copy(cam.projectionMatrix); S.uInvProj.value.copy(cam.projectionMatrixInverse);
+      S.uView.value.copy(cam.matrixWorldInverse); S.uCamWorld.value.copy(cam.matrixWorld);
+      S.uViewProjNJ.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); S.uViewProj.value.copy(S.uViewProjNJ.value);
+      S.uCamPos.value.setFromMatrixPosition(cam.matrixWorld);
+      if (this.csm) this.csm.eye(cam);
+      for (const f of this.frameHooks) if (f.perEye) f(ctx);
+      cam.layers.enable(0); cam.layers.enable(1);
+      r.shadowMap.needsUpdate = i === 0;
+      r.setRenderTarget(i === 0 && this.csm ? this.csm.atlas : this.rtScene);
+      r.render(this.scene, cam);
+      this.draw(this.halo, this.rtHalo);
+      if (i === 0 && !ANIME && (ctx.cut || this.frame % 6 === 0)) {
+        this.eye.uniforms.uMix.value = ctx.cut ? 1 : 1 - Math.exp(-this._eyeT * 1.6);
+        this._eyeT = 0;
+        this.draw(this.eye, this.rtEye);
+      }
+      const T = V.target, q = eye.rect;
+      T.viewport.set(q.x, q.y, q.width, q.height);
+      M.geometry = this.grid; this.draw(this.finalMat, T); M.geometry = tri;
+      // compteur et annonces : après l'image finale, ni exposés ni étalonnés
+      const auto = r.autoClear; r.autoClear = false;
+      r.render(V.scene, cam);
+      r.autoClear = auto;
+    });
+    this.camera = head;
+    this.haloLost = false;
     this.dynres.end();
     this.cut = false;
     this.frame++;

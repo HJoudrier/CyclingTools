@@ -56,3 +56,9 @@ html, body { margin: 0; overscroll-behavior: none; touch-action: manipulation; -
   .toast, .hud, .menu { -webkit-backdrop-filter: none; backdrop-filter: none; }
   .menu { background: rgba(14, 16, 20, 0.92); }
 }
+
+/* carte du casque : le passage en réalité virtuelle demande un geste dans cette vue */
+.casque { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: rgba(11, 13, 16, 0.6); }
+.casque[hidden] { display: none; }
+.casque button { min-height: 48px; padding: 0 22px; border: 0; border-radius: 12px; background: var(--panel); color: var(--ink); font: inherit; font-weight: 600; font-size: 16px; cursor: pointer; }
+.casque button:first-child { min-height: 64px; font-size: 19px; background: #ff6a13; color: #1b1420; }

@@ -209,6 +209,7 @@
       if (g.peloton) { g.peloton.dispose(); g.peloton = null; }
       this.castKey = null;
       g.route = route;
+      g.ambWanted = typeof m.amb === 'string' ? m.amb : null;   // saison d'une épreuve World Tour
       g.state = 'menu';
       g.show('screen-loading');
       this.status();

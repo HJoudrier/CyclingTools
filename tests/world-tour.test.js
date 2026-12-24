@@ -1,0 +1,122 @@
+/* author : Hugo Joudrier-Faure */
+/* Épreuves World Tour (jeu/world-tour.js) : le calendrier, les fichiers d'étape livrés, le parcours et la météo qu'on en tire, les finals. */
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { PYR } = require('./helpers.js');
+const DIR = path.join(__dirname, '../Commun/donnees/world-tour');
+for (const f of ['core/library.js', 'core/lib-cache.js', 'jeu/world-tour.js', 'jeu/partie.js']) require(path.join(__dirname, '../Commun/js', f));
+require(path.join(DIR, 'index.js'));
+const WT = PYR.worldTour, L = PYR.library, We = PYR.weather;
+const all = [];
+for (const y of WT.seasons()) for (const r of WT.races(y)) for (const e of r.etapes) all.push({ y, r, e, key: WT.stageKey(y, r, e) });
+const playable = all.filter((x) => WT.playable(x.e));
+const read = (key) => { require(path.join(DIR, key + '.js')); return PYR.wtData[key]; };
+
+test('calendrier : deux saisons de 36 épreuves datées, dans l’ordre, avec leur vainqueur ; les trois grands tours complets', () => {
+  assert.deepEqual(WT.seasons(), [2025, 2026]);
+  for (const y of [2025, 2026]) {
+    const R = WT.races(y);
+    assert.equal(R.length, 36);
+    assert.equal(new Set(R.map((r) => r.id)).size, 36);
+    R.forEach((r, i) => {
+      assert.match(r.de, new RegExp(`^${y}-\\d\\d-\\d\\d$`)); assert.ok(r.a >= r.de && r.gagne && r.nom && r.pays, r.id);
+      if (i) assert.ok(r.de >= R[i - 1].de);
+      for (const e of r.etapes) assert.ok(e.d >= r.de && e.d <= r.a, `${r.id} ${y} : étape du ${e.d} hors des dates ${r.de} – ${r.a}`);
+    });
+    for (const id of ['tdf', 'giro', 'vuelta']) assert.equal(WT.race(y, id).etapes.filter(WT.playable).length, 21, `${id} ${y}`);
+  }
+  assert.ok(playable.length >= 270, `${playable.length} parcours`);
+});
+
+test('un fichier par étape jouable, ni plus ni moins, et des clés uniques', () => {
+  const files = fs.readdirSync(DIR).filter((f) => f.endsWith('.js') && f !== 'index.js').map((f) => f.slice(0, -3)).sort();
+  assert.deepEqual(files, playable.map((x) => x.key).sort());
+});
+
+test('chaque étape devient un parcours valable : longueur annoncée, pentes de route, points en jeu et secteurs dans le parcours, météo du jour', () => {
+  for (const { y, r, e, key } of playable) {
+    const it = WT.build(read(key), { year: y, race: r, stage: e }), pr = L.routeProfile(it.data), km = pr.length / 1000;
+    assert.equal(it.id, 'wt:' + key);
+    assert.ok(Math.abs(km - e.km) < 0.3 + e.km * 0.012, `${key} : ${km.toFixed(1)} km pour ${e.km}`);
+    let steep = 0;
+    const W = Math.round(200 / pr.step);
+    for (let i = 0; i + W < pr.n; i++) steep = Math.max(steep, Math.abs(pr.ele[i + W] - pr.ele[i]) / (W * pr.step));
+    assert.ok(steep < 0.27, `${key} : ${(steep * 100).toFixed(0)} % sur 200 m`);
+    for (const c of it.data.checkpoints) assert.ok(c.km > 0 && c.km <= km + 0.3 && (c.type !== 'kom' || (c.startKm < c.km && PYR.classif.catOf(c.cat))), `${key} ${JSON.stringify(c)}`);
+    for (const s of it.data.surfaces) assert.ok(s.endKm > s.startKm && s.endKm <= km + 0.3 && PYR.physics.SURFACES.some((q) => q.id === s.surface), `${key} ${JSON.stringify(s)}`);
+    const w = it.data.weather, sn = We.normalize(w.snapshot);
+    assert.ok(sn, key + ' : météo refusée');
+    assert.equal(w.startAt.slice(0, 10), e.d, key);
+    const h = Number(w.startAt.slice(11, 13));
+    assert.ok(h >= 8 && h <= 18, `${key} : départ à ${w.startAt}`);
+    assert.ok(sn.stations[0].s === 0 && sn.t0 <= sn.start && sn.t0 + (sn.n - 1) * 3600 >= sn.start + (e.c ? 3600 : km / 40 * 3600), `${key} : heures relevées trop courtes`);
+    const T = [].concat(...sn.T);
+    assert.ok(Math.min(...T) > -15 && Math.max(...T) < 48, key);
+  }
+});
+
+test('repères connus : Ventoux 2025, Roubaix et ses pavés, Strade Bianche et sa terre', () => {
+  const get = (key) => { const x = all.find((q) => q.key === key); return WT.build(read(key), { year: x.y, race: x.r, stage: x.e }); };
+  const v = get('tdf-2025-16'), pr = L.routeProfile(v.data);
+  assert.equal(v.name, 'Tour de France 2025, étape 16 : Montpellier – Mont Ventoux');
+  assert.ok(Math.abs(pr.ele[pr.n - 1] - 1900) < 25, `arrivée à ${pr.ele[pr.n - 1]} m`);
+  const c = v.data.checkpoints.find((x) => x.cat === 'hc');
+  assert.ok(c && Math.abs(c.km - c.startKm - 15.7) < 0.2 && pr.length / 1000 - c.km < 0.3);
+  assert.equal(v.data.checkpoints.filter((x) => x.type === 'sprint').length, 1);
+  assert.equal(v.data.weather.startAt, '2025-07-22T12:40');
+  assert.ok(get('pr-2025').data.surfaces.length >= 29);
+  assert.ok(get('pr-2025').data.surfaces.some((s) => s.surface === 'cobbles_hard'));
+  const st = get('strade-2025').data.surfaces.reduce((a, s) => a + s.endKm - s.startKm, 0);
+  assert.ok(Math.abs(st - 81.7) < 0.5, `${st} km de terre`);
+});
+
+test('un final : les derniers kilomètres seuls, la même arrivée, et la météo de l’heure de passage', () => {
+  const x = all.find((q) => q.key === 'tdf-2025-16'), info = { year: x.y, race: x.r, stage: x.e }, full = WT.build(read(x.key), info), f = WT.build(read(x.key), info, 20);
+  const A = L.routeProfile(full.data), B = L.routeProfile(f.data);
+  assert.equal(f.id, 'wt:tdf-2025-16@20');
+  assert.ok(Math.abs(B.length - 20000) < 100, `${B.length} m`);
+  assert.ok(Math.abs(A.ele[A.n - 1] - B.ele[B.n - 1]) < 1);
+  assert.ok(f.data.checkpoints.every((c) => c.km <= 20.1) && f.data.checkpoints.some((c) => c.cat === 'hc'));
+  const w = We.normalize(f.data.weather.snapshot);
+  assert.ok(w && w.stations[0].s === 0 && Math.abs(w.stations[w.stations.length - 1].s - 20000) < 60);
+  const later = (w.start - full.data.weather.snapshot.start) / 3600;
+  assert.ok(later > 3 && later < 4.5, `${later} h après le départ`);
+});
+
+test('l’étape choisie devient le parcours de la partie, et y reste sans le calendrier', () => {
+  PYR.wtData = {};
+  delete require.cache[require.resolve(path.join(DIR, 'pr-2026.js'))];
+  WT.keep(read('pr-2026'));
+  PYR.wtData = {};
+  const p = PYR.partie.normalize({ route: 'wt:pr-2026' });
+  assert.equal(p.wx, 'course');
+  assert.equal(PYR.partie.routeId(p), 'wt:pr-2026');
+  assert.equal(PYR.partie.route(p).name, 'Paris – Roubaix 2026');
+  assert.equal(PYR.partie.normalize({ wx: 'jeu' }).wx, 'jeu');
+  assert.equal(WT.item('wt:tdf-2025-1'), null);                      // une autre étape n'est pas là tant qu'on ne l'a pas lue
+  assert.notEqual(PYR.partie.routeId(PYR.partie.normalize({ route: 'wt:tdf-2025-1' })), 'wt:tdf-2025-1');
+  assert.equal(WT.item('wt:../../x'), null);
+});
+
+test('dates et phrases', () => {
+  const r = (de, a) => WT.dates({ de, a });
+  assert.equal(r('2025-07-05', '2025-07-27'), '5 au 27 juillet');
+  assert.equal(r('2025-05-09', '2025-06-01'), '9 mai au 1er juin');
+  assert.equal(r('2025-03-22', '2025-03-22'), '22 mars');
+  assert.equal(WT.sky({ w: [27, 34, 0, 15] }), '27 à 34 °C, sec, vent 15 km/h');
+  assert.equal(WT.sky({ w: [9, 9, 3.1, 11] }), '9 °C, pluie, vent 11 km/h');
+});
+
+test('paysage de la saison de l’épreuve : jamais la neige, l’été au Tour, l’automne en Lombardie, les saisons inversées au sud', () => {
+  if (!PYR.view3d) require(path.join(__dirname, '../Commun/js/jeu/view3d.js'));
+  const A = PYR.view3d.ambianceOf;
+  assert.equal(A(203, 44), 'ete');            // Ventoux, 22 juillet
+  assert.equal(A(102, 50), 'printemps');      // Roubaix, 12 avril
+  assert.equal(A(60, 51), 'printemps');       // Omloop, 1er mars
+  assert.equal(A(284, 45), 'automne');        // Lombardie, 11 octobre
+  assert.equal(A(21, -35), 'ete');            // Tour Down Under, 21 janvier
+  assert.equal(A(48, 24), 'ete');             // Émirats, février
+});

@@ -169,6 +169,7 @@ export class Lights {
     this.count = 0;
     this.sources = new Sources(world, this);
     this.hook = () => this.prepare();
+    this.hook.perEye = true;      // rangées dans le repère de la vue : à refaire pour chaque œil du casque
     E.frameHooks.push(this.hook);
   }
 
@@ -187,7 +188,7 @@ export class Lights {
   prepare() {
     this.sources.placeRiders();
     const cam = this.engine.camera, D = this.data, F = this.flat, P = this.pick, M = cam.matrixWorldInverse, e = cam.projectionMatrix.elements, k = 1 / this.lux;
-    const tx = 1 / e[0], ty = 1 / e[5], nx = 1 / Math.hypot(1, tx), ny = 1 / Math.hypot(1, ty);
+    const tx = (1 + Math.abs(e[8])) / e[0], ty = (1 + Math.abs(e[9])) / e[5], nx = 1 / Math.hypot(1, tx), ny = 1 / Math.hypot(1, ty);
     P.length = 0;
     for (const l of this.list) {
       if (l.on <= 0.002) continue;
@@ -243,7 +244,7 @@ export class Lights {
     }
     for (let r = 0; r < 4; r++) this.tex.addUpdateRange(r * W * 4, n * 4);
     this.tex.needsUpdate = true;
-    this.clusters.build(F, n, e[0], e[5], this.S.per);
+    this.clusters.build(F, n, e[0], e[5], this.S.per, -e[8], -e[9]);
     this.texC.needsUpdate = true;
   }
 

@@ -28,22 +28,23 @@ test('partie : complète dès la première visite, prête à partir', () => {
 });
 
 test('partie : un enregistrement abîmé est remis d\'aplomb', () => {
-  const p = P.normalize({ bots: 999, level: 'dieu', style: 'peinture', source: 'fusée', route: 12, team: null, vr: true });
+  const p = P.normalize({ bots: 999, level: 'dieu', style: 'peinture', source: 'fusée', route: 12, team: null, vr: true, map: true });
   assert.equal(p.bots, P.MAX_BOTS); assert.equal(p.level, 'equal'); assert.equal(p.style, 'anime'); assert.equal(p.source, 'avatar'); assert.equal(p.route, '');
-  assert.equal(p.vr, false, 'le casque demande un style qui l\'accepte');
+  assert.equal(p.vr, false, 'le casque demande un monde en 3D');
   assert.equal(P.normalize('n\'importe quoi').bots, P.DEFAULTS.bots);
   reset(); store.set(P.KEY, '{cassé');
   assert.equal(P.read().style, 'anime');
 });
 
-test('partie : le casque impose le cartoon ; un autre style ou la carte enlève le casque', () => {
+test('partie : le casque se joue dans les trois styles ; la carte l\'enlève, et il enlève la carte', () => {
   reset();
   let p = P.choose(P.read(), { vr: true });
-  assert.equal(p.style, 'cartoon'); assert.equal(p.vr, true); assert.equal(p.map, false);
-  p = P.choose(p, { style: 'realiste' });
-  assert.equal(p.style, 'realiste'); assert.equal(p.vr, false);
+  assert.equal(p.style, 'anime'); assert.equal(p.vr, true); assert.equal(p.map, false);
+  for (const style of ['realiste', 'cartoon', 'anime']) { p = P.choose(p, { style }); assert.equal(p.style, style); assert.equal(p.vr, true, style); }
   p = P.choose(P.choose(p, { vr: true }), { map: true });
   assert.equal(p.map, true); assert.equal(p.vr, false);
+  p = P.choose(p, { vr: true });
+  assert.equal(p.map, false); assert.equal(p.vr, true);
 });
 
 test('partie : écrite, elle est relue telle quelle, et le monde réaliste suit son style', () => {

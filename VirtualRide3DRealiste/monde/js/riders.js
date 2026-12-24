@@ -141,7 +141,7 @@ export class Riders {
     this.boneData = new Float32Array(ROW_W * 4 * (MAXR + CROWD_ROWS));
     this.boneTex = new THREE.DataTexture(this.boneData, ROW_W, MAXR + CROWD_ROWS, THREE.RGBAFormat, THREE.FloatType);
     this.boneTex.needsUpdate = true;
-    this.U = { uBones: { value: this.boneTex }, uWetB: world.atmo.u.uWet, uTimeR: { value: 0 }, uDtR: { value: 1 / 60 }, uFrameR: E.shared ? E.shared.uFrame : { value: 0 }, uKit: { value: kitAtlas() } };
+    this.U = { uBones: { value: this.boneTex }, uWetB: world.atmo.u.uWet, uTimeR: { value: 0 }, uDtR: { value: 1 / 60 }, uNeck: { value: new THREE.Vector3() }, uFrameR: E.shared ? E.shared.uFrame : { value: 0 }, uKit: { value: kitAtlas() } };
     this.colors = { shorts: new THREE.Color(0.014, 0.014, 0.016), sock: new THREE.Color(0.72, 0.72, 0.7), shoe: new THREE.Color(0.68, 0.68, 0.67), glove: new THREE.Color(0.02, 0.02, 0.022) };
     const bm = bodyMaterial(E, this.U, this.colors, MAXR), km = bikeMaterial(E, this.U);
     this.bodyMat = bm.material; this.bodyDepth = bm.depth;
@@ -217,15 +217,15 @@ export class Riders {
       }
       for (const g of [fineGeo, midGeo, coarseGeo]) if (g) { renameSkin(g); if (lite) packGeometry(g); }
       const racing = G.position === 'hoods' || G.position === 'drops' || G.position === 'tops';
-      BD = { morph, P, fineGeo, midGeo, coarseGeo, hair, restInv: restInverse(J), stand: plan(bike.layout, 'hoods', true, morph), tops: racing && bike.layout.F.bar !== 'flat' ? plan(bike.layout, 'tops', false, morph) : null };
+      BD = { morph, P, fineGeo, midGeo, coarseGeo, hair, restInv: restInverse(J), neck: J.neck, stand: plan(bike.layout, 'hoods', true, morph), tops: racing && bike.layout.F.bar !== 'flat' ? plan(bike.layout, 'tops', false, morph) : null };
       this.bodies.set(bodyKey, BD);
     }
-    const { morph, fineGeo, midGeo, coarseGeo } = BD;
+    const { morph, neck, fineGeo, midGeo, coarseGeo } = BD;
     const far = buildBike(G, lite ? D.far : 1, { round: lite });
     if (lite) for (const g of [far.static, bike.static, bike.front, bike.rear, bike.crank]) packGeometry(g);
     const bodyLot = (geo, n) => new Batch(this.group, geo, this.bodyMat, this.bodyDepth, n, BODY_ATTRS), bikeLot = (geo, n) => new Batch(this.group, geo, this.bikeMat, this.bikeDepth, n, BIKE_ATTRS);
     const M = {
-      key, G, layout: bike.layout, morph, restInv: BD.restInv, hair: BD.hair, spokes: bike.spokes,
+      key, G, layout: bike.layout, morph, neck, restInv: BD.restInv, hair: BD.hair, spokes: bike.spokes,
       plans: { seat: BD.P, stand: BD.stand, tops: BD.tops },
       fine: bodyLot(fineGeo, me ? 1 : D.near * 2),
       mid: midGeo ? bodyLot(midGeo, cap) : null,
@@ -351,7 +351,8 @@ export class Riders {
       if (isMe || fresh || o._d < FAR_ANIM || (row + stamp) % 3 === 0) { poseRider(M, a, T, base, dt); a.B.set(T.subarray(base, base + COL.N * 16)); } else T.set(a.B, base);
       if (fresh) T.copyWithin(P, base, base + COL.N * 16);
       a.M.copy(this._m); a.age = stamp;
-      const S = a.out, o4 = base + COL.STATE * 4, L = M.layout, hide = isMe && this.cameraMode === 'rider' ? 1 : 0;
+      const S = a.out, o4 = base + COL.STATE * 4, L = M.layout, hide = !isMe ? 0 : this.cameraMode === 'rider' ? 1 : this.cameraMode === 'headset' ? 2 : 0;
+      if (hide === 2) this.U.uNeck.value.copy(M.neck);
       T[o4 + ST.speed] = v; T[o4 + ST.effort] = Math.min(1, a.effort); T[o4 + ST.sweat] = a.sweat; T[o4 + ST.seed] = (a.h % 9973) / 9973; T.set(a.face, o4 + ST.face);
       T[o4 + ST.stand] = a.stand; T[o4 + ST.hipL] = S.hipL; T[o4 + ST.hipR] = S.hipR; T[o4 + ST.breath] = a.breath;
       T[o4 + ST.jaw] = S.jaw; T[o4 + ST.lid] = S.lid; T[o4 + ST.steer] = a.bar; T[o4 + ST.chain] = a.chain;

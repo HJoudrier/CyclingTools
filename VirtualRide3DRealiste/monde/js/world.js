@@ -44,7 +44,7 @@ export class World {
     this.seed = seed;
     prog(0.06, 'Relief, rivières et villages…');
     await frame();
-    const L = this.landscape = new B3D.Landscape(route, seed);
+    const L = this.landscape = new B3D.Landscape(route, seed, { amb: this.opts.amb });
     this.pyrLen = num(c.length, 0) > 0 ? c.length : route.length;
     this.kS = route.length / this.pyrLen;
     this._applySurfaces(c);
@@ -70,7 +70,7 @@ export class World {
     prog(0.14, 'Terrain…');
     this.terrain = new Terrain({
       engine: E, Q: this.Q, tex: this.tex, atmo: this.atmo, landscape: L, route,
-      workerInit: { base: B3D_BASE, name: route.name, points: c.points, seed, dry: this.season.dry * (route.lat0 < 46 ? 1 : 0.6), margin: Math.max(6000, this.Q.terrain[2] + 2500) },
+      workerInit: { base: B3D_BASE, name: route.name, points: c.points, seed, amb: this.opts.amb, dry: this.season.dry * (route.lat0 < 46 ? 1 : 0.6), margin: Math.max(6000, this.Q.terrain[2] + 2500) },
     });
     await this.terrain.start();
     prog(0.3, 'Route…');

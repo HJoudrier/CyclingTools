@@ -3,8 +3,8 @@
  * choisi. Un seul enregistrement pour tous les styles : parcours, coureur (ou équipe), adversaires, style, casque VR et pédales. Il est toujours complet :
  * à la première visite, un parcours de démonstration, le coureur par défaut et un peloton de son niveau, pour partir en un geste.
  *
- * Le style dit quel jeu s'ouvre : « Animé » et « Réaliste » (VirtualRide3DRealiste, le même monde peint de deux façons), « Cartoon » (VirtualRide3D, le seul
- * qui accepte un casque VR). La vue « carte » ouvre VirtualRide2D. Les réglages avancés restent ceux de chaque jeu (store.state.game) ; ceux que la partie
+ * Le style dit quel jeu s'ouvre : « Animé » et « Réaliste » (VirtualRide3DRealiste, le même monde peint de deux façons), « Cartoon » (VirtualRide3D). Les
+ * trois se jouent aussi dans un casque VR. La vue « carte » ouvre VirtualRide2D. Les réglages avancés restent ceux de chaque jeu (store.state.game) ; ceux que la partie
  * connaît aussi (adversaires, équipe, pédales) sont recopiés dans les deux sens : applyTo au départ, capture quand la page de réglages les change.
  * Module sans DOM (tests/partie.test.js). */
 (function (PYR) {
@@ -18,8 +18,8 @@
 
   /** Styles du jeu : leur dossier, et s'ils acceptent un casque VR. */
   const STYLES = {
-    anime: { name: 'Animé', dir: 'VirtualRide3DRealiste', app: 'jeu3dr' },
-    realiste: { name: 'Réaliste', dir: 'VirtualRide3DRealiste', app: 'jeu3dr' },
+    anime: { name: 'Animé', dir: 'VirtualRide3DRealiste', app: 'jeu3dr', vr: true },
+    realiste: { name: 'Réaliste', dir: 'VirtualRide3DRealiste', app: 'jeu3dr', vr: true },
     cartoon: { name: 'Cartoon', dir: 'VirtualRide3D', app: 'jeu3d', vr: true },
   };
 
@@ -27,6 +27,7 @@
     route: '', athlete: '',                          // identifiants de la bibliothèque, '__project__', 'demo:…', 'pro:…' ; '' : le premier proposé
     team: { on: false, team: '', riders: [], plans: {}, opp: 9, size: 8 },
     bots: 40, level: 'equal', style: 'anime', vr: false, source: 'avatar', map: false,
+    wx: 'course',                                    // épreuve World Tour : 'course' (la météo relevée ce jour-là) ou 'jeu' (celle des réglages du jeu)
     seance: null,                                    // séance d'entraînement jouée à la place d'un parcours : { w (engine/seance.js), seed, erg, plan (date dans le plan) }
   };
 
@@ -34,8 +35,9 @@
 
   const DEMO = { hc: 'Col hors catégorie', col: 'Col des Marmottes', campagne: 'Balade en campagne' };
   const demoMemo = {};
-  /** Un parcours de démonstration, comme un élément de la bibliothèque (null s'il n'existe pas). */
+  /** Un parcours de démonstration ou l'étape World Tour choisie (world-tour.js), comme un élément de la bibliothèque (null s'il n'existe pas). */
   function demo(id) {
+    if (/^wt:/.test(id)) return PYR.worldTour ? PYR.worldTour.item(id) : null;
     const k = String(id || '').replace(/^demo:/, ''), B = globalThis.B3D;
     if (!Object.hasOwn(DEMO, k) || !B || !B.demoRoutes) return null;
     if (!demoMemo[k]) {
@@ -62,7 +64,7 @@
       bots: Math.max(0, Math.min(MAX_BOTS, Math.round(num(r.bots, D.bots)))),
       level: LEVELS.includes(r.level) ? r.level : D.level,
       style: Object.hasOwn(STYLES, r.style) ? r.style : D.style,
-      vr: !!r.vr, source: r.source === 'trainer' ? 'trainer' : 'avatar', map: !!r.map, seance: seanceOf(r.seance),
+      vr: !!r.vr, source: r.source === 'trainer' ? 'trainer' : 'avatar', map: !!r.map, wx: r.wx === 'jeu' ? 'jeu' : 'course', seance: seanceOf(r.seance),
     };
     if (p.seance) p.team.on = false;                 // une séance se roule seul, avec des adversaires mis en scène
     p.team.on = !!p.team.on && !!p.team.team;
@@ -97,7 +99,7 @@
     return n;
   }
 
-  /** Change un choix. Le casque impose un style qui l'accepte ; un autre style, ou la carte, enlève le casque. Renvoie la partie. */
+  /** Change un choix. Le casque demande un monde en 3D : il enlève la carte, et la carte l'enlève. Renvoie la partie. */
   function choose(p, patch) {
     const n = Object.assign({}, p, patch);
     if (patch.vr && !STYLES[n.style].vr) n.style = 'cartoon';
