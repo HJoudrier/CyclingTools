@@ -46,7 +46,7 @@
   const WIDE_REACH = 40, WIDE_SIGMA = 2, WIDE_SCALE = 12, WIDE_GAIN = 0.7; // sillage collectif profond : les coureurs loin devant, même sur le côté, ferment le sillage des flancs
   const WIDE_FROM = 14;   // m : en deçà, les coureurs sont déjà comptés par la rangée de devant et par packBoost
   const LEAD_SIGMA = 1.2; // m : largeur latérale de la surpression derrière celui qui mène (portée et gain : draft.js, jusqu'à 14 %, Blocken et al. 2018)
-  const VY_MAX = 0.6, VY_FORCE = 1.2; // m/s : vitesse latérale ; pour rentrer sur la route qui se rétrécit
+  const VY_MAX = 0.6, VY_FORCE = 1.2, VY_PASS = 0.9; // m/s : vitesse latérale ; pour se décaler et passer (élan gardé, remonter en tête) ; pour rentrer sur la route qui se rétrécit
   const FREE_MAX = 20;    // m : route dégagée devant prise en compte pour choisir une voie
   const SWITCH = 1;       // m : on ne change de roue que pour une nettement meilleure
   const RELAY_FRONT = 12; // places : les coureurs virtuels ne prennent les relais qu'en tête du groupe
@@ -61,6 +61,11 @@
   const LAYER_MODES = ['follow', 'cover', 'relay', 'moveup', 'front'];
   const FALLEN_LOOK = 25;  // m : on contourne un coureur tombé jusqu'à cette distance devant
   const FALLEN_DY = 0.9;   // m : écart latéral gardé avec lui
+  const OUT_BONUS = 12, IN_MALUS = 5; // m de route dégagée : préférence pour le couloir du bord (remonter en tête), ou contre lui (dans les roues)
+  const SLOT_MAX = 6;     // m : une place libre se prend jusqu'à cet écart derrière sa roue
+  const SLOT_GAIN = 1.2;  // m : … si elle fait gagner au moins cela sur la roue qu'on suit
+  const SLOT_DY = 1.3;    // m : … et sans traverser le peloton
+  const HEART_REACH = 10, HEART_K = 1.5; // m, m/m : le cœur du groupe (coureurs à moins de 10 m) ; une roue écartée d'1 m du milieu compte comme 1,5 m plus loin
   const EDGE_R = 0.25;    // abri sous lequel le coureur contre le bord sous le vent est « en bordure »
   const R_NONE = 300, R_FULL = 90; // m : au-delà de R_NONE (rayon du tracé), pas de corde ; en deçà de R_FULL, on la prend à fond
   const LINE_LOOK = 5;    // s : on se place à la corde dès que le virage est à moins de 5 s
@@ -317,7 +322,7 @@
       off: (u1 - 0.5) * 2 * OFF_MAX, per: 4 + 3 * u2, ph: 6.2832 * u3, wobPrev: 0,
       y: 0, prevY: 0, ty: 0, tb: 0, need: 0,
       mode: 'hold', roam: !!r.bot, rho: null, rhoT: 0, upT: 0, upBest: 0, upAgain: 0,
-      nudge: null, squeezed: false, blocker: null, swingY: null, freeTy: null, line: 0,
+      nudge: null, squeezed: false, blocker: null, swingY: null, freeTy: null, boxed: 0, line: 0,
     };
   }
 
@@ -359,7 +364,7 @@
    */
   function roam(race, r, L, info, rnd, ups) {
     const t = r.st.t;
-    if (!L.roam || !info || info.groupSize < 4 || r.tac.mode !== 'follow') { L.mode = 'hold'; return; }
+    if (!L.roam || r.order || !info || info.groupSize < 4 || r.tac.mode !== 'follow') { L.mode = 'hold'; return; }
     if (L.rhoT === 0) L.rhoT = ROAM_FROM + Math.floor(120 * rnd()); // premières envies de remonter étalées après le départ
     if (t < L.rhoT && L.rho === null) return;
     if (t >= L.rhoT) {
@@ -486,10 +491,15 @@
     return { lo, hi, blocker, left, right };
   }
 
-  /** Voie libre visée pour remonter : la plus dégagée devant, sans trop s'écarter, avec hystérésis. */
-  function freeLane(ctx, i, L, y, hw, rm) {
+  /**
+   * Voie libre visée pour remonter : la plus dégagée devant, sans trop s'écarter, avec hystérésis. side : 'in' (élan gardé dans les roues :
+   * le couloir du bord, au vent, seulement s'il est nettement plus dégagé) ou 'out' (remonter en tête : par l'extérieur du groupe).
+   */
+  function freeLane(ctx, i, L, y, hw, rm, side) {
     const cand = [y, y - LANE / 2, y + LANE / 2, y - LANE, y + LANE, y - 2 * LANE, y + 2 * LANE, -hw, hw];
-    const score = (yc) => freeAt(ctx, i, yc) - 2 * Math.abs(yc - y) - (yc < rm.lo - 0.05 || yc > rm.hi + 0.05 ? 4 : 0);
+    // le couloir commence à MIN_DY de la file du bord (LANE) : en deçà, on buterait sur ceux qui la composent
+    const band = hw - LANE, edge = (yc) => (side && band >= LANE && Math.abs(yc) > band + MIN_DY - 0.05 ? (side === 'out' ? OUT_BONUS : -IN_MALUS) : 0);
+    const score = (yc) => freeAt(ctx, i, yc) - (side === 'out' ? 3 : 2) * Math.abs(yc - y) - (yc < rm.lo - 0.05 || yc > rm.hi + 0.05 ? 4 : 0) + edge(yc);
     let best = y, bestS = -Infinity;
     for (let yc of cand) {
       yc = clamp(yc, -hw, hw);
@@ -498,30 +508,10 @@
     }
     if (L.freeTy !== null) {
       const keep = clamp(L.freeTy, -hw, hw);
-      if (score(keep) >= bestS - 2) best = keep;
+      if (score(keep) >= bestS - (side === 'out' ? 6 : 2)) best = keep;
     }
     L.freeTy = best;
     return best;
-  }
-
-  /**
-   * Le joueur qui suit une roue : un coureur plus lent juste devant dans la voie visée (qui n'est pas la roue suivie) l'obligerait à freiner
-   * (garde-fou) ; il s'écarte de quelques centimètres pour passer à côté (MIN_DY de plus un peu de marge), du côté le plus proche de sa
-   * voie, si la route le permet. Renvoie la voie visée, éventuellement décalée.
-   */
-  function dodge(ctx, i, ty, wheelId, hw) {
-    const { ents, ys } = ctx, e = ents[i], s = e.s, v = e.v || 0;
-    let out = ty;
-    for (let j = i - 1; j >= 0; j--) {
-      const o = ents[j], dx = o.s - s;
-      if (dx - BIKE > 6) break;
-      if (o.stopped || o.id === wheelId || dx < BIKE - 0.5 || (o.v || 0) > v + 0.3) continue;
-      if (Math.abs(ys[j] - out) >= MIN_DY + 0.02) continue;
-      const a = ys[j] + MIN_DY + 0.05, b = ys[j] - MIN_DY - 0.05;
-      const okA = a <= hw, okB = b >= -hw;
-      if (okA && (!okB || Math.abs(a - out) <= Math.abs(b - out))) out = a; else if (okB) out = b;
-    }
-    return out;
   }
 
   /** Place idéale dans le sillage de l'entrée w, pour un coureur en s avec le lacet tb. */
@@ -565,6 +555,7 @@
     const rm = room(ctx, i, L.y, hw);
     const tb = L.tb, sgn = tb > 0 ? 1 : tb < 0 ? -1 : 0, om = clamp(Math.abs(tb) / 0.3, 0, 1);
     let ty = L.y, free = false, idle = false, plain = false;
+    const rush = tac.mode === 'moveup' && tac.phase === 'move';
     // décalage personnel (de moins en moins quand on se range en file) et oscillation lente : on n'est pas exactement dans la roue
     const wob = WOB * Math.sin(t / L.per + L.ph), loose = 1 - L.need;
     if (tac.mode !== 'relay' || tac.phase !== 'swing') L.swingY = null;
@@ -582,7 +573,7 @@
       ty = L.swingY;
     } else if (tac.mode === 'relay' && tac.phase === 'pull') {
       ty = L.y + om * (sgn * (hwA - LANE) - L.y); // un rang de marge côté vent, pour ceux qui se laissent glisser
-    } else if (L.mode === 'up' || tac.phase === 'move' || tac.mode === 'attack' || tac.mode === 'sprint') {
+    } else if (L.mode === 'up' || tac.phase === 'move' || tac.phase === 'slip' || tac.mode === 'attack' || tac.mode === 'sprint') {
       free = true;
     } else {
       // la roue visée est celle d'un coureur qui s'écarte (fin de relais) : on ne glisse pas avec lui dans sa nouvelle voie, sinon celui qui
@@ -596,7 +587,7 @@
         else if (!taken(w, r.id, gap)) {
           ty = wakeY(ctx, w, s, tb); plain = true;
           // le joueur trop près de la roue s'écarte un peu (côté où il y a de la place) pour ne pas la toucher
-          if (!r.bot && gap < 0.3 && LAYER_MODES.includes(tac.mode)) {
+          if (PYR.tactics.led(r) && gap < 0.3 && LAYER_MODES.includes(tac.mode)) {
             const side = L.y >= (Number.isFinite(w.y) ? w.y : 0) ? 1 : -1;
             ty = clamp(ty + side * clamp((0.3 - gap) * 1.2, 0, 0.35), -hwA, hwA);
           }
@@ -623,8 +614,7 @@
     // qu'on remonte (sauf qui y remonte, qui s'y laisse glisser après son relais, ou le joueur en allure libre)
     const band = hwA - LANE;
     if (!free && calm && auto && band >= LANE && !(L.nudge && t < L.nudge.until) && tac.phase !== 'swing') ty = clamp(ty, -band, band);
-    if (!free && !r.bot && LAYER_MODES.includes(tac.mode) && !(L.nudge && t < L.nudge.until) && tac.mode !== 'relay') ty = dodge(ctx, i, ty, tac.wheel, hwA);
-    if (free) ty = freeLane(ctx, i, L, L.y, hwA, rm); else L.freeTy = null;
+    if (free) ty = freeLane(ctx, i, L, L.y, hwA, rm, tac.phase === 'slip' ? 'in' : rush ? 'out' : null); else L.freeTy = null;
     // virage : on descend à la corde, côté intérieur, dès qu'il approche (le joueur en allure libre garde sa voie, ← → pour la prendre)
     // (trajectoire automatique de Course 3D, L.linePref : le coureur piloté prend aussi la corde, ou l'extérieur, quelle que soit sa tactique)
     L.line = 0;
@@ -639,7 +629,10 @@
     // un coureur tombé devant, dans notre voie : on le contourne
     const av = avoidFallen(ctx, i, L.y, ty, hwA);
     if (av !== null) ty = av;
-    return move(L, ty, rm, hw, hwA);
+    const y0 = L.y, y1 = move(L, ty, rm, hw, hwA, rush || tac.phase === 'slip' ? VY_PASS : VY_MAX);
+    // enfermé : on veut sortir par l'extérieur, un voisin nous en empêche (tactics.rushPower)
+    L.boxed = rush && Math.abs(L.ty - y0) > LANE / 2 && Math.abs(y1 - y0) < 0.1 ? L.boxed + 1 : 0;
+    return y1;
   }
 
   /**
@@ -687,11 +680,11 @@
   }
 
   /** Déplacement latéral vers ty, borné (vitesse, place libre, route) ; squeezed quand la place manque. */
-  function move(L, ty, rm, hw, hwA) {
+  function move(L, ty, rm, hw, hwA, vy) {
     ty = clamp(ty, -hwA, hwA);
     L.ty = ty;
     const forced = Math.abs(L.y) > hwA + 1e-9 || L.y < rm.lo - 1e-9 || L.y > rm.hi + 1e-9;
-    const vmax = forced ? VY_FORCE : VY_MAX;
+    const vmax = forced ? VY_FORCE : vy || VY_MAX;
     let ny = L.y + clamp(ty - L.y, -vmax, vmax);
     const lo = Math.max(rm.lo, -hw, L.y - VY_FORCE), hi = Math.min(rm.hi, hw, L.y + VY_FORCE);
     L.squeezed = lo > hi + 1e-9;
@@ -839,9 +832,7 @@
       const c = cost(o);
       if (c < bestC) { bestC = c; best = o; }
     }
-    // joueur : on ne change pas de roue à chaque seconde (3 s au moins) ni pour une roue à peine meilleure
-    const settled = !r.bot && curE && r.st.t - (r.tac.wheelT || -99) < 3;
-    let w = curE && (settled || !(bestC < curC - (r.bot ? SWITCH : 2 * SWITCH))) ? curE : best;
+    let w = curE && !(bestC < curC - SWITCH) ? curE : best;
     if (L.need > 0.5) {
       // personne devant, mais quelqu'un à notre hauteur (et devant nous, à égalité selon l'identifiant) : on se range derrière lui
       if (!w) {
@@ -860,6 +851,47 @@
       }
     }
     return w;
+  }
+
+  /**
+   * La place derrière o est-elle libre et accessible à r : personne dans son sillage entre lui et nous, et la voie qui y mène dégagée
+   * (à cheval entre la nôtre et la sienne, on ne frôle personne).
+   */
+  function slotOpen(field, r, o) {
+    const s = r.st.s, y = r.lat.y, gap = o.s - s - BIKE;
+    const wy = (Number.isFinite(o.y) ? o.y : 0) - (Math.max(0, gap) + 0.1) * r.lat.tb;
+    if (Math.abs(wy - y) > SLOT_DY || gap > SLOT_MAX) return false;
+    const lo = Math.min(y, wy) - MIN_DY + 0.05, hi = Math.max(y, wy) + MIN_DY - 0.05;
+    for (const q of field) {
+      if (q.id === r.id || q.id === o.id || q.stopped || q.finished) continue;
+      const d = q.s - s, qy = Number.isFinite(q.y) ? q.y : 0;
+      if (d > -BIKE && d < o.s - s && qy > lo && qy < hi && !(d < 0 && Math.abs(qy - wy) >= Math.abs(qy - y))) return false;
+    }
+    return true;
+  }
+
+  /** Milieu (m) du groupe autour de r : position latérale moyenne des coureurs à moins de HEART_REACH m ; la sienne s'il est seul. */
+  function heart(field, r) {
+    let sum = 0, n = 0;
+    for (const o of field) {
+      if (o.id === r.id || o.stopped || o.finished || !Number.isFinite(o.y) || Math.abs(o.s - r.st.s) > HEART_REACH) continue;
+      sum += o.y; n++;
+    }
+    return n ? sum / n : r.lat.y;
+  }
+
+  /** Meilleure place libre à portée (roue de l'entrée renvoyée) : avancée, au cœur du groupe plutôt qu'au bord, plus loin devant que la roue w qu'on suit ; null s'il n'y en a pas. */
+  function openSlot(field, r, w, filter) {
+    const s = r.st.s, from = (w ? Math.max(BIKE, w.s - s) : BIKE) + SLOT_GAIN;
+    const mid = heart(field, r);
+    let best = null, bestV = -Infinity;
+    for (const o of field) {
+      if (o.id === r.id || o.stopped || o.finished || (filter && !filter(o))) continue;
+      const d = o.s - s, val = d - HEART_K * Math.abs((Number.isFinite(o.y) ? o.y : 0) - mid); // plus loin devant, et plus au cœur
+      if (d < from || d - BIKE > SLOT_MAX || val <= bestV) continue;
+      if (slotOpen(field, r, o)) { best = o; bestV = val; }
+    }
+    return best;
   }
 
   /** Décalage d'un rang demandé par le joueur (← : dir = −1, → : +1), pendant quelques secondes. */
@@ -924,7 +956,7 @@
 
   PYR.peloton = {
     RIDER_W, LANE, MIN_DY, EDGE, MAX_R, RELAY_FRONT, ROW,
-    halfWidth, halfAhead, yaw, pair, field, state, setY, steer, guard, resolve, pickWheel, nudge, steerTo, lanes, grid, place,
+    halfWidth, halfAhead, yaw, pair, field, state, setY, steer, guard, resolve, pickWheel, slotOpen, openSlot, nudge, steerTo, lanes, grid, place,
     lineWeights, cornerAhead, pathFactor, applyLine,
   };
 })(globalThis.PYR = globalThis.PYR || {});
