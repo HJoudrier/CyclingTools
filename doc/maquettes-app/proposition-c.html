@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<!-- author : Hugo Joudrier-Faure -->
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Proposition C « Affiches »</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Sofia+Sans:wght@500;700;800&display=swap">
+<style>
+/* Chaque parcours est une affiche de course. La partie se règle en complétant une phrase, collée sous l'affiche. */
+*{box-sizing:border-box;min-width:0}html,body{height:100%;margin:0}
+body{font:500 16px/1.35 "Sofia Sans",system-ui,sans-serif;color:#2a0f1f;background:#ff8f6b;overflow:hidden}
+button,a{font:inherit;color:inherit;text-decoration:none;border:0;background:none;cursor:pointer;padding:0;text-align:left}
+:focus-visible{outline:4px solid #2a0f1f;outline-offset:3px}
+h1,h2,.go,.ph{font-family:"Dela Gothic One",Impact,sans-serif;font-weight:400;line-height:1.02;margin:0}
+.mur{position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1.62fr) minmax(0,1fr);gap:2.6vw;padding:7.5vh 3vw 4vh}
+.nav{position:fixed;left:3vw;right:3vw;top:0;height:7.5vh;min-height:44px;display:flex;justify-content:space-between;align-items:center;font-weight:800}.nav a{min-height:44px;display:grid;place-content:center}
+.aff{position:relative;background:#fff;padding:clamp(8px,.9vw,16px);box-shadow:0 22px 40px -18px #7a1f2c99;display:flex}
+.aff .im{flex:1;background:center/cover;position:relative;overflow:hidden}
+.aff h1{position:absolute;left:3%;right:3%;top:3%;font-size:clamp(30px,6.5vw,112px);color:var(--t);text-wrap:balance}
+.aff .p{position:absolute;left:0;right:0;bottom:0;background:var(--c);color:#fff;padding:clamp(8px,1.2vw,20px) 3%;display:flex;gap:3vw;align-items:end;justify-content:space-between;font-weight:800;font-size:clamp(14px,1.5vw,24px)}.aff .p svg{width:46%;height:clamp(28px,8vh,74px)}
+.col{display:flex;flex-direction:column;gap:2.6vh}
+.min{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.min button{background:#fff;padding:5px;display:block;box-shadow:0 8px 16px -8px #7a1f2c99}.min img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}.min span{display:block;font-weight:800;font-size:clamp(13px,1vw,16px);padding:6px 3px 2px;line-height:1.1}.min [aria-pressed=true]{background:#2a0f1f;color:#fff}
+.ph{flex:1;font-size:clamp(18px,2.15vw,35px);line-height:1.42;align-content:center}.ph span{white-space:nowrap}.ph button{display:inline;white-space:nowrap;border-bottom:4px solid #2a0f1f;line-height:1.1}.ph button[aria-expanded=true]{background:#2a0f1f;color:#fff;box-shadow:0 0 0 7px #2a0f1f;border-color:#2a0f1f}
+.go{background:#2a0f1f;color:#fff;font-size:clamp(24px,3vw,50px);min-height:clamp(64px,12vh,112px);text-align:center}
+.w{position:fixed;inset:0;display:grid;grid-template-columns:1.7fr 1fr 1fr;grid-template-rows:1.25fr 1fr;gap:1.6vw;padding:8vh 3vw 4vh}
+.w a{background:#fff;padding:clamp(6px,.8vw,14px);display:flex;box-shadow:0 22px 40px -18px #7a1f2c99}.w a:first-child{grid-row:1/3}.w a:nth-child(2){grid-column:2/4}
+.w div{flex:1;background:center/cover;position:relative}.w h2{position:absolute;left:4%;top:4%;font-size:clamp(22px,3.2vw,56px);color:var(--t)}.w a:first-child h2{font-size:clamp(50px,9.4vw,170px)}
+.w p{position:absolute;left:0;right:0;bottom:0;margin:0;background:var(--c);color:#fff;padding:.7em 4%;font-weight:700;font-size:clamp(14px,1.2vw,19px)}.w a:first-child p{font-size:clamp(16px,1.6vw,26px)}
+@media(max-height:480px){.mur{padding:44px 16px 12px;gap:16px;grid-template-columns:1.15fr 1fr}.min{gap:6px}.min img{display:none}.min button{padding:3px 7px;min-height:44px;display:grid;align-content:center}.min span{font-size:13px;padding:0}.ph{font-size:16px;line-height:1.45}.col{gap:8px}.go{min-height:54px;font-size:24px}.aff h1{font-size:34px}.w{padding-top:44px}}
+@media(max-width:640px) and (min-height:481px){.mur{grid-template-columns:1fr;grid-template-rows:42% 1fr;padding:52px 16px 14px;gap:16px}.min{gap:8px}.min img{aspect-ratio:16/9}.min span{font-size:13px}.ph{font-size:19px;line-height:1.55}.aff h1{font-size:44px}.col{gap:12px}.w{grid-template:1.6fr 1fr 1fr/1fr 1fr;padding:52px 16px 16px;gap:12px}.w a:first-child{grid-row:1;grid-column:1/-1}.w a:nth-child(2){grid-column:1/-1}.w h2{font-size:22px}.w a:first-child h2{font-size:68px}.w a:nth-child(n+3) p{font-size:13px}}
+</style></head><body><script src="maquettes.js"></script><script>
+const TON={hc:['#e2362f','#2a0f1f'],marmottes:['#0f6d54','#fff'],campagne:['#1c56c9','#fff']};
+const V={ouvre:'route',
+jouer(){const k=V.ouvre,r=pris('route'),[c,t]=TON[r.alt];const mot=(j,s)=>`<button data-k="${j}" aria-expanded="${j===k}">${s||pris(j).nom}</button>`;const img=k==='route'?r.img:pris(k).img;
+return `<nav class="nav"><a href="#accueil">Wattlas</a><a href="#accueil">Quitter</a></nav><main class="mur"><section class="aff" style="--c:${c};--t:${k==='route'?t:'#fff'}"><div class="im" style="background-image:url(img/${img}.jpg)"><h1 style="${k==='route'&&t!=='#fff'?'':'text-shadow:0 3px 22px #0009'}">${pris(k).nom}</h1><div class="p"><span>${k==='route'?`${r.km} km<br>${r.dp} m à grimper`:pris(k).dit}</span><svg viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true"><polygon fill="#fff" points="0,60 ${pts(ligne(r.alt,300,60))} 300,60"/></svg></div></div></section>
+<section class="col"><div class="min">${CHOIX[k].liste.map((o,i)=>`<button data-k="${k}" data-i="${i}" aria-pressed="${i===E[k]}"><img src="img/${o.img}.jpg" alt=""><span>${o.nom}</span></button>`).join('')}</div>
+<div class="ph">Je roule ${mot('route',['le Col hors catégorie','le Col des Marmottes','la Balade en campagne'][E.route])} avec <span>${mot('coureur',['mon coureur','une équipe entière','une star du World Tour'][E.coureur])},</span> contre <span>${mot('rivaux',['un peloton de 40','les stars du World Tour','personne'][E.rivaux])},</span> en style <span>${mot('style')},</span> <span>${mot('vr',['sans casque VR','avec un casque VR'][E.vr])},</span> <span>${mot('pedales',['sur mon home trainer','avec les boutons'][E.pedales])}.</span></div><button class="go">C’est parti</button></section></main>`},
+accueil(){const A=[['#jouer','col','Jouer','Col hors catégorie, contre un peloton de 40. Le départ est prêt.','#e2362f','#2a0f1f'],['#accueil','marmottes','S’entraîner','Tes séances et ta saison, sur home trainer ou dehors.','#0f6d54','#fff'],['#accueil','campagne','Préparer','Parcours, vélo, effort.','#1c56c9','#fff'],['#accueil','heros','Rouler','Le compteur, sur ton guidon.','#2a0f1f','#2a0f1f']];
+return `<nav class="nav"><a>Wattlas</a><a>Toi, 72 kg, 250 W</a></nav><main class="w">${A.map(a=>`<a href="${a[0]}" style="--c:${a[4]};--t:${a[5]}"><div style="background-image:url(img/${a[1]}.jpg)"><h2 style="${a[5]==='#fff'?'text-shadow:0 2px 14px #0008':''}">${a[2]}</h2><p>${a[3]}</p></div></a>`).join('')}</main>`}};
+monter(V);
+</script></body></html>
