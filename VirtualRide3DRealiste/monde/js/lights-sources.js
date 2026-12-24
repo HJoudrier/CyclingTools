@@ -85,7 +85,7 @@ export class Sources {
     this.mat = lampMaterial(this.engine);
     this.masts = [];
     const R = this.world.roadside;
-    for (const p of R.lamps) this._street(p, this.world.landscape.heightAt(p.x, p.z));
+    for (const p of R.lamps) this._street(p, R.decor.site.ground(p.x, p.z));
     R.windows.forEach((w, i) => this._window(w, i));
     this._race();
     if (this.masts.length) this.mastMesh = this._mesh(mastGeometry(), this.masts.length, true);

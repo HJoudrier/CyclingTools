@@ -16,7 +16,8 @@ const SHOPS = [
 
 /** Outils de placement le long de la route : position, sol, collisions. */
 export class Site {
-  constructor({ L, route, path, halfAt }) { this.L = L; this.route = route; this.path = path; this.half = L.roadHalf; this.halfAt = halfAt || (() => L.roadHalf); this.boxes = []; this._q = {}; this._o = {}; this._n = {}; }
+  /** ground(x, z) : altitude du sol affiché (défaut : le relief partagé, que le monde réaliste retaille près de la route). */
+  constructor({ L, route, path, halfAt, ground }) { this.L = L; if (ground) this.ground = ground; this.route = route; this.path = path; this.half = L.roadHalf; this.halfAt = halfAt || (() => L.roadHalf); this.boxes = []; this._q = {}; this._o = {}; this._n = {}; }
 
   /** Point à l'abscisse s, à lat m de l'axe (+ à droite) ; y : altitude de la chaussée ; tx, tz ; nx, nz : vers la route. */
   at(s, lat) {

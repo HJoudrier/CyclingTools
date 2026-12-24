@@ -30,10 +30,35 @@ export function sweep(g, S, side, lat, prof, s0, s1, step, base, masks) {
 /** Pose le repère local au point p : x le long de la route, z vers la route. */
 export const stand = (g, p, y = p.y) => g.push().place(p.x, y, p.z, p.nx, p.nz);
 
-/** Glissière métallique : lisse à double onde, poteaux et écarteurs. */
+/**
+ * Soubassement d'une glissière : là où l'accotement tombe à pic, un mur de soutènement en pierre, coiffé d'une longrine, descend jusqu'au
+ * sol et porte les poteaux. [lat0, lat1] : épaisseur du mur depuis l'axe.
+ */
+function footing(g, S, side, lat0, lat1, s0, s1) {
+  const n = Math.max(1, Math.round((s1 - s0) / 2)), P = []; let any = false;
+  for (let i = 0; i <= n; i++) {
+    const s = s0 + (s1 - s0) * i / n, p = S.at(s, side * lat1), low = Math.min(S.ground(p.x, p.z), S.ground(p.x - p.nx * 0.5, p.z - p.nz * 0.5)), q = S.at(s, side * lat0);
+    P.push({ s, p, q, low, gap: p.y - low }); if (p.y - low > 0.45) any = true;
+  }
+  if (!any) return;
+  const T = 0.02, B = 0.24;      // dessus de la longrine et son épaisseur (m)
+  const face = (a, b, ya, yb, za, zb, k) => { const i0 = g.nv; g.v(a.x, ya, a.z, k * -a.nx, 0, k * -a.nz, a.s, ya - a.y); g.v(b.x, yb, b.z, k * -b.nx, 0, k * -b.nz, b.s, yb - b.y); g.v(b.x, zb, b.z, k * -b.nx, 0, k * -b.nz, b.s, zb - b.y); g.v(a.x, za, a.z, k * -a.nx, 0, k * -a.nz, a.s, za - a.y); g._oriented(i0, i0 + 1, i0 + 2, i0 + 3); };
+  for (let i = 0; i < n; i++) {
+    const a = P[i], b = P[i + 1]; let near = 0; for (let k = Math.max(0, i - 3); k <= Math.min(n, i + 4); k++) near = Math.max(near, P[k].gap);
+    if (near <= 0.45) continue;      // la longrine déborde un peu de chaque côté du vide : elle reste d'un seul tenant
+    g.tex(TEX.RUBBLE, [0.40, 0.375, 0.33]).masks(0.45, 0.1, 0.5, 0.35); face(a.p, b.p, a.p.y - B, b.p.y - B, Math.min(a.low, a.p.y - B) - 0.8, Math.min(b.low, b.p.y - B) - 0.8, 1);
+    M.granite(g, 1.05); g.masks(0.25, 0, 0.8, 0.3); face(a.p, b.p, a.p.y + T, b.p.y + T, a.p.y - B, b.p.y - B, 1);
+    const i0 = g.nv; for (const [r, v] of [[a.q, 0], [b.q, 0], [b.p, 0.5], [a.p, 0.5]]) g.v(r.x, r.y + T, r.z, 0, 1, 0, r.s, v); g._oriented(i0, i0 + 1, i0 + 2, i0 + 3);
+    face(a.q, b.q, a.q.y + T, b.q.y + T, a.q.y - B, b.q.y - B, -1);
+  }
+  g.masks();
+}
+
+/** Glissière métallique : lisse à double onde, poteaux et écarteurs, sur un soubassement là où l'accotement tombe. */
 export function rail(g, S, side, s0, s1) {
   const L0 = g.lod === 0, W = L0 ? [[0, 0.44], [-0.02, 0.47], [-0.075, 0.51], [-0.075, 0.545], [-0.01, 0.585], [-0.01, 0.615], [-0.075, 0.655], [-0.075, 0.69], [-0.02, 0.73], [0, 0.76]] : [[0, 0.44], [-0.07, 0.53], [-0.01, 0.6], [-0.07, 0.68], [0, 0.76]];
   const lat = S.half + 0.75;
+  footing(g, S, side, lat - 0.12, lat + 0.42, s0, s1);
   M.galva(g).masks(0.18, 0, 0.35); sweep(g, S, side, lat, W.slice().reverse(), s0, s1, L0 ? 2 : 4);
   M.galva(g, 0.7).masks(0.4); if (L0) sweep(g, S, side, lat + 0.004, W, s0, s1, 4);
   for (let s = Math.ceil(s0 / 4) * 4; s < s1; s += 4) {

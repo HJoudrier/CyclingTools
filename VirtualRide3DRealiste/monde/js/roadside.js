@@ -19,6 +19,7 @@ import { PropBatch } from './props-batch.js';
 import { Site, planVillage, litWindows, footprint } from './village-plan.js';
 import { buildVillage } from './village-build.js';
 import { rail, bridge, stand } from './build-lines.js';
+import './slopes.js';
 import { M, KINDS, hash2 } from './build-kit.js';
 import { truss } from './props-kit.js';
 import { chimneyTops } from './build-house.js';
@@ -37,7 +38,8 @@ export class Roadside {
     this.crowd = []; this.lamps = []; this.windows = []; this.footprints = []; this.chimneys = [];
     this.textures = bakeBuildTextures(E.renderer, tier(world.Q, [512, 1024, 1024], [256, 512]));
     const signs = makeSigns(), o = { textures: this.textures, atlas: signs.texture, u: world.atmo.u };
-    const site = new Site({ L, route, path: world.path, halfAt: (s) => world.halfAt(s) });
+    const slopes = new globalThis.VRSlopes(route, L);      // le sol tel que le terrain le dessine : rien ne se pose sur un relief que les versants ont retaillé
+    const site = new Site({ L, route, path: world.path, halfAt: (s) => world.halfAt(s), ground: (x, z) => slopes.ground(x, z) });
     this.decor = { site, signs, plans: [], stream: new Stream(E, this.group, buildMaterial(E, o), world.budget), batch: new PropBatch(E, buildMaterial(E, o), signs) };
     for (const v of L.villages || []) this._village(v);
     this._lines();

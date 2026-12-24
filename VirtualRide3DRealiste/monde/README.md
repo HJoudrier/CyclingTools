@@ -146,6 +146,7 @@ Les fichiers sont dans `js/`, sauf mention contraire.
 | `clouds.js`, `froxels.js` | nuages volumétriques ; brouillard volumétrique |
 | `weather.js` | pluie, neige, sol mouillé ou enneigé |
 | `glsl.js`, `textures.js`, `mat-ground.js`, `mat-road.js`, `mat-lite.js`, `decals.js` | bruits ; textures procédurales ; matière du sol et de la route ; leurs versions pour téléphone et console portable ; décalcomanies |
+| `slopes.js` | versants et accotements : la hauteur du sol près de la route, commune au terrain et à tout ce qui s'y pose (clôtures, murets, glissières, maisons, piles de pont) |
 | `terrain.js`, `terrain-worker.js`, `road.js` | tuiles de terrain et leur calcul ; axe lissé et chaussée |
 | `foliage.js`, `vegetation.js`, `grass.js`, `scatter.js`, `impostor.js` | modèles d'arbres ; instances ; herbe ; couverture du sol ; imposteurs |
 | `veg-atlas.js`, `veg-ground.js`, `veg-material.js`, `veg-rocks.js`, `veg-rules.js` | feuillages ; ce que l'herbe sait du sol ; matériau ; rochers ; règles de répartition |

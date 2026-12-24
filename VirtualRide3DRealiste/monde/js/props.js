@@ -13,6 +13,22 @@ import { M, hash2 } from './build-kit.js';
 
 const V0 = { r: 0, g: 0, b: 0, copy() { return this; }, lerp() { return this; }, multiplyScalar() { return this; }, setRGB() { return this; }, offsetHSL() { return this; } };   // la couleur du sol n'intéresse pas ces règles
 
+/**
+ * Plus long passage de [s0, s1] où une clôture tient au sol : dy(s) donne l'écart au niveau de la route, ou null là où rien ne peut se
+ * poser ; un ressaut de plus d'un mètre d'un pas au suivant (2,5 m) coupe le passage. Renvoie [a, b], vide (a = b) si rien ne convient.
+ */
+export function holds(dy, s0, s1, step = 2.5) {
+  const n = Math.max(1, Math.round((s1 - s0) / step)); let best = [s0, s0], a = null, prev = 0;
+  for (let k = 0; k <= n; k++) {
+    const s = s0 + (s1 - s0) * k / n, v = dy(s);
+    if (v === null) { a = null; continue; }
+    if (a === null || Math.abs(v - prev) > 1) a = s;
+    if (s - a > best[1] - best[0]) best = [a, s];
+    prev = v;
+  }
+  return best;
+}
+
 export class Props {
   constructor(world) {
     this.world = world;
@@ -99,10 +115,13 @@ export class Props {
     for (const side of [-1, 1]) for (let s = R.iStart * this.sp + 10; s < end - LEN; s += LEN) {
       const zone = Math.floor(s / 380), z = hash2(zone, this.seed + side * 5); if (z > 0.62) continue;       // un peu moins de deux tronçons sur trois ; le reste respire
       if (this.inVillage(s, LEN) || this.R.L.bridgeMask[this.idx(s)]) continue;
-      const off = 4.2, ok = [0.08, 0.5, 0.92].every((t) => { const u = s + LEN * t, p = this.ground(u, side, off); if (this.rail(u, side) || Math.abs(p.dy) > 2.6 || !this.clear(p, 0.5, 0.5)) return false; const c = this.cover(p).cover; return c === C.MEADOW || c === C.ALPINE || c === C.ORCHARD || c === C.VINEYARD; });
-      if (!ok) continue;
-      const alt = R.y[this.idx(s)], kind = z < 0.16 || (south && z < 0.34) ? 'wall' : alt > 900 && z < 0.42 ? 'rail' : 'wire', lat = this.S.half + off, a = s, b = s + LEN * (this.h(s, 3) < 0.18 ? 0.86 : 1), p = this.S.at((a + b) / 2, side * lat), sd = Math.round(s) * 2 + (side > 0 ? 1 : 0);
-      this.part(p, LEN / 2 + 1, kind === 'wall' ? 16 : 22, kind === 'wire' ? 190 : 320, (g) => (kind === 'wall' ? dryWall(g, this.S, side, lat, a, b, 0.72 + 0.2 * this.h(s, 4), sd) : fence(g, this.S, side, lat, a, b, kind, sd)));
+      const off = 4.2, [a, b] = holds((u) => {
+        const p = this.ground(u, side, off); if (this.rail(u, side) || Math.abs(p.dy) > 2.6 || !this.clear(p, 0.5, 0.5)) return null;
+        const e = this.ground(u, side, off + 1), c = this.cover(p).cover; return Math.abs(e.y - p.y) < 0.9 && (c === C.MEADOW || c === C.ALPINE || c === C.ORCHARD || c === C.VINEYARD) ? p.dy : null;
+      }, s, s + LEN * (this.h(s, 3) < 0.18 ? 0.86 : 1));
+      if (b - a < 12) continue;
+      const alt = R.y[this.idx(s)], kind = z < 0.16 || (south && z < 0.34) ? 'wall' : alt > 900 && z < 0.42 ? 'rail' : 'wire', lat = this.S.half + off, p = this.S.at((a + b) / 2, side * lat), sd = Math.round(s) * 2 + (side > 0 ? 1 : 0);
+      this.part(p, (b - a) / 2 + 1, kind === 'wall' ? 16 : 22, kind === 'wire' ? 190 : 320, (g) => (kind === 'wall' ? dryWall(g, this.S, side, lat, a, b, 0.72 + 0.2 * this.h(s, 4), sd) : fence(g, this.S, side, lat, a, b, kind, sd)));
     }
   }
 

@@ -23,7 +23,7 @@ function worker(course) {
   const msgs = [], base = path.join(ROOT, 'VirtualRide3D/univers/js/');
   ctx = { msgs, postMessage: (m) => msgs.push(m) };
   globalThis.window = globalThis.window || globalThis; globalThis.self = globalThis.self || globalThis;
-  ctx.importScripts = (...f) => { globalThis.THREE = ctx.THREE; for (const x of f) vm.runInThisContext(fs.readFileSync(x, 'utf8'), { filename: x }); ctx.B3D = globalThis.window.B3D || globalThis.B3D; };
+  ctx.importScripts = (...f) => { globalThis.THREE = ctx.THREE; for (const f0 of f) { const x = path.isAbsolute(f0) ? f0 : path.join(MONDE, f0); vm.runInThisContext(fs.readFileSync(x, 'utf8'), { filename: x }); } ctx.B3D = globalThis.window.B3D || globalThis.B3D; };
   new Function('self', 'importScripts', fs.readFileSync(path.join(MONDE, 'terrain-worker.js'), 'utf8') + '\nself.T = { sampleAt, buildTile, get far() { return far; }, get L() { return L; }, get route() { return route; } };')(ctx, ctx.importScripts);
   // une montée en lacets de 6 km
   const points = course || Array.from({ length: 121 }, (_, i) => ({ lat: 45.2 + i * 0.00035, lon: 6.1 + 0.004 * Math.sin(i / 9), ele: 900 + i * 4 }));
@@ -39,6 +39,16 @@ test('terrain : les abords de la route gardent le relief du monde partagé', () 
   for (let i = 60; i < R.n - 60; i += 40) for (const lat of [-45, -20, -6, 0, 6, 20, 45]) {
     const x = R.x[i] - R.tz[i] * lat, z = R.z[i] + R.tx[i] * lat;
     assert.ok(Math.abs(T.sampleAt(x, z, a).h - T.L.sample(x, z, b).h) < 1e-6, `à ${lat} m de la route`);
+  }
+});
+
+test('terrain : les objets du bord de la route se posent sur le relief affiché, à-pics compris', () => {
+  const { T } = worker(), R = T.route, S = new globalThis.VRSlopes(R, T.L), a = {};
+  for (let i = 60; i < R.n - 60; i += 25) for (const lat of [-12, -8.4, -5, 5, 8.4, 12]) {
+    const x = Math.round((R.x[i] - R.tz[i] * lat) / 2) * 2, z = Math.round((R.z[i] + R.tx[i] * lat) / 2) * 2;
+    assert.ok(Math.abs(T.sampleAt(x, z, a, 8).h - S.ground(x, z)) < 1e-4, `nœud à ${lat} m de la route`);
+    const m = S.ground(x + 1, z + 1), q = (S.ground(x, z) + S.ground(x + 2, z) + S.ground(x, z + 2) + S.ground(x + 2, z + 2)) / 4;
+    assert.ok(Math.abs(m - q) < 1e-4, 'interpolé comme la maille du terrain');
   }
 });
 
