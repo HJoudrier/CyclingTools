@@ -281,7 +281,7 @@
 
   function accel(S, v, P, c) {
     const vd = v > 0.5 ? v : 0.5;
-    let Fd = S.eta * P / vd;
+    let Fd = S.eta * P * (c.gain > 0 ? c.gain : 1) / vd;     // gain : séance d'entraînement (scenario.js), 1 partout ailleurs
     if (Fd > S.fMax) Fd = S.fMax;
     const va = v + c.wh;
     const Fa = 0.5 * c.rho * S.cda * (c.cdaK > 0 ? c.cdaK : 1) * Math.sqrt(va * va + c.wc * c.wc) * va;
@@ -669,6 +669,7 @@
       let vS = v, sS = st.s, brk = false, prog = false;
       for (let q = 0; q < n; q++) {
         const cc = q === 0 ? cond : conditions(ctx, sS, t, sc);
+        if (q) sc.gain = cond.gain;
         const b1 = accel(S, vS, P, cc);
         let w1 = vS + h * b1; if (w1 < 0) w1 = 0;
         const b2 = accel(S, w1, P, cc);

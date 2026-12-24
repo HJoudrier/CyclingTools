@@ -65,7 +65,7 @@
     return C.memo[kind];
   }
   /** Un élément par son identifiant : le projet en cours (PROJECT_ID : ce qui est choisi sur l'accueil du site), la bibliothèque ou, pour un athlète, un coureur du World Tour. */
-  const find = (kind, id) => (id === PROJECT_ID ? projectItem(kind) : null) || items(kind).find((x) => x.id === id) || (kind === 'athlete' && PYR.pros ? PYR.pros.find(id) : null);
+  const find = (kind, id) => (id === PROJECT_ID ? projectItem(kind) : null) || items(kind).find((x) => x.id === id) || (kind === 'athlete' && PYR.pros ? PYR.pros.find(id) : kind === 'route' && PYR.partie ? PYR.partie.demo(id) : null);
   /** Identifiant choisi s'il existe encore, sinon le premier proposé ('' s'il n'y en a pas). */
   const pickId = (kind, id) => (find(kind, id) ? id : (items(kind)[0] ? items(kind)[0].id : ''));
 
@@ -100,6 +100,14 @@
     return { item: it, sent, error };
   }
 
+  /** Données d'un parcours (comme la bibliothèque les range) pour une trace [[lat, lng, altitude]…], allégée à 3 000 points au plus. */
+  function routeFromPoints(name, all) {
+    let pts = all;
+    if (pts.length > 3000) { const k = (pts.length - 1) / 2999; pts = Array.from({ length: 3000 }, (_, i) => all[Math.round(i * k)]); }
+    const coords = pts.map((p) => [Math.round(p[0] * 1e6) / 1e6, Math.round(p[1] * 1e6) / 1e6, p[2] === null || p[2] === undefined ? null : Math.round(p[2] * 10) / 10]);
+    return { route: { name, mode: 'fastbike', fixed: null, waypoints: [{ lat: coords[0][0], lng: coords[0][1] }, { lat: coords[coords.length - 1][0], lng: coords[coords.length - 1][1] }], legs: [{ coords }] }, surfaces: [], winds: [], feedZones: [], checkpoints: [] };
+  }
+
   /**
    * Parcours d'un fichier GPX (une simple trace, ou un parcours complet exporté par PaceYourRide) : ce qui se range dans la bibliothèque
    * ({route, surfaces, winds…}) et son nom. La trace est allégée (au plus 3 000 points) ; sans altitude dans le fichier, le parcours n'a pas de dénivelé.
@@ -108,11 +116,8 @@
     const parsed = PYR.services.parseGpx(text);
     const full = PYR.routeFile.restore(parsed);
     if (full) return { name: String(full.route && full.route.name || parsed.name || '').trim(), data: full };
-    let pts = parsed.points;
-    if (pts.length > 3000) { const k = (pts.length - 1) / 2999; pts = Array.from({ length: 3000 }, (_, i) => parsed.points[Math.round(i * k)]); }
-    const coords = pts.map((p) => [Math.round(p[0] * 1e6) / 1e6, Math.round(p[1] * 1e6) / 1e6, p[2] === null || p[2] === undefined ? null : Math.round(p[2] * 10) / 10]);
     const name = String(parsed.name || '').trim().slice(0, 60);
-    return { name, hasEle: parsed.hasEle, data: { route: { name, mode: 'fastbike', fixed: null, waypoints: [{ lat: coords[0][0], lng: coords[0][1] }, { lat: coords[coords.length - 1][0], lng: coords[coords.length - 1][1] }], legs: [{ coords }] }, surfaces: [], winds: [], feedZones: [], checkpoints: [] } };
+    return { name, hasEle: parsed.hasEle, data: routeFromPoints(name, parsed.points) };
   }
 
   /**
@@ -142,5 +147,5 @@
     return route;
   }
 
-  PYR.libCache = { PROJECT_ID, localProject, current: projectItem, state: C, load, save, items, find, pickId, profileOf, refresh, store, routeFromGpx, compose };
+  PYR.libCache = { PROJECT_ID, localProject, current: projectItem, state: C, load, save, items, find, pickId, profileOf, refresh, store, routeFromGpx, routeFromPoints, compose };
 })(globalThis.PYR = globalThis.PYR || {});

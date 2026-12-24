@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<!-- author : Hugo Joudrier-Faure -->
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#181428">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>S'entraîner — Wattlas</title>
+  <meta name="description" content="Des séances de home trainer qui deviennent des courses : bibliothèque, éditeur, plan d'entraînement, fichiers ZWO, FIT, MRC et ERG.">
+  <link rel="icon" href="../Commun/img/marque/course.svg" type="image/svg+xml">
+  <link rel="preload" href="../Commun/polices/anybody.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../Commun/css/plein.css">
+  <link rel="stylesheet" href="entrainer.css">
+</head>
+<body>
+  <!-- rempli par entrainer.js : les séances, le plan, l'éditeur -->
+  <div class="ecran">
+    <header class="haut">
+      <a class="marque" href="../index.html">Wattlas</a>
+      <nav id="onglets" aria-label="S'entraîner">
+        <button type="button" data-v="seances">Séances</button>
+        <button type="button" data-v="plan">Mon plan</button>
+        <button type="button" data-v="editeur">Éditeur</button>
+      </nav>
+    </header>
+    <main id="vue"></main>
+  </div>
+  <input type="file" id="fichier" accept=".zwo,.fit,.mrc,.erg,.json,.xml" hidden>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <script src="../Commun/js/boot.js" data-app="entrainer"></script>
+</body>
+</html>

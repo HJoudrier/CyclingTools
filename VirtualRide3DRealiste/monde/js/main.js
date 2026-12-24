@@ -225,7 +225,7 @@ const App = {
     this._bench = 'fini';
     this.last = 0;
     el.style.pointerEvents = 'auto';
-    el.addEventListener('click', () => { this._bench = null; el.style.pointerEvents = ''; this.perf.set(this._stats); el.classList.toggle('hidden', !this._stats); }, { once: true });
+    el.addEventListener('click', () => { this._bench = null; el.style.pointerEvents = ''; this.perf.set(this._stats); el.classList.toggle('hidden', !this._stats); if (this.driver.post) this.driver.post({ type: 'settings', open: false }); }, { once: true });
   },
 
   /* ---------- interface de la vue ---------- */
@@ -254,7 +254,7 @@ const App = {
     // page cachée (appel, autre application) : le son se tait ; l'image s'arrête d'elle-même
     document.addEventListener('visibilitychange', () => this.sound.hush(document.hidden));
     $('b-quality').addEventListener('click', () => $('menu').classList.toggle('hidden'));
-    $('m-close').addEventListener('click', () => $('menu').classList.add('hidden'));
+    $('m-close').addEventListener('click', () => { $('menu').classList.add('hidden'); if (this.driver.post) this.driver.post({ type: 'settings', open: false }); });
     // style et qualité : le choix est gardé, puis le monde rechargé ; l'adresse ne doit plus imposer l'ancien
     const choice = (box, list, now, key, param) => {
       for (const [id, label] of list) {

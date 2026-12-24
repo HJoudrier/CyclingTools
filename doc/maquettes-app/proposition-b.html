@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<!-- author : Hugo Joudrier-Faure -->
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Proposition B « Maillots et bornes »</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:ital,wght@0,800;1,900&family=Sofia+Sans:wght@500;700;800&display=swap">
+<style>
+/* Le profil du parcours découpe le monde, le fond prend le maillot en jeu, et chaque réglage est une borne kilométrique au bord de la route. */
+*{box-sizing:border-box;min-width:0}html,body{height:100%;margin:0}
+body{font:500 16px/1.3 "Sofia Sans",system-ui,sans-serif;color:#1a1a1a;background:#fff;overflow:hidden}
+button,a{font:inherit;color:inherit;text-decoration:none;border:0;background:none;cursor:pointer;padding:0}
+:focus-visible{outline:4px solid #1a1a1a;outline-offset:3px}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+h1,h2,.go,.chif b,.borne i{font-family:"Sofia Sans Extra Condensed",Impact,sans-serif;font-weight:900;font-style:italic;line-height:.86;margin:0}
+.pois{background:#fff radial-gradient(circle,#e3122a 0 34%,transparent 35.5%) 0 0/clamp(64px,8vw,130px) clamp(64px,8vw,130px)}.jaune{background:#ffd200}.vert{background:#12a150}
+.scene{position:fixed;inset:0}.scene>svg{position:absolute;inset:0;width:100%;height:100%}
+.plaque{position:fixed;left:0;top:0;width:min(50vw,800px);padding:2.6vw 2.4vw 2vw 3vw;background:#fff}
+h1{font-size:clamp(38px,8.2vw,134px);text-transform:none}
+.chif{display:flex;gap:2vw;margin:.9vw 0 1.4vw;font-size:clamp(13px,1.2vw,18px)}.chif b{font-size:clamp(24px,3vw,48px);margin-right:.15em}
+.op{display:flex;flex-wrap:wrap;gap:8px}.op button{padding:0 16px;min-height:44px;border:2px solid #1a1a1a;font-weight:700;font-size:clamp(14px,1.1vw,17px)}.op [aria-pressed=true]{background:#1a1a1a;color:#fff}
+.bornes{position:fixed;left:3vw;right:3vw;bottom:0;display:grid;grid-template-columns:repeat(6,1fr) minmax(170px,1.7fr);gap:1.1vw;align-items:end}
+.borne{background:#fbfaf4;border-radius:clamp(28px,5vw,80px) clamp(28px,5vw,80px) 0 0;overflow:hidden;text-align:center;height:clamp(104px,20.5vh,190px);display:flex;flex-direction:column;box-shadow:inset -12px 0 0 #1a1a1a14;transition:height .18s}
+.borne span{background:#ffd200;display:block;padding:14px 6px 7px;font-weight:800;font-size:clamp(13px,1.05vw,17px);box-shadow:inset -12px 0 0 #1a1a1a14}
+.borne i{flex:1;display:grid;place-content:center;padding:4px 8px;font-size:clamp(17px,2vw,32px);line-height:.92}
+.borne[aria-expanded=true]{height:clamp(120px,25vh,232px)}.borne[aria-expanded=true] span{background:#e3122a;color:#fff}
+.go{align-self:end;height:clamp(76px,15vh,140px);margin-bottom:3.4vh;background:#1a1a1a;color:#fff;font-size:clamp(30px,4.3vw,70px);display:grid;place-content:center}
+.nav{position:fixed;right:3vw;top:3vh;display:flex;gap:10px;font-weight:800}.nav a{background:#1a1a1a;color:#fff;padding:0 18px;min-height:44px;display:grid;place-content:center}
+.b{position:fixed;inset:0;display:grid;grid-template-rows:2.1fr 1fr 1fr 1fr}
+.b a{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);align-items:center;padding:0 3vw;position:relative;overflow:hidden}
+.b h2{font-size:clamp(34px,min(8vw,15vh),124px)}.b a:first-child h2{font-size:clamp(70px,min(19vw,33vh),300px)}.b p{margin:0;font-weight:700;font-size:clamp(14px,1.5vw,23px);max-width:36ch;justify-self:end}
+.b a:first-child{padding-left:0}.b a:first-child h2{background:#fff;padding:0 .18em 0 3vw;width:max-content;max-width:100%;height:100%;display:grid;align-content:center}.b a:first-child p{background:#fff}.b a:first-child p{padding:18px 22px;max-width:34ch}.b .monde{background:linear-gradient(0deg,#fff 34%,#0080c8 34% 43%,#e3122a 43% 52%,#1a1a1a 52% 61%,#ffd200 61% 70%,#12a150 70% 79%,#fff 79%)}
+.b .monde{padding-left:0}.b .monde h2{background:#fff;padding:0 .2em 0 3vw;width:max-content;height:100%;display:grid;align-content:center}.b .monde p{background:#fff;padding:.3em .6em}.b .vert{color:#fff}.b .vert p{color:#fff;font-size:clamp(17px,1.7vw,25px);font-weight:800}
+@media(max-height:480px){.plaque{width:50vw;padding:10px 14px 10px 3vw}h1{font-size:44px}.op button{padding:0 10px;font-size:13px}.chif{margin:4px 0 8px}.bornes{gap:6px;grid-template-columns:repeat(6,1fr) 1.4fr}.borne{height:92px;border-radius:30px 30px 0 0}.borne[aria-expanded=true]{height:106px}.borne span{padding:9px 2px 4px;font-size:12px}.borne i{font-size:17px;padding:2px}.go{height:64px;font-size:34px;margin-bottom:10px}}
+@media(max-width:640px) and (min-height:481px){.plaque{left:0;right:0;top:0;width:auto;padding:70px 16px 16px}h1{font-size:64px}.chif{gap:18px;margin:8px 0 14px}.nav{top:12px;right:16px;left:16px;justify-content:space-between}.bornes{left:12px;right:12px;gap:8px;grid-template-columns:repeat(3,1fr);bottom:92px}.borne,.borne[aria-expanded=true]{height:112px;border-radius:44px 44px 0 0}.borne i{font-size:21px}.go{position:fixed;left:0;right:0;bottom:0;height:76px;margin:0;font-size:46px}.b a{grid-template-columns:1fr;align-content:center;gap:8px}.b p{justify-self:start;font-size:15px}.b h2{font-size:56px}.b a:first-child h2{font-size:112px}.b a:first-child h2,.b .monde h2{height:auto;padding:0 .2em .08em 16px}.b a:first-child p,.b .monde p{margin-left:16px}.b a:first-child p{padding:10px 12px}}
+@media(prefers-reduced-motion:reduce){.borne{transition:none}}
+</style></head><body><script src="maquettes.js"></script><script>
+const MAILLOT={hc:'pois',marmottes:'jaune',campagne:'vert'};
+const V={ouvre:'route',
+jouer(){const k=V.ouvre,r=pris('route'),w=innerWidth,h=innerHeight,H=h*(h<480?.8:w<640?.56:.86),P=ligne(r.alt,w,h,H/h*(r.alt==='campagne'?.62:.98)),L=pts(P);const img=k==='style'||k==='rivaux'||k==='coureur'?pris(k).img:r.img;
+const cote=img==='col'||img==='marmottes'?0:w*.22;
+const haut=Math.min(...P.map(p=>p[1]));
+return `<div class="scene ${MAILLOT[r.alt]}"><svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><defs><clipPath id="c"><polygon points="0,${h} ${L} ${w},${h}"/></clipPath></defs>${cote?`<image href="img/${img}.jpg" x="${cote-w+2}" y="${haut}" width="${w}" height="${h-haut}" preserveAspectRatio="xMidYMid slice" clip-path="url(#c)"/>`:""}<image href="img/${img}.jpg" x="${cote}" y="${haut}" width="${w}" height="${h-haut}" preserveAspectRatio="xMidYMid slice" clip-path="url(#c)"/><polyline points="${L}" fill="none" stroke="#1a1a1a" stroke-width="${Math.max(6,w/150)}" stroke-linejoin="round"/></svg></div>
+<nav class="nav"><a href="#accueil">Wattlas</a><a href="#accueil">Quitter</a></nav>
+<main class="plaque"><h1>${pris(k).nom}</h1><div class="chif">${k==='route'?`<span><b>${r.km}</b>km</span><span><b>${r.dp}</b>m à grimper</span>`:`<span>${pris(k).dit}</span>`}</div><div class="op">${CHOIX[k].liste.map((o,i)=>`<button data-k="${k}" data-i="${i}" aria-pressed="${i===E[k]}">${o.nom}</button>`).join('')}</div></main>
+<div class="bornes">${['route','coureur','rivaux','style','vr','pedales'].map(j=>`<button class="borne" data-k="${j}" aria-expanded="${j===k}"><span>${CHOIX[j].titre}</span><i>${pris(j).nom}</i></button>`).join('')}<button class="go">En selle</button></div>`},
+accueil(){return `<nav class="b"><a class="pois" href="#jouer"><h2>Jouer</h2><p>Col hors catégorie, contre un peloton de 40. Le départ est prêt.</p></a><a class="jaune" href="#accueil"><h2>S’entraîner</h2><p>Tes séances et ta saison, sur home trainer ou dehors.</p></a><a class="vert" href="#accueil"><h2>Préparer</h2><p>Tracer un parcours, régler ton vélo, calculer ton effort.</p></a><a class="monde" href="#accueil"><h2>Rouler</h2><p>Le compteur, sur ton guidon.</p></a></nav>`}};
+monter(V);
+</script></body></html>

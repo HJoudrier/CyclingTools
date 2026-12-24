@@ -1,0 +1,61 @@
+/* author : Hugo Joudrier-Faure */
+/* Wattlas — la séance pendant la course (Commun/js/jeu/coach.js) : la consigne à gauche, la frise de la séance en bas. */
+.co, .co-bar, .co-msg { font-variant-numeric: tabular-nums; color: #fff; }
+.co { --z: #fff; position: absolute; z-index: 1102; left: max(12px, env(safe-area-inset-left)); top: calc(max(12px, env(safe-area-inset-top)) + 46px); width: 268px; padding: 12px 14px; border-radius: 14px; background: rgba(28, 24, 48, .78); display: grid; gap: 6px; }
+.co[hidden], .co-bar[hidden], .co-msg[hidden], .co-gauge[hidden] { display: none; }
+.co header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.co-t { font-size: 18px; font-weight: 800; line-height: 1.1; }
+.co-rep { font-size: 15px; font-weight: 700; }
+.co-big { display: flex; justify-content: space-between; align-items: end; }
+.co-big small { display: block; font-size: 13px; }
+.co-big b { font-size: 38px; font-weight: 850; line-height: 1; letter-spacing: -.01em; }
+.co-big > div:first-child b { color: var(--z); }
+.co-big > div:last-child { text-align: right; }
+.co-gauge { position: relative; height: 10px; border-radius: 5px; background: rgba(255, 255, 255, .22); }
+.co-gauge u { position: absolute; inset: 0 40%; border-radius: 5px; background: rgba(255, 255, 255, .6); }
+.co-gauge i { position: absolute; top: -4px; width: 6px; height: 18px; margin-left: -3px; border-radius: 3px; background: #fff; box-shadow: 0 0 0 2px rgba(28, 24, 48, .9); transition: left .5s linear; }
+.co-gauge[data-s=ok] u { background: #33c27a; } .co-gauge[data-s=bas] i { background: #7fc0ff; } .co-gauge[data-s=haut] i { background: #ffb14d; }
+.co p { margin: 0; font-size: 14px; line-height: 1.3; }
+.co-gap { font-weight: 800; font-size: 16px !important; } .co-gap.ko { color: #ffb0a8; } .co-gap:empty, .co-say:empty { display: none; }
+.co-next { padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, .22); }
+.co-bias { display: flex; align-items: center; justify-content: space-between; }
+.co-bias span::before { content: "Intensité "; }
+.co-bias button { width: 44px; height: 44px; border: 0; border-radius: 10px; background: rgba(255, 255, 255, .16); color: #fff; font-size: 22px; font-weight: 800; cursor: pointer; }
+.co-bias button:hover { background: rgba(255, 255, 255, .28); }
+
+.co-bar { position: absolute; z-index: 1101; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); height: 54px; padding: 7px 76px 7px 10px; border-radius: 12px; background: rgba(28, 24, 48, .78); }
+.co-bar svg { width: 100%; height: 100%; display: block; }
+.co-bar > div { position: relative; height: 100%; }
+.co-cur { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1px; background: #fff; border-radius: 2px; }
+.co-tot { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-weight: 800; font-size: 17px; }
+
+.co-msg { position: absolute; z-index: 1103; left: 50%; top: 15%; transform: translateX(-50%); width: min(560px, 60vw); text-align: center; pointer-events: none; text-shadow: 0 2px 14px rgba(0, 0, 0, .75), 0 0 3px rgba(0, 0, 0, .6); }
+.co-msg.vu { animation: co-in .35s ease-out; }
+.co-msg strong { display: block; font-size: clamp(30px, 4.4vw, 58px); font-weight: 850; line-height: 1; }
+.co-msg p { margin: 8px 0 0; font-size: clamp(16px, 1.5vw, 21px); font-weight: 650; }
+.co-msg .co-verdict { margin: 0 0 10px; display: inline-block; padding: 5px 14px; border-radius: 999px; text-shadow: none; color: #1c1330; }
+.co-verdict.ok { background: #7fe0ac; } .co-verdict.ko { background: #ffc48a; }
+@keyframes co-in { from { opacity: 0; transform: translate(-50%, 14px); } }
+@media (prefers-reduced-motion: reduce) { .co-msg.vu { animation: none; } .co-gauge i { transition: none; } }
+
+.co-list { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.co-list li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 10px; border-radius: 8px; background: rgba(127, 127, 127, .16); }
+.co-list li.ko b { color: #d9822b; }
+
+/* pendant une séance, ni classement, ni tactiques, ni barre d'effort : la consigne les remplace */
+body[data-seance] .h3-rank, body[data-seance] .h3-dock, body[data-seance] .h3-dots, body[data-seance] .h3-w-next,
+body[data-seance] .h3p-round, body[data-seance] .h3p-effort, body[data-seance] .h3p-low, body[data-seance] .h3p-traj, body[data-seance] .h3p-boost, body[data-seance] .h3p-draft, body[data-seance] .h3p-pop, body[data-seance] .h3p-tl { display: none !important; }
+body[data-h3-hidden] .co, body[data-h3-monde] .co, body[data-h3-monde] .co-bar, body[data-h3-monde] .co-msg { display: none; }
+body:not([data-race]) .co, body:not([data-race]) .co-bar, body:not([data-race]) .co-msg { display: none; }
+
+/* téléphone couché : la consigne tient au-dessus de la frise, sans mordre sur la route */
+@media (max-height: 520px) {
+  .co { top: max(10px, env(safe-area-inset-top)); width: 188px; padding: 8px 12px; gap: 4px; border-radius: 12px; }
+  .co-t { font-size: 15px; } .co-rep { font-size: 13px; } .co-big b { font-size: 28px; } .co-big small { font-size: 12px; }
+  .co-say { display: none; } .co p, .co-gap { font-size: 13px !important; } .co-next { padding-top: 4px; }
+  .co-bias span::before { content: ""; } .co-bias button { width: 44px; height: 40px; }
+  .co-bar { height: 42px; padding: 5px 66px 5px 8px; bottom: max(8px, env(safe-area-inset-bottom)); }
+  .co-msg { top: 17%; width: 50vw; }
+}
+/* téléphone debout : l'écran demande de le tourner, rien ne passe par-dessus */
+@media (orientation: portrait) and (max-width: 600px) { .co, .co-bar, .co-msg { display: none; } }

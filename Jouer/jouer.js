@@ -1,0 +1,411 @@
+/* author : Hugo Joudrier-Faure */
+/* Wattlas — l'écran de jeu (Jouer/index.html) : le parcours, le coureur, les adversaires, le style visuel, le casque VR et les pédales, puis « C'est parti ».
+ * Tout tient sur un écran, sans défilement de page ; le fond montre le monde du choix ouvert. La partie (Commun/js/jeu/partie.js) est toujours complète :
+ * le départ est possible dès l'ouverture, avec la dernière partie jouée ou, la première fois, un parcours de démonstration.
+ *
+ * La course s'ouvre dans cette page, dans un cadre (VirtualRide3DRealiste/course.html ou VirtualRide3D/course.html, ?partie=1) : le plein écran pris au
+ * départ et le home trainer relié ici ne se perdent pas. L'écran de course retrouve cette page par PYR.partie.host() (sensors, quit). La carte 2D garde sa page.
+ *
+ * Clavier et manette : ← → d'un réglage à l'autre, ↑ ↓ dans la liste, Entrée ou A pour choisir, Échap ou B pour revenir, Start pour partir. */
+(function (PYR) {
+  'use strict';
+
+  const D = PYR.dom, P = PYR.partie, C = PYR.libCache, L = PYR.library, TG = PYR.teamGame, U = PYR.util;
+  const { $, $$, h } = D;
+  const ROOT = PYR.root, IMG = (n) => `${ROOT}Commun/img/monde/${n}.jpg`;
+  const SVG = 'http://www.w3.org/2000/svg';
+
+  const ICO = {
+    route: ['M2 19 8 8l4 6 4-9 6 14z'], coureur: ['M1.4 17a3.6 3.6 0 1 0 7.2 0 3.6 3.6 0 1 0-7.2 0', 'M15.4 17a3.6 3.6 0 1 0 7.2 0 3.6 3.6 0 1 0-7.2 0', 'M5 17l4-7h6l4 7M9 10l4 7 2-7M8 8h3M14 7h3'],
+    rivaux: ['M5 8a3 3 0 1 0 6 0 3 3 0 1 0-6 0', 'M14.6 9a2.4 2.4 0 1 0 4.8 0 2.4 2.4 0 1 0-4.8 0', 'M2 20c0-4 3-6 6-6s6 2 6 6M15 14c4 0 7 2 7 6'], style: ['M4 20c0-3 2-4 4-4 1 2 0 4-4 4z', 'M9 15 19 4l2 2L11 17z'],
+    vr: ['M3 8h18v9h-6l-2-3h-2l-2 3H3z'], pedales: ['M4 20h16M7 20l2-6h6l2 6', 'M7 9a5 5 0 1 0 10 0A5 5 0 1 0 7 9'], retour: ['M14 5l-7 7 7 7'], reglage: ['M4 7h10M18 7h2M4 17h2M10 17h10', 'M14 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0', 'M6 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0'],
+    carte: ['M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z', 'M9 4v14M15 6v14'], direct: ['M10 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0', 'M7 7a7 7 0 0 0 0 10M17 7a7 7 0 0 1 0 10M4 4a11 11 0 0 0 0 16M20 4a11 11 0 0 1 0 16'],
+  };
+  const TILES = ['route', 'coureur', 'rivaux', 'style', 'vr', 'pedales'];
+  const LEVEL = { weaker: 'moins forts que toi', equal: 'de ton niveau', stronger: 'plus forts que toi', mixed: 'de tous niveaux', worldtour: 'du World Tour', 'worldtour-top': 'les stars du World Tour' };
+  const STYLE_INFO = {
+    anime: { say: 'Le plus fluide au téléphone', img: 'campagne' }, realiste: { say: 'Lumière et matières physiques', img: 'realiste' }, cartoon: { say: 'Le seul qui se joue au casque VR', img: 'cartoon' },
+  };
+
+  const S = { p: P.read(), tab: 'route', sub: null, q: '', frame: null, vrOk: null, w: null, help: '', bg: 0, bgKey: '', live: null };
+  const power = () => PYR.sensors.power;
+
+  /* ---------- petits outils ---------- */
+  function ico(name) {
+    const s = document.createElementNS(SVG, 'svg');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ico'); s.setAttribute('aria-hidden', 'true');
+    for (const d of ICO[name]) { const p = document.createElementNS(SVG, 'path'); p.setAttribute('d', d); s.appendChild(p); }
+    return s;
+  }
+  const fmt = (x, d) => U.fmt(x, d || 0);
+  const initials = (n) => String(n || '?').split(/\s+/).filter(Boolean).map((w) => w[0]).slice(-2).join('').toUpperCase();
+  const plain = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const set = (patch) => { S.p = P.write(P.choose(S.p, patch)); S.help = ''; render(); };
+
+  /* ---------- parcours ---------- */
+
+  function routeInfo(it) {
+    const pr = C.profileOf(it), up = L.routeAscent(it.data), km = pr ? pr.length / 1000 : L.routeLength(it.data) / 1000;
+    return { pr, km, up, say: `${fmt(km, 1)} km` + (up === null ? '' : up < 12 * km ? `, ${fmt(up)} m à grimper, roulant` : `, ${fmt(up)} m à grimper`) };
+  }
+  /** Vue du monde qui ressemble au parcours : la montagne quand il grimpe, la campagne quand il roule. */
+  function routeView(it) {
+    if (it.demo) return { 'demo:hc': 'col', 'demo:col': 'marmottes', 'demo:campagne': 'campagne' }[it.id];
+    const i = routeInfo(it), k = i.up ? i.up / Math.max(1, i.km) : 0;
+    return k > 28 ? 'col' : k > 12 ? 'marmottes' : 'campagne';
+  }
+  /** Vignette d'un parcours à soi : sa ligne de profil. */
+  function profileArt(it) {
+    const pr = routeInfo(it).pr;
+    if (!pr) return ico('route');
+    const n = 64, a = Array.from({ length: n }, (_, i) => pr.ele[Math.round(i * (pr.n - 1) / (n - 1))]), lo = Math.min(...a), k = Math.max(Math.max(...a) - lo, 60);
+    const s = document.createElementNS(SVG, 'svg'), path = document.createElementNS(SVG, 'path');
+    s.setAttribute('viewBox', '0 0 160 90'); s.setAttribute('preserveAspectRatio', 'none'); s.setAttribute('aria-hidden', 'true');
+    path.setAttribute('d', 'M0 90 ' + a.map((e, i) => `L${(160 * i / (n - 1)).toFixed(1)} ${(80 - 62 * (e - lo) / k).toFixed(1)}`).join(' ') + ' L160 90Z');
+    path.setAttribute('fill', '#ffd9a8');
+    s.appendChild(path);
+    return s;
+  }
+  const cleanName = (it) => (it.project ? it.name.replace(/ · projet en cours$/, '') : it.name);
+
+  /** Séance d'entraînement : son dessin à la place du profil, et la course écrite pour elle. */
+  const Se = PYR.seance, seance = () => S.p.seance;
+  const seanceArt = (w) => { const s = PYR.seanceVue.chart(w, { height: 562, label: false }); s.setAttribute('style', 'padding:8px 6px 0'); return s; };
+  function panelSeance() {
+    const s = seance(), w = s.w, st = Se.stats(w), cur = P.route(Object.assign({}, S.p));
+    return {
+      title: w.name, say: `${Se.fmt(st.s)}, charge ${Math.round(st.tss)}. ${w.note || ''}`, bg: 'heros',
+      opts: [{ id: 'seance', name: 'Cette séance', say: PYR.scenario.story(PYR.scenario.write(w, { ftp: 250, mass: 82, seed: s.seed })).filter((e) => !['depart', 'retour', 'peloton', 'recup'].includes(e.eps[0])).map((e) => e.title.toLowerCase()).filter((x, i, a) => a.indexOf(x) === i).slice(0, 3).join(', ').replace(/^./, (c) => c.toUpperCase()) || 'Une sortie dans le peloton', art: () => seanceArt(w), on: true, act: () => {} },
+        { id: 'autre', name: 'Autre scénario', say: 'Mêmes efforts, une autre course', icon: 'route', act: () => set({ seance: Object.assign({}, s, { seed: 1 + Math.floor(Math.random() * 1e6) }) }) },
+        { id: 'seances', name: 'Choisir une autre séance', say: 'Bibliothèque, plan, éditeur', icon: 'pedales', href: ROOT + 'Entrainer/index.html' },
+        { head: 'Rouler sans séance' }, { id: cur.id, name: cleanName(cur), say: routeInfo(cur).say, img: cur.demo ? IMG(routeView(cur)) : null, art: cur.demo ? null : () => profileArt(cur), on: false, act: () => set({ route: cur.id }) }],
+    };
+  }
+
+  function panelRoute() {
+    if (seance()) return panelSeance();
+    const cur = P.route(S.p), curId = cur.id;
+    const row = (it) => ({ id: it.id, name: cleanName(it), say: (it.project ? 'Ouvert dans Préparer. ' : '') + routeInfo(it).say, img: it.demo ? IMG(routeView(it)) : null, art: it.demo ? null : () => profileArt(it), on: it.id === curId, act: () => set({ route: it.id }) });
+    const mine = C.items('route').map(row), demos = P.demos().map(row);
+    const opts = mine.length ? mine.concat([{ head: 'Parcours du jeu' }], demos) : demos;
+    return {
+      title: 'Choisis ton parcours', say: `${cleanName(cur)}. ${routeInfo(cur).say}.`, bg: routeView(cur), search: mine.length > 8 ? 'Chercher un parcours' : '',
+      opts: opts.concat([{ id: 'seances', name: 'Suivre une séance d’entraînement', say: 'La course s’écrit à partir de tes intervalles', icon: 'pedales', href: ROOT + 'Entrainer/index.html' }, { id: 'new', name: 'Ajouter un parcours', say: 'Le tracer, ou ouvrir un fichier GPX', icon: 'route', href: ROOT + 'PaceYourRide/bibliotheque.html' }]),
+    };
+  }
+
+  /* ---------- coureur ---------- */
+
+  function riderSay(it) {
+    const r = (it && it.data.rider) || {}, w = Number(r.weight), f = Number(r.ftp);
+    if (it && it.pro) return proSay(it);
+    return [w ? fmt(w, w % 1 ? 1 : 0) + ' kg' : '', f ? fmt(f) + ' W au seuil' : ''].filter(Boolean).join(', ') || 'Profil à compléter dans Préparer';
+  }
+  const proSay = (it) => `${PYR.pros.TEAMS[it.pro.team] || ''}, ${it.pro.typeLabel.toLowerCase()}, ${fmt(it.pro.wkg, 1)} W par kilo`;
+  const team = () => (S.p.team.on ? TG.findTeam(S.p.team.team) : null);
+  const riderName = (it) => (it ? cleanName(it) || 'Toi' : 'Toi');
+  const proRow = (it, on) => ({ id: it.id, name: it.name, say: proSay(it), letters: initials(it.name), color: PYR.pros.TEAM_COLORS[it.pro.team], photo: it.name, on, act: () => { S.sub = null; set({ athlete: it.id, team: Object.assign({}, S.p.team, { on: false }) }); } });
+
+  function panelCoureur() {
+    const t = team(), cur = P.athlete(S.p), curId = P.athleteId(S.p);
+    if (S.sub === 'equipes') {
+      return { title: 'Choisis ton équipe', say: 'Tu mènes huit coureurs, et tu passes de l’un à l’autre en course.', bg: 'peloton', back: true, opts: TG.teams().map((x) => ({
+        id: x.id, name: x.name, say: x.riders.slice(0, 2).map((r) => r.name).join(', '), letters: x.id.slice(0, 3), color: x.color, on: !!t && t.id === x.id,
+        act: () => { S.sub = null; set({ team: TG.normalize(Object.assign({}, S.p.team, { on: true, team: x.id }, t && t.id === x.id ? {} : { riders: [], plans: {} })) }); } })) };
+    }
+    if (S.sub === 'stars') {
+      const all = PYR.pros.all().slice().sort((a, b) => b.pro.level - a.pro.level || b.pro.wkg - a.pro.wkg);
+      return { title: 'Choisis une star', say: `${all.length} coureurs du World Tour, avec leur puissance estimée.`, bg: 'peloton', back: true, search: 'Chercher un nom ou une équipe', opts: all.map((it) => proRow(it, !t && it.id === curId)) };
+    }
+    const mine = C.items('athlete').map((it) => ({ id: it.id, name: riderName(it), say: riderSay(it), photoSrc: it.data.rider && it.data.rider.avatar, letters: initials(riderName(it)), on: !t && it.id === curId, act: () => set({ athlete: it.id, team: Object.assign({}, S.p.team, { on: false }) }) }));
+    if (!mine.length) mine.push({ id: '', name: 'Toi', say: '72 kg, 250 W au seuil : à régler dans Préparer', img: IMG('heros'), on: !t && !cur, act: () => set({ athlete: '', team: Object.assign({}, S.p.team, { on: false }) }) });
+    if (!t && cur && cur.pro && !mine.some((o) => o.id === cur.id)) mine.unshift(proRow(cur, true));
+    return {
+      title: 'Choisis ton coureur', say: t ? `${t.name} : tu mènes ${S.p.team.riders.length || 8} coureurs.` : `${riderName(cur)}. ${cur ? riderSay(cur) : '72 kg, 250 W au seuil'}.`, bg: t ? 'peloton' : 'heros',
+      opts: mine.concat([
+        { id: 'equipes', name: t ? t.name : 'Une équipe entière', say: t ? 'Changer d’équipe' : 'Tu passes d’un coureur à l’autre', img: IMG('peloton'), on: !!t, act: () => open('coureur', 'equipes') },
+        { id: 'stars', name: 'Une star du World Tour', say: `${PYR.pros.RIDERS.length} profils`, img: IMG('marmottes'), act: () => open('coureur', 'stars') },
+        { id: 'new', name: 'Ajouter un coureur', say: 'Ton poids, ta puissance, ta courbe record', icon: 'coureur', href: ROOT + 'PaceYourRide/bibliotheque.html' }]),
+    };
+  }
+
+  /* ---------- adversaires ---------- */
+
+  const RIVALS = [
+    { bots: 0, level: null, name: 'Personne', say: 'Seul avec le paysage', img: 'heros' },
+    { bots: 5, level: 'equal', name: 'Une échappée', say: '5 coureurs de ton niveau', img: 'marmottes' },
+    { bots: 40, level: 'equal', name: 'Un peloton', say: '40 coureurs de ton niveau', img: 'peloton' },
+    { bots: 40, level: 'stronger', name: 'Un peloton costaud', say: '40 coureurs plus forts que toi', img: 'peloton' },
+    { bots: 60, level: 'worldtour', name: 'Le peloton du World Tour', say: '60 professionnels tirés au hasard', img: 'peloton' },
+    { bots: 89, level: 'worldtour-top', name: 'Les stars du World Tour', say: '89 coureurs, les meilleurs', img: 'col' },
+  ];
+  const TEAM_RIVALS = [[0, 'Aucune autre équipe', 'Ton équipe, seule sur la route', 'heros'], [3, 'Trois équipes', 'Une petite course', 'marmottes'], [9, 'Neuf équipes', 'Un vrai peloton', 'peloton'], [12, 'Douze équipes', 'La grande bagarre', 'col']];
+  function rivals() {
+    if (team()) { const o = S.p.team.opp, r = TEAM_RIVALS.find((x) => x[0] === o); return { name: r ? r[1] : `${o} équipes`, say: r ? r[2] : 'Réglé dans les détails' }; }
+    const r = RIVALS.find((x) => x.bots === S.p.bots && (x.level === null || x.level === S.p.level));
+    return r || { custom: true, name: `${S.p.bots} coureur${S.p.bots > 1 ? 's' : ''}`, say: LEVEL[S.p.level], img: 'peloton' };
+  }
+  function panelRivaux() {
+    const now = rivals(), t = team();
+    const opts = t
+      ? TEAM_RIVALS.map(([n, name, say, img]) => ({ id: 't' + n, name, say, img: IMG(img), on: S.p.team.opp === n, act: () => set({ team: Object.assign({}, S.p.team, { opp: n }) }) }))
+      : (now.custom ? [now] : []).concat(RIVALS).map((r) => ({ id: `${r.bots}-${r.level}`, name: r.name, say: r.say, img: IMG(r.img), on: r === now, act: () => set(r.custom ? {} : { bots: r.bots, level: r.level || S.p.level }) }));
+    return { title: 'Choisis tes adversaires', say: `${now.name}. ${now.say.charAt(0).toUpperCase() + now.say.slice(1)}.`, bg: 'peloton', opts };
+  }
+
+  /* ---------- style, casque, pédales ---------- */
+
+  const styleName = () => (S.p.map ? 'Carte 2D' : P.STYLES[S.p.style].name);
+  function panelStyle() {
+    return { title: 'Choisis le style visuel', say: S.p.map ? 'La course se suit sur la carte, sans monde en 3D.' : `${styleName()}. ${STYLE_INFO[S.p.style].say}.`, bg: STYLE_INFO[S.p.style].img,
+      opts: Object.keys(P.STYLES).map((k) => ({ id: k, name: P.STYLES[k].name, say: STYLE_INFO[k].say, img: IMG(STYLE_INFO[k].img), on: !S.p.map && S.p.style === k, act: () => set({ style: k }) }))
+        .concat([{ id: 'carte', name: 'Carte 2D', say: 'Vu du ciel, pour la tactique', icon: 'carte', on: S.p.map, act: () => set({ map: true }) }]) };
+  }
+  function panelVr() {
+    const no = S.vrOk === false;
+    return { title: 'Avec un casque VR ?', bg: 'cartoon', help: no, say: no ? 'Aucun casque ici. Ouvre Wattlas dans le navigateur de ton casque (Meta Quest, par exemple).' : 'Le casque se joue dans le style Cartoon.',
+      opts: [{ id: 'sans', name: 'Sans casque', say: 'Sur cet écran', img: IMG('col'), on: !S.p.vr, act: () => set({ vr: false }) },
+        { id: 'avec', name: 'Avec casque VR', say: no ? 'Pas de casque détecté' : 'Passe en style Cartoon', img: IMG('cartoon'), on: S.p.vr, off: no && !S.p.vr, act: () => set({ vr: true }) }] };
+  }
+
+  const SENSOR = { on: 'Relié', connecting: 'Connexion…', reconnecting: 'Connexion perdue, nouvel essai…', lost: 'Connexion perdue' };
+  function onPower(v) { if (v && Number.isFinite(v.w)) { S.w = Math.round(v.w); const el = $('#watts'); if (el) el.textContent = `${S.w} W`; } }
+  function onPowerState() { if (!S.frame) render(); }
+  /** Relie le home trainer (la liste du navigateur s'ouvre) ; vrai s'il l'est. */
+  async function link(mode) {
+    S.help = '';
+    try {
+      await (mode === 'again' ? power().reconnect(onPower, onPowerState) : power().connect(mode || 'service', onPower, onPowerState));
+      return true;
+    } catch (e) {
+      S.help = !power().supported ? 'Ce navigateur n’a pas le Bluetooth. Essaie Chrome sur Android ou ordinateur, ou Bluefy sur iPhone.'
+        : /cancel|annul|User/i.test(e.message || '') ? 'Aucun appareil choisi. Fais tourner les pédales pour réveiller le home trainer, puis réessaie.' : e.message || String(e);
+      return false;
+    }
+  }
+  const relink = (mode) => link(mode).then(render);
+  function trainerBox() {
+    const st = power().state, on = st === 'on', known = power().canReconnect && power().known;
+    return h('section', { class: 'relier', 'aria-label': 'Home trainer' },
+      on ? h('p', { class: 'watts', id: 'watts' }, S.w === null ? '0 W' : `${S.w} W`) : null,
+      h('p', { role: 'status' }, on ? `${power().name || 'Home trainer'} relié. Pédale : tes watts s’affichent ici.` : S.help || SENSOR[st] || 'Allume ton home trainer et donne quelques tours de pédale.'),
+      h('div', { class: 'btns' }, on ? h('button', { type: 'button', class: 'second', onclick: () => { power().disconnect(); S.w = null; render(); } }, 'Détacher')
+        : [h('button', { type: 'button', onclick: () => relink() }, 'Relier'), known ? h('button', { type: 'button', class: 'second', onclick: () => relink('again') }, `Reprendre ${known.name || 'le dernier'}`) : null,
+          h('button', { type: 'button', class: 'second', onclick: () => relink('any') }, 'Voir tous les appareils')]));
+  }
+  function panelPedales() {
+    const t = S.p.source === 'trainer';
+    return { title: 'Comment roules-tu ?', bg: 'heros', say: t ? 'Tes vrais watts font avancer ton coureur.' : seance() ? 'Sans home trainer, ton coureur suit la séance tout seul : pour la regarder ou l’essayer.' : 'Tu doses l’effort à l’écran, au clavier ou à la manette.', extra: t ? trainerBox : null,
+      opts: [{ id: 'trainer', name: 'Home trainer', say: seance() && seance().erg ? 'La séance règle la résistance' : 'La pente règle la résistance', img: IMG('heros'), on: t, act: () => set({ source: 'trainer' }) },
+        { id: 'avatar', name: 'Écran et boutons', say: seance() ? 'La séance se roule toute seule' : 'Tu doses la puissance au pouce', img: IMG('marmottes'), on: !t, act: () => set({ source: 'avatar' }) }]
+        .concat(t && seance() ? [{ head: 'Résistance pendant la séance' }, { id: 'erg', name: 'Puissance imposée', say: 'Le home trainer te met à la cible (mode ERG)', icon: 'pedales', on: seance().erg, act: () => set({ seance: Object.assign({}, seance(), { erg: true }) }) },
+          { id: 'pente', name: 'Pente réelle', say: 'À toi de tenir la cible, avec tes vitesses', icon: 'route', on: !seance().erg, act: () => set({ seance: Object.assign({}, seance(), { erg: false }) }) }] : []) };
+  }
+
+  /* ---------- réglages : tout le reste, à un geste ---------- */
+
+  function panelReglages() {
+    const page = `${ROOT}${P.game(S.p).dir}/index.html`, cl = PYR.cloud.status();
+    return { title: 'Réglages', say: `Pour la partie en style ${styleName()}.`, bg: P.route(S.p) ? routeView(P.route(S.p)) : 'col', opts: [
+      { id: 'details', name: 'Météo, départ et règles', say: 'Temps, décompte, alimentation, aides', icon: 'reglage', href: page },
+      team() ? { id: 'effectif', name: 'Effectif et rôles', say: 'Qui part, et qui roule pour qui', icon: 'rivaux', href: page + '#gs-team-sec' } : null,
+      { id: 'creer', name: 'Créer une course en direct', say: 'Tes amis te rejoignent avec un lien', icon: 'direct', act: () => go({ do: 'live-create' }) },
+      { id: 'joindre', name: 'Rejoindre une course en direct', say: 'Avec le lien ou le code reçu', icon: 'direct', act: () => go({ do: 'live-join' }) },
+      { id: 'dropbox', name: cl.connected ? 'Dropbox relié' : 'Relier Dropbox', say: cl.connected ? 'Relire mes parcours et mes coureurs' : 'Retrouver mes parcours partout', icon: 'retour', act: cloud }].filter(Boolean) };
+  }
+  async function cloud() {
+    if (!PYR.cloud.status().connected) { PYR.cloud.login().catch((e) => D.toast(e.message, 'error')); return; }
+    try { await C.refresh(); D.toast('Parcours et coureurs à jour.'); } catch (e) { D.toast(e.message, 'error'); }
+    render();
+  }
+
+  const PANELS = { route: panelRoute, coureur: panelCoureur, rivaux: panelRivaux, style: panelStyle, vr: panelVr, pedales: panelPedales, reglages: panelReglages };
+
+  /* ---------- affichage ---------- */
+
+  function tileText(k) {
+    const cur = P.route(S.p), t = team(), a = P.athlete(S.p);
+    return { route: seance() ? ['Séance', seance().w.name] : ['Parcours', cleanName(cur)], coureur: ['Coureur', t ? t.name : riderName(a)], rivaux: ['Adversaires', rivals().name], style: ['Style', styleName()],
+      vr: ['Casque VR', S.p.vr ? 'Avec casque' : 'Sans casque'], pedales: ['Pédales', S.p.source === 'trainer' ? (power().state === 'on' ? 'Home trainer relié' : 'Home trainer') : 'Écran et boutons'] }[k];
+  }
+
+  function background(name) {
+    if (S.bgKey === name) return;
+    S.bgKey = name;
+    const layers = $$('#fond i'), next = layers[S.bg = 1 - S.bg], img = new Image(), key = name;
+    img.onload = () => { if (S.bgKey !== key) return; next.style.backgroundImage = `url("${img.src}")`; next.classList.add('vu'); layers[1 - S.bg].classList.remove('vu'); };
+    img.src = IMG(name);
+  }
+
+  let seen = null;
+  /** Photo d'un professionnel (Wikipédia, gardée sur l'appareil) : demandée seulement quand sa ligne est à l'écran. */
+  function watchPhoto(el, name) {
+    if (!PYR.proPhoto || typeof IntersectionObserver === 'undefined') return;
+    if (!seen) seen = new IntersectionObserver((list) => { for (const e of list) if (e.isIntersecting) { seen.unobserve(e.target); PYR.proPhoto.get(e.target.dataset.nom).then((ph) => { if (ph && ph.src && e.target.isConnected) { e.target.style.backgroundImage = `url("${ph.src}")`; e.target.textContent = ''; } }, () => {}); } });
+    el.dataset.nom = name; seen.observe(el);
+  }
+
+  function option(o) {
+    if (o.head) return h('h2', null, o.head);
+    const im = h('span', { class: 'im' + (o.photo || o.photoSrc ? ' visage' : ''), 'aria-hidden': 'true' }, o.icon ? ico(o.icon) : o.art ? o.art() : o.photoSrc ? null : o.letters && !o.img ? o.letters : null);
+    if (o.img || o.photoSrc) im.style.backgroundImage = `url("${o.img || o.photoSrc}")`;
+    if (o.color) im.style.backgroundColor = o.color;
+    if (o.photo) watchPhoto(im, o.photo);
+    const text = h('span', null, h('b', null, o.name), h('small', null, o.say));
+    if (o.href) return h('a', { href: o.href, 'data-o': o.id }, im, text);
+    const b = h('button', { type: 'button', 'data-o': o.id, onclick: () => { if (!o.off) o.act(); } }, im, text);
+    if (o.on !== undefined) b.setAttribute('aria-pressed', String(!!o.on));
+    if (o.off) b.setAttribute('aria-disabled', 'true');
+    return b;
+  }
+
+  function render() {
+    const v = PANELS[S.tab](), box = $('#choix'), act = document.activeElement, keep = act && act.dataset ? { o: act.dataset.o, k: act.dataset.k } : {}, list = $('.op', box), top = list && box.dataset.vue === S.tab + '/' + S.sub ? list.scrollTop : -1;
+    D.clear(box);
+    box.dataset.vue = S.tab + '/' + S.sub;
+    box.classList.toggle('aide', !!v.help);
+    if (v.back) box.append(h('button', { type: 'button', class: 'retour', id: 'retour', onclick: () => open('coureur') }, ico('retour'), 'Coureur'));
+    box.append(h('h1', null, v.title), h('p', null, v.say));
+    if (v.extra) box.append(v.extra());
+    const op = h('div', { class: 'op' });
+    const fill = () => { const q = plain(S.q); D.clear(op); const l = v.opts.filter((o) => !q || (!o.head && plain(o.name + ' ' + o.say).includes(q))); for (const o of l) op.append(option(o)); if (!l.length) op.append(h('p', null, 'Rien à ce nom.')); };
+    if (v.search) box.append(h('input', { class: 'cherche', type: 'search', placeholder: v.search, 'aria-label': v.search, value: S.q, oninput: (e) => { S.q = e.target.value; fill(); } }));
+    else S.q = '';
+    fill();
+    box.append(op);
+    const on = $('[aria-pressed=true]', op);
+    if (top >= 0) op.scrollTop = top; else if (on) op.scrollTop = Math.max(0, on.offsetTop - op.offsetTop - op.clientHeight / 2 + on.offsetHeight / 2);
+    background(v.bg);
+
+    const tuiles = $('#tuiles');
+    D.clear(tuiles);
+    for (const k of TILES) { const [name, val] = tileText(k); tuiles.append(h('button', { type: 'button', class: 't', 'data-k': k, 'aria-controls': 'choix', 'aria-expanded': String(k === S.tab), onclick: () => open(k) }, h('span', null, ico(k), name), h('b', null, val))); }
+    $('#reglages').setAttribute('aria-expanded', String(S.tab === 'reglages'));
+    // le clavier et la manette reprennent où ils étaient
+    const again = keep.o !== undefined ? $$('.op [data-o]', box).find((x) => x.dataset.o === keep.o) || on : keep.k ? $(`#tuiles [data-k="${keep.k}"]`) : null;
+    if (again) again.focus({ preventScroll: true });
+  }
+  function open(tab, sub) { S.tab = tab; S.sub = sub || null; S.q = ''; S.help = ''; render(); }
+
+  /* ---------- la course ---------- */
+
+  function fullscreen() {
+    const el = document.documentElement;
+    if (document.fullscreenElement || !el.requestFullscreen) return;
+    el.requestFullscreen({ navigationUI: 'hide' }).then(() => { const o = screen.orientation; if (o && o.lock && matchMedia('(pointer: coarse)').matches) o.lock('landscape').catch(() => {}); }, () => {});
+  }
+
+  async function go(params) {
+    if (S.frame) return;
+    if (params) S.p = Object.assign({}, S.p, { seance: null });          // une course en direct se court sur un parcours, pas sur une séance
+    S.p = P.write(S.p);
+    if (S.p.source === 'trainer' && power().state !== 'on') {
+      if (!(await link(power().canReconnect ? 'again' : 'service'))) { S.tab = 'pedales'; S.sub = null; render(); return; }
+    }
+    const G = P.game(S.p), q = new URLSearchParams(Object.assign({ partie: 1 }, params || { start: 1 }));
+    await PYR.kv.flush().catch(() => {});
+    if (S.p.map) { location.href = `${ROOT}${G.dir}/course.html?${q}`; return; }
+    fullscreen();
+    const cur = P.route(S.p), wait = h('div', { class: 'attente', role: 'status' }, h('h2', null, seance() ? seance().w.name : cleanName(cur)), h('p', null, 'Le monde se construit…'));
+    wait.style.backgroundImage = `url("${IMG(routeView(cur))}")`;
+    const f = S.frame = h('iframe', { title: 'La course', src: `${ROOT}${G.dir}/course.html?${q}`, allow: 'autoplay; fullscreen; bluetooth; xr-spatial-tracking; gamepad; gyroscope; accelerometer; screen-wake-lock; clipboard-write; vibrate' });
+    const box = $('#course');
+    D.clear(box); box.append(f, wait); box.hidden = false;
+    $('#ecran').inert = true;
+    history.pushState({ course: 1 }, '');
+    S.live = !!params;
+    let vrAsked = false;
+    const t0 = Date.now();
+    clearInterval(S.timer);
+    S.timer = setInterval(() => {
+      const w = f.contentWindow, V = w && w.PYR && w.PYR.view3d;
+      if (!V) return;
+      // le monde montre lui-même sa construction (sa barre d'avancement) dès que son cadre est là ; une course en direct montre d'abord ses réglages
+      if (!wait.classList.contains('part') && (S.live || w.document.querySelector('.v3d-frame') || Date.now() - t0 > 20000)) { wait.classList.add('part'); f.focus(); setTimeout(() => wait.remove(), 600); }
+      if (S.p.vr && !vrAsked && V.on && w.document.querySelector('.v3d-frame') && V.isReady()) {
+        vrAsked = true;
+        if (V.vrSupported()) { const b = h('button', { type: 'button', class: 'go casque', onclick: () => { V.enterVR(); b.remove(); } }, 'Mettre le casque'); box.append(b); b.focus(); }
+        else D.toast('Aucun casque VR trouvé dans ce navigateur : la course se joue à l’écran.');
+      }
+    }, 250);
+  }
+
+  /** L'écran de course rend la main : retour au choix de la partie ('jeu') ou à l'accueil ('accueil'). */
+  function quit(where) {
+    if (!S.frame) return;
+    clearInterval(S.timer);
+    S.frame = null;
+    D.clear($('#course'));
+    $('#course').hidden = true;
+    $('#ecran').inert = false;
+    power().listen(onPower, onPowerState);
+    if (PYR.sensors.trainer) PYR.sensors.trainer.detach();
+    if (where === 'accueil') { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); location.href = ROOT + 'index.html'; return; }
+    try { screen.orientation.unlock(); } catch (e) { /* non verrouillée */ }
+    if (history.state && history.state.course) history.back();
+    S.p = P.read();
+    render();
+    $('#go').focus();
+  }
+
+  /** Bouton « Retour » du téléphone pendant la course : le menu de la course (pause), pas la sortie. */
+  function onBack() {
+    if (!S.frame) return;
+    history.pushState({ course: 1 }, '');
+    const w = S.frame.contentWindow, H = w && w.PYR && w.PYR.hud3d;
+    if (H && H.on() && w.document.body.dataset.race) H.menu(); else quit('jeu');
+  }
+
+  /* ---------- clavier et manette ---------- */
+
+  function move(dx, dy) {
+    if (dx) { const i = TILES.indexOf(S.tab); open(TILES[(Math.max(i, 0) + dx + TILES.length) % TILES.length]); const b = $('.op [aria-pressed=true]') || $('.op [data-o]'); if (b) b.focus(); return; }
+    const l = $$('#choix .op [data-o]'), i = l.indexOf(document.activeElement), j = i < 0 ? Math.max(0, l.findIndex((x) => x.getAttribute('aria-pressed') === 'true')) : U.clamp(i + dy, 0, l.length - 1);
+    if (l[j]) { l[j].focus(); l[j].scrollIntoView({ block: 'nearest' }); }
+  }
+  const back = () => { if (S.sub) open('coureur'); else if (S.tab === 'reglages') open('route'); };
+  function onKey(e) {
+    if (S.frame || e.altKey || e.ctrlKey || e.metaKey) return;
+    const typing = e.target.tagName === 'INPUT';
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') move(0, e.key === 'ArrowUp' ? -1 : 1);
+    else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !typing) move(e.key === 'ArrowLeft' ? -1 : 1, 0);
+    else if (e.key === 'Escape') back();
+    else return;
+    e.preventDefault();
+  }
+  const PAD = { 12: () => move(0, -1), 13: () => move(0, 1), 14: () => move(-1, 0), 15: () => move(1, 0), 0: () => document.activeElement && document.activeElement.click(), 1: back, 9: () => go() };
+  let padPrev = [];
+  function pollPad() {
+    if (S.frame || !navigator.getGamepads) return;
+    const gp = Array.from(navigator.getGamepads() || []).find((p) => p && p.connected);
+    const now = gp ? gp.buttons.map((b) => b.pressed) : [];
+    for (const i of Object.keys(PAD)) if (now[i] && !padPrev[i]) PAD[i]();
+    padPrev = now;
+  }
+
+  /* ---------- démarrage ---------- */
+
+  function init() {
+    C.load();
+    const want = new URLSearchParams(location.search).get('ouvre');
+    if (PANELS[want]) S.tab = want;
+    if (want === 'pedales' && !S.p.seance) S.p.source = 'trainer';
+    S.p = P.write(S.p);
+    $('#go').addEventListener('click', () => go());
+    $('#reglages').addEventListener('click', () => open(S.tab === 'reglages' ? 'route' : 'reglages'));
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('popstate', onBack);
+    window.addEventListener('gamepadconnected', () => { if (!S.pad) S.pad = setInterval(pollPad, 60); });
+    const reread = () => { if (S.frame) return; C.load(); S.p = P.read(); render(); };
+    window.addEventListener('pageshow', (e) => { if (e.persisted) PYR.kv.refresh().then(reread, reread); });
+    window.addEventListener('pyr:kv', (e) => { const k = e.detail && e.detail.key; if (k === 'paceyourride.v1' || k === 'paceyourride.library.v1') reread(); });
+    render();
+    if (navigator.xr && navigator.xr.isSessionSupported) navigator.xr.isSessionSupported('immersive-vr').then((ok) => { S.vrOk = ok; if (S.tab === 'vr') render(); }, () => { S.vrOk = false; });
+    else S.vrOk = false;
+    if (PYR.cloud.status().connected) C.refresh().then(reread, () => {});
+    if (new URLSearchParams(location.search).get('ouvre')) history.replaceState(null, '', location.pathname);
+  }
+
+  PYR.jouer = { quit, go, open, get sensors() { return PYR.sensors; }, _state: S };
+  init();
+})(globalThis.PYR = globalThis.PYR || {});

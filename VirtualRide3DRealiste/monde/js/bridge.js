@@ -63,6 +63,7 @@ export class Bridge {
     this.app = app;
     this.embedded = window.parent !== window;
     this.hostWin = this.embedded ? window.parent : window.opener;
+    document.body.classList.toggle('dans-jeu', this.embedded);   // la page qui l'accueille a ses propres boutons (menu, caméra, son)
     this.key = null;
     this.fr = null; this.frAt = 0; this.timeK = 0;
     this.ready = false;
@@ -76,6 +77,7 @@ export class Bridge {
   start() {
     window.addEventListener('message', (e) => this.onMessage(e));
     window.addEventListener('keydown', (e) => this.onKey(e), true);
+    window.addEventListener('keyup', (e) => this.onKeyUp(e), true);
     // un toucher bref sur la vue change de caméra ; le son ne démarre qu'après un geste
     let down = null;
     const canvas = this.app.engine.renderer.domElement;
@@ -125,6 +127,7 @@ export class Bridge {
     else if (m.cmd === 'sound') { this.soundOn = m.on === undefined ? !this.soundOn : !!m.on; this.app.setSound(this.soundOn); }
     else if (m.cmd === 'reroll') { if (this.course && !this.building) this.build(this.course, (this.seed + 7919) % 1000000); }
     else if (m.cmd === 'hud') { this.hudOn = m.on === undefined ? !this.hudOn : !!m.on; $('hud').classList.toggle('hidden', !this.hudOn || !this.ready); }
+    else if (m.cmd === 'settings') $('menu').classList.toggle('hidden', m.on === false);
     this.status();
   }
 
@@ -282,11 +285,25 @@ export class Bridge {
       e.preventDefault(); e.stopImmediatePropagation();
       return;
     }
-    if (e.code === 'KeyF' && !e.ctrlKey && !e.metaKey && !e.altKey) return;   // plein écran (main.js)
-    if (!this.hostWin) return;
+    if (!this.hostWin) return;                                                // F : plein écran (main.js) ; dans la course, F freine
     if (/^(Arrow|Page|Space)/.test(e.code) || e.key === ' ') e.preventDefault();
     if (!e.repeat || /^Arrow/.test(e.code)) this.post({ type: 'key', key: e.key, code: e.code, shift: e.shiftKey, ctrl: e.ctrlKey, alt: e.altKey, meta: e.metaKey });
     e.stopImmediatePropagation();
+  }
+
+  /** Touche relâchée : la trajectoire manuelle et le frein se tiennent enfoncés (steer-input.js). */
+  onKeyUp(e) {
+    if (this.hostWin && /^(ArrowLeft|ArrowRight|KeyF)$/.test(e.code)) this.post({ type: 'keyup', key: e.key, code: e.code });
+  }
+
+  /** Manette lue par la vue quand elle a le focus : relayée telle quelle à l'écran de course (steer-input.js), au plus 30 fois par seconde. */
+  padRaw(gp) {
+    if (!this.hostWin || (document.hasFocus && !document.hasFocus())) return;
+    const now = performance.now();
+    if (now - (this.padAt || 0) < 33) return;
+    this.padAt = now;
+    const val = (b) => (b ? Number(b.value) || (b.pressed ? 1 : 0) : 0);
+    this.post({ type: 'pad', src: 'gamepad', axes: Array.from(gp.axes || []).slice(0, 4), buttons: Array.from(gp.buttons || []).slice(0, 17).map(val) });
   }
 
   /** Commande de la manette (input.js) : renvoyée au jeu comme une touche. */

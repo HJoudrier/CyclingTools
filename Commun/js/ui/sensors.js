@@ -189,6 +189,8 @@
         } catch (e) { want = false; api.error = e.message || String(e); set('off'); throw e; }
       },
       forget() { writeKnown(kind, null); },
+      /** Confie les mesures d'un appareil déjà relié à une autre page (l'écran de jeu relie, la course écoute) : l'état actuel est redonné tout de suite. */
+      listen(onV, onS) { onValue = onV; onState = onS; if (onS) onS(state); },
       disconnect() {
         want = false;
         try { if (ch) ch.removeEventListener('characteristicvaluechanged', handle); if (dev && dev.gatt && dev.gatt.connected) dev.gatt.disconnect(); } catch (e) { /* déjà coupé */ }
@@ -254,6 +256,15 @@
         if (busy) { pending = load; return false; }
         busy = true; lastKey = key; lastAt = t; pending = null;
         try { await write(ftmsSimBytes(load)); api.writes++; return true; } catch (e) { api.error = e.message || String(e); return false; } finally { busy = false; }
+      },
+      /** Puissance imposée (W) : « Set Target Power », code 0x05 ; le home-trainer règle lui-même sa résistance (mode ERG). */
+      async setPower(watts, now) {
+        if (!cp || api.state !== 'on') return false;
+        const w = Math.max(0, Math.min(2500, Math.round(Number(watts) || 0))), t = now === undefined ? Date.now() : now, key = 'P' + w;
+        // un changement franc (nouvel effort) part tout de suite, les petits (rampe) au rythme ordinaire
+        if (key === lastKey || busy || (t - lastAt < api.minMs && lastKey[0] === 'P' && Math.abs(w - Number(lastKey.slice(1))) < 15)) return false;
+        busy = true; lastKey = key; lastAt = t; pending = null;
+        try { await write(Uint8Array.of(0x05, w & 255, (w >> 8) & 255)); api.writes++; return true; } catch (e) { api.error = e.message || String(e); lastKey = ''; return false; } finally { busy = false; }
       },
       detach() { cp = null; api.state = 'off'; lastKey = ''; lastAt = 0; pending = null; busy = false; },
       get pending() { return pending; },

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<!-- author : Hugo Joudrier-Faure -->
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#181428">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Wattlas">
+  <title>Jouer — Wattlas</title>
+  <meta name="description" content="Choisis ton parcours, ton coureur, tes adversaires et le style visuel, avec ou sans casque VR et home trainer, et c'est parti.">
+  <link rel="manifest" href="jeu.webmanifest">
+  <link rel="icon" href="../Commun/img/marque/course.svg" type="image/svg+xml">
+  <link rel="preload" href="../Commun/polices/anybody.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../Commun/css/plein.css">
+  <link rel="stylesheet" href="jouer.css">
+</head>
+<body>
+  <div class="fond" id="fond" aria-hidden="true"><i></i><i></i></div>
+
+  <!-- rempli par jouer.js : le choix ouvert, les six réglages, le départ -->
+  <div class="ecran" id="ecran">
+    <header class="haut">
+      <a class="marque" href="../index.html">Wattlas</a>
+      <div>
+        <button type="button" id="reglages" aria-controls="choix" aria-expanded="false">Réglages</button>
+        <a href="../index.html">Quitter le jeu</a>
+      </div>
+    </header>
+    <main class="choix" id="choix" aria-live="polite"></main>
+    <div class="bas">
+      <div class="tuiles" id="tuiles" role="group" aria-label="Réglages de la partie"></div>
+      <button class="go" id="go" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>C’est parti</button>
+    </div>
+  </div>
+
+  <!-- la course s'ouvre ici, dans la même page : le plein écran et le home trainer relié ne se perdent pas -->
+  <div class="course" id="course" hidden></div>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <script src="../Commun/js/boot.js" data-app="jouer"></script>
+</body>
+</html>

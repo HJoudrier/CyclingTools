@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<!-- author : Hugo Joudrier-Faure -->
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Proposition A « Ligne de départ »</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,500..900&family=Sofia+Sans:wght@400;600;800&display=swap">
+<style>
+/* Ton coureur est déjà dans le monde, en plein écran. Les réglages flottent autour de lui, le départ est toujours possible. */
+*{box-sizing:border-box;min-width:0}html,body{height:100%;margin:0}
+body{font:16px/1.35 "Sofia Sans",system-ui,sans-serif;color:#fff;background:#23303a;overflow:hidden}
+button,a{font:inherit;color:inherit;text-decoration:none;border:0;background:none;cursor:pointer;text-align:left}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round;flex:none}
+h1,h2,.go,.t b{font-family:Anybody,"Arial Black",sans-serif;font-stretch:125%;font-weight:850;line-height:1.02;margin:0}
+.fond{position:fixed;inset:0;background:#23303a center/cover}
+.fond::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(24,20,40,.72),rgba(24,20,40,0) 46%),linear-gradient(0deg,rgba(24,20,40,.8),rgba(24,20,40,0) 38%),linear-gradient(180deg,rgba(24,20,40,.6),rgba(24,20,40,0) 16%)}
+.haut{position:fixed;left:3vw;right:3vw;top:2.6vh;display:flex;justify-content:space-between;align-items:center;font-weight:800;text-shadow:0 1px 8px #0008}
+.haut a{display:flex;gap:10px;align-items:center;min-height:44px}
+.g{position:fixed;left:3vw;top:13vh;width:min(38vw,560px)}
+h1{font-size:clamp(28px,4.6vw,74px);text-shadow:0 2px 18px #0006}
+.g p{font-size:clamp(15px,1.5vw,22px);margin:.5em 0 1.1em;text-shadow:0 1px 8px #0009}
+.op{display:grid;gap:8px}
+.op button{display:grid;grid-template-columns:clamp(74px,8.4vw,132px) 1fr;gap:14px;align-items:center;padding:6px;min-height:52px;background:rgba(28,24,48,.72);border-radius:14px}
+.op img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:9px;display:block}
+.op b{display:block;font-size:clamp(15px,1.35vw,20px);font-weight:800}.op small{font-size:clamp(13px,1vw,16px);opacity:.88}
+.op [aria-pressed=true]{background:#ff6a1a;color:#1c1330}
+.bas{position:fixed;left:3vw;right:3vw;bottom:3.4vh;display:grid;grid-template-columns:repeat(6,1fr) minmax(150px,1.5fr);gap:10px;align-items:stretch}
+.t{padding:10px 14px;background:rgba(28,24,48,.72);border-radius:14px;display:grid;gap:2px;align-content:center;min-height:76px}
+.t span{display:flex;gap:8px;align-items:center;font-size:clamp(13px,1vw,15px);opacity:.92}.t svg{width:20px;height:20px}
+.t b{font-size:clamp(13px,1.15vw,18px);font-stretch:100%}
+.t[aria-expanded=true]{background:#fff;color:#1c1330}
+.go{background:#ff6a1a;color:#1c1330;border-radius:14px;font-size:clamp(19px,2vw,32px);display:flex;gap:12px;align-items:center;justify-content:center;font-stretch:115%}.go svg{fill:currentColor;stroke:none}
+/* accueil : quatre portes, l'image en dit plus que le texte */
+.p{position:fixed;inset:0;display:grid;grid-template-columns:2.1fr 1fr 1fr 1fr;gap:0}
+.p a{position:relative;background:center/cover;display:flex;flex-direction:column;justify-content:flex-end;padding:3vw 2vw}
+.p a::before{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(24,20,40,.9),rgba(24,20,40,0) 60%),linear-gradient(180deg,rgba(24,20,40,.6),rgba(24,20,40,0) 14%)}
+.p a>*{position:relative}.p h2{font-size:clamp(20px,2.1vw,34px);font-stretch:105%}.p a:first-child h2{font-size:clamp(34px,6.4vw,104px);font-stretch:130%}
+.p p{margin:.4em 0 0;font-size:clamp(14px,1.2vw,19px);max-width:34ch}.p .go{padding:14px 26px;margin-top:18px;width:max-content;min-height:56px}
+@media(max-height:480px){.g{top:15vh;width:42vw}.op{grid-template-columns:1fr}.op button{padding:4px;min-height:46px;grid-template-columns:64px 1fr;gap:10px}.op small,.g p{display:none}h1{font-size:21px;margin-bottom:8px}.t{min-height:50px;padding:5px 9px}.t span{font-size:12px}.t svg{display:none}.t b{font-size:12.5px;font-stretch:80%}.bas{gap:6px;grid-template-columns:repeat(6,1fr) 1.35fr}.go{font-size:17px;gap:6px}.go svg{width:18px}}
+@media(max-width:640px) and (min-height:481px){body{overflow:auto}.g{position:relative;left:0;top:0;width:auto;padding:250px 16px 0}.bas{position:relative;left:0;right:0;bottom:0;padding:12px 16px 100px;grid-template-columns:1fr 1fr}.bas .go{position:fixed;left:16px;right:16px;bottom:16px;height:64px}.fond::after{background:linear-gradient(0deg,rgba(24,20,40,.94) 35%,rgba(24,20,40,0) 75%)}.fond{background-position:50% 0;background-size:auto 60%}.p{grid-template:1.7fr 1fr/1fr 1fr 1fr}.p a:first-child{grid-column:1/-1}.p a:not(:first-child) p{display:none}.p h2{font-size:15px}}
+</style></head><body><script src="maquettes.js"></script><script>
+const V={ouvre:'route',
+jouer(){const k=V.ouvre,c=CHOIX[k];const f=k==='route'||k==='style'||k==='rivaux'?pris(k).img:'heros';
+return `<div class="fond" style="background-image:url(img/${f}.jpg)"></div><nav class="haut"><a href="#accueil">Wattlas</a><a href="#accueil">Quitter le jeu</a></nav>
+<main class="g"><h1>${c.quoi}</h1><p>${pris(k).nom}. ${pris(k).dit}.</p><div class="op">${c.liste.map((o,i)=>`<button data-k="${k}" data-i="${i}" aria-pressed="${i===E[k]}"><img src="img/${o.img}.jpg" alt=""><span><b>${o.nom}</b><small>${o.dit}</small></span></button>`).join('')}</div></main>
+<div class="bas">${['route','coureur','rivaux','style','vr','pedales'].map(j=>`<button class="t" data-k="${j}" aria-expanded="${j===k}"><span>${ico(j)}${CHOIX[j].titre}</span><b>${pris(j).nom}</b></button>`).join('')}<button class="go">${ico('go')}C’est parti</button></div>`},
+accueil(){return `<nav class="p"><a href="#jouer" style="background-image:url(img/col.jpg)"><h2>Jouer</h2><p>Reprends où tu en étais : Col hors catégorie, contre 40 coureurs, en style Animé.</p><span class="go">${ico('go')}C’est parti</span></a>
+<a href="#accueil" style="background-image:url(img/heros.jpg);background-position:52% 50%"><h2>S’entraîner</h2><p>Tes séances et ta saison, sur home trainer ou dehors.</p></a><a href="#accueil" style="background-image:url(img/marmottes.jpg);background-position:20% 50%"><h2>Préparer</h2><p>Tracer un parcours, régler ton vélo, calculer ton effort.</p></a><a href="#accueil" style="background-image:url(img/campagne.jpg);background-position:58% 50%"><h2>Rouler</h2><p>Le compteur, sur ton guidon.</p></a></nav><nav class="haut"><a>Wattlas</a><a>Toi, 72 kg, 250 W</a></nav>`}};
+monter(V);
+</script></body></html>

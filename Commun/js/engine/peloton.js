@@ -733,6 +733,7 @@
    * quand on n'a pas de place à côté. Renvoie la consigne, réduite au besoin (freinage léger par cond.vCap si nécessaire).
    */
   function guard(race, r, view, Pcmd) {
+    if (r.staged) return Pcmd;                        // course mise en scène (jeu/scenario.js) : c'est elle qui tient les distances
     const L = r.lat;
     if (!L || r.incident) return Pcmd;
     const s = r.st.s, v = r.st.v, t = r.st.t, c = r.cond, newY = race.pelY, local = race.pelLocal;
@@ -782,7 +783,7 @@
    */
   function resolve(race, r, view) {
     const L = r.lat, st = r.st;
-    if (!L || r.incident || r.driven || st.finished) return null;
+    if (!L || r.incident || r.driven || r.staged || st.finished) return null;
     const local = race.pelLocal, s0 = r.prevS, y = L.y;
     let sMax = Infinity, vMax = 0, by = null;
     for (const o of view.field) {

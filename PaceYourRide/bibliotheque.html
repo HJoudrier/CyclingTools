@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<!-- author : Hugo Joudrier-Faure -->
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fcfcfb" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1a1a19" media="(prefers-color-scheme: dark)">
+  <title>Mes parcours et mes coureurs — Wattlas</title>
+  <meta name="description" content="Ta bibliothèque : crée, choisis, modifie, duplique ou supprime tes parcours et tes coureurs, ou prends un coureur du World Tour.">
+  <link rel="icon" href="../Commun/img/marque/plan.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../Commun/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="../Commun/css/style.css">
+  <link rel="stylesheet" href="css/home.css">
+  <link rel="stylesheet" href="../Commun/css/select.css">
+  <style>
+    .po-main { max-width: none; margin: 0; padding: 24px clamp(16px, 3vw, 48px) 48px; }
+    .po-cloud { margin-top: 28px; padding: 14px 16px; border: 1px dashed var(--border); border-radius: 12px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    .po-cloud p { margin: 0; flex: 1 1 260px; }
+    .po-pick { margin-top: 20px; }
+    .po-pick .hm-col { display: flex; flex-direction: column; gap: 16px; }
+    .hm-carousel { min-width: 0; }
+    .po-pick .hm-acts { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 8px; }
+    .po-pick .hm-grid { grid-template-columns: minmax(0, 1fr); }
+  </style>
+</head>
+<body class="home">
+  <header class="hm-top">
+    <a class="brand" href="../index.html" aria-label="Wattlas — accueil">
+      <img src="../Commun/img/marque/plan.svg" alt="" width="26" height="26">
+      <span>Wattlas</span><small class="brand-app" data-app="plan">Plan</small>
+    </a>
+    <div class="hm-top-acts">
+      <a class="btn ghost" href="../documentation.html" target="_blank" rel="noopener" title="Guide d'utilisation, modèles mécanique et physiologique, simulation et algorithmes d'optimisation">Documentation</a>
+    </div>
+    <div class="burger-wrap">
+      <button class="btn ghost burger" id="btn-menu" type="button" title="Menu : les pages du site" aria-label="Menu" aria-haspopup="true" aria-expanded="false" aria-controls="site-menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+      <nav class="site-menu" id="site-menu" aria-label="Sections" hidden>
+        <a href="bibliotheque.html" aria-current="page"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h5v14H4zM11 5h4v14h-4z"/><path d="m17 6 3.4 12.6"/></svg><span>Mes parcours et coureurs</span></a>
+        <a href="parcours.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-5h6.5"/></svg><span>Parcours</span></a>
+        <a href="athlete.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Athlète</span></a>
+        <a href="equipement.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="17" r="3.5"/><circle cx="18.5" cy="17" r="3.5"/><path d="M5.5 17 9.5 8h5l4 9M9.5 8 12.5 17H5.5M14.5 5h2.5"/></svg><span>Équipements</span></a>
+        <a href="pacing.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2h4"/><path d="m12 14 3-3"/><circle cx="12" cy="14" r="8"/></svg><span>Pacing optimal</span></a>
+        <a href="../Jouer/index.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg><span>Jouer</span></a>
+        <a href="../Compteur/index.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17 5.6 10.6 12 8l6.4 2.6L21 17"/><path d="m12 17 3.5-3.5"/><circle cx="12" cy="17" r="1.8" fill="currentColor"/></svg><span>Compteur</span></a>
+        <a href="../index.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6 7.5 17 12 9.5 16.5 17 21 6"/><circle cx="21" cy="6" r="2" fill="currentColor"/></svg><span>Accueil</span></a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="po-main">
+    <h1>Mes parcours et mes coureurs</h1>
+    <p>Ce que tu choisis ici est repris partout&nbsp;: dans le jeu, dans Préparer et au compteur.</p>
+    <section class="po-pick" aria-label="Parcours et athlète">
+      <div class="hm-grid">
+        <div class="hm-col">
+      <article class="hm-hub" style="--hub: var(--series-1)" aria-labelledby="hub-route">
+        <header class="hm-hub-head">
+          <span class="hm-num" aria-hidden="true">1</span>
+          <svg class="hm-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.5"/></svg>
+          <div>
+            <h2 id="hub-route">Parcours</h2>
+            <p>Crée-le, modifie-le, choisis-le : toutes les applications le reprennent.</p>
+          </div>
+        </header>
+        <!-- carrousel des parcours de la bibliothèque, en vue 2D ou 3D (PaceYourRide/js/home.js) -->
+        <div class="hm-carousel" id="hm-carousel" aria-live="polite"></div>
+      </article>
+        </div>
+        <div class="hm-col">
+        <article class="hm-hub" style="--hub: var(--series-3)" aria-labelledby="hub-athlete">
+          <header class="hm-hub-head">
+            <span class="hm-num" aria-hidden="true">2</span>
+            <svg class="hm-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.5-6 4 12 2.5-6H21"/></svg>
+            <div>
+              <h2 id="hub-athlete">Athlète</h2>
+              <p>Ajoute-le, modifie-le, choisis-le, ou prends un coureur du World Tour.</p>
+            </div>
+          </header>
+          <!-- carrousel des athlètes : les miens et les coureurs du World Tour (PaceYourRide/js/home.js) -->
+          <div class="hm-carousel" id="hm-athlete-car" aria-live="polite"></div>
+        </article>
+        </div>
+      </div>
+    </section>
+
+    <div class="po-cloud" id="po-cloud">
+      <p id="po-cloud-txt">Dropbox&nbsp;: non connecté.</p>
+      <button class="btn primary" type="button" id="po-cloud-btn">Se connecter à Dropbox</button>
+    </div>
+  </main>
+
+  <footer class="credit">Réalisée par <a href="mailto:hugo.joudrier@gmail.com">Hugo Joudrier-Faure</a></footer>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <!-- sélecteur d'un élément du projet, et assistant « plan optimal » (js/home.js) -->
+  <dialog class="modal wide hm-dialog" id="wiz" aria-labelledby="wiz-title">
+    <header class="wz-head">
+      <h3 id="wiz-title"></h3>
+      <button class="btn ghost icon" type="button" id="wiz-close" aria-label="Fermer">✕</button>
+    </header>
+    <ol class="wz-steps" id="wiz-steps" aria-label="Étapes"></ol>
+    <div class="wz-body" id="wiz-body"></div>
+    <div class="modal-actions wz-foot">
+      <button class="btn" type="button" id="wiz-back">Retour</button>
+      <button class="btn primary" type="button" id="wiz-next">Suivant</button>
+    </div>
+  </dialog>
+  <!-- ajout d'un athlète à la bibliothèque (js/home.js) -->
+  <dialog class="modal hm-dialog" id="ath-dlg" aria-labelledby="ath-title">
+    <form method="dialog" id="ath-form" novalidate>
+      <header class="wz-head">
+        <h3 id="ath-title">Ajouter un athlète</h3>
+        <button class="btn ghost icon" type="button" id="ath-close" aria-label="Fermer">✕</button>
+      </header>
+      <div class="wz-body ath-body">
+        <div class="field"><label for="ath-name">Nom</label><input type="text" id="ath-name" maxlength="30" autocomplete="off" placeholder="Athlète #aaaammjjhhmmss (par défaut)"></div>
+        <div class="grid2">
+          <div class="field"><label for="ath-sex">Sexe (références de niveau)</label><select id="ath-sex"><option value="m">Homme</option><option value="f">Femme</option></select></div>
+          <div class="field"><label for="ath-birth">Date de naissance</label><input type="date" id="ath-birth" min="1900-01-01"></div>
+        </div>
+        <div class="grid3">
+          <div class="field"><label for="ath-weight">Poids (kg)</label><input type="number" id="ath-weight" min="25" max="200" step="0.1" value="72"></div>
+          <div class="field"><label for="ath-height">Taille (cm)</label><input type="number" id="ath-height" min="120" max="230" step="1" value="178"></div>
+          <div class="field"><label for="ath-ftp">FTP (W)</label><input type="number" id="ath-ftp" min="50" max="600" step="1" value="250"></div>
+        </div>
+        <p class="wz-hint">La puissance critique, le W′ et la courbe de puissance record se règlent ensuite dans le profil physiologique.</p>
+        <p class="wz-warn" id="ath-err" role="alert" hidden></p>
+      </div>
+      <div class="modal-actions wz-foot">
+        <button class="btn" type="button" id="ath-cancel">Annuler</button>
+        <button class="btn primary" type="submit">Ajouter à ma bibliothèque</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="../Commun/js/menu.js"></script>
+  <!-- Commun/js/boot.js (app « biblio ») : PaceYourRide/js/home.js (les carrousels) et Commun/js/portail.js (Dropbox) -->
+  <script src="../Commun/js/boot.js" data-app="biblio"></script>
+</body>
+</html>

@@ -152,6 +152,22 @@ test('FTMS : prise de contrôle, départ, puis charge envoyée au plus toutes le
   assert.equal(await plain.set(L, 0), false);
 });
 
+test('FTMS : puissance imposée pendant une séance, un effort franc part tout de suite', async () => {
+  const writes = [];
+  const cp = { async startNotifications() {}, async writeValueWithResponse(b) { writes.push(Array.from(b)); } };
+  const dev = { gatt: { connected: true, async getPrimaryService() { return { async getCharacteristic() { return cp; } }; } } };
+  const tr = Sx.makeTrainer();
+  assert.equal(await tr.setPower(200, 0), false, 'pas encore relié');
+  await tr.attach(dev);
+  assert.equal(await tr.setPower(300, 10000), true);
+  assert.deepEqual(writes[2], [0x05, 44, 1], '300 W, sur deux octets');
+  assert.equal(await tr.setPower(300, 20000), false, 'même cible');
+  assert.equal(await tr.setPower(303, 10500), false, 'rampe : au rythme ordinaire');
+  assert.equal(await tr.setPower(130, 10600), true, 'fin de l\'effort : sans attendre');
+  assert.equal(await tr.set({ grade: 4, wind: 0, crr: 0.004, cw: 0.3 }, 13000), true, 'bloc libre : la pente reprend la main');
+  assert.equal(await tr.setPower(130, 16000), true, 'puis la puissance, même identique à la dernière');
+});
+
 test('présence : codes de la course en direct', () => {
   for (const k of Pr.KINDS) assert.equal(Pr.fromCode(Pr.CODE[k]), k);
   assert.equal(Pr.fromCode(undefined), 'avatar', 'ancienne version : avatar');

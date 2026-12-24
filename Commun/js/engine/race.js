@@ -373,7 +373,7 @@
     c.cdaK = r.draft.k;
     c.stopped = !!r.incident;
     // trajectoire : manuelle (le frein du joueur, pas de freinage automatique ; roulement ×3 hors de la chaussée), ou large (Course 3D)
-    const man = !!(r.lat && r.lat.manual && !r.incident);
+    const man = !!(r.lat && r.lat.manual && !r.incident && !r.driven);
     c.manual = man;
     c.brakeIn = r.human && !r.incident ? Math.min(1, Math.max(0, Number(r.brakeIn) || 0)) : 0; // le frein du joueur (Course 3D : bouton Freiner, F)
     c.vlimMul = 1;
@@ -408,6 +408,7 @@
     r.prevV = st.v;
     const v0 = st.v, s0 = st.s, t0 = st.t;
     c.raw = r.measured;
+    c.gain = r.gain || 1;
     const P = r.driven ? Sim.drive(ctx, st, r.drive, c) : Sim.step(ctx, st, Pcmd, c);
     // peloton en 2D : on ne traverse personne, on ne finit pas la seconde dans la roue de celui de devant (contrainte stricte)
     if (r.lat) {

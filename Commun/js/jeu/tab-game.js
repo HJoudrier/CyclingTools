@@ -25,7 +25,8 @@
   const ME_COLOR = '#eb6834';
   /** Mode équipe (team-game.js) : le joueur gère une équipe du World Tour et pilote un coureur à la fois (page de choix, étape Équipe). */
   const teamCfg = () => store.state.game.team;
-  const teamOn = () => G.mode === 'solo' && !!PYR.teamGame && !!teamCfg() && teamCfg().on === true && PYR.teamGame.normalize(teamCfg()).on;
+  const coach = () => (G.mode === 'solo' && PYR.coach && PYR.coach.asked() ? PYR.coach : null);   // séance d'entraînement en cours (coach.js)
+  const teamOn = () => G.mode === 'solo' && !coach() && !!PYR.teamGame && !!teamCfg() && teamCfg().on === true && PYR.teamGame.normalize(teamCfg()).on;
   const SPRINT_COLOR = '#1d9a4a', KOM_COLOR = '#d62828', FEED_COLOR = '#0a7ea4';
 
   const G = {
@@ -123,6 +124,7 @@
     if (G.mode === 'live' && PYR.live) return Race.normRules(PYR.live.rules());
     if (G.mode === 'challenge') return Race.normRules(PYR.challenges.rules());
     const rules = Race.normRules(store.state.game);
+    if (coach()) return PYR.coach.rules(rules);
     if (teamOn()) rules.strategy = true;      // les coureurs de l'équipe que tu ne pilotes pas courent avec leur plan (strategy.js)
     return rules;
   }
@@ -407,6 +409,11 @@
       return T.steerable() && T.steerMode() === 'manual' && !!PYR.view3d && !PYR.view3d.isReady();
     },
 
+    /** Course ouverte par l'écran de jeu (Jouer/) : le décompte attend que le monde soit construit, pour ne pas partir dans le noir. */
+    waitWorld() {
+      return !!(PYR.partie && PYR.partie.host() && PYR.view3d && !PYR.view3d.isReady());
+    },
+
     /** Auto ↔ manuel (touche V, bouton View de la manette). */
     toggleSteer() { T.setSteer(T.steerMode() === 'manual' ? 'auto' : 'manual'); },
 
@@ -600,7 +607,7 @@
       } else G.me = Race.addRider(race, { id: 'me', name: myName(), color: ME_COLOR, human: true, measured: src === 'trainer', driven: src === 'road', setup: inputs.setup, athlete: inputs.athlete, v0: inputs.v0, margin: inputs.margin, form, cmd: G.cmd, gut: Number(store.state.rider.gut) || 0, kit: Fu.normKit(store.state.game.kit), rider: riderIn });
       G.ctx = G.me.ctx; G.st = G.me.st;
       T.applyFollowLimits();
-      const nBots = G.mode === 'solo' && !teamRun ? Math.max(0, Math.min(Race.MAX_BOTS, Math.floor(Number(store.state.game.bots) || 0))) : 0;
+      const nBots = G.mode === 'solo' && !teamRun ? Math.max(coach() ? 12 : 0, Math.min(coach() ? 40 : Race.MAX_BOTS, Math.floor(Number(store.state.game.bots) || 0))) : 0; // une séance a besoin d'acteurs
       if (nBots > 0) {
         Race.addBots(race, { n: nBots, level: store.state.game.botLevel, rider: store.state.rider, bike: store.state.bike, v0: inputs.v0, colors: Race.palette(PYR.challenges.COLORS, nBots) });
       }
@@ -608,6 +615,7 @@
       // une voie tirée de l'identifiant (les autres joueurs envoient la leur)
       if (rules.peloton) { if (isLive) Pel.place(race, G.me); else Pel.grid(race); }
       race.onEvent = (ev) => T.onRaceEvent(ev);
+      if (coach()) { if (G.auto) { G.auto = false; $('#g-auto').checked = false; } PYR.coach.begin(G); }
       T.applySteer();
       G.acc = 0; G.renderS = 0; G.pHist = []; G.savedHist = []; G.tteKey = null; G.surfKey = undefined;
       G.boostT = 0;
@@ -620,7 +628,7 @@
       G.ghosts = [];
       const th = PYR.charts.theme();
       const p = plan();
-      if (!isLive && p && store.state.game.ghost && !G.team) G.ghosts.push({ id: 'plan', name: 'Plan optimal', color: th.s1, s: p.series.s, time: p.tFinish });
+      if (!isLive && p && store.state.game.ghost && !G.team && !coach()) G.ghosts.push({ id: 'plan', name: 'Plan optimal', color: th.s1, s: p.series.s, time: p.tFinish });
       if (G.mode === 'challenge') G.ghosts.push(...PYR.challenges.ghosts());
       G.ready = true;
       G.chart.setFlags(flagsFor(cps, G.feed));
@@ -658,7 +666,7 @@
       $('#g-start').disabled = true;
       T.enterGame();
       const n = countdownSec();
-      if (n > 0 || T.waitView()) T.countdown(n); else T.go(false);
+      if (n > 0 || T.waitView() || T.waitWorld()) T.countdown(n); else T.go(false);
     },
 
     /** Le départ est donné (counted : après un décompte, « Partez ! » s'affiche une seconde). */
@@ -676,11 +684,13 @@
     /** Décompte de n secondes (temps réel) : la carte et les commandes restent actives, on règle sa puissance ou sa tactique avant le départ. */
     countdown(n) {
       G.counting = true;
-      const end = Date.now() + n * 1000;
+      const asked = Date.now();
+      let end = asked + n * 1000;
       setStatus('Départ imminent : règle ta puissance (↑ ↓) ou choisis une tactique (1 à 9) avant le top.');
       const tick = () => {
         G.cdTimer = null;
         if (!G.counting) return;
+        if (T.waitWorld() && Date.now() - asked < 120000) { end = Date.now() + n * 1000; G.cdTimer = setTimeout(tick, 200); return; }
         const left = Math.ceil((end - Date.now()) / 1000);
         if (left > 0) { T.showCount(left); G.cdTimer = setTimeout(tick, 100); return; }
         // trajectoire manuelle : on ne part pas sans voir la route (la vue 3D se construit encore ; 30 s au plus)
@@ -730,7 +740,7 @@
     autoStart() {
       if (G.mode === 'live' || liveActive() || G.running || G.counting) return;
       const src = source();
-      if (src !== 'avatar') {
+      if (src !== 'avatar' && (!PYR.gameSource || PYR.gameSource.missing())) {
         setStatus(src === 'trainer' ? 'Connecte ton home-trainer ou ton capteur de puissance, puis « Démarrer ».' : 'Active le GPS, puis « Démarrer ».');
         return;
       }
@@ -913,6 +923,10 @@
       if (T.steerable()) { // Course 3D : le frein moyen de la seconde écoulée (dans les deux trajectoires)
         me.brakeIn = G.brakeT > 0 ? G.brakeAcc / G.brakeT : G.steerIn ? G.steerIn.brake : 0;
         G.brakeAcc = 0; G.brakeT = 0;
+      }
+      if (coach() && PYR.coach.on()) {
+        const P = PYR.coach.step(src === 'trainer' ? me.tac.cmd : me.lastP, src === 'avatar');
+        if (src === 'avatar') { if (me.tac.mode !== 'manual') Tac.setMode(me, 'manual', me.st.t); me.tac.cmd = P; G.cmd = Math.round(P); }
       }
       Race.step(race);
       if (src === 'trainer' && PYR.gameSource) PYR.gameSource.load(me); // pente, vent et abri vers le home-trainer
@@ -1316,6 +1330,7 @@
         else if (st.capped && avail.capM < avail.capW) banner = T.recordText();
         else if (G.usage.use >= 0.97 && st.t > 5) { banner = `Courbe record presque atteinte (${durLabel(G.usage.d)} : ${U.fmt(G.usage.use * 100, 0)} %) : tu vas être limité`; info = true; }
         else if (cond.W > 0.5 && ctx.gusts && ctx.course.wAmp[cond.i] > 0 && cond.W > ctx.course.wMean[cond.i] * 1.25) { banner = `Rafale ! ${U.fmt(cond.W * 3.6, 0)} km/h`; info = true; }
+        if (coach() && !(holdLeft > 0 && G.running)) banner = '';        // pendant une séance, la consigne seule parle : ni chute ni limite à annoncer
         const b = $('#hud-banner');
         b.hidden = !banner;
         b.textContent = banner;
@@ -1902,7 +1917,7 @@
      */
     sprintTap() {
       const me = G.me;
-      if (!me || G.finished || !G.running || source() !== 'avatar') return;
+      if (!me || G.finished || !G.running || source() !== 'avatar' || coach()) return;
       if (G.auto) { G.auto = false; $('#g-auto').checked = false; }
       const line = Tac.lineFor(me, G.cps, 'sprint') ?? Tac.lineFor(me, G.cps, 'attack');
       Tac.sprintTap(me, me.st.t, line);
@@ -1987,6 +2002,7 @@
 
     /** Réglage à la jauge : reprise en main (ou puissance de relais si on est en mode relais). */
     setCmd(v) {
+      if (coach()) { if (Math.round(v) !== G.cmd) PYR.coach.nudge(v - G.cmd); return; }
       if (source() !== 'avatar') return; // home-trainer ou route : la puissance est mesurée
       if (G.auto) { G.auto = false; $('#g-auto').checked = false; }
       G.cmd = U.clamp(Math.round(v), 0, G.gaugeMax);
@@ -2051,6 +2067,7 @@
       r = r || G.me;
       if (!r || !G.ready || G.finished || r.finished) return;
       if (action === 'eat') { if (r === G.me) T.eat(); else T.eatFor(r); return; }
+      if (coach()) return;                                  // pas de tactique pendant une séance
       if (r !== G.me) {
         if (!G.team || !r.own || r.human) return;
         if (action === 'auto' || (r.order && r.order.mode === action && !r.order.once)) Race.clearOrder(G.race, r);
@@ -2279,6 +2296,7 @@
       const inc = S.incidents.filter((ev) => ev.type === 'puncture' || ev.type === 'crash');
       if (inc.length) extra.push(inc.map((ev) => (ev.type === 'crash' ? 'chute' : 'crevaison') + ` au km ${U.fmt(me.trace.s[Math.min(ev.t, me.trace.s.length - 1)] / 1000, 1)}`).join(', '));
       if (extra.length) box.appendChild(h('div', { class: 'hint', style: { marginTop: '4px' } }, extra.join(' · ') + '.'));
+      if (coach()) PYR.coach.finish(box);
       if (G.mode === 'challenge') {
         let ch;
         G.recording = true; // le résultat reste affiché : pas de nouvelle partie à l'ajout au classement

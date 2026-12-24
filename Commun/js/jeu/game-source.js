@@ -85,6 +85,8 @@
   /** Charge du home-trainer d'après la seconde de course du joueur (pente devant, vent de face, abri). */
   function load(me) {
     if (kind() !== 'trainer' || !trainerSim() || Sx.trainer.state !== 'on' || !me) return;
+    const w = PYR.coach ? PYR.coach.target() : 0;                       // séance d'entraînement : la puissance du bloc est imposée
+    if (w > 0) { Sx.trainer.setPower(w); return; }
     const L = Pr.trainerLoad(me.ctx.course, me.setup, me.st.s, me.cond, me.draft && me.draft.k > 0 ? me.draft.k : 1);
     Sx.trainer.set(L);
   }
@@ -145,7 +147,10 @@
   }
 
   function init() {
-    Sx = PYR.sensors;
+    // course ouverte dans l'écran de jeu : le home trainer y est déjà relié, on reprend sa connexion au lieu d'en demander une autre
+    const host = PYR.partie && PYR.partie.host();
+    Sx = (host && host.sensors) || PYR.sensors;
+    if (host && host.sensors) Sx.power.listen(onPower, onPowerState);
     store.on('game', (ev) => { if (!ev || /^game\.(source|trainerSim)$/.test(ev.path)) render(); });
     render();
   }
