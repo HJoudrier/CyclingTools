@@ -678,10 +678,10 @@ function bake(renderer, size, src, tiles, reliefs, encode, tint) {
 }
 
 /** Calcule toutes les textures (quelques centaines de millisecondes) : {ground, road, bark}, chacune {A, B}. */
-export function bakeAll(renderer, big = 1024, test = null) {   // 2 mm par texel sur l'enrobé ; à 2048, 535 Mo de plus sans différence visible à hauteur de coureur
+export function bakeAll(renderer, big = 1024, test = null, soil = big) {   // 2 mm par texel sur l'enrobé ; à 2048, 535 Mo de plus sans différence visible à hauteur de coureur
   const enc = { test }, out = {
-    ground: bake(renderer, big, GROUND_SRC, GROUND_TILE, GROUND_RELIEF, enc, [0.10, 0.105, 0.06]),
-    road: bake(renderer, big, ROAD_SRC, ROAD_TILE, ROAD_RELIEF, enc, [0.10, 0.098, 0.095]),
+    ground: bake(renderer, soil, GROUND_SRC, GROUND_TILE, GROUND_RELIEF, enc, [0.10, 0.105, 0.06]),
+    road: bake(renderer, soil, ROAD_SRC, ROAD_TILE, ROAD_RELIEF, enc, [0.10, 0.098, 0.095]),
     bark: bake(renderer, big / 2, BARK_SRC, BARK_RELIEF.map(() => 1.6), BARK_RELIEF, enc, [0.11, 0.095, 0.08]),
   };
   enc.mat.dispose();

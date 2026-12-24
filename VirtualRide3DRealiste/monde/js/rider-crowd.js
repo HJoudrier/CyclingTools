@@ -132,14 +132,14 @@ export class Crowd {
     const T = this.world.terrain;
     for (const M of this.models) for (const k in M) M[k].begin();
     this.flags.begin();
-    const [near2, mid2, far2] = tier(E.Q, REACH, LIGHT).map((d) => d * d);
-    const tel = E.Q.lite === 1, thin = tel ? 25 * 25 : Infinity;   // téléphone : un spectateur sur deux au-delà de 25 m, et des ombres seulement près du sujet
+    const [near2, mid2, far2] = tier(E.Q, REACH, LIGHT).map((d) => d * d), few2 = Math.max(far2, 130 * 130);      // un petit groupe isolé se voit de plus loin
+    const tel = E.Q.lite === 1, thin = tel ? 25 * 25 : Infinity;   // téléphone : un spectateur sur deux au-delà de 25 m dans la foule (tous, dans un petit groupe), et des ombres seulement près du sujet
     let near = 0, n = 0, wait = false;
     for (let i = 0; i < this.list.length; i++) {
       const c = this.list[i], dx = c.x - cam.x, dz = c.z - cam.z, d2 = dx * dx + dz * dz;
-      if (d2 > far2) continue;
+      if (d2 > (c.few ? few2 : far2)) continue;
       if (d2 < 1600) near++;
-      if (d2 > thin && hash(i) & 1) continue;
+      if (d2 > thin && !c.few && hash(i) & 1) continue;
       // pieds au sol : hauteur du terrain à l'endroit exact, relue tant que la tuile fine n'est pas là ; un peu enfoncé
       // dans une pente (le corps ne s'y plie pas). « gy » fourni : trottoir, déjà connu.
       if (c.gy === undefined || c.foot) {

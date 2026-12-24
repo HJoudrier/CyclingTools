@@ -34,8 +34,9 @@ export class Scape {
     this.water = world.systems.find((s) => s.sources && s.bodies) || null;
     // troupeaux : tirés de la graine, dans les alpages au bord du parcours
     const R = rng((seed ^ 0xc0b5) >>> 0), W = world, q = {};
-    this.herds = [];
-    for (let s = W.route.sStart + 200; s < W.route.sEnd - 100; s += HERD_STEP * (0.6 + 0.9 * R())) {
+    // les bêtes que l'on voit (js/fauna.js) portent leurs cloches ; à défaut, des troupeaux tirés de la graine
+    this.herds = W.fauna ? W.fauna.herds.filter((h) => h.kind !== 'horse').map((h) => ({ x: h.x, y: W.landscape.heightAt(h.x, h.z) + 1, z: h.z, n: h.kind === 'cow' ? 5 : 3, p: h.kind === 'cow' ? 0.85 + 0.2 * R() : 1.15 + 0.3 * R() })) : [];
+    if (!W.fauna) for (let s = W.route.sStart + 200; s < W.route.sEnd - 100; s += HERD_STEP * (0.6 + 0.9 * R())) {
       W.path.sample(s, q);
       const side = R() < 0.5 ? -1 : 1, d = 35 + 80 * R(), i = clamp(Math.round(s / W.route.spacing), 0, W.route.n - 1);
       if (W.landscape.villageW && W.landscape.villageW[i] > 0) continue;

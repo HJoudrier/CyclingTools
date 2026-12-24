@@ -1,12 +1,12 @@
 /* Virtual Ride 3D Réaliste — effets : particules sur la carte graphique (js/vfx-shader.js), d'après les recettes de js/vfx-presets.js, avec
-   une fumée issue d'une vraie simulation de fluide (js/vfx-fluid.js) ; bidons jetés en corps rigides (js/vfx-debris.js) ; oiseaux au loin.
+   une fumée issue d'une vraie simulation de fluide (js/vfx-fluid.js) ; bidons jetés en corps rigides (js/vfx-debris.js). Oiseaux : js/fauna.js.
      world.vfx.burst(nom, {x, y, z}, {n, dir: {x, y, z} (vitesse ajoutée, m/s), sol (hauteur du sol, m), col, taille, a})
      world.vfx.bidon(position, vitesse, couleur, hauteur de la route)
    Tout seuls : gerbes d'eau, poussière, gravillons et boue des roues, souffle par temps froid, fumigènes du public aux sommets et à
    l'arrivée, cheminées des villages (roadside.chimneys), feuilles d'automne, insectes au couchant, bidons après le ravitaillement. */
 import * as THREE from 'three';
 import { KINDS, KIND_IDS, EFFECTS, DUST, wheelRates, breathVisible, breathPeriod } from './vfx-presets.js';
-import { partVert, PART_FRAG, OISEAU_VERT, OISEAU_FRAG } from './vfx-shader.js';
+import { partVert, PART_FRAG } from './vfx-shader.js';
 import { bakeSmoke } from './vfx-fluid.js';
 import { Debris } from './vfx-debris.js';
 import { treesAt } from './vfx-cover.js';
@@ -14,11 +14,11 @@ import { tier } from './quality.js';
 
 // max : particules vivantes ; riders : coureurs dont les roues projettent quelque chose ; far : portée (m) ; k : part des quantités
 const LEVELS = [
-  { max: 1536, riders: 5, far: 35, k: 0.5, birds: 10, jac: 8 },
-  { max: 4096, riders: 12, far: 60, k: 1, birds: 22, jac: 14 },
-  { max: 8192, riders: 24, far: 90, k: 1.4, birds: 34, jac: 18 },
+  { max: 1536, riders: 5, far: 35, k: 0.5, jac: 8 },
+  { max: 4096, riders: 12, far: 60, k: 1, jac: 14 },
+  { max: 8192, riders: 24, far: 90, k: 1.4, jac: 18 },
 ];
-const LIGHT = [{ max: 640, riders: 3, far: 22, k: 0.35, birds: 6, jac: 4 }, { max: 1024, riders: 5, far: 32, k: 0.5, birds: 10, jac: 6 }];
+const LIGHT = [{ max: 640, riders: 3, far: 22, k: 0.35, jac: 4 }, { max: 1024, riders: 5, far: 32, k: 0.5, jac: 6 }];
 const STRIDE = 17;
 const SMOKES = [[0.62, 0.07, 0.04], [0.75, 0.32, 0.03], [0.62, 0.62, 0.64], [0.06, 0.20, 0.55]];
 
@@ -32,7 +32,6 @@ export class Vfx {
     this.rnd = Math.random;          // effets de passage, sans incidence sur le monde partagé
     this.planche = bakeSmoke(E, cfg.jac);
     this._particles(cfg);
-    this._birds(cfg);
     this.debris = new Debris(world);
     this.riders = new Map();         // état par coureur : restes de cadence, respiration, bidon
     this.near = [];
@@ -110,43 +109,6 @@ export class Vfx {
 
   // naissances à cadence donnée (par seconde), avec le reste gardé d'une image à l'autre
   _rate(st, key, rate, dt) { const a = (st[key] || 0) + rate * dt, n = Math.floor(a); st[key] = a - n; return Math.min(n, 16); }
-
-  /* ---------------------------------------------------------------- oiseaux */
-
-  _birds(cfg) {
-    // silhouette : corps en losange et deux ailes à deux segments, 14 triangles
-    const P = [], I = [], v = (x, y, z) => P.push(x, y, z) / 3 - 1;
-    v(0, 0, 0.26); v(0.05, 0, 0.05); v(-0.05, 0, 0.05); v(0, 0, -0.3); v(0, 0.045, 0.05); v(0.07, 0, -0.36); v(-0.07, 0, -0.36);
-    I.push(0, 1, 4, 0, 4, 2, 1, 3, 4, 2, 4, 3, 0, 2, 3, 0, 3, 1, 3, 5, 6);
-    for (const s of [-1, 1]) { const a = v(s * 0.03, 0.02, 0.14); v(s * 0.03, 0.02, -0.08); v(s * 0.24, 0.02, 0.17); v(s * 0.24, 0.02, -0.03); v(s * 0.5, 0.0, 0.04); v(s * 0.46, 0.0, -0.05); I.push(a, a + 2, a + 1, a + 1, a + 2, a + 3, a + 2, a + 4, a + 3, a + 3, a + 4, a + 5); }
-    const g = new THREE.InstancedBufferGeometry(), n = cfg.birds, vol = new Float32Array(n * 4), aile = new Float32Array(n * 3), R = rng((this.world.seed ^ 0x0b17d5) >>> 0);
-    g.setIndex(I); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-    const flock = Math.floor(n * 0.7);
-    for (let i = 0; i < n; i++) {
-      const f = i < flock;      // une bande serrée (choucas), et quelques planeurs isolés
-      vol.set(f ? [70 + R() * 30, R() * 1.4, R() * 16, 0.12 + R() * 0.012] : [110 + R() * 160, R() * 6.28, 35 + R() * 50, (R() < 0.5 ? -1 : 1) * (0.03 + 0.03 * R())], i * 4);
-      aile.set(f ? [0, 2.6 + R() * 1.2, 0.75 + R() * 0.15] : [0, 0.5 + R() * 0.3, 1.5 + R() * 0.6], i * 3);
-    }
-    g.setAttribute('aVol', new THREE.InstancedBufferAttribute(vol, 4)); g.setAttribute('aAile', new THREE.InstancedBufferAttribute(aile, 3));
-    g.instanceCount = n;
-    this.uB = Object.assign({}, this.engine.shared, this.world.atmo.fogUniforms(), { uCentre: { value: new THREE.Vector3() }, uTimeV: this.u.uTimeV, uNightV: this.world.atmo.u.uNight });
-    this.birds = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: this.uB, vertexShader: OISEAU_VERT, fragmentShader: OISEAU_FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
-    this.birds.name = 'oiseaux'; this.birds.frustumCulled = false; this.birds.renderOrder = 7;
-    this.engine.addTransparent(this.birds);
-    this.birdAt = -1;
-  }
-
-  // le vol tourne au-dessus d'un point du parcours, à 250 m du coureur ; il se replace quand on l'a dépassé
-  _birdsUpdate(cam, me) {
-    const P = this.world.path, wx = this.world.atmo.state;
-    this.birds.visible = !(wx === 'pluie' || wx === 'orage' || wx === 'neige');
-    const s = me ? me.s : 0;
-    if (this.birdAt < 0 || s > this.birdAt + 260 || s < this.birdAt - 900) {
-      this.birdAt = s + 330;
-      const q = P.sample(this.birdAt, this.q), sd = (Math.floor(this.birdAt / 97) % 2) * 2 - 1;
-      this.uB.uCentre.value.set(q.x + q.rx * sd * 90, q.y + 42, q.z + q.rz * sd * 90);
-    }
-  }
 
   /* ---------------------------------------------------------------- sources permanentes */
 
@@ -290,8 +252,6 @@ export class Vfx {
     this._still(dt, cam);
     this._air(dt, camera);
     this.debris.update(dt, camera, this._hit);
-    const L = W.riders && W.riders.list, me = L && L[0];
-    this._birdsUpdate(cam, me);
     this._upload();
   }
 
@@ -312,7 +272,6 @@ export class Vfx {
 
   dispose() {
     this.planche.dispose(); this.mesh.geometry.dispose(); this.mat.dispose();
-    this.birds.geometry.dispose(); this.birds.material.dispose();
     this.debris.mesh.geometry.dispose(); this.debris.mesh.material.dispose();
   }
 }

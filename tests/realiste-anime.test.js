@@ -106,3 +106,30 @@ test('animé : le coureur à facettes a peu de triangles et garde sa taille, ses
     const s = edges(src), e = edges(g); assert.ok(e.over <= s.over && e.open <= s.open, 'pas de trou ni de pli ajouté');
   }
 });
+
+test('animé : le ciel ne suit que la rotation de la caméra', async () => {
+  // le dôme est posé sur la caméra juste avant le dessin : sa matrice a une image de retard, et tout décalage ferait sauter le ciel
+  const { DOME_VERT } = await imp('anime-sky.js');
+  assert.match(DOME_VERT, /projectionMatrix\s*\*\s*mat4\(mat3\(viewMatrix\)\)/);
+  assert.doesNotMatch(DOME_VERT, /modelViewMatrix|modelMatrix/);
+});
+
+test('animé : arbres détaillés plus loin à chaque palier, imposteurs plus nets', async () => {
+  const { PAINTED } = await imp('vegetation.js');
+  assert.equal(PAINTED.length, 3);
+  PAINTED.forEach((p, i) => {
+    assert.ok(p.lod[0] < p.lod[1] && p.lod[1] < p.lod[2] && p.imp >= 128 && p.impN <= p.imp);
+    if (i) assert.ok(p.lod.every((d, k) => d > PAINTED[i - 1].lod[k]) && p.imp > PAINTED[i - 1].imp);
+  });
+});
+
+test('animé : dans un bois très dense, la portée des arbres détaillés se raccourcit, puis revient', async () => {
+  const { reach } = await imp('vegetation.js');
+  // triangles à peu près proportionnels à la surface couverte
+  let k = 1; for (let i = 0; i < 200; i++) k = reach(k, 200000 * k * k, 95000);
+  assert.ok(200000 * k * k <= 95000 && k > 0.55); const low = k;
+  assert.equal(reach(k, 200000 * k * k, 95000), k, 'sans va-et-vient');
+  for (let i = 0; i < 200; i++) k = reach(k, 20000 * k * k, 95000);
+  assert.equal(k, 1); assert.ok(low < 1);
+  assert.equal(reach(0.7, 1e9, undefined), 1, 'sans budget : la portée du palier');
+});

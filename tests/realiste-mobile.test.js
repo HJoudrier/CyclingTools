@@ -98,7 +98,7 @@ test('mobile : le moteur léger offre tout ce que le reste du monde demande au m
 
 test('mobile : les systèmes du monde ont tous un réglage par palier léger', async () => {
   const fs = require('fs');
-  for (const f of ['shadows', 'clouds', 'lights', 'water', 'vfx', 'weather', 'sky-air', 'vegetation', 'grass', 'scatter', 'terrain', 'riders', 'rider-crowd', 'build-stream', 'props-batch']) {
+  for (const f of ['shadows', 'clouds', 'lights', 'water', 'vfx', 'weather', 'sky-air', 'vegetation', 'grass', 'scatter', 'terrain', 'riders', 'rider-crowd', 'build-stream', 'props-batch', 'fauna']) {
     const src = fs.readFileSync(path.join(MONDE, f + '.js'), 'utf8'), m = src.match(/LIGHT = (\[[\s\S]*?\]);/);
     assert.ok(m, `${f}.js : table LIGHT`);
     assert.equal(new Function('return ' + m[1])().length, 2, `${f}.js : un réglage pour « mobile », un pour « portable »`);

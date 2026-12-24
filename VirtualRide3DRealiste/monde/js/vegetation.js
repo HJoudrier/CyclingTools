@@ -16,6 +16,7 @@ import { rockGeometry, hayGeometry, makeRockMaterial } from './veg-rocks.js';
 import { Scatter } from './scatter.js';
 import { rng, cellSeed, hash2, patch, treeKind, understory, bloom, colony, ling } from './veg-rules.js';
 import { tier } from './quality.js';
+import { ANIME } from './style.js';
 
 /** Réglages par qualité : distances des niveaux (m), distance où un rocher perd ses détails, pixels de l'atlas et des imposteurs, densification, début des bosquets. */
 export const VQ = [
@@ -27,6 +28,14 @@ const LIGHT = [
   { lod: [5, 16, 38], rock: 19, atlas: 256, imp: 96, impN: 56, fill: 0.36, fine: 190, far: [760, 920], clump: 46, blend: 0, shrubs: 0.4, motion: false },
   { lod: [11, 36, 82], rock: 40, atlas: 256, imp: 96, fill: 0.44, fine: 230, far: [950, 1150], clump: 40, blend: 0, shrubs: 0.6, motion: false },
 ];
+/** Style animé : l'éclairage peint coûte moins, les vrais modèles vont plus loin et les photos sont plus fines. Téléphone, console portable, PC. */
+export const PAINTED = [
+  { lod: [6, 24, 66], imp: 128, impN: 64, tris: 95000 },
+  { lod: [13, 44, 110], imp: 144, impN: 80 },
+  { lod: [22, 70, 160], imp: 176, impN: 96, far: [1350, 1620], fine: 390 },
+];
+/** Portée des modèles (1 : celle du palier) après une image à `tris` triangles d'arbres pour `max` permis : elle rentre vite, ressort doucement. */
+export const reach = (k, tris, max) => (!max ? 1 : tris > max ? Math.max(0.45, k * 0.95) : tris < 0.78 * max ? Math.min(1, k * 1.015) : k);
 const STRIDE = 10, CELL = 32;
 const SMALL = new Set(['vine', 'sapling']);   // pas d'imposteur
 const MATS = [['heath', 211], ['juniper', 223], ['rhodo', 227], ['tussock', 229]];   // coussins et touffes : essence, sel du tirage des colonies
@@ -53,7 +62,7 @@ export class TileReader {
 export class Vegetation {
   constructor(world) {
     this.world = world;
-    const E = this.engine = world.engine, Q = this.Q = tier(world.Q, VQ, LIGHT), u = this.u = world.atmo.u, L = this.landscape = world.landscape;
+    const E = this.engine = world.engine, Q = this.Q = ANIME ? Object.assign({}, tier(world.Q, VQ, LIGHT), PAINTED[world.Q.detail > 1 ? 2 : world.Q.lite - 1]) : tier(world.Q, VQ, LIGHT), u = this.u = world.atmo.u, L = this.landscape = world.landscape;
     // saison : feuilles colorées, arbres nus
     u.uAutumn = u.uAutumn || { value: world.season.autumn };
     u.uBare = u.uBare || { value: world.season.bare * 0.95 };
@@ -68,10 +77,10 @@ export class Vegetation {
     this._clumps();
     this._bakeImp();
     const [r0, r1, r2] = Q.lod, F = 0.12, V4 = (a, b, c, d) => new THREE.Vector4(a, b, c, d);
-    this.r2 = r2;
+    this.k = 1;       // portée du moment (reach) : raccourcie dans les bois très denses, sur téléphone
     // trois niveaux de modèles : chacun entre en fondu quand le précédent sort
-    this.lods = [V4(-2, -1, r0 * (1 - F), r0 * (1 + F)), V4(r0 * (1 - F), r0 * (1 + F), r1 * (1 - F), r1 * (1 + F)), V4(r1 * (1 - F), r1 * (1 + F), r2 * (1 - F), r2 * (1 + F))]
-      .map((range, i) => makeVegMaterial({ engine: E, u, atlas: this.atlas, bark: world.tex.bark, range, motion: Q.motion && i < 2 }));
+    this.fades = [V4(-2, -1, r0 * (1 - F), r0 * (1 + F)), V4(r0 * (1 - F), r0 * (1 + F), r1 * (1 - F), r1 * (1 + F)), V4(r1 * (1 - F), r1 * (1 + F), r2 * (1 - F), r2 * (1 + F))];
+    this.lods = this.fades.map((range, i) => makeVegMaterial({ engine: E, u, atlas: this.atlas, bark: world.tex.bark, range, motion: Q.motion && i < 2 }));
     this.group = new THREE.Group(); this.group.name = 'végétation'; this.group.matrixAutoUpdate = false;
     E.scene.add(this.group);
     for (const m of this.list) if (!m.clump) {
@@ -85,7 +94,8 @@ export class Vegetation {
       const one = makeImpostorMaterial({ engine: E, u, tex: this.imp, range, blend: false });
       return { one, three: Q.blend ? makeImpostorMaterial({ engine: E, u, tex: this.imp, range, blend: true }) : one };
     };
-    this.impMat = [imp(V4(near[0], near[1], Q.fine * 0.74, Q.fine)), imp(V4(near[0], near[1], Q.far[0], Q.far[1])), imp(V4(Q.far[0], Q.far[1], 1e6, 2e6))];
+    this.impNear = [V4(near[0], near[1], Q.fine * 0.74, Q.fine), V4(near[0], near[1], Q.far[0], Q.far[1])];
+    this.impMat = [imp(this.impNear[0]), imp(this.impNear[1]), imp(V4(Q.far[0], Q.far[1], 1e6, 2e6))];
     this._rocks();
     this.tiles = new Map(); this.queue = [];
     this.lastPos = new THREE.Vector3(1e9, 0, 0); this.lastDir = new THREE.Vector3();
@@ -380,9 +390,20 @@ export class Vegetation {
     this.scatter.update(dt, camera);
   }
 
+  // distances des trois niveaux pour la portée du moment ; les fondus des matériaux suivent (vecteurs partagés avec leurs uniformes)
+  _ranges() {
+    const q = this.Q.lod, k = this.k, F = 0.12, r = q.map((d) => d * k);
+    if (k !== this._k) {
+      this._k = k; const [a, b, c] = this.fades;
+      a.z = b.x = r[0] * (1 - F); a.w = b.y = r[0] * (1 + F); b.z = c.x = r[1] * (1 - F); b.w = c.y = r[1] * (1 + F); c.z = r[2] * (1 - F); c.w = r[2] * (1 + F);
+      for (const v of this.impNear) { v.x = c.z; v.y = c.w; }
+    }
+    return r;
+  }
+
   /** Listes d'instances autour de la caméra : par essence et par niveau, cellules du champ seulement ; ombres : par cascade (js/shadows.js, mask). */
   _select(camera) {
-    const p = camera.position, [r0, r1, r2] = this.Q.lod, R = r2 * 1.12 + 2, M = 3, csm = this.engine.csm, NC = csm.cascades; let B = this._masks, A = this._dist;
+    const p = camera.position, [r0, r1, r2] = this._ranges(), R = r2 * 1.12 + 2, M = 3, csm = this.engine.csm, NC = csm.cascades; let B = this._masks, A = this._dist;
     this.dirty = false; this.lastPos.copy(p); this.lastDir.copy(this._d); this.lastFov = camera.fov; this._epoch = csm.epoch;
     camera.updateMatrixWorld();
     this.frustum.setFromProjectionMatrix(this._m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -401,6 +422,10 @@ export class Vegetation {
     near.sort((a, b) => a.d - b.d);   // du plus proche au plus loin : moins de surdessin
     // deux passages : compter, puis remplir
     for (let pass = 0; pass < 2; pass++) {
+      if (pass && this.Q.tris) {
+        let t = 0; for (const m of this.list) if (m.draw) m.c.forEach((n, i) => { t += n * m.lods[i].index.count / 3; });
+        const k = reach(this.k, t, this.Q.tris); if (k < this.k) this.dirty = true; this.k = k;      // appliquée à la prochaine liste
+      }
       if (pass) for (const m of this.list) if (m.draw) {
         m.draw.forEach((d, i) => { this._need(d, m.c[i]); d.count = m.c[i]; d.visible = m.c[i] > 0; m.c[i] = 0; });
         m.shade.forEach((g, c) => g.forEach((d, i) => { const n = m.s[c][i]; this._need(d, n); d.count = n; d.visible = n > 0; if (n) d.instanceMatrix.needsUpdate = true; m.s[c][i] = 0; }));

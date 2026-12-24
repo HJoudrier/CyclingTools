@@ -115,3 +115,27 @@ test('décor : aucun rocher à moins de 1,5 m de la chaussée ni sur une paroi, 
   for (let o = 0; o < R.length; o += 9) { assert.ok(R[o] - half - R[o + 3] * 1.3 >= 1.49, 'rocher sur l\'accotement'); assert.ok(R[o + 1] < 0 && R[o + 7] > 0.4, 'enfoui et penché'); }
   assert.equal(run(1.3).length, 0, 'rien sur une paroi');
 });
+
+test('décor : du public tout le long du parcours, le même pour tous, jamais sur la chaussée, dans le vide ni derrière une glissière', async () => {
+  const { Roadside } = await imp('roadside.js'), n = 4000, sp = 2, fill = (f) => Float32Array.from({ length: n }, (_, i) => f(i * sp));
+  const run = (seed) => {
+    const path = { sample: (s, o = {}) => Object.assign(o, { x: 0, y: 0, z: s, rx: 1, rz: 0, tx: 0, tz: 1 }) };
+    const o = Object.create(Roadside.prototype);
+    Object.assign(o, {
+      crowd: [{ x: 4.2, y: 0, z: 1000, yaw: 0 }], route: { n, spacing: sp, y: fill(() => 0) },
+      L: { railL: fill((s) => (s < 3000 ? 1 : 0)), railR: fill(() => 0), bridgeMask: fill((s) => (s > 5000 && s < 5200 ? 1 : 0)), villageW: fill((s) => (s > 2000 && s < 2300 ? 1 : 0)) },
+      world: { seed, path, pyrLen: 7800, toS: (s) => s, halfAt: () => 3 },
+      decor: { site: { at: (s, lat) => ({ x: lat, y: 0, z: s, nx: lat < 0 ? 1 : -1, nz: 0 }), ground: (x, z) => (z > 6000 && x > 0 ? -5 : 0) } },
+    });
+    o._fans(); return o;
+  };
+  const A = run(5), B = run(5), F = A.crowd.slice(1);
+  assert.deepEqual(A.crowd, B.crowd); assert.notDeepEqual(A.crowd, run(6).crowd);
+  assert.ok(F.length === A.fans && F.length > 90 && F.length < 700, F.length + ' personnes sur 6,7 km');
+  for (const c of F) {
+    assert.ok(Math.abs(c.x) > 3.8 && Math.abs(c.x) < 6 && c.few, 'au bord, pas sur la route');
+    assert.ok(!(c.x < 0 && c.z < 2996), 'pas derrière la glissière'); assert.ok(!(c.z > 5004 && c.z < 5196), 'pas sur le pont');
+    assert.ok(!(c.x > 0 && c.z > 6001), 'pas dans le vide'); assert.ok(c.z < 2010 || c.z > 2290, 'le village a déjà le sien');
+    assert.ok(Math.sin(c.yaw) * c.x < 0, 'tourné vers la route');
+  }
+});

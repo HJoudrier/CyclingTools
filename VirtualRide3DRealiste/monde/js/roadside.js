@@ -4,7 +4,7 @@
    - glissières et ponts de pierre, par tronçons ; bornes kilométriques (distance restante) ;
    - course : arches de départ, d'arrivée, des sprints, des sommets classés, du ravitaillement et du dernier kilomètre, barrières.
    Ce que lisent les autres systèmes :
-     crowd      [{x, y, z, yaw, up, gy?}]                 public, confié aux coureurs (js/riders.js) ;
+     crowd      [{x, y, z, yaw, up, gy?, few?}]           public (few : petit groupe isolé), confié aux coureurs (js/riders.js) ;
      lamps      [{x, y, z, dx, dz, kelvin}]               lampadaires : centre du verre, direction de la route (js/lights-sources.js) ;
      windows    [{x, y, z, nx, nz, w, h, kelvin}]         fenêtres éclairées la nuit, côté rue (js/lights-sources.js) ;
      footprints [{x, z, yaw, hw, hd, top}]                emprises des bâtiments (js/heightfield.js) ;
@@ -152,6 +152,28 @@ export class Roadside {
         const p = S.at(s, side * (W.halfAt(s) + 0.6 + 2.2 * hash2(j, seed + 32) ** 2)); if (this._stand(p)) this.crowd.push({ x: p.x, y: p.y, z: p.z, yaw: Math.atan2(p.nx, p.nz) + (hash2(j, seed + 33) - 0.5) * 0.8, up: hash2(j, seed + 34) < 0.35 });
       }
     }
+    this._fans();
+  }
+
+  // public de campagne : des groupes de deux à douze le long de tout le parcours, plus serrés dans les virages, les côtes et près des villages
+  _fans() {
+    const W = this.world, R = this.route, L = this.L, S = this.decor.site, sp = R.spacing, end = W.toS(W.pyrLen) - 1000, out = [], h = (i, k) => hash2(i, W.seed + 733 + k);
+    const y = (s) => R.y[Math.max(0, Math.min(R.n - 1, Math.round(s / sp)))], a0 = {}, a1 = {};
+    for (let i = 0, s = W.toS(0) + 60; s < end; i++, s += 55) {
+      W.path.sample(s - 22, a0); W.path.sample(s + 22, a1);
+      const v = L.villageW ? L.villageW[Math.min(R.n - 1, Math.round(s / sp))] : 0; if (v > 0.6) continue;      // le village a déjà le sien
+      const bend = Math.acos(Math.max(-1, Math.min(1, a0.tx * a1.tx + a0.tz * a1.tz))), climb = Math.max(0, (y(s + 60) - y(s - 60)) / 120);
+      const p = 0.30 + Math.min(0.42, bend * 0.38) + Math.min(0.28, climb * 3.5) + 0.3 * (v > 0 ? 1 : 0); if (h(i, 0) > p) continue;
+      // à l'extérieur du virage quand il y en a un ; en face si le terrain ne s'y prête pas
+      const cross = a0.tx * a1.tz - a0.tz * a1.tx, side0 = bend > 0.25 ? (cross > 0 ? -1 : 1) : h(i, 1) < 0.5 ? -1 : 1, ok = (d) => this._open(s, d) && this._stand(S.at(s, d * (W.halfAt(s) + 1.3))), side = ok(side0) ? side0 : -side0, n = 2 + Math.floor((4 + 8 * Math.min(1, bend + climb * 5)) * h(i, 2) ** 1.4);
+      for (let k = 0; k < n; k++) {
+        const r = (j) => hash2(i * 32 + k, W.seed + 751 + j), u = s + (k - (n - 1) / 2) * 0.85 + 0.5 * (r(0) - 0.5), c = this._open(u, side) ? S.at(u, side * (W.halfAt(u) + 0.95 + 1.5 * r(1) ** 2)) : null;
+        if (c && this._stand(c)) out.push({ x: c.x, y: c.y, z: c.z, yaw: Math.atan2(c.nx, c.nz) + (r(2) - 0.5) * 0.9, up: r(3) < 0.4, few: true });
+      }
+    }
+    // rien à ajouter là où il y a déjà foule : barrières, sommets et villages
+    const cell = (x, z) => Math.floor(x / 25) + ',' + Math.floor(z / 25), taken = new Set(); for (const c of this.crowd) taken.add(cell(c.x, c.z));
+    this.fans = 0; for (const c of out) if (!taken.has(cell(c.x, c.z))) { this.crowd.push(c); this.fans++; }
   }
 
   update(dt, camera) {

@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { createEngine } from './lite.js';
 import { QUALITY, chooseQuality, readDevice } from './quality.js';
-import { STYLE, STYLES, STYLE_KEY } from './style.js';
+import { STYLE, ANIME, STYLES, STYLE_KEY } from './style.js';
 import { World } from './world.js';
 import { Director, CAMERAS } from './cameras.js';
 import { Riders } from './riders.js';
@@ -16,6 +16,7 @@ import { Roadside } from './roadside.js';
 import { Weather } from './weather.js';
 import { Props } from './props.js';
 import { Vfx } from './vfx.js';
+import { Fauna } from './fauna.js';
 import { Feel } from './feel.js';
 import { Bridge } from './bridge.js';
 import { Demo } from './demo.js';
@@ -120,10 +121,11 @@ const App = {
     world.add(new Water(world));
     this.roadside = world.roadside = world.add(new Roadside(world));
     this.props = world.props = world.add(new Props(world));
-    this.veg = world.add(new Vegetation(world));
+    this.veg = world.veg = world.add(new Vegetation(world));
     this.grass = world.add(new Grass(world));
     this.weather = world.weather = world.add(new Weather(world));
     this.vfx = world.vfx = world.add(new Vfx(world));
+    this.fauna = world.fauna = world.add(new Fauna(world));
     this.feel = new Feel(this);
     this.director = new Director(E, world);
     const cam = Q.get('cam');
@@ -148,6 +150,7 @@ const App = {
     this.progress(0.97, 'Lumière…');
     await shaders;
     world.atmo.updateEnv();
+    if (ANIME) world.atmo.settle();
     await prepareShaders(E);
     E.render(1 / 60);
     world.loading = false;

@@ -169,29 +169,3 @@ void main() {
 }
 `;
 
-/* ---------------------------------------------------------------- oiseaux au loin */
-
-export const OISEAU_VERT = DEPTH_READ + SKY_LOOKUP + CLOUDS_GLSL + FOG_GLSL + /* glsl */`
-attribute vec4 aVol;      // rayon du cercle, phase, hauteur, vitesse angulaire
-attribute vec3 aAile;     // part d'aile (−1 gauche, 1 droite, 0 corps), battement (Hz), envergure
-uniform vec3 uCentre;
-uniform float uTimeV, uNightV;
-varying vec3 vC;
-varying float vA;
-void main() {
-  float an = aVol.y + uTimeV * aVol.w, r = aVol.x * (1.0 + 0.15 * sin(uTimeV * 0.13 + aVol.y * 5.0));
-  vec3 c = uCentre + vec3(cos(an) * r, aVol.z + 4.0 * sin(uTimeV * 0.21 + aVol.y * 3.0), sin(an) * r * 0.75);
-  float sg = sign(aVol.w);
-  vec3 f = normalize(vec3(-sin(an), 0.0, cos(an) * 0.75)) * sg, d = vec3(-f.z, 0.0, f.x);
-  // battements par séries, puis vol plané
-  float serie = smoothstep(-0.1, 0.3, sin(uTimeV * 0.7 + aVol.y * 9.0)), bat = sin(uTimeV * aAile.y * 6.2832 + aVol.y * 20.0) * serie * 0.75 + 0.18;
-  float w = abs(position.x), S = aAile.z;
-  vec3 p = c + f * position.z * S + d * position.x * S * cos(bat * 0.8) + vec3(0.0, 1.0, 0.0) * (sin(bat) * w + position.y) * S;
-  vec4 mv = viewMatrix * vec4(p, 1.0);
-  vec3 ciel = skyLut(vec3(0.0, 1.0, 0.0)) * uSunE;
-  vC = applyFog(vec3(0.05, 0.048, 0.045) * (ciel + uLightColor * 0.12), uCamPos, p, vec2(0.5));
-  vA = 1.0 - smoothstep(0.4, 0.7, uNightV);
-  gl_Position = projectionMatrix * mv;
-}
-`;
-export const OISEAU_FRAG = 'varying vec3 vC; varying float vA; void main() { if (vA < 0.02) discard; gl_FragColor = vec4(vC, vA); }';

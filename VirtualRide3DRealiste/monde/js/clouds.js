@@ -305,6 +305,7 @@ export class Clouds {
       uSkyView, uSunE: u.uSunE, tHist: { value: null }, tCloudSh: u.tCloudSh, uCloudMap: u.uCloudMap, uEye: V3(), uEyeP: V3(), uCloudSunE: { value: new THREE.Color() },
       uAlb: { value: new THREE.Color(0.2, 0.19, 0.13) }, uVeilP: { value: new THREE.Color() }, uOff: V2(), uOffP: V2(), uHist: { value: 0 }, uSeed: { value: 0 }, uAltP: { value: 0 }, uMieA: { value: 1e-5 },
     }, this.density), { defines: { STEPS: S.steps, LIGHT: S.light } });
+    if (ANIME) engine.passMats.delete(this.march);      // le style animé peint son ciel (js/anime-sky.js) : ce programme n'y sert jamais
     this.slice = -1;       // tranche suivante du tour en cours (−1 : tout refaire)
     this.cycle = 0;
     this.rush = 0;         // tours pressés restant à faire après un saut d'heure ou de temps (4 tranches par image au lieu d'une)

@@ -12,6 +12,7 @@ import { Lights } from './lights.js';
 import { Budget } from './perf.js';
 import { doyOfAmbiance, season } from './astro.js';
 import { tier } from './quality.js';
+import { ANIME } from './style.js';
 
 const B3D_BASE = new URL('../../../VirtualRide3D/univers/js/', import.meta.url).href;
 
@@ -54,7 +55,9 @@ export class World {
     this.season = season(this.doy, route.lat0);
     prog(0.1, 'Textures (enrobé, herbe, roche…)');
     await frame();
-    this.tex = bakeAll(E.renderer, this.Q.lite === 1 ? 512 : 1024);
+    // style animé : le sol et la route sont peints sans ces textures, qui ne servent plus qu'aux pierres et au lit des rivières ; la place va aux arbres (js/impostor.js)
+    const big = this.Q.lite === 1 ? 512 : 1024;
+    this.tex = bakeAll(E.renderer, big, null, ANIME ? big / 2 : big);
     E.setupShadows();
     this.atmo = new Atmosphere(E, { lat: route.lat0, lon: route.lon0, doy: this.doy, hour: num(this.opts.hour, 10.5) });
     E.attachAtmosphere(this.atmo);

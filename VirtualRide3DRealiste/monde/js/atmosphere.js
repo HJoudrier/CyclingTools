@@ -413,6 +413,15 @@ export class Atmosphere {
     if (old) old.dispose();
   }
 
+  /** Style animé, une fois la dernière carte d'environnement faite : rend les programmes et les cibles qui ne servent qu'à elle et aux nuages
+   *  en volume, jamais dessinés dans ce style (three.js les recrée si on les redemande). */
+  settle() {
+    this.pmrem.dispose(); this.clouds.march.dispose();
+    if (this.ambPass) this.ambPass.dispose();
+    const seen = new Set(); this.dome.traverse((o) => { if (o.material) seen.add(o.material); });
+    this.envScene.traverse((o) => { if (o.material && !seen.has(o.material)) o.material.dispose(); });
+  }
+
   /** Luminance approchée du ciel au zénith (pour l'exposition et les matériaux non éclairés). */
   skyLevel() { return this.u.uSunE.value * 0.06 * (1 - this.night) + this.night * 0.0015; }
 

@@ -286,7 +286,6 @@ Fichiers dans /home/user/CyclingTools/VirtualRide3DRealiste/monde/js/ sauf menti
 | Rochers d'eau (idem) | 12 / 25 500 | 12 / 41 000 | 12 / 41 000 |
 | Passe des vagues par image | 1 en 256² | 1 en 256² | 1 en 512² |
 | Particules : 1 appel, 2 triangles chacune, maximum | 1 536 | 4 096 | 8 192 |
-| Oiseaux : 1 appel | 10 | 22 | 34 |
 | Échantillonneurs actifs de l'eau | 14 | 15 | 15 |
 | Échantillonneurs actifs des particules / rochers | 7 / 9 | 7 / 10 | 7 / 10 |
 
@@ -723,7 +722,22 @@ Une option de rendu (menu ⚙️, ou `style=anime` dans l'adresse) qui garde le 
 - **Éclairage** : ambiance froide, plus un soleil chaud coupé net entre l'ombre et la lumière ; un éclat franc et un liseré à contre-jour sur les objets. La brume est calculée aux sommets, prend la couleur du ciel et reste dans les vallées.
 - **Sol et route** : aucune texture de matière. Des plaques de deux ou trois tons découpées dans la carte des bruits ; lignes blanches au pinceau (bord ondulé, poils secs), pavés d'un ton par pierre. Sous la pluie, la route renvoie le ciel de l'horizon en longues nappes, avec des ronds de gouttes. L'eau a deux tons, un reflet du ciel et les traits clairs du vent.
 - **Végétation** : trois tons par feuillage, un écart par rameau ; les verts se rapprochent, les fleurs, l'automne et la neige gardent leur couleur.
-- **Ciel** (`js/anime-sky.js`) : 46 cumulus de 38 boules, ou des nappes trouées à l'horizon, peints dans un panorama qui ne contient que des tons ; le dôme les colore, si bien que l'aube ou l'orage ne demandent pas de le refaire. Il est repeint par tranches, une par image, quand le temps change ou que le soleil a tourné, puis fondu en 14 s. Les nuages volumétriques, la carte d'environnement et la mesure de l'image ne sont plus calculés (l'ombre des nuages au sol, si).
+- **Arbres** (`PAINTED`, `js/vegetation.js`) : modèles détaillés plus loin qu'en réaliste (66, 110 ou 160 m selon le palier), puis des images de 128 à 176 pixels par arbre, dont le contour est redécoupé en pointes quand on les agrandit (`js/impostor.js`). Sur téléphone, la distance des modèles se raccourcit en douceur quand les arbres visibles dépassent 95 000 triangles (`reach`). La mémoire vient des textures de sol et de route, moitié moins grandes : ce style n'en montre pas le grain.
+- **Ciel** (`js/anime-sky.js`) : 46 cumulus de 38 boules, ou des nappes trouées à l'horizon, peints dans un panorama qui ne contient que des tons ; le dôme les colore, si bien que l'aube ou l'orage ne demandent pas de le refaire. Le dôme ne prend que la rotation de la caméra (sa position a une image de retard : elle ferait sauter le ciel). Il est repeint par tranches, une par image, quand le temps change ou que le soleil a tourné, puis fondu en 14 s. Les nuages volumétriques, la carte d'environnement et la mesure de l'image ne sont plus calculés (l'ombre des nuages au sol, si).
 - **Coureurs à facettes** (`js/rider-facets.js`) : le corps est simplifié par fusion d'arêtes (quadriques) à moins de 4 500 triangles, un ton par facette ; bords ouverts et limites entre peau et tenue conservés, devant du visage dessiné sur sa propre grille.
 
-**Mesuré** (rendu logiciel, `tools/audit-rendu.js --style anime`) : dans les budgets du téléphone. Scintillement en mouvement (dérivée seconde de la luminance, 560 × 260, caméras poursuite et moto TV, à 100 % et 70 % de résolution) : 16 à 29 % de moins qu'en réaliste. **Pas vérifié** : le temps d'image sur un vrai téléphone.
+**Mesuré** (rendu logiciel, `tools/audit-rendu.js --style anime`) : dans les budgets du téléphone. Scintillement en mouvement (dérivée seconde de la luminance, 560 × 260, caméras poursuite et moto TV, à 100 % et 70 % de résolution) : 16 à 29 % de moins qu'en réaliste. Sur un vrai téléphone (Adreno 643, 1425 × 646) : 22,2 ms par image, avant les arbres plus détaillés et les animaux ; pas remesuré depuis.
+
+## Animaux et public
+
+Dans les deux styles et à tous les paliers.
+
+- **Troupeaux** (`js/fauna-rules.js`, `js/fauna.js`) : vaches, moutons, chèvres, chevaux. Une place est essayée de chaque côté de la route tous les 120 m, près de la route et plus loin, d'après la graine du monde : tous les joueurs d'une course voient les mêmes troupeaux. Il faut un pré, un alpage ou un champ nu, une pente que l'espèce accepte, et que le relief ne le cache pas depuis la route (les arbres ne sont pas comptés). L'espèce dépend de l'altitude, de la région et de la pente. Quatre fois moins de troupeaux dans la neige.
+- **Gestes** : une bête broute, marche, regarde passer la course ou reste couchée ; un cheval sur deux environ galope quelques secondes avec les coureurs. Ces gestes sont tirés au hasard : ils diffèrent d'un joueur à l'autre.
+- **Écureuils** : toutes les 14 à 36 s, un écureuil traverse l'herbe et grimpe à un tronc nu proche de la route, en spirale et par à-coups. Pas dans une forêt de sapins, dont les branches cachent le tronc.
+- **Oiseaux** : rapaces en cercles et bande de choucas au-dessus de la route, 190 m devant ; toutes les 20 à 50 s, des passereaux ou un faucon volent une douzaine de secondes à côté du joueur. Ni la nuit, ni sous la pluie, l'orage ou la neige qui tombe ; les écureuils non plus.
+- **Corps** (`js/fauna-shapes.js`) : anneaux enfilés sur le dos, le cou et les pattes, deux finesses par espèce. Un matériau et un matériau d'ombre pour tous ; pattes, cou, queue et ailes sont articulés dans le vertex shader ; un lot instancié par espèce et par finesse. En réaliste Mobile, les bêtes n'ont pas d'ombre portée (budget de programmes).
+- **Son** : les sonnailles viennent des troupeaux visibles.
+- **Public** (`_fans`, `js/roadside.js`) : en plus des villages, des cols, des sprints et de l'arrivée, des groupes de deux à une dizaine de personnes le long de tout le parcours, plus nombreux dans les virages, les montées et aux abords des villages.
+
+**Mesuré** (rendu logiciel) : animaux et oiseaux, 0,1 ms de calcul et 5 000 à 28 000 triangles par image en Mobile. Scènes de l'audit (Mobile et Portable) dans les budgets. Aux endroits les plus chargés du parcours « campagne », la limite de 600 000 triangles du Mobile est dépassée : sprint avec public 687 000 (661 000 avant ces ajouts), derniers 600 m 620 000 (591 000). Le temps d'image sur un vrai téléphone reste à mesurer.

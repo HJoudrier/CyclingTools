@@ -1,0 +1,291 @@
+/* Virtual Ride 3D Réaliste — les animaux : troupeaux des prés (vaches, moutons, chèvres, chevaux), écureuils qui grimpent aux troncs, oiseaux.
+   Corps : js/fauna-shapes.js ; place et gestes : js/fauna-rules.js. Tous partagent un matériau et un matériau d'ombre ; pattes, cou, queue et
+   ailes bougent dans le vertex shader. Un lot instancié par espèce et par finesse : une dizaine d'appels de dessin au plus.
+   Oiseaux : des rapaces qui planent en cercles au loin, une bande de choucas, et de temps en temps un à trois passereaux qui volent
+   quelques secondes à côté des coureurs. */
+import * as THREE from 'three';
+import { faunaGeometry } from './fauna-shapes.js';
+import { SPECIES, planHerds, members, live, climb, escort } from './fauna-rules.js';
+import { roadDistance } from './vegetation.js';
+import { tier } from './quality.js';
+import { ANIME } from './style.js';
+
+// far : portée des troupeaux (m) ; near : modèle fin ; live : bêtes qui bougent ; shade : portée des ombres ; cap : bêtes par espèce ; flock, soar : choucas, rapaces ; k : part des prés occupés
+const LEVELS = [
+  { far: 420, near: 40, live: 130, shade: 90, cap: 90, flock: 14, soar: 3, k: 1 },
+  { far: 620, near: 60, live: 180, shade: 140, cap: 150, flock: 22, soar: 4, k: 1 },
+  { far: 800, near: 90, live: 240, shade: 200, cap: 220, flock: 30, soar: 5, k: 1 },
+];
+const LIGHT = [{ far: 260, near: 17, live: 80, shade: 40, cap: 44, flock: 7, soar: 2, k: 1 }, { far: 380, near: 32, live: 120, shade: 70, cap: 72, flock: 12, soar: 3, k: 1 }];
+const HERDS = Object.keys(SPECIES), TAU = 2 * Math.PI;
+
+const RIG = /* glsl */`
+attribute vec4 aRig, aCol, iAct, iLook;   // iAct : tirage, angle de la tête ou de l'aile, phase et longueur du pas ; iLook : descente du corps d'une bête couchée (m), part et échelle des taches, vitesse de la queue
+attribute vec3 iC1, iC2;
+uniform float uTimeF;
+void faunaRig(inout vec3 p, inout vec3 n) {
+  float k = aRig.x;
+  if (k > 3.5) {
+    // aile : elle bat à l'épaule, la main suit avec retard
+    float s = sign(p.x), a = iAct.y, w = abs(p.x), o = max(w - 0.24, 0.0), b = a * 1.15 + 0.25 * iAct.w;
+    float x = min(w, 0.24) * cos(a) + o * cos(b), y = min(w, 0.24) * sin(a) + o * sin(b);
+    p = vec3(s * x, p.y + y, p.z - 0.25 * o * abs(iAct.w)); n = normalize(n + vec3(-s * sin(b) * n.y, 0.0, 0.0));
+  } else if (k > 2.5) {
+    float d = length(p.yz - aRig.yz); p.x += d * 0.30 * sin(uTimeF * iLook.w + iAct.x) * (0.4 + 0.6 * sin(uTimeF * 0.31 + iAct.x * 3.0)); p.z -= d * min(iAct.w, 0.6) * 0.8;
+  } else if (k > 1.5) {
+    float d = clamp((aRig.y - p.y) / aRig.y, 0.0, 1.0), ph = 6.2832 * (iAct.z + aRig.w);
+    p.z += iAct.w * sin(ph) * d; p.y += iAct.w * 0.42 * max(cos(ph), 0.0) * d * d;
+    float l = iLook.x / (0.54 * aRig.y); p.y = mix(p.y, aRig.y * 0.46 + (p.y - aRig.y) * 0.12, l); p.z = mix(p.z, aRig.z + (p.z - aRig.z) * 0.6 + 0.30 * d * aRig.y, l);   // couchée : pattes repliées
+  } else if (k > 0.5) {
+    float a = iAct.y * aRig.w, c = cos(a), s = sin(a); vec2 q = p.yz - aRig.yz; p.yz = aRig.yz + vec2(q.x * c - q.y * s, q.x * s + q.y * c); n.yz = vec2(n.y * c - n.z * s, n.y * s + n.z * c);
+  }
+  if (k < 1.5 || (k > 2.5 && k < 3.5)) p.y += iAct.w * 0.10 * sin(12.566 * iAct.z) - iLook.x;
+}
+`;
+
+// pelage réaliste : couleurs rabattues, poil irrégulier, ventre et bas des pattes plus sombres
+const FUR = /* glsl */`
+        c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.70) * 0.66;
+        vec3 fp = vFp * vec3(9.0, 13.0, 7.0) + vFl.x; float fn = sin(fp.x + 2.1 * sin(fp.y * 0.7)) * sin(fp.z + 1.7 * sin(fp.x * 0.9 + fp.y)), fg = fract(sin(dot(floor(vFp * vec3(70.0, 45.0, 70.0)), vec3(12.99, 78.23, 37.72))) * 43758.5);
+        c *= (0.93 + 0.10 * fn + 0.12 * (fg - 0.5) * smoothstep(30.0, 6.0, vViewPosition.z)) * mix(0.62, 1.0, smoothstep(0.0, 0.75, vFp.y));`;
+
+/** Matériaux partagés : {mat, depth, time}. */
+function materials(E, u) {
+  const time = { value: 0 }, uni = { uTimeF: time, uSnowF: u.uSnow, uWetF: u.uWet };
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0, flatShading: ANIME });
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, uni);
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\n' + RIG + 'flat varying vec3 vFa, vFb; flat varying vec3 vFl; varying vec4 vFc; varying vec3 vFp;')
+      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normal, faP = position; faunaRig(faP, objectNormal);')
+      .replace('#include <begin_vertex>', 'vec3 transformed = faP; vFa = iC1; vFb = iC2; vFl = vec3(iAct.x, iLook.yz); vFc = aCol; vFp = position;');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uSnowF, uWetF; flat varying vec3 vFa, vFb; flat varying vec3 vFl; varying vec4 vFc; varying vec3 vFp;')
+      .replace('#include <map_fragment>', `{
+        vec3 c = vFc.a < 0.12 ? vFc.rgb : vFc.a < 0.37 ? vFb : vFa;
+        if (vFc.a > 0.75 && vFl.y > 0.0) {
+          // taches : une onde irrégulière, propre à chaque bête
+          vec3 q = vFp * vFl.z + vFl.x; float f = 0.5 + 0.25 * (sin(q.x * 1.7 + 1.3 * sin(q.z * 1.1)) + sin(q.z * 2.3 + 1.7 * sin(q.y * 1.3 + q.x)));
+          c = mix(c, vFb, smoothstep(-0.02, 0.02, vFl.y - f));
+        }
+        ${ANIME ? '' : FUR}
+        diffuseColor.rgb = c * (1.0 - 0.25 * uWetF); }`);
+  };
+  m.customProgramCacheKey = () => 'animal';
+  E.prepare(m, { air: true, lit: ANIME ? { flat: 'true' } : {} });
+  const depth = new THREE.MeshDepthMaterial();
+  depth.onBeforeCompile = (s) => {
+    s.uniforms.uTimeF = time;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + RIG)
+      .replace('#include <begin_vertex>', 'vec3 transformed = position, faN = vec3(0.0, 1.0, 0.0); faunaRig(transformed, faN);');
+  };
+  depth.customProgramCacheKey = () => 'animal-ombre';
+  return { mat: m, depth, time };
+}
+
+/** Lot instancié : push(matrice, bête). */
+class Lot {
+  constructor(group, geo, mats, cap, shadow) {
+    this.cap = cap; this.n = 0;
+    const g = this.geo = new THREE.BufferGeometry(), F = (k) => new THREE.InstancedBufferAttribute(new Float32Array(cap * k), k).setUsage(THREE.DynamicDrawUsage);
+    g.setIndex(geo.index); for (const k of ['position', 'normal', 'aRig', 'aCol']) g.setAttribute(k, geo.attributes[k]);
+    this.a = { iAct: F(4), iLook: F(4), iC1: F(3), iC2: F(3) }; for (const k in this.a) g.setAttribute(k, this.a[k]);
+    const m = this.mesh = new THREE.InstancedMesh(g, mats.mat, cap);
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.customDepthMaterial = mats.depth; m.castShadow = !!shadow; m.receiveShadow = !shadow; m.frustumCulled = false; m.matrixAutoUpdate = false; m.count = 0; m.visible = false;
+    group.add(m);
+  }
+  push(M, act, look, c1, c2) {
+    if (this.n >= this.cap) return;
+    const i = this.n++; M.toArray(this.mesh.instanceMatrix.array, i * 16);
+    this.a.iAct.array.set(act, i * 4); this.a.iLook.array.set(look, i * 4); this.a.iC1.array.set(c1, i * 3); this.a.iC2.array.set(c2, i * 3);
+  }
+  end() {
+    const m = this.mesh, n = this.n; m.count = n; m.visible = n > 0; this.n = 0;
+    if (n) for (const a of [m.instanceMatrix, ...Object.values(this.a)]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; }
+  }
+  dispose() { this.mesh.removeFromParent(); this.mesh.dispose(); this.geo.dispose(); }
+}
+
+const _M = new THREE.Matrix4(), _X = new THREE.Vector3(), _Y = new THREE.Vector3(), _Z = new THREE.Vector3(), _P = new THREE.Vector3(), _S = new THREE.Sphere(), _F = new THREE.Frustum(), _V = new THREE.Matrix4();
+const ACT = [0, 0, 0, 0], LOOK = [0, 0, 0, 0], colors = new Map();
+const rgb = (hex) => { let c = colors.get(hex); if (!c) { c = new THREE.Color(hex).toArray(); colors.set(hex, c); } return c; };
+/** Repère d'avant Z et de haut approché Y, à la place P et à l'échelle s. */
+function frame(s) { _Z.normalize(); _X.crossVectors(_Y, _Z).normalize(); _Y.crossVectors(_Z, _X); return _M.makeBasis(_X.multiplyScalar(s), _Y.multiplyScalar(s), _Z.multiplyScalar(s)).setPosition(_P); }
+
+export class Fauna {
+  constructor(world) {
+    this.world = world;
+    const E = this.engine = world.engine, Q = this.Q = tier(world.Q, LEVELS, LIGHT), L = this.L = world.landscape, R = world.route, C = window.B3D.Landscape.COVER;
+    this.C = C; this._o = {}; this._c = new THREE.Color(); this.t = 0; this.rnd = Math.random;
+    const mats = this.mats = materials(E, world.atmo.u);
+    this.group = new THREE.Group(); this.group.name = 'animaux'; E.scene.add(this.group);
+    this.sky = new THREE.Group(); this.sky.name = 'oiseaux'; E.scene.add(this.sky);
+    this.lots = {};
+    // réaliste sur téléphone : pas d'ombre des bêtes, l'herbe cache leurs pieds (le nombre de programmes y est compté)
+    const shade = this.shade = !!E.csm && (ANIME || world.Q.lite !== 1);
+    for (const k of HERDS) {
+      const far = faunaGeometry(k, false);
+      this.lots[k] = { near: new Lot(this.group, faunaGeometry(k, true), mats, Math.min(Q.cap, 32)), far: new Lot(this.group, far, mats, Q.cap), shade: (shade ? E.csm.groups : []).map((g) => new Lot(g, far, mats, 32, true)) };
+    }
+    this.lots.squirrel = { near: new Lot(this.group, faunaGeometry('squirrel'), mats, 2) };
+    this.lots.bird = { near: new Lot(this.sky, faunaGeometry('bird'), mats, Q.flock + Q.soar + 4) };
+    // où paître : prés, alpages et champs sans culture, hors des villages
+    const zones = (L.villages || []).map((v) => [v.i0 * R.spacing - 30, v.i1 * R.spacing + 30]);
+    const winter = world.snowBase > 0.3 ? 0.25 : 1;
+    this.herds = planHerds({
+      s0: R.sStart + 60, s1: R.sEnd - 40, seed: world.seed, k: Q.k * winter, south: L.bio.south, half: (s) => world.halfAt(s), alt: (s) => R.y[Math.min(R.n - 1, Math.max(0, Math.round(s / R.spacing)))] + (R.altOffset || 0),
+      at: (s, lat) => { const p = world.path.sample(s, this._q || (this._q = {})); return zones.some((z) => s > z[0] && s < z[1]) ? { x: NaN, z: NaN } : { x: p.x + p.rx * lat, z: p.z + p.rz * lat }; },
+      meadow: (x, z) => this._meadow(x, z), height: (x, z) => L.heightAt(x, z),
+    });
+    this.squirrel = null; this.nextSquirrel = 6; this.nextEscort = 14; this.escort = null; this.flockAt = -1; this.centre = new THREE.Vector3();
+    const r = this.rnd;
+    this.flock = Array.from({ length: Q.flock }, () => ({ r: 42 + 26 * r(), a: 0.9 * r(), y: 12 * r(), w: 0.16 + 0.012 * r(), f: 2.6 + 1.2 * r(), s: 1.5 + 0.3 * r(), k: r() * 20 }));
+    this.soar = Array.from({ length: Q.soar }, (_, i) => ({ r: 34 + 34 * r(), a: r() * TAU, y: 46 + 18 * r() + 8 * i, w: (r() < 0.5 ? -1 : 1) * (0.16 + 0.08 * r()), s: 3.4 + 0.8 * r(), k: r() * 20 }));
+  }
+
+  /** Pente du sol en (x, z) si une bête peut y paître, −1 sinon. */
+  _meadow(x, z) {
+    if (!Number.isFinite(x)) return -1;
+    const L = this.L, C = this.C, o = this._o; L.sample(x, z, o);
+    const h = o.h, slope = Math.hypot(L.heightAt(x + 2, z) - h, L.heightAt(x, z + 2) - h) / 2; L.cover(x, z, o, slope, this._c);
+    return (o.cover === C.MEADOW || o.cover === C.ALPINE || (o.cover === C.FIELD && (o.stripe & 7) < 2)) && roadDistance(this, x, z) > L.roadHalf + 6.4 ? slope : -1;
+  }
+  get landscape() { return this.L; }
+
+  _ground(x, z) { return this.world.terrain.heightAt(x, z); }
+
+  /** Pente du sol affiché : les talus de la route ne sont creusés que dans le relief fin. */
+  _slope(x, z) {
+    const a = this._ground(x + 1, z), b = this._ground(x - 1, z), c = this._ground(x, z + 1), d = this._ground(x, z - 1);
+    return a === null || b === null || c === null || d === null ? 0 : Math.hypot(a - b, c - d) / 2;
+  }
+
+  /** Une bête du pré : repère posé sur la pente, lot et ombre. */
+  _beast(m, d) {
+    const S = SPECIES[m.kind], fx = Math.sin(m.yaw), fz = Math.cos(m.yaw), e = 0.6 * m.size;
+    if (m.gone) return;
+    if (m.y === undefined || m.moved || !m.fine) {
+      const y0 = this._ground(m.x, m.z), a = this._ground(m.x + fx * e, m.z + fz * e), b = this._ground(m.x - fx * e, m.z - fz * e); if (y0 === null || a === null || b === null) return;
+      m.y = (y0 + a + b) / 3 - 0.02; m.pitch = (a - b) / (2 * e); m.moved = false; m.fine = !!this.world.terrain.fineTile(m.x, m.z);
+      if (m.fine && !m.seat) { m.seat = true; if (this._slope(m.x, m.z) > 1.3 * S.steep) { m.gone = true; return; } }      // le relief fin vient d'arriver : ce n'était pas un pré mais un talus
+    }
+    _P.set(m.x, m.y, m.z); _S.center.set(m.x, m.y + 0.8, m.z); _S.radius = 2.2;
+    const see = _F.intersectsSphere(_S), csm = this.engine.csm, sun = this.shade && d < this.Q.shade ? csm.mask(m.x, m.y + 0.8, m.z, 1.4, 1.5) : 0;
+    if (!see && !sun) return;
+    _Z.set(fx, m.pitch, fz); _Y.set(0, 1, 0); frame(m.size);
+    // elle mâche, la tête va et vient dans l'herbe
+    ACT[0] = m.seed; ACT[1] = m.head + 0.22 * m.lie + (m.state === 'graze' ? 0.05 * Math.sin(this.t * 2.1 + m.seed * 5) : 0.03 * Math.sin(this.t * 0.8 + m.seed)); ACT[2] = m.phase; ACT[3] = m.gait;
+    LOOK[0] = m.lie * 0.54 * S.leg; LOOK[1] = m.coat[2]; LOOK[2] = m.kind === 'cow' ? 2.4 : 4.2; LOOK[3] = m.kind === 'cow' || m.kind === 'horse' ? 2.2 : 5;
+    const T = this.lots[m.kind], c1 = rgb(m.coat[0]), c2 = rgb(m.coat[1]);
+    if (see) (d < this.Q.near && T.near.n < T.near.cap ? T.near : T.far).push(_M, ACT, LOOK, c1, c2);
+    for (let b = sun, k = 0; b; b >>= 1, k++) if (b & 1 && T.shade[k]) T.shade[k].push(_M, ACT, LOOK, c1, c2);
+  }
+
+  _herds(dt, cam, me) {
+    const far = this.Q.far, race = { d: 0, yaw: 0, v: me ? me.v || 0 : 0 }, q = me && this.world.path.sample(me.s, this._q);
+    const mx = q ? q.x : cam.x, mz = q ? q.z : cam.z; if (q) race.yaw = Math.atan2(q.tx, q.tz);
+    for (const h of this.herds) {
+      const d = Math.hypot(h.x - cam.x, h.z - cam.z) - h.r;
+      if (d > far + 40) { h.list = null; continue; }
+      if (d > far) continue;
+      const steep = SPECIES[h.kind].steep, ok = (x, z) => { const q = this._meadow(x, z); return q >= 0 && q < steep && this._slope(x, z) < 1.15 * steep; };
+      if (!h.list) { if (this._made) continue; this._made = true; let a = h.seed; h.list = members(h, ok, () => { a = (a + 1) >>> 0; const s = Math.sin(a * 12.9898 + 4.1) * 43758.5453; return s - Math.floor(s); }); }      // un troupeau par image au plus
+      for (const m of h.list) {
+        const dc = Math.hypot(m.x - cam.x, m.z - cam.z);
+        if (dc < this.Q.live) { race.d = Math.hypot(m.x - mx, m.z - mz); live(m, dt, race, ok, this.rnd); }
+        this._beast(m, dc);
+      }
+    }
+    this._made = false;
+  }
+
+  /* ---------- écureuils ---------- */
+
+  // un tronc nu à portée de vue devant la course, à 4 à 15 m de l'axe
+  _trunk(me) {
+    const V = this.world.veg; if (!V || !me) return null;
+    const p = this.world.path.sample(me.s + 24 + 30 * this.rnd(), this._q), pool = []; const px = p.x, pz = p.z;
+    for (const t of V.tiles.values()) if (t.level < 2) for (const c of t.cells) {
+      if (Math.hypot(c.x - px, c.z - pz) > 42) continue;
+      for (let i = c.a; i < c.b && pool.length < 60; i++) {
+        const D = t.data, o = i * 13, m = V.list[D[o + 5]], s = D[o + 3]; if (!m.o || m.height * s < 8 || m.o.gen === 'willow' || m.o.base * m.height * s < 3) continue;      // un tronc nu : dans un sapin, on ne le verrait pas
+        const rd = roadDistance(this, D[o], D[o + 2]); if (rd > 3.5 && rd < 17 && Math.hypot(D[o] - px, D[o + 2] - pz) < 30) pool.push([D[o], D[o + 1], D[o + 2], ((m.o.gen === 'conifer' ? 0.0125 : 0.0155 * (m.o.stout || 1)) * m.height + 0.035) * s, m.height * s]);
+      }
+    }
+    if (!pool.length) return null;
+    const T = pool[Math.floor(this.rnd() * pool.length)], dx = px - T[0], dz = pz - T[2];
+    return { x: T[0], y: T[1], z: T[2], r: T[3], up: Math.min(6.5, T[4] * 0.42), a: Math.atan2(dx, dz) + (this.rnd() - 0.5) * 1.2, t: 0, from: 3 + 3 * this.rnd(), coat: this.rnd() < 0.7 ? '#a4481c' : '#4a3128' };
+  }
+
+  _squirrels(dt, me, calm) {
+    let q = this.squirrel;
+    if (!q) { this.nextSquirrel -= dt; if (this.nextSquirrel > 0 || !calm) return; q = this.squirrel = this._trunk(me); this.nextSquirrel = q ? 14 + 22 * this.rnd() : 3; if (!q) return; }
+    q.t += dt;
+    const sx = Math.sin(q.a), cz = Math.cos(q.a), run = q.from / 2.6, s = 1.5; let move = 1;
+    if (q.t < run) {
+      // au sol, par bonds, vers le tronc
+      const d = q.r + q.from * (1 - q.t / run), x = q.x + sx * d, z = q.z + cz * d, y = this._ground(x, z); if (y === null) { this.squirrel = null; return; }
+      _P.set(x, y + 0.10 * Math.abs(Math.sin(q.t * 11)), z); _Z.set(-sx, 0, -cz); _Y.set(0, 1, 0);
+    } else {
+      const c = climb(q.t - run, q.up), a = q.a + c.turn; if (c.done) { this.squirrel = null; return; }
+      move = c.move; const r = q.r * (1 - 0.06 * c.y), nx = Math.sin(a), nz = Math.cos(a);
+      _P.set(q.x + nx * r, q.y + 0.12 + c.y, q.z + nz * r); _Z.set(nz * 0.34, 1, -nx * 0.34); _Y.set(nx, 0, nz);
+    }
+    frame(s);
+    ACT[0] = 3; ACT[1] = move ? 0 : -0.35 + 0.25 * Math.sin(this.t * 3); ACT[2] = (this.t * 3.4) % 1; ACT[3] = move ? 0.07 : 0; LOOK[0] = 0; LOOK[1] = 0; LOOK[2] = 1; LOOK[3] = move ? 0 : 7;
+    const c = rgb(q.coat); this.lots.squirrel.near.push(_M, ACT, LOOK, c, c);
+  }
+
+  /* ---------- oiseaux ---------- */
+
+  // place P, avant Z, haut Y déjà posés ; flap : angle de l'aile, late : retard de la main
+  _bird(size, flap, late, coat, belly) {
+    frame(size); ACT[0] = 0; ACT[1] = flap; ACT[2] = 0; ACT[3] = late; LOOK[0] = LOOK[1] = 0; LOOK[2] = 1; LOOK[3] = 0;
+    this.lots.bird.near.push(_M, ACT, LOOK, rgb(coat), rgb(belly || coat));
+  }
+
+  _birds(dt, me) {
+    const P = this.world.path, t = this.t, s = me ? me.s : 0, C = this.centre;
+    // les vols tournent au-dessus d'un point du parcours, à 190 m devant (un peu plus grands que nature : on les voit de loin) ; ils se replacent quand on l'a dépassé
+    if (this.flockAt < 0 || s > this.flockAt + 150 || s < this.flockAt - 900) {
+      this.flockAt = s + 190; this.flockT = 0; const q = P.sample(this.flockAt, this._q), sd = (Math.floor(this.flockAt / 97) % 2) * 2 - 1; C.set(q.x + q.rx * sd * 55, q.y, q.z + q.rz * sd * 55);
+    }
+    this.flockT += dt; const grow = Math.min(1, this.flockT / 4);
+    for (const b of this.flock) {
+      const a = b.a + t * b.w, r = b.r * (1 + 0.15 * Math.sin(t * 0.13 + b.a * 5)), on = Math.max(0, Math.min(1, (Math.sin(t * 0.7 + b.k) + 0.1) / 0.4));
+      _P.set(C.x + Math.cos(a) * r, C.y + 40 + b.y + 4 * Math.sin(t * 0.21 + b.k), C.z + Math.sin(a) * r * 0.75); _Z.set(-Math.sin(a), 0.04, Math.cos(a) * 0.75); _Y.set(-Math.cos(a) * 0.35, 1, -Math.sin(a) * 0.35);
+      const w = t * b.f * TAU + b.k; this._bird(b.s * grow, 0.15 + 0.75 * on * Math.sin(w), -on * Math.cos(w), '#17171c');
+    }
+    for (const b of this.soar) {
+      const a = b.a + t * b.w, sg = Math.sign(b.w), beat = Math.sin(t * 0.23 + b.k) > 0.93 ? Math.sin(t * 9) * 0.45 : 0;
+      _P.set(C.x + Math.cos(a) * b.r * 1.6, C.y + b.y + 5 * Math.sin(t * 0.11 + b.k), C.z + Math.sin(a) * b.r * 1.6); _Z.set(-Math.sin(a) * sg, 0.03, Math.cos(a) * sg); _Y.set(-Math.cos(a) * 0.45, 1, -Math.sin(a) * 0.45);
+      this._bird(b.s * grow, 0.16 + beat, 0.15, '#4a3322');
+    }
+    // passereaux de passage, ou un faucon
+    let e = this.escort;
+    if (!e) { this.nextEscort -= dt; if (this.nextEscort > 0 || !me || !(me.v > 3)) return; this.nextEscort = 20 + 30 * this.rnd(); const big = this.rnd() < 0.25; e = this.escort = { big, t: 0, T: 12 + 7 * this.rnd(), side: this.rnd() < 0.5 ? -1 : 1, n: big ? 1 : 2 + Math.floor(4 * this.rnd()), coat: big ? '#7a4a28' : ['#1f6fd0', '#e8b514', '#8a5a3a', '#26334f'][Math.floor(4 * this.rnd())] }; }
+    e.t += dt; if (e.t > e.T) { this.escort = null; return; }
+    for (let i = 0; i < e.n; i++) {
+      const at = (q) => { const o = escort(q, e.T, e.side), p = P.sample(me.s + o.ds - i * 1.6, this._q), l = o.lat * (e.big ? 1.4 : 1) + e.side * (i % 3) * 0.9; return [p.x + p.rx * l, p.y + o.up + (e.big ? 1.2 : 0.35 * i), p.z + p.rz * l, p.tx, p.tz]; };
+      const u = e.t - i * 0.25, a = at(u), b = at(u + 0.1), v = me.v || 8;
+      _P.set(a[0], a[1], a[2]); _Z.set(b[0] - a[0] + a[3] * v * 0.1, b[1] - a[1], b[2] - a[2] + a[4] * v * 0.1); _Y.set(0, 1, 0);
+      // vol par bonds : une volée de battements, puis les ailes fermées un instant
+      const on = Math.sin(t * 2.6 + i * 1.9) > -0.45 ? 1 : 0.15, w = t * (e.big ? 24 : 52) + i * 2; this._bird(e.big ? 1.0 : 0.5, 0.2 + 0.9 * on * Math.sin(w), -on * Math.cos(w), e.coat, '#e6dccb');
+    }
+  }
+
+  update(dt, camera) {
+    this.t += dt; this.mats.time.value = this.t;
+    const W = this.world, A = W.atmo, wx = A.state, L = W.riders && W.riders.list, me = (L && L.find((z) => z.id === W.riders.meId)) || (L && L[0]) || null, night = A.u.uNight.value > 0.55, bad = wx === 'pluie' || wx === 'orage' || wx === 'neige';
+    _F.setFromProjectionMatrix(_V.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    this._herds(dt, camera.position, me);
+    this._squirrels(dt, me, !night && !bad && W.snowBase < 0.3);
+    if (!night && !bad) this._birds(dt, me);
+    for (const k in this.lots) { const T = this.lots[k]; T.near.end(); if (T.far) T.far.end(); if (T.shade) for (const l of T.shade) l.end(); }
+  }
+
+  dispose() {
+    for (const k in this.lots) { const T = this.lots[k]; for (const l of [T.near, T.far, ...(T.shade || [])]) if (l) l.dispose(); }
+    this.mats.mat.dispose(); this.mats.depth.dispose(); this.group.removeFromParent(); this.sky.removeFromParent();
+  }
+}

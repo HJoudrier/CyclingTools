@@ -196,6 +196,14 @@ float impShade(vec2 c, vec3 p) {
 }
 `;
 
+// style animé : de près, la photo agrandie est redessinée. Des ondes en dents de scie, plus fines que ses points, découpent le feuillage en petites
+// pointes ; puis son contour est coupé net, à la finesse de l'écran. leafy : 1 quand la photo est agrandie, 0 quand elle est réduite.
+const IMP_LEAFY = /* glsl */`          { float px = float(textureSize(uIA, 0).x) / NF, s = length(vec2(dFdx(f.x), dFdy(f.x))) * px; leafy = 1.0 - smoothstep(0.30, 0.75, s);
+            vec2 q = f.xy * px * 0.26 + vTintF.a * 17.0, a = abs(fract(vec2(q.x * 0.8 + q.y * 0.6, q.y * 0.8 - q.x * 0.6)) - 0.5), b = abs(fract(vec2(q.x * 1.1 - q.y * 1.5, q.y * 1.2 + q.x * 1.4) + a.yx) - 0.5);
+            f.xy += (a + 0.8 * b - 0.45) * (3.6 * leafy / px); }
+`;
+const IMP_CRISP = '        al = mix(al, clamp((impA.a - 0.46) / max(fwidth(impA.a), 0.02) + 0.5, 0.0, 1.0), leafy);\n';
+
 // style animé (js/anime.js) : trois tons d'après le côté éclairé du houppier et ses creux
 const IMP_ANIME = /* glsl */`          {
             vec3 q = deep.xyz * 2.0 - 1.0; q = normalize(vec3(vRot.x * q.x + vRot.y * q.z, q.y, -vRot.y * q.x + vRot.x * q.z) + vec3(0.0, 1e-3, 0.0));
@@ -230,7 +238,7 @@ export function makeImpostorMaterial(o) {
       .replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + TRANSMISSION)
       .replace('#include <map_fragment>', /* glsl */`
         if (vegFade(vFadeV, gl_FragCoord.xy)) discard;
-        vec4 iN, deep;
+        vec4 iN, deep;${ANIME ? ' float leafy = 0.0;' : ''}
         #ifdef IMP_BLEND
         {
           vec3 w = vec3(vC2W.z, vC2W.w, 1.0 - vC2W.z - vC2W.w); w = w * w * w; w /= w.x + w.y + w.z;   // la vue dominante garde son détail
@@ -248,7 +256,7 @@ export function makeImpostorMaterial(o) {
           vec3 w = vec3(vC2W.z, vC2W.w, 1.0 - vC2W.z - vC2W.w);
           vec4 f = w.x > w.y && w.x > w.z ? vF0 : w.y > w.z ? vF1 : vF2;
           vec2 c = w.x > w.y && w.x > w.z ? vC01.xy : w.y > w.z ? vC01.zw : vC2W.xy;
-          impA = texture(uIA, impUv(c, f.xy)); iN = texture(uIN, impUv(c, f.xy)); deep = texture(uIN, impUv(c, f.xy), 2.5);
+${ANIME ? IMP_LEAFY : ''}          impA = texture(uIA, impUv(c, f.xy)); iN = texture(uIN, impUv(c, f.xy)); deep = texture(uIN, impUv(c, f.xy), 2.5);
           impSun = impShade(c, vec3(f.xy, iN.a));
         }
         #endif
@@ -257,7 +265,7 @@ export function makeImpostorMaterial(o) {
         #ifdef VR_LITE
         al = clamp(al - 1.1 * (1.0 - lodPart(vFadeV)), 0.0, 1.0);      // le houppier s'ajoure depuis ses bords, d'après la photo
         #endif
-        if (uCover < 0.5) al = step(0.5, al);
+${ANIME ? IMP_CRISP : ''}        if (uCover < 0.5) al = step(0.5, al);
         if (al < 0.03) discard;
         diffuseColor.a = al;
         vec3 ic = impA.rgb / max(impA.a, 0.02); ic *= ic;
