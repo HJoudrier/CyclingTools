@@ -5,6 +5,7 @@
  *   { k: 'reps', n, s, a, s2, b }              n fois : s secondes à a, puis s2 secondes à b
  *   { k: 'free', s }                           libre, sans cible
  * et, facultatifs : cad (cadence visée), cad2 (celle de la récupération), txt (la consigne).
+ * wbal() suit la réserve W′ d'un cycliste pendant la séance.
  * steps() déplie la séance en étapes datées ; stats() en donne la durée, la charge (TSS), l'intensité (IF) et le temps par zone.
  * Écriture et lecture : ZWO (Zwift, Rouvy, MyWhoosh), FIT (Garmin, Wahoo, Karoo, Coros), MRC et ERG (TrainerRoad, Golden Cheetah, Wahoo SYSTM).
  * Module sans DOM (tests/seance.test.js). */
@@ -86,6 +87,19 @@
     }
     const avg = n ? sum / n : 0, np = cnt ? (n4 / cnt) ** 0.25 : avg;
     return { s: n, avg, np, IF: np, tss: n / 36 * np * np, kj: ftp > 0 ? sum * ftp / 1000 : 0, zones: z };
+  }
+
+  /**
+   * Réserve W′ au fil de la séance, avec le modèle du simulateur (physio.wbalSeries) : { s (part du W′ plein au début de chaque seconde), until (s), min, at (s),
+   * free }. La courbe s'arrête au premier bloc libre, dont la puissance est inconnue. Négative : la séance dépasse ce que le profil ath permet.
+   */
+  function wbal(w, ath, ftp) {
+    const list = steps(w), open = list.find((x) => x.free), until = open ? open.t : duration(w), P = new Float64Array(until);
+    for (const st of list) { if (st.t >= until) break; for (let i = 0; i < st.s; i++) P[st.t + i] = (st.a + (st.b - st.a) * ((i + 0.5) / st.s)) * ftp; }
+    const s = PYR.physio.wbalSeries(P, until, ath);
+    let min = 1, at = 0;
+    for (let i = 0; i <= until; i++) { s[i] /= ath.w0; if (s[i] < min) { min = s[i]; at = i; } }
+    return { s, until, min, at, free: !!open };
   }
 
   /** Famille d'une séance d'après ses efforts (import, éditeur). */
@@ -320,5 +334,5 @@
     return n;
   }
 
-  PYR.seance = { GOALS, ZONES, FORMATS, zoneOf, normalize, steps, duration, indexAt, powerIn, stats, goalOf, fmt, pct, describe, fileName, parse };
+  PYR.seance = { GOALS, ZONES, FORMATS, zoneOf, normalize, steps, duration, indexAt, powerIn, stats, wbal, goalOf, fmt, pct, describe, fileName, parse };
 })(globalThis.PYR = globalThis.PYR || {});

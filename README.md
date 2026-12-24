@@ -143,18 +143,24 @@ Une seule page, en plein écran, sans défilement : six choix en bas (Parcours, 
 
 ### S'entraîner (`Entrainer/`)
 
-Une séance est une liste de blocs dont la puissance est une part du seuil (PC ou FTP du coureur choisi) : échauffement, continu, intervalles, rampe, libre, retour au calme. Trois vues :
+Une séance est une liste de blocs dont la puissance est une part du seuil (PC ou FTP du coureur choisi) : échauffement, continu, intervalles, rampe, libre, retour au calme. Quatre vues :
 
-- **Séances** : 37 séances livrées, par famille (récupération, endurance, tempo, sous le seuil, seuil, PMA, anaérobie, sprint, cols, course, test), et les siennes. Chacune montre ses blocs, sa charge et la course qu'elle deviendra ; « Exporter » écrit un fichier **ZWO** (Zwift), **FIT** (compteurs Garmin, Wahoo…), **MRC** ou **ERG** ; « Ouvrir un fichier » relit ces quatre formats.
+- **Séances** : 40 séances livrées, par famille (récupération, endurance, tempo, sous le seuil, seuil, PMA, anaérobie, sprint, cols, course, test), et les siennes. Chacune montre ses blocs, sa charge et la course qu'elle deviendra ; « Exporter » écrit un fichier **ZWO** (Zwift), **FIT** (compteurs Garmin, Wahoo…), **MRC** ou **ERG** ; « Ouvrir un fichier » relit ces quatre formats.
 - **Mon plan** : un objectif (grand col, course, contre la montre, sprint, longue distance, seuil, reprise), une date ou un nombre de semaines, des heures et des jours. Le plan enchaîne quatre **macro-cycles** (fond, développement, spécifique, affûtage), découpés en **micro-cycles** (deux ou trois semaines de charge puis une allégée), et donne la séance de chaque jour. Une séance lancée depuis le plan et roulée à 80 % au moins est cochée.
 - **Éditeur** : on tire un bloc vers le haut pour la puissance, par son bord droit pour la durée, ou on règle ses valeurs ; Ctrl+Z annule. Séances et plan vont dans la bibliothèque, donc sur Dropbox s'il est relié.
+
+- **Comprendre** : une fiche par mécanisme (réserve W′, cœur et VES, sang, mitochondries, fibres, hormones, force maximale en salle, carburant, récupération), avec ses études.
+
+**La réserve W′** se superpose aux blocs, dans la fiche d'une séance et dans l'éditeur (`seance.wbal`, modèle de `physio.wbalSeries` avec la PC et le W′ du coureur) : trait blanc en % du W′ plein, point le plus bas écrit, valeurs au survol ou au toucher. Elle s'arrête au premier bloc libre, dont la puissance est inconnue.
+
+**Ce que ça travaille** (`engine/seances-science.js`) : but, ce qui se passe dans le corps, adaptations, conseil, ce qui est débattu, et 2 à 4 études avec leurs sujets et leur lien. Le texte se choisit d'après la forme des répétitions (EP2I, fractionné court, Tabata, petite cadence, départs arrêtés), sinon d'après la famille : une séance de l'éditeur ou importée a donc le sien. Pour ajouter une étude : `REFS`, puis son identifiant dans un texte ; les chiffres viennent du résumé de l'article, et un test vérifie que chaque étude sert.
 
 « C'est parti » ouvre l'écran de jeu sur le home trainer. **Le scénario** (`Commun/js/jeu/scenario.js`, sans DOM) écrit alors la course à partir de la séance : chaque bloc devient un épisode selon son intensité, sa durée et sa place (départ fictif, peloton, montée au train, attaque à suivre, trou à boucher, écart à tenir, relais, mur, contre-attaque, sprint, arrivée au sommet dans la foule, récupération), puis le parcours est dessiné pour que chaque effort tombe sur la pente qui lui va ; des adversaires tiennent les rôles. La même séance avec un autre tirage donne une autre course.
 
 - **La séance donne l'horloge** : un bloc dure le temps prévu, quelle que soit la puissance. Au-dessus ou au-dessous de la cible, c'est l'écart avec l'adversaire qui bouge, et le verdict de l'épisode. Six secondes sans pédaler mettent la séance en pause.
 - **Le home trainer** reçoit la puissance de la cible (mode ERG, FTMS « Set Target Power ») ou, au choix, la pente. Pour régler l'intensité : − et + à l'écran, ↑ et ↓ (70 à 120 %). Sans home trainer, le coureur suit la séance tout seul.
 - À l'arrivée : efforts tenus, charge, puissance normalisée, rangés dans le journal de l'appareil (`Commun/js/engine/journal.js`).
-- Fichiers : `engine/seance.js` (modèle, statistiques, formats), `engine/seances-base.js`, `engine/plan-entrainement.js`, `jeu/scenario.js`, `jeu/coach.js` (consigne en course), `jeu/seance-vue.js` (dessin) ; tests `tests/seance.test.js` et `tests/scenario.test.js` (séances jouées avec le vrai moteur de course).
+- Fichiers : `engine/seance.js` (modèle, statistiques, formats), `engine/seances-base.js`, `engine/seances-science.js` (textes et études), `engine/plan-entrainement.js`, `jeu/scenario.js`, `jeu/coach.js` (consigne en course), `jeu/seance-vue.js` (dessin) ; tests `tests/seance.test.js` et `tests/scenario.test.js` (séances jouées avec le vrai moteur de course).
 
 ### Course 2D et Course 3D (`VirtualRide2D/`, `VirtualRide3D/`)
 - **Deux applications, deux pages chacune** : la **page de choix** (`index.html`) puis, dès **Démarrer**, l'**écran de course** (`course.html`) : la carte pour `VirtualRide2D/`, le paysage de Bike3D pour `VirtualRide3D/` : HUD, classements, Pause, Recommencer, Quitter.

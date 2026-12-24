@@ -18,6 +18,7 @@
     ['fond-60', 'endurance', 'Fond, une heure', 'La base de tout : une allure où l\'on peut parler.', [W(8, 0.45, 0.65), S(45, 0.66, 'Tu dois pouvoir parler'), C(7)]],
     ['vallonne', 'endurance', 'Endurance vallonnée', 'De l\'endurance avec des bosses passées un peu plus fort.', [W(8, 0.45, 0.65), R(5, 4, 0.8, 7, 0.63, 'La bosse se passe assis, sans se mettre dans le rouge'), C(7)]],
     ['fond-90', 'endurance', 'Fond, une heure et demie', 'Plus long, même allure : les jambes apprennent à durer.', [W(10, 0.45, 0.65), S(35, 0.66), S(35, 0.69, 'Un cran au-dessus, toujours à l\'aise'), C(10)]],
+    ['ep2i', 'endurance', 'EP2I, sprints de 7 secondes', 'Intervalles intensifs : une sortie en Z2, et un sprint très court toutes les quatre à cinq minutes.', [W(12, 0.45, 0.68), R(10, 7 / 60, 2, 4.5, 0.67, 'À fond sept secondes, puis tout de suite en Z2'), C(8)]],
     ['fond-120', 'endurance', 'Fond, deux heures', 'La longue sortie de la semaine.', [W(10, 0.45, 0.65), S(50, 0.66), S(30, 0.7), R(4, 0.5, 1.1, 4.5, 0.65, 'Réveil des jambes'), C(10)]],
     ['force', 'endurance', 'Force en côte', 'Gros braquet, petite cadence : de la force sans aller au seuil.', [W(12), R(5, 5, 0.82, 4, 0.55, 'Assis, gros braquet, haut du corps immobile', 55), C(8)]],
     // tempo
@@ -39,6 +40,7 @@
     ['30-30', 'pma', '30/30', 'Trente secondes fort, trente faciles : on accumule du temps près de la PMA.', [W(15), R(8, N, 1.18, N, 0.5, 'Vite en place, puis tu lâches'), S(5, 0.5), R(8, N, 1.18, N, 0.5), C(9)]],
     ['pma-5x3', 'pma', 'PMA 5 × 3', 'Des attaques de trois minutes, avec le temps de récupérer.', [W(15), R(5, 3, 1.13, 3, 0.5, 'Suis l\'attaque, ne la dépasse pas'), C(9)]],
     ['40-20', 'pma', '40/20', 'Moins de repos que d\'effort : trois séries.', [W(15), R(8, 40 / 60, 1.18, 20 / 60, 0.5, 'Le repos est court : souffle'), S(5, 0.5), R(8, 40 / 60, 1.18, 20 / 60, 0.5), S(5, 0.5), R(8, 40 / 60, 1.18, 20 / 60, 0.5), C(8)]],
+    ['ronnestad', 'pma', '30/15 de Rønnestad', 'Trois séries de treize efforts de trente secondes, quinze de repos : le protocole étudié en Norvège.', [W(15), R(13, N, 1.18, N / 2, 0.59, 'La même puissance jusqu\'au treizième'), S(3, 0.5), R(13, N, 1.18, N / 2, 0.59), S(3, 0.5), R(13, N, 1.18, N / 2, 0.59), C(10)]],
     ['pma-5x4', 'pma', 'PMA 5 × 4', 'La séance qui fait le plus progresser la PMA, et l\'une des plus dures.', [W(15), R(5, 4, 1.11, 4, 0.5, 'Les deux dernières minutes comptent double'), C(10)]],
     ['pma-6x4', 'pma', 'PMA 6 × 4', 'Une répétition de plus.', [W(15), R(6, 4, 1.11, 3.5, 0.5, 'Garde la même puissance du premier au dernier'), C(10)]],
     // anaérobie
@@ -48,6 +50,7 @@
     // sprint
     ['sprints-6', 'sprint', 'Six sprints de dix secondes', 'De la vitesse pure, avec une vraie récupération.', [W(15), R(6, 10 / 60, 2, 170 / 60, 0.55, 'Debout, à fond jusqu\'à la ligne', 110), C(10)]],
     ['sprints-8', 'sprint', 'Huit sprints de quinze secondes', 'Pancarte après pancarte.', [W(15), R(8, 0.25, 1.85, 2.75, 0.55, 'Lance-toi dans la roue, puis déboîte', 110), C(10)]],
+    ['departs', 'sprint', 'Départs arrêtés en force', 'Huit départs presque à l\'arrêt, gros braquet : la force sur les pédales.', [W(15), R(8, 10 / 60, 1.6, 230 / 60, 0.55, 'Presque arrêté, gros braquet : assis, puis debout', 50), C(10)]],
     ['sprint-fatigue', 'sprint', 'Sprints sur fond de fatigue', 'Sprinter quand les jambes sont déjà lourdes, comme à l\'arrivée.', [W(12), S(15, 0.86, 'L\'allure du final'), R(3, 0.25, 1.85, 2.75, 0.6), S(10, 0.9), R(3, 0.25, 1.85, 2.75, 0.6), C(9)]],
     // cols
     ['col-train', 'col', 'Un col au train', 'Vingt-cinq minutes de montée régulière et une arrivée au sommet.', [W(12), S(8, 0.7, 'La vallée, bien placé'), S(20, 0.9, 'Au train : on compte les coureurs qui décrochent'), S(5, 1.0, 'Le dernier kilomètre, dans la foule'), C(10)]],
