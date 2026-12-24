@@ -12,17 +12,9 @@
 
   const T = {
     init() {
-      // le nom du cycliste tient lieu de titre au-dessus des vues ; le crayon le transforme en champ de saisie (Entrée ou clic ailleurs : terminé, Échap : annuler)
-      const nameIn = $('#r-name'), title = $('#rider-title'), pen = $('#btn-rename-rider');
-      let before = '';
+      // le nom, champ de la vue Profil, est rappelé au-dessus des vues
+      const nameIn = $('#r-name'), title = $('#rider-title');
       const showTitle = () => { title.textContent = String(store.state.rider.name || '').trim() || 'Cycliste sans nom'; };
-      const edit = (on) => { nameIn.hidden = !on; title.hidden = on; pen.hidden = on; };
-      pen.addEventListener('click', () => { before = nameIn.value; edit(true); nameIn.focus(); nameIn.select(); });
-      nameIn.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') nameIn.blur();
-        else if (e.key === 'Escape') { nameIn.value = before; nameIn.blur(); }
-      });
-      nameIn.addEventListener('blur', () => { edit(false); showTitle(); });
       ['name', 'rider'].forEach((e) => store.on(e, showTitle));
       showTitle();
 

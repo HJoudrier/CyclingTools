@@ -95,12 +95,10 @@ h1, .hm-hero h1 { font-size: clamp(28px, 3.4vw, 46px); font-stretch: 125%; margi
 
 /* ---------- Athlète ---------- */
 .ath-tete { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px 6px; background: var(--page); }
-.ath-tete .title-edit { flex: 1 1 auto; min-width: 0; margin: 0; }
-.ath-tete h2 { font: 850 24px/1.15 var(--titre); font-stretch: 118%; }
-.ath-tete input { max-width: 420px; }
+.ath-tete h2 { min-width: 0; margin: 0; overflow-wrap: anywhere; font: 850 24px/1.15 var(--titre); font-stretch: 118%; }
+:root[data-vue-ouverte="profil"] body[data-tab="rider"] .side { order: -1; }      /* ce qui se règle d'abord, ce que ça donne ensuite */
 :root:is([data-vue-ouverte="physio"], [data-vue-ouverte="simulation"]) body[data-tab="rider"] .side { display: none; }      /* tout est à gauche : pleine largeur */
-.rs-resume { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 12px 24px; align-items: center; }
-.rs-resume .r-radar .gs-radar { width: min(100%, 400px); }
+.rider-stage > .r-radar { flex: none; } .rider-stage > .r-radar .gs-radar { width: min(100%, 420px); }
 .rs-suite { margin: 18px 0 8px; font-size: 16px; font-weight: 800; }
 #physio-thresholds { flex: none; }
 table.zone-table td:last-child { min-width: 230px; }
@@ -294,10 +292,10 @@ body:not([data-ride="live"]) .rd-top { min-height: 60px; background: var(--page)
   :root:not([data-vue-ouverte="depart"]) body[data-tab="perf"] .bottom-view[data-view="pweather"] { display: none; }
   body[data-tab="perf"] .bottom { height: auto; }
   /* athlète : le fichier à importer d'abord, la courbe ensuite */
-  .rs-resume { grid-template-columns: minmax(0, 1fr); }
   :root[data-vue-ouverte="importer"] .side { order: -1; }
   .level-cards { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
   #phy-thresholds-grid, #physio-fields .grid2 { grid-template-columns: 1fr 1fr; }
+  .panel[data-panel="rider"] .grid2 { grid-template-columns: 1fr 1fr; gap: 0 12px; } .panel[data-panel="rider"] .grid3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 10px; }
   body[data-tab="game"] .side { width: 100%; }
 }
 @media (max-width: 420px) {
