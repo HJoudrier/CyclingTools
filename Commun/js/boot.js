@@ -5,7 +5,7 @@
  *   pro       PaceYourRide/   tracé des parcours, athlètes, équipements, pacing optimal (la seule qui écrit la bibliothèque)
  *   jeu2d     VirtualRide2D/          le jeu sur la carte : choix du parcours et de l'athlète, puis la course
  *   jeu3d     VirtualRide3D/          le jeu dans l'univers 3D de Bike3D
- *   jeu3dr    VirtualRide3DRealiste/  le même jeu dans un monde 3D réaliste (PC et consoles de salon : VirtualRide3DRealiste/monde/)
+ *   jeu3dr    VirtualRide3DRealiste/  le même jeu dans un monde 3D réaliste (du téléphone au PC : VirtualRide3DRealiste/monde/)
  *   compteur  Compteur/       le compteur de la vraie sortie
  *   portail   (racine)        la page d'accueil : choix du parcours et de l'athlète pour toutes les applications, et lancement des applications
  * La page dit laquelle elle est avec l'attribut data-app de la balise qui charge ce fichier, en fin de corps :

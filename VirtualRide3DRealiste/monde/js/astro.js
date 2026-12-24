@@ -45,7 +45,8 @@ export function dirFromHour(lat, decl, H) {
 
 /**
  * Soleil et lune à l'heure locale hour (0–24, heure des montres) du jour doy, à la latitude lat et longitude lon (°).
- * Renvoie {sun: {x, y, z, el, az}, moon: {x, y, z, el, az, phase (0 nouvelle lune … 0,5 pleine lune), light (part éclairée 0–1)}, solarNoon (h)}.
+ * Renvoie {sun: {x, y, z, el, az}, moon: {x, y, z, el, az, phase (0 nouvelle lune … 0,5 pleine lune), light (part éclairée 0–1)}, solarNoon (h),
+ * lst (temps sidéral local, rad : l'ascension droite qui passe au méridien)}.
  */
 export function skyPositions(lat, lon, doy, hour, tz) {
   const { decl, eot } = solarDeclination(doy);
@@ -66,7 +67,23 @@ export function skyPositions(lat, lon, doy, hour, tz) {
   moon.phase = phase;
   moon.light = (1 - Math.cos(elong)) / 2;
   const solarNoon = 12 + off - lon / 15 - eot / 60;
-  return { sun, moon, solarNoon };
+  return { sun, moon, solarNoon, lst: H + sunRightAscension(doy) };
+}
+
+/** Ascension droite du soleil (rad) au jour doy, comptée depuis l'équinoxe de mars (jour 79,9). */
+export function sunRightAscension(doy) {
+  const L = 2 * Math.PI * (doy - 79.9) / 365.2422;
+  return Math.atan2(Math.cos(23.44 * DEG) * Math.sin(L), Math.cos(L));
+}
+
+/**
+ * Rotation du ciel étoilé : matrice 3 × 3 (9 nombres, par lignes) qui mène un vecteur équatorial (x vers le point vernal, z vers le pôle
+ * nord céleste) au repère du monde, à la latitude lat (°) et au temps sidéral lst (rad).
+ */
+export function skyMatrix(lat, lst) {
+  const p = lat * DEG, s = Math.sin(p), c = Math.cos(p), sl = Math.sin(lst), cl = Math.cos(lst);
+  // est = -cosδ·sin H ; haut = sin φ·sin δ + cos φ·cos δ·cos H ; nord = cos φ·sin δ − sin φ·cos δ·cos H (monde : x est, y haut, z = −nord)
+  return [-sl, cl, 0, c * cl, c * sl, s, s * cl, s * sl, -c];
 }
 
 /** Jour de l'année d'une saison du paysage de Bike3D (son ambiance) quand la date n'est pas connue. */

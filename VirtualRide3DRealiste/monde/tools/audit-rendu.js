@@ -15,7 +15,7 @@
  * vraie fluidité se vérifient sur l'appareil.
  *
  * Usage : node audit-rendu.js [--out DOSSIER] [--cible telephone|portable|pc] [--profils a,b] [--q a,b|toutes]
- *                             [--scenes jour,contrejour,pluie,nuit|toutes] [--cameras 3] [--echelle 0.5] [--limites mobile] [--coureurs 24]
+ *                             [--scenes jour,contrejour,pluie,nuit|toutes] [--cameras 3] [--echelle 0.5] [--limites mobile] [--coureurs 24] [--style anime]
  *                             [--url http://hote:port] [--attente 5000]
  *        ou : node audit-rendu.js --vitrine [--configs route,chrono,gravel,vtt,ville] [--out DOSSIER]
  *             (le vélo et le cycliste de près, sous 6 angles, et le coût en triangles d'un coureur ; voir aussi audit-modeles.js)
@@ -28,7 +28,7 @@ const http = require('http');
 
 const ROOT = path.resolve(__dirname, '..', '..', '..');
 const BUDGETS_FILE = path.join(__dirname, 'budgets-rendu.json');
-const ENGINE_FILE = path.join(ROOT, 'VirtualRide3DRealiste', 'monde', 'js', 'engine.js');
+const ENGINE_FILE = path.join(ROOT, 'VirtualRide3DRealiste', 'monde', 'js', 'quality.js');
 
 /* ---------- appareils et scènes ---------- */
 
@@ -227,6 +227,7 @@ function reduceGl(a, b) {
     passesPerFrame: (b.binds - a.binds) / n,
     readPixelsPerFrame: (b.reads - a.reads) / n,
     programs: b.programs,
+    lourdes: b.levels.map((t) => { const l = t.lv[0] || {}; return { mo: +(textureBytes(t.lv, t.gen) / 1048576).toFixed(1), taille: [l.w, l.h, l.d].filter((x) => x > 1).join('×'), fmt: '0x' + (l.fmt || 0).toString(16) }; }).sort((x, y) => y.mo - x.mo).slice(0, 24),
     memoryMB: (texBytes + rbBytes) / 1048576,
     textureMB: texBytes / 1048576,
     bufferMB: rbBytes / 1048576,
@@ -419,7 +420,7 @@ async function main() {
       const messages = [];
       page.on('console', (m) => { if (m.type() === 'error' || (m.type() === 'warning' && !/GPU stall|GL Driver Message/.test(m.text()))) messages.push(m.type() + ' : ' + m.text().slice(0, 240)); });
       page.on('pageerror', (e) => messages.push('exception : ' + String(e.message).slice(0, 240)));
-      const url = base + '/VirtualRide3DRealiste/monde/index.html?' + SCENES[sc].params + '&q=' + q + '&stats=1&scale=' + echelle + (A.coureurs ? '&n=' + (+A.coureurs) : '');
+      const url = base + '/VirtualRide3DRealiste/monde/index.html?' + SCENES[sc].params + '&q=' + q + '&stats=1&scale=' + echelle + (A.coureurs ? '&n=' + (+A.coureurs) : '') + (A.style ? '&style=' + A.style : '');
       const t0 = Date.now();
       await page.goto(url, { waitUntil: 'load' });
       let charge = true;

@@ -1,0 +1,221 @@
+/* author : Hugo Joudrier-Faure */
+/* Tests de Virtual Ride 3D Réaliste : eau (vagues, courant, carte de flux), effets (recettes, bidons), sensations (événements de course,
+ * vibrations, courbes), manette (appuis jamais perdus) et son (réglages, réponses impulsionnelles, banque, musique). */
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('path');
+const fs = require('fs');
+const { register } = require('node:module');
+const { pathToFileURL } = require('url');
+register('./three-loader.mjs', pathToFileURL(__filename));
+
+const MONDE = path.join(__dirname, '..', 'VirtualRide3DRealiste', 'monde', 'js');
+const imp = (f) => import(pathToFileURL(path.join(MONDE, f)).href);
+const rms = (d) => Math.sqrt(d.reduce((a, x) => a + x * x, 0) / d.length);
+const peak = (d) => d.reduce((a, x) => Math.max(a, Math.abs(x)), 0);
+
+/* ---------- eau ---------- */
+
+test('eau : sur un lac de montagne, le vent ne lève que quelques centimètres de clapot (pas de houle, donc pas de FFT)', async () => {
+  const W = await imp('water-waves.js');
+  const brise = W.fetchSea(5, 200), fort = W.fetchSea(15, 250);
+  assert.ok(brise.Hs > 0.02 && brise.Hs < 0.06, 'brise : ' + brise.Hs);
+  assert.ok(fort.Hs < 0.16 && fort.lambda < 2, 'vent fort : ' + fort.Hs + ' m, ' + fort.lambda + ' m');
+  assert.ok(W.dispersion(2 * Math.PI / 10) / (2 * Math.PI / 10) > W.dispersion(2 * Math.PI) / (2 * Math.PI), 'les vagues longues vont plus vite');
+});
+
+test('eau : la tuile de clapot se répète (ondes entières), de pente normalisée, et la pente suit le vent', async () => {
+  const W = await imp('water-waves.js'), L = 8, waves = W.clapotWaves(40, L, 256, 7321);
+  assert.equal(waves.length, 40);
+  let v = 0;
+  for (const o of waves) {
+    for (const k of [o.kx, o.kz]) { const m = k * L / (2 * Math.PI); assert.ok(Math.abs(m - Math.round(m)) < 1e-9); }
+    v += 0.5 * (o.a * Math.hypot(o.kx, o.kz)) ** 2;
+  }
+  assert.ok(Math.abs(v - 1) < 1e-9);
+  assert.deepEqual(waves, W.clapotWaves(40, L, 256, 7321), 'même graine, mêmes vagues');
+  assert.ok(W.clapotSlope(0) > 0.02 && W.clapotSlope(12) > 2 * W.clapotSlope(1));
+});
+
+test('eau : les vagues longues restent assez douces pour ne jamais se replier, même par grand vent', async () => {
+  const W = await imp('water-waves.js');
+  for (const U of [1, 6, 14]) {
+    const w = W.longWaves(U, 0.8, 0.6);
+    assert.ok(w.length >= 2 && w.reduce((s, o) => s + o.q * o.k * o.a, 0) < 1, 'vent ' + U);
+    assert.ok(w.every((o) => Math.abs(Math.hypot(o.dx, o.dz) - 1) < 1e-9 && Math.abs(o.w - W.dispersion(o.k)) < 1e-9));
+  }
+});
+
+const river = () => { const n = 60, x = [], z = [], wl = [], rw = []; for (let i = 0; i < n; i++) { x.push(i * 20); z.push(12 * Math.sin(i / 6)); wl.push(100 - (i < 30 ? i * 0.02 : 0.6 + (i - 30) * 0.6)); rw.push(7); } return { x, z, wl, rw, n }; };
+
+test('eau : le courant accélère et blanchit dans la pente ; rochers dans le lit, les mêmes pour tous les joueurs', async () => {
+  const W = await imp('water-waves.js'), rv = river(), P = W.planRiver(rv, 42);
+  assert.ok(P.speed[50] > 2 * Math.min(...P.speed.slice(5, 25)));
+  assert.ok(P.rapid[50] > 0.8);
+  assert.ok(P.rocks.length > 10 && P.rocks.every((r) => Math.abs(r.u) < 7));
+  assert.deepEqual(P.rocks, W.planRiver(rv, 42).rocks);
+  const p = W.riverPoint(rv, P, P.along[10], 0, {});
+  assert.ok(Math.abs(p.x - rv.x[10]) < 1e-6 && Math.abs(p.z - rv.z[10]) < 1e-6);
+});
+
+test('eau : la carte de flux contourne un obstacle, écume dans son sillage et ralentit au bord', async () => {
+  const W = await imp('water-waves.js'), rv = river(), P = W.planRiver(rv, 1, [{ x: 900, z: rv.z[45], r: 1.5 }]), pier = P.rocks.find((r) => r.pier);
+  assert.ok(pier, 'pile de pont trouvée');
+  P.rocks = [pier];
+  const F = W.bakeFlux([rv], [P]), b = F.bands[0];
+  const at = (s, u) => { const i = Math.round(s / b.dx), j = b.row0 + Math.floor((u / 7 * 0.5 + 0.5) * W.FLUX.ROWS), q = (j * F.w + i) * 4; return { vu: (F.data[q] / 255 * 2 - 1) * W.FLUX.UMAX, vs: F.data[q + 1] / 255 * W.FLUX.VMAX, foam: F.data[q + 2] / 255 }; };
+  assert.ok(at(pier.s - 2, pier.u + 1.3).vu > 0.15 && at(pier.s - 2, pier.u - 1.3).vu < -0.15, 'le courant s\'écarte');
+  assert.ok(at(pier.s + 4, pier.u).foam > at(pier.s - 6, pier.u).foam, 'sillage');
+  assert.ok(at(500, 6.6).vs < 0.6 * at(500, 0).vs, 'bord lent');
+  const o = [0, 0]; W.aroundRock(0, 1.0001, 1, o); assert.ok(Math.abs(o[0] - 2) < 0.01, 'deux fois plus vite au flanc du cylindre');
+});
+
+/* ---------- effets ---------- */
+
+test('effets : chaque recette renvoie à une nature connue ; les roues ne projettent que ce que le sol permet', async () => {
+  const V = await imp('vfx-presets.js');
+  for (const [k, e] of Object.entries(V.EFFECTS)) { assert.ok(V.KINDS[e.nature], k); assert.ok(e.vie[0] > 0 && e.vie[1] >= e.vie[0] && e.n > 0, k); }
+  const r = (s, v, w) => ({ ...V.wheelRates(s, v, w, {}) });
+  assert.deepEqual(r('asphalt', 12, 0), { gerbe: 0, brouillard: 0, poussiere: 0, gravillons: 0, boue: 0 });
+  assert.ok(r('asphalt', 12, 1).gerbe > 10 && r('asphalt', 12, 1).poussiere === 0);
+  assert.ok(r('gravel_hard', 12, 0).poussiere > 5 && r('gravel_hard', 12, 0).gerbe === 0);
+  assert.ok(r('dirt', 12, 1).boue > 5 && r('dirt', 12, 1).poussiere === 0);
+  assert.equal(r('gravel_hard', 0, 0).poussiere, 0);
+  assert.equal(V.breathVisible(15, 50), 0);
+  assert.ok(V.breathVisible(-2, 80) > 0.8 && V.breathPeriod(1) < V.breathPeriod(0.3));
+});
+
+test('effets : un bidon jeté rebondit, roule et s\'arrête sur le sol sans le traverser ni gagner d\'énergie', async () => {
+  const { Rigid } = await imp('vfx-debris.js'), b = new Rigid(), ground = (x) => 0.05 * Math.sin(x);
+  b.launch(0, 1, 0, 9, 1.4, 3, 8, 2, -10);
+  let hits = 0, low = 1, top = 9;
+  for (let i = 0; i < 60 * 25; i++) {
+    if (b.step(1 / 60, ground) > 0.5) hits++;
+    low = Math.min(low, b.p.y - ground(b.p.x));
+    if (i === 120) top = b.p.y;
+    assert.ok(b.p.y < 1.3 && Number.isFinite(b.q.x));
+  }
+  assert.ok(hits >= 2, 'rebonds : ' + hits);
+  assert.ok(low > 0.02, 'au plus près du sol : ' + low);
+  assert.ok(top < 0.5);
+  assert.ok(b.v.length() < 0.15, 'arrêté : ' + b.v.length());
+});
+
+/* ---------- sensations ---------- */
+
+test('sensations : sprint, freinage, dépassement, sommet, col et arrivée sont reconnus une fois', async () => {
+  const F = await imp('feel-core.js'), R = new F.RaceEvents(), seen = [];
+  const me = { id: 'me', s: 0, lat: 0, v: 9, P: 200 }, other = { id: 'b', s: 5, lat: 0.8, v: 7 }, road = { surf: 'asphalt', y: 0, grade: 0.06 };
+  const run = (sec, fn) => { for (let i = 0; i < sec * 60; i++) { if (fn) fn(i / 60); me.s += me.v / 60; other.s += other.v / 60; road.y += road.grade * me.v / 60; for (const e of R.update(1 / 60, me, [me, other], 280, road, [{ s1: 700, cat: 1 }], 1000)) seen.push(e.type); } };
+  run(10);
+  assert.deepEqual(seen.splice(0), ['depasse']);
+  me.P = 700; run(2); assert.deepEqual(seen.splice(0), ['sprint']);
+  me.P = 180; run(3); assert.deepEqual(seen.splice(0), ['releve']);
+  me.P = 0; run(1.2, () => { me.v = Math.max(3, me.v - 5 / 60); }); assert.deepEqual(seen.splice(0), ['frein']);
+  me.v = 10; me.P = 200; run(50); road.grade = -0.03; run(1); road.surf = 'cobbles'; run(1);
+  assert.deepEqual(seen.splice(0).filter((x) => x !== 'frein'), ['sommet', 'revetement'].concat(me.s >= 700 ? ['col'] : []).sort((a, b) => (a === 'col' ? -1 : b === 'col' ? 1 : 0)));
+  me.s = 990; run(1); me.s = 998; run(2);
+  assert.equal(seen.filter((x) => x === 'arrivee').length, 1);
+  const n = seen.length; me.s = 100; run(0.1); assert.equal(seen.length, n, 'une reprise plus loin n\'invente aucun événement');
+});
+
+test('sensations : courbes, ressort sans dépassement, vibrations bornées qui retombent', async () => {
+  const F = await imp('feel-core.js');
+  for (const [k, f] of Object.entries(F.EASE)) { assert.ok(Math.abs(f(0)) < 1e-3 && Math.abs(f(1) - 1) < 1e-3, k); }
+  const st = { x: 0, v: 0 };
+  let max = 0;
+  for (let i = 0; i < 240; i++) max = Math.max(max, F.spring(st, 1, 9, 1 / 60));
+  assert.ok(max <= 1.0001 && st.x > 0.99);
+  const H = new F.HapticMix();
+  H.bed(0.3, 0.1); H.shot(0, 2, 0.5, 0.3);
+  assert.equal(H.sample(0.03).strong, 1);
+  assert.equal(H.sample(1).strong, 0.3);
+});
+
+test('manette : un appui plus bref qu\'une image n\'est pas perdu, ni compté deux fois ; un appui trop ancien est oublié', async () => {
+  const I = await imp('input.js'), b = new I.InputBuffer(), e = new I.EdgeSampler(), v = new Array(16).fill(0);
+  const at = (i, x, t) => { v[i] = x; e.sample(v, t, b); };
+  at(0, 1, 0.001); at(0, 0, 0.006); at(0, 1, 0.011); at(0, 0, 0.015);      // deux appuis en 15 ms, entre deux images
+  assert.equal(b.take(0.016).btn, 0); assert.equal(b.take(0.016).btn, 0); assert.equal(b.take(0.016), null);
+  at(0, 1, 1); at(0, 0.45, 1.01); at(0, 1, 1.02);                           // tremblement autour du seuil : un seul appui
+  assert.ok(b.take(1.02)); assert.equal(b.take(1.02), null);
+  at(4, 1, 2); at(12, 1, 2.01);
+  b.take(2.01); assert.equal(b.take(2.01).shift, true, 'LB + croix : pas de 50 W');
+  at(3, 1, 3); assert.equal(b.take(3.4), null);
+  assert.equal(I.triggerCurve(0.1), 0); assert.equal(I.triggerCurve(-1), -1); assert.ok(I.triggerCurve(0.5) < 0.4);
+});
+
+/* ---------- son ---------- */
+
+test('son : pneus, roue libre, rapports, vent et Doppler suivent la physique', async () => {
+  const A = await imp('audio-dsp.js');
+  assert.ok(A.tyreTone('cobbles', 10, 0).rumble > 5 * A.tyreTone('rough', 10, 0).rumble / 2);
+  assert.ok(A.tyreTone('gravel_loose', 8, 0).crunch > 0.1 && A.tyreTone('asphalt', 8, 0).crunch === 0);
+  assert.ok(A.tyreTone('asphalt', 10, 1).hiss > 0.05 && A.tyreTone('asphalt', 10, 0).hiss === 0);
+  assert.ok(Math.abs(A.freewheelRate(10.5) - 120) < 1e-9);
+  let g = -1, n = 0;
+  for (let i = 0; i < 600; i++) { const v = 9 + 0.12 * Math.sin(i / 5), k = A.pickGear(g, v); if (k !== g) n++; g = k; }
+  assert.equal(n, 1, 'pas d\'hésitation entre deux rapports');
+  assert.ok(Math.abs(A.cadence(g, 9) - 88) < 9);
+  assert.ok(A.windTone(14, 0, 0.5).gain < 0.5 * A.windTone(14, 0, 0).gain);
+  assert.ok(A.doppler(20, 0) > 1.05 && A.doppler(-20, 0) < 0.95 && A.doppler(0, 0) === 1);
+});
+
+test('son : une colline entre la source et l\'auditeur l\'étouffe, un terrain plat non', async () => {
+  const A = await imp('audio-dsp.js'), a = { x: 0, y: 2, z: 0 }, b = { x: 100, y: 2, z: 0 };
+  assert.equal(A.occlusion(a, b, () => 0), 0);
+  const o = A.occlusion(a, b, (x) => 20 * Math.exp(-((x - 50) ** 2) / 200));
+  assert.ok(o > 0.9);
+  assert.ok(A.muffle(100, o).freq < 0.15 * A.muffle(100, 0).freq);
+  assert.equal(A.occlusion(a, b, () => null), 0);
+});
+
+test('son : les réponses impulsionnelles ont une énergie de 1, s\'éteignent à la durée voulue et diffèrent d\'une oreille à l\'autre', async () => {
+  const A = await imp('audio-dsp.js'), rate = 8000;
+  for (const z of Object.keys(A.ZONES)) {
+    const [l, r] = A.impulseResponse(z, rate, 3), Z = A.ZONES[z];
+    assert.ok(Math.abs(rms(l) ** 2 * l.length - 1) < 1e-3, z);
+    const e = (a, b) => l.slice(Math.floor(a * rate), Math.floor(b * rate)).reduce((s, x) => s + x * x, 0);
+    if (Z.pre > 0.01) assert.ok(e(0, Z.pre * 0.9) < 1e-9, z + ' : silence avant le premier retour');
+    assert.ok(e(Z.pre + Z.rt * 0.9, Z.pre + Z.rt) < 1e-3 * e(Z.pre, Z.pre + Z.rt * 0.3), z);
+    let c = 0; for (let i = 0; i < l.length; i++) c += l[i] * r[i];
+    assert.ok(Math.abs(c) < 0.5, z);
+  }
+  assert.equal(A.zoneOf({ bridge: 1, village: 1, forest: 0, relief: 0 }), 'pont');
+  assert.equal(A.zoneOf({ bridge: 0, village: 0, forest: 0.1, relief: 0.8 }), 'vallee');
+});
+
+test('son : la banque ne contient ni silence, ni saturation, ni boucle qui claque', async () => {
+  const B = await imp('audio-bank.js'), r = 12000;
+  const all = { pink: B.pink(r, 1, 1), cobbles: B.cobbles(r, 40, 1), gravel: B.gravel(r, 1), freewheel: B.freewheel(r, 24, 1), chain: B.chain(r, 1), shift: B.shift(r, 1), crowd: B.crowd(r, 30, 1), claps: B.claps(r, 12, 1), stream: B.stream(r, 1), bell: B.cowbell(r, 600, 1), bird0: B.bird(r, 0, 1), bird1: B.bird(r, 1, 1), bird2: B.bird(r, 2, 1), owl: B.bird(r, 3, 1), crickets: B.crickets(r, 5, 1), thunder: B.thunder(r, 1, 1), rain: B.rain(r, 1), breath: B.breath(r, 1, 0.8, 1), splash: B.splash(r, 1), bottle: B.bottle(r, 1) };
+  for (const [k, d] of Object.entries(all)) {
+    assert.ok(d.every(Number.isFinite), k);
+    assert.ok(peak(d) <= 1.0001 && peak(d) > 0.05, k + ' crête ' + peak(d));
+    assert.ok(rms(d) > 0.004, k + ' efficace ' + rms(d));
+  }
+  for (const k of ['pink', 'crowd', 'stream', 'rain']) { const d = all[k]; assert.ok(Math.abs(d[0] - d[d.length - 1]) < 0.8 * peak(d), k); }
+});
+
+test('son : le paysage sonore suit l\'heure, la saison et le temps ; le public étouffe le reste ; la musique reste muette si elle est coupée', async () => {
+  const A = await imp('audio-dsp.js'), base = { rain: 0, T: 22, sunY: 0.7, hour: 13, snow: 0, forest: 0.2, alt: 1300, village: 0, south: false, wind: 3 };
+  const jour = { ...A.soundscape(base) }, soir = { ...A.soundscape({ ...base, sunY: -0.1, hour: 22 }) }, pluie = { ...A.soundscape({ ...base, rain: 0.8 }) }, hiver = { ...A.soundscape({ ...base, T: -4, snow: 1 }) };
+  assert.ok(jour.bells > 0.3 && jour.crickets === 0 && jour.birds > 0.1);
+  assert.ok(soir.crickets > 0.6 && soir.bells === 0);
+  assert.equal(pluie.birds, 0);
+  assert.ok(hiver.birds === 0 && hiver.crickets === 0 && hiver.bells === 0);
+  const m = A.mixTargets({ cam: 'chase', crowd: 1, effort: 1, thunder: 0, music: false });
+  assert.equal(m.musique, 0);
+  assert.ok(m.velo < A.mixTargets({ cam: 'chase', crowd: 0 }).velo && A.mixTargets({ cam: 'heli' }).velo < 0.2);
+});
+
+test('musique : coupée par défaut ; elle s\'épaissit avec l\'effort et reste dans la gamme', async () => {
+  const M = await imp('music.js'), bars = (I) => { const st = { bar: 0, chord: 0, seed: 9 }, o = []; for (let i = 0; i < 16; i++) o.push(...M.nextBar(st, I)); return o; };
+  assert.match(fs.readFileSync(path.join(MONDE, 'sound.js'), 'utf8'), /getItem\(MKEY\) === '1'/);
+  const calm = bars(0.15), full = bars(0.95);
+  assert.deepEqual([...new Set(calm.map((n) => n.k))], ['nappe']);
+  assert.deepEqual([...new Set(full.map((n) => n.k))].sort(), ['arpege', 'balai', 'basse', 'nappe', 'peau']);
+  assert.ok(full.every((n) => n.t >= 0 && n.t < 4 && n.d > 0 && n.v > 0 && n.v <= 1));
+  assert.deepEqual(bars(0.7), bars(0.7));
+  assert.ok(M.intensity({ effort: 1.2, left: 300, sprint: true }) > 0.8 && M.intensity({ effort: 0.3, left: 9e4 }) < 0.2);
+});

@@ -4,7 +4,9 @@
    geste, la caméra tourne doucement. Même protocole que la vitrine de Bike3D (VirtualRide3D/univers/js/showroom.js) :
      PaceYourRide → vitrine : gear {gear, color, bg, dark, rider} ; run {on}
      vitrine → PaceYourRide : hello {view: 'showroom'} ; status {state: 'ready'}
-   Ouverte seule, elle lit l'équipement dans l'adresse : vitrine.html?frame=tt&wheels=disc&position=tt_pro&helmet=tt&sex=f… */
+   Ouverte seule, elle lit l'équipement dans l'adresse : vitrine.html?frame=tt&wheels=disc&position=tt_pro&helmet=tt&sex=f…
+   Pour contrôler les modèles : v (m/s ; 3,5 : on voit les rayons), P (W, 150 : bouche fermée), pose (standing, tuck, victoire, boire), avance (secondes de simulation avant l'image), pluie (0 à 1), et
+   planche=lacet/tangage/distance/x/y/z;… : plusieurs vues côte à côte (angles en rad, point visé en m), figées. */
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Riders } from './riders.js';
@@ -163,6 +165,28 @@ window.addEventListener('resize', resize);
 resize();
 if (host) { const hello = () => { if (!S.got) { post({ type: 'hello', view: 'showroom' }); setTimeout(hello, 1000); } }; hello(); }
 
+const ME = { id: q.get('id') || 'me', name: 'Toi', color: S.color, kind: 'avatar', s: 0, lat: 0, v: +(q.get('v') || 3.5), P: +(q.get('P') || 150), cp: 280, standing: q.get('pose') === 'standing', tuck: q.get('pose') === 'tuck' };
+const SHEET = (q.get('planche') || '').split(';').filter(Boolean).map((t) => t.split('/').map(Number));
+let skip = +(q.get('avance') || 0), frozen = false;
+world.atmo.u.uWet.value = +(q.get('pluie') || 0);
+if (q.get('pose') === 'victoire') { world.end = true; world.route = { sEnd: 20 }; }
+if (q.get('pose') === 'boire') { world.points = { feeds: [{ s0: -1, s1: 1 }] }; }
+
+// planche de vues : l'écran découpé en cases
+function sheet() {
+  const n = SHEET.length, w = canvas.clientWidth, h = canvas.clientHeight, cols = Math.ceil(Math.sqrt(n * h / w * 1.4)) || 1, rows = Math.ceil(n / cols), cw = w / cols, ch = h / rows;
+  renderer.setScissorTest(true);
+  SHEET.forEach(([yaw, pitch, d, x = TARGET.x, y = TARGET.y, z = TARGET.z], i) => {
+    const left = (i % cols) * cw, bottom = h - (Math.floor(i / cols) + 1) * ch;
+    renderer.setViewport(left, bottom, cw, ch); renderer.setScissor(left, bottom, cw, ch);
+    camera.aspect = cw / ch; camera.near = 0.02; camera.updateProjectionMatrix();
+    camera.position.set(x + Math.sin(yaw) * Math.cos(pitch) * d, y + Math.sin(pitch) * d, z + Math.cos(yaw) * Math.cos(pitch) * d);
+    camera.lookAt(x, y, z);
+    renderer.render(scene, camera);
+  });
+  renderer.setScissorTest(false);
+}
+
 let lastT = performance.now();
 renderer.setAnimationLoop(() => {
   const now = performance.now(), dt = Math.min(0.05, (now - lastT) / 1000);
@@ -171,10 +195,13 @@ renderer.setAnimationLoop(() => {
   S.idle += dt;
   if (S.idle > 4) S.yaw += dt * 0.12;
   placeCamera();
-  riders.set([{ id: 'me', name: 'Toi', color: S.color, kind: 'avatar', s: 0, lat: 0, v: 9, P: 220 }], 'me');
-  riders.update(dt, camera);
+  riders.set([ME], 'me');
+  // instant choisi : la simulation avance d'un coup, puis se fige
+  while (skip > 0) { riders.update(1 / 60, camera); skip -= 1 / 60; if (skip <= 0) frozen = SHEET.length > 0; }
+  ME.color = S.color;
+  riders.update(frozen ? 0 : dt, camera);
   // vélo seul : le corps (tous niveaux de détail) caché
   for (const M of riders.models.values()) for (const b of [M.fine, M.mid, M.coarse]) if (b) b.mesh.visible = S.rider;
-  renderer.render(scene, camera);
+  if (SHEET.length) sheet(); else renderer.render(scene, camera);
   if (S.announce) { S.announce = false; post({ type: 'status', state: 'ready' }); }
 });

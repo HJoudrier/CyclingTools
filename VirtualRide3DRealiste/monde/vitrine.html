@@ -16,10 +16,19 @@
     .tools button[aria-pressed="false"] { opacity: 0.55; }
     .hint { position: absolute; left: 10px; bottom: 12px; opacity: 0.7; pointer-events: none; transition: opacity 0.6s; }
     .hint.off { opacity: 0; }
+    .msg { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; font-size: 14px; line-height: 1.5; }
+    .msg strong { font-size: 17px; }
+    .msg p { margin: 0; max-width: 34em; }
+    .msg[hidden], .off3d .tools, .off3d .hint, .off3d #view { display: none; }
   </style>
 </head>
 <body>
   <canvas id="view" tabindex="0" aria-label="Vélo et cycliste en 3D réaliste : glisse pour tourner autour"></canvas>
+  <div class="msg" id="msg" role="alert" hidden>
+    <strong>La vitrine en 3D ne peut pas s'afficher ici</strong>
+    <p id="msg-text"></p>
+    <p>Le choix du vélo et de la tenue fonctionne quand même : seul l'aperçu en 3D manque.</p>
+  </div>
   <div class="hint" id="hint">Glisse pour tourner autour · molette ou pincement pour zoomer</div>
   <div class="tools">
     <button type="button" id="btn-rider" aria-pressed="true" title="Montrer ou cacher le cycliste">🚴</button>
@@ -28,6 +37,20 @@
   <script type="importmap">
     { "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }
   </script>
-  <script type="module" src="js/vitrine.js"></script>
+  <script type="module">
+    // sans WebGL 2 (ou si la carte graphique refuse), un message à la place d'une page vide ; la page qui contient la vitrine est prévenue
+    const fail = (text) => {
+      document.getElementById('msg-text').textContent = text;
+      document.getElementById('msg').hidden = false;
+      document.body.classList.add('off3d');
+      const host = window.parent !== window ? window.parent : window.opener;
+      if (host) host.postMessage({ pyr3d: 1, type: 'status', state: 'error', text }, '*');
+    };
+    if (!document.createElement('canvas').getContext('webgl2')) {
+      fail("Ce navigateur n'a pas WebGL 2. Essaie une version à jour de Chrome, Edge, Firefox ou Safari, et vérifie que l'accélération graphique est activée dans ses réglages.");
+    } else {
+      import('./js/vitrine.js').catch((e) => { console.error(e); fail("La carte graphique n'a pas pu démarrer la 3D. Ferme les autres onglets qui l'utilisent, puis recharge la page."); });
+    }
+  </script>
 </body>
 </html>

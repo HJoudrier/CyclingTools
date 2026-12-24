@@ -1,9 +1,11 @@
 /* Virtual Ride 3D Réaliste — démarrage de la vue : moteur, monde, caméras, coureurs ; pilotée par PaceYourRide (index.html?pyr, dans le
    cadre de l'écran de course ou une fenêtre à part : js/bridge.js), ou seule en démonstration (index.html : un parcours d'exemple de
-   Bike3D et un petit peloton qui roule tout seul). Paramètres de l'adresse : q=moyenne|haute|ultra (qualité), demo=marmottes|hc|campagne,
-   hud=1 (compteur), stats=1 (images par seconde), cam=chase|tv|heli|rider|roadside|drone|auto, hour=14.5, wx=pluie|orage|neige|nuageux. */
+   Bike3D et un petit peloton qui roule tout seul). Paramètres de l'adresse : q=mobile|portable|moyenne|haute|ultra (qualité), demo=marmottes|hc|campagne,
+   hud=1 (compteur), stats=1 (images par seconde et temps de chaque passe), bench=1 (banc d'essai de la carte graphique, 10 s après le départ), cam=chase|tv|heli|rider|roadside|drone|auto, hour=14.5, wx=pluie|orage|neige|nuageux. */
 import * as THREE from 'three';
-import { Engine, QUALITY } from './engine.js';
+import { createEngine } from './lite.js';
+import { QUALITY, chooseQuality, readDevice } from './quality.js';
+import { STYLE, ANIME, STYLES, STYLE_KEY } from './style.js';
 import { World } from './world.js';
 import { Director, CAMERAS } from './cameras.js';
 import { Riders } from './riders.js';
@@ -12,21 +14,25 @@ import { Grass } from './grass.js';
 import { Water } from './water.js';
 import { Roadside } from './roadside.js';
 import { Weather } from './weather.js';
+import { Props } from './props.js';
+import { Vfx } from './vfx.js';
+import { Fauna } from './fauna.js';
+import { Feel } from './feel.js';
 import { Bridge } from './bridge.js';
 import { Demo } from './demo.js';
 import { Pad } from './input.js';
 import { Sound } from './sound.js';
+import { Profiler, prepareShaders, bench } from './perf.js';
 
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
 const QKEY = 'pyr.realiste.qualite';
 const CAPTURE = Q.get('capture') === '1';
 
-function qualityName() {
-  const q = Q.get('q');
-  if (q && QUALITY[q]) return q;
-  try { const s = localStorage.getItem(QKEY); if (s && QUALITY[s]) return s; } catch (e) { /* stockage indisponible */ }
-  return 'haute';
+function qualityName(gl) {
+  let saved = null;
+  try { saved = localStorage.getItem(QKEY); } catch (e) { /* stockage indisponible */ }
+  return chooseQuality(Q.get('q'), saved, readDevice(gl));
 }
 
 const App = {
@@ -34,17 +40,38 @@ const App = {
 
   init() {
     const canvas = $('view');
-    if (!canvas.getContext('webgl2')) {
-      this.fail('Ce navigateur n\'a pas WebGL 2 : le monde réaliste demande un PC ou une console de salon récents (Chrome, Edge, Firefox, Safari à jour).');
+    // contexte d'essai, sur une autre toile : les options du vrai sont fixées par le moteur
+    const gl = document.createElement('canvas').getContext('webgl2');
+    if (!gl) {
+      this.fail('Ce navigateur n\'a pas WebGL 2 : le monde réaliste demande un appareil récent et un navigateur à jour (Chrome, Edge, Firefox, Safari).');
+      this.offerCartoon();
+      return;
+    }
+    if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) {
+      this.fail('La puce graphique de cet appareil ne sait pas calculer la lumière du monde réaliste (rendu en virgule flottante).');
+      this.offerCartoon();
       return;
     }
     try {
-      this.engine = new Engine(canvas, qualityName());
+      this.engine = createEngine(canvas, qualityName(gl));
+      const x = gl.getExtension('WEBGL_lose_context');   // les téléphones n'accordent que quelques contextes
+      if (x) x.loseContext();
     } catch (e) {
       this.fail('Impossible de démarrer le rendu 3D : ' + e.message);
       return;
     }
+    // le système peut reprendre la carte graphique (application en arrière-plan sur un téléphone, pilote relancé) : rien n'est récupérable
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      this.ready = false;
+      this.fail('L\'affichage 3D a été interrompu par l\'appareil.');
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'ld-again'; b.textContent = 'Recharger la vue';
+      b.addEventListener('click', () => location.reload());
+      $('ld-hint').replaceChildren(b);
+    });
     if (Q.get('scale')) { this.engine.autoScale = false; this.engine.scale = Math.max(0.3, Math.min(1, +Q.get('scale'))); this.engine._applyScale(); }
+    this.perf = new Profiler(this.engine);
     this.sound = new Sound();
     this.pad = new Pad();
     this.bindUi();
@@ -58,6 +85,15 @@ const App = {
   progress(f, text) {
     $('ld-fill').style.width = Math.round(Math.max(0, Math.min(1, f)) * 100) + '%';
     if (text) $('ld-text').textContent = text;
+  },
+
+  /** La version cartoon tourne partout ; dans le cadre de l'écran de course, elle a sa propre page. */
+  offerCartoon() {
+    const a = document.createElement('a');
+    a.textContent = 'Ouvrir la version cartoon';
+    a.href = /[?&]pyr(=|&|$)/.test(location.search) ? '../../VirtualRide3D/index.html' : '../../VirtualRide3D/univers/index.html';
+    a.target = '_top'; a.style.color = 'inherit';
+    $('ld-hint').replaceChildren(a);
   },
 
   fail(text) {
@@ -83,10 +119,14 @@ const App = {
     this.progress(0.33, 'Eau, villages, forêts…');
     await new Promise((r) => requestAnimationFrame(r));
     world.add(new Water(world));
-    world.add(new Roadside(world));
-    this.veg = world.add(new Vegetation(world));
+    this.roadside = world.roadside = world.add(new Roadside(world));
+    this.props = world.props = world.add(new Props(world));
+    this.veg = world.veg = world.add(new Vegetation(world));
     this.grass = world.add(new Grass(world));
     this.weather = world.weather = world.add(new Weather(world));
+    this.vfx = world.vfx = world.add(new Vfx(world));
+    this.fauna = world.fauna = world.add(new Fauna(world));
+    this.feel = new Feel(this);
     this.director = new Director(E, world);
     const cam = Q.get('cam');
     if (cam) this.director.set(cam);
@@ -94,9 +134,12 @@ const App = {
     // on attend que le terrain proche soit prêt (la caméra est déjà à sa place)
     const focus = this.driver.focus();
     const t0 = performance.now();
+    let shaders = null;
     for (;;) {
       this.director.update(1 / 60, focus);
       world.update(1 / 60, E.camera);
+      // les programmes se compilent en parallèle pendant que le terrain se construit (js/perf.js) ; il faut le ciel et ses lumières en place
+      if (!shaders) { world.atmo.updateEnv(); shaders = prepareShaders(E); }
       const p = world.terrain.pendingNear(E.camera.position, 600);
       const f = p.total ? 1 - p.left / p.total : 0;
       this.progress(0.35 + 0.6 * f, 'Paysage : ' + Math.round(f * 100) + ' %');
@@ -105,24 +148,28 @@ const App = {
     }
     // une première image pour compiler les shaders avant de lever le rideau
     this.progress(0.97, 'Lumière…');
+    await shaders;
     world.atmo.updateEnv();
-    E.renderer.compile(E.scene, E.camera);
+    if (ANIME) world.atmo.settle();
+    await prepareShaders(E);
     E.render(1 / 60);
+    world.loading = false;
     this.ready = true;
     $('loading').classList.add('done');
+    if (Q.get('bench') === '1' && E.Q.lite) setTimeout(() => this.bench(), 10000);
     return world;
   },
 
   disposeWorld() {
     const E = this.engine;
-    if (this.world && this.world.terrain) this.world.terrain.dispose();
-    for (const o of E.scene.children.slice()) if (o !== E.camera) E.scene.remove(o);
+    if (this.world) this.world.dispose();
+    E.renderer.renderLists.dispose();
     this.world = null;
   },
 
   loop(now) {
     requestAnimationFrame(this.loop);
-    if (CAPTURE) return;
+    if (CAPTURE || this._bench === true) return;
     const dt = Math.min(0.1, Math.max(0.0005, (now - (this.last || now)) / 1000));
     this.last = now;
     this.step(dt);
@@ -141,6 +188,7 @@ const App = {
     this.driver.frame(dt);
     const focus = this.driver.focus();
     this.director.shake = focus.shake || 0;
+    this.feel.update(dt, this, focus);
     const mode = this.director.update(dt, focus);
     if (this.riders) this.riders.cameraMode = mode;
     this.world.update(dt, E.camera);
@@ -148,12 +196,33 @@ const App = {
     this.sound.update(dt, this);
     if (this._stats) {
       this._statsT = (this._statsT || 0) - dt;
-      if (this._statsT < 0) {
+      if (this._statsT < 0 && !this._bench) {
         this._statsT = 0.5;
         const s = E.stats();
-        $('stats').textContent = `${s.fps} i/s · ${s.w}×${s.h} (${Math.round(s.scale * 100)} %)\n${s.calls} appels · ${(s.tris / 1e6).toFixed(2)} M triangles`;
+        $('stats').textContent = `${s.fps} i/s · ${s.w}×${s.h} (${Math.round(s.scale * 100)} %)\n${s.calls} appels · ${(s.tris / 1e6).toFixed(2)} M triangles\n${this.perf.text()}${this.redone()}`;
       }
     }
+  },
+
+  /** Mise au point : couches de texture que la carte graphique a perdues et qu'il a fallu refaire (js/textures.js). */
+  redone() {
+    const t = this.world.tex, L = Object.keys(t).filter((k) => t[k].fixed.length).map((k) => `${k} ${t[k].fixed.join(' ')}`);
+    return L.length ? `\ntextures refaites : ${L.join(', ')}` : '';
+  },
+
+  /** Banc d'essai (js/perf.js) : le monde s'arrête quelques secondes ; le résultat reste affiché jusqu'à ce qu'on le touche. */
+  async bench() {
+    if (!this.ready || this._bench) return;
+    const el = $('stats');
+    this._bench = true;
+    $('menu').classList.add('hidden'); el.classList.remove('hidden');
+    this.perf.set(false);
+    try { el.textContent = await bench(this.engine, (t) => { el.textContent = t; }) + `${this.redone()}\n${readDevice(this.engine.renderer.getContext()).gpu || ''}\n(toucher pour fermer)`; }
+    catch (e) { el.textContent = 'Mesure impossible : ' + e.message; }
+    this._bench = 'fini';
+    this.last = 0;
+    el.style.pointerEvents = 'auto';
+    el.addEventListener('click', () => { this._bench = null; el.style.pointerEvents = ''; this.perf.set(this._stats); el.classList.toggle('hidden', !this._stats); }, { once: true });
   },
 
   /* ---------- interface de la vue ---------- */
@@ -178,25 +247,39 @@ const App = {
     $('b-cam').addEventListener('click', () => this.camera());
     $('b-sound').addEventListener('click', () => this.setSound(!this.sound.on));
     $('b-full').addEventListener('click', () => this.fullscreen());
+    $('b-full').hidden = !document.documentElement.requestFullscreen;   // Safari sur iPhone n'a pas de plein écran pour une page
+    // page cachée (appel, autre application) : le son se tait ; l'image s'arrête d'elle-même
+    document.addEventListener('visibilitychange', () => this.sound.hush(document.hidden));
     $('b-quality').addEventListener('click', () => $('menu').classList.toggle('hidden'));
     $('m-close').addEventListener('click', () => $('menu').classList.add('hidden'));
-    const seg = $('m-quality');
-    for (const [id, q] of Object.entries(QUALITY)) {
-      const b = document.createElement('button');
-      b.type = 'button'; b.textContent = q.label; b.dataset.q = id;
-      b.setAttribute('aria-pressed', String(id === this.engine.qName));
-      b.addEventListener('click', () => {
-        try { localStorage.setItem(QKEY, id); } catch (e) { /* stockage indisponible */ }
-        location.reload();
-      });
-      seg.appendChild(b);
-    }
+    // style et qualité : le choix est gardé, puis le monde rechargé ; l'adresse ne doit plus imposer l'ancien
+    const choice = (box, list, now, key, param) => {
+      for (const [id, label] of list) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.textContent = label; b.dataset.q = id;
+        b.setAttribute('aria-pressed', String(id === now));
+        b.addEventListener('click', () => {
+          let kept = true;
+          try { localStorage.setItem(key, id); } catch (e) { kept = false; }
+          const to = new URL(location.href);
+          if (kept) to.searchParams.delete(param); else to.searchParams.set(param, id);
+          if (to.href === location.href) location.reload(); else location.replace(to.href);
+        });
+        $(box).appendChild(b);
+      }
+    };
+    choice('m-style', Object.entries(STYLES), STYLE, STYLE_KEY, 'style');
+    choice('m-quality', Object.entries(QUALITY).map(([id, q]) => [id, q.label]), this.engine.qName, QKEY, 'q');
+    $('m-fps').textContent = this.engine.Q.fps || 60;
     $('m-auto').checked = this.engine.autoScale;
-    $('m-auto').addEventListener('change', (e) => { this.engine.autoScale = e.target.checked; if (!e.target.checked) { this.engine.scale = 1; this.engine._applyScale(); } });
+    $('m-auto').addEventListener('change', (e) => this.engine.setAutoScale(e.target.checked));
+    $('m-bench').hidden = !this.engine.Q.lite;
+    $('m-bench').addEventListener('click', () => this.bench());
     this._stats = Q.get('stats') === '1';
+    this.perf.set(this._stats);
     $('m-stats').checked = this._stats;
     $('stats').classList.toggle('hidden', !this._stats);
-    $('m-stats').addEventListener('change', (e) => { this._stats = e.target.checked; $('stats').classList.toggle('hidden', !this._stats); });
+    $('m-stats').addEventListener('change', (e) => { this._stats = e.target.checked; this.perf.set(this._stats); $('stats').classList.toggle('hidden', !this._stats); });
     window.addEventListener('keydown', (e) => {
       if (e.code === 'KeyF' && !e.ctrlKey && !e.metaKey && !e.altKey) { this.fullscreen(); e.preventDefault(); }
     });
@@ -211,7 +294,11 @@ const App = {
   fullscreen() {
     const d = document;
     if (d.fullscreenElement) d.exitFullscreen().catch(() => {});
-    else d.documentElement.requestFullscreen().catch(() => {});
+    else {
+      // sur un téléphone, en largeur dès que le plein écran est là (refusé ailleurs, sans conséquence)
+      const wide = () => { const o = window.screen.orientation; if (this.engine.Q.lite === 1 && o && o.lock) o.lock('landscape').catch(() => {}); };
+      d.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(wide, () => {});
+    }
   },
 };
 

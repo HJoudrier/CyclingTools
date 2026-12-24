@@ -14,7 +14,7 @@
  * La graine du paysage vient de l'empreinte du parcours : tous les joueurs d'une course en direct ont le même monde.
  * Le détail du protocole est en tête de js/bridge.js côté Bike3D. Deux vues parlent ce même protocole : l'univers cartoon de Bike3D
  * (VirtualRide3D/univers/index.html, application jeu3d) et le monde réaliste (VirtualRide3DRealiste/monde/index.html, application jeu3dr,
- * pour PC et consoles de salon). Une autre adresse peut être enregistrée par localStorage.setItem('pyr.view3d', 'https://…/index.html')
+ * qualité selon l'appareil, du téléphone au PC). Une autre adresse peut être enregistrée par localStorage.setItem('pyr.view3d', 'https://…/index.html')
  * (univers cartoon) ou localStorage.setItem('pyr.view3d.realiste', …) (monde réaliste). */
 (function (PYR) {
   'use strict';

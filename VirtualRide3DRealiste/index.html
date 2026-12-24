@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#fcfcfb" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#1a1a19" media="(prefers-color-scheme: dark)">
   <title>Course 3D réaliste — Wattlas</title>
-  <meta name="description" content="Choisis ton parcours (en 3D), ton athlète et la météo, règle ta partie, puis cours-la dans un monde 3D réaliste (PC et consoles de salon).">
+  <meta name="description" content="Choisis ton parcours (en 3D), ton athlète et la météo, règle ta partie, puis cours-la dans un monde 3D réaliste (PC, consoles, téléphone).">
   <link rel="icon" href="../Commun/img/marque/course.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../Commun/vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="../Commun/css/style.css">
@@ -40,8 +40,8 @@
   </header>
 
   <main class="gs">
-    <!-- le monde réaliste demande une carte graphique : PC ou console de salon (Commun/js/jeu/game-setup.js n'en dépend pas) -->
-    <p class="hint gs-gpu" id="gs-gpu">Ce jeu montre la course dans un <b>monde 3D réaliste</b> : lumière et ciel physiques, ombres portées, herbe, forêts, eau, pluie et nuit. Il est fait pour un <b>PC</b> ou une <b>console de salon</b> avec une carte graphique (WebGL 2) ; sur un téléphone ou une tablette, préfère <a href="../VirtualRide3D/index.html">Course 3D</a> (cartoon). À la manette : gâchettes pour la puissance, croix pour ±10 W et la place sur la route, RB pour les tactiques, Y pour la caméra.</p>
+    <!-- la qualité du monde réaliste suit l'appareil (monde/js/quality.js) ; Commun/js/jeu/game-setup.js n'en dépend pas -->
+    <p class="hint gs-gpu" id="gs-gpu">Ce jeu montre la course dans un <b>monde 3D réaliste</b> : lumière et ciel physiques, ombres portées, herbe, forêts, eau, pluie et nuit. La qualité suit l'appareil : complète sur un <b>PC</b> ou une <b>console de salon</b> avec une carte graphique, allégée sur une <b>console portable</b>, une tablette ou un <b>téléphone</b> récent (WebGL 2) ; bouton ⚙️ de la vue pour la changer. Si la vue saccade, <a href="../VirtualRide3D/index.html">Course 3D</a> (cartoon) est plus légère. À la manette : gâchettes pour la puissance, croix pour ±10 W et la place sur la route, RB pour les tactiques, Y pour la caméra.</p>
 
     <!-- Dropbox : d'où viennent les parcours et les athlètes (js/jeu/game-setup.js) -->
     <section class="gs-cloud" id="gs-cloud" aria-live="polite"></section>
