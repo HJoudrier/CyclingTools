@@ -2,6 +2,7 @@
    troupeaux et leurs sonnailles, oiseaux, grillons, vent dans les arbres, tonnerre. Quelques voix HRTF seulement, prêtées aux sources les
    plus proches ; hauteur selon l'effet Doppler, timbre et niveau selon la distance et le relief. */
 import { Voice } from './audio-core.js';
+import { BELLS } from './fauna-rules.js';
 import { treesAt } from './vfx-cover.js';
 import { doppler, occlusion, tyreTone, freewheelRate, soundscape, zoneOf, cheer, clamp, smooth, rng } from './audio-dsp.js';
 
@@ -35,7 +36,7 @@ export class Scape {
     // troupeaux : tirés de la graine, dans les alpages au bord du parcours
     const R = rng((seed ^ 0xc0b5) >>> 0), W = world, q = {};
     // les bêtes que l'on voit (js/fauna.js) portent leurs cloches ; à défaut, des troupeaux tirés de la graine
-    this.herds = W.fauna ? W.fauna.herds.filter((h) => h.kind !== 'horse').map((h) => ({ x: h.x, y: W.landscape.heightAt(h.x, h.z) + 1, z: h.z, n: h.kind === 'cow' ? 5 : 3, p: h.kind === 'cow' ? 0.85 + 0.2 * R() : 1.15 + 0.3 * R() })) : [];
+    this.herds = W.fauna ? W.fauna.herds.filter((h) => BELLS.includes(h.kind)).map((h) => ({ x: h.x, y: W.landscape.heightAt(h.x, h.z) + 1, z: h.z, n: h.kind === 'cow' ? 5 : 3, p: h.kind === 'cow' ? 0.85 + 0.2 * R() : 1.15 + 0.3 * R() })) : [];
     if (!W.fauna) for (let s = W.route.sStart + 200; s < W.route.sEnd - 100; s += HERD_STEP * (0.6 + 0.9 * R())) {
       W.path.sample(s, q);
       const side = R() < 0.5 ? -1 : 1, d = 35 + 80 * R(), i = clamp(Math.round(s / W.route.spacing), 0, W.route.n - 1);

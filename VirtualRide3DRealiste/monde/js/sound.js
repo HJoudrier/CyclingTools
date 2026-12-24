@@ -23,6 +23,7 @@ const TASKS = [
   ['bells.0', RATE, () => BANK.cowbell(RATE, 520, 16)], ['bells.1', RATE, () => BANK.cowbell(RATE, 690, 17)], ['bells.2', RATE, () => BANK.cowbell(RATE, 880, 18)],
   ['birds.0', RATE, () => BANK.bird(RATE, 0, 19)], ['birds.1', RATE, () => BANK.bird(RATE, 1, 20)], ['birds.2', RATE, () => BANK.bird(RATE, 2, 21)], ['birds.3', RATE, () => BANK.bird(RATE, 3, 22)],
   ['thunder.0', RATE, () => BANK.thunder(RATE, 1, 23)], ['thunder.1', RATE, () => BANK.thunder(RATE, 3, 24)],
+  ['thud', RATE, () => BANK.thud(RATE, 25)], ['roar.0', RATE, () => BANK.roar(RATE, 62, 0.15, 26)], ['roar.1', RATE, () => BANK.roar(RATE, 88, 0.55, 27)],
 ];
 
 export class Sound {
@@ -157,6 +158,8 @@ export class Sound {
     else if (name === 'jonction') mx.shot(B.cobbles, 'velo', { gain: 0.35 * Math.min(1, a), rate: 0.8, freq: 260 }).stop(this.ctx.currentTime + 0.09);
     else if (name === 'depasse') mx.shot(B.breathOut, 'peloton', { gain: 0.10 + 0.02 * Math.min(6, b || 0), rate: 0.42, pan: 0.75 * a, freq: 1300 });
     else if (name === 'sprint') { mx.shot(B.shift, 'velo', { gain: 0.3 * a, rate: 0.85 }); if (this.scape) this.scape.excite = Math.max(this.scape.excite, 0.5); }
+    else if (name === 'pas') mx.shot(B.thud, 'monde', { gain: 0.9 * a * a, rate: 0.9 + 0.15 * Math.random(), send: 0.4 });
+    else if (name === 'cri') mx.shot(b === 'dragon' ? B.roar[1] : b === 'trex' ? B.roar[0] : B.birds[0], 'monde', { gain: (b === 'unicorn' ? 0.12 : 0.55) * a, rate: b === 'unicorn' ? 1.6 : 0.95 + 0.1 * Math.random(), send: 0.6 });
     else if (name === 'sommet') { if (this.scape) this.scape.excite = Math.max(this.scape.excite, 0.5 * a); }
     else if (name === 'public' || name === 'arrivee') { if (this.scape) this.scape.excite = 1; mx.shot(B.crowd, 'public', { gain: name === 'arrivee' ? 0.5 : 0.25, send: 0.4 }).stop(this.ctx.currentTime + 5); }
   }

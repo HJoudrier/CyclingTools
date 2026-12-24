@@ -173,6 +173,26 @@ export function thunder(rate, km, seed) {
   return norm(d, 0.95);
 }
 
+/** Pas de géant : un coup très grave, et la terre qui retombe. */
+export function thud(rate, seed) {
+  const n = Math.floor(rate * 0.9), d = new Float32Array(n), R = rng(seed); let lp = 0;
+  for (let i = 0; i < n; i++) { const t = i / rate; lp += 0.05 * (R() * 2 - 1 - lp); d[i] = Math.sin(TAU * (34 * t + 3.2 * (1 - Math.exp(-t * 18)))) * Math.exp(-t * 7) * Math.min(1, t * 300) + lp * 2.2 * Math.exp(-t * 5); }
+  return norm(d, 0.95);
+}
+
+/** Rugissement : une voix rauque qui monte puis retombe ; f0 : hauteur (Hz) ; souffle : part de bruit (0–1), forte pour le dragon et son jet. */
+export function roar(rate, f0, souffle, seed) {
+  const sec = 2.3, n = Math.floor(rate * sec), d = new Float32Array(n), R = rng(seed); let ph = 0, lp = 0, a = 0, b = 0, j = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / rate, w = R() * 2 - 1, e = Math.min(1, t * 9) * Math.pow(Math.max(0, 1 - t / sec), 0.9); j += 0.004 * (w - j);
+    ph += f0 * (0.8 + 0.55 * Math.sin(Math.min(1, t / 1.1) * 2.4) + 14 * j) / rate; lp += 0.16 * (w - lp);
+    const x = ((ph % 1) * 2 - 1) * (0.62 + 0.38 * Math.sin(TAU * 27 * t + 5 * j)) * (1 - souffle) + lp * (0.5 + 2.6 * souffle);
+    // deux résonances de gorge
+    a += 0.11 * (x - a); b += 0.05 * (a - b); d[i] = (a - 0.55 * b) * e;
+  }
+  return norm(d, 0.95);
+}
+
 /** Pluie : gouttes proches sur le casque et la route, sur fond de bruissement. Boucle de 3 s. */
 export function rain(rate, seed) {
   const n = rate * 3, d = new Float32Array(n), R = rng(seed);
