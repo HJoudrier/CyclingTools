@@ -6,6 +6,7 @@
    Vent hiérarchique, façon Pivot Painter : le tronc plie, chaque branche tourne autour de son pivot, chaque rameau et chaque feuille
    frémissent à leur phase ; les rafales (vegGust) sont les mêmes pour les arbres, l'herbe et les ombres portées. */
 import * as THREE from 'three';
+import { ANIME } from './style.js';
 import { KIND } from './gbuffer.js';
 import { NOISE } from './glsl.js';
 import { BARK } from './textures.js';
@@ -183,6 +184,17 @@ varying vec3 vLfD, vLfT, vLfS;
 #endif
 `;
 
+// style animé (js/anime.js) : feuilles en trois tons, bois en deux
+const LEAF_ANIME = /* glsl */`{
+          vec3 c = diffuseColor.rgb, N = normalize(vNormal), o;
+          if (vegLeaf) o = anLeaf(c, vLfD.x + 0.10 * (vCardV - 1.0), vLfD.y);
+          if (vegLeaf) o *= 0.80 + 0.20 * floor(3.0 * fract(vCardV * 37.7));      // un ton par rameau : ils se détachent les uns des autres
+          else { float sh = vAirL.a; if (sh > 0.002) sh *= leafShadow(-vViewPosition); o = anLit(c * 1.15 + 0.012, dot(N, (viewMatrix * vec4(uLightDir, 0.0)).xyz), sh, mix(0.6, 1.0, vAoV)); }
+          if (uLtN > 0.5) o += c * anLamps(-vViewPosition, N);
+          gl_FragColor = vec4(liteEnc(o * vAirT + vAirL.rgb), diffuseColor.a); return;
+        }
+        `;
+
 /**
  * Matériau d'un niveau de détail. o : {engine, u (uniformes de l'atmosphère), atlas {A, N}, bark {A, B}, range (THREE.Vector4), motion (vitesse des sommets
  * pour l'accumulation temporelle), plant (couche donnée par l'instance)}.
@@ -244,7 +256,7 @@ export function makeVegMaterial(o) {
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.82, 0.88), uSnowV * smoothstep(0.35, 0.8, normalize(vNormal * mat3(viewMatrix)).y) * (vegLeaf ? 0.75 * vAoV : 0.6));
         diffuseColor.rgb *= 1.0 - 0.25 * uWetV;
         #ifdef VR_LEAF
-        if (vegLeaf && uLtN < 0.5) {      // une lampe alentour (js/lights.js) : éclairage complet
+        ${ANIME ? LEAF_ANIME : ''}if (vegLeaf && uLtN < 0.5) {      // une lampe alentour (js/lights.js) : éclairage complet
           vec3 c = diffuseColor.rgb;
           gl_FragColor = vec4(liteEnc(c * (vLfD + vLfT * vec3(0.961, 0.899, 0.341) * ((1.0 - 0.75 * smoothstep(0.16, 0.40, c.b)) * (0.35 + 0.65 * vAoV))) + vLfS), diffuseColor.a);
           return;

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- author : Hugo Joudrier-Faure -->
-<html lang="fr">
+<html lang="fr" data-styles>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -41,12 +41,14 @@
     <button type="button" id="b-full" title="Plein écran (F)">⛶</button>
   </div>
   <div class="menu hidden" id="menu" role="dialog" aria-label="Réglages de la vue">
+    <h2>Style</h2>
+    <div class="seg" id="m-style" role="group" aria-label="Style" style="margin-bottom:10px"></div>
     <h2>Qualité graphique</h2>
     <div class="seg" id="m-quality"></div>
     <label><input type="checkbox" id="m-auto" checked> <span>Résolution adaptative (vise <span id="m-fps">60</span> images par seconde)</span></label>
     <label><input type="checkbox" id="m-stats"> Afficher les images par seconde</label>
     <button type="button" id="m-bench" hidden>Mesurer la carte graphique (30 s environ)</button>
-    <p class="m-note">Mobile et Portable sont faits pour un téléphone, une tablette ou une console portable ; les trois autres demandent une carte graphique de PC ou de console de salon. Changer de qualité recharge le monde (quelques secondes).</p>
+    <p class="m-note">Mobile et Portable sont faits pour un téléphone, une tablette ou une console portable ; les trois autres demandent une carte graphique de PC ou de console de salon. Le style Animé, aux couleurs de dessin animé, existe à toutes les qualités. Changer de style ou de qualité recharge le monde (quelques secondes).</p>
     <button type="button" id="m-close">Fermer</button>
   </div>
   <div class="stats hidden" id="stats"></div>

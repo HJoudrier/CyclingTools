@@ -5,6 +5,8 @@
      terrain, revêtement de chaque portion de PaceYourRide (enrobé, enrobé usé, pavés, chemin blanc, gravier, terre, herbe) à sa largeur ;
    - la matière au pixel est dans mat-road.js, les décalcomanies (réparations, peintures, plaques…) dans decals.js. */
 import * as THREE from 'three';
+import { ANIME } from './style.js';
+import { ANIME_WET, animeSolid } from './anime.js';
 import { ROAD_VERT_PARS, ROAD_VERT, ROAD_SHADE } from './mat-road.js';
 import { ROAD_SHADE_LITE, noiseTexture, solidLit } from './mat-lite.js';
 import { matDefines } from './mat-ground.js';
@@ -83,7 +85,7 @@ function roadMaterial(world, uniforms) {
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n' + ROAD_VERT);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + (lite ? ROAD_SHADE_LITE : ROAD_SHADE))
-      .replace('#include <map_fragment>', '#include <map_fragment>\nroadShade();\ndiffuseColor.rgb = rAlb;' + (lite ? solidLit('rAlb', 'rNorm', 'rRough', 'rMetal', 'rAO', 'rSun') : ''))
+      .replace('#include <map_fragment>', '#include <map_fragment>\nroadShade();\ndiffuseColor.rgb = rAlb;' + (lite ? ANIME ? animeSolid('rAlb', 'rNorm', ANIME_WET) : solidLit('rAlb', 'rNorm', 'rRough', 'rMetal', 'rAO', 'rSun') : ''))
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rRough;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = rMetal;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(rNorm, 0.0)).xyz);')

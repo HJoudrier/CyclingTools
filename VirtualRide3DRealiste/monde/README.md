@@ -19,6 +19,7 @@ Il faut un navigateur récent avec **WebGL 2** (Chrome, Edge, Firefox, Safari ; 
 | Paramètre | Effet |
 | --- | --- |
 | `q=mobile`, `portable`, `moyenne`, `haute`, `ultra` | qualité graphique (celle choisie dans le menu ⚙️ est gardée ; sinon, d'après l'appareil : téléphone → `mobile`, tablette et console portable → `portable`, le reste → `haute`) |
+| `style=realiste`, `anime` | style du rendu (celui choisi dans le menu ⚙️ est gardé ; sinon réaliste) |
 | `scale=0.6` | résolution fixe (de 0,3 à 1) ; sans lui, résolution adaptative visant 60 images par seconde (30 en `mobile`) |
 | `stats=1` | images par seconde, résolution, appels de dessin, triangles, et le détail de chaque passe (temps de la carte graphique sous Chrome et Edge, sinon du processeur) |
 | `hud=1` | compteur de la vue |
@@ -44,7 +45,7 @@ Il faut un navigateur récent avec **WebGL 2** (Chrome, Edge, Firefox, Safari ; 
 
 Les touches et les boutons de la manette sont renvoyés au jeu exactement comme les touches du clavier de l'écran de course.
 
-Le menu ⚙️ règle la qualité, la résolution adaptative, l'affichage des mesures, les « Secousses et vibrations » et la **musique** (coupée par défaut).
+Le menu ⚙️ règle le **style** (Réaliste ou Animé), la qualité, la résolution adaptative, l'affichage des mesures, les « Secousses et vibrations » et la **musique** (coupée par défaut).
 
 ## Ce qu'on voit
 
@@ -136,6 +137,7 @@ Les fichiers sont dans `js/`, sauf mention contraire.
 | `index.html`, `css/monde.css` | la vue : chargement, annonces, compteur de la fenêtre à part, boutons, réglages |
 | `main.js`, `world.js` | démarrage et boucle ; le monde d'un parcours (tracé et paysage de Bike3D) et ses systèmes |
 | `engine.js`, `gbuffer.js`, `surface.js` | passes et qualités ; G-buffer ; extensions communes aux matériaux éclairés |
+| `style.js`, `anime.js`, `anime-sky.js`, `rider-facets.js` | style « animé » : choix du style ; palette et éclairages peints ; ciel peint ; coureurs à facettes |
 | `quality.js`, `lite.js` | qualités, choix d'après l'appareil et réglages par palier ; moteur léger (Mobile, Portable) |
 | `shadows.js`, `shadow-relief.js` | ombres en cascade ; ombre longue du relief |
 | `gi.js`, `gi-glsl.js`, `heightfield.js` | illumination globale par sondes et le monde simplifié qu'elle parcourt |

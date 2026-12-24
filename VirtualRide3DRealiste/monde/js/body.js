@@ -21,6 +21,7 @@
    Repère : celui du vélo de Bike3D (y en haut, z vers l'avant, x vers la gauche du coureur ; roue de 0,34 m, boîtier en
    (0 ; 0,28 ; −0,08)). */
 import * as THREE from 'three';
+import { FACETS } from './rider-facets.js';
 import { CRANK, FOOT, footPitch, WRIST } from './bike.js';
 import { V, clamp, ss, sdRoundCone, sdEllipsoidF as sdEll, smin, ell, cone, elp, ball, evalGroup } from './rider-sdf.js';
 import { headFrame, headForms, headgear, helmetRim, helmetMesh, eyeMesh, faceMesh, hairMesh, inFace, EYE } from './rider-head.js';
@@ -785,7 +786,7 @@ export function buildBody(J, gear, h, fine) {
   }
   for (const a of acc) {
     if (a.mesh) { parts.push(Object.assign(a.mesh, { regionFixed: a.region, boneFixed: a.bone, h: 0.002, keep: true })); continue; }
-    if (a.shell) { parts.push(Object.assign(helmetMesh(body.HF, a.shell, fine ? 40 : 20, fine ? 9 : 4), { regionFixed: a.region, boneFixed: a.bone, h: 0.002 })); continue; }
+    if (a.shell) { parts.push(Object.assign(helmetMesh(body.HF, a.shell, ...(FACETS ? FACETS.helmet : [fine ? 40 : 20, fine ? 9 : 4])), { regionFixed: a.region, boneFixed: a.bone, h: 0.002 })); continue; }
     if (a.thin && h > 0.02) continue;                  // au loin, ni verres ni jugulaire
     const ah = a.grid ? a.grid : fine ? Math.max(0.0021, (a.region === REGION.HELMET ? Math.min(0.0066, fine.head * 1.25) : a.region === REGION.DIAL ? 0.0034 : a.region === REGION.LENS ? Math.min(0.0038, fine.head * 0.8) : a.thin ? fine.head * 0.8 : h * (a.fine || 0.6))) : a.thin ? Math.max(0.0028, h * 0.3) : Math.min(0.02, Math.max(0.006, h * 0.65));
     // boîte serrée autour de l'accessoire : on la cherche sur une grille grossière, près de son os (tête ou pied)

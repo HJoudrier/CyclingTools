@@ -5,6 +5,8 @@
    le paysage (rayons dans l'image) et, à défaut, le ciel. La pluie y fait des ronds ; en hiver elle gèle. Les berges sont mouillées.
    Qualité moyenne : 24 ondes, pas de reflet du paysage ni de caustiques, pas de rive mouillée. */
 import * as THREE from 'three';
+import { ANIME } from './style.js';
+import { ANIME_WATER } from './anime.js';
 import { NOISE } from './glsl.js';
 import { DEPTH_READ } from './gbuffer.js';
 import { SAMPLE, GROUND } from './textures.js';
@@ -33,7 +35,7 @@ function waterMaterial(engine, u, cfg) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + EAU_VERT);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + (cfg.ssr ? SSR_TRACE_GLSL : '') + eauPars(cfg.ssr, cfg.detail))
-      .replace('#include <normal_fragment_maps>', EAU_NORMAL)
+      .replace('#include <normal_fragment_maps>', EAU_NORMAL + (ANIME ? ANIME_WATER : ''))
       .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n' + EAU_REFLET)
       .replace('#include <opaque_fragment>', EAU_FINAL + '#include <opaque_fragment>\n' + EAU_FOND);
   };

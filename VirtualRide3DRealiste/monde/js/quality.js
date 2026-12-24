@@ -1,6 +1,8 @@
 /* Virtual Ride 3D Réaliste — choix de la qualité. « mobile » et « portable » (champ `lite` : 1 ou 2) passent par le moteur léger
-   (js/lite.js), les autres par le moteur complet (js/engine.js). Module sans dépendance : tous les systèmes y lisent leurs réglages.
-   Au premier lancement la qualité suit l'appareil ; ensuite, celle que le joueur a choisie est gardée. */
+   (js/lite.js), les autres par le moteur complet (js/engine.js). Module sans dépendance (hors js/style.js) : tous les systèmes y lisent leurs réglages.
+   Au premier lancement la qualité suit l'appareil ; ensuite, celle que le joueur a choisie est gardée.
+   Le style « animé » (js/style.js) passe toujours par le moteur léger : voir settings. */
+import { ANIME } from './style.js';
 
 export const QUALITY = {
   // paliers légers (js/lite.js) : maxPx plafonne les pixels calculés, msaa les échantillons par pixel, fps la cadence visée
@@ -10,6 +12,13 @@ export const QUALITY = {
   haute: { level: 1, label: 'Haute', renderScale: 1, shadowFar: 800, ao: true, maxDpr: 1.25, terrain: [420, 1700, 7500] },
   ultra: { level: 2, label: 'Ultra', renderScale: 1, shadowFar: 1300, ao: true, maxDpr: 2, terrain: [520, 2200, 10000] },
 };
+
+/** Réglages d'une qualité dans le style choisi. Animé sur PC : le détail du palier Portable, et ce que la carte graphique peut faire de plus. */
+export function settings(name, anime = ANIME) {
+  const q = QUALITY[name];
+  if (!anime || !q || q.lite) return q;
+  return Object.assign({}, q, { level: 0, lite: 2, detail: 2, ao: false, renderScale: 1, fps: 60, msaa: 4, maxPx: [1.6e6, 2.6e6, 5e6][q.level], maxDpr: [1, 1.5, 2][q.level], shadowFar: [200, 260, 320][q.level], terrain: [[260, 1000, 4200], [320, 1300, 5500], [420, 1700, 7500]][q.level] });
+}
 
 /** Réglages d'un système : `light` = [mobile, portable] pour les paliers légers, `normal` = [moyenne, haute, ultra] sinon. */
 export const tier = (Q, normal, light) => (Q.lite ? light[Q.lite - 1] : normal[Q.level]);

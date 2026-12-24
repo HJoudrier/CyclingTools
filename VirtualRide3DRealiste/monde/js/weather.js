@@ -10,6 +10,8 @@
    Avec PaceYourRide, la pluie (mm/h), la température, l'humidité et la chaussée mouillée viennent de la météo de la course ; seule, la vue
    suit le temps choisi (paramètre wx de l'adresse). */
 import * as THREE from 'three';
+import { ANIME } from './style.js';
+import { animeU } from './anime.js';
 import { NOISE } from './glsl.js';
 import { DEPTH_READ } from './gbuffer.js';
 import { SKY_LOOKUP } from './sky-lut.js';
@@ -103,7 +105,7 @@ void main() {
 
 /* Pluie et neige lointaines : trois nappes de traînées (ou de flocons) à 16, 34 et 70 m, et de grands voiles à 250 et 900 m. */
 const CURTAIN_FRAG = NOISE + DEPTH_READ + SKY_LOOKUP + /* glsl */`
-uniform vec3 uColP, uDrift, uVelRel;
+uniform vec3 uColP, uDrift, uVelRel;${ANIME ? '\nuniform vec3 uAnHaz;' : ''}
 uniform float uSnowMode, uAmount, uSunE, uTimeP, uPx;
 varying vec2 vUv;
 void main() {
@@ -141,7 +143,7 @@ void main() {
     veil += n * smoothstep(r * 0.7, r * 1.3, dist * hz) * 0.17;
   }
   veil *= uAmount * exp(-max(tn, 0.0) * 5.0) * smoothstep(-0.35, -0.02, tn);
-  vec3 far = skyLut(vec3(rd.x, 0.04, rd.z)) * uSunE;
+  vec3 far = ${ANIME ? 'uAnHaz * 1.1; veil *= 0.6' : 'skyLut(vec3(rd.x, 0.04, rd.z)) * uSunE'};
   float A = a + veil * (1.0 - a);
   if (A < 0.003) discard;
   gl_FragColor = vec4((uColP * a + far * veil * (1.0 - a)) / A, min(A, 0.9));
@@ -176,7 +178,7 @@ export class Weather {
     this.uniforms = Object.assign({}, E.shared, {
       uCamP: V(), uBox: { value: BOX }, uDrift: V(), uVelRel: V(), uTimeP: F(0), uShutter: F(1 / 45), uPx: F(0.001),
       uSnowMode: F(0), uAmount: F(0), uColP: C(), uSunP: C(), uOpacity: F(0.35), uGust: this.u.uGust,
-      uLampP: V(), uLampD: V(), uLampC: C(), uSkyLut: this.u.uSkyLut, uSunE: this.u.uSunE,
+      uLampP: V(), uLampD: V(), uLampC: C(), uSkyLut: this.u.uSkyLut, uSunE: this.u.uSunE, uAnHaz: animeU.uAnHaz,
     });
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false }));
     this.mesh.renderOrder = 11;
@@ -258,6 +260,7 @@ export class Weather {
     U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / this.engine.H;
     // les gouttes renvoient la lumière du ciel (gris), les flocons en renvoient plus
     U.uColP.value.copy(u.uCloudAmb.value).multiplyScalar(snowing ? 1.5 : 1.15).addScalar(u.uFlash.value * 1.5);
+    if (ANIME) U.uColP.value.setFromVector3(animeU.uAnHaz.value).multiplyScalar(snowing ? 1.5 : 1.3);      // style animé : la couleur de la brume
     U.uSunP.value.copy(u.uLightColor.value).multiplyScalar(0.3);
     U.uOpacity.value = snowing ? 0.95 : 0.36 + 0.14 * amount;
     const on = lamp && lamp.intensity > 0.5;

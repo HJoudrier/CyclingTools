@@ -212,7 +212,8 @@ test('mobile : aucun fondu tramé à l\'écran dans le moteur léger (rien ne le
 
 test('mobile : brume et ombres lentes aux sommets, feuillage sans relief ; rien de cela hors du téléphone', async () => {
   const fs = require('fs'), src = (f) => fs.readFileSync(path.join(MONDE, f), 'utf8'), lite = src('lite.js');
-  assert.match(lite, /const air = opts\.air && this\.Q\.lite === 1;/);
+  assert.match(lite, /const air = ANIME \|\| \(opts\.air && this\.Q\.lite === 1\), lit = ANIME \? [^:;]+ : opts\.lit;/, 'en réaliste : téléphone seulement');
+  assert.equal((await imp('style.js')).ANIME, false, 'ce fichier vérifie le style réaliste');
   assert.match(lite, /air \? 'outgoingLight = outgoingLight \* vAirT \+ vAirL\.rgb;' : 'outgoingLight \*= cloudShadow\(gWorldPos\); outgoingLight = applyFog/);
   for (const f of ['road.js', 'grass.js', 'impostor.js', 'veg-material.js']) assert.match(src(f), /prepare\(m, \{[^}]*air: true/, f);
   assert.ok(!/VR_LEAF|VR_AIR/.test(src('engine.js') + src('surface.js')), 'le moteur complet ne définit pas ces raccourcis');
@@ -474,7 +475,7 @@ test('demi-précision : les couleurs et les poids seulement, jamais les position
 test('téléphone : feuillage éclairé aux sommets, sol et route par un éclairage court ; l\'éclairage complet revient près d\'une lampe', async () => {
   const src = (f) => require('fs').readFileSync(path.join(MONDE, f), 'utf8'), { LEAF_VERT, solidLit } = await imp('mat-lite.js'), { SHADOW_LEAF } = await imp('shadows.js');
   assert.match(LEAF_VERT, /void leafLight\(/); assert.match(SHADOW_LEAF, /float leafShadow\(vec3 vp\)/);
-  assert.match(src('veg-material.js'), /if \(vegLeaf && uLtN < 0\.5\)/); assert.match(src('impostor.js'), /#ifdef VR_LEAF\s+if \(uLtN < 0\.5\)/);
+  assert.match(src('veg-material.js'), /if \(vegLeaf && uLtN < 0\.5\)/); assert.match(src('impostor.js'), /#ifdef VR_LEAF\s+if \(\$\{ANIME \? 'true' : 'uLtN < 0\.5'\}\)/);
   const s = solidLit('gAlb', 'gNorm', 'gRough', '0.0', 'gAO', 'gSun');
   assert.match(s, /#ifdef VR_AIR\s+if \(uLtN < 0\.5\)/); assert.doesNotMatch(s, /\bA_[A-Z]\b/, 'tous les noms sont remplacés');
   for (const f of ['terrain.js', 'road.js']) assert.match(src(f), /air: true, flat: true/);
@@ -487,7 +488,7 @@ test('téléphone : coureurs, vélos, murets et rochers par un éclairage court 
   assert.match(s, /if \(receiveShadow\)/); assert.match(s, /totalEmissiveRadiance/);
   for (const f of ['rider-bike.js', 'rider-shading.js', 'build-material.js', 'veg-rocks.js']) assert.match(src(f), /air: true, lit: /, f);
   assert.match(src('rider-shading.js'), /skip: 'bKind == 2'/);
-  assert.match(src('lite.js'), /air && opts\.lit \? objectLit\(opts\.lit\) : ''/);
+  assert.match(src('lite.js'), /air && lit \? objectLit\(opts\.lit\) : ''/);
 });
 
 test('passe finale : lectures aux coordonnées préparées par le vertex shader', () => {

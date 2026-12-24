@@ -1,0 +1,108 @@
+/* author : Hugo Joudrier-Faure */
+/* Tests du style « animé » de Virtual Ride 3D Réaliste : choix du style, palette qui suit l'heure et le temps, réglages sur PC, ciel peint
+ * et coureurs à facettes. Ce fichier charge les modules dans ce style ; les autres tests les chargent dans le style réaliste. */
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('path');
+const { register } = require('node:module');
+const { pathToFileURL } = require('url');
+register('./three-loader.mjs', pathToFileURL(__filename));
+const MONDE = path.join(__dirname, '..', 'VirtualRide3DRealiste', 'monde', 'js');
+const imp = async (f) => {
+  const keep = [globalThis.location, globalThis.document];
+  globalThis.location = { search: '?style=anime' }; globalThis.document = { documentElement: { dataset: { styles: '' } } };
+  try { await import(pathToFileURL(path.join(MONDE, 'style.js')).href); } finally { [globalThis.location, globalThis.document] = keep; }
+  return import(pathToFileURL(path.join(MONDE, f)).href);
+};
+
+test('animé : l\'adresse passe avant le choix enregistré ; sans choix ou avec une valeur inconnue, le réaliste', async () => {
+  const { chooseStyle, ANIME, STYLES } = await imp('style.js');
+  assert.equal(ANIME, true);
+  assert.deepEqual(Object.keys(STYLES), ['realiste', 'anime']);
+  assert.equal(chooseStyle('realiste', 'anime'), 'realiste');
+  assert.equal(chooseStyle(null, 'anime'), 'anime');
+  for (const x of [null, '', 'cartoon', 'toString']) assert.equal(chooseStyle(x, x), 'realiste');
+});
+
+test('animé : sur PC le moteur léger prend le relais avec plus de pixels ; Mobile et Portable gardent leurs réglages', async () => {
+  const { QUALITY, settings, tier } = await imp('quality.js');
+  for (const q of ['mobile', 'portable']) assert.equal(settings(q, true), QUALITY[q]);
+  for (const q of Object.keys(QUALITY)) assert.equal(settings(q, false), QUALITY[q], 'le réaliste ne change pas');
+  let px = QUALITY.portable.maxPx;
+  for (const q of ['moyenne', 'haute', 'ultra']) {
+    const S = settings(q, true);
+    assert.ok(S.lite === 2 && S.msaa === 4 && S.fps === 60 && S.maxPx > px, q); px = S.maxPx;
+    assert.equal(tier(S, ['m', 'h', 'u'], ['tel', 'por']), 'por');
+    assert.ok(!QUALITY[q].lite, 'la qualité d\'origine n\'est pas modifiée');
+  }
+  assert.equal(settings('inconnue', true), undefined);
+});
+
+const flat = (p) => [p.sun, p.amb, p.haze, p.glow, p.top, p.low, p.gap, ...p.cl].flat();
+const lum = (c) => 0.3 * c[0] + 0.6 * c[1] + 0.1 * c[2];
+
+test('animé : la palette glisse sans à-coup de la nuit au plein jour, et du beau temps à l\'orage', async () => {
+  const { paletteFor } = await imp('anime.js');
+  const smooth = (at, a, b, n) => {
+    let last = flat(paletteFor(at(a)));
+    for (let i = 1; i <= n; i++) {
+      const p = paletteFor(at(a + (b - a) * i / n)), v = flat(p);
+      v.forEach((x, k) => { assert.ok(Number.isFinite(x) && x >= 0 && x <= 1.5); assert.ok(Math.abs(x - last[k]) < 0.05, `saut de ${Math.abs(x - last[k]).toFixed(3)} à ${(a + (b - a) * i / n).toFixed(2)}`); });
+      assert.ok(p.k > 1e-4 && p.k < 2e-3); last = v;
+    }
+  };
+  smooth((el) => ({ el, moon: 0.8 }), -30, 75, 1050);
+  smooth((over) => ({ el: 40, over, storm: over }), 0, 1, 100);
+  smooth((snow) => ({ el: 20, over: 1, storm: 0.3, snow }), 0, 1, 60);
+});
+
+test('animé : la lumière s\'éteint quand la lune prend la place du soleil ; nuit, orage, neige et éclair ont leur clarté', async () => {
+  const { paletteFor } = await imp('anime.js');
+  assert.ok(lum(paletteFor({ el: -1.7, moon: 1 }).sun) < 1e-6, 'pas d\'ombre qui saute d\'un astre à l\'autre');
+  assert.equal(lum(paletteFor({ el: -20, moon: 0 }).sun), 0, 'nuit sans lune');
+  assert.ok(lum(paletteFor({ el: -20, moon: 1 }).sun) > 0.05);
+  const day = paletteFor({ el: 40 }), night = paletteFor({ el: -20 }), storm = paletteFor({ el: 40, over: 0.7, storm: 1 }), snow = paletteFor({ el: 40, over: 1, storm: 0.3, snow: 1 });
+  assert.ok(lum(night.amb) < 0.35 * lum(day.amb) && night.night > 0.9 && day.night === 0);
+  assert.ok(lum(storm.haze) < lum(snow.haze) && lum(storm.sun) < 0.2 * lum(day.sun));
+  assert.ok(night.amb[2] > night.amb[0], 'la nuit est bleue');
+  assert.ok(lum(paletteFor({ el: 40, over: 0.7, storm: 1, flash: 1 }).amb) > 2 * lum(storm.amb));
+});
+
+test('animé : le ciel n\'est repeint que si le temps change ; les nappes viennent avec le ciel couvert', async () => {
+  const { AnimeSky } = await imp('anime-sky.js'), { WEATHER } = await imp('atmosphere.js');
+  const P = Object.fromEntries(Object.entries(WEATHER).map(([k, w]) => [k, AnimeSky.plan(w)]));
+  assert.deepEqual(Object.entries(P).filter(([, p]) => p.shut).map(([k]) => k), ['couvert', 'pluie', 'orage', 'neige']);
+  assert.ok(P.nuageux.cov > P.soleil.cov, 'plus de cumulus par temps nuageux');
+  // une image à la fois : un premier ciel entier, puis plus rien tant que rien ne change, puis une tranche par image et un fondu
+  const T = await import('three'); let n = 0;
+  const E = { Q: { lite: 1 }, target: (w, h) => ({ width: w, height: h, texture: {}, scissor: { set() {} }, dispose() {} }), pass: (f, u) => ({ uniforms: u, dispose() {} }), draw: () => { n++; }, prepareUnlit: (m) => m };
+  const u = { uSun: { value: 0 }, uMoon: { value: 0 }, uMoonPhase: { value: 0 }, uSkyRot: { value: 0 } }, S = new AnimeSky(E, u), sun = new T.Vector3(0.5, 0.8, 0).normalize();
+  assert.ok(S.rt[0].width <= 2048, 'limite des textures sur téléphone');
+  S.update(0, WEATHER.soleil, sun, 3, true, 1); const full = n; assert.ok(full > 8);
+  for (let i = 0; i < 200; i++) S.update(1 / 30, WEATHER.soleil, sun, 3, false, 1);
+  assert.equal(n, full);
+  S.update(1 / 30, WEATHER.orage, sun, 3, false, 1);
+  for (let i = 0; i < 1000; i++) { const a = n; S.update(1 / 30, WEATHER.orage, sun, 3, false, 1); assert.ok(n - a <= 1); }
+  assert.ok(n === 2 * full && S.have.shut === 1 && S.u.uAnMix.value.x === 0);
+});
+
+test('animé : le coureur à facettes a peu de triangles et garde sa taille, ses pièces, ses matières et son visage', async () => {
+  const { facets, FACETS } = await imp('rider-facets.js'), B = await imp('body.js'), { standing } = await imp('rider-crowd.js');
+  assert.ok(FACETS.face.cols.length === 10 && FACETS.face.rows.length === 13);
+  const G = { frame: 'aero', wheels: 'c65', position: 'hoods', helmet: 'road', clothing: 'fitted', glasses: 'none', socks: 'classic', shoes: 'carbon', solid: true, face: true };
+  const box = (g) => { g.computeBoundingBox(); return [...g.boundingBox.min.toArray(), ...g.boundingBox.max.toArray()]; };
+  const regions = (g) => new Set(Array.from(g.index.array, (v) => Math.round(g.attributes.aRef.getW(v))));
+  // arêtes bordées par plus de deux triangles, arêtes ouvertes
+  const edges = (g) => { const E = new Map(), I = g.index.array; for (let t = 0; t < I.length; t += 3) for (let k = 0; k < 3; k++) { const a = I[t + k], b = I[t + (k + 1) % 3], e = Math.min(a, b) * 1e6 + Math.max(a, b); E.set(e, (E.get(e) || 0) + 1); } const C = [...E.values()]; return { over: C.filter((c) => c > 2).length, open: C.filter((c) => c === 1).length }; };
+  for (const [gear, want] of [[G, FACETS.tris], [{ ...G, sex: 'f', glasses: 'sport' }, FACETS.mid]]) {
+    const src = B.buildBody(standing(0.185), gear, FACETS.body), g = facets(src, want), n = g.attributes.position.count, nt = g.index.count / 3;
+    assert.ok(nt < 4500 && nt < 0.5 * src.index.count / 3, nt + ' triangles au lieu de ' + src.index.count / 3);
+    assert.ok(g.index.array.every((v) => v < n));
+    for (const [k, a] of Object.entries(g.attributes)) assert.ok(a.count === n && a.array.every(Number.isFinite), k);
+    assert.deepEqual(Object.keys(g.attributes).sort(), Object.keys(src.attributes).sort());
+    const a = box(src), b = box(g); a.forEach((v, k) => assert.ok(Math.abs(v - b[k]) < 0.015, 'même encombrement'));
+    assert.deepEqual(regions(g), regions(src), 'aucune pièce ne disparaît');
+    const s = edges(src), e = edges(g); assert.ok(e.over <= s.over && e.open <= s.open, 'pas de trou ni de pli ajouté');
+  }
+});

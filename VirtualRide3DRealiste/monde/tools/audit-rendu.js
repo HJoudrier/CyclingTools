@@ -15,7 +15,7 @@
  * vraie fluidité se vérifient sur l'appareil.
  *
  * Usage : node audit-rendu.js [--out DOSSIER] [--cible telephone|portable|pc] [--profils a,b] [--q a,b|toutes]
- *                             [--scenes jour,contrejour,pluie,nuit|toutes] [--cameras 3] [--echelle 0.5] [--limites mobile] [--coureurs 24]
+ *                             [--scenes jour,contrejour,pluie,nuit|toutes] [--cameras 3] [--echelle 0.5] [--limites mobile] [--coureurs 24] [--style anime]
  *                             [--url http://hote:port] [--attente 5000]
  *        ou : node audit-rendu.js --vitrine [--configs route,chrono,gravel,vtt,ville] [--out DOSSIER]
  *             (le vélo et le cycliste de près, sous 6 angles, et le coût en triangles d'un coureur ; voir aussi audit-modeles.js)
@@ -420,7 +420,7 @@ async function main() {
       const messages = [];
       page.on('console', (m) => { if (m.type() === 'error' || (m.type() === 'warning' && !/GPU stall|GL Driver Message/.test(m.text()))) messages.push(m.type() + ' : ' + m.text().slice(0, 240)); });
       page.on('pageerror', (e) => messages.push('exception : ' + String(e.message).slice(0, 240)));
-      const url = base + '/VirtualRide3DRealiste/monde/index.html?' + SCENES[sc].params + '&q=' + q + '&stats=1&scale=' + echelle + (A.coureurs ? '&n=' + (+A.coureurs) : '');
+      const url = base + '/VirtualRide3DRealiste/monde/index.html?' + SCENES[sc].params + '&q=' + q + '&stats=1&scale=' + echelle + (A.coureurs ? '&n=' + (+A.coureurs) : '') + (A.style ? '&style=' + A.style : '');
       const t0 = Date.now();
       await page.goto(url, { waitUntil: 'load' });
       let charge = true;

@@ -4,6 +4,7 @@
    chacune décalée selon la profondeur du feuillage (parallaxe). L'éclairage est celui des arbres modélisés : normales du monde,
    lumière qui traverse le houppier, saisons, ombres reçues et portées. */
 import * as THREE from 'three';
+import { ANIME } from './style.js';
 import { KIND } from './gbuffer.js';
 import { BARK_GLSL, FAR_GAIN, GUST, DITHER, LODFADE, SEASON, TRANSMISSION } from './veg-material.js';
 
@@ -195,6 +196,16 @@ float impShade(vec2 c, vec3 p) {
 }
 `;
 
+// style animé (js/anime.js) : trois tons d'après le côté éclairé du houppier et ses creux
+const IMP_ANIME = /* glsl */`          {
+            vec3 q = deep.xyz * 2.0 - 1.0; q = normalize(vec3(vRot.x * q.x + vRot.y * q.z, q.y, -vRot.y * q.x + vRot.x * q.z) + vec3(0.0, 1e-3, 0.0));
+            float tn = (dot(normalize(q + 0.45 * impNorm), uSunV) * 0.5 + 0.5) * 0.72 + 0.30 * (impOcc - 0.35);
+            vec3 o = leafI > 0.5 || dot(c, vec3(0.33)) > 0.3 ? anLeaf(c, tn, sh) : anLit(vec3(0.075, 0.055, 0.050), nl, sh, 1.0);
+            if (uLtN > 0.5) o += c * anLamps(-vViewPosition, (viewMatrix * vec4(impNorm, 0.0)).xyz);
+            gl_FragColor = vec4(liteEnc(o * vAirT + vAirL.rgb), al); return;
+          }
+`;
+
 /**
  * Matériau des imposteurs d'une couronne de distances. o : {engine, u, tex {A, N}, range (Vector4), blend (true : trois vues avec
  * parallaxe jusqu'à near mètres ; au-delà et sinon, la vue la plus proche)}. Rend {material, depth}.
@@ -262,12 +273,12 @@ export function makeImpostorMaterial(o) {
         ic = mix(ic, vec3(0.78, 0.82, 0.88), uSnowV * smoothstep(0.1, 0.7, impNorm.y) * 0.6);
         diffuseColor.rgb = ic * (1.0 - 0.25 * uWetV);
         #ifdef VR_LEAF
-        if (uLtN < 0.5) {
+        if (${ANIME ? 'true' : 'uLtN < 0.5'}) {
           // téléphone, sans lampe alentour : la même lumière en quelques produits, sans les brillances (un vingtième de la clarté d'un houppier vu de loin)
           vec3 c = diffuseColor.rgb, lv = (viewMatrix * vec4(uSunV, 0.0)).xyz;
           float oc = mix(0.22, 0.80, impOcc), nl = dot(impNorm, uSunV), vl = max(dot(normalize(vViewPosition), -lv), 0.0), v3 = vl * vl * vl, sh = vAirL.a * impSun;
           if (sh > 0.002) sh *= leafShadow(lv * vShR - vViewPosition * (1.0 - impDeep / length(vViewPosition)));
-          vec3 tr = c * vec3(0.8525, 0.7975, 0.3025) * ((1.0 - 0.75 * smoothstep(0.16, 0.40, c.b)) * (0.35 + 0.65 * impOcc) * impSun * leafI);
+${ANIME ? IMP_ANIME : ''}          vec3 tr = c * vec3(0.8525, 0.7975, 0.3025) * ((1.0 - 0.75 * smoothstep(0.16, 0.40, c.b)) * (0.35 + 0.65 * impOcc) * impSun * leafI);
           c = uLightColor * (sh * RECIPROCAL_PI) * (c * max(nl, 0.0) + tr * (clamp(0.45 - 0.55 * nl, 0.0, 1.0) * (0.55 + 2.6 * v3 * v3))) + ambWorld(impNorm) * (c * (0.97 * oc) + 0.022 * oc * oc);
           gl_FragColor = vec4(liteEnc(c * vAirT + vAirL.rgb), al); return;
         }

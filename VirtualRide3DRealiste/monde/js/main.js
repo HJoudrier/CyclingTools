@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { createEngine } from './lite.js';
 import { QUALITY, chooseQuality, readDevice } from './quality.js';
+import { STYLE, STYLES, STYLE_KEY } from './style.js';
 import { World } from './world.js';
 import { Director, CAMERAS } from './cameras.js';
 import { Riders } from './riders.js';
@@ -248,17 +249,24 @@ const App = {
     document.addEventListener('visibilitychange', () => this.sound.hush(document.hidden));
     $('b-quality').addEventListener('click', () => $('menu').classList.toggle('hidden'));
     $('m-close').addEventListener('click', () => $('menu').classList.add('hidden'));
-    const seg = $('m-quality');
-    for (const [id, q] of Object.entries(QUALITY)) {
-      const b = document.createElement('button');
-      b.type = 'button'; b.textContent = q.label; b.dataset.q = id;
-      b.setAttribute('aria-pressed', String(id === this.engine.qName));
-      b.addEventListener('click', () => {
-        try { localStorage.setItem(QKEY, id); } catch (e) { /* stockage indisponible */ }
-        location.reload();
-      });
-      seg.appendChild(b);
-    }
+    // style et qualité : le choix est gardé, puis le monde rechargé ; l'adresse ne doit plus imposer l'ancien
+    const choice = (box, list, now, key, param) => {
+      for (const [id, label] of list) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.textContent = label; b.dataset.q = id;
+        b.setAttribute('aria-pressed', String(id === now));
+        b.addEventListener('click', () => {
+          let kept = true;
+          try { localStorage.setItem(key, id); } catch (e) { kept = false; }
+          const to = new URL(location.href);
+          if (kept) to.searchParams.delete(param); else to.searchParams.set(param, id);
+          if (to.href === location.href) location.reload(); else location.replace(to.href);
+        });
+        $(box).appendChild(b);
+      }
+    };
+    choice('m-style', Object.entries(STYLES), STYLE, STYLE_KEY, 'style');
+    choice('m-quality', Object.entries(QUALITY).map(([id, q]) => [id, q.label]), this.engine.qName, QKEY, 'q');
     $('m-fps').textContent = this.engine.Q.fps || 60;
     $('m-auto').checked = this.engine.autoScale;
     $('m-auto').addEventListener('change', (e) => this.engine.setAutoScale(e.target.checked));

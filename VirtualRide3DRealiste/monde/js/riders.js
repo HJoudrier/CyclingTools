@@ -7,6 +7,7 @@
    l'équipe, guidon, roues, pédalier et chaîne qui tournent. Le vélo s'incline dans les virages et suit la pente.
    Matières : rider-shading.js (corps), rider-bike.js (vélos) ; cheveux : hair.js ; public : rider-crowd.js. */
 import * as THREE from 'three';
+import { FACETS, facets } from './rider-facets.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { REGION, restJoints, buildBody, restInverse, morphology } from './body.js';
 import { buildBike, plan, normGear } from './bike.js';
@@ -209,8 +210,11 @@ export class Riders {
       // au loin : une maille plus grosse, ou en mode léger le corps intermédiaire allégé (js/simplify.js) ; pour le joueur, ce modèle ne sert qu'aux ombres
       let midGeo = me ? null : buildBody(J, away, lite ? D.body : 0.021);
       const coarseGeo = lite ? slim(midGeo || buildBody(J, wear, D.body), D.tris) : buildBody(J, away, 0.036);
-      if (D.full) fineGeo = slim(fineGeo, D.full[me ? 0 : 1]);
-      if (D.half && midGeo) midGeo = slim(midGeo, D.half);
+      if (FACETS) { fineGeo = facets(buildBody(J, away, FACETS.body), FACETS.tris); if (midGeo) midGeo = facets(midGeo, FACETS.mid); }      // style animé
+      else {
+        if (D.full) fineGeo = slim(fineGeo, D.full[me ? 0 : 1]);
+        if (D.half && midGeo) midGeo = slim(midGeo, D.half);
+      }
       for (const g of [fineGeo, midGeo, coarseGeo]) if (g) { renameSkin(g); if (lite) packGeometry(g); }
       const racing = G.position === 'hoods' || G.position === 'drops' || G.position === 'tops';
       BD = { morph, P, fineGeo, midGeo, coarseGeo, hair, restInv: restInverse(J), stand: plan(bike.layout, 'hoods', true, morph), tops: racing && bike.layout.F.bar !== 'flat' ? plan(bike.layout, 'tops', false, morph) : null };

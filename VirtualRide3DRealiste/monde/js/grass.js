@@ -6,6 +6,7 @@
    - La couleur part de celle du sol à cet endroit, et y retourne au loin : l'herbe se fond dans la texture du terrain sans limite.
    Les carrés hors du champ ne sont pas dessinés. Fleurs, graminées à épis et chaumes sont dans js/scatter.js. */
 import * as THREE from 'three';
+import { ANIME } from './style.js';
 import { KIND } from './gbuffer.js';
 import { GUST, TRANSMISSION } from './veg-material.js';
 import { VegGround } from './veg-ground.js';
@@ -51,7 +52,7 @@ float alive = step(aB.z, keep) * step(rnd.x * 0.9 + 0.05, G.y * (0.55 + 0.75 * c
 float hgt = G.z * tuft * (0.55 + 0.75 * rnd.y) * (0.25 + 0.75 * edge) * smoothstep(0.35, 3.5, dist);   // écartée devant l'objectif
 // moins de brins au loin : plus larges, à couverture égale
 float wid = (0.0042 + 0.0050 * aB.w) * min(pow(1.0 / keep, 0.80), 11.0) * (0.75 + 0.5 * smoothstep(0.1, 0.5, G.z));
-wid = min(wid, 0.075 * hgt);   // un brin court reste un brin, pas un cône
+${ANIME ? 'hgt *= 1.25; wid = min(wid * 2.1, 0.12 * hgt);' : 'wid = min(wid, 0.075 * hgt);'}   // un brin court reste un brin, pas un cône
 vec4 gN = texture2D(tVGN, muv);
 float lift = 0.10 * (1.0 - smoothstep(1.0, 1.7, gN.z * 8.0));   // l'accotement de la route recouvre le bord du terrain
 float t = aT.x, ang = aB.w * 6.2831853 + cl2 * 5.0;
@@ -79,7 +80,7 @@ vFar = smoothstep(0.12, 0.62, dist / uGQ.x);
 objectNormal = normalize(mix(bn * 0.55 + gn * 0.75, gn, vFar));
 vSide = vec2(aT.y * 0.55 * (1.0 - vFar), 0.0); vGN = vec3(sd.x, 0.0, sd.y);
 gMotion = vec3(uWindV.x, 0.0, uWindV.z) * (k * osc * w * cos(uTimeV * w - ph) * uGQ.w * hgt * 0.72 * t * t);
-vT = t;
+vT = t;${ANIME ? ' vTn = vec2(smoothstep(0.3, 0.7, C.r / max(C.g, 1e-3) * 0.9 - 0.2), smoothstep(0.35, 0.75, aT.z * 0.5 + 0.5 * cl2));' : ''}
 // teinte : celle du sol, plus vive et plus claire vers la pointe ; brins jaunis dans les prés secs
 vec3 base = C.rgb; float lum = dot(base, vec3(0.25, 0.65, 0.10));
 float dry = clamp(G.w * 1.1 + (aT.z - 0.72) * 0.8 - 0.35 * uGreen * (1.0 - G.w), 0.0, 1.0);
@@ -89,6 +90,17 @@ own = mix(own, vec3(0.70, 0.74, 0.80), smoothstep(0.25, 0.6, lum));   // givre e
 float tie = mix(0.42, 1.0, vFar);
 vRoot = mix(own * 0.75, base, max(tie, 0.72)); vTip = mix(own * 1.18, base * 1.06, tie * tie);
 `;
+
+// style animé (js/anime.js) : pied et pointe de deux verts francs, les mêmes que ceux du sol
+const PAINT_VARY = ANIME ? 'varying vec2 vTn;\n' : '';
+const PAINT = ANIME ? /* glsl */`
+{
+  float sh = vAirL.a; if (sh > 0.002) sh *= leafShadow(-vViewPosition);
+  vec3 lo = mix(vec3(0.076, 0.142, 0.030), vec3(0.160, 0.185, 0.036), vTn.x), hi = mix(vec3(0.165, 0.265, 0.052), vec3(0.300, 0.320, 0.085), vTn.y);
+  vec3 c = mix(lo, hi, anStep(vT, 0.52) * (1.0 - 0.6 * vFar)); c = mix(c, vec3(0.62, 0.68, 0.80), smoothstep(0.35, 0.60, min(vTip.r, vTip.b)));      // givre et neige
+  vec3 o = c * (uAnAmb + uAnSun * anSh(sh)); if (uLtN > 0.5) o += c * anLamps(-vViewPosition, normalize(vNormal));
+  gl_FragColor = vec4(liteEnc(o * vAirT + vAirL.rgb), 1.0); return;
+}` : '';
 
 export class Grass {
   constructor(world) {
@@ -149,13 +161,13 @@ export class Grass {
     m.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, U);
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\n' + VERT_PARS)
+        .replace('#include <common>', '#include <common>\n' + PAINT_VARY + VERT_PARS)
         .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);\nvec3 transformed = vec3(0.0);\n' + VERT)
         .replace('#include <begin_vertex>', '');
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vRoot, vTip, vGN; varying float vT, vFar; varying vec2 vSide;')
+        .replace('#include <common>', '#include <common>\nvarying vec3 vRoot, vTip, vGN; varying float vT, vFar; varying vec2 vSide;' + PAINT_VARY)
         .replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + TRANSMISSION)
-        .replace('#include <map_fragment>', 'diffuseColor.rgb = mix(vRoot, vTip, smoothstep(0.0, 0.9, vT));\nfloat gOcc = mix(mix(0.42, 1.0, smoothstep(0.0, 0.7, vT)), 1.0, vFar * 0.85);')
+        .replace('#include <map_fragment>', 'diffuseColor.rgb = mix(vRoot, vTip, smoothstep(0.0, 0.9, vT));\nfloat gOcc = mix(mix(0.42, 1.0, smoothstep(0.0, 0.7, vT)), 1.0, vFar * 0.85);' + PAINT)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.58, 0.95, vFar);')
         // normale arrondie d'un bord à l'autre du brin ; la même des deux côtés
         .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0;\nvec3 normal = normalize(vNormal + (viewMatrix * vec4(vGN, 0.0)).xyz * vSide.x);\nvec3 nonPerturbedNormal = normal;')

@@ -6,6 +6,8 @@
    ravins et arêtes se lisent au pixel, et l'éclairage est le même de part et d'autre d'un changement de niveau.
    La matière du sol (couches, mélange par la hauteur, anti-répétition, roche, neige…) est dans mat-ground.js. */
 import * as THREE from 'three';
+import { ANIME } from './style.js';
+import { animeSolid } from './anime.js';
 import { GROUND_SHADE, GROUND_SHADE_LITE, matDefines } from './mat-ground.js';
 import { GROUND_LITE, solidLit, noiseTexture } from './mat-lite.js';
 
@@ -58,7 +60,7 @@ function patchGround(mat, uniforms, lite) {
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n' + TERRAIN_VERT);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + (lite ? GROUND_LITE + GROUND_SHADE_LITE : GROUND_SHADE))
-      .replace('#include <map_fragment>', '#include <map_fragment>\ngroundShade();\ndiffuseColor.rgb = gAlb;' + (lite ? solidLit('gAlb', 'gNorm', 'gRough', '0.0', 'gAO', 'gSun') : ''))
+      .replace('#include <map_fragment>', '#include <map_fragment>\ngroundShade();\ndiffuseColor.rgb = gAlb;' + (lite ? ANIME ? animeSolid('gAlb', 'gNorm') : solidLit('gAlb', 'gNorm', 'gRough', '0.0', 'gAO', 'gSun') : ''))
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gNorm, 0.0)).xyz);')
       .replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\nreflectedLight.directDiffuse *= gSun; reflectedLight.directSpecular *= gSun;')

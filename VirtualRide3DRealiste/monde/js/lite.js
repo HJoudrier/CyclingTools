@@ -16,7 +16,9 @@ import { DEPTH_READ } from './gbuffer.js';
 import { Grade, GRADE_GLSL } from './post/grade.js';
 import { PhotoCamera, NITS } from './post/photo.js';
 import { ScaleGovernor } from './post/dynres.js';
-import { QUALITY } from './quality.js';
+import { settings } from './quality.js';
+import { ANIME } from './style.js';
+import { ANIME_FINAL, animeExpose } from './anime.js';
 import { ENV_LITE, LIGHT_LITE, objectLit } from './mat-lite.js';
 import { RELIEF_GLSL } from './shadow-relief.js';
 
@@ -106,7 +108,7 @@ void main() {
   mediump vec3 a = texture(tSrc, vEW.xy).rgb, b = texture(tSrc, vEW.zw).rgb;
   mediump vec3 lo = min(min(n, s), min(a, b)), hi = max(max(n, s), max(a, b));
   e = clamp(e + (e - 0.25 * (n + s + a + b)) * uSharp, min(lo, e), max(hi, e));
-  vec3 c = grade(max((0.95 * liteDec(e) + 0.03 * texture(tHalo, vUv).rgb + vWide) * vGain, 0.0));
+${ANIME ? ANIME_FINAL : '  vec3 c = grade(max((0.95 * liteDec(e) + 0.03 * texture(tHalo, vUv).rgb + vWide) * vGain, 0.0));'}
   float h = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * mod(uFrameN, 64.0), vec2(0.06711056, 0.00583715))));
   gl_FragColor = vec4(c + (h - 0.5) / 255.0, 1.0);
 }
@@ -133,7 +135,7 @@ void main() {
    puis part du soleil que le relief laisse passer. */
 const AIR_VARY = 'varying vec3 vAirT; varying vec4 vAirL;\n';
 const AIR_VERT = /* glsl */`
-{ vec3 aP = (uCamWorldG * mvPosition).xyz, aT, aL; fogAir(uCamPos, aP, aT, aL); vAirT = aT * cloudShadow(aP); vAirL = vec4(aL, reliefShadow(aP)); }
+{ vec3 aP = (uCamWorldG * mvPosition).xyz, aT, aL; fogAir(uCamPos, aP, aT, aL); ${ANIME ? 'vAirT = aT; vAirL = vec4(aL, reliefShadow(aP) * mix(1.0, cloudShadow(aP), 0.8));' : 'vAirT = aT * cloudShadow(aP); vAirL = vec4(aL, reliefShadow(aP));'} }
 `;
 
 /** Codage ajouté à la fin d'un shader, selon la façon dont le matériau se mêle à l'image. */
@@ -211,7 +213,7 @@ export class LiteEngine extends Engine {
     if (this.csm) this.csm.setupMaterial(mat);
     const csmHook = this.csm ? mat.onBeforeCompile : null;
     mat.userData.prepared = true;
-    const air = opts.air && this.Q.lite === 1;
+    const air = ANIME || (opts.air && this.Q.lite === 1), lit = ANIME ? !opts.leaf && !opts.flat : opts.lit;      // style animé : toute matière passe par l'éclairage peint
     mat.defines = Object.assign(mat.defines || {}, { VR_LITE: 1 }, air ? { VR_AIR: 1 } : {}, air && opts.leaf ? { VR_LEAF: 1 } : {}, air && opts.flat ? { VR_FLATS: 1 } : {});
     mat.onBeforeCompile = (shader, renderer) => {
       if (csmHook) csmHook.call(mat, shader, renderer);
@@ -226,7 +228,7 @@ export class LiteEngine extends Engine {
         .replace('#include <common>', '#include <common>\n' + (air ? AIR_VARY : '') + DEPTH_READ + SKY_LOOKUP + CLOUDS_GLSL + FOG_GLSL + ENCODE_GLSL)
         .replace('#include <envmap_physical_pars_fragment>', ENV_LITE)
         .replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + LIGHT_LITE)
-        .replace('#include <lights_physical_fragment>', (air && opts.lit ? objectLit(opts.lit) : '') + '\n#include <lights_physical_fragment>')
+        .replace('#include <lights_physical_fragment>', (air && lit ? objectLit(opts.lit) : '') + '\n#include <lights_physical_fragment>')
         .replace('#include <opaque_fragment>', (air ? 'outgoingLight = outgoingLight * vAirT + vAirL.rgb;' : 'outgoingLight *= cloudShadow(gWorldPos); outgoingLight = applyFog(outgoingLight, uCamPos, gWorldPos, gl_FragCoord.xy / uRes);') + '\n#include <opaque_fragment>')
         .replace(/}\s*$/, encodeTail(mat) + '\n}')
         // banc d'essai (js/perf.js) : la même forme d'une couleur unie, pour savoir ce que coûte sa matière
@@ -305,6 +307,7 @@ export class LiteEngine extends Engine {
       this._expo = k;
     }
     this.shared.uExpoL.value = k * this.exposureComp;
+    if (ANIME) animeExpose(this.shared.uExpoL.value);
   }
 
   render(dt) {
@@ -317,7 +320,7 @@ export class LiteEngine extends Engine {
     ctx.dt = dt; ctx.frame = this.frame; ctx.cut = this.cut;
     for (const f of this.frameHooks) f(ctx);
     this._expose(dt);
-    this.grade.update(dt, this.cut);
+    if (!ANIME) this.grade.update(dt, this.cut);
     // toute la scène en une passe (les ombres sont dessinées juste avant par three.js)
     r.shadowMap.needsUpdate = true;
     cam.layers.enable(0); cam.layers.enable(1);
@@ -327,7 +330,7 @@ export class LiteEngine extends Engine {
     // halo et mesure de l'image : une image sur deux et une sur six ; à cette échelle, le retard ne se voit pas
     if (ctx.cut || this.haloLost || this.frame % 2 === 0) { this.draw(this.halo, this.rtHalo); this.haloLost = false; }
     this._eyeT = (this._eyeT || 0) + dt;
-    if (ctx.cut || this.frame % 6 === 0) {
+    if (!ANIME && (ctx.cut || this.frame % 6 === 0)) {
       this.eye.uniforms.uMix.value = ctx.cut ? 1 : 1 - Math.exp(-this._eyeT * 1.6);
       this._eyeT = 0;
       this.draw(this.eye, this.rtEye);
@@ -344,6 +347,6 @@ export class LiteEngine extends Engine {
 
 /** Le moteur de cette qualité. */
 export function createEngine(canvas, name) {
-  const q = QUALITY[name];
+  const q = settings(name);
   return q && q.lite ? new LiteEngine(canvas, name) : new Engine(canvas, name);
 }

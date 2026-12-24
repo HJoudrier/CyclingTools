@@ -3,6 +3,7 @@
    casques (route à aérations profondes, aéro, ville, chrono) avec leurs sangles et leur molette, lunettes (écran, monture, branches).
    Repère de la tête : x de côté, u vers le haut, f vers l'avant (m, tête à l'échelle 1), voir headFrame. */
 import * as THREE from 'three';
+import { FACETS } from './rider-facets.js';
 import { V, ss, sdRoundCone, sdEllipsoidF, smin, carve, ell, cone, elp, ball, cut } from './rider-sdf.js';
 
 const X = V(1, 0, 0);
@@ -108,10 +109,12 @@ export function inFace(x, u, f, bare) {
 
 /** Tête et cou, du bord du casque au col : la surface de sdf lue dans les directions utiles. neck : bas du cou, r : son rayon ; lod 0 (1 292 triangles), 1 (572). */
 export function faceMesh(HF, sdf, lod, neck, r) {
-  const { U, F, hs, at } = HF, C = at(0, ...FACE_C), half = FACE_COLS[lod], cols = [-Math.PI, ...half.map((a) => -a).reverse(), 0, ...half, Math.PI], rows = FACE_ROWS[lod].map((r) => faceDir(0, r[0], r[1])[1]);
+  const { U, F, hs, at } = HF, C = at(0, ...FACE_C), half = FACETS ? FACETS.face.cols : FACE_COLS[lod], cols = [-Math.PI, ...half.map((a) => -a).reverse(), 0, ...half, Math.PI], rows = (FACETS ? FACETS.face.rows : FACE_ROWS[lod]).map((r) => faceDir(0, r[0], r[1])[1]);
   const pos = [], index = [], nc = cols.length, nr = rows.length + 3;
   for (const b0 of rows) for (const a of cols) {
-    const b = b0 < 0 ? b0 * faceLow(a) / FACE_LOW : b0;
+    let b = b0 < 0 ? b0 * faceLow(a) / FACE_LOW : b0;
+    // à facettes : sur la joue, les rangées serrées du nez et de la bouche s'écartent régulièrement
+    if (FACETS) { const e = rows.findIndex((x) => x < 0.45), r = rows.indexOf(b0), n = rows.length - 1; if (r > e) { const k = Math.max(0, Math.min(1, (Math.abs(a) - 0.18) / 0.4)), even = rows[e] + (faceLow(a) - rows[e]) * (r - e) / (n - e); b += (even - b) * k * k * (3 - 2 * k); } }
     const d = U.clone().multiplyScalar(Math.sin(b)).addScaledVector(F, Math.cos(b) * Math.cos(a)).addScaledVector(X, Math.cos(b) * Math.sin(a));
     const at1 = (t) => sdf(C.x + d.x * t, C.y + d.y * t, C.z + d.z * t);
     let t = 0.04 * hs; while (t < 0.14 && at1(t) < 0) t += 0.002;
@@ -125,7 +128,7 @@ export function faceMesh(HF, sdf, lod, neck, r) {
     let lo = 0, hi = r * 1.3; for (let q = 0; q < 14; q++) { const m = (lo + hi) / 2; if (sdf(o.x + d.x * m, o.y + d.y * m, o.z + d.z * m) < 0) lo = m; else hi = m; }
     o.addScaledVector(d, k > 0.9 ? lo - 0.006 : lo + 0.0035); pos.push(o.x, o.y, o.z);
   }
-  for (let j = 0; j < nr - 1; j++) for (let i = 0; i < nc - 1; i++) { const a = j * nc + i, b = a + nc; index.push(a, b, a + 1, a + 1, b, b + 1); }
+  for (let j = 0; j < nr - 1; j++) for (let i = 0; i < nc - 1; i++) { const a = j * nc + i, b = a + nc; if (FACETS && i < (nc - 1) / 2) index.push(a, b, b + 1, a, b + 1, a + 1); else index.push(a, b, a + 1, a + 1, b, b + 1); }
   return { pos: new Float32Array(pos), index };
 }
 

@@ -9,6 +9,7 @@
    Le relief est une hauteur (m) calculée au pixel, changée en normale par ses dérivées ; chaque détail s'efface quand il devient plus fin
    que le pixel (ni scintillement ni moirage). */
 import * as THREE from 'three';
+import { ANIME } from './style.js';
 import { REGION as R, BONES, EDGE } from './body.js';
 import { KIND } from './gbuffer.js';
 import { NOISE } from './glsl.js';
@@ -603,10 +604,12 @@ void RE_Direct_Rider(const in IncidentLight l, const in vec3 gp, const in vec3 N
 #define RE_Direct RE_Direct_Rider
 `;
 
+// style animé : la normale de la facette, sauf pour les yeux et ce qui est posé dessus
+const FACET_NORMAL = 'if (vLoc.w < 19.5) { vec3 ff = cross(dFdx(vViewPosition), dFdy(vViewPosition)); float fz = length(ff); if (fz > 1e-12) { ff /= fz; normal = dot(ff, vViewPosition) < 0.0 ? -ff : ff; bN0 = normal; } }';
 /** Éclairage court du téléphone (objectLit, mat-lite.js) : la peau garde sa diffusion par canal ; les cheveux, le leur, au complet. */
 const SHORT = {
   ao: 'bAO', aoS: 'clamp(pow(nv + bAO, 1.0 + 6.0 * bAO) - 1.0 + bAO, 0.0, 1.0)', spec: 'bSpec', rough: 'mix(rg, clamp(bCoatR + 0.12 + gr, 0.0525, 1.0), 0.5 * bCoat)',
-  at: 'L * 0.02 - vViewPosition', diffuse: 'skinWrap(nl)', amb: 'mix(vec3(1.0), vec3(1.05, 0.985, 0.96), bSss)', skip: 'bKind == 2',
+  at: 'L * 0.02 - vViewPosition', diffuse: 'skinWrap(nl)', amb: 'mix(vec3(1.0), vec3(1.05, 0.985, 0.96), bSss)', skip: 'bKind == 2', flat: 'vLoc.w < 19.5',
 };
 
 /** Matériau du corps et matériau d'ombre ; U : uniformes communs des coureurs ; crowdRow : première ligne du public. */
@@ -651,6 +654,7 @@ export function bodyMaterial(engine, U, colors, crowdRow) {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(bRough, 0.04, 1.0);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = bMetal;')
       .replace('#include <normal_fragment_maps>', `bN0 = normal;
+        ${ANIME ? FACET_NORMAL : ''}
         ${tel ? '' : 'normal = bumpN(normal, -vViewPosition, bH, 1.1);'}
         if (bKind == 2) {
           // direction de la mèche : portée par chaque sommet des tubes (hair.js), ou vers le bas du crâne pour une calotte

@@ -10,6 +10,8 @@
    Panneaux : diffus exact (facteur de forme du polygone, la partie sans table de la méthode LTC), brillance par point représentatif.
    Données : 2 textures seulement. tLt (RGBA32F, 256 × 40) : 4 lignes de lumières, 1 de profils IES, 32 de masques ; tLc (RGBA32UI) : blocs. */
 import * as THREE from 'three';
+import { ANIME } from './style.js';
+import { animeLamps } from './anime.js';
 import { iesTable, goboTable, solidAngle, kelvin, luxPerUnit, IES_NAMES, GOBO_NAMES, IES_N, GOBO_N } from './lights-units.js';
 import { Clusters, TILES_X, TILES_Y, SLICES, PER_CLUSTER, Z_NEAR, Z_FAR, Z_SCALE } from './lights-cluster.js';
 import { Sources } from './lights-sources.js';
@@ -109,6 +111,8 @@ if (uLtN > 0.5 && dot(cameraPosition - uLtCam, cameraPosition - uLtCam) < 0.01) 
 #endif
 `;
 
+const ANIME_LAMPS = animeLamps({ tx: TILES_X, ty: TILES_Y, slices: SLICES, per: PER_CLUSTER, near: Z_NEAR.toFixed(1), scale: Z_SCALE.toFixed(6) });
+
 const _v = new THREE.Vector3(), _d = new THREE.Vector3(), _u = new THREE.Vector3(), _w = new THREE.Vector3();
 
 /** Une lumière posée dans le monde (rendue par Lights.add). */
@@ -159,7 +163,7 @@ export class Lights {
     this.texC.internalFormat = 'RGBA32UI';
     this.texC.needsUpdate = true;
     this.uniforms = { tLt: { value: this.tex }, tLc: { value: this.texC }, uLtN: { value: 0 }, uLtRes: E.shared.uRes, uLtCam: { value: new THREE.Vector3() } };
-    E.surface.add({ id: 'lt', uniforms: this.uniforms, pars: PARS, direct: DIRECT });
+    E.surface.add({ id: 'lt', uniforms: this.uniforms, pars: PARS + (ANIME ? ANIME_LAMPS : ''), direct: ANIME ? '' : DIRECT });
     this.flat = new Float32Array(MAX * 5);
     this.pick = [];
     this.count = 0;

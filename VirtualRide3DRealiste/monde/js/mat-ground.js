@@ -10,6 +10,8 @@
    Lectures de texture par pixel : herbe ou terre seule de près 2 à 6 ; trois couches 18 au plus ; roche 4 à 8 (+ 10 de parallaxe à
    moins de 14 m) ; au-delà de 450 m : 1 par couche. */
 import { NOISE, RIPPLES, half } from './glsl.js';
+import { ANIME } from './style.js';
+import { ANIME_GROUND } from './anime.js';
 import { SAMPLE, GROUND_TILE, GROUND_RELIEF } from './textures.js';
 
 const arr = (a) => a.map((x) => x.toFixed(4)).join(', ');
@@ -280,7 +282,7 @@ ${lite ? `  vec4 na = nz(P.xz / 488.0), nb = nz(P.xz / 57.7);   // mailles de 61
   sn = clamp(max(sn, fresh), 0.0, 1.0);
   for (int i = 0; i < 9; i++) if (i != 5) w[i] *= 1.0 - sn;
   w[5] = max(w[5], sn);
-${lite ? LAYERS_2 : LAYERS_3}  // strates de la montagne : bancs clairs et sombres, l'arête d'un banc accroche la lumière
+${lite && ANIME ? ANIME_GROUND : (lite ? LAYERS_2 : LAYERS_3) + `  // strates de la montagne : bancs clairs et sombres, l'arête d'un banc accroche la lumière
   alb *= 1.0 + wr * clamp(str, -0.55, 0.55) * 0.70 * smoothstep(0.35, 0.8, sl);
   if (wr > 0.02 && sl > 0.5) {
     // fractures raides, pans plus clairs (éboulement récent) ou plus sombres (ruissellement) : la paroi se lit en blocs
@@ -359,7 +361,7 @@ ${lite ? `    vec3 ck = textureLod(uNz, vec2(P.x + 0.8 * P.z + 9.0 * n0, P.y / 3
   }
   gAlb = alb; gRough = clamp(rough, 0.04, 1.0); gNorm = n; gAO = ao;
 }
-`;
+`}`;
 
 export const GROUND_SHADE = GROUND_LAYERS + groundShade(false);
 /** Sans ses fonctions : à placer après GROUND_LITE (js/mat-lite.js). */

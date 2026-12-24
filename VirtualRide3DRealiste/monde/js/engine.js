@@ -21,7 +21,7 @@ import { ScreenLight } from './post/screenlight.js';
 import { Temporal } from './post/temporal.js';
 import { Lens } from './post/lens.js';
 import { DynamicResolution } from './post/dynres.js';
-import { QUALITY } from './quality.js';
+import { QUALITY, settings } from './quality.js';
 
 export { QUALITY };
 
@@ -86,7 +86,7 @@ export class Engine {
   constructor(canvas, qualityName) {
     this.canvas = canvas;
     this.qName = QUALITY[qualityName] ? qualityName : 'haute';
-    this.Q = QUALITY[this.qName];
+    this.Q = settings(this.qName);
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, depth: !this.Q.lite, powerPreference: 'high-performance', stencil: false, alpha: false, preserveDrawingBuffer: /[?&]capture/.test(location.search) });
     r.setPixelRatio(1);
     r.outputColorSpace = THREE.LinearSRGBColorSpace;   // la conversion sRGB est faite par la dernière passe

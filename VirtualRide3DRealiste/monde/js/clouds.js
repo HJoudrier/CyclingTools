@@ -9,6 +9,7 @@
      sous les trouées, l'air est plus clair que sous les nuages (rayons crépusculaires).
    Les nuages sont en mètres, dans le repère du monde décalé par le vent (uCloudOff). */
 import * as THREE from 'three';
+import { ANIME } from './style.js';
 import { NOISE } from './glsl.js';
 import { SKY_VIEW } from './sky-lut.js';
 import { tier } from './quality.js';
@@ -348,6 +349,7 @@ export class Clouds {
   render(eye, jump) {
     const E = this.engine, S = this.S, U = this.march.uniforms, u = this.u, D = this.density, full = this.slice < 0 || (jump && E.cut);
     this._shadow(eye, full || jump);
+    if (ANIME) { this.slice = 0; return full; }      // ciel peint : seule l'ombre des nuages sert (js/anime-sky.js)
     if (full) this.rush = 0; else if (jump) { this.rush = 2; this.slice = 0; }
     let fresh = full;
     // paliers légers : une tranche toutes les `every` images

@@ -7,6 +7,8 @@
        carte d'environnement, gardée pour ce qui brille ; reflets directs et ambiants par des formules courtes.
    Le sol (js/mat-ground.js) partage le reste de son shader entre les deux moteurs. */
 import * as THREE from 'three';
+import { ANIME } from './style.js';
+import { ANIME_ROAD, ANIME_LEAF_VERT, animeObject } from './anime.js';
 import { GROUND_LAYERS } from './mat-ground.js';
 import { ROAD_PARS, ROAD_WEATHER } from './mat-road.js';
 import { DECALS_GLSL } from './decals.js';
@@ -77,7 +79,7 @@ void rockL(int i, vec3 Q, vec3 dpx, vec3 dpy, vec3 N, float d, float big, out ve
 }
 `;
 
-export const ROAD_SHADE_LITE = halfTex(GROUND_LAYERS) + DECALS_GLSL + NZ + half(halfTex(ROAD_PARS) + /* glsl */`
+export const ROAD_SHADE_LITE = ANIME ? DECALS_GLSL + NZ + ROAD_PARS + ANIME_ROAD : halfTex(GROUND_LAYERS) + DECALS_GLSL + NZ + half(halfTex(ROAD_PARS) + /* glsl */`
 void roadShade() {
   float u = vRUV.x, v = vRUV.y, au = abs(u);
   vec3 V = cameraPosition - vRP; float dist = length(V);
@@ -213,7 +215,7 @@ vec3 ambWorld(vec3 d) {
  *  sommets, comme dans les jeux pour téléphone ; il ne reste au pixel qu'une lecture de l'atlas et trois produits. Les normales d'un houppier sont
  *  gonflées et sans relief propre à ce palier : calculée au pixel, cette lumière serait la même. À placer après FOG_GLSL et SHADOW_LEAF.
  *  couleur = feuille × vLfD + feuille traversée × vLfT + vLfS. */
-export const LEAF_VERT = /* glsl */`
+export const LEAF_VERT = ANIME ? ANIME_LEAF_VERT : /* glsl */`
 uniform sampler2D tAmb;
 uniform float envMapIntensity;
 varying vec3 vLfD, vLfT, vLfS;
@@ -286,7 +288,7 @@ export const solidLit = (alb, norm, rough, metal, ao, sun) => '\n' + SOLID_LIT.r
 /** Le même éclairage court pour les autres objets opaques (coureurs, vélos, murets, rochers), une fois connues leur couleur, leur normale et leur
  *  rugosité. ao, aoS : ciel visible (mat, reflet) ; spec : force du reflet ; rough : rugosité d'après rg et gr, celle de la courbure ; at : point où
  *  lire l'ombre ; diffuse : part éclairée par canal, d'après nl ; amb : teinte de la lumière du ciel ; skip : cas laissés à three.js. */
-export const objectLit = ({ ao = '1.0', aoS = '1.0', spec = '1.0', rough = 'rg', at = '-vViewPosition', diffuse = 'vec3(max(nl, 0.0))', amb = '1.0', skip = 'false' } = {}) => /* glsl */`
+export const objectLit = ANIME ? animeObject : ({ ao = '1.0', aoS = '1.0', spec = '1.0', rough = 'rg', at = '-vViewPosition', diffuse = 'vec3(max(nl, 0.0))', amb = '1.0', skip = 'false' } = {}) => /* glsl */`
 if (uLtN < 0.5 && !(${skip})) {
   vec3 V = normalize(vViewPosition), L = (viewMatrix * vec4(uLightDir, 0.0)).xyz, H = normalize(L + V), nx = dFdx(nonPerturbedNormal), ny = dFdy(nonPerturbedNormal);
   float nl = dot(normal, L), nv = max(dot(normal, V), 0.0), sh = 0.0;

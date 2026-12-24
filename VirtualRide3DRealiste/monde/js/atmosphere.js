@@ -8,6 +8,9 @@
    - vent : direction et force (uWind), rafales cohérentes qui parcourent le paysage (uGust, WIND_GLSL).
    Le temps (soleil, nuageux, couvert, pluie, orage, neige) règle la couverture et la nature des nuages, la brume et la lumière. */
 import * as THREE from 'three';
+import { ANIME } from './style.js';
+import { ANIME_GLSL, ANIME_FOG, animeU, setPalette } from './anime.js';
+import { AnimeSky } from './anime-sky.js';
 import { skyPositions, skyMatrix } from './astro.js';
 import { SKY_LOOKUP, SkyLuts } from './sky-lut.js';
 import { CLOUDS_GLSL, Clouds } from './clouds.js';
@@ -33,7 +36,7 @@ float fogSlab(float y0, float s, float l, float H) {
   float a = s * l / H;
   return exp(-y0 / H) * l * (abs(a) < 1e-3 ? 1.0 - 0.5 * a : (1.0 - exp(-a)) / a);
 }
-#ifdef VR_LITE
+${ANIME ? ANIME_GLSL + ANIME_FOG : `#ifdef VR_LITE
 // moteur léger : la même brume, sans volume ; l'air pur n'a pas besoin d'une intégrale, et ce qui est tout près se passe de brume
 // T : part de la lumière qui traverse l'air jusqu'à la caméra ; L : lumière que l'air y ajoute ; faux si l'on est trop près pour que cela se voie
 bool fogAir(vec3 cam, vec3 wp, out vec3 T, out vec3 L) {
@@ -84,7 +87,7 @@ vec3 applyFog(vec3 c, vec3 cam, vec3 wp, vec2 suv) {
   return (c * T + S * (1.0 - T)) * vol.a + vol.rgb;
 }
 #endif
-#endif
+`}#endif
 `;
 
 /** Rafales : champ de force du vent (0–1) au point xz, qui avance avec lui ; uniforme atmo.u.uGust. */
@@ -191,6 +194,7 @@ export class Atmosphere {
     // dôme du ciel (sans écriture de profondeur : le brouillard de la scène ne s'y applique pas) et ciel de la carte d'environnement
     const D = buildDome(engine, u);
     this.dome = D.dome;
+    if (ANIME) { this.sky = new AnimeSky(engine, u); this._stars = D.dome; this.dome = this.sky.dome; }      // ciel peint (js/anime-sky.js)
     this.dome.onBeforeRender = (r, s, cam) => { this.dome.position.copy(cam.position); };
     this.envScene = new THREE.Scene();
     this.envGround = new THREE.Mesh(new THREE.CircleGeometry(400, 32), new THREE.MeshBasicMaterial({ color: 0x223318 }));
@@ -210,7 +214,7 @@ export class Atmosphere {
   fogUniforms() {
     const u = this.u, o = {};
     for (const k of ['uSkyLut', 'tCloudSh', 'tFrox', 'uFrox', 'uSunE', 'uFogDensity', 'uFogHeight', 'uFogBase', 'uMist', 'uCloudCover', 'uCloudOff', 'uCloudAlt', 'uCloudMap', 'uLightDir', 'uLightColor', 'uRain']) o[k] = u[k];
-    return o;
+    return ANIME ? Object.assign(o, animeU) : o;
   }
 
   /** Heure locale (0–24) et jour de l'année. */
@@ -333,6 +337,10 @@ export class Atmosphere {
     S.glow.setRGB(0.0008, 0.00095, 0.0014).multiplyScalar(this.night / this.sunE);
     S.veil.setRGB(veil * 0.97, veil, veil * 1.04).multiplyScalar(1 / this.sunE);
     S.veilK = Math.max(over, 0.95 * c.storm * c.storm, 0.35 * smooth(0.5, 0.8, c.cover));
+    if (ANIME) {
+      this.snowing = this._jump ? +(this.state === 'neige') : mix(this.snowing || 0, +(this.state === 'neige'), k);
+      setPalette({ el: P.sun.el * 180 / Math.PI, over, storm: c.storm, snow: this.snowing, moon: moonLight * direct, mist: Math.min(1, morning * this.mistK), flash: this.flash });
+    }
     this.envIntensity = this.envBase * (1 + 5 * this.flash * day + 22 * this.flash * (1 - day));
   }
 
@@ -360,7 +368,9 @@ export class Atmosphere {
 
   /** Calculs de la carte graphique avant l'image : tables du ciel, nuages, carte d'environnement, froxels. */
   _frame(ctx) {
+    this._dt = ctx.dt;
     this._sky(false);
+    if (ANIME && this.envRT) return;       // la palette remplace la lumière du ciel : la carte d'environnement n'est faite qu'une fois
     this._envT -= ctx.dt;
     const c = this.cur, key = this._lutKey + '|' + c.cover.toFixed(2) + '|' + c.storm.toFixed(2) + '|' + c.type.toFixed(1);
     // toutes les deux secondes au plus quand le ciel change, toutes les dix secondes pour suivre les nuages
@@ -375,6 +385,7 @@ export class Atmosphere {
     // le soleil a sauté (changement d'heure) ou le temps a changé d'un coup : tout le ciel est refait (sur quelques images, voir clouds.js)
     const jump = !this.clouds.rush && (this._jump || this._cloudSun.distanceToSquared(this.sunDir) > 4e-4);
     if (jump) { this._cloudSun.copy(this.sunDir); this._jump = false; }
+    if (this.sky) this.sky.update(this._dt || 0, this.tgt, this.lightDir, this.wind.length(), jump, (1 - this.cur.over) * (1 - this.cur.storm));
     if (this.clouds.render(this.u.uCam.value, jump)) this._envNow = true;
     if (!jump && !this.clouds.rush) this._cloudSun.lerp(this.sunDir, 0.1);
   }
@@ -410,6 +421,7 @@ export class Atmosphere {
     if (this.envRT) this.envRT.dispose();
     if (this.rtAmb) { this.rtAmb.dispose(); this.ambPass.dispose(); }
     this.pmrem.dispose();
+    if (this.sky) this.sky.dispose();
     for (const r of [this.dome, this.envScene]) r.traverse((o) => { if (o.geometry) { o.geometry.dispose(); o.material.dispose(); } });
   }
 }
