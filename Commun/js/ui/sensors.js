@@ -257,6 +257,15 @@
         busy = true; lastKey = key; lastAt = t; pending = null;
         try { await write(ftmsSimBytes(load)); api.writes++; return true; } catch (e) { api.error = e.message || String(e); return false; } finally { busy = false; }
       },
+      /** Puissance imposée (W) : « Set Target Power », code 0x05 ; le home-trainer règle lui-même sa résistance (mode ERG). */
+      async setPower(watts, now) {
+        if (!cp || api.state !== 'on') return false;
+        const w = Math.max(0, Math.min(2500, Math.round(Number(watts) || 0))), t = now === undefined ? Date.now() : now, key = 'P' + w;
+        // un changement franc (nouvel effort) part tout de suite, les petits (rampe) au rythme ordinaire
+        if (key === lastKey || busy || (t - lastAt < api.minMs && lastKey[0] === 'P' && Math.abs(w - Number(lastKey.slice(1))) < 15)) return false;
+        busy = true; lastKey = key; lastAt = t; pending = null;
+        try { await write(Uint8Array.of(0x05, w & 255, (w >> 8) & 255)); api.writes++; return true; } catch (e) { api.error = e.message || String(e); lastKey = ''; return false; } finally { busy = false; }
+      },
       detach() { cp = null; api.state = 'off'; lastKey = ''; lastAt = 0; pending = null; busy = false; },
       get pending() { return pending; },
     };

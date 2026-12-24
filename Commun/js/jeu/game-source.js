@@ -85,6 +85,8 @@
   /** Charge du home-trainer d'après la seconde de course du joueur (pente devant, vent de face, abri). */
   function load(me) {
     if (kind() !== 'trainer' || !trainerSim() || Sx.trainer.state !== 'on' || !me) return;
+    const w = PYR.coach ? PYR.coach.target() : 0;                       // séance d'entraînement : la puissance du bloc est imposée
+    if (w > 0) { Sx.trainer.setPower(w); return; }
     const L = Pr.trainerLoad(me.ctx.course, me.setup, me.st.s, me.cond, me.draft && me.draft.k > 0 ? me.draft.k : 1);
     Sx.trainer.set(L);
   }

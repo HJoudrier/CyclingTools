@@ -27,6 +27,7 @@
     route: '', athlete: '',                          // identifiants de la bibliothèque, '__project__', 'demo:…', 'pro:…' ; '' : le premier proposé
     team: { on: false, team: '', riders: [], plans: {}, opp: 9, size: 8 },
     bots: 40, level: 'equal', style: 'anime', vr: false, source: 'avatar', map: false,
+    seance: null,                                    // séance d'entraînement jouée à la place d'un parcours : { w (engine/seance.js), seed, erg, plan (date dans le plan) }
   };
 
   /* ---------- parcours de démonstration ---------- */
@@ -48,6 +49,10 @@
   /* ---------- enregistrement ---------- */
 
   const num = (x, d) => (Number.isFinite(Number(x)) && x !== '' && x !== null ? Number(x) : d);
+  function seanceOf(s) {
+    const w = s && typeof s === 'object' && s.w && Array.isArray(s.w.blocks) ? (PYR.seance ? PYR.seance.normalize(s.w) : s.w) : null;
+    return w ? { w, seed: (Number(s.seed) >>> 0) || 1, erg: s.erg !== false, plan: typeof s.plan === 'string' ? s.plan : '' } : null;
+  }
   /** Partie vérifiée : toujours complète, le casque VR seulement avec un style qui l'accepte. */
   function normalize(raw) {
     const r = raw && typeof raw === 'object' ? raw : {}, D = DEFAULTS;
@@ -57,8 +62,9 @@
       bots: Math.max(0, Math.min(MAX_BOTS, Math.round(num(r.bots, D.bots)))),
       level: LEVELS.includes(r.level) ? r.level : D.level,
       style: Object.hasOwn(STYLES, r.style) ? r.style : D.style,
-      vr: !!r.vr, source: r.source === 'trainer' ? 'trainer' : 'avatar', map: !!r.map,
+      vr: !!r.vr, source: r.source === 'trainer' ? 'trainer' : 'avatar', map: !!r.map, seance: seanceOf(r.seance),
     };
+    if (p.seance) p.team.on = false;                 // une séance se roule seul, avec des adversaires mis en scène
     p.team.on = !!p.team.on && !!p.team.team;
     if (!STYLES[p.style].vr || p.map) p.vr = false;
     return p;
@@ -96,6 +102,7 @@
     const n = Object.assign({}, p, patch);
     if (patch.vr && !STYLES[n.style].vr) n.style = 'cartoon';
     if (patch.vr || patch.style) n.map = false;
+    if (!patch.seance && (patch.route || (patch.team && patch.team.on))) n.seance = null;   // un parcours ou une équipe : on ne s'entraîne plus, on court
     return normalize(n);
   }
 

@@ -41,6 +41,7 @@ Le site est fait d'**applications**, chacune dans son dossier, avec son propre s
 | --- | --- | --- |
 | `index.html` (racine) | **accueil** | quatre portes en plein écran : **Jouer** (rappelle la dernière partie), **S'entraîner** (l'écran de jeu, home trainer présélectionné), **Préparer** (Plan), **Rouler** (Compteur) ; adresse de retour de la connexion Dropbox (`Commun/js/portail.js`) |
 | `Jouer/` | **Jouer** | l'**écran de jeu** en plein écran : parcours, coureur (toi, une star du World Tour ou une équipe), adversaires, style (Animé, Réaliste, Cartoon, ou la carte 2D), casque VR, home trainer, puis « C'est parti » : voir « [L'écran de jeu](#lécran-de-jeu-jouer) » |
+| `Entrainer/` | **S'entraîner** | séances de home trainer qui deviennent des courses : bibliothèque, éditeur, plan par objectif, fichiers ZWO, FIT, MRC et ERG : voir « [S'entraîner](#sentraîner-entrainer) » |
 | `PaceYourRide/bibliotheque.html` | **Mes parcours et mes coureurs** | **choix du parcours (carrousel 2D / 3D, fond de carte gardé dans Dropbox : `Commun/js/ui/map-tile.js`) et de l'athlète (carrousel : mes athlètes et **Coureurs World Tour**, chaque carte avec sa **catégorie** (Pro, Élite, 1ʳᵉ à 4ᵉ catégorie, Loisir) et sa **toile d'araignée** des 7 spécialités, à l'échelle de cette catégorie : `Commun/js/engine/rider-radar.js`, avec la photo du coureur lue sur Wikipédia : `Commun/js/ui/pro-photo.js`) pour toutes les applications** (créer, modifier, sélectionner ; catégorie **Coureurs World Tour**, 249 profils estimés qu'on peut ouvrir et modifier : `Commun/js/engine/pros.js`) ; état de la connexion Dropbox. Ce qu'on y choisit devient aussi la partie de l'écran de jeu |
 | `PaceYourRide/` | **Plan** (« pro ») | **tracé des parcours**, **athlètes** (profil, courbe de puissance record, modèle physiologique), équipements (vélo, tenue, position, magasin) et **calcul du pacing optimal** ; la bibliothèque. Seule application qui écrit dans Dropbox |
 | `VirtualRide2D/` | **Course 2D** | `index.html` : choix du parcours (carrousel 3D), de l'athlète, de la météo et réglages de la partie ; `course.html` : la course sur la carte |
@@ -132,6 +133,21 @@ Une seule page, en plein écran, sans défilement : six choix en bas (Parcours, 
 - **La course s'ouvre dans la même page** (`course.html?partie=1&start=1`, dans un cadre plein écran) : le plein écran et la connexion Bluetooth du home trainer restent acquis d'une partie à l'autre. Le décompte attend que le monde soit construit. Le menu de course (Échap ou ☰) a « Changer la partie », qui ramène à l'écran de jeu. La carte 2D, elle, garde sa page.
 - **Clavier et manette** : flèches et croix pour choisir, Entrée ou A pour valider, Échap ou B pour revenir ; sur téléphone, le bouton retour ouvre le menu de course.
 - Les réglages détaillés (alimentation, décompte, météo, effectif de l'équipe, direct, défis) restent sur les pages `VirtualRide*/index.html`, ouvertes par « Réglages ». Une météo tirée au hasard se joue toujours de jour ; pour rouler la nuit, choisir une date.
+
+### S'entraîner (`Entrainer/`)
+
+Une séance est une liste de blocs dont la puissance est une part du seuil (PC ou FTP du coureur choisi) : échauffement, continu, intervalles, rampe, libre, retour au calme. Trois vues :
+
+- **Séances** : 37 séances livrées, par famille (récupération, endurance, tempo, sous le seuil, seuil, PMA, anaérobie, sprint, cols, course, test), et les siennes. Chacune montre ses blocs, sa charge et la course qu'elle deviendra ; « Exporter » écrit un fichier **ZWO** (Zwift), **FIT** (compteurs Garmin, Wahoo…), **MRC** ou **ERG** ; « Ouvrir un fichier » relit ces quatre formats.
+- **Mon plan** : un objectif (grand col, course, contre la montre, sprint, longue distance, seuil, reprise), une date ou un nombre de semaines, des heures et des jours. Le plan enchaîne quatre **macro-cycles** (fond, développement, spécifique, affûtage), découpés en **micro-cycles** (deux ou trois semaines de charge puis une allégée), et donne la séance de chaque jour. Une séance lancée depuis le plan et roulée à 80 % au moins est cochée.
+- **Éditeur** : on tire un bloc vers le haut pour la puissance, par son bord droit pour la durée, ou on règle ses valeurs ; Ctrl+Z annule. Séances et plan vont dans la bibliothèque, donc sur Dropbox s'il est relié.
+
+« C'est parti » ouvre l'écran de jeu sur le home trainer. **Le scénario** (`Commun/js/jeu/scenario.js`, sans DOM) écrit alors la course à partir de la séance : chaque bloc devient un épisode selon son intensité, sa durée et sa place (départ fictif, peloton, montée au train, attaque à suivre, trou à boucher, écart à tenir, relais, mur, contre-attaque, sprint, arrivée au sommet dans la foule, récupération), puis le parcours est dessiné pour que chaque effort tombe sur la pente qui lui va ; des adversaires tiennent les rôles. La même séance avec un autre tirage donne une autre course.
+
+- **La séance donne l'horloge** : un bloc dure le temps prévu, quelle que soit la puissance. Au-dessus ou au-dessous de la cible, c'est l'écart avec l'adversaire qui bouge, et le verdict de l'épisode. Six secondes sans pédaler mettent la séance en pause.
+- **Le home trainer** reçoit la puissance de la cible (mode ERG, FTMS « Set Target Power ») ou, au choix, la pente. Pour régler l'intensité : − et + à l'écran, ↑ et ↓ (70 à 120 %). Sans home trainer, le coureur suit la séance tout seul.
+- À l'arrivée : efforts tenus, charge, puissance normalisée, rangés dans le journal de l'appareil (`Commun/js/engine/journal.js`).
+- Fichiers : `engine/seance.js` (modèle, statistiques, formats), `engine/seances-base.js`, `engine/plan-entrainement.js`, `jeu/scenario.js`, `jeu/coach.js` (consigne en course), `jeu/seance-vue.js` (dessin) ; tests `tests/seance.test.js` et `tests/scenario.test.js` (séances jouées avec le vrai moteur de course).
 
 ### Course 2D et Course 3D (`VirtualRide2D/`, `VirtualRide3D/`)
 - **Deux applications, deux pages chacune** : la **page de choix** (`index.html`) puis, dès **Démarrer**, l'**écran de course** (`course.html`) : la carte pour `VirtualRide2D/`, le paysage de Bike3D pour `VirtualRide3D/` : HUD, classements, Pause, Recommencer, Quitter.
@@ -550,6 +566,7 @@ Les tests (Node ≥ 18, aucune dépendance) vérifient le moteur — dont le mod
 ```
 index.html                 accueil : quatre portes (Jouer, S'entraîner, Préparer, Rouler), retour de la connexion Dropbox (Commun/js/portail.js)
 Jouer/                     écran de jeu en plein écran (jouer.js, jouer.css ; la partie : Commun/js/jeu/partie.js ; couleurs et polices : Commun/css/plein.css, Commun/polices/)
+Entrainer/                 s'entraîner : bibliothèque de séances, plan, éditeur (entrainer.js, entrainer.css)
 documentation.html          documentation de l'application ; DocModelePhysioCycliste.html : rapport du modèle physiologique ; doc/ : sa spécification en PDF
 PaceYourRide/              application « pro »
   index.html               accueil de Plan : projet en cours (parcours et athlète choisis dans bibliotheque.html), matériel, météo, stratégie, synchronisation (js/home.js ; css/home.css)

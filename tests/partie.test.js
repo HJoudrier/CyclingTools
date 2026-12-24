@@ -74,7 +74,30 @@ test('partie : un parcours ou un coureur supprimé retombe sur le premier propos
 test('pages : l\'accueil ouvre l\'écran de jeu, qui ouvre la course du style choisi', () => {
   const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   const home = read('index.html');
-  for (const h of ['Jouer/index.html', 'Jouer/index.html?ouvre=pedales', 'PaceYourRide/index.html', 'Compteur/index.html', 'documentation.html']) assert.ok(home.includes(`href="${h}"`), h);
+  for (const h of ['Jouer/index.html', 'Entrainer/index.html', 'PaceYourRide/index.html', 'Compteur/index.html', 'documentation.html']) assert.ok(home.includes(`href="${h}"`), h);
   assert.match(read('Jouer/index.html'), /data-app="jouer"/);
   for (const s of Object.values(P.STYLES)) assert.ok(fs.existsSync(path.join(__dirname, '..', s.dir, 'course.html')), s.dir);
+});
+
+test('partie : une séance d\'entraînement remplace le parcours, et un parcours remplace la séance', () => {
+  reset();
+  const w = { name: 'Essai', blocks: [{ k: 'warm', s: 600, a: 0.5, b: 0.7 }, { k: 'reps', n: 3, s: 120, a: 1.1, s2: 120, b: 0.5 }] };
+  let p = P.write(P.choose(P.read(), { team: { on: true }, seance: { w, seed: 42, plan: 'p1|2026-12-24' } }));
+  assert.equal(P.read().seance.w.blocks.length, 2); assert.equal(p.seance.erg, true); assert.equal(p.seance.plan, 'p1|2026-12-24'); assert.equal(p.team.on, false, 'une séance se roule sans équipe');
+  p = P.choose(p, { style: 'cartoon' }); assert.equal(p.seance.seed, 42);
+  p = P.choose(p, { route: 'demo:col' }); assert.equal(p.seance, null);
+  assert.equal(P.normalize({ seance: { w: { blocks: 'abc' } } }).seance, null);
+});
+
+test('journal et bibliothèque : séances faites, séances et plans rangés à côté des parcours', () => {
+  reset();
+  require(js('engine/journal.js'));
+  const J = PYR.journal, L = PYR.library, T = Date.UTC(2026, 11, 24, 12);
+  J.add({ plan: 'p1|a', s: 1000, total: 3600, tss: 12.34, score: 0.8 }, T); assert.equal(J.doneOf('p1|a'), null, 'abandonnée trop tôt');
+  J.add({ plan: 'p1|a', s: 3500, total: 3600, tss: 60, score: 0.95 }, T + 1); assert.equal(J.doneOf('p1|a').score, 0.95);
+  assert.equal(J.list().length, 2); J.remove(T); assert.equal(J.list().length, 1);
+  store.set(J.KEY, 'abîmé'); assert.deepEqual(J.list(), []);
+  const old = L.normalize({ routes: [], athletes: [] }); assert.deepEqual([old.workouts, old.plans], [[], []], 'une bibliothèque d\'avant se lit telle quelle');
+  L.add(old, 'workout', 'Ma séance', { blocks: [] }); L.add(old, 'plan', 'Mon plan', { goal: 'col' });
+  const m = L.merge(L.empty(), old); assert.equal(m.workouts[0].name, 'Ma séance'); assert.equal(m.plans[0].data.goal, 'col');
 });

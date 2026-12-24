@@ -15,6 +15,9 @@
     athlete: { list: 'athletes', label: 'Athlète' },
     bike: { list: 'bikes', label: 'Vélo' },
     outfit: { list: 'outfits', label: 'Tenue et position' },
+    // entraînement (Entrainer/) : les séances du cycliste (engine/seance.js) et ses plans (engine/plan-entrainement.js)
+    workout: { list: 'workouts', label: 'Séance' },
+    plan: { list: 'plans', label: 'Plan d\'entraînement' },
   };
   /** Réglages du cycliste qui appartiennent à l'athlète (le reste du `rider` est la tenue et la position). */
   const OUTFIT_RIDER = ['position', 'helmet', 'clothing', 'glasses', 'socks', 'shave', 'outfitName'];
@@ -30,7 +33,7 @@
   const omit = (src, keys) => { const o = clone(src || {}); for (const k of keys) delete o[k]; return o; };
 
   /** Bibliothèque vide. */
-  function empty() { return { version: 1, routes: [], athletes: [], bikes: [], outfits: [], removed: {} }; }
+  function empty() { return { version: 1, routes: [], athletes: [], bikes: [], outfits: [], workouts: [], plans: [], removed: {} }; }
 
   /** Bibliothèque relue du stockage : forme vérifiée, éléments invalides abandonnés. */
   function normalize(raw) {

@@ -38,9 +38,12 @@
     'Commun/js/ui/sim-inputs.js', 'Commun/js/ui/plan-link.js', 'Commun/js/ui/map-tile.js', 'Commun/js/ui/route-thumb.js', 'Commun/js/ui/pro-photo.js', 'Commun/js/ui/lib-pick.js',
   ];
 
+  // entraînement : la séance, les séances livrées, le journal, le scénario qui en fait une course et le dessin en barres
+  const TRAIN = ['Commun/js/engine/seance.js', 'Commun/js/engine/seances-base.js', 'Commun/js/engine/journal.js', 'Commun/js/jeu/scenario.js', 'Commun/js/jeu/seance-vue.js'];
+
   // interface commune aux deux jeux (carte 2D, 3D) : la page de choix et l'écran de course
   const GAME_UI = [
-    'Commun/vendor/qrcode-generator/qrcode.js', 'VirtualRide3D/univers/js/demo-routes.js', 'Commun/js/jeu/partie.js',
+    'Commun/vendor/qrcode-generator/qrcode.js', 'VirtualRide3D/univers/js/demo-routes.js', ...TRAIN, 'Commun/js/jeu/partie.js', 'Commun/js/jeu/coach.js',
     'Commun/js/jeu/view3d.js', 'Commun/js/jeu/game-source.js', 'Commun/js/jeu/gear-edit.js', 'Commun/js/jeu/game-setup.js', 'Commun/js/jeu/team-setup.js', 'Commun/js/jeu/team-panel.js', 'Commun/js/jeu/tab-game.js', 'Commun/js/jeu/game-mobile.js',
     'Commun/js/jeu/challenges.js', 'Commun/js/jeu/qr.js', 'Commun/js/jeu/relay.js', 'Commun/js/jeu/live.js',
   ];
@@ -66,7 +69,9 @@
     jeu3d: { dir: 'VirtualRide3D', ns: 'paceyourride.jeu3d', scripts: ENGINE.concat(SHARED_UI, GAME_UI, FULL_3D) },
     jeu3dr: { dir: 'VirtualRide3DRealiste', ns: 'paceyourride.jeu3dr', scripts: ENGINE.concat(SHARED_UI, GAME_UI, FULL_3D) },
     // l'écran de jeu (Jouer/) : le choix de la partie, commun à tous les styles, et la course ouverte dedans
-    jouer: { dir: 'Jouer', ns: 'paceyourride.jouer', light: true, scripts: BASE.concat(['Commun/js/engine/team-game.js', 'Commun/js/engine/presence.js', 'Commun/js/ui/sensors.js', 'VirtualRide3D/univers/js/demo-routes.js', 'Commun/js/jeu/partie.js', 'Jouer/jouer.js']) },
+    jouer: { dir: 'Jouer', ns: 'paceyourride.jouer', light: true, scripts: BASE.concat(['Commun/js/engine/team-game.js', 'Commun/js/engine/presence.js', 'Commun/js/ui/sensors.js', 'VirtualRide3D/univers/js/demo-routes.js', ...TRAIN, 'Commun/js/jeu/partie.js', 'Jouer/jouer.js']) },
+    // la page S'entraîner (Entrainer/) : séances, éditeur, plan ; « C'est parti » ouvre l'écran de jeu avec la séance choisie
+    entrainer: { dir: 'Entrainer', ns: 'paceyourride.jouer', light: true, scripts: BASE.concat(['Commun/js/engine/plan-workout.js', 'VirtualRide3D/univers/js/demo-routes.js', ...TRAIN, 'Commun/js/engine/plan-entrainement.js', 'Commun/js/jeu/partie.js', 'Entrainer/entrainer.js']) },
     compteur: { dir: 'Compteur', ns: 'paceyourride.compteur', scripts: ENGINE.concat(SHARED_UI, ['Commun/vendor/qrcode-generator/qrcode.js', 'Commun/js/jeu/challenges.js', 'Commun/js/jeu/qr.js', 'Commun/js/jeu/relay.js', 'Commun/js/jeu/live.js', 'Compteur/js/tab-ride.js']) },
     // accueil de PaceYourRide : le projet en cours, le matériel, la météo, la stratégie et la bibliothèque (pas de Commun/js/app.js)
     'pro-home': { dir: 'PaceYourRide', ns: 'paceyourride', light: true, scripts: HOME },

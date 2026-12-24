@@ -178,5 +178,5 @@
     return { mrc: lines.join('\r\n') + '\r\n', steps };
   }
 
-  PYR.planWorkout = { buildFit, buildZwo, buildMrc, crc16, FIT_MAX_STEPS };
+  PYR.planWorkout = { buildFit, buildZwo, buildMrc, crc16, FIT_MAX_STEPS, encodeFit, FIT_TYPES: T, FIT_EPOCH };
 })(globalThis.PYR = globalThis.PYR || {});

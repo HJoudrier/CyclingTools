@@ -105,7 +105,8 @@
     G.display = is3d() ? '3d' : '2d';
     const keyBefore = store.profile ? We.routeKey(store.profile) : '';
     const wxBefore = st.weather;
-    const route = C.compose(st, Object.assign({}, G.pick, { route: pickId('route'), athlete: pickId('athlete') }));
+    let route = C.compose(st, Object.assign({}, G.pick, { route: pickId('route'), athlete: pickId('athlete') }));
+    route = (PYR.coach && PYR.coach.compose(st, S.playing)) || route;      // séance d'entraînement : son parcours est écrit pour elle
     if (route) {
       st.weather = wxBefore || freshWeather();       // (la météo du parcours enregistré n'est pas reprise : voir plus bas)
       PYR.routeModel.computeMissing();
@@ -145,9 +146,12 @@
     if (ownSky() || !p) { st.weather.enabled = false; st.weather.snapshot = null; st.weather.fetchedFor = ''; return; }
     if (!G.weatherSeed) G.weatherSeed = 1 + Math.floor(Math.random() * 999999);
     // aujourd'hui, à une heure de jour tirée avec le temps (9 h à 17 h) : une partie du soir ne s'ouvre pas dans le noir
-    const start = Math.floor(Date.now() / 86400000) * 86400 + 9 * 3600 + (G.weatherSeed % 480) * 60;
+    // (une séance d'entraînement part le matin : elle peut durer des heures, et la nuit d'hiver tombe tôt)
+    const late = PYR.coach && PYR.coach.asked() ? 150 : 480;
+    const start = Math.floor(Date.now() / 86400000) * 86400 + 9 * 3600 + (G.weatherSeed % late) * 60;
     const snap = We.randomEvolving(p, G.weatherSeed, { start, hours: 24 });
     if (!snap) return;
+    if (PYR.coach && PYR.coach.asked()) PYR.coach.calm(snap);
     const startAt = We.epochToLocal(start, 0);
     Object.assign(st.weather, { enabled: true, source: 'api', startAt, snapshot: snap, utcOffset: 0, fetchedAt: Date.now(), fetchedFor: We.freshKey(p, startAt) });
   }
@@ -350,6 +354,7 @@
     /** Écran de course ouvert par l'écran de jeu (app.js) : la partie est recopiée dans l'état, sans passer par cette page. */
     open(partie) {
       begin(partie);
+      S.playing = partie;
       if (S.mode === 'random') store.state.game.weatherSeed = 0;      // un nouveau temps à chaque départ
       compose();
     },
