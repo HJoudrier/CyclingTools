@@ -1,6 +1,6 @@
 /* author : Hugo Joudrier-Faure */
-/* PaceYourRide — page de choix des jeux (VirtualRide2D/index.html, VirtualRide3D/index.html et VirtualRide3DRealiste/index.html) : le parcours (carrousel de vues 3D avec distance, D+ et D−),
- * l'athlète (avec son vélo et sa tenue), la météo (celle d'une date, ou un temps aléatoire qui évolue), puis les réglages de la partie
+/* PaceYourRide — page de choix des jeux (VirtualRide2D/index.html, VirtualRide3D/index.html et VirtualRide3DRealiste/index.html) : le parcours et l'athlète de la partie
+ * (rappelés en tête, choisis sur l'écran de jeu), le vélo et la tenue, la météo (celle d'une date, ou un temps aléatoire qui évolue), puis les réglages de la partie
  * (liés à l'état par data-bind, comme avant). « Démarrer » ouvre l'écran de course de l'application (course.html).
  *
  * Les parcours, athlètes, vélos et tenues viennent de la bibliothèque de PaceYourRide, lue dans Dropbox (cloud.js pull) et gardée en
@@ -20,7 +20,7 @@
   const is3d = () => PYR.appId === 'jeu3d' || PYR.appId === 'jeu3dr';
   const ownSky = () => PYR.appId === 'jeu3d';
 
-  const S = { views: [], mode: 'random', partie: PYR.partie.read() };
+  const S = { mode: 'random', partie: PYR.partie.read() };
   const items = (kind) => C.items(kind), find = (kind, id) => C.find(kind, id);
   // parcours et athlète : ceux de la partie (écran de jeu, partie.js) : un choix, à défaut le projet en cours, la bibliothèque, puis une démonstration ;
   // vélo et tenue : le choix de cette page
@@ -44,7 +44,6 @@
     box.append(h('div', { class: 'gs-cloud-txt' }, txt));
     if (st.connected) box.append(h('button', { class: 'btn', type: 'button', disabled: c.busy ? 'true' : null, onclick: () => refresh() }, '↻ Actualiser'));
     else box.append(h('button', { class: 'btn primary', type: 'button', onclick: () => PYR.cloud.login().catch((e) => D.toast(e.message, 'error')) }, 'Se connecter à Dropbox'));
-    box.append(h('a', { class: 'btn ghost', href: homeUrl(), title: 'Choisir le parcours, le coureur, les adversaires et le style' }, 'Écran de jeu'));
   }
 
   async function refresh() {
@@ -63,24 +62,20 @@
   const fmt = (x, d) => (Math.round(x * Math.pow(10, d || 0)) / Math.pow(10, d || 0)).toLocaleString('fr-FR');
 
   /** Écran de jeu : c'est là qu'on choisit le parcours et le coureur de la partie. */
-  const homeUrl = () => (PYR.root || '') + 'Jouer/index.html';
-  const goHome = () => { store.saveNow(); const go = () => { location.href = homeUrl(); }; PYR.kv.flush().then(go, go); };
-
-  function renderRoutes() {
-    for (const v of S.views) v.destroy();
-    const cur = chosen('route');
-    S.views = [PYR.libPick.routePicker($('#gs-routes'), { items: cur ? [cur] : [], pick: cur ? cur.id : '', defaultView: is3d() ? '3d' : '2d', onPick: () => {}, projectLabel: "Choisi sur l'écran de jeu",
-      extra: [{ label: "↩ Changer de parcours (écran de jeu)", title: "Le parcours de la partie se choisit sur l'écran de jeu", fn: goHome }],
-      emptyText: "Aucun parcours choisi : choisis-en un sur l'écran de jeu." })];
+  /** Le parcours ou le coureur de la partie, en une ligne ; « Changer » ouvre l'écran de jeu sur ce choix (Jouer/index.html?ouvre=…). */
+  function recap(host, kind, label, none) {
+    const cur = chosen(kind), s = cur && L.summary(kind, cur.data), name = cur ? cur.name : none;
+    const go = () => { location.href = `${PYR.root || ''}Jouer/index.html?ouvre=${kind === 'route' ? 'route' : 'coureur'}`; };
+    D.clear(host);
+    host.append(h('div', null, h('small', null, label), h('b', null, name), h('span', null, s ? (kind === 'route' ? s.title : s.detail) : '')),
+      h('button', { class: 'btn', type: 'button', 'aria-label': `Changer de ${label.toLowerCase()}`, onclick: () => { store.saveNow(); PYR.kv.flush().then(go, go); } }, 'Changer'));
   }
+  const renderRoutes = () => recap($('#gs-routes'), 'route', 'Parcours', 'Aucun parcours choisi');
 
   /* ---------- 2. athlète, vélo, tenue ---------- */
 
   function renderAthletes() {
-    const cur = chosen('athlete'), host = $('#gs-athletes');
-    PYR.libPick.athletePicker(host, { items: cur ? [cur] : [], pick: cur ? cur.id : '', onPick: () => {}, actions: () => [],
-      emptyText: "Aucun athlète choisi : l'athlète par défaut sera utilisé. Choisis ou crée un athlète (ou un coureur du World Tour) sur l'écran de jeu." });
-    host.querySelector('.gs-add').appendChild(h('button', { class: 'btn', type: 'button', title: "L'athlète (et les coureurs du World Tour) se choisit sur l'écran de jeu", onclick: goHome }, "↩ Changer d'athlète (écran de jeu)"));
+    recap($('#gs-athletes'), 'athlete', 'Coureur', 'Coureur par défaut');
     for (const kind of ['bike', 'outfit']) {
       const sel = $(kind === 'bike' ? '#gs-bike' : '#gs-outfit'), all = items(kind), id = store.state.game.pick[kind];
       D.clear(sel);
@@ -143,9 +138,7 @@
   function setPick(kind, id) {
     store.state.game.pick[kind] = id;
     store.save();
-    if (kind === 'route' && S.views[0]) S.views[0].setPick(id);
     if ((kind === 'bike' || kind === 'outfit') && PYR.gearEdit) PYR.gearEdit.clear(kind);     // un autre vélo ou une autre tenue : on repart de la bibliothèque
-    if (kind === 'athlete') $$('#gs-athletes .gs-ath').forEach((c) => c.setAttribute('aria-selected', String(c.dataset.id === id)));
     compose();
     renderSummary();
     if (PYR.gearEdit) PYR.gearEdit.refresh();

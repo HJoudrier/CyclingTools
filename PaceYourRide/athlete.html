@@ -1,13 +1,12 @@
 <!DOCTYPE html>
 <!-- author : Hugo Joudrier-Faure -->
-<html lang="fr">
+<html lang="fr" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="referrer" content="strict-origin-when-cross-origin"> <!-- requis par la politique d'usage des tuiles OSM -->
-  <meta name="theme-color" content="#fcfcfb" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#1a1a19" media="(prefers-color-scheme: dark)">
-  <title>Athlète — Wattlas Plan</title>
+  <meta name="theme-color" content="#181428">
+  <title>Athlète — Wattlas</title>
   <meta name="description" content="Ton profil de cycliste : seuils, courbe de puissance record, zones, niveau et carte athlète du modèle physiologique.">
   <link rel="icon" href="../Commun/img/marque/plan.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../Commun/vendor/leaflet/leaflet.css">
@@ -15,39 +14,47 @@
   <link rel="stylesheet" href="../Commun/css/game-mobile.css">
   <link rel="stylesheet" href="../Commun/css/ride.css">
   <link rel="stylesheet" href="../Commun/css/select.css">
+  <link rel="preload" href="../Commun/polices/sofia-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../Commun/css/atelier.css">
 </head>
-<body data-page="rider" data-tab="rider">
+<body class="prep" data-page="rider" data-tab="rider">
   <header class="topbar">
-    <a class="brand" href="../index.html" title="Retour à l'accueil">
-      <img src="../Commun/img/marque/plan.svg" alt="" width="26" height="26">
-      <span>Wattlas</span><small class="brand-app" data-app="plan">Plan</small>
-    </a>
-        <div class="top-actions" id="top-actions">
-      <a class="btn ghost" href="../documentation.html" target="_blank" rel="noopener" title="Documentation : guide d'utilisation, modèles mécanique et physiologique, simulation et algorithmes d'optimisation" aria-label="Documentation"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg></a>
-      <button class="btn ghost" id="btn-export-project" type="button" title="Exporter : enregistrer tout le projet dans un fichier" aria-label="Exporter le projet"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></button>
-      <label class="btn ghost" title="Importer : ouvrir un projet enregistré" aria-label="Importer un projet"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/></svg><input type="file" id="input-import-project" accept=".json,application/json" hidden></label>
-      <button class="btn ghost" id="btn-reset" type="button" title="Réinitialiser : tout effacer et repartir des valeurs par défaut" aria-label="Réinitialiser"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
-    </div>
+    <a class="brand" href="../index.html" title="Retour à l’accueil"><span>Wattlas</span></a>
+    <!-- les pages de Préparer ; au bas de l’écran sur téléphone (atelier.css) -->
+    <nav class="pages" aria-label="Préparer">
+      <a href="index.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><span>Projet</span></a>
+      <a class="hors" href="bibliotheque.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h5v14H4zM11 5h4v14h-4z"/><path d="m17 6 3.4 12.6"/></svg><span>Bibliothèque</span></a>
+      <a href="parcours.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-5h6.5"/></svg><span>Parcours</span></a>
+      <a href="athlete.html" aria-current="page"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Athlète</span></a>
+      <a href="equipement.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="17" r="3.5"/><circle cx="18.5" cy="17" r="3.5"/><path d="M5.5 17 9.5 8h5l4 9M9.5 8 12.5 17H5.5M14.5 5h2.5"/></svg><span>Équipement</span></a>
+      <a href="pacing.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2h4"/><path d="m12 14 3-3"/><circle cx="12" cy="14" r="8"/></svg><span>Allure</span></a>
+    </nav>
     <div class="burger-wrap">
-      <button class="btn ghost burger" id="btn-menu" type="button" title="Menu : les pages du site" aria-label="Menu" aria-haspopup="true" aria-expanded="false" aria-controls="site-menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
-      <nav class="site-menu" id="site-menu" aria-label="Sections" hidden>
-        <a href="bibliotheque.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h5v14H4zM11 5h4v14h-4z"/><path d="m17 6 3.4 12.6"/></svg><span>Mes parcours et coureurs</span></a>
-        <a href="parcours.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-5h6.5"/></svg><span>Parcours</span></a>
-        <a href="athlete.html" aria-current="page"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Athlète</span></a>
-        <a href="equipement.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="17" r="3.5"/><circle cx="18.5" cy="17" r="3.5"/><path d="M5.5 17 9.5 8h5l4 9M9.5 8 12.5 17H5.5M14.5 5h2.5"/></svg><span>Équipements</span></a>
-        <a href="pacing.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2h4"/><path d="m12 14 3-3"/><circle cx="12" cy="14" r="8"/></svg><span>Pacing optimal</span></a>
+      <nav class="sections" aria-label="Wattlas">
         <a href="../Jouer/index.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg><span>Jouer</span></a>
-        <a href="../Compteur/index.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17 5.6 10.6 12 8l6.4 2.6L21 17"/><path d="m12 17 3.5-3.5"/><circle cx="12" cy="17" r="1.8" fill="currentColor"/></svg><span>Compteur</span></a>
-        <a href="../index.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6 7.5 17 12 9.5 16.5 17 21 6"/><circle cx="21" cy="6" r="2" fill="currentColor"/></svg><span>Accueil</span></a>
+        <a href="../Entrainer/index.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20v-6h4v6M10 20V6h4v14M17 20v-9h4v9"/></svg><span>S’entraîner</span></a>
+        <a href="../Compteur/index.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17 5.6 10.6 12 8l6.4 2.6L21 17"/><path d="m12 17 3.5-3.5"/><circle cx="12" cy="17" r="1.8" fill="currentColor"/></svg><span>Rouler</span></a>
+      </nav>
+      <button class="btn ghost burger" id="btn-menu" type="button" title="Menu" aria-label="Menu" aria-expanded="false" aria-controls="site-menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+      <nav class="site-menu" id="site-menu" aria-label="Menu" hidden>
+        <a class="large" href="../Jouer/index.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg><span>Jouer</span></a>
+        <a class="large" href="../Entrainer/index.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20v-6h4v6M10 20V6h4v14M17 20v-9h4v9"/></svg><span>S’entraîner</span></a>
+        <a class="large" href="../Compteur/index.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17 5.6 10.6 12 8l6.4 2.6L21 17"/><path d="m12 17 3.5-3.5"/><circle cx="12" cy="17" r="1.8" fill="currentColor"/></svg><span>Rouler</span></a>
+        <a href="bibliotheque.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h5v14H4zM11 5h4v14h-4z"/><path d="m17 6 3.4 12.6"/></svg><span>Bibliothèque</span></a>
+        <a href="../index.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-7 9 7"/><path d="M5 10v10h14V10"/></svg><span>Accueil</span></a>
+        <a href="../documentation.html" target="_blank" rel="noopener"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg><span>Documentation</span></a>
+        <button class="trait" id="btn-export-project" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span>Exporter le projet</span></button>
+        <label><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/></svg><span>Importer un projet</span><input type="file" id="input-import-project" class="sr-only" accept=".json,application/json"></label>
+        <button id="btn-reset" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span>Tout réinitialiser</span></button>
       </nav>
     </div>
   </header>
 
-  <main class="layout">
+  <main class="layout" data-vues="profil:Profil|puissance:Puissance|physio:Physiologie|simulation:Sortie simulée|importer:Importer mes sorties">
     <section class="stage">
       <!-- page Athlète : courbe de puissance record, zones et niveau à la place de la carte -->
       <div class="rider-stage" id="rider-stage">
-        <div class="rs-chart">
+        <div class="rs-chart" data-vue="puissance importer">
           <div class="chart-head">
             <h3>Courbe de puissance record &amp; zones</h3>
             <span class="hint">Les bandes colorées sont tes zones d'entraînement (d'après ta FTP) ; survole la courbe pour lire une durée.</span>
@@ -67,10 +74,10 @@
           <div class="chart-box curve-big" id="curve-chart"></div>
         </div>
         <!-- modèle physiologique : carte athlète, lipides et glucides, recrutement des fibres (js/ui/rider-physio.js) ; la sortie simulée est en bas de page -->
-        <div class="rs-physio" id="rs-physio">
+        <div class="rs-physio" id="rs-physio" data-vue="physio">
           <div class="rs-bench-head">
             <h3>Modèle physiologique : ta carte athlète</h3>
-            <span class="hint">En gris : valeurs estimées d'après ton profil, à remplacer par tes mesures (carte athlète, panneau de droite). <a href="../documentation.html#physio" target="_blank" rel="noopener">Comprendre le modèle</a> : <a href="../documentation.html#signature" target="_blank" rel="noopener">seuils</a>, <a href="../documentation.html#physio-fibres" target="_blank" rel="noopener">fibres</a>, <a href="../documentation.html#physio-thermo" target="_blank" rel="noopener">chaleur</a>, <a href="../documentation.html#physio-hydra" target="_blank" rel="noopener">hydratation</a>, <a href="../documentation.html#physio-fatigue" target="_blank" rel="noopener">fatigue</a>.</span>
+            <span class="hint">En gris : valeurs estimées d'après ton profil, à remplacer par tes mesures (carte athlète). <a href="../documentation.html#physio" target="_blank" rel="noopener">Comprendre le modèle</a> : <a href="../documentation.html#signature" target="_blank" rel="noopener">seuils</a>, <a href="../documentation.html#physio-fibres" target="_blank" rel="noopener">fibres</a>, <a href="../documentation.html#physio-thermo" target="_blank" rel="noopener">chaleur</a>, <a href="../documentation.html#physio-hydra" target="_blank" rel="noopener">hydratation</a>, <a href="../documentation.html#physio-fatigue" target="_blank" rel="noopener">fatigue</a>.</span>
           </div>
           <div class="phy-kpis" id="phy-kpis"></div>
           <div class="phy-grid">
@@ -84,7 +91,7 @@
             </div>
           </div>
         </div>
-        <div class="rs-bench">
+        <div class="rs-bench" data-vue="profil">
           <div class="rs-bench-head">
             <h3>Ton niveau, d'après des valeurs de référence publiées</h3>
             <span class="inline-field" id="bench-sex"></span>
@@ -109,7 +116,7 @@
           <p class="hint sources" id="bench-sources"></p>
         </div>
         <!-- sortie simulée du modèle physiologique, en bas de page (js/ui/rider-physio.js) -->
-        <div class="rs-physio" id="rs-sim">
+        <div class="rs-physio" id="rs-sim" data-vue="simulation">
           <div class="rs-bench-head">
             <h3>Sortie simulée</h3>
             <span class="hint">Puissance constante sur le plat, seconde par seconde : comment ta signature se dégrade et où elle casse (ordres de grandeur).</span>
@@ -136,8 +143,8 @@
           <button class="btn icon ghost" type="button" id="btn-rename-rider" title="Modifier le nom du cycliste" aria-label="Modifier le nom du cycliste">✎</button>
         </div>
         <!-- photo d'avatar : recadrée au centre en carré, elle remplace le point de couleur dans le mode course (carte et classement) -->
-        <div class="avatar-edit">
-          <div class="avatar-preview" id="r-avatar-preview" aria-hidden="true">🚴</div>
+        <div class="avatar-edit" data-vue="profil">
+          <div class="avatar-preview" id="r-avatar-preview" aria-hidden="true"></div>
           <div class="avatar-actions">
             <div class="avatar-btns">
               <button class="btn small" type="button" id="btn-avatar">Ajouter une photo</button>
@@ -163,7 +170,7 @@
           <div class="field"><label for="r-cda-sprint">CdA sprint (m²)</label><input type="number" id="r-cda-sprint" min="0.1" max="0.8" step="0.001" data-bind="rider.cdaSprint" placeholder="auto"><small class="hint phy-src" id="r-cda-sprint-src"></small></div>
           <div class="field"><label for="r-cda-tt">CdA CLM (m²)</label><input type="number" id="r-cda-tt" min="0.1" max="0.8" step="0.001" data-bind="rider.cdaTT" placeholder="auto"><small class="hint phy-src" id="r-cda-tt-src"></small></div>
         </div>
-        <p class="hint">Surface équivalente de <b>ton corps seul</b> (sans vélo, roues, casque ni tenue : ceux-là se règlent sur la page Équipements), dans trois positions : sur la route (mains en bas du cintre), au sprint (hors selle) et en contre-la-montre (prolongateurs). Une case vide prend l'estimation d'après ta taille et ton poids (Bassett et al.) ; une mesure en soufflerie la remplace. Ces valeurs servent aux scores de rouleur, de contre-la-montre et de sprinteur (watts par m² de CdA) sur l'accueil.</p>
+        <p class="hint">Surface équivalente de <b>ton corps seul</b> (sans vélo, roues, casque ni tenue : ceux-là se règlent sur la page Équipement), dans trois positions : sur la route (mains en bas du cintre), au sprint (hors selle) et en contre-la-montre (prolongateurs). Une case vide prend l'estimation d'après ta taille et ton poids (Bassett et al.) ; une mesure en soufflerie la remplace. Ces valeurs servent aux scores de rouleur, de contre-la-montre et de sprinteur (watts par m² de CdA) sur l'accueil.</p>
         <!-- catégorie et toile d'araignée des spécialités (js/tab-rider.js, js/engine/rider-radar.js) -->
         <div class="field">
           <label for="r-division">Catégorie</label>
@@ -178,10 +185,10 @@
         </div>
         <p class="hint" id="r-gut-hint"></p>
 
-        <h3>Carte athlète — modèle physiologique</h3>
+        <h3 data-vue="physio">Carte athlète — modèle physiologique</h3>
         <p class="hint">Seuils, cœur, fibres, lipides et glycogène, sueur, chaleur et altitude : ils règlent le modèle physiologique du mode jeu (option « Modèle physiologique détaillé ») et les réserves du compteur. Une case vide prend la valeur estimée (en gris) d'après ton profil ; remplace-la par une mesure (épreuve d'effort, pesée avant et après une sortie, patch de sueur…). Pour comprendre chaque notion, consulte la <a href="../documentation.html#physio" target="_blank" rel="noopener">documentation du modèle physiologique</a>.</p>
         <!-- seuils : CP1 (champ de la carte, ajouté en tête par js/ui/rider-physio.js), puis la signature de puissance de physio.js -->
-        <div id="physio-thresholds">
+        <div id="physio-thresholds" data-vue="puissance physio simulation">
           <h4 class="phy-group">Seuils</h4>
           <div class="grid2" id="phy-thresholds-grid">
             <div class="field"><label for="r-cp">CP2 (W)</label><input type="number" id="r-cp" min="50" max="600" step="1" data-bind="rider.cp" placeholder="auto"><small class="hint phy-src" id="r-cp-src"></small></div>
@@ -195,9 +202,9 @@
           </div>
           <div class="note" id="rider-model-note"></div>
         </div>
-        <div id="physio-fields"></div>
+        <div id="physio-fields" data-vue="physio"></div>
 
-        <h3>Courbe de puissance record</h3>
+        <h3 data-vue="puissance">Courbe de puissance record</h3>
         <p class="hint">Saisis tes meilleures puissances moyennes. Les cases vides sont estimées (en gris) à partir des records saisis et de la FTP. La courbe, les zones et ton niveau s'affichent en grand à la place de la carte.</p>
         <div class="table-wrap">
           <table class="records" id="records-table">
@@ -207,7 +214,7 @@
         </div>
         <div class="toolbar"><button class="btn ghost" id="btn-clear-records">Effacer les records</button></div>
 
-        <h3>Estimer le profil depuis mes sorties</h3>
+        <h3 data-vue="importer">Estimer le profil depuis mes sorties</h3>
         <p class="hint">Importe l'archive d'export de ton compte Strava (fichier .zip : Paramètres › Mon compte › Télécharger ou supprimer ton compte › Demander une archive), un dossier ou des fichiers FIT, GPX ou TCX (éventuellement .gz). Records, puissance critique, W′, Pmax, FC maximale et VO₂max sont estimés d'après tes meilleures sorties sur la période choisie ; coche ce que tu veux appliquer au profil. Les fichiers sont lus sur ton appareil, rien n'est envoyé.</p>
         <div class="cal-file" id="imp-box">
           <label class="btn" for="imp-files" title="Archive zip d'export Strava, ou plusieurs fichiers de sorties">Archive zip ou fichiers…</label>
@@ -251,8 +258,8 @@
           <div class="cal-actions"><button class="btn primary" type="button" id="imp-apply">Appliquer la sélection</button></div>
         </div>
 
-        <div class="toolbar sep-top">
-          <button class="btn" type="button" id="btn-save-rider" title="Enregistrer cet athlète dans la bibliothèque sous son nom (Mes parcours et coureurs)">Enregistrer</button>
+        <div class="toolbar sep-top" data-vue="*">
+          <button class="btn" type="button" id="btn-save-rider" title="Enregistrer cet athlète dans la bibliothèque sous son nom">Enregistrer</button>
           <button class="btn" id="btn-export-rider" title="Enregistre ton profil (identité, morphologie, intestin, seuils et records) dans un petit fichier, sans le parcours ni l'équipement">Exporter le profil</button>
           <label class="btn" title="Charge un profil enregistré : il remplace le profil actuel (le parcours et l'équipement sont conservés)">Charger un profil<input type="file" id="input-import-rider" accept=".json,application/json" hidden></label>
         </div>

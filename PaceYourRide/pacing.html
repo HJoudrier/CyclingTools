@@ -1,43 +1,50 @@
 <!DOCTYPE html>
 <!-- author : Hugo Joudrier-Faure -->
-<html lang="fr">
+<html lang="fr" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="referrer" content="strict-origin-when-cross-origin"> <!-- requis par la politique d'usage des tuiles OSM -->
-  <meta name="theme-color" content="#fcfcfb" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#1a1a19" media="(prefers-color-scheme: dark)">
-  <title>Pacing optimal — Wattlas Plan</title>
+  <meta name="theme-color" content="#181428">
+  <title>Allure — Wattlas</title>
   <meta name="description" content="La puissance à développer à chaque seconde pour boucler ton parcours le plus vite possible, et ses exports.">
   <link rel="icon" href="../Commun/img/marque/plan.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../Commun/vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="../Commun/css/style.css">
   <link rel="stylesheet" href="../Commun/css/game-mobile.css">
   <link rel="stylesheet" href="../Commun/css/ride.css">
+  <link rel="preload" href="../Commun/polices/sofia-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../Commun/css/atelier.css">
 </head>
-<body data-page="perf" data-tab="perf">
+<body class="prep" data-page="perf" data-tab="perf">
   <header class="topbar">
-    <a class="brand" href="../index.html" title="Retour à l'accueil">
-      <img src="../Commun/img/marque/plan.svg" alt="" width="26" height="26">
-      <span>Wattlas</span><small class="brand-app" data-app="plan">Plan</small>
-    </a>
-        <div class="top-actions" id="top-actions">
-      <a class="btn ghost" href="../documentation.html" target="_blank" rel="noopener" title="Documentation : guide d'utilisation, modèles mécanique et physiologique, simulation et algorithmes d'optimisation" aria-label="Documentation"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg></a>
-      <button class="btn ghost" id="btn-export-project" type="button" title="Exporter : enregistrer tout le projet dans un fichier" aria-label="Exporter le projet"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></button>
-      <label class="btn ghost" title="Importer : ouvrir un projet enregistré" aria-label="Importer un projet"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/></svg><input type="file" id="input-import-project" accept=".json,application/json" hidden></label>
-      <button class="btn ghost" id="btn-reset" type="button" title="Réinitialiser : tout effacer et repartir des valeurs par défaut" aria-label="Réinitialiser"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
-    </div>
+    <a class="brand" href="../index.html" title="Retour à l’accueil"><span>Wattlas</span></a>
+    <!-- les pages de Préparer ; au bas de l’écran sur téléphone (atelier.css) -->
+    <nav class="pages" aria-label="Préparer">
+      <a href="index.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><span>Projet</span></a>
+      <a class="hors" href="bibliotheque.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h5v14H4zM11 5h4v14h-4z"/><path d="m17 6 3.4 12.6"/></svg><span>Bibliothèque</span></a>
+      <a href="parcours.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-5h6.5"/></svg><span>Parcours</span></a>
+      <a href="athlete.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Athlète</span></a>
+      <a href="equipement.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="17" r="3.5"/><circle cx="18.5" cy="17" r="3.5"/><path d="M5.5 17 9.5 8h5l4 9M9.5 8 12.5 17H5.5M14.5 5h2.5"/></svg><span>Équipement</span></a>
+      <a href="pacing.html" aria-current="page"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2h4"/><path d="m12 14 3-3"/><circle cx="12" cy="14" r="8"/></svg><span>Allure</span></a>
+    </nav>
     <div class="burger-wrap">
-      <button class="btn ghost burger" id="btn-menu" type="button" title="Menu : les pages du site" aria-label="Menu" aria-haspopup="true" aria-expanded="false" aria-controls="site-menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
-      <nav class="site-menu" id="site-menu" aria-label="Sections" hidden>
-        <a href="bibliotheque.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h5v14H4zM11 5h4v14h-4z"/><path d="m17 6 3.4 12.6"/></svg><span>Mes parcours et coureurs</span></a>
-        <a href="parcours.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-5h6.5"/></svg><span>Parcours</span></a>
-        <a href="athlete.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Athlète</span></a>
-        <a href="equipement.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="17" r="3.5"/><circle cx="18.5" cy="17" r="3.5"/><path d="M5.5 17 9.5 8h5l4 9M9.5 8 12.5 17H5.5M14.5 5h2.5"/></svg><span>Équipements</span></a>
-        <a href="pacing.html" aria-current="page"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2h4"/><path d="m12 14 3-3"/><circle cx="12" cy="14" r="8"/></svg><span>Pacing optimal</span></a>
+      <nav class="sections" aria-label="Wattlas">
         <a href="../Jouer/index.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg><span>Jouer</span></a>
-        <a href="../Compteur/index.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17 5.6 10.6 12 8l6.4 2.6L21 17"/><path d="m12 17 3.5-3.5"/><circle cx="12" cy="17" r="1.8" fill="currentColor"/></svg><span>Compteur</span></a>
-        <a href="../index.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6 7.5 17 12 9.5 16.5 17 21 6"/><circle cx="21" cy="6" r="2" fill="currentColor"/></svg><span>Accueil</span></a>
+        <a href="../Entrainer/index.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20v-6h4v6M10 20V6h4v14M17 20v-9h4v9"/></svg><span>S’entraîner</span></a>
+        <a href="../Compteur/index.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17 5.6 10.6 12 8l6.4 2.6L21 17"/><path d="m12 17 3.5-3.5"/><circle cx="12" cy="17" r="1.8" fill="currentColor"/></svg><span>Rouler</span></a>
+      </nav>
+      <button class="btn ghost burger" id="btn-menu" type="button" title="Menu" aria-label="Menu" aria-expanded="false" aria-controls="site-menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+      <nav class="site-menu" id="site-menu" aria-label="Menu" hidden>
+        <a class="large" href="../Jouer/index.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg><span>Jouer</span></a>
+        <a class="large" href="../Entrainer/index.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20v-6h4v6M10 20V6h4v14M17 20v-9h4v9"/></svg><span>S’entraîner</span></a>
+        <a class="large" href="../Compteur/index.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17 5.6 10.6 12 8l6.4 2.6L21 17"/><path d="m12 17 3.5-3.5"/><circle cx="12" cy="17" r="1.8" fill="currentColor"/></svg><span>Rouler</span></a>
+        <a href="bibliotheque.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h5v14H4zM11 5h4v14h-4z"/><path d="m17 6 3.4 12.6"/></svg><span>Bibliothèque</span></a>
+        <a href="../index.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-7 9 7"/><path d="M5 10v10h14V10"/></svg><span>Accueil</span></a>
+        <a href="../documentation.html" target="_blank" rel="noopener"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg><span>Documentation</span></a>
+        <button class="trait" id="btn-export-project" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span>Exporter le projet</span></button>
+        <label><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/></svg><span>Importer un projet</span><input type="file" id="input-import-project" class="sr-only" accept=".json,application/json"></label>
+        <button id="btn-reset" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span>Tout réinitialiser</span></button>
       </nav>
     </div>
   </header>
@@ -78,11 +85,18 @@
       </div>
     </section>
 
-    <aside class="side" id="side">
+    <aside class="side" id="side" data-vues="plan:Plan|reglages:Réglages|depart:Météo|exporter:Exporter">
       <!-- ============ PERFORMANCE ============ -->
       <section class="panel" data-panel="perf">
-        <h2>Meilleure performance possible</h2>
-        <p class="hint">L'algorithme calcule la puissance à développer à chaque seconde pour boucler le parcours le plus vite possible, sans dépasser ta courbe record, ton W′ (HIE) ni ton endurance.</p>
+        <h2>Ta stratégie</h2>
+        <!-- toujours en vue : le calcul se lance d'où qu'on soit ; les réglages ont tous une valeur par défaut -->
+        <button class="btn primary big" id="btn-optimize">Calculer la stratégie</button>
+        <div class="progress" id="opt-progress" hidden><div class="progress-fill" id="opt-progress-fill"></div></div>
+        <div class="status-line" id="perf-status" role="status" aria-live="polite"></div>
+        <p class="hint" id="p-weather-note" hidden></p>
+
+        <p class="hint" data-vue="plan">L'algorithme calcule la puissance à développer à chaque seconde pour boucler le parcours le plus vite possible, sans dépasser ta courbe record, ton W′ (HIE) ni ton endurance.</p>
+        <h3 data-vue="reglages">Réglages du calcul</h3>
         <div class="grid2">
           <div class="field"><label for="p-v0">Vitesse de départ (km/h)</label><input type="number" id="p-v0" min="0" max="80" step="1" data-bind="perf.startSpeedKmh"></div>
           <div class="field"><label for="p-temp">Température (°C)</label><input type="number" id="p-temp" min="-20" max="45" step="1" data-bind="env.temperature"><small class="hint" id="p-temp-note" hidden>Remplacée par la météo (onglet Météo).</small></div>
@@ -119,19 +133,18 @@
           <small class="hint">Chaque plan est rejoué seconde par seconde avec le modèle physiologique (carte athlète de la page Athlète), la météo et le plan d'alimentation du matériel du compteur. Si la PC effective passe sous la puissance du plan (le W′ se viderait), l'endurance du jour est réduite et la capacité suit le modèle le long du parcours, puis le plan est recalculé (quelques calculs de plus). La chaleur n'est alors plus appliquée en moyenne. Les graphiques montrent la PC effective prévue et la température centrale.</small>
         </div>
 
-        <h3>Météo</h3>
+        <h3 data-vue="depart">Météo du départ</h3>
         <div data-wx-api></div>
 
-        <button class="btn primary big" id="btn-optimize">Calculer la stratégie optimale</button>
-        <div class="progress" id="opt-progress" hidden><div class="progress-fill" id="opt-progress-fill"></div></div>
-        <div class="status-line" id="perf-status" role="status" aria-live="polite"></div>
-        <p class="hint" id="p-weather-note" hidden></p>
-
-        <div id="perf-results" hidden>
-          <div class="hero">
+        <div id="perf-results" data-vue="plan exporter" hidden>
+          <div class="hero" data-vue="plan">
             <span class="hero-label">Temps optimal</span>
             <strong class="hero-value" id="res-time">–</strong>
             <span class="hero-sub" id="res-compare"></span>
+          </div>
+          <div class="toolbar">
+            <button class="btn" id="btn-play-plan">Jouer contre ce plan</button>
+            <button class="btn" id="btn-ride-plan" title="Suivre ce plan pendant une vraie sortie, avec le GPS et un capteur de puissance : compteur du téléphone">Suivre ce plan en sortie</button>
           </div>
           <div class="tiles" id="res-tiles"></div>
           <h3>Temps par zone de puissance</h3>
@@ -147,6 +160,7 @@
             <span id="sec-label"></span>
           </div>
           <div class="table-wrap"><table class="simple num" id="res-seconds"></table></div>
+          <h3 data-vue="exporter">Emporter le plan</h3>
           <div class="toolbar">
             <button class="btn" id="btn-export-csv">Exporter le plan (CSV, chaque seconde)</button>
             <button class="btn" id="btn-split" title="Découpe le plan en tronçons à puissance constante ; les limites se modifient ensuite sur le profil d'élévation et sur la carte, avant l'export">Découper en tronçons</button>
@@ -155,8 +169,6 @@
             <button class="btn" id="btn-export-plan-fit" title="Entraînement structuré FIT (Garmin Edge, Wahoo, Karoo…) : une étape par tronçon, longueur en mètres et plage de puissance cible en watts">Entraînement (FIT)</button>
             <button class="btn" id="btn-export-plan-zwo" title="Entraînement ZWO (Zwift, Rouvy…) : étapes de durée donnée, puissance en % de la PMA">Entraînement (ZWO)</button>
             <button class="btn" id="btn-export-plan-mrc" title="Entraînement MRC (TrainerRoad, Golden Cheetah…) : minutes et % de la PMA">Entraînement (MRC)</button>
-            <button class="btn ghost" id="btn-play-plan">Jouer contre ce plan</button>
-            <button class="btn ghost" id="btn-ride-plan" title="Suivre ce plan pendant une vraie sortie, avec le GPS et un capteur de puissance : compteur du téléphone">Suivre ce plan en sortie</button>
           </div>
           <div class="toolbar" id="seg-bar" hidden>
             <span class="hint" id="seg-note"></span>
@@ -166,6 +178,7 @@
             <div class="table-wrap seg-table-wrap" id="seg-table-wrap" hidden><table class="simple num" id="seg-table"></table></div>
           </div>
         </div>
+        <p class="hint sans-plan" data-vue="exporter">Calcule d'abord la stratégie : elle s'exporte ensuite pour ton compteur (GPX, TCX, FIT) ou ton home trainer (ZWO, MRC).</p>
       </section>
     </aside>
   </main>

@@ -806,7 +806,7 @@
     const rules = G.rules || {};
     lines.push(h('p', { class: 'hint' }, rules.arcade
       ? 'Niveau Arcade : l\'effort, l\'endurance (glycogène) et l\'effort court (W′) ; ni chaleur, ni courbe de puissance record, ni hydratation.'
-      : 'Niveau Simulation : le modèle complet de la page de choix.'));
+      : 'Niveau Simulation : le modèle complet des réglages de la partie.'));
     const k = (keys, what) => h('div', null, ...keys.map((x) => h('kbd', null, x)), ' ', what);
     if (S.mode !== 'phone') lines.push(h('div', { class: 'keys h3-keys' },
       k(['↑', '↓'], 'effort ±5 % (Maj : ±25 %)'), k(['1', '…', '5'], 'effort 55, 75, 90, 100, 120 %'), k(['0'], 'roue libre'),

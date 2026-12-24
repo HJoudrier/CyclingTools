@@ -116,12 +116,14 @@
     const box = $('#hm-gear');
     if (!box) return;       // (la page d'accueil du site ne montre que le parcours et l'athlète)
     D.clear(box);
-    const row = (label, kind) => {
-      const d = describeCurrent(kind, project);
+    const row = (label, kind, vue) => {
+      const d = describeCurrent(kind, project), what = kind === 'bike' ? 'le vélo' : 'la tenue';
       return h('div', { class: 'hm-afull' + (d.empty ? ' is-empty' : '') },
-        h('small', { class: 'hm-slot-label' }, label), h('b', { class: 'hm-aname' }, d.title), h('p', { class: 'hm-arec' }, d.detail));
+        h('small', { class: 'hm-slot-label' }, label), h('b', { class: 'hm-aname' }, d.title), h('p', { class: 'hm-arec' }, d.detail),
+        h('div', { class: 'hm-acts' }, h('a', { class: 'btn', href: `${PAGE.bike}#${vue}`, 'aria-label': `Modifier ${what}` }, 'Modifier'),
+          h('button', { class: 'btn', type: 'button', id: `hm-pick-${kind}`, 'aria-label': `Changer ${what}`, onclick: () => openWizard('single', kind) }, 'Changer')));
     };
-    box.append(row('Vélo', 'bike'), row('Tenue & position', 'outfit'));
+    box.append(row('Vélo', 'bike', 'velo'), row('Tenue & position', 'outfit', 'tenue'));
   }
 
   /** Météo du projet (carte Météo) : source, nombre de portions ou jour de départ. */
@@ -131,7 +133,7 @@
     D.clear(box);
     const w = project.weather;
     if (!w || !w.enabled || !w.snapshot) {
-      box.appendChild(h('div', { class: 'hm-rempty' }, h('b', null, 'Aucune météo'), h('small', null, 'Air calme, température saisie dans la page Performance. Choisis une source ci-dessous.')));
+      box.appendChild(h('div', { class: 'hm-rempty' }, h('b', null, 'Aucune météo'), h('small', null, 'Air calme, température saisie sur la page Allure.')));
       return;
     }
     const count = (a) => (Array.isArray(a) ? a.length : 0);
@@ -712,8 +714,6 @@
     on('#hm-new-route', 'click', createRoute);
     on('#hm-pick-route', 'click', () => openWizard('single', 'route'));
     on('#hm-pick-athlete', 'click', () => openWizard('single', 'athlete'));
-    on('#hm-pick-bike', 'click', () => openWizard('single', 'bike'));
-    on('#hm-pick-outfit', 'click', () => openWizard('single', 'outfit'));
     adlg = $('#ath-dlg');
     on('#hm-add-athlete', 'click', openAddAthlete);
     on('#ath-form', 'submit', addAthlete);

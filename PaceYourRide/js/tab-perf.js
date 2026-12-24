@@ -175,6 +175,11 @@
         secPage = 0;
         T.hideSections();
         T.render();
+        // le résultat, d'où qu'on ait lancé le calcul : sa vue (menu.js), puis à l'écran (sur téléphone, les graphiques viennent de s'ouvrir au-dessus)
+        const time = $('#res-time');
+        time.dispatchEvent(new CustomEvent('wattlas:montre', { bubbles: true }));
+        const at = time.getBoundingClientRect();
+        if (at.top < 0 || at.bottom > window.innerHeight) time.scrollIntoView({ block: 'center' });
         store.emit('plan', res);
       } catch (e) {
         console.error(e);
@@ -182,7 +187,7 @@
       } finally {
         running = false;
         btn.disabled = false;
-        btn.textContent = 'Calculer la stratégie optimale';
+        btn.textContent = 'Calculer la stratégie';
         setTimeout(() => { bar.hidden = true; }, 400);
       }
     },

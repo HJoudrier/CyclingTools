@@ -405,10 +405,10 @@
     for (const v of pickViews) v.destroy();
     const route = chosen('route'), ath = chosen('athlete');
     pickViews = [PYR.libPick.routePicker(V.pickRoutes, { items: route ? [route] : [], pick: route ? route.id : '', onPick: () => {}, projectLabel: "Choisi dans Mes parcours",
-      extra: [{ label: "↩ Changer de parcours (Mes parcours et coureurs)", title: "Le parcours se choisit, se crée ou se modifie sur la page Mes parcours et coureurs", fn: goHome }],
-      emptyText: "Aucun parcours choisi : choisis ou crée un parcours sur la page Mes parcours et coureurs." })];
-    PYR.libPick.athletePicker(V.pickAth, { items: ath ? [ath] : [], pick: ath ? ath.id : '', onPick: () => {}, actions: () => [], emptyText: "Aucun athlète choisi : l'athlète par défaut est utilisé. Choisis-en un sur la page Mes parcours et coureurs." });
-    V.pickAth.querySelector('.gs-add').appendChild(h('button', { class: 'btn', type: 'button', onclick: goHome }, "↩ Changer d'athlète (Mes parcours et coureurs)"));
+      extra: [{ label: "Changer de parcours", title: "Le parcours se choisit, se crée ou se modifie dans la Bibliothèque", fn: goHome }],
+      emptyText: "Aucun parcours choisi : choisis ou crée un parcours dans la Bibliothèque." })];
+    PYR.libPick.athletePicker(V.pickAth, { items: ath ? [ath] : [], pick: ath ? ath.id : '', onPick: () => {}, actions: () => [], emptyText: "Aucun athlète choisi : l'athlète par défaut est utilisé. Choisis-en un dans la Bibliothèque." });
+    V.pickAth.querySelector('.gs-add').appendChild(h('button', { class: 'btn', type: 'button', onclick: goHome }, "Changer d'athlète"));
     for (const [kind, sel] of [['bike', V.pickBike], ['outfit', V.pickOutfit]]) {
       D.clear(sel);
       sel.appendChild(h('option', { value: 'none' }, 'Réglages par défaut'));
@@ -606,7 +606,7 @@
     const cols = Math.max(40, Math.min(p.n - 1, Math.floor(pw)));
     const curve = () => { for (let i = 0; i <= cols; i++) { const m = L0 * i / cols; if (i) ctx.lineTo(X(m), Y(eleAt(m))); else ctx.moveTo(X(m), Y(eleAt(m))); } };
     // repères : altitude (haut, bas) et kilomètres
-    ctx.font = '11px system-ui, sans-serif'; ctx.fillStyle = ink2; ctx.strokeStyle = border; ctx.lineWidth = 1;
+    ctx.font = '11px "Sofia Sans", system-ui, sans-serif'; ctx.fillStyle = ink2; ctx.strokeStyle = border; ctx.lineWidth = 1;
     ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
     for (const e of [hi, lo]) { ctx.beginPath(); ctx.moveTo(left, Y(e) + 0.5); ctx.lineTo(w - right, Y(e) + 0.5); ctx.stroke(); ctx.fillText(Math.round(e) + ' m', left - 4, Math.min(hgt - 20, Math.max(8, Y(e)))); }
     ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
@@ -631,7 +631,7 @@
       const x = X(c.s), yc = Y(eleAt(c.s)), kom = c.type === 'kom', color = kom ? '#d62828' : '#1d9a4a', by = Math.max(11, yc - 15);
       ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, by); ctx.lineTo(x, yc); ctx.stroke();
       ctx.beginPath(); ctx.arc(x, by, 9, 0, Math.PI * 2); ctx.fillStyle = kom ? '#fff' : color; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = kom ? color : '#fff'; ctx.stroke();
-      ctx.fillStyle = kom ? color : '#fff'; ctx.font = '700 10px system-ui, sans-serif'; ctx.fillText(CP_TEXT(c), x, by + 0.5);
+      ctx.fillStyle = kom ? color : '#fff'; ctx.font = '700 10px "Sofia Sans", system-ui, sans-serif'; ctx.fillText(CP_TEXT(c), x, by + 0.5);
     }
   }
 
@@ -1759,7 +1759,7 @@
     let pmax = cp * 1.25;
     for (const b of bars) pmax = Math.max(pmax, b.P * 1.1);
     const top = 16, bot = hgt - 16, X = (t) => t / horizon * w, Y = (p) => bot - Math.max(0, p) / pmax * (bot - top);
-    ctx.font = '700 11px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.font = '700 11px "Sofia Sans", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
     let t = 0, lastLbl = -99;
     for (const b of bars) {
       if (t >= horizon) break;
@@ -1775,14 +1775,14 @@
     // puissance critique
     const yc = Y(cp);
     ctx.strokeStyle = col.ink2; ctx.lineWidth = 1; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(0, yc); ctx.lineTo(w, yc); ctx.stroke(); ctx.setLineDash([]);
-    ctx.textAlign = 'right'; ctx.textBaseline = 'top'; ctx.font = '700 10px system-ui, sans-serif';
+    ctx.textAlign = 'right'; ctx.textBaseline = 'top'; ctx.font = '700 10px "Sofia Sans", system-ui, sans-serif';
     ctx.lineWidth = 3; ctx.strokeStyle = col.surface; ctx.strokeText('PC', w - 2, yc + 2); ctx.fillStyle = col.ink2; ctx.fillText('PC', w - 2, yc + 2);
     // maintenant
     const nx = X(past);
     ctx.strokeStyle = col.ink; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(nx, top - 2); ctx.lineTo(nx, bot + 1); ctx.stroke();
     ctx.fillStyle = col.ink; ctx.beginPath(); ctx.moveTo(nx - 5, top - 8); ctx.lineTo(nx + 5, top - 8); ctx.lineTo(nx, top - 2); ctx.closePath(); ctx.fill();
     // graduations : toutes les 5 min
-    ctx.font = '10px system-ui, sans-serif'; ctx.fillStyle = col.ink2; ctx.textBaseline = 'alphabetic';
+    ctx.font = '10px "Sofia Sans", system-ui, sans-serif'; ctx.fillStyle = col.ink2; ctx.textBaseline = 'alphabetic';
     for (let m = 0; m <= FRISE_MIN; m += 5) {
       const x = X(past + m * 60);
       ctx.textAlign = m === 0 ? (x < 20 ? 'left' : 'center') : x > w - 24 ? 'right' : 'center';
@@ -1802,9 +1802,9 @@
     const X = (s) => left + U.clamp(s / L, 0, 1) * (w - left - right), Y = (f) => bot - U.clamp(f, 0, 1) * (bot - top);
     // fringale, grille et axes
     ctx.fillStyle = col.badBg; ctx.fillRect(left, Y(0.2), w - left - right, bot - Y(0.2));
-    ctx.font = '700 10px system-ui, sans-serif'; ctx.fillStyle = col.bad; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillText('fringale', left + 4, bot - 4);
+    ctx.font = '700 10px "Sofia Sans", system-ui, sans-serif'; ctx.fillStyle = col.bad; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillText('fringale', left + 4, bot - 4);
     ctx.strokeStyle = col.border; ctx.lineWidth = 1;
-    ctx.font = '10px system-ui, sans-serif'; ctx.fillStyle = col.ink2; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    ctx.font = '10px "Sofia Sans", system-ui, sans-serif'; ctx.fillStyle = col.ink2; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
     for (const f of [0, 0.5, 1]) { ctx.beginPath(); ctx.moveTo(left, Y(f)); ctx.lineTo(w - right, Y(f)); ctx.stroke(); ctx.fillText(Math.round(f * 100) + '', left - 4, Y(f)); }
     ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
     const stepKm = L > 120000 ? 50 : L > 50000 ? 25 : L > 20000 ? 10 : 5;
@@ -1836,7 +1836,7 @@
     if (fc) {
       path(fc.s, fc.hyd, fc.s.length, col.low, 2, [6, 4]); path(fc.s, fc.G, fc.s.length, col.gly, 2.5, [6, 4]);
       const at = (s) => { let i = 1; while (i < fc.s.length - 1 && fc.s[i] < s) i++; const a = fc.s[i - 1], b = fc.s[i], q = b > a ? U.clamp((s - a) / (b - a), 0, 1) : 0; return fc.G[i - 1] + (fc.G[i] - fc.G[i - 1]) * q; };
-      ctx.font = '800 10px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '800 10px "Sofia Sans", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       for (const mk of run.fcMarks || []) {
         if (mk.s < g.s || mk.s > L) continue;
         const x = X(mk.s), y = Math.max(top + 8, Y(at(mk.s)) - 12);
@@ -1844,7 +1844,7 @@
         ctx.fillStyle = '#000'; ctx.fillText(Fu.FOODS[mk.kind] && Fu.FOODS[mk.kind].cat === 'bar' ? 'B' : 'G', x, y + 0.5);
       }
       const last = fc.s.length - 1;
-      ctx.font = '800 11px system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+      ctx.font = '800 11px "Sofia Sans", system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
       const yG = Y(fc.G[last]), yH = Y(fc.hyd[last]), lab = (y, other) => Math.max(top + 12, Math.abs(y - other) < 13 && y <= other ? Math.min(y, other - 13) : y - 3);
       ctx.fillStyle = col.gly; ctx.fillText(Math.round(fc.G[last] * 100) + ' %', w - right - 2, lab(yG, yH));
       ctx.fillStyle = col.low; ctx.fillText(Math.round(fc.hyd[last] * 100) + ' %', w - right - 2, lab(yH, yG));
@@ -1914,7 +1914,7 @@
     for (let i = 0; i <= cols; i++) { const x = X(a + (b - a) * i / cols), y = Y(el[i]); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
     ctx.stroke();
     // limites de tronçons (mode proche) et étiquettes de puissance
-    ctx.font = '11px system-ui, sans-serif'; ctx.textBaseline = 'top';
+    ctx.font = '11px "Sofia Sans", system-ui, sans-serif'; ctx.textBaseline = 'top';
     if (near) {
       ctx.fillStyle = ink; ctx.strokeStyle = 'rgba(128,128,128,0.5)'; ctx.lineWidth = 1;
       let lastX = -99;
@@ -1927,7 +1927,7 @@
     }
     // défi : lignes des sprints et des sommets, puis les coureurs virtuels
     if (run.mix) {
-      ctx.lineWidth = 2; ctx.font = '700 10px system-ui, sans-serif'; ctx.textBaseline = 'top'; ctx.textAlign = 'center';
+      ctx.lineWidth = 2; ctx.font = '700 10px "Sofia Sans", system-ui, sans-serif'; ctx.textBaseline = 'top'; ctx.textAlign = 'center';
       for (const cp of run.mix.cps) {
         if (cp.type === 'finish' || cp.s < a || cp.s > b) continue;
         const x = X(cp.s), col = cp.type === 'sprint' ? '#1d9a4a' : '#d62828';

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -10,29 +10,26 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400..600&family=JetBrains+Mono:wght@400;600&display=swap">
 <style>
-/* Même identité que le rapport « Modèle physiologique du cycliste » (DocModelePhysioCycliste.html) : carnet de labo d'équipe cycliste,
-   encre bleu nuit, titres condensés façon dossard, pastille jaune maillot. Sommaire collant à gauche sur grand écran. */
+/* La charte de Wattlas (Commun/css/plein.css) : fond aubergine, titres Anybody, texte Sofia Sans, orange pour ce qui compte. Sommaire collant à gauche sur
+   grand écran. L'impression repasse en clair (la palette de :root). */
+@font-face{font-family:Anybody;src:url(Commun/polices/anybody.woff2) format('woff2');font-weight:500 900;font-stretch:50% 150%;font-display:swap}
+@font-face{font-family:'Sofia Sans';src:url(Commun/polices/sofia-sans.woff2) format('woff2');font-weight:400 800;font-display:swap}
 :root{
   --bg:#F1F3F6; --surface:#FCFCFB; --surface-2:#E9EDF2; --ink:#121925; --ink-2:#465163; --muted:#6F7A8C;
   --rule:#D6DCE4; --accent:#1D55B0; --accent-ink:#163F86; --jaune:#F2C200; --jaune-ink:#1B1600;
   --code:#EDF0F4; --warn:#B4531A; --ok:#1F7A3A; --bad:#B42318;
   --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100; --s5:#e87ba4; --s6:#6250d6;
-  --f-display:"Archivo","Arial Narrow","Roboto Condensed",system-ui,sans-serif;
-  --f-body:"Source Serif 4","Iowan Old Style","Charter","Georgia",serif;
+  --f-display:Anybody,'Arial Black',system-ui,sans-serif;
+  --f-body:'Sofia Sans',system-ui,sans-serif;
   --f-mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
-  --f-ui:system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-ui:'Sofia Sans',system-ui,sans-serif;
   --measure:72ch; --r:6px;
 }
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#0E1116; --surface:#181B21; --surface-2:#20252D; --ink:#E8ECF2; --ink-2:#B4BDCB; --muted:#8792A3;
-  --rule:#2C333D; --accent:#7FAEF5; --accent-ink:#A9C8FA; --jaune:#E5B800; --jaune-ink:#1B1600;
-  --code:#1E232B; --warn:#F09A62; --ok:#5CC27A; --bad:#F47C70;
-  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --s5:#d55181; --s6:#9085e9; color-scheme:dark;}}
 :root[data-theme="dark"]{
-  --bg:#0E1116; --surface:#181B21; --surface-2:#20252D; --ink:#E8ECF2; --ink-2:#B4BDCB; --muted:#8792A3;
-  --rule:#2C333D; --accent:#7FAEF5; --accent-ink:#A9C8FA; --jaune:#E5B800; --jaune-ink:#1B1600;
-  --code:#1E232B; --warn:#F09A62; --ok:#5CC27A; --bad:#F47C70;
-  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --s5:#d55181; --s6:#9085e9; color-scheme:dark;}
+  --bg:#181428; --surface:#221D38; --surface-2:#2E2849; --ink:#FFFFFF; --ink-2:#D3CFE2; --muted:#AAA4C2;
+  --rule:#3F3860; --accent:#FF8A48; --accent-ink:#FFB287; --jaune:#FF6A1A; --jaune-ink:#1C1330;
+  --code:#2E2849; --warn:#FFC04D; --ok:#5FDC8C; --bad:#FF8A80;
+  --s1:#4AA3FF; --s2:#FF7A33; --s3:#35C49A; --s4:#F5B62E; --s5:#F07CA8; --s6:#A99BFF; color-scheme:dark;}
 *{box-sizing:border-box}
 html{scroll-padding-top:16px}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:17px;line-height:1.6;
@@ -42,15 +39,15 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-off
 .page{max-width:1260px;margin:0 auto;display:grid;grid-template-columns:250px minmax(0,1fr);gap:48px;padding-block:28px 80px}
 @media (max-width:980px){.page{grid-template-columns:minmax(0,1fr);gap:0}.toc{display:none}}
 /* sommaire */
-.toc{position:sticky;top:16px;align-self:start;max-height:calc(100vh - 32px);overflow:auto;font-family:var(--f-ui);font-size:13px;line-height:1.35;padding-right:8px}
-.toc h2{font-family:var(--f-display);font-stretch:75%;font-weight:700;text-transform:uppercase;letter-spacing:.08em;font-size:12px;color:var(--muted);margin:0 0 10px}
+.toc{position:sticky;top:16px;align-self:start;max-height:calc(100vh - 32px);overflow:auto;font-family:var(--f-ui);font-size:15px;line-height:1.3;padding-right:8px}
+.toc h2{font-family:var(--f-display);font-stretch:75%;font-weight:700;font-size:16px;color:var(--ink);margin:0 0 10px}
 .toc ol{list-style:none;margin:0;padding:0;display:grid;gap:2px}
-.toc a{display:grid;grid-template-columns:26px 1fr;gap:6px;padding:4px 6px;border-radius:4px;color:var(--ink-2);text-decoration:none}
+.toc a{display:grid;grid-template-columns:26px 1fr;gap:6px;padding:7px 8px;border-radius:9px;color:var(--ink-2);text-decoration:none}
 .toc a:hover{background:var(--surface-2);color:var(--ink)}
-.toc a.on{background:var(--surface);color:var(--ink);box-shadow:inset 3px 0 0 var(--jaune)}
+.toc a.on{background:#fff;color:#1C1330} .toc a.on .n{color:#1C1330}
 .toc .n{font-family:var(--f-mono);font-size:11px;color:var(--muted);padding-top:1px}
 .toc ol ol{margin:2px 0 4px 32px;gap:0}
-.toc ol ol a{grid-template-columns:1fr;padding:2px 6px;font-size:12.5px}
+.toc ol ol a{grid-template-columns:1fr;padding:2px 6px;font-size:14px}
 .mtoc{display:none;margin:0 0 24px;font-family:var(--f-ui);font-size:14px}
 @media (max-width:980px){.mtoc{display:block}}
 .mtoc summary{cursor:pointer;font-weight:600}
@@ -58,20 +55,20 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-off
 main{min-width:0}
 /* en-tête */
 .hero{padding-block:8px 26px;border-bottom:1px solid var(--rule);margin-bottom:28px}
-.kicker{font-family:var(--f-display);font-stretch:80%;font-weight:600;text-transform:uppercase;letter-spacing:.12em;font-size:13px;color:var(--ink-2);display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.kicker{font-family:var(--f-ui);font-weight:600;font-size:16px;padding-right:120px;color:var(--ink-2);display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .dossard{background:var(--jaune);color:var(--jaune-ink);padding:2px 8px;border-radius:3px;font-weight:800;letter-spacing:.06em}
-h1{font-family:var(--f-display);font-stretch:68%;font-weight:800;font-size:clamp(40px,7vw,74px);line-height:.95;margin:14px 0;text-wrap:balance;text-transform:uppercase}
+h1{font-family:var(--f-display);font-stretch:125%;font-weight:850;font-size:clamp(28px,5.4vw,60px);line-height:1.02;margin:14px 0;text-wrap:balance}
 .lede{font-size:19px;color:var(--ink-2);max-width:var(--measure);margin:0}
 .meta{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:16px;font-family:var(--f-ui);font-size:13px;color:var(--muted)}
 .meta b{color:var(--ink);font-weight:600}
 .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:var(--r);overflow:hidden;margin-top:22px}
 .facts div{background:var(--surface);padding:12px 14px}
-.facts .v{font-family:var(--f-display);font-stretch:75%;font-weight:700;font-size:28px;line-height:1}
+.facts .v{font-family:var(--f-display);font-stretch:110%;font-weight:850;font-size:28px;line-height:1}
 .facts .l{font-family:var(--f-ui);font-size:12px;color:var(--muted);margin-top:4px}
 /* filtre de lecture */
 .reader{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:20px;font-family:var(--f-ui);font-size:13px;color:var(--ink-2)}
 .seg{display:inline-flex;border:1px solid var(--rule);border-radius:6px;overflow:hidden;background:var(--surface)}
-.seg button{font:inherit;border:0;background:none;color:var(--ink-2);padding:6px 12px;cursor:pointer}
+.seg button{min-height:44px;font:inherit;font-weight:700;border:0;background:none;color:var(--ink-2);padding:6px 12px;cursor:pointer}
 .seg button + button{border-left:1px solid var(--rule)}
 .seg button[aria-pressed="true"]{background:var(--accent);color:var(--surface)}
 body.only-user .exp{display:none}
@@ -80,9 +77,9 @@ section.sec{padding-block:28px 12px;border-top:1px solid var(--rule)}
 section.sec:first-of-type{border-top:0}
 .sec-h{display:flex;align-items:baseline;gap:12px;margin:0 0 14px}
 .sec-h .num{font-family:var(--f-mono);font-size:13px;font-weight:600;background:var(--jaune);color:var(--jaune-ink);border-radius:3px;padding:1px 7px;flex:none;transform:translateY(-4px)}
-h2{font-family:var(--f-display);font-stretch:72%;font-weight:750;font-size:clamp(28px,4vw,38px);line-height:1.05;margin:0;text-wrap:balance}
-h3{font-family:var(--f-display);font-stretch:85%;font-weight:700;font-size:21px;line-height:1.2;margin:28px 0 8px;text-wrap:balance}
-h4{font-family:var(--f-ui);font-weight:650;font-size:14px;letter-spacing:.02em;text-transform:uppercase;color:var(--ink-2);margin:20px 0 6px}
+h2{font-family:var(--f-display);font-stretch:118%;font-weight:850;font-size:clamp(23px,3.2vw,34px);line-height:1.05;margin:0;text-wrap:balance}
+h3{font-family:var(--f-ui);font-weight:800;font-size:21px;line-height:1.2;margin:28px 0 8px;text-wrap:balance}
+h4{font-family:var(--f-ui);font-weight:800;font-size:17px;color:var(--ink-2);margin:20px 0 6px}
 p,ul,ol,dl{max-width:var(--measure)}
 p{margin:0 0 12px}
 ul,ol{padding-left:1.25em;margin:0 0 12px}
@@ -188,10 +185,12 @@ footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--rule);font-fa
 @media (max-width:600px){body{font-size:16px}.eq .f{font-size:16px}}
 @media print{.toc,.reader,.mtoc{display:none}.page{display:block}.exp{break-inside:avoid}figure.fig{break-inside:avoid}}
 .home-brand{position:fixed;top:10px;right:max(16px,env(safe-area-inset-right,0px));z-index:50;display:flex;align-items:center;gap:8px;padding:5px 12px 5px 6px;border:1px solid var(--rule);border-radius:999px;background:var(--surface);color:var(--accent);font-family:var(--f-ui);font-weight:700;font-size:14px;text-decoration:none;box-shadow:0 1px 6px rgba(0,0,0,.08)}.home-brand span{color:var(--ink)}.home-brand:hover{border-color:var(--accent)}@media (max-width:600px){.home-brand span{display:none}.home-brand{padding:5px}}
+/* retour à l'accueil : le nom, comme sur les autres pages */
+.home-brand{padding:0 16px;min-height:44px;color:var(--ink);font-family:var(--f-display);font-stretch:120%;font-weight:850} .home-brand span{display:inline!important}
 </style>
 </head>
 <body>
-<a class="home-brand" href="index.html" title="Retour à l'accueil" aria-label="Wattlas — retour à l'accueil"><img src="Commun/img/marque/wattlas.svg" alt="" width="26" height="26"><span>Wattlas</span></a>
+<a class="home-brand" href="index.html" title="Retour à l'accueil" aria-label="Wattlas — retour à l'accueil"><span>Wattlas</span></a>
 <div class="page">
 
 <nav class="toc" aria-label="Sommaire">
@@ -294,7 +293,7 @@ footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--rule);font-fa
       <path class="ln" d="M180,96 C215,96 225,115 258,118" marker-end="url(#m1)"/>
       <path class="ln" d="M180,150 C215,150 225,135 258,132" marker-end="url(#m1)"/>
       <path class="ln" d="M180,204 C220,204 220,150 258,146" marker-end="url(#m1)"/>
-      <rect class="bx ok" x="560" y="16" width="190" height="56" rx="6"/><text class="t" x="655" y="40" text-anchor="middle">Optimiseur</text><text class="ts" x="655" y="58" text-anchor="middle">page Pacing optimal</text>
+      <rect class="bx ok" x="560" y="16" width="190" height="56" rx="6"/><text class="t" x="655" y="40" text-anchor="middle">Optimiseur</text><text class="ts" x="655" y="58" text-anchor="middle">page Allure</text>
       <rect class="bx ok" x="560" y="97" width="190" height="56" rx="6"/><text class="t" x="655" y="121" text-anchor="middle">Mode jeu</text><text class="ts" x="655" y="139" text-anchor="middle">course, défis, direct</text>
       <rect class="bx ok" x="560" y="178" width="190" height="56" rx="6"/><text class="t" x="655" y="202" text-anchor="middle">Compteur</text><text class="ts" x="655" y="220" text-anchor="middle">compteur au guidon</text>
       <path class="ln" d="M558,44 C510,44 510,105 472,110" marker-end="url(#m1)"/>
@@ -341,6 +340,9 @@ footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--rule);font-fa
     </svg></div>
   </figure>
 
+  <h3>S'y retrouver</h3>
+  <p>L'accueil mène aux quatre parties : <b>Jouer</b>, <b>S'entraîner</b>, <b>Préparer</b> et <b>Rouler</b>. Dans Préparer, les pages sont en haut de l'écran, ou en bas sur téléphone : <b>Projet</b> (ce qui sert partout), <b>Bibliothèque</b> (choisir un parcours ou un coureur), <b>Parcours</b>, <b>Athlète</b>, <b>Équipement</b> et <b>Allure</b>. Le menu, à droite, donne l'export, l'import et la réinitialisation du projet. Les pages longues sont découpées en vues : par exemple Profil, Puissance, Physiologie, Sortie simulée et Importer mes sorties pour l'athlète.</p>
+
   <h3>1. Le parcours</h3>
   <p>Sur la page <b>Parcours</b>, chaque clic sur la carte ajoute un point de passage ; le tracé suit les routes à vélo (routage BRouter) ou va en ligne droite. On peut aussi importer un fichier GPX. L'altitude vient d'un modèle numérique de terrain (Copernicus, maille de 90 m) si le fichier n'en contient pas. Au-dessus de la carte, le nom du parcours (un clic pour le modifier), sa distance, son D+ et son D− ; sur la carte, les outils de tracé : recherche de lieu, mode de tracé, annuler et rétablir (<kbd>Ctrl</kbd>+<kbd>Z</kbd>, <kbd>Ctrl</kbd>+<kbd>Y</kbd>), boucler, inverser, centrer, effacer. Sous la carte, le profil est coloré par la pente ; les montées principales sont détectées et classées.</p>
   <ul>
@@ -356,10 +358,10 @@ footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--rule);font-fa
   <div class="note user"><b>Le bon réflexe</b>Saisissez au moins quelques records réels (5 s, 1 min, 5 min, 20 min, 60 min) : toute la physiologie en découle. Le bouton <b>« Estimer le profil depuis mes sorties »</b> les tire de vos fichiers FIT, GPX ou TCX, ou de l'archive d'export d'un compte Strava (chapitre <a href="#histo">11</a>).</div>
 
   <h3>3. L'équipement</h3>
-  <p>La page <b>Équipements</b> décrit le vélo (poids, cadre, roues, pneus, chaîne) et le cycliste dessus (casque, lunettes, tenue, chaussettes, chaussures, pilosité, position). Il en déduit la masse, la traînée aérodynamique <i>CdA</i>, le coefficient de roulement <i>Crr</i> et le rendement de la transmission (chapitre <a href="#meca">04</a>). Un CdA mesuré peut remplacer l'estimation ; la calibration depuis une sortie réelle (fichier avec puissance) l'estime. Le <b>Magasin</b> montre l'effet de chaque article sur la vitesse.</p>
+  <p>La page <b>Équipement</b> décrit le vélo (poids, cadre, roues, pneus, chaîne) et le cycliste dessus (casque, lunettes, tenue, chaussettes, chaussures, pilosité, position). Il en déduit la masse, la traînée aérodynamique <i>CdA</i>, le coefficient de roulement <i>Crr</i> et le rendement de la transmission (chapitre <a href="#meca">04</a>). Un CdA mesuré peut remplacer l'estimation ; la calibration depuis une sortie réelle (fichier avec puissance) l'estime. Le <b>Magasin</b> montre l'effet de chaque article sur la vitesse.</p>
 
   <h3>4. La performance : le plan optimal</h3>
-  <p>La page <b>Pacing optimal</b> calcule la stratégie : la puissance à développer à chaque seconde. On y règle la vitesse de départ, la prudence en virage, la vitesse maximale en descente, la <b>forme</b> (100 % = vos capacités ; 95 % garde une marge de 5 %), l'<b>algorithme</b> (hybride par défaut, analytique ou descente de gradient) et, en option, le <b>modèle physiologique</b>. Le résultat donne le temps optimal, l'écart avec la meilleure puissance constante tenable, des graphiques synchronisés (altitude, puissance, vitesse, W′bal) et des exports pour compteur (GPX, TCX, FIT, ZWO, MRC), découpés en tronçons modifiables.</p>
+  <p>La page <b>Allure</b> calcule la stratégie : la puissance à développer à chaque seconde. On y règle la vitesse de départ, la prudence en virage, la vitesse maximale en descente, la <b>forme</b> (100 % = vos capacités ; 95 % garde une marge de 5 %), l'<b>algorithme</b> (hybride par défaut, analytique ou descente de gradient) et, en option, le <b>modèle physiologique</b>. Le résultat donne le temps optimal, l'écart avec la meilleure puissance constante tenable, des graphiques synchronisés (altitude, puissance, vitesse, W′bal) et des exports pour compteur (GPX, TCX, FIT, ZWO, MRC), découpés en tronçons modifiables.</p>
   <div class="note user"><b>Lire le plan</b>Le plan pousse dans les montées et le vent de face, et récupère dans les descentes et le vent de dos : à effort égal, un watt rapporte plus de temps quand on va lentement. La courbe W′bal descend au-dessus de la puissance critique et remonte en dessous ; un plan optimal la vide exactement là où cela rapporte le plus, souvent au sommet du dernier col ou sur la ligne.</div>
 
   <h3>5. Le mode jeu</h3>
@@ -572,7 +574,7 @@ footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--rule);font-fa
   <h4>Le vent et les rafales</h4>
   <p>Le vent est projeté sur le cap de la route, lissé sur sept cellules (≈ 70 m) pour qu'un tracé en zigzag ne fasse pas tourner le vent à chaque mètre : <i>w</i><sub>h</sub> = <i>W</i> cos(α) vient de face, <i>w</i><sub>c</sub> = <i>W</i> |sin α| de côté, α étant l'angle entre la provenance du vent et le cap. Le vent météo, mesuré à 10 m, est ramené à hauteur de cycliste (× 0,7). Les rafales sont un processus pseudo-aléatoire reproductible : des bouffées arrivent en moyenne toutes les 13 s, avec une amplitude, une montée (1 à 3 s), un palier (1 à 4 s) et une retombée (2 à 6 s) tirées au hasard ; la série est recentrée (moyenne nulle) et normalisée (pics à 1), puis multipliée par l'écart entre la rafale et le vent moyen.</p>
   <h4>Les virages et le freinage</h4>
-  <p>Le rayon de courbure du tracé, mesuré sur ±2 cellules, limite la vitesse par l'accélération latérale tolérée (réglage « prudence en virage ») : <i>v</i> ≤ √(<i>a</i><sub>lat</sub> · <i>R</i>). Une vitesse maximale absolue s'y ajoute (réglage de la page Pacing optimal). Un passage arrière impose ensuite de pouvoir freiner à temps : <i>v</i><sub>i</sub> ≤ √(<i>v</i><sub>i+1</sub>² + 2 <i>a</i><sub>frein</sub> Δ<i>s</i>), avec <i>a</i><sub>frein</sub> = 3,5 m/s² (moins sur route mouillée).</p>
+  <p>Le rayon de courbure du tracé, mesuré sur ±2 cellules, limite la vitesse par l'accélération latérale tolérée (réglage « prudence en virage ») : <i>v</i> ≤ √(<i>a</i><sub>lat</sub> · <i>R</i>). Une vitesse maximale absolue s'y ajoute (réglage de la page Allure). Un passage arrière impose ensuite de pouvoir freiner à temps : <i>v</i><sub>i</sub> ≤ √(<i>v</i><sub>i+1</sub>² + 2 <i>a</i><sub>frein</sub> Δ<i>s</i>), avec <i>a</i><sub>frein</sub> = 3,5 m/s² (moins sur route mouillée).</p>
   <h4>Les limites du pédalage</h4>
   <ul>
     <li>Au démarrage, la force à la roue est plafonnée à max(200 N ; 0,45 × poids du cycliste) : on ne transmet pas une puissance infinie à vitesse nulle.</li>
@@ -600,7 +602,7 @@ d ← ½(v + v<sub>n</sub>)
 <span class="k">si</span> s + d ≥ L : t<sub>arrivée</sub> ← t + (L − s)/d ; arrivé ← vrai             <span class="c">// chrono interpolé dans la seconde</span>
 s ← s + d ; v ← v<sub>n</sub> ; t ← t + 1</pre>
     <h4>Puissance et vitesse d'équilibre</h4>
-    <p>En régime établi (accélération nulle), la puissance nécessaire pour tenir la vitesse <i>v</i> est <i>P</i>(<i>v</i>) = [<i>m g</i>(sin θ + C<sub>rr</sub> cos θ) + ½ ρ CdA |<i>v</i><sub>air</sub>| <i>v</i><sub>a</sub>] · <i>v</i> / η (<code>physics.steadyPower</code>) ; la vitesse pour une puissance donnée s'obtient par dichotomie (<code>steadySpeed</code>). Ces deux fonctions servent aux tableaux puissance → vitesse de la page Équipements, au magasin et à l'algorithme analytique, qui écrit <i>P</i>(<i>v</i>) = <i>A v</i> + <i>k v</i> |<i>v</i><sub>air</sub>| (<i>v</i> + <i>w</i><sub>h</sub>) avec <i>A</i> = <i>m g</i>(sin θ + C<sub>rr</sub> cos θ)/η et <i>k</i> = ½ ρ CdA / η (chapitre <a href="#optim-pontryagin">09</a>).</p>
+    <p>En régime établi (accélération nulle), la puissance nécessaire pour tenir la vitesse <i>v</i> est <i>P</i>(<i>v</i>) = [<i>m g</i>(sin θ + C<sub>rr</sub> cos θ) + ½ ρ CdA |<i>v</i><sub>air</sub>| <i>v</i><sub>a</sub>] · <i>v</i> / η (<code>physics.steadyPower</code>) ; la vitesse pour une puissance donnée s'obtient par dichotomie (<code>steadySpeed</code>). Ces deux fonctions servent aux tableaux puissance → vitesse de la page Équipement, au magasin et à l'algorithme analytique, qui écrit <i>P</i>(<i>v</i>) = <i>A v</i> + <i>k v</i> |<i>v</i><sub>air</sub>| (<i>v</i> + <i>w</i><sub>h</sub>) avec <i>A</i> = <i>m g</i>(sin θ + C<sub>rr</sub> cos θ)/η et <i>k</i> = ½ ρ CdA / η (chapitre <a href="#optim-pontryagin">09</a>).</p>
   </div>
 </section>
 
@@ -678,7 +680,7 @@ s ← s + d ; v ← v<sub>n</sub> ; t ← t + 1</pre>
         effets ← routeMouillée(wx.mouillé, T, wx.HR, wx.rafale)
         c.C<sub>rr</sub> ← C<sub>rr</sub>·crrF[i]·effets.crrK ;  c.v<sub>lim</sub> ← vLim[i]·effets.vlimK
         c.chaleur ← facteurChaleur(T, wx.HR) ;  c.T<sub>app</sub> ← indiceChaleur(T, wx.HR)
-    <span class="k">sinon</span> : valeurs des portions de vent et de la température de la page Pacing optimal
+    <span class="k">sinon</span> : valeurs des portions de vent et de la température de la page Allure
     c.k<sub>abri</sub> ← 1 ; c.arrêt ← faux ; c.v<sub>cap</sub> ← ∞                   <span class="c">// réglés ensuite par race.js en course</span></pre>
     <p>La stratégie optimale suit le <b>vent moyen</b> (sans rafales) pour fixer sa vitesse cible : on ne « chasse » pas une rafale qu'on ne peut pas prévoir. Le plan est ensuite rejoué avec les rafales pour vérifier qu'il reste faisable.</p>
   </div>
@@ -756,7 +758,7 @@ s ← s + d ; v ← v<sub>n</sub> ; t ← t + 1</pre>
   <div class="tw"><table>
     <thead><tr><th>Facteur</th><th>Effet</th><th>Statut</th></tr></thead>
     <tbody>
-      <tr><td>Forme (page Pacing optimal)</td><td>× forme (100 % par défaut ; 95 % = marge de sécurité ; plus de 100 % pour tester une surforme).</td><td><span class="tag app">appli</span></td></tr>
+      <tr><td>Forme (page Allure)</td><td>× forme (100 % par défaut ; 95 % = marge de sécurité ; plus de 100 % pour tester une surforme).</td><td><span class="tag app">appli</span></td></tr>
       <tr><td>Forme du jour (jeu)</td><td>Tirée au départ : CP2 −6 % au plus, W′ −12 % au plus (lois puissance 1,6, la plupart du temps faibles) ; la courbe record suit, les durées longues avec CP2, les courtes avec W′.</td><td><span class="tag cal">calage</span></td></tr>
       <tr><td>Fringale (alimentation simple)</td><td>Réserve de glycogène ≈ 6,5 g/kg ; sous 20 %, capacité réduite jusqu'à −30 % à vide.</td><td><span class="tag cal">calage</span></td></tr>
       <tr><td>Déshydratation (alimentation simple)</td><td>Au-delà de 1,5 % du poids perdu, −2,5 % de capacité par % supplémentaire.</td><td><span class="tag cal">calage</span></td></tr>
@@ -792,7 +794,7 @@ H[t+1] ← H[t] + P</pre>
 <!-- ===================================================================================================== 07 -->
 <section class="sec" id="physio">
   <div class="sec-h"><span class="num">07</span><h2>Modèle physiologique couplé</h2></div>
-  <p>La signature de puissance décrit un athlète <b>frais</b>. Pendant quatre heures de course, elle se dégrade : le glycogène baisse, le corps chauffe, l'eau manque, les fibres rapides se fatiguent, l'altitude prive les muscles d'oxygène. Le modèle physiologique (<code>Commun/js/engine/metabo.js</code>, option « Modèle physiologique détaillé » du jeu, réserves de le compteur, option de la page Pacing optimal) simule tout cela seconde par seconde et en déduit, à chaque instant, une <b>signature effective</b> : CP2<sub>e</sub>, CP1<sub>e</sub>, W′<sub>e</sub>, Pmax<sub>e</sub>. Il reprend le rapport « Modèle physiologique du cycliste » v1.1<cite data-k="pyr_physio"></cite>, qui détaille chaque module avec ses figures interactives ; cette section décrit ce qui est codé.</p>
+  <p>La signature de puissance décrit un athlète <b>frais</b>. Pendant quatre heures de course, elle se dégrade : le glycogène baisse, le corps chauffe, l'eau manque, les fibres rapides se fatiguent, l'altitude prive les muscles d'oxygène. Le modèle physiologique (<code>Commun/js/engine/metabo.js</code>, option « Modèle physiologique détaillé » du jeu, réserves de le compteur, option de la page Allure) simule tout cela seconde par seconde et en déduit, à chaque instant, une <b>signature effective</b> : CP2<sub>e</sub>, CP1<sub>e</sub>, W′<sub>e</sub>, Pmax<sub>e</sub>. Il reprend le rapport « Modèle physiologique du cycliste » v1.1<cite data-k="pyr_physio"></cite>, qui détaille chaque module avec ses figures interactives ; cette section décrit ce qui est codé.</p>
   <figure class="fig">
     <div class="fh"><span class="ft">Trois couches qui échangent dans les deux sens</span><span class="fn">Figure 9</span></div>
     <div class="scroll"><svg class="dia" viewBox="0 0 960 360" role="img" aria-label="Couche rapide (signature), couche lente (états physiologiques), couche perception (commande centrale)">
@@ -1189,7 +1191,7 @@ t ← t + 1 ;  f ← facteurs(nouvel état)                          <span class
 <!-- ===================================================================================================== 09 -->
 <section class="sec" id="optim">
   <div class="sec-h"><span class="num">09</span><h2>Optimisation de la stratégie</h2></div>
-  <p>La page Pacing optimal cherche le <b>plan d'allure</b> qui boucle le parcours le plus vite possible : la puissance à développer à chaque seconde. L'intuition est connue des rouleurs : un watt rapporte plus de temps quand on va lentement (montée, vent de face) que quand on va vite (descente, vent de dos), où la traînée en avale l'essentiel. La difficulté est que la réserve n'est pas infinie : chaque effort au-dessus de la puissance critique creuse W′, et la courbe record borne toutes les durées à la fois. Trois algorithmes sont proposés :</p>
+  <p>La page Allure cherche le <b>plan d'allure</b> qui boucle le parcours le plus vite possible : la puissance à développer à chaque seconde. L'intuition est connue des rouleurs : un watt rapporte plus de temps quand on va lentement (montée, vent de face) que quand on va vite (descente, vent de dos), où la traînée en avale l'essentiel. La difficulté est que la réserve n'est pas infinie : chaque effort au-dessus de la puissance critique creuse W′, et la courbe record borne toutes les durées à la fois. Trois algorithmes sont proposés :</p>
   <div class="cols">
     <div class="card"><h4>Analytique</h4><p>Résout les conditions d'optimalité (principe de Pontryagin) : une vitesse cible en chaque point, un « prix » du W′ et un prix de l'endurance ajustés par tir. Rapide (quelques secondes), précis sur la plupart des parcours.</p></div>
     <div class="card"><h4>Descente de gradient</h4><p>Part d'un plan faisable et le corrige par petites touches, directement sur le simulateur seconde par seconde, en respectant à chaque pas toutes les contraintes. Plus lente, sans hypothèse quasi statique.</p></div>
@@ -1452,7 +1454,7 @@ endK ← 1 ; capS, wS ← nuls (capacité entière) ; tenu ← ∅ ; non_tenu �
     <li><b>Mode démo</b> : un cycliste simulé roule à votre place (×1 à ×50, avec un biais sur la consigne) ; « Coup de mou » et « Attaque » provoquent des écarts pour voir le recalcul.</li>
     <li><b>Rejouer une sortie enregistrée</b> (FIT, GPX, TCX) sur le même parcours : positions, vitesse, puissance, cœur et cadence sont rejoués seconde par seconde, et le compteur les suit comme une vraie sortie.</li>
     <li><b>Reprise</b> : la sortie est enregistrée toutes les 15 s ; après un rechargement, la page propose de la reprendre (les réserves et le recalage par la FC sont recalculés en rejouant la trace).</li>
-    <li><b>Export</b> de la sortie en FIT, TCX, GPX ou CSV (un point par seconde, avec W′<sub>bal</sub> et glycogène) ; la page Équipements relit un fichier avec puissance pour <b>calibrer le CdA et le Crr</b>.</li>
+    <li><b>Export</b> de la sortie en FIT, TCX, GPX ou CSV (un point par seconde, avec W′<sub>bal</sub> et glycogène) ; la page Équipement relit un fichier avec puissance pour <b>calibrer le CdA et le Crr</b>.</li>
   </ul>
 </section>
 
@@ -1477,7 +1479,7 @@ endK ← 1 ; capS, wS ← nuls (capacité entière) ; tenu ← ∅ ; non_tenu �
 <!-- ===================================================================================================== 12 -->
 <section class="sec" id="radar">
   <div class="sec-h"><span class="num">12</span><h2>Catégorie et profil en toile d'araignée</h2></div>
-  <p>Chaque vignette d'athlète de la page « Mes parcours et mes coureurs » montre deux résumés : sa <b>catégorie</b> (Pro, Élite, 1<sup>re</sup> à 4<sup>e</sup> catégorie, Loisir) et une <b>toile d'araignée</b> de sept spécialités, notées de 0 à 100 : grimpeur, sprinteur, rouleur, contre-la-montre, courses par étapes, classiques et puncheur. Le but est de montrer les forces et les faiblesses d'un athlète <b>parmi ses pairs</b> : un cyclo de 2<sup>e</sup> catégorie et un professionnel du World Tour ont chacun un graphique bien contrasté, bien que leurs watts n'aient rien de comparable. Le code est <code>Commun/js/engine/rider-radar.js</code> (pur, sans interface, testé par <code>tests/rider-radar.test.js</code>).</p>
+  <p>Chaque vignette d'athlète de la page Bibliothèque montre deux résumés : sa <b>catégorie</b> (Pro, Élite, 1<sup>re</sup> à 4<sup>e</sup> catégorie, Loisir) et une <b>toile d'araignée</b> de sept spécialités, notées de 0 à 100 : grimpeur, sprinteur, rouleur, contre-la-montre, courses par étapes, classiques et puncheur. Le but est de montrer les forces et les faiblesses d'un athlète <b>parmi ses pairs</b> : un cyclo de 2<sup>e</sup> catégorie et un professionnel du World Tour ont chacun un graphique bien contrasté, bien que leurs watts n'aient rien de comparable. Le code est <code>Commun/js/engine/rider-radar.js</code> (pur, sans interface, testé par <code>tests/rider-radar.test.js</code>).</p>
   <div class="note user"><b>Comment lire le graphique</b>Plus un point est loin du centre, plus l'athlète est fort dans cette spécialité <i>pour sa catégorie</i> (100 = le meilleur de sa catégorie). Le polygone en pointillés est la moyenne de la catégorie : là où la surface bleue le dépasse, c'est une force ; en dessous, une faiblesse. Le point orange et la ligne « Profil » désignent la spécialité qui se détache le plus de cette moyenne. Un score de grimpeur de 80 chez un 3<sup>e</sup> catégorie ne dit rien sur sa vitesse en montée comparée à un pro : il dit qu'il grimpe bien <i>pour un 3<sup>e</sup> catégorie</i>.</div>
 
   <h3>1. Les mesures</h3>
@@ -1491,7 +1493,7 @@ endK ← 1 ; capS, wS ← nuls (capacité entière) ; tenu ← ∅ ; non_tenu �
       <tr><td>Pmax · Pmax/kg</td><td>Puissance maximale (1 s) et par kilo : elle ne sert plus au sprinteur (un pic d'une seconde dépend trop de la mesure), seulement aux classiques et au puncheur</td><td>physiologie</td></tr>
       <tr><td>W′ (kJ) · W′/kg</td><td>Réserve anaérobie ; par kilo (le puncheur la dépense en bosse, avec son propre poids à hisser)</td><td>physiologie</td></tr>
       <tr><td>VO₂max · fibres lentes (%) · pouvoir tampon β</td><td>Valeurs de la carte athlète (saisies, sinon estimées : VO₂max d'après P<sub>5 min</sub>, fibres lentes d'après Pmax / CP2, β = 1)</td><td>métabolisme</td></tr>
-      <tr><td>CdA<sub>route</sub> · CdA<sub>sprint</sub> · CdA<sub>chrono</sub> (m²)</td><td>Surface équivalente <b>du corps seul</b>, sans vélo, roues, casque ni tenue (ceux-là se règlent sur la page Équipements et ne comptent pas ici : le score décrit l'athlète, pas son matériel). Estimée d'après la taille et le poids : <i>A</i><sub>réf</sub> × facteur, avec <i>A</i><sub>réf</sub> = 0,0293 · <i>h</i><sup>0,725</sup> · <i>m</i><sup>0,425</sup> + 0,0604 (Bassett et al., section 04 de cette documentation) et le facteur de la position : 0,92 sur la route (mains en bas du cintre), 1,00 au sprint (hors selle, <span class="tag cal">calage</span>), 0,74 en contre-la-montre (prolongateurs). Les champs « CdA route », « CdA sprint » et « CdA CLM » de la page Athlète remplacent l'estimation quand ils sont renseignés</td><td>aérodynamique</td></tr>
+      <tr><td>CdA<sub>route</sub> · CdA<sub>sprint</sub> · CdA<sub>chrono</sub> (m²)</td><td>Surface équivalente <b>du corps seul</b>, sans vélo, roues, casque ni tenue (ceux-là se règlent sur la page Équipement et ne comptent pas ici : le score décrit l'athlète, pas son matériel). Estimée d'après la taille et le poids : <i>A</i><sub>réf</sub> × facteur, avec <i>A</i><sub>réf</sub> = 0,0293 · <i>h</i><sup>0,725</sup> · <i>m</i><sup>0,425</sup> + 0,0604 (Bassett et al., section 04 de cette documentation) et le facteur de la position : 0,92 sur la route (mains en bas du cintre), 1,00 au sprint (hors selle, <span class="tag cal">calage</span>), 0,74 en contre-la-montre (prolongateurs). Les champs « CdA route », « CdA sprint » et « CdA CLM » de la page Athlète remplacent l'estimation quand ils sont renseignés</td><td>aérodynamique</td></tr>
       <tr><td>W/CdA<sub>route</sub> · W/CdA<sub>chrono</sub> · P<sub>15 s</sub>/CdA<sub>sprint</sub></td><td>FTP / CdA sur la route et en chrono, et puissance sur 15 s / CdA en position sprint : la puissance disponible par m² de surface à vaincre, mesure de la vitesse à puissance égale (la traînée croît comme <i>v</i><sup>3</sup>). À puissance égale, un petit gabarit va plus vite qu'un grand</td><td>aérodynamique + poids</td></tr>
     </tbody>
   </table></div>
