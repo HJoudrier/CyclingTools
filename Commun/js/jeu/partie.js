@@ -27,6 +27,7 @@
     route: '', athlete: '',                          // identifiants de la bibliothèque, '__project__', 'demo:…', 'pro:…' ; '' : le premier proposé
     team: { on: false, team: '', riders: [], plans: {}, opp: 9, size: 8 },
     bots: 40, level: 'equal', style: 'anime', vr: false, source: 'avatar', map: false,
+    wx: 'course',                                    // épreuve World Tour : 'course' (la météo relevée ce jour-là) ou 'jeu' (celle des réglages du jeu)
     seance: null,                                    // séance d'entraînement jouée à la place d'un parcours : { w (engine/seance.js), seed, erg, plan (date dans le plan) }
   };
 
@@ -34,8 +35,9 @@
 
   const DEMO = { hc: 'Col hors catégorie', col: 'Col des Marmottes', campagne: 'Balade en campagne' };
   const demoMemo = {};
-  /** Un parcours de démonstration, comme un élément de la bibliothèque (null s'il n'existe pas). */
+  /** Un parcours de démonstration ou l'étape World Tour choisie (world-tour.js), comme un élément de la bibliothèque (null s'il n'existe pas). */
   function demo(id) {
+    if (/^wt:/.test(id)) return PYR.worldTour ? PYR.worldTour.item(id) : null;
     const k = String(id || '').replace(/^demo:/, ''), B = globalThis.B3D;
     if (!Object.hasOwn(DEMO, k) || !B || !B.demoRoutes) return null;
     if (!demoMemo[k]) {
@@ -62,7 +64,7 @@
       bots: Math.max(0, Math.min(MAX_BOTS, Math.round(num(r.bots, D.bots)))),
       level: LEVELS.includes(r.level) ? r.level : D.level,
       style: Object.hasOwn(STYLES, r.style) ? r.style : D.style,
-      vr: !!r.vr, source: r.source === 'trainer' ? 'trainer' : 'avatar', map: !!r.map, seance: seanceOf(r.seance),
+      vr: !!r.vr, source: r.source === 'trainer' ? 'trainer' : 'avatar', map: !!r.map, wx: r.wx === 'jeu' ? 'jeu' : 'course', seance: seanceOf(r.seance),
     };
     if (p.seance) p.team.on = false;                 // une séance se roule seul, avec des adversaires mis en scène
     p.team.on = !!p.team.on && !!p.team.team;

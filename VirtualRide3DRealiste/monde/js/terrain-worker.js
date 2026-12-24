@@ -662,7 +662,7 @@ self.onmessage = (e) => {
       B3D = self.B3D;
       COVER = B3D.Landscape.COVER; STRIPE = B3D.Landscape.STRIPE;
       route = new B3D.Route({ name: m.name, points: m.points });
-      L = new B3D.Landscape(route, m.seed);
+      L = new B3D.Landscape(route, m.seed, { amb: m.amb });
       info = { dry: m.dry || 0, hay: m.hay !== false };
       far = new FarField(route, L, m.margin || 12000, 128);
       slopes = new globalThis.VRSlopes(route, L);

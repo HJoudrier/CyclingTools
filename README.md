@@ -134,6 +134,13 @@ Une seule page, en plein écran, sans défilement : six choix en bas (Parcours, 
 - **Clavier et manette** : flèches et croix pour choisir, Entrée ou A pour valider, Échap ou B pour revenir ; sur téléphone, le bouton retour ouvre le menu de course.
 - Les réglages détaillés (alimentation, décompte, météo, effectif de l'équipe, direct, défis) restent sur les pages `VirtualRide*/index.html`, ouvertes par « Réglages ». Une météo tirée au hasard se joue toujours de jour ; pour rouler la nuit, choisir une date.
 
+### Les épreuves World Tour (écran de jeu, « Parcours »)
+
+À côté de « Mes parcours », « World Tour » ouvre le calendrier des saisons **2025** et **2026** : 36 épreuves par an, 274 parcours jouables (les trois grands tours entiers, les monuments, les courses par étapes), cherchés par épreuve ou par ville. Une étape apporte son tracé, ses secteurs pavés ou de terre, ses sprints, ses côtes classées et **la météo relevée le jour de la course**, à l'heure du départ et le long du parcours ; elle se roule entière ou sur ses 50 ou 20 derniers kilomètres, avec cette météo ou celle du jeu. « Garder dans mes parcours » la range dans la bibliothèque, pour la préparer dans Plan.
+
+- Données : `Commun/donnees/world-tour/` (`index.js`, puis un fichier par étape, lu quand on la choisit et gardé sur l'appareil). Module : `Commun/js/jeu/world-tour.js` (sans DOM) ; tests : `tests/world-tour.test.js`, qui vérifie chaque étape livrée.
+- Fabrication, sources et limites (épreuves sans tracé, heures estimées) : [`PaceYourRide/tools/world-tour/README.md`](PaceYourRide/tools/world-tour/README.md).
+
 ### S'entraîner (`Entrainer/`)
 
 Une séance est une liste de blocs dont la puissance est une part du seuil (PC ou FTP du coureur choisi) : échauffement, continu, intervalles, rampe, libre, retour au calme. Trois vues :
@@ -545,6 +552,7 @@ donne en chaque point une vitesse cible (indépendante de la pente) : on appuie 
 | Routage vélo (avec altitude) | [BRouter](https://brouter.de) | OSRM vélo (routing.openstreetmap.de), puis ligne droite |
 | Altitude | [Open-Meteo Elevation API](https://open-meteo.com/en/docs/elevation-api) (Copernicus DEM 90 m) | profil interpolé + avertissement |
 | Météo (prévisions horaires) | [Open-Meteo Forecast API](https://open-meteo.com/en/docs) | message d'erreur ; météo désactivée, vent et température saisis à la main |
+| Météo des épreuves World Tour (relevée une fois, livrée avec le site) | [Open-Meteo, archives](https://open-meteo.com/en/docs/historical-weather-api) (CC BY 4.0) | — |
 | Recherche de lieu | [Photon](https://photon.komoot.io) | Nominatim |
 | Fonds de carte | OpenStreetMap, CARTO, CyclOSM, OpenTopoMap, IGN, Esri | — |
 | Relief en 3D (Parcours en 3D, relief réel de Course 3D) | [Terrain Tiles d'AWS](https://registry.opendata.aws/terrain-tiles/) (tuiles Terrarium) | tracé à plat (Parcours) ; relief inventé (Course 3D) |

@@ -112,6 +112,20 @@
     };
   }
 
+  const dayOfYear = (w, t) => {
+    const d = new Date((w.start + w.off + (t || 0)) * 1000);
+    return Math.floor((Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - Date.UTC(d.getUTCFullYear(), 0, 1)) / 86400000) + 1;
+  };
+
+  /**
+   * Paysage d'un jour de l'année (B3D.ambiances) : printemps, été ou automne, six mois plus tard dans l'hémisphère sud, l'été près des
+   * tropiques. Jamais l'hiver enneigé : les courses sur route de février se courent sur des routes sans neige.
+   */
+  function ambianceOf(doy, lat) {
+    const d = lat < 0 ? (doy + 182) % 365 : doy;
+    return Math.abs(lat) < 30 || (d >= 152 && d < 262) ? 'ete' : d >= 262 && d < 335 ? 'automne' : 'printemps';
+  }
+
   function courseMessage(course, cps, feed, me) {
     const n = Math.min(course.lat.length, course.lng.length, course.ele.length);
     const lat = new Array(n), lng = new Array(n), ele = new Array(n);
@@ -135,11 +149,14 @@
     const vo = viewOptions();
     msg.quality = vo.quality; msg.detail = vo.detail; msg.relief = vo.relief; // réglages de la vue : changent l'empreinte (la vue se reconstruit)
     if (me.gear && typeof me.gear === 'object') msg.me.gear = me.gear; // vélo, roues, position, tenue (n'entre pas dans l'empreinte)
+    // épreuve World Tour avec sa météo : le paysage est celui de la saison où elle s'est courue (sinon il est tiré de la graine)
+    const w = course.weather, wt = PYR.worldTour;
+    if (w && Number.isFinite(w.start) && Number.isFinite(w.off) && wt && wt.onRaceDay()) { msg.doy = dayOfYear(w); msg.amb = ambianceOf(msg.doy, lat[0]); }
     // empreinte complète (la vue ne se reconstruit que si elle change) : tracé, revêtements, points de passage, ravitaillements
     let x = 2166136261;
     const extra = JSON.stringify([msg.surfaces, msg.roadW, msg.cps, msg.feed]);
     for (let i = 0; i < extra.length; i++) { x ^= extra.charCodeAt(i); x = Math.imul(x, 16777619) >>> 0; }
-    msg.key = geo + '.' + (x >>> 0).toString(36) + '.' + vo.quality + '.' + vo.detail + '.' + vo.relief;
+    msg.key = geo + '.' + (x >>> 0).toString(36) + '.' + vo.quality + '.' + vo.detail + '.' + vo.relief + (msg.amb ? '.' + msg.doy : '');
     return msg;
   }
 
@@ -157,8 +174,7 @@
       if (Number.isFinite(w.start) && Number.isFinite(w.off)) {
         env.hour = ((((w.start + w.off + t) / 3600) % 24) + 24) % 24;
         // jour de l'année (1–366, heure locale du parcours) : la course du soleil et la saison de la vue réaliste
-        const d = new Date((w.start + w.off + t) * 1000);
-        env.doy = Math.floor((Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - Date.UTC(d.getUTCFullYear(), 0, 1)) / 86400000) + 1;
+        env.doy = dayOfYear(w, t);
       }
       return env;
     }
@@ -401,5 +417,5 @@
   const vrSupported = () => vrOk && on() && stage;
   function enterVR() { if (frameEl && frameEl.contentWindow) post(frameEl.contentWindow, { type: 'cmd', cmd: 'vr' }); }
 
-  PYR.view3d = { isReady, vrSupported, enterVR, V, UNIVERSES, universe, urlOf, courseKey, courseMessage, surfaceKind, surfacesOf, frameMessage, envAt, skySettings, skyEnv, clockAt, publish, buttons, setStage, openWindow, command, get on() { return on(); } };
+  PYR.view3d = { isReady, vrSupported, enterVR, V, UNIVERSES, universe, urlOf, courseKey, courseMessage, ambianceOf, surfaceKind, surfacesOf, frameMessage, envAt, skySettings, skyEnv, clockAt, publish, buttons, setStage, openWindow, command, get on() { return on(); } };
 })(globalThis.PYR = globalThis.PYR || {});

@@ -574,7 +574,7 @@
         }
       }
       const t0 = performance.now();
-      const L = this.L = new B3D.Landscape(route, seed, { dem });
+      const L = this.L = new B3D.Landscape(route, seed, { dem, amb: this.ambWanted });
       if (this.wantsRealRelief() && !L.dem) L.realReliefFailed = true;
       this.reliefNote = L.realReliefFailed ? 'Relief réel indisponible (connexion ?) : relief inventé.' : '';
       this.seed = seed;

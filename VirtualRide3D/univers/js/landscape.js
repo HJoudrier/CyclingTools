@@ -41,14 +41,15 @@
   function key(cx, cz) { return (cx + 32768) * 65536 + (cz + 32768); }
 
   class Landscape {
-    // opts.dem : relief réel (B3D.Dem, at(lat, lon)) ; sans lui, le relief est inventé.
+    // opts.dem : relief réel (B3D.Dem, at(lat, lon)) ; sans lui, le relief est inventé. opts.amb : ambiance voulue (id), sinon tirée de la graine.
     constructor(route, seed, opts = {}) {
       this.route = route;
       this.seed = seed >>> 0;
       this.dem = (opts && opts.dem) || null;
       const rnd = this.rnd = mulberry32(Math.imul(this.seed ^ 0x9E3779B9, 0x85EBCA6B) ^ 0x27d4eb2d);
       rnd(); rnd();
-      this.amb = rnd.pick(B3D.ambiances);
+      const drawn = rnd.pick(B3D.ambiances);          // toujours tirée : le reste du paysage ne change pas
+      this.amb = (opts && opts.amb && B3D.ambiances.find((a) => a.id === opts.amb)) || drawn;
       this.noise = new Noise2D(this.seed ^ 0x1234567);
       this.noiseB = new Noise2D(this.seed ^ 0x0badf00);
       this.noiseC = new Noise2D(this.seed ^ 0x5eed5eed);

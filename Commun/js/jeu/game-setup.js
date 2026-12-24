@@ -99,6 +99,18 @@
   const freshWeather = (startAt) => ({ enabled: false, source: 'api', startAt: startAt || '', snapshot: null, utcOffset: 0, fetchedAt: 0, fetchedFor: '', custom: { baseT: 20, temp: [], rain: [] } });
   const tomorrow = () => { const d = new Date(Date.now() + 86400000); d.setHours(9, 0, 0, 0); const p = (x) => String(x).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
 
+  /** Épreuve World Tour : la météo relevée le jour de la course remplace celle des réglages, dans tous les styles, sauf choix contraire de la partie. */
+  const raceDay = (route) => !!(route && route.wt && route.data.weather && S.partie.wx !== 'jeu' && !(PYR.coach && PYR.coach.asked()));
+  function composeRaceDay(route) {
+    const st = store.state, G = st.game, w = JSON.parse(JSON.stringify(route.data.weather));
+    w.snapshot = We.normalize(w.snapshot);
+    w.fetchedAt = Date.now();
+    w.fetchedFor = We.freshKey(store.profile, w.startAt);
+    st.weather = w;
+    if (ownSky() && G.skyMode !== 'course') { G.skyKept = skyMode(); G.skyMode = 'course'; }     // le ciel de l'univers cartoon suit cette météo, le temps de l'épreuve
+    S.wxOrigin = 'course';
+  }
+
   /** Recopie dans l'état de l'application le parcours, l'athlète, le vélo et la tenue choisis, puis la météo choisie. */
   function compose() {
     const st = store.state, G = st.game;
@@ -112,7 +124,10 @@
       PYR.routeModel.computeMissing();
       PYR.routeModel.rebuildProfile();
     }
-    if (ownSky()) composeSky(route, wxBefore, keyBefore);
+    S.raceDay = !!store.profile && raceDay(route);
+    if (!S.raceDay && G.skyKept) { G.skyMode = G.skyKept; delete G.skyKept; }
+    if (S.raceDay) composeRaceDay(route);
+    else if (ownSky()) composeSky(route, wxBefore, keyBefore);
     else {
       // la météo suit le parcours : changer de parcours abandonne celle qui avait été récupérée
       st.weather = keyBefore && store.profile && We.routeKey(store.profile) === keyBefore && wxBefore ? wxBefore : freshWeather(wxBefore && wxBefore.startAt);
@@ -141,7 +156,7 @@
   /** Météo aléatoire : en 2D, un instantané tiré au hasard qui évolue (seed) et que la simulation lit ; en 3D, le ciel variable de Bike3D (sans effet sur la simulation). */
   function applyWeather() {
     const st = store.state, G = st.game;
-    if (S.mode !== 'random' || ownSky()) return;
+    if (S.mode !== 'random' || ownSky() || S.raceDay) return;
     const p = store.profile;
     if (ownSky() || !p) { st.weather.enabled = false; st.weather.snapshot = null; st.weather.fetchedFor = ''; return; }
     if (!G.weatherSeed) G.weatherSeed = 1 + Math.floor(Math.random() * 999999);
@@ -162,10 +177,20 @@
     if (!w.snapshot || !w.enabled) { el.textContent = ''; return; }
     const T = [].concat(...w.snapshot.T), rain = w.snapshot.rain[0];
     const wetH = rain.filter((x) => x >= 0.2).length;
-    el.textContent = `Ce tirage : de ${fmt(Math.min(...T))} à ${fmt(Math.max(...T))} °C, ${wetH ? `pluie pendant ${wetH} h sur les ${rain.length} prochaines` : 'pas de pluie'}, vent jusqu'à ${fmt(Math.max(...[].concat(...w.snapshot.gust)) * 3.6)} km/h.`;
+    el.textContent = `${S.raceDay ? 'Épreuve World Tour, météo relevée le jour de la course' : 'Ce tirage'} : de ${fmt(Math.min(...T))} à ${fmt(Math.max(...T))} °C, ${wetH ? `pluie pendant ${wetH} h sur ${rain.length}` : 'pas de pluie'}, vent jusqu'à ${fmt(Math.max(...[].concat(...w.snapshot.gust)) * 3.6)} km/h.`;
+  }
+
+  /** Épreuve World Tour : choisir un autre temps sur cette page lève la météo du jour de course (l'écran de jeu la rend). */
+  function leaveRaceDay() {
+    if (!S.raceDay) return;
+    S.partie = PYR.partie.write(Object.assign({}, PYR.partie.read(), { wx: 'jeu' }));
+    S.raceDay = false; S.wxOrigin = 'game';
+    delete store.state.game.skyKept;
+    store.state.weather = freshWeather(tomorrow());
   }
 
   function setMode(mode, init) {
+    if (!init) leaveRaceDay();
     const prev = S.mode;
     S.mode = mode === 'date' ? 'date' : 'random';
     store.state.game.weatherMode = S.mode;
@@ -187,6 +212,7 @@
       : 'Un temps tiré au hasard, qui évolue pendant la course : perturbations qui passent, pluie, vent qui tourne, température qui suit la journée et l\'altitude. Il agit sur la route (mouillée), la chaleur et le vent.';
     $('#gs-wx-reroll').hidden = ownSky();
     $('#gs-wx-reroll').onclick = () => {
+      leaveRaceDay();
       store.state.game.weatherSeed = 1 + Math.floor(Math.random() * 999999);
       applyWeather(); store.save(); store.emit('weather', { path: 'weather' }); randomSummary(); renderSummary();
     };
@@ -266,6 +292,7 @@
 
   function setSkyMode(mode) {
     const g = store.state.game;
+    leaveRaceDay();
     g.skyMode = SKY_MODES.includes(mode) ? mode : 'game';
     compose();
     renderSky();
@@ -316,7 +343,7 @@
   function renderSummary() {
     const route = find('route', pickId('route')), ath = find('athlete', pickId('athlete')), p = store.profile;
     const w = store.state.weather;
-    const wx = ownSky() ? skySummary() : S.mode === 'random' ? 'météo aléatoire' : (w.snapshot && w.enabled ? 'météo du ' + String(w.startAt).replace('T', ' à ') : 'météo à récupérer');
+    const wx = S.raceDay ? 'météo du jour de course' : ownSky() ? skySummary() : S.mode === 'random' ? 'météo aléatoire' : (w.snapshot && w.enabled ? 'météo du ' + String(w.startAt).replace('T', ' à ') : 'météo à récupérer');
     const team = PYR.teamSetup ? PYR.teamSetup.summary() : null;
     $('#gs-go-sum').textContent = route ? [route.name, team || (ath ? (L.summary('athlete', ath.data) || {}).title || ath.name : 'athlète par défaut'), wx].join(' · ') : 'Choisis un parcours pour commencer.';
     $('#g-go').disabled = !route || !p;

@@ -1,0 +1,191 @@
+/* author : Hugo Joudrier-Faure */
+/* Les épreuves World Tour de 2025 et 2026 : calendrier (Commun/donnees/world-tour/index.js) et étapes (un fichier par étape, lu quand on la choisit).
+ * Une étape devient un parcours comme les autres ({ id: 'wt:tdf-2025-16', name, data, wt }) : tracé, secteurs pavés ou de terre, sprints, côtes classées
+ * et météo relevée le jour de la course, aux heures de course. L'étape choisie est gardée sur l'appareil : l'écran de course la retrouve sans rien charger.
+ * « wt:tdf-2025-16@20 » : les vingt derniers kilomètres seulement.
+ *
+ * Les fichiers de données sont fabriqués par PaceYourRide/tools/world-tour (sources et méthode dans son README.md).
+ * Sans page (Node) : tout sauf load(). */
+(function (PYR) {
+  'use strict';
+
+  const KEY = 'paceyourride.wt.v1', DIR = 'Commun/donnees/world-tour/';
+  const VITESSE = 41 / 3.6;                          // m/s : allure moyenne d'une course, pour l'heure de passage au départ d'un final
+  const FINALS = [50, 20];                           // km : finals proposés
+  const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  const TYPES = { plat: 'plate', vallonne: 'vallonnée', montagne: 'de montagne' };
+  const FIELDS = ['T', 'rh', 'p', 'rain', 'ws', 'wd', 'gust'];
+
+  /* ---------- calendrier ---------- */
+
+  const seasons = () => (PYR.wtIndex ? Object.keys(PYR.wtIndex.saisons).map(Number).sort() : []);
+  const races = (year) => (PYR.wtIndex && PYR.wtIndex.saisons[year]) || [];
+  const race = (year, id) => races(year).find((r) => r.id === id) || null;
+  const stageKey = (year, r, e) => `${r.id}-${year}` + (e.n === null ? '' : `-${e.n}`);
+  /** Une étape se joue quand on a son tracé (elle porte alors un petit profil). */
+  const playable = (e) => !!e.p;
+  const isTour = (r) => r.etapes.length > 1 || r.de !== r.a;
+
+  let byKey = null;
+  /** { year, race, stage } d'une clé « tdf-2025-16 », ou null. */
+  function lookup(key) {
+    if (!byKey && PYR.wtIndex) {
+      byKey = new Map();
+      for (const y of seasons()) for (const r of races(y)) for (const e of r.etapes) byKey.set(stageKey(y, r, e), { year: y, race: r, stage: e });
+    }
+    return (byKey && byKey.get(key)) || null;
+  }
+
+  const day = (iso, year) => { const [y, m, d] = iso.split('-').map(Number); return (d === 1 ? '1er' : d) + ' ' + MOIS[m - 1] + (year ? ' ' + y : ''); };
+  /** « 5 au 27 juillet », « 9 mai au 1er juin », « 22 mars ». */
+  function dates(r) {
+    if (r.de === r.a) return day(r.de);
+    return r.de.slice(5, 7) === r.a.slice(5, 7) ? `${day(r.de).split(' ')[0]} au ${day(r.a)}` : `${day(r.de)} au ${day(r.a)}`;
+  }
+  const kind = (e) => (e.c === 'eq' ? 'contre-la-montre par équipes' : e.c ? 'contre-la-montre' : e.t ? `étape ${TYPES[e.t]}` : '');
+  const stageNo = (e) => (e.n === null ? '' : e.n === 0 ? 'Prologue' : `Étape ${e.n}`);
+  const nb = (x) => String(Math.round(x)).replace(/\B(?=(\d{3})+$)/g, ' ');
+  /** Météo en bref : « 27 à 34 °C, sec, vent 15 km/h ». */
+  function sky(e) {
+    if (!e.w) return '';
+    const [lo, hi, mm, wind] = e.w;
+    return (lo === hi ? `${hi} °C` : `${lo} à ${hi} °C`) + ', ' + (mm < 0.2 ? 'sec' : mm < 1.5 ? 'quelques gouttes' : mm < 6 ? 'pluie' : 'forte pluie') + `, vent ${wind} km/h`;
+  }
+  const size = (e) => `${String(Math.round(e.km * 10) / 10).replace('.', ',')} km` + (e.up ? `, ${nb(e.up)} m à grimper` : '');
+  /** Altitudes relatives (0 à 1) du petit profil de l'index. */
+  const spark = (e) => Array.from(e.p || '', (c) => (c === ']' ? 44 : c.charCodeAt(0) - 48) / 62);
+
+  /* ---------- lecture d'une étape ---------- */
+
+  /** Tracé codé (différences en 1e-5 degré et en décimètres) → [[lat, lng, altitude]…]. */
+  function decode(txt) {
+    const out = [], a = [0, 0, 0];
+    for (let i = 0; i < txt.length;) {
+      for (let c = 0; c < 3; c++) {
+        let v = 0, m = 1, b;
+        do { b = txt.charCodeAt(i++) - 63; v += (b & 31) * m; m *= 32; } while (b >= 32);
+        a[c] += v % 2 ? -(v + 1) / 2 : v / 2;
+      }
+      out.push([a[0] / 1e5, a[1] / 1e5, a[2] / 10]);
+    }
+    return out;
+  }
+
+  const rad = Math.PI / 180;
+  function cumul(pts) {
+    const d = [0];
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i], x = (b[1] - a[1]) * rad * Math.cos((a[0] + b[0]) / 2 * rad), y = (b[0] - a[0]) * rad;
+      d.push(d[i - 1] + 6371008.8 * Math.sqrt(x * x + y * y));
+    }
+    return d;
+  }
+  function pointAt(pts, d, s) {
+    let a = 0, b = d.length - 1;
+    while (b - a > 1) { const m = (a + b) >> 1; if (d[m] <= s) a = m; else b = m; }
+    const k = d[b] > d[a] ? Math.max(0, Math.min(1, (s - d[a]) / (d[b] - d[a]))) : 0;
+    return [0, 1, 2].map((c) => pts[a][c] + (pts[b][c] - pts[a][c]) * k);
+  }
+
+  /** Côtes classées par le jeu quand les organisateurs n'ont pas publié les leurs : les plus dures, huit au plus. */
+  function findKoms(pts, d) {
+    if (!PYR.classif) return [];
+    const L = d[d.length - 1], step = 25, n = Math.floor(L / step) + 1, ele = Array.from({ length: n }, (_, i) => pointAt(pts, d, i * step)[2]);
+    return PYR.classif.findClimbs(ele, step).filter((c) => c.cat).sort((a, b) => b.fiets - a.fiets).slice(0, 8).sort((a, b) => a.end - b.end)
+      .map((c) => ({ type: 'kom', km: c.end / 1000, startKm: c.start / 1000, cat: c.cat }));
+  }
+
+  /** Relevé météo d'une étape → météo d'un parcours (state.weather), pour le tracé qui commence à `from` m. */
+  function weatherOf(wx, pts, d, from) {
+    const L = d[d.length - 1], S = wx.s, keep = S.map((s, k) => k).filter((k) => S[k] > from + 500), st = [], cols = {};
+    for (const f of FIELDS) cols[f] = [];
+    const add = (s, row) => { const p = pointAt(pts, d, Math.min(L, s)); st.push({ s: Math.round(s - from), lat: p[0], lng: p[1], ele: Math.round(p[2]) }); for (const f of FIELDS) cols[f].push(row(f)); };
+    const b = Math.max(1, S.findIndex((s) => s > from)), a = b - 1, k = (from - S[a]) / (S[b] - S[a]);
+    add(from, (f) => wx[f][a].map((x, h) => (f === 'wd' ? (k < 0.5 ? x : wx[f][b][h]) : x + (wx[f][b][h] - x) * k)));
+    for (const q of keep) add(S[q], (f) => wx[f][q].slice());
+    const start = wx.start + Math.round(from / VITESSE / 300) * 300;
+    const snapshot = Object.assign({ v: 1, start, off: wx.off, t0: wx.t0, n: wx.n, stations: st }, cols);
+    return { enabled: true, source: 'api', startAt: new Date((start + wx.off) * 1000).toISOString().slice(0, 16), snapshot, utcOffset: wx.off, fetchedAt: 0, fetchedFor: '', custom: { baseT: 20, temp: [], rain: [] } };
+  }
+
+  /** Parcours complet d'une étape, ou de ses `final` derniers kilomètres. `raw` : contenu du fichier de l'étape. */
+  function build(raw, info, final) {
+    const all = decode(raw.pts), D = cumul(all), L = D[D.length - 1];
+    const from = final && final * 1000 < L - 1000 ? L - final * 1000 : 0, r3 = (x) => Math.round(x * 1000) / 1000;
+    const pts = from ? [pointAt(all, D, from)].concat(all.filter((p, i) => D[i] > from + 1)) : all;
+    const km0 = from / 1000, km = (L - from) / 1000;
+    let cps = (raw.cotes || []).map((c) => ({ type: 'kom', km: c[2], startKm: c[1], cat: String(c[3]).toLowerCase() }));
+    if (!cps.length && !info.stage.c && info.race && isTour(info.race)) cps = findKoms(all, D);
+    cps = cps.concat((raw.sprints || []).map((s) => ({ type: 'sprint', km: s })))
+      .filter((c) => c.km > km0 + 0.2 && c.km <= L / 1000 + 0.05).sort((a, b) => a.km - b.km)
+      .map((c, i) => Object.assign({ id: 'wt' + i }, c, { km: r3(Math.min(km, c.km - km0)) }, c.type === 'kom' ? { startKm: r3(Math.max(0, c.startKm - km0)) } : {}));
+    const surfaces = (raw.secteurs || []).filter((s) => s[1] > km0 + 0.05).map((s) => ({ id: 'wt' + s[0], startKm: r3(Math.max(0, s[0] - km0)), endKm: r3(Math.min(km, s[1] - km0)), surface: s[2] }));
+    const name = title(info) + (from ? `, ${final} derniers km` : '');
+    const data = Object.assign(PYR.libCache ? PYR.libCache.routeFromPoints(name, pts) : { route: { name, points: pts } }, { surfaces, checkpoints: cps });
+    if (raw.wx) data.weather = weatherOf(raw.wx, all, D, from);
+    return { id: `wt:${raw.id}` + (from ? `@${final}` : ''), name, savedAt: 0, data, wt: { key: raw.id, final: from ? final : 0, approx: !!(raw.wx && raw.wx.approx) } };
+  }
+
+  /** « Tour de France 2025, étape 16 : Montpellier – Mont Ventoux », « Paris – Roubaix 2025 ». */
+  function title(info) {
+    const { race: r, year, stage: e } = info;
+    return `${r.nom} ${year}` + (e.n === null ? '' : `, ${stageNo(e).toLowerCase()}` + (e.v ? ` : ${e.v}` : ''));
+  }
+
+  /* ---------- étape choisie, gardée sur l'appareil ---------- */
+
+  let kept = null;                                   // fichier de la dernière étape lue
+  function saved() {
+    if (kept) return kept;
+    try { kept = JSON.parse(localStorage.getItem(KEY)); } catch (e) { kept = null; }
+    return kept;
+  }
+  function keep(raw) {
+    const info = lookup(raw.id);
+    kept = Object.assign({}, raw, info ? { info: { year: info.year, race: { id: info.race.id, nom: info.race.nom, de: info.race.de, a: info.race.a, etapes: [] }, stage: info.stage } } : {});
+    memo = {};
+    try { localStorage.setItem(KEY, JSON.stringify(kept)); } catch (e) { /* stockage plein ou indisponible : l'étape vaut pour cette page */ }
+    return kept;
+  }
+
+  let memo = {};
+  const parse = (id) => { const m = /^wt:([a-z0-9]+-\d{4}(?:-\d+)?)(?:@(\d+))?$/.exec(String(id || '')); return m ? { key: m[1], final: Number(m[2]) || 0 } : null; };
+  /** Le parcours d'un identifiant « wt:… », s'il est l'étape gardée (ou déjà lue dans cette page) ; sinon null. */
+  function item(id) {
+    const q = parse(id);
+    if (!q) return null;
+    const raw = (PYR.wtData && PYR.wtData[q.key]) || saved();
+    if (!raw || raw.id !== q.key || typeof raw.pts !== 'string') return null;
+    if (!memo[id]) {
+      const info = lookup(q.key) || raw.info;
+      if (!info) return null;
+      memo[id] = build(raw, info, q.final);
+    }
+    return memo[id];
+  }
+
+  /** Vrai si la partie en cours est une épreuve courue avec sa météo : le paysage prend la saison de ce jour-là (view3d.js). */
+  function onRaceDay() {
+    const p = PYR.partie && PYR.partie.read(), it = p && p.wx !== 'jeu' && item(p.route), r = PYR.store && PYR.store.state && PYR.store.state.route;
+    return !!(it && r && r.name === it.name);
+  }
+
+  const wait = {};
+  /** Lit le fichier d'une étape et la garde sur l'appareil. Renvoie l'identifiant du parcours (promesse). */
+  function load(key) {
+    const have = PYR.wtData && PYR.wtData[key], k = saved();
+    if (have || (k && k.id === key)) { if (have) keep(have); return Promise.resolve('wt:' + key); }
+    if (!wait[key]) {
+      wait[key] = new Promise((ok, no) => {
+        const s = document.createElement('script');
+        s.src = PYR.root + DIR + key + '.js';
+        s.onload = () => { const raw = PYR.wtData && PYR.wtData[key]; if (raw) { keep(raw); ok('wt:' + key); } else no(new Error("Le fichier de l'étape est illisible.")); };
+        s.onerror = () => { delete wait[key]; s.remove(); no(new Error("L'étape n'a pas pu être lue : vérifie ta connexion.")); };
+        document.head.appendChild(s);
+      });
+    }
+    return wait[key];
+  }
+
+  PYR.worldTour = { KEY, DIR, FINALS, MOIS, seasons, races, race, stageKey, lookup, playable, isTour, day, dates, kind, stageNo, sky, size, spark, title, decode, build, item, load, keep, parse, onRaceDay };
+})(globalThis.PYR = globalThis.PYR || {});

@@ -163,7 +163,7 @@ export class Bridge {
     this.baseHour = 9 + (seed % 800) / 100;
     try {
       const env = this.fr && this.fr.env ? this.fr.env : {};
-      await this.app.buildWorld(course, { hour: Number.isFinite(env.hour) ? env.hour : this.baseHour, doy: Number.isFinite(env.doy) ? env.doy : undefined });
+      await this.app.buildWorld(course, { hour: Number.isFinite(env.hour) ? env.hour : this.baseHour, doy: Number.isFinite(m.doy) ? m.doy : Number.isFinite(env.doy) ? env.doy : undefined, amb: m.amb });
     } catch (e) {
       console.error(e);
       this.building = false;
