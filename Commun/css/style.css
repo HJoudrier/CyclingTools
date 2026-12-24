@@ -164,19 +164,6 @@ button, input, select { font: inherit; color: inherit; }
 .top-actions .btn { padding: 6px 9px; min-width: 36px; justify-content: center; }
 .top-actions .btn .ico { width: 20px; height: 20px; }
 
-/* ---------- Mention en bas de page ---------- */
-.credit {
-  flex: 0 0 auto;
-  padding: 4px 14px;
-  text-align: center;
-  font-size: 12px;
-  color: var(--muted);
-  background: var(--surface);
-  border-top: 1px solid var(--border);
-}
-.credit a { color: var(--accent); text-decoration: none; font-weight: 600; }
-.credit a:hover { text-decoration: underline; }
-
 /* ---------- Mise en page ---------- */
 .layout { flex: 1 1 auto; display: flex; min-height: 0; }
 .stage { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; }

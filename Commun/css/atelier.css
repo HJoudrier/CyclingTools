@@ -74,7 +74,6 @@ h1, .hm-hero h1 { font-size: clamp(28px, 3.4vw, 46px); font-stretch: 125%; margi
   .pages a { flex-direction: column; justify-content: center; gap: 2px; min-height: 54px; padding: 0 2px; font-size: 13px; line-height: 1.1; }
   .pages .ico { width: 22px; height: 22px; }
   .pages a.hors { display: none; }
-  .prep .credit { display: none; }
 }
 
 /* les vues d'une page (menu.js, data-vues) : un sujet à la fois */
@@ -116,7 +115,6 @@ table.zone-table td:last-child { min-width: 230px; }
 .legend, .scale-label, .stat span, .phy-kpi .l, .level-card .lc-watts, .level-card .lc-who, .level-card .lc-next, .phy-ctl, .phy-lim-row, .zones-legend, .pager span, .keys, .hud-wbal-text { font-size: 14px; }
 .phy-kpi small, .tag-est, #physio-thresholds .phy-src, #physio-fields .phy-src, table.ref-table td small, table.imp-table td small { font-size: 13px; }
 .note { border-radius: 12px; padding: 12px 14px; }
-.credit { background: var(--page); color: var(--muted); font-size: 14px; }
 
 /* ---------- Champs ---------- */
 .field { gap: 5px; margin-bottom: 14px; }
