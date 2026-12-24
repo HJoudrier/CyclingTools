@@ -127,6 +127,9 @@ const App = {
     this.vfx = world.vfx = world.add(new Vfx(world));
     this.fauna = world.fauna = world.add(new Fauna(world));
     this.feel = new Feel(this);
+    this.fauna.onStep = (k) => { this.feel.kick(0.42 * k, 0.7 * k, 0.2 * k, 0.22); this.feel.sound('pas', k); };
+    this.fauna.onCall = (kind, k) => this.feel.sound('cri', k, kind);
+    $('m-creatures').checked = this.fauna.creatures;
     this.director = new Director(E, world);
     const cam = Q.get('cam');
     if (cam) this.director.set(cam);
@@ -275,6 +278,7 @@ const App = {
     $('m-auto').addEventListener('change', (e) => this.engine.setAutoScale(e.target.checked));
     $('m-bench').hidden = !this.engine.Q.lite;
     $('m-bench').addEventListener('click', () => this.bench());
+    $('m-creatures').addEventListener('change', (e) => { if (this.fauna) this.fauna.setCreatures(e.target.checked); });
     this._stats = Q.get('stats') === '1';
     this.perf.set(this._stats);
     $('m-stats').checked = this._stats;

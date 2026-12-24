@@ -1,11 +1,13 @@
 /* Virtual Ride 3D Réaliste — les animaux : troupeaux des prés (vaches, moutons, chèvres, chevaux), écureuils qui grimpent aux troncs, oiseaux.
    Corps : js/fauna-shapes.js ; place et gestes : js/fauna-rules.js. Tous partagent un matériau et un matériau d'ombre ; pattes, cou, queue et
    ailes bougent dans le vertex shader. Un lot instancié par espèce et par finesse : une dizaine d'appels de dessin au plus.
+   Bêtes sauvages, basse-cour, et une créature disparue ou fantastique tous les 2 km (réglage « Créatures fantastiques » du menu) : le pas du
+   tyrannosaure fait trembler le sol (onStep), le dragon tourne au-dessus de la route et crache le feu.
    Oiseaux : des rapaces qui planent en cercles au loin, une bande de choucas, et de temps en temps un à trois passereaux qui volent
    quelques secondes à côté des coureurs. */
 import * as THREE from 'three';
 import { faunaGeometry } from './fauna-shapes.js';
-import { SPECIES, planHerds, members, live, climb, escort } from './fauna-rules.js';
+import { SPECIES, planHerds, planWild, members, live, climb, escort, dragonFly } from './fauna-rules.js';
 import { roadDistance } from './vegetation.js';
 import { tier } from './quality.js';
 import { ANIME } from './style.js';
@@ -17,7 +19,7 @@ const LEVELS = [
   { far: 800, near: 90, live: 240, shade: 200, cap: 220, flock: 30, soar: 5, k: 1 },
 ];
 const LIGHT = [{ far: 260, near: 17, live: 80, shade: 40, cap: 44, flock: 7, soar: 2, k: 1 }, { far: 380, near: 32, live: 120, shade: 70, cap: 72, flock: 12, soar: 3, k: 1 }];
-const HERDS = Object.keys(SPECIES), TAU = 2 * Math.PI;
+const TAU = 2 * Math.PI, DRAGON = 21, LEGENDS = 'pyr.realiste.creatures';      // envergure du dragon (m) ; réglage gardé dans le navigateur
 
 const RIG = /* glsl */`
 attribute vec4 aRig, aCol, iAct, iLook;   // iAct : tirage, angle de la tête ou de l'aile, phase et longueur du pas ; iLook : descente du corps d'une bête couchée (m), part et échelle des taches, vitesse de la queue
@@ -25,7 +27,11 @@ attribute vec3 iC1, iC2;
 uniform float uTimeF;
 void faunaRig(inout vec3 p, inout vec3 n) {
   float k = aRig.x;
-  if (k > 3.5) {
+  if (k > 4.5) {
+    // flamme : la bouffée naît à la gueule, file, grossit et s'éteint ; iAct : jet ouvert, début et fin de la colonne
+    float a = fract(uTimeF * 1.15 + aRig.y), on = step(iAct.w, a) * step(a, iAct.z) * iAct.y, r = mix(0.10, 1.05, sqrt(a)) * smoothstep(1.0, 0.72, a) * (0.7 + 0.5 * aRig.w) * on, sp = aRig.w * a * 1.25;
+    p = p * r + vec3(sin(aRig.z) * sp, cos(aRig.z) * sp - 0.8 * a * a, a * 9.0);
+  } else if (k > 3.5) {
     // aile : elle bat à l'épaule, la main suit avec retard
     float s = sign(p.x), a = iAct.y, w = abs(p.x), o = max(w - 0.24, 0.0), b = a * 1.15 + 0.25 * iAct.w;
     float x = min(w, 0.24) * cos(a) + o * cos(b), y = min(w, 0.24) * sin(a) + o * sin(b);
@@ -58,18 +64,21 @@ function materials(E, u) {
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\n' + RIG + 'flat varying vec3 vFa, vFb; flat varying vec3 vFl; varying vec4 vFc; varying vec3 vFp;')
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normal, faP = position; faunaRig(faP, objectNormal);')
-      .replace('#include <begin_vertex>', 'vec3 transformed = faP; vFa = iC1; vFb = iC2; vFl = vec3(iAct.x, iLook.yz); vFc = aCol; vFp = position;');
+      .replace('#include <begin_vertex>', `vec3 transformed = faP; vFa = iC1; vFb = iC2; vFl = vec3(iAct.x, iLook.yz); vFc = aCol; vFp = position;
+        if (aRig.x > 4.5) { float a = fract(uTimeF * 1.15 + aRig.y); vFc = vec4(mix(mix(vec3(1.0, 0.86, 0.42), vec3(1.0, 0.36, 0.04), smoothstep(0.05, 0.45, a)), vec3(0.30, 0.03, 0.01), smoothstep(0.55, 1.0, a)), 2.0); }`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uSnowF, uWetF; flat varying vec3 vFa, vFb; flat varying vec3 vFl; varying vec4 vFc; varying vec3 vFp;')
       .replace('#include <map_fragment>', `{
-        vec3 c = vFc.a < 0.12 ? vFc.rgb : vFc.a < 0.37 ? vFb : vFa;
-        if (vFc.a > 0.75 && vFl.y > 0.0) {
+        vec3 c = vFc.a < 0.12 || vFc.a > 1.5 ? vFc.rgb : vFc.a < 0.37 ? vFb : vFa;
+        if (vFc.a > 0.75 && vFc.a < 1.5 && vFl.y > 0.0) {
           // taches : une onde irrégulière, propre à chaque bête
           vec3 q = vFp * vFl.z + vFl.x; float f = 0.5 + 0.25 * (sin(q.x * 1.7 + 1.3 * sin(q.z * 1.1)) + sin(q.z * 2.3 + 1.7 * sin(q.y * 1.3 + q.x)));
           c = mix(c, vFb, smoothstep(-0.02, 0.02, vFl.y - f));
         }
         ${ANIME ? '' : FUR}
-        diffuseColor.rgb = c * (1.0 - 0.25 * uWetF); }`);
+        diffuseColor.rgb = vFc.a > 1.5 ? vec3(0.0) : c * (1.0 - 0.25 * uWetF); }`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        if (vFc.a > 1.5) totalEmissiveRadiance += vFc.rgb * ${E.shared && E.shared.uExpoL ? (ANIME ? '1.5' : '1.7') + ' / uExpoL' : '700.0'};`);
   };
   m.customProgramCacheKey = () => 'animal';
   E.prepare(m, { air: true, lit: ANIME ? { flat: 'true' } : {} });
@@ -123,32 +132,71 @@ export class Fauna {
     this.lots = {};
     // réaliste sur téléphone : pas d'ombre des bêtes, l'herbe cache leurs pieds (le nombre de programmes y est compté)
     const shade = this.shade = !!E.csm && (ANIME || world.Q.lite !== 1);
-    for (const k of HERDS) {
-      const far = faunaGeometry(k, false);
-      this.lots[k] = { near: new Lot(this.group, faunaGeometry(k, true), mats, Math.min(Q.cap, 32)), far: new Lot(this.group, far, mats, Q.cap), shade: (shade ? E.csm.groups : []).map((g) => new Lot(g, far, mats, 32, true)) };
-    }
     this.lots.squirrel = { near: new Lot(this.group, faunaGeometry('squirrel'), mats, 2) };
     this.lots.bird = { near: new Lot(this.sky, faunaGeometry('bird'), mats, Q.flock + Q.soar + 4) };
+    this.onStep = null; this.onCall = null;      // un pas lourd (force 0–1), un cri (espèce, force) : la caméra et le son s'en chargent (js/main.js)
     // où paître : prés, alpages et champs sans culture, hors des villages
     const zones = (L.villages || []).map((v) => [v.i0 * R.spacing - 30, v.i1 * R.spacing + 30]);
     const winter = world.snowBase > 0.3 ? 0.25 : 1;
-    this.herds = planHerds({
+    const plan = {
       s0: R.sStart + 60, s1: R.sEnd - 40, seed: world.seed, k: Q.k * winter, south: L.bio.south, half: (s) => world.halfAt(s), alt: (s) => R.y[Math.min(R.n - 1, Math.max(0, Math.round(s / R.spacing)))] + (R.altOffset || 0),
       at: (s, lat) => { const p = world.path.sample(s, this._q || (this._q = {})); return zones.some((z) => s > z[0] && s < z[1]) ? { x: NaN, z: NaN } : { x: p.x + p.rx * lat, z: p.z + p.rz * lat }; },
       meadow: (x, z) => this._meadow(x, z), height: (x, z) => L.heightAt(x, z),
-    });
+      place: (x, z, s) => this._place(x, z, s), fits: (kind, x, z) => { if (this._built(x, z)) return false; const q = this._meadow(x, z, SPECIES[kind]); return q >= 0 && q < SPECIES[kind].steep; },
+    };
+    this.farms = zones; this.herds = planHerds(plan);
+    const W = planWild(plan, this.herds); for (const h of W.wild) h.wild = true;
+    this.herds.push(...W.wild, ...this._ponds());
+    this.legends = W.legends; let on = true; try { on = localStorage.getItem(LEGENDS) !== '0'; } catch (e) { /* stockage indisponible */ }
+    this.creatures = on; this.near = 0; this.dragon = null;
     this.squirrel = null; this.nextSquirrel = 6; this.nextEscort = 14; this.escort = null; this.flockAt = -1; this.centre = new THREE.Vector3();
     const r = this.rnd;
     this.flock = Array.from({ length: Q.flock }, () => ({ r: 42 + 26 * r(), a: 0.9 * r(), y: 12 * r(), w: 0.16 + 0.012 * r(), f: 2.6 + 1.2 * r(), s: 1.5 + 0.3 * r(), k: r() * 20 }));
     this.soar = Array.from({ length: Q.soar }, (_, i) => ({ r: 34 + 34 * r(), a: r() * TAU, y: 46 + 18 * r() + 8 * i, w: (r() < 0.5 ? -1 : 1) * (0.16 + 0.08 * r()), s: 3.4 + 0.8 * r(), k: r() * 20 }));
   }
 
-  /** Pente du sol en (x, z) si une bête peut y paître, −1 sinon. */
-  _meadow(x, z) {
+  /** Lots d'une espèce, faits à sa première apparition. */
+  _lots(k) {
+    let T = this.lots[k]; if (T) return T;
+    const S = SPECIES[k], n = Math.min(this.Q.cap, Math.max(8, 3 * S.n[1])), far = faunaGeometry(k, false), E = this.engine, m = this.mats;
+    T = this.lots[k] = { near: new Lot(this.group, faunaGeometry(k, true), m, Math.min(n, 32)), far: new Lot(this.group, far, m, n), shade: (this.shade ? E.csm.groups : []).map((g) => new Lot(g, far, m, Math.min(n, 32), true)) };
+    return T;
+  }
+
+  /** Créatures fantastiques : montrées ou non (réglage gardé dans le navigateur). */
+  setCreatures(on) { this.creatures = on; try { localStorage.setItem(LEGENDS, on ? '1' : '0'); } catch (e) { /* stockage indisponible */ } }
+
+  /** Nature d'un lieu, pour choisir l'animal qui y vit. */
+  _place(x, z, s) {
+    const L = this.L, C = this.C, o = this._o, cov = (a, b) => { L.sample(a, b, o); L.cover(a, b, o, 0.1, this._c); return o.cover; };
+    const c = cov(x, z), h = o.h, wet = (o.dr < 1e8 && o.dr - o.rw < 26) || (o.lakeRn > 1 && o.lakeRn < 1.6); if (o.under || c === C.BED || c === C.SNOW || this._built(x, z)) return null;
+    const slope = Math.hypot(L.heightAt(x + 3, z) - h, L.heightAt(x, z + 3) - h) / 3; let woods = c === C.FOREST;
+    for (let k = 0; k < 4 && !woods; k++) woods = cov(x + 16 * Math.cos(k * 1.571 + 0.5), z + 16 * Math.sin(k * 1.571 + 0.5)) === C.FOREST;
+    const farm = this.farms.some((f) => s > f[0] - 190 && s < f[1] + 190);
+    return { alt: h + (this.world.route.altOffset || 0), slope, woods, dense: c === C.FOREST, rock: c === C.ROCK, wet, farm };
+  }
+
+  // une ferme, un hangar : on ne broute pas dedans
+  _built(x, z) { const D = this.world.roadside && this.world.roadside.decor; return !!D && D.site.boxes.some((b) => Math.hypot(b.x - x, b.z - z) < b.r + 5); }
+
+  // canards posés sur les lacs que l'on voit de la route
+  _ponds() {
+    const L = this.L, R = this.world.route, out = [];
+    for (const lk of L.lakes || []) {
+      const q = R.nearest(lk.x, lk.z, lk.r * 1.5 + 38, {}); if (q.i < 0) continue;
+      const dx = R.x[q.i] - lk.x, dz = R.z[q.i] - lk.z, d = Math.hypot(dx, dz) || 1, k = 0.72 * lk.r / d, a = Math.abs(Math.sin(lk.x * 12.9 + lk.z * 78.2) * 43758.5) % 1;
+      out.push({ s: q.i * R.spacing, x: lk.x + dx * k, z: lk.z + dz * k, kind: a < 0.7 ? 'duck' : 'goose', n: 4 + Math.floor(a * 6), r: Math.min(9, lk.r * 0.24), seed: Math.floor(a * 1e6), swim: lk.level });
+    }
+    return out;
+  }
+
+  /** Pente du sol en (x, z) si une bête de l'espèce S (défaut : un troupeau) peut s'y tenir, −1 sinon. */
+  _meadow(x, z, S) {
     if (!Number.isFinite(x)) return -1;
     const L = this.L, C = this.C, o = this._o; L.sample(x, z, o);
     const h = o.h, slope = Math.hypot(L.heightAt(x + 2, z) - h, L.heightAt(x, z + 2) - h) / 2; L.cover(x, z, o, slope, this._c);
-    return (o.cover === C.MEADOW || o.cover === C.ALPINE || (o.cover === C.FIELD && (o.stripe & 7) < 2)) && roadDistance(this, x, z) > L.roadHalf + 6.4 ? slope : -1;
+    const c = o.cover, ok = c === C.MEADOW || c === C.ALPINE || (c === C.FIELD && (o.stripe & 7) < 2) || (S && (c === C.HEATH || c === C.GARRIGUE || c === C.WETLAND || (S.woods && c === C.FOREST) || (S.rock && (c === C.ROCK || c === C.FOREST))));
+    return ok && !o.under && roadDistance(this, x, z) > L.roadHalf + ((S && S.clear) || 6.4) ? slope : -1;
   }
   get landscape() { return this.L; }
 
@@ -166,37 +214,79 @@ export class Fauna {
     if (m.gone) return;
     if (m.y === undefined || m.moved || !m.fine) {
       const y0 = this._ground(m.x, m.z), a = this._ground(m.x + fx * e, m.z + fz * e), b = this._ground(m.x - fx * e, m.z - fz * e); if (y0 === null || a === null || b === null) return;
-      m.y = (y0 + a + b) / 3 - 0.02; m.pitch = (a - b) / (2 * e); m.moved = false; m.fine = !!this.world.terrain.fineTile(m.x, m.z);
-      if (m.fine && !m.seat) { m.seat = true; if (this._slope(m.x, m.z) > 1.3 * S.steep) { m.gone = true; return; } }      // le relief fin vient d'arriver : ce n'était pas un pré mais un talus
+      m.y = m.herd.swim ? m.herd.swim - 0.17 * m.size : (y0 + a + b) / 3 - 0.02; m.pitch = m.herd.swim ? 0 : (a - b) / (2 * e); m.moved = false; m.fine = !!this.world.terrain.fineTile(m.x, m.z);
+      if (m.fine && !m.seat && !m.herd.swim) { m.seat = true; if (this._slope(m.x, m.z) > 1.3 * S.steep) { m.gone = true; return; } }      // le relief fin vient d'arriver : ce n'était pas un pré mais un talus
     }
-    _P.set(m.x, m.y, m.z); _S.center.set(m.x, m.y + 0.8, m.z); _S.radius = 2.2;
-    const see = _F.intersectsSphere(_S), csm = this.engine.csm, sun = this.shade && d < this.Q.shade ? csm.mask(m.x, m.y + 0.8, m.z, 1.4, 1.5) : 0;
+    // un bond par pas (kangourou) ; une bête à l'eau se balance
+    const hop = S.hop ? S.hop * Math.min(1.4, m.gait / S.step) * Math.abs(Math.sin(TAU * m.phase)) : m.herd.swim ? 0.015 * Math.sin(this.t * 1.7 + m.seed) : 0, big = S.legend ? S.leg * 1.4 : 0.8;
+    _P.set(m.x, m.y + hop, m.z); _S.center.set(m.x, m.y + big, m.z); _S.radius = S.legend ? S.leg * 3.4 : 2.2;
+    const see = _F.intersectsSphere(_S), csm = this.engine.csm, sun = this.shade && d < this.Q.shade ? csm.mask(m.x, m.y + big, m.z, S.legend ? S.leg * 1.6 : 1.4, 1.5) : 0;
     if (!see && !sun) return;
     _Z.set(fx, m.pitch, fz); _Y.set(0, 1, 0); frame(m.size);
     // elle mâche, la tête va et vient dans l'herbe
     ACT[0] = m.seed; ACT[1] = m.head + 0.22 * m.lie + (m.state === 'graze' ? 0.05 * Math.sin(this.t * 2.1 + m.seed * 5) : 0.03 * Math.sin(this.t * 0.8 + m.seed)); ACT[2] = m.phase; ACT[3] = m.gait;
-    LOOK[0] = m.lie * 0.54 * S.leg; LOOK[1] = m.coat[2]; LOOK[2] = m.kind === 'cow' ? 2.4 : 4.2; LOOK[3] = m.kind === 'cow' || m.kind === 'horse' ? 2.2 : 5;
-    const T = this.lots[m.kind], c1 = rgb(m.coat[0]), c2 = rgb(m.coat[1]);
+    LOOK[0] = m.lie * 0.54 * S.leg; LOOK[1] = m.coat[2]; LOOK[2] = m.kind === 'cow' ? 2.4 : 4.2; LOOK[3] = m.kind === 'cow' || m.kind === 'horse' || m.kind === 'unicorn' ? 2.2 : S.legend ? 1.1 : 5; if (S.legend && S.leg > 2) LOOK[2] = 0.9;
+    const T = this._lots(m.kind), c1 = rgb(m.coat[0]), c2 = rgb(m.coat[1]);
     if (see) (d < this.Q.near && T.near.n < T.near.cap ? T.near : T.far).push(_M, ACT, LOOK, c1, c2);
     for (let b = sun, k = 0; b; b >>= 1, k++) if (b & 1 && T.shade[k]) T.shade[k].push(_M, ACT, LOOK, c1, c2);
   }
 
   _herds(dt, cam, me) {
-    const far = this.Q.far, race = { d: 0, yaw: 0, v: me ? me.v || 0 : 0 }, q = me && this.world.path.sample(me.s, this._q);
-    const mx = q ? q.x : cam.x, mz = q ? q.z : cam.z; if (q) race.yaw = Math.atan2(q.tx, q.tz);
-    for (const h of this.herds) {
+    const far = this.Q.far, race = { d: 0, yaw: 0, x: 0, z: 0, v: me ? me.v || 0 : 0 }, q = me && this.world.path.sample(me.s, this._q);
+    const mx = q ? q.x : cam.x, mz = q ? q.z : cam.z; race.x = mx; race.z = mz; if (q) race.yaw = Math.atan2(q.tx, q.tz);
+    for (const L of [this.herds, this.creatures ? this.legends : []]) for (const h of L) {
+      if (h.kind === 'dragon') continue;
       const d = Math.hypot(h.x - cam.x, h.z - cam.z) - h.r;
       if (d > far + 40) { h.list = null; continue; }
       if (d > far) continue;
-      const steep = SPECIES[h.kind].steep, ok = (x, z) => { const q = this._meadow(x, z); return q >= 0 && q < steep && this._slope(x, z) < 1.15 * steep; };
+      const S = SPECIES[h.kind], steep = S.steep, own = S.woods || S.rock || S.clear || h.wild ? S : null;
+      const ok = h.swim ? (x, z) => { this.L.sample(x, z, this._o); return this._o.under && this._o.lakeRn < 0.93; } : (x, z) => { const q = this._meadow(x, z, own); return q >= 0 && q < steep && this._slope(x, z) < 1.15 * steep; };
       if (!h.list) { if (this._made) continue; this._made = true; let a = h.seed; h.list = members(h, ok, () => { a = (a + 1) >>> 0; const s = Math.sin(a * 12.9898 + 4.1) * 43758.5453; return s - Math.floor(s); }); }      // un troupeau par image au plus
       for (const m of h.list) {
         const dc = Math.hypot(m.x - cam.x, m.z - cam.z);
-        if (dc < this.Q.live) { race.d = Math.hypot(m.x - mx, m.z - mz); live(m, dt, race, ok, this.rnd); }
+        if (dc < this.Q.live) { race.d = Math.hypot(m.x - mx, m.z - mz); const p0 = m.phase; live(m, dt, race, ok, this.rnd); if (S.legend) this._heavy(m, S, p0, dc); }
         this._beast(m, dc);
       }
     }
     this._made = false;
+  }
+
+  // un pas de géant : le sol tremble, la poussière se lève ; le cri quand la course arrive
+  _heavy(m, S, p0, d) {
+    if (m.call) { m.call = false; if (this.onCall && m.kind !== 'diplo') this.onCall(m.kind, Math.max(0.1, 1 - d / 110)); }
+    if (S.leg < 2 || m.v < 0.4 || Math.floor(p0 * 2) === Math.floor(m.phase * 2)) return;
+    const f = Math.max(0, 1 - d / 80) * (m.kind === 'trex' ? 1 : 0.6); if (f <= 0) return;
+    if (this.onStep) this.onStep(f);
+    const V = this.world.vfx, o = this._dust || (this._dust = { n: 7, taille: 5, a: 1 }); if (V && m.y !== undefined) V.burst('choc', { x: m.x, y: m.y + 0.15, z: m.z }, o);
+  }
+
+  /* ---------- dragon ---------- */
+
+  _dragon(dt, me) {
+    const L = this.creatures && me ? this.legends.find((h) => h.kind === 'dragon' && me.s > h.s - 280 && me.s < h.s + 260) : null;
+    let D = this.dragon;
+    if (!D) { if (!L) return; D = this.dragon = { L, t: (L.seed % 90) / 10, near: 0, x: NaN, y: 0, z: 0, coat: L.seed % 3 }; }
+    // il se tient à 90 m devant la course, d'un côté puis de l'autre
+    const p = this.world.path.sample(me.s + 88, this._q), k0 = D.x === D.x && Math.hypot(p.x - D.x, p.z - D.z) < 120 ? 1 - Math.exp(-dt * 1.5) : 1; D.x = k0 === 1 ? p.x : D.x + (p.x - D.x) * k0; D.y = k0 === 1 ? p.y : D.y + (p.y - D.y) * k0; D.z = k0 === 1 ? p.z : D.z + (p.z - D.z) * k0;
+    D.near = Math.max(0, Math.min(1, D.near + (D.L === L ? dt / 7 : -dt / 6))); D.t += dt; if (D.near <= 0 && D.L !== L) { this.dragon = null; return; }
+    const e = D.near * D.near * (3 - 2 * D.near), a = dragonFly(D.t, e), b = dragonFly(D.t + 0.25, e), c = dragonFly(D.t - 0.4, e);
+    if (!this.lots.dragon) { this.lots.dragon = { near: new Lot(this.sky, faunaGeometry('dragon'), this.mats, 1), shade: (this.shade ? this.engine.csm.groups : []).map((g) => new Lot(g, faunaGeometry('dragon', false), this.mats, 1, true)) }; this.lots.fire = { near: new Lot(this.sky, faunaGeometry('fire', !this.world.Q.lite), this.mats, 1) }; }
+    // penché dans le virage ; il bat des ailes par séries, puis plane
+    const vx = b.x - a.x, vy = b.y - a.y, vz = b.z - a.z, bend = (vx * (a.z - c.z) - vz * (a.x - c.x)) / (vx * vx + vz * vz + 1e-6), bank = Math.max(-0.7, Math.min(0.7, bend * 6));
+    _P.set(D.x + a.x, D.y + a.y, D.z + a.z); _Z.set(vx, vy, vz).normalize(); _Y.set(-_Z.z * bank, 1, _Z.x * bank);
+    const beat = 0.35 + 0.65 * Math.max(0, Math.min(1, 0.5 + Math.sin(D.t * 0.55))), w = D.t * 4.6, cam = this.engine.camera.position, d = _P.distanceTo(cam), k = [['#8e1f1c', '#d9772b'], ['#2c5a3c', '#a8b04a'], ['#3a3550', '#8a4fb0']][D.coat], c1 = rgb(k[0]), c2 = rgb(k[1]);
+    const px = _P.x, py = _P.y, pz = _P.z; frame(DRAGON);
+    ACT[0] = 2; ACT[1] = 0.10 + 0.55 * beat * Math.sin(w); ACT[2] = 0; ACT[3] = -0.5 * beat * Math.cos(w); LOOK[0] = 0; LOOK[1] = 0; LOOK[2] = 1; LOOK[3] = 1.6;
+    // l'angle de la tête et celui de l'aile partagent iAct.y : le cou accompagne le battement
+    this.lots.dragon.near.push(_M, ACT, LOOK, c1, c2);
+    const sun = this.shade ? this.engine.csm.mask(px, py, pz, DRAGON * 0.6, 2) : 0; for (let b = sun, i = 0; b; b >>= 1, i++) if (b & 1 && this.lots.dragon.shade[i]) this.lots.dragon.shade[i].push(_M, ACT, LOOK, c1, c2);
+    if (a.roar && !D.roar && D.near > 0.9 && this.onCall) this.onCall('dragon', Math.max(0.12, 1 - d / 130)); D.roar = a.roar;
+    if (a.fire > 0 && a.out < 1) {
+      // le jet part de la gueule, là où la tête l'emmène, et plonge un peu
+      const h = ACT[1], y = 0.02 + 0.045 * Math.cos(h) - 0.33 * Math.sin(h), z = 0.16 + 0.045 * Math.sin(h) + 0.33 * Math.cos(h), e = _M.elements;
+      _P.set(px + e[4] * y + e[8] * z, py + e[5] * y + e[9] * z, pz + e[6] * y + e[10] * z); _Z.set(e[8], e[9], e[10]).normalize(); _Z.y -= 0.35; _Y.set(0, 1, 0); frame(2);
+      ACT[0] = 0; ACT[1] = 1; ACT[2] = a.fire; ACT[3] = a.out; this.lots.fire.near.push(_M, ACT, LOOK, c1, c2);
+    }
   }
 
   /* ---------- écureuils ---------- */
@@ -281,6 +371,7 @@ export class Fauna {
     this._herds(dt, camera.position, me);
     this._squirrels(dt, me, !night && !bad && W.snowBase < 0.3);
     if (!night && !bad) this._birds(dt, me);
+    this._dragon(dt, me);
     for (const k in this.lots) { const T = this.lots[k]; T.near.end(); if (T.far) T.far.end(); if (T.shade) for (const l of T.shade) l.end(); }
   }
 
