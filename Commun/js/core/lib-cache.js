@@ -43,8 +43,11 @@
     } catch (e) { return false; }
   }
 
+  /** Rubriques que contient un projet : les séances et les plans d'entraînement (Entrainer/) ne vivent que dans la bibliothèque. */
+  const PROJECT_KINDS = ['route', 'athlete', 'bike', 'outfit'];
   /** Ce que le projet en cours de PaceYourRide offre pour la rubrique, ou null. */
   function projectItem(kind) {
+    if (!PROJECT_KINDS.includes(kind)) return null;
     const p = C.local || C.project;
     if (!p || typeof p !== 'object') return null;
     const has = kind === 'route' ? L.routeLength(p) > 0 : kind === 'bike' ? !!p.bike : !!p.rider;
