@@ -407,6 +407,11 @@
       return T.steerable() && T.steerMode() === 'manual' && !!PYR.view3d && !PYR.view3d.isReady();
     },
 
+    /** Course ouverte par l'écran de jeu (Jouer/) : le décompte attend que le monde soit construit, pour ne pas partir dans le noir. */
+    waitWorld() {
+      return !!(PYR.partie && PYR.partie.host() && PYR.view3d && !PYR.view3d.isReady());
+    },
+
     /** Auto ↔ manuel (touche V, bouton View de la manette). */
     toggleSteer() { T.setSteer(T.steerMode() === 'manual' ? 'auto' : 'manual'); },
 
@@ -658,7 +663,7 @@
       $('#g-start').disabled = true;
       T.enterGame();
       const n = countdownSec();
-      if (n > 0 || T.waitView()) T.countdown(n); else T.go(false);
+      if (n > 0 || T.waitView() || T.waitWorld()) T.countdown(n); else T.go(false);
     },
 
     /** Le départ est donné (counted : après un décompte, « Partez ! » s'affiche une seconde). */
@@ -676,11 +681,13 @@
     /** Décompte de n secondes (temps réel) : la carte et les commandes restent actives, on règle sa puissance ou sa tactique avant le départ. */
     countdown(n) {
       G.counting = true;
-      const end = Date.now() + n * 1000;
+      const asked = Date.now();
+      let end = asked + n * 1000;
       setStatus('Départ imminent : règle ta puissance (↑ ↓) ou choisis une tactique (1 à 9) avant le top.');
       const tick = () => {
         G.cdTimer = null;
         if (!G.counting) return;
+        if (T.waitWorld() && Date.now() - asked < 120000) { end = Date.now() + n * 1000; G.cdTimer = setTimeout(tick, 200); return; }
         const left = Math.ceil((end - Date.now()) / 1000);
         if (left > 0) { T.showCount(left); G.cdTimer = setTimeout(tick, 100); return; }
         // trajectoire manuelle : on ne part pas sans voir la route (la vue 3D se construit encore ; 30 s au plus)
@@ -730,7 +737,7 @@
     autoStart() {
       if (G.mode === 'live' || liveActive() || G.running || G.counting) return;
       const src = source();
-      if (src !== 'avatar') {
+      if (src !== 'avatar' && (!PYR.gameSource || PYR.gameSource.missing())) {
         setStatus(src === 'trainer' ? 'Connecte ton home-trainer ou ton capteur de puissance, puis « Démarrer ».' : 'Active le GPS, puis « Démarrer ».');
         return;
       }

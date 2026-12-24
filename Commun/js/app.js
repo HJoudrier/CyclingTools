@@ -28,11 +28,12 @@
   };
 
   /** Pages du site, depuis la racine : une par section de PaceYourRide, la page de choix et l'écran de course du jeu en cours (VirtualRide2D,
-   * VirtualRide3D ou VirtualRide3DRealiste). */
+   * VirtualRide3D ou VirtualRide3DRealiste). « jouer » : l'écran de jeu, commun à tous. */
   const GAME_DIRS = ['VirtualRide2D', 'VirtualRide3D', 'VirtualRide3DRealiste'];
   const gameDir = () => (GAME_DIRS.includes(PYR.appDir) ? PYR.appDir : 'VirtualRide2D');
   const PAGES = {
     home: 'index.html',
+    jouer: 'Jouer/index.html',
     route: 'PaceYourRide/parcours.html',
     rider: 'PaceYourRide/athlete.html',
     bike: 'PaceYourRide/equipement.html',
@@ -55,6 +56,9 @@
   /** Ouvre une autre page (le projet est enregistré avant). */
   function go(page, params) {
     store.saveNow();
+    // course ouverte dans l'écran de jeu : on lui rend la main, il ferme la course sans quitter le plein écran
+    const host = PYR.partie && PYR.partie.host();
+    if (host && (page === 'jouer' || page === 'game' || page === 'home')) { host.quit(page === 'home' ? 'accueil' : 'jeu'); return; }
     location.href = url(page, params);
   }
 
@@ -73,6 +77,7 @@
   const racePage = () => !!document.body.dataset.display;
 
   let current = null;
+  let opened = false;       // écran de course ouvert par l'écran de jeu (Jouer/)
 
   function showTab(tab, params) {
     if (!TABS[tab]) tab = 'route';
@@ -189,7 +194,8 @@
         if ($('#live-box')) click('#live-box .toolbar .btn', act === 'live-create' ? 0 : 1);
         else click(act === 'live-create' ? '#g-live-create' : '#g-live-join');
       } else if (act === 'optimize') click('#btn-optimize');
-      if (start && racePage() && PYR.tabGame) PYR.tabGame.autoStart();
+      // la météo d'une date se récupère avant le départ (partie ouverte par l'écran de jeu)
+      if (start && racePage() && PYR.tabGame) Promise.resolve(opened && PYR.gameSetup.fetchWeather()).then(() => PYR.tabGame.autoStart());
       const el = focus && document.getElementById(focus);
       if (el) {
         const box = el.closest('label, button, .field') || el;     // un champ caché (import de fichier) : on montre son bouton
@@ -219,6 +225,8 @@
   function init() {
     if (sharedLink()) return;
     store.load();
+    // écran de course ouvert par l'écran de jeu (?partie=1) : le parcours, le coureur, les adversaires et les pédales choisis là-bas
+    if (racePage() && PYR.partie && new URLSearchParams(location.search).get('partie')) { opened = true; PYR.gameSetup.open(PYR.partie.read()); }
     if ($('#map')) PYR.map.init();
     bindInputs();
     bindProject();

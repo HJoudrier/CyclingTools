@@ -25,7 +25,7 @@ test('réaliste : une application à part (chargeur, pages, portail, déploiemen
     assert.match(html, /data-app="jeu3dr"/, f);
   }
   assert.match(fs.readFileSync(path.join(ROOT, 'VirtualRide3DRealiste/course.html'), 'utf8'), /data-display="3d"/);
-  assert.match(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), /VirtualRide3DRealiste\/index\.html/);
+  assert.match(fs.readFileSync(path.join(ROOT, 'Jouer/jouer.js'), 'utf8') + fs.readFileSync(path.join(ROOT, 'Commun/js/jeu/partie.js'), 'utf8'), /VirtualRide3DRealiste/);
   assert.match(fs.readFileSync(path.join(ROOT, '.gitlab-ci.yml'), 'utf8'), /VirtualRide3DRealiste/);
   // la vue et la vitrine existent, avec la carte d'import de three.js
   for (const f of ['index.html', 'vitrine.html']) assert.match(fs.readFileSync(path.join(ROOT, 'VirtualRide3DRealiste/monde', f), 'utf8'), /"three": "\.\/vendor\/three\/three\.module\.min\.js"/);

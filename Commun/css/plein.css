@@ -1,0 +1,41 @@
+/* author : Hugo Joudrier-Faure */
+/* Wattlas, pages plein cadre (accueil index.html, écran de jeu Jouer/index.html) : une vue du monde derrière, les commandes dessus.
+ * Polices embarquées (Commun/polices, licence OFL) : le jeu s'ouvre sans réseau. */
+@font-face { font-family: Anybody; src: url(../polices/anybody.woff2) format('woff2'); font-weight: 500 900; font-stretch: 50% 150%; font-display: swap; }
+@font-face { font-family: 'Sofia Sans'; src: url(../polices/sofia-sans.woff2) format('woff2'); font-weight: 400 800; font-display: swap; }
+
+:root {
+  color-scheme: dark;
+  --nuit: 24, 20, 40;                      /* voile aubergine posé sur les images */
+  --carte: rgba(28, 24, 48, .78);
+  --feu: #ff6a1a;                          /* ce qui est choisi, et le départ */
+  --encre: #1c1330;                        /* texte sur le feu ou sur le blanc */
+  --titre: Anybody, 'Arial Black', system-ui, sans-serif;
+  --bord: max(3vw, env(safe-area-inset-left), env(safe-area-inset-right));
+}
+*, *::before, *::after { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; margin: 0; }
+body { font: 16px/1.35 'Sofia Sans', system-ui, sans-serif; color: #fff; background: #23303a; -webkit-text-size-adjust: 100%; }
+button, a, input { font: inherit; color: inherit; }
+button, a { text-decoration: none; border: 0; background: none; cursor: pointer; text-align: left; touch-action: manipulation; }
+:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+[hidden] { display: none !important; }
+.ico { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; flex: none; }
+h1, h2 { font-family: var(--titre); font-stretch: 125%; font-weight: 850; line-height: 1.02; margin: 0; text-wrap: balance; }
+
+.go { background: var(--feu); color: var(--encre); border-radius: 14px; font-family: var(--titre); font-weight: 850; font-stretch: 115%; font-size: clamp(19px, 1.75vw, 32px); line-height: 1.02; display: flex; gap: 12px; align-items: center; justify-content: center; }
+.go .ico { fill: currentColor; stroke: none; }
+.go:hover { background: #ff7f39; }
+
+.haut { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-weight: 800; text-shadow: 0 1px 8px rgba(0, 0, 0, .55); }
+.haut > div { display: flex; gap: 6px; align-items: center; }
+.haut a, .haut button { white-space: nowrap; display: inline-flex; gap: 10px; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 12px; }
+.haut a:hover, .haut button:hover, .haut button[aria-expanded=true] { background: var(--carte); }
+.haut .marque { padding-left: 0; }
+.haut .marque:hover { background: none; }
+
+.toasts { position: fixed; left: 50%; top: calc(14px + env(safe-area-inset-top)); transform: translateX(-50%); display: grid; gap: 8px; z-index: 50; width: min(560px, 92vw); }
+.toast { background: #fff; color: var(--encre); border-radius: 12px; padding: 12px 16px; font-weight: 600; box-shadow: 0 6px 30px rgba(0, 0, 0, .4); }
+.toast.error { background: #ffe1d2; }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }

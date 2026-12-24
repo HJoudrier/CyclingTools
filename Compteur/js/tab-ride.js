@@ -397,18 +397,18 @@
   }
 
   /** Le parcours et l'athlète se choisissent (et se créent, ou se modifient) sur la page d'accueil du site, pour toutes les applications. */
-  const goHome = () => { store.saveNow(); const go = () => { location.href = (PYR.root || '') + 'index.html'; }; PYR.kv.flush().then(go, go); };
+  const goHome = () => { store.saveNow(); const go = () => { location.href = (PYR.root || '') + 'PaceYourRide/bibliotheque.html'; }; PYR.kv.flush().then(go, go); };
   const chosen = (kind) => LC.find(kind, LC.pickId(kind, LC.PROJECT_ID));
 
   function renderPickers() {
     const pick = pickOf();
     for (const v of pickViews) v.destroy();
     const route = chosen('route'), ath = chosen('athlete');
-    pickViews = [PYR.libPick.routePicker(V.pickRoutes, { items: route ? [route] : [], pick: route ? route.id : '', onPick: () => {}, projectLabel: "Choisi sur l'accueil",
-      extra: [{ label: "↩ Changer de parcours (page d'accueil)", title: "Le parcours se choisit, se crée ou se modifie sur la page d'accueil du site", fn: goHome }],
-      emptyText: "Aucun parcours choisi : choisis ou crée un parcours sur la page d'accueil du site." })];
-    PYR.libPick.athletePicker(V.pickAth, { items: ath ? [ath] : [], pick: ath ? ath.id : '', onPick: () => {}, actions: () => [], emptyText: "Aucun athlète choisi : l'athlète par défaut est utilisé. Choisis-en un sur la page d'accueil du site." });
-    V.pickAth.querySelector('.gs-add').appendChild(h('button', { class: 'btn', type: 'button', onclick: goHome }, "↩ Changer d'athlète (page d'accueil)"));
+    pickViews = [PYR.libPick.routePicker(V.pickRoutes, { items: route ? [route] : [], pick: route ? route.id : '', onPick: () => {}, projectLabel: "Choisi dans Mes parcours",
+      extra: [{ label: "↩ Changer de parcours (Mes parcours et coureurs)", title: "Le parcours se choisit, se crée ou se modifie sur la page Mes parcours et coureurs", fn: goHome }],
+      emptyText: "Aucun parcours choisi : choisis ou crée un parcours sur la page Mes parcours et coureurs." })];
+    PYR.libPick.athletePicker(V.pickAth, { items: ath ? [ath] : [], pick: ath ? ath.id : '', onPick: () => {}, actions: () => [], emptyText: "Aucun athlète choisi : l'athlète par défaut est utilisé. Choisis-en un sur la page Mes parcours et coureurs." });
+    V.pickAth.querySelector('.gs-add').appendChild(h('button', { class: 'btn', type: 'button', onclick: goHome }, "↩ Changer d'athlète (Mes parcours et coureurs)"));
     for (const [kind, sel] of [['bike', V.pickBike], ['outfit', V.pickOutfit]]) {
       D.clear(sel);
       sel.appendChild(h('option', { value: 'none' }, 'Réglages par défaut'));

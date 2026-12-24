@@ -136,13 +136,14 @@ body.gs-page .topbar { position: sticky; top: 0; z-index: 40; }
 .gs-go { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; gap: 14px; align-items: center; justify-content: center; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--border-strong); box-shadow: 0 -4px 16px rgba(0, 0, 0, .08); }
 .gs-go-sum { font-size: 13px; color: var(--ink-2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gs-go .btn { padding: 9px 28px; font-size: 15px; flex: 0 0 auto; }
+.gs-go a.btn { color: var(--ink); text-decoration: none; }
 
 @media (max-width: 640px) {
   .gs { padding: 10px 10px 100px; }
   .gs-arrow { display: none; }
   .gs-route-stats { grid-template-columns: repeat(2, auto); }
   .gs-go-sum { display: none; }
-  .gs-go .btn { width: 100%; }
+  .gs-go .btn { flex: 1 1 0; padding: 11px 10px; justify-content: center; }
 }
 
 /* matériel en 3D (VirtualRide3D) : la vitrine de Bike3D, les parties à modifier, les flèches */

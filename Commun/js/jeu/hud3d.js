@@ -1,5 +1,5 @@
 /* author : Hugo Joudrier-Faure */
-/* Wattlas — Course 3D (cartoon) : l'écran de jeu en plein écran. La vue 3D remplit la fenêtre, sans entête ni panneau latéral ; toutes les
+/* Wattlas — Course 3D (cartoon et réaliste) : l'écran de course en plein écran. La vue 3D remplit la fenêtre, sans entête ni panneau latéral ; toutes les
  * informations passent dans un HUD superposé, dont chaque élément se désactive (menu, onglet « Affichage » ; réglage ui.hud3d) :
  *   - en haut : puissance, vitesse et FC, puis pente, distance restante, temps, prochain point, météo, et l'alerte de course ;
  *   - en haut à droite : le classement de l'étape (les cinq premiers et ta place) ;
@@ -9,8 +9,9 @@
  * Mode équipe : toutes les vignettes de l'équipe sur grand écran ; sur téléphone, le coureur piloté sur la vue de course, ses équipiers
  * sur une seconde vue, à balayer. Échap (ou ☰) ouvre le menu : reprendre, profil de l'étape, classements, affichage, recommencer, quitter.
  * game-mobile.js garde la machine d'états de l'écran de course (enter, leave, sync, téléphone ou grand écran) et délègue ici le montage et
- * l'affichage ; la logique reste dans tab-game.js (setPct, act, togglePause, switchRider). Actif seulement sur VirtualRide3D/course.html
- * (body data-hud="overlay").
+ * l'affichage ; la logique reste dans tab-game.js (setPct, act, togglePause, switchRider). Actif sur les écrans de course en 3D
+ * (VirtualRide3D/course.html et VirtualRide3DRealiste/course.html : body data-hud="overlay").
+ * Course ouverte par l'écran de jeu (Jouer/, dans un cadre) : le plein écran est celui de l'écran de jeu, et « Quitter » lui rend la main.
  * Trajectoire (vignette du coureur piloté, touche V) : automatique (à la corde) ou manuelle (← → et F, manette, gyroscope, contrôleurs VR :
  * jeu/steer-input.js).
  * Téléphone (paysage) : une autre disposition (doc/maquettes-course3d, D, F et I). En haut, le coureur actif (◀ ▶ vers le coéquipier le
@@ -93,7 +94,9 @@
   const P = {};                                  // téléphone : éléments construits par buildPhone()
   let T = null, G = null;
 
-  const on = () => PYR.appId === 'jeu3d' && document.body.dataset.hud === 'overlay';
+  const on = () => (PYR.appId === 'jeu3d' || PYR.appId === 'jeu3dr') && document.body.dataset.hud === 'overlay';
+  // le monde réaliste ne dessine pas (encore) ces trois sensations : leurs cases n'y sont pas proposées
+  const CARTOON_ONLY = ['markers', 'breath', 'guide'];
   H.on = on;
 
   /* ---------- outils ---------- */
@@ -293,7 +296,9 @@
    * tant qu'il n'a jamais réussi ; ensuite, si le joueur en sort, il y revient par le bouton ⛶. Sur iPhone, Safari n'a pas de plein écran
    * pour une page : on l'obtient en ajoutant Course 3D à l'écran d'accueil (manifeste, display: fullscreen). */
   const fsOk = () => typeof document !== 'undefined' && !!(document.fullscreenEnabled && document.documentElement.requestFullscreen);
-  const fsOn = () => !!document.fullscreenElement;
+  /** Le plein écran déjà pris par l'écran de jeu qui contient la course compte aussi. */
+  const outer = () => (PYR.partie && PYR.partie.host() ? window.parent.document : null);
+  const fsOn = () => !!(document.fullscreenElement || (outer() && outer().fullscreenElement));
   function enterFullscreen() {
     const lock = () => { try { const o = screen.orientation; if (o && o.lock) o.lock('landscape').catch(() => {}); } catch (e) { /* refusé */ } };
     if (fsOn()) { lock(); return; }
@@ -312,7 +317,7 @@
       D.toast('Sur iPhone, le plein écran passe par l\'écran d\'accueil : Partager → « Sur l\'écran d\'accueil », puis ouvre Course 3D depuis son icône.', undefined, 8000);
       return;
     }
-    if (fsOn()) { try { document.exitFullscreen().catch(() => {}); } catch (e) { /* déjà sorti */ } } else enterFullscreen();
+    if (fsOn()) { try { (document.fullscreenElement ? document : outer()).exitFullscreen().catch(() => {}); } catch (e) { /* déjà sorti */ } } else enterFullscreen();
   }
   function renderFull() {
     if (!P.full) return;
@@ -765,7 +770,7 @@
     if (panes.result) park($('#game-result'), panes.result);
     const actions = [];
     if (G.mode !== 'live') actions.push({ label: 'Recommencer', onClick: () => { T.reset(); T.start(); } });
-    actions.push({ label: 'Choix de la partie', onClick: () => quitTo('game') });
+    actions.push({ label: 'Changer la partie', onClick: () => quitTo('jouer') });
     actions.push({ label: 'Quitter vers l\'accueil', danger: true, onClick: () => quitTo('home') });
     actions.push({ label: G.finished ? 'Fermer' : 'Reprendre', primary: true });
     S.menu = D.modal({
@@ -814,6 +819,24 @@
     return h('div', { class: 'h3-pane' }, ...lines);
   }
 
+  /** Réglages du monde réaliste (style, qualité graphique, banc d'essai) : ils s'ouvrent dans la vue, le HUD s'efface ; fermés, on retrouve le menu. */
+  H.worldSettings = function (on) {
+    if (!!on === document.body.hasAttribute('data-h3-monde')) return;
+    document.body.toggleAttribute('data-h3-monde', on);
+    if (on) {
+      const paused = S.pausedByMenu;
+      S.pausedByMenu = false;                       // la course reste en pause pendant le réglage
+      if (S.menu && !S.menu.closed) S.menu.close();
+      S.worldPaused = paused;
+      PYR.view3d.command('settings', { on: true });
+    } else {
+      PYR.view3d.command('settings', { on: false });
+      H.menu('display');
+      S.pausedByMenu = S.pausedByMenu || !!S.worldPaused;
+      S.worldPaused = false;
+    }
+  };
+
   /** Onglet « Affichage » : une case par élément du HUD. */
   function paneDisplay() {
     const p = prefs();
@@ -832,6 +855,7 @@
     const feel = h('div', { class: 'field checks h3-display' });
     for (const w of FEEL) {
       if (w.id === 'vibe' && !canVibrate()) continue; // iPhone : pas de vibrations depuis une page web
+      if (PYR.appId !== 'jeu3d' && CARTOON_ONLY.includes(w.id)) continue;
       const cb = h('input', { type: 'checkbox' });
       cb.checked = p[w.id] !== false;
       cb.addEventListener('change', () => { store.set('ui.hud3d', Object.assign(prefs(), { [w.id]: cb.checked }), true); update(true); });
@@ -840,8 +864,10 @@
     // réalité virtuelle : le casque se lance d'ici (la vue n'a plus de bouton VR)
     const vr = PYR.view3d && PYR.view3d.vrSupported()
       ? h('button', { class: 'btn primary h3-vr-go', type: 'button', onclick: () => { if (S.menu && !S.menu.closed) S.menu.close(); PYR.view3d.enterVR(); } }, '🥽 Passer dans le casque')
-      : h('p', { class: 'hint h3-vr-none' }, 'Aucun casque de réalité virtuelle détecté (il faut un casque et un navigateur WebXR, comme celui du Meta Quest).');
-    return h('div', { class: 'h3-pane' }, h('p', { class: 'hint' }, 'Les éléments affichés par-dessus la vue 3D. La touche H masque ou affiche tout le HUD.'), box,
+      : h('p', { class: 'hint h3-vr-none' }, PYR.appId !== 'jeu3d' ? 'Le casque de réalité virtuelle se joue dans le style Cartoon.' : 'Aucun casque de réalité virtuelle détecté (il faut un casque et un navigateur WebXR, comme celui du Meta Quest).');
+    const gfx = PYR.appId === 'jeu3dr'
+      ? h('button', { class: 'btn h3-gfx', type: 'button', onclick: () => H.worldSettings(true) }, 'Style et qualité graphique') : null;
+    return h('div', { class: 'h3-pane' }, gfx, h('p', { class: 'hint' }, 'Les éléments affichés par-dessus la vue 3D. La touche H masque ou affiche tout le HUD.'), box,
       h('h4', { class: 'h3-feel-head' }, 'Sensations'), feel,
       h('h4', { class: 'h3-feel-head' }, 'Réalité virtuelle'), vr);
   }
@@ -851,7 +877,7 @@
     if (!S.mode) return false;
     const k = e.key, kl = k.length === 1 ? k.toLowerCase() : k;
     const me = G.me;
-    if (k === 'Escape') { H.menu(); return true; }
+    if (k === 'Escape') { if (document.body.hasAttribute('data-h3-monde')) H.worldSettings(false); else H.menu(); return true; }
     if (kl === 'h') { document.body.toggleAttribute('data-h3-hidden'); return true; }
     if (kl === 'p') { H.menu('profile'); return true; }
     if (kl === 'c') { if (PYR.view3d) PYR.view3d.command('camera'); return true; }
@@ -919,7 +945,7 @@
     if (!panel || panel.querySelector('.h3-lobby-nav')) return;
     const root = PYR.root || '../';
     panel.prepend(h('nav', { class: 'h3-lobby-nav', 'aria-label': 'Navigation' },
-      h('a', { class: 'btn ghost small', href: 'index.html' }, '← Choix de la partie'),
+      h('a', { class: 'btn ghost small', href: root + 'Jouer/index.html' }, '← Écran de jeu'),
       h('a', { class: 'btn ghost small', href: root + 'index.html' }, 'Accueil')));
   }
 

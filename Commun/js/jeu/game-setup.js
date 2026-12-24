@@ -20,10 +20,11 @@
   const is3d = () => PYR.appId === 'jeu3d' || PYR.appId === 'jeu3dr';
   const ownSky = () => PYR.appId === 'jeu3d';
 
-  const S = { views: [], mode: 'random' };
+  const S = { views: [], mode: 'random', partie: PYR.partie.read() };
   const items = (kind) => C.items(kind), find = (kind, id) => C.find(kind, id);
-  // parcours et athlète : ce qui est choisi sur la page d'accueil (le projet en cours), à défaut le premier de la bibliothèque ; vélo et tenue : le choix de cette page
-  const pickId = (kind) => C.pickId(kind, kind === 'route' || kind === 'athlete' ? C.PROJECT_ID : store.state.game.pick[kind]);
+  // parcours et athlète : ceux de la partie (écran de jeu, partie.js) : un choix, à défaut le projet en cours, la bibliothèque, puis une démonstration ;
+  // vélo et tenue : le choix de cette page
+  const pickId = (kind) => (kind === 'route' ? PYR.partie.routeId(S.partie) : kind === 'athlete' ? PYR.partie.athleteId(S.partie) : C.pickId(kind, store.state.game.pick[kind]));
   const chosen = (kind) => find(kind, pickId(kind));
 
   /* ---------- Dropbox ---------- */
@@ -38,12 +39,12 @@
     let txt;
     if (c.busy) txt = h('span', null, 'Échange avec ton Dropbox…');
     else if (c.error) txt = h('span', null, h('b', null, 'Dropbox : '), c.error);
-    else if (!st.connected) txt = h('span', null, h('b', null, 'Dropbox non connecté. '), 'Ton parcours et ton athlète sont ceux choisis sur la page d\'accueil ; ta bibliothèque reste sur cet appareil tant que tu n\'es pas connecté.' + (when ? ` Copie locale du ${when}.` : ''));
+    else if (!st.connected) txt = h('span', null, h('b', null, 'Dropbox non connecté. '), 'Ton parcours et ton athlète sont ceux choisis sur l\'écran de jeu ; ta bibliothèque reste sur cet appareil tant que tu n\'es pas connecté.' + (when ? ` Copie locale du ${when}.` : ''));
     else txt = h('span', null, h('b', null, 'Dropbox connecté. '), `${n('route')} parcours, ${n('athlete')} athlète${n('athlete') > 1 ? 's' : ''}, ${n('bike')} vélo${n('bike') > 1 ? 's' : ''}` + (when ? ` · lu le ${when}` : ''));
     box.append(h('div', { class: 'gs-cloud-txt' }, txt));
     if (st.connected) box.append(h('button', { class: 'btn', type: 'button', disabled: c.busy ? 'true' : null, onclick: () => refresh() }, '↻ Actualiser'));
     else box.append(h('button', { class: 'btn primary', type: 'button', onclick: () => PYR.cloud.login().catch((e) => D.toast(e.message, 'error')) }, 'Se connecter à Dropbox'));
-    box.append(h('a', { class: 'btn ghost', href: (PYR.root || '') + 'index.html', title: 'Choisir ou créer un parcours et un athlète' }, 'Accueil'));
+    box.append(h('a', { class: 'btn ghost', href: homeUrl(), title: 'Choisir le parcours, le coureur, les adversaires et le style' }, 'Écran de jeu'));
   }
 
   async function refresh() {
@@ -61,16 +62,16 @@
 
   const fmt = (x, d) => (Math.round(x * Math.pow(10, d || 0)) / Math.pow(10, d || 0)).toLocaleString('fr-FR');
 
-  /** Page d'accueil du site : c'est là qu'on choisit (et qu'on crée) le parcours et l'athlète, pour toutes les applications. */
-  const homeUrl = () => (PYR.root || '') + 'index.html';
+  /** Écran de jeu : c'est là qu'on choisit le parcours et le coureur de la partie. */
+  const homeUrl = () => (PYR.root || '') + 'Jouer/index.html';
   const goHome = () => { store.saveNow(); const go = () => { location.href = homeUrl(); }; PYR.kv.flush().then(go, go); };
 
   function renderRoutes() {
     for (const v of S.views) v.destroy();
     const cur = chosen('route');
-    S.views = [PYR.libPick.routePicker($('#gs-routes'), { items: cur ? [cur] : [], pick: cur ? cur.id : '', defaultView: is3d() ? '3d' : '2d', onPick: () => {}, projectLabel: "Choisi sur l'accueil",
-      extra: [{ label: "↩ Changer de parcours (page d'accueil)", title: "Le parcours se choisit, se crée ou se modifie sur la page d'accueil du site, pour toutes les applications", fn: goHome }],
-      emptyText: "Aucun parcours choisi : choisis ou crée un parcours sur la page d'accueil du site." })];
+    S.views = [PYR.libPick.routePicker($('#gs-routes'), { items: cur ? [cur] : [], pick: cur ? cur.id : '', defaultView: is3d() ? '3d' : '2d', onPick: () => {}, projectLabel: "Choisi sur l'écran de jeu",
+      extra: [{ label: "↩ Changer de parcours (écran de jeu)", title: "Le parcours de la partie se choisit sur l'écran de jeu", fn: goHome }],
+      emptyText: "Aucun parcours choisi : choisis-en un sur l'écran de jeu." })];
   }
 
   /* ---------- 2. athlète, vélo, tenue ---------- */
@@ -78,8 +79,8 @@
   function renderAthletes() {
     const cur = chosen('athlete'), host = $('#gs-athletes');
     PYR.libPick.athletePicker(host, { items: cur ? [cur] : [], pick: cur ? cur.id : '', onPick: () => {}, actions: () => [],
-      emptyText: "Aucun athlète choisi : l'athlète par défaut sera utilisé. Choisis ou crée un athlète (ou un coureur du World Tour) sur la page d'accueil du site." });
-    host.querySelector('.gs-add').appendChild(h('button', { class: 'btn', type: 'button', title: "L'athlète (et les coureurs du World Tour) se choisit, se crée ou se modifie sur la page d'accueil du site, pour toutes les applications", onclick: goHome }, "↩ Changer d'athlète (page d'accueil)"));
+      emptyText: "Aucun athlète choisi : l'athlète par défaut sera utilisé. Choisis ou crée un athlète (ou un coureur du World Tour) sur l'écran de jeu." });
+    host.querySelector('.gs-add').appendChild(h('button', { class: 'btn', type: 'button', title: "L'athlète (et les coureurs du World Tour) se choisit sur l'écran de jeu", onclick: goHome }, "↩ Changer d'athlète (écran de jeu)"));
     for (const kind of ['bike', 'outfit']) {
       const sel = $(kind === 'bike' ? '#gs-bike' : '#gs-outfit'), all = items(kind), id = store.state.game.pick[kind];
       D.clear(sel);
@@ -143,7 +144,8 @@
     const p = store.profile;
     if (ownSky() || !p) { st.weather.enabled = false; st.weather.snapshot = null; st.weather.fetchedFor = ''; return; }
     if (!G.weatherSeed) G.weatherSeed = 1 + Math.floor(Math.random() * 999999);
-    const start = Math.floor(Date.now() / 1000);
+    // aujourd'hui, à une heure de jour tirée avec le temps (9 h à 17 h) : une partie du soir ne s'ouvre pas dans le noir
+    const start = Math.floor(Date.now() / 86400000) * 86400 + 9 * 3600 + (G.weatherSeed % 480) * 60;
     const snap = We.randomEvolving(p, G.weatherSeed, { start, hours: 24 });
     if (!snap) return;
     const startAt = We.epochToLocal(start, 0);
@@ -334,12 +336,35 @@
     renderSummary();
   }
 
+  /** Prépare l'état du jeu pour une partie : ses réglages communs, le mode de météo et la bibliothèque. */
+  function begin(partie) {
+    const st = store.state;
+    if (!st.game.pick || typeof st.game.pick !== 'object') st.game.pick = { route: '', athlete: '', bike: '', outfit: '' };
+    S.mode = st.game.weatherMode === 'date' ? 'date' : 'random';
+    S.partie = partie;
+    PYR.partie.applyTo(st.game, partie);
+    C.load();
+  }
+
   const G = {
+    /** Écran de course ouvert par l'écran de jeu (app.js) : la partie est recopiée dans l'état, sans passer par cette page. */
+    open(partie) {
+      begin(partie);
+      if (S.mode === 'random') store.state.game.weatherSeed = 0;      // un nouveau temps à chaque départ
+      compose();
+    },
+    /** Récupère les prévisions quand la météo choisie est celle d'une date ; sans réseau, on part sans elles. */
+    async fetchWeather() {
+      if (!(ownSky() ? skyMode() === 'real' : S.mode === 'date') || PYR.tabWeather.isFresh()) return;
+      await PYR.tabWeather.fetch();
+      if (!PYR.tabWeather.isFresh()) D.toast("La météo de cette date n'a pas pu être récupérée : la course part sans elle.", 'error');
+    },
     init() {
       const st = store.state;
-      if (!st.game.pick || typeof st.game.pick !== 'object') st.game.pick = { route: '', athlete: '', bike: '', outfit: '' };
-      S.mode = st.game.weatherMode === 'date' ? 'date' : 'random';
-      C.load();
+      begin(PYR.partie.read());
+      PYR.app.refreshBindings();
+      // adversaires, équipe et pédales changés ici : la partie les reprend (dans les deux sens, un seul réglage)
+      store.on('game', () => { S.partie = PYR.partie.write(PYR.partie.capture(PYR.partie.read(), st.game)); });
       if (ownSky()) initSky(); else renderWeatherPanel();
       initRealism();
       $('#g-go').addEventListener('click', () => start());
@@ -349,8 +374,8 @@
       // VirtualRide3D : matériel modifié sur la vue 3D (gear-edit.js) ; les changements sont enregistrés tout de suite
       if ($('#gs-gear3d')) PYR.gearEdit.init($('#gs-gear3d'), () => { PYR.app.refreshBindings(); });
       if (ownSky()) renderSky(); else setMode(S.mode, true);
-      // le choix se fait sur la page d'accueil : on le relit au retour sur cette page et quand une autre page le change
-      const reread = () => { C.load(); renderAll(); };
+      // le choix se fait sur l'écran de jeu : on le relit au retour sur cette page et quand une autre page le change
+      const reread = () => { S.partie = PYR.partie.read(); C.load(); renderAll(); };
       window.addEventListener('pageshow', (e) => { if (e.persisted) PYR.kv.refresh().then(reread, reread); });
       window.addEventListener('pyr:kv', (e) => { const k = e.detail && e.detail.key; if (k === 'paceyourride.v1' || k === 'paceyourride.library.v1') reread(); });      // une autre page a écrit (kv.js)
       store.on('weather', () => { randomSummary(); if (ownSky()) renderSky(); renderSummary(); });      // météo récupérée, ou tirée à nouveau

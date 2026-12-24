@@ -35,6 +35,9 @@ html, body { margin: 0; overscroll-behavior: none; touch-action: manipulation; -
 .menu label { display: block; margin: 8px 0; color: var(--muted); }
 .menu .m-note { color: var(--muted); font-size: 12px; }
 .menu button { width: auto; padding: 0 16px; font-size: 14px; }
+.dans-jeu .tools { display: none; }
+.dans-jeu .menu { right: 0; left: 0; bottom: auto; top: 50%; transform: translateY(-50%); margin: 0 auto; width: min(520px, calc(100vw - 24px - var(--left) - var(--right))); max-height: calc(100% - 24px - var(--top) - var(--bottom)); }
+.dans-jeu .menu .seg button, .dans-jeu .menu > button { min-height: 44px; }
 .seg { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: 6px; }
 .seg button { height: 34px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.18); background: transparent; color: var(--ink); cursor: pointer; }
 .seg button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); }

@@ -189,6 +189,8 @@
         } catch (e) { want = false; api.error = e.message || String(e); set('off'); throw e; }
       },
       forget() { writeKnown(kind, null); },
+      /** Confie les mesures d'un appareil déjà relié à une autre page (l'écran de jeu relie, la course écoute) : l'état actuel est redonné tout de suite. */
+      listen(onV, onS) { onValue = onV; onState = onS; if (onS) onS(state); },
       disconnect() {
         want = false;
         try { if (ch) ch.removeEventListener('characteristicvaluechanged', handle); if (dev && dev.gatt && dev.gatt.connected) dev.gatt.disconnect(); } catch (e) { /* déjà coupé */ }

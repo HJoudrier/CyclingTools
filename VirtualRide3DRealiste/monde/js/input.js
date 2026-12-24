@@ -1,5 +1,5 @@
 /* Virtual Ride 3D Réaliste — manette (API Gamepad : manettes Xbox, PlayStation, et le navigateur des consoles de salon). Les commandes
-   sont renvoyées au jeu comme les touches du clavier (bridge.js) ou à la démonstration (demo.js) :
+   sont relayées telles quelles à l'écran de course (bridge.js, padRaw : steer-input.js les interprète) ou jouées par la démonstration (demo.js) :
      gâchette droite / gauche : puissance + / − (plus on appuie, plus ça monte vite) ; croix ↑ ↓ : ±10 W (±50 W avec LB) ;
      croix ← → : changer de place sur la route ; A : sprint ; B : roue libre ; X : manger ; L3 : boire ; R3 : ravitaillement ;
      RB : tactique suivante (1 → 9) ; Y : caméra ; Vue (Back) : pilote automatique ; Menu (Start) : pause.
@@ -78,6 +78,7 @@ export class Pad {
 
   poll(dt, driver) {
     if (!this.connected || !driver || !driver.pad || !this.read()) return;
+    if (driver.padRaw) { this.buffer.clear(); driver.padRaw(this.gp); return; }      // dans la course, c'est l'écran de course qui interprète la manette
     if (driver.ready === false) return;                 // monde en construction : l'appui attend (0,25 s au plus)
     const now = performance.now() / 1000, V = this.values;
     for (let o; (o = this.buffer.take(now));) this.command(o.btn, o.shift, driver);

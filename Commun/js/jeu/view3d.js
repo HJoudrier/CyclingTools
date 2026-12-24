@@ -279,6 +279,7 @@
     if (!src) return;
     if (m.type === 'hello') {
       // une vue qui s'ouvre (ou se recharge) : le parcours, puis la dernière image
+      if (PYR.hud3d) PYR.hud3d.worldSettings(false);   // rechargée depuis ses réglages : le HUD revient
       if (last && last.course) {
         courseRef = last.course;
         courseMsg = courseMessage(last.course, last.cps, last.feed, last.me);
@@ -293,6 +294,8 @@
       if (m.state === 'error' && m.text) D.toast(`Vue 3D : ${String(m.text).slice(0, 160)}`, 'error');
       if (src !== win && typeof m.sound === 'boolean') sound = m.sound;
       render();
+    } else if (m.type === 'settings') {
+      if (!m.open && PYR.hud3d) PYR.hud3d.worldSettings(false);
     } else if (m.type === 'key') {
       // touches pressées dans la vue : elles pilotent le jeu comme si la page avait le focus
       if (!PYR.tabGame || typeof m.key !== 'string' || m.key.length > 20) return;

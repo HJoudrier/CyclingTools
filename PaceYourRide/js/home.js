@@ -41,6 +41,9 @@
       return false;
     }
   }
+  /** Le parcours ou l'athlète qu'on vient de choisir devient aussi celui de la partie (écran de jeu, partie.js : '' suit le projet en cours). */
+  const play = (kind) => { if (PYR.partie) PYR.partie.write(Object.assign(PYR.partie.read(), kind === 'route' ? { route: '' } : { athlete: '' })); };
+
   const readProject = () => { const p = readJSON(PROJECT_KEY); return p && typeof p === 'object' && !Array.isArray(p) ? p : {}; };
   const readLibrary = () => {
     const lib = L.normalize(readJSON(LIBRARY_KEY));
@@ -87,6 +90,7 @@
     if (L.routeLength(project) > 0 && !confirm("Créer un nouveau parcours ? Le parcours du projet en cours sera remplacé : garde-le d'abord dans ta bibliothèque si tu veux le retrouver.")) return;
     L.startRoute(project);
     if (!writeJSON(PROJECT_KEY, project)) return;
+    play('route');
     try { localStorage.setItem(MTIME_KEY, String(Date.now())); } catch (e) { /* stockage indisponible */ }
     PYR.cloud.syncSoon();
     goTo(PAGE.route);
@@ -502,7 +506,7 @@
       if (ok) { try { localStorage.setItem(MTIME_KEY, String(Date.now())); } catch (e) { /* stockage indisponible */ } PYR.cloud.syncSoon(); }
       return ok;
     };
-    const choose = (id) => { if (id !== 'current' && apply(id)) renderProject(); };
+    const choose = (id) => { if (id !== 'current' && apply(id)) { play('athlete'); renderProject(); } };
     const edit = (it) => { if (apply(it.id)) goTo(PAGE.rider); };
     const duplicate = (it) => {
       const l = readLibrary(), src = itemOf(it.id);
@@ -542,6 +546,7 @@
     if (writeJSON(PROJECT_KEY, project)) {
       try { localStorage.setItem(MTIME_KEY, String(Date.now())); } catch (e) { /* stockage indisponible */ }
       PYR.cloud.syncSoon();
+      play('route');
       renderProject();
     }
   }

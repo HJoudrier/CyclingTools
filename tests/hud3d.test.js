@@ -20,23 +20,24 @@ const idsOf = (name) => {
   return [...block.matchAll(/\{ id: '([a-z]+)'/g)].map((m) => m[1]);
 };
 
-test('écrans de course : seul Course 3D (cartoon) a l\'écran plein écran et son HUD', () => {
-  const v3 = read('VirtualRide3D/course.html');
-  assert.match(v3, /<body[^>]*data-hud="overlay"/);
-  assert.match(v3, /css\/hud3d\.css/);
-  for (const app of ['VirtualRide2D', 'VirtualRide3DRealiste']) {
+test('écrans de course : les deux courses en 3D ont l\'écran plein écran et son HUD, la carte 2D non', () => {
+  for (const app of ['VirtualRide3D', 'VirtualRide3DRealiste']) {
     const html = read(`${app}/course.html`);
-    assert.doesNotMatch(html, /data-hud=/, app);
-    assert.doesNotMatch(html, /hud3d\.css/, app);
+    assert.match(html, /<body[^>]*data-hud="overlay"/, app);
+    assert.match(html, /css\/hud3d\.css/, app);
   }
+  const v2 = read('VirtualRide2D/course.html');
+  assert.doesNotMatch(v2, /data-hud=/);
+  assert.doesNotMatch(v2, /hud3d\.css/);
 });
 
-test('chargeur : steer-input.js puis hud3d.js ne sont chargés que pour Course 3D, après les écrans de jeu ; steer.js avec le moteur', () => {
+test('chargeur : steer-input.js puis hud3d.js ne sont chargés que pour les deux courses en 3D, après les écrans de jeu ; steer.js avec le moteur', () => {
   const boot = read('Commun/js/boot.js');
   const lines = boot.split('\n').filter((l) => l.includes('hud3d.js') && !l.trim().startsWith('//'));
   assert.equal(lines.length, 1);
-  assert.match(lines[0], /^\s*jeu3d:/);
-  assert.match(lines[0], /GAME_UI, \['Commun\/js\/jeu\/steer-input\.js', 'Commun\/js\/jeu\/hud3d\.js'\]/);
+  assert.match(lines[0], /FULL_3D = \['Commun\/js\/jeu\/steer-input\.js', 'Commun\/js\/jeu\/hud3d\.js'\]/);
+  for (const app of ['jeu3d', 'jeu3dr']) assert.match(boot, new RegExp(`^\\s*${app}:.*GAME_UI, FULL_3D`, 'm'), app);
+  assert.equal((boot.match(/FULL_3D/g) || []).length, 3);
   assert.equal(boot.split('\n').filter((l) => l.includes('steer-input.js') && !l.trim().startsWith('//')).length, 1);
   assert.ok(boot.indexOf('engine/steer.js') > 0 && boot.indexOf('engine/steer.js') < boot.indexOf('engine/peloton.js'));
 });

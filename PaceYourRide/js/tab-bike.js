@@ -44,7 +44,7 @@
           r = Lib.save(lib, kind, name, data, Date.now(), true);
         }
         PYR.kv.setItem(Lib.STORAGE_KEY, JSON.stringify(lib));
-        D.toast(`« ${r.item.name} » ${r.replaced ? 'mis à jour dans' : 'enregistré dans'} ta bibliothèque (page d'accueil › Sélectionner ${kind === 'bike' ? 'un vélo' : 'une tenue'}).`);
+        D.toast(`« ${r.item.name} » ${r.replaced ? 'mis à jour dans' : 'enregistré dans'} ta bibliothèque (page Préparer › Sélectionner ${kind === 'bike' ? 'un vélo' : 'une tenue'}).`);
       } catch (e) { D.toast('Enregistrement impossible : stockage du navigateur indisponible.', 'error'); }
     },
 

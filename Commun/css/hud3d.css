@@ -43,6 +43,7 @@ body[data-hud="overlay"][data-race] .live-requests { top: calc(max(10px, env(saf
 .h3[hidden] { display: none; }
 /* touche H : tout le HUD disparaît, sauf le bouton du menu */
 body[data-h3-hidden] .h3 > :not(.h3-tools), body[data-h3-hidden] .hud-banner { display: none !important; }
+body[data-h3-monde] .h3, body[data-h3-monde] .h3p, body[data-h3-monde] .hud-banner { display: none !important; } /* réglages du monde ouverts dans la vue */
 
 .h3-top, .h3-rank, .h3-card, .h3-tools > button {
   background: var(--h3-bg); border: 1px solid var(--h3-line); border-radius: 12px; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.25);
@@ -204,8 +205,15 @@ body[data-h3-off~="riders"] .h3-w-riders, body[data-h3-off~="banner"] .hud-banne
 .h3-dots > button[aria-selected="true"] { width: 22px; background: #fff; }
 
 /* ---------- menu (Échap) ---------- */
+/* mêmes couleurs et mêmes lettres que l'écran de jeu (plein.css) : on ne quitte pas le jeu en ouvrant le menu */
+@font-face { font-family: Anybody; src: url(../polices/anybody.woff2) format('woff2'); font-weight: 500 900; font-stretch: 50% 150%; font-display: swap; }
+@font-face { font-family: 'Sofia Sans'; src: url(../polices/sofia-sans.woff2) format('woff2'); font-weight: 400 800; font-display: swap; }
+body[data-hud="overlay"] dialog.modal { --surface: #1d1830; --surface-2: #2b2445; --border: rgba(255, 255, 255, .14); --border-strong: rgba(255, 255, 255, .3); --ink: #fff; --ink-2: #dcd8ea; --muted: #b5aecb; --accent: #ff6a1a; --accent-ink: #181428; --danger: #ff8d7a; border-radius: 18px; font-family: 'Sofia Sans', system-ui, sans-serif; font-size: 16px; }
+body[data-hud="overlay"] dialog.modal h3 { font-family: Anybody, system-ui, sans-serif; font-stretch: 120%; font-weight: 850; font-size: 26px; line-height: 1.05; }
+body[data-hud="overlay"] dialog.modal .btn { font-family: inherit; font-size: 16px; font-weight: 700; min-height: 44px; padding: 8px 16px; border-radius: 11px; }
 dialog.modal.h3-menu { width: min(720px, calc(100vw - 32px)); }
 .h3-menu .h3-tabs { margin: 0 0 12px; }
+.h3-gfx { margin-bottom: 10px; }
 .h3-menu-body { min-height: 180px; }
 .h3-menu .h3-pane[hidden] { display: none; }
 .h3-menu .h3-pane-profile .bottom-view { display: flex; }

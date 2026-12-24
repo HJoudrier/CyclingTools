@@ -1,0 +1,143 @@
+/* author : Hugo Joudrier-Faure */
+/* Wattlas — la partie : ce que le joueur choisit sur l'écran de jeu (Jouer/index.html), gardé d'une fois sur l'autre et relu par l'écran de course du style
+ * choisi. Un seul enregistrement pour tous les styles : parcours, coureur (ou équipe), adversaires, style, casque VR et pédales. Il est toujours complet :
+ * à la première visite, un parcours de démonstration, le coureur par défaut et un peloton de son niveau, pour partir en un geste.
+ *
+ * Le style dit quel jeu s'ouvre : « Animé » et « Réaliste » (VirtualRide3DRealiste, le même monde peint de deux façons), « Cartoon » (VirtualRide3D, le seul
+ * qui accepte un casque VR). La vue « carte » ouvre VirtualRide2D. Les réglages avancés restent ceux de chaque jeu (store.state.game) ; ceux que la partie
+ * connaît aussi (adversaires, équipe, pédales) sont recopiés dans les deux sens : applyTo au départ, capture quand la page de réglages les change.
+ * Module sans DOM (tests/partie.test.js). */
+(function (PYR) {
+  'use strict';
+
+  const KEY = 'paceyourride.partie.v1';
+  const STYLE_KEY = 'pyr.realiste.style';            // style du monde réaliste (VirtualRide3DRealiste/monde/js/style.js)
+  const PROJECT = '__project__';                     // le projet en cours de Plan (lib-cache.js)
+  const LEVELS = ['weaker', 'equal', 'stronger', 'mixed', 'worldtour', 'worldtour-top'];
+  const MAX_BOTS = 89;
+
+  /** Styles du jeu : leur dossier, et s'ils acceptent un casque VR. */
+  const STYLES = {
+    anime: { name: 'Animé', dir: 'VirtualRide3DRealiste', app: 'jeu3dr' },
+    realiste: { name: 'Réaliste', dir: 'VirtualRide3DRealiste', app: 'jeu3dr' },
+    cartoon: { name: 'Cartoon', dir: 'VirtualRide3D', app: 'jeu3d', vr: true },
+  };
+
+  const DEFAULTS = {
+    route: '', athlete: '',                          // identifiants de la bibliothèque, '__project__', 'demo:…', 'pro:…' ; '' : le premier proposé
+    team: { on: false, team: '', riders: [], plans: {}, opp: 9, size: 8 },
+    bots: 40, level: 'equal', style: 'anime', vr: false, source: 'avatar', map: false,
+  };
+
+  /* ---------- parcours de démonstration ---------- */
+
+  const DEMO = { hc: 'Col hors catégorie', col: 'Col des Marmottes', campagne: 'Balade en campagne' };
+  const demoMemo = {};
+  /** Un parcours de démonstration, comme un élément de la bibliothèque (null s'il n'existe pas). */
+  function demo(id) {
+    const k = String(id || '').replace(/^demo:/, ''), B = globalThis.B3D;
+    if (!Object.hasOwn(DEMO, k) || !B || !B.demoRoutes) return null;
+    if (!demoMemo[k]) {
+      const pts = B.demoRoutes.get(k).points.map((p) => [p.lat, p.lon, p.ele]);
+      demoMemo[k] = { id: 'demo:' + k, name: DEMO[k], savedAt: 0, demo: true, data: PYR.libCache.routeFromPoints(DEMO[k], pts) };
+    }
+    return demoMemo[k];
+  }
+  const demos = () => Object.keys(DEMO).map(demo).filter(Boolean);
+
+  /* ---------- enregistrement ---------- */
+
+  const num = (x, d) => (Number.isFinite(Number(x)) && x !== '' && x !== null ? Number(x) : d);
+  /** Partie vérifiée : toujours complète, le casque VR seulement avec un style qui l'accepte. */
+  function normalize(raw) {
+    const r = raw && typeof raw === 'object' ? raw : {}, D = DEFAULTS;
+    const p = {
+      route: typeof r.route === 'string' ? r.route : '', athlete: typeof r.athlete === 'string' ? r.athlete : '',
+      team: Object.assign({}, D.team, r.team && typeof r.team === 'object' ? r.team : {}),
+      bots: Math.max(0, Math.min(MAX_BOTS, Math.round(num(r.bots, D.bots)))),
+      level: LEVELS.includes(r.level) ? r.level : D.level,
+      style: Object.hasOwn(STYLES, r.style) ? r.style : D.style,
+      vr: !!r.vr, source: r.source === 'trainer' ? 'trainer' : 'avatar', map: !!r.map,
+    };
+    p.team.on = !!p.team.on && !!p.team.team;
+    if (!STYLES[p.style].vr || p.map) p.vr = false;
+    return p;
+  }
+  /** Première ouverture de l'écran de jeu chez quelqu'un qui jouait déjà : ses adversaires, son équipe et ses pédales d'avant (null : rien de réglé). */
+  function seed() {
+    for (const ns of ['paceyourride.jeu3dr', 'paceyourride.jeu3d', 'paceyourride.jeu2d']) {
+      try {
+        const g = (JSON.parse(PYR.kv.getItem(ns + '.v1')) || {}).game;
+        if (g && (g.bots !== 3 || g.source === 'trainer' || (g.team && g.team.on))) return { bots: g.bots, level: g.botLevel, source: g.source, team: g.team, style: ns === 'paceyourride.jeu3d' ? 'cartoon' : 'anime' };
+      } catch (e) { /* pas de partie de ce jeu */ }
+    }
+    return null;
+  }
+  function read() {
+    let raw = null;
+    try { raw = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* rien d'enregistré, ou illisible */ }
+    const p = normalize(raw || seed());
+    // le style du monde a pu être changé dans son propre menu : c'est le dernier choix qui compte
+    let st = null;
+    try { st = localStorage.getItem(STYLE_KEY); } catch (e) { /* stockage indisponible */ }
+    if (p.style !== 'cartoon' && (st === 'anime' || st === 'realiste')) p.style = st;
+    return p;
+  }
+  /** Une partie a-t-elle déjà été choisie ici ? */
+  function known() { try { return !!localStorage.getItem(KEY); } catch (e) { return false; } }
+  function write(p) {
+    const n = normalize(p);
+    try { localStorage.setItem(KEY, JSON.stringify(n)); if (n.style !== 'cartoon') localStorage.setItem(STYLE_KEY, n.style); } catch (e) { /* stockage indisponible : la partie vaut pour cette page */ }
+    return n;
+  }
+
+  /** Change un choix. Le casque impose un style qui l'accepte ; un autre style, ou la carte, enlève le casque. Renvoie la partie. */
+  function choose(p, patch) {
+    const n = Object.assign({}, p, patch);
+    if (patch.vr && !STYLES[n.style].vr) n.style = 'cartoon';
+    if (patch.vr || patch.style) n.map = false;
+    return normalize(n);
+  }
+
+  /* ---------- parcours et coureur ---------- */
+
+  /** Ce qui est choisi dans Plan (le projet en cours), sous l'identifiant de la bibliothèque s'il y est déjà ; sinon le premier élément ; '' sans rien. */
+  function own(kind) {
+    const C = PYR.libCache, id = C.pickId(kind, PROJECT), list = C.items(kind);
+    if (id !== PROJECT || list.some((x) => x.id === id)) return id;
+    const name = C.find(kind, id).name.replace(/ · projet en cours$/, ''), same = list.find((x) => x.name === name);
+    return same ? same.id : id;
+  }
+  /** Identifiant du parcours de la partie : le choix, sinon le projet en cours ou la bibliothèque, sinon une démonstration. */
+  function routeId(p) {
+    const C = PYR.libCache;
+    if (p.route && p.route !== PROJECT && C.find('route', p.route)) return p.route;
+    return own('route') || 'demo:hc';
+  }
+  const route = (p) => { const id = routeId(p); return demo(id) || PYR.libCache.find('route', id); };
+  const athleteId = (p) => (p.athlete && p.athlete !== PROJECT && PYR.libCache.find('athlete', p.athlete) ? p.athlete : own('athlete'));
+  /** L'athlète choisi, ou null : le coureur par défaut du jeu. */
+  const athlete = (p) => PYR.libCache.find('athlete', athleteId(p));
+
+  /* ---------- lien avec les réglages d'un jeu (store.state.game) ---------- */
+
+  function applyTo(game, p) {
+    game.bots = p.bots; game.botLevel = p.level; game.source = p.source;
+    game.team = Object.assign({}, game.team, JSON.parse(JSON.stringify(p.team)));
+    return game;
+  }
+  /** Ce que la page de réglages d'un jeu a changé revient dans la partie. */
+  function capture(p, game) {
+    return normalize(Object.assign({}, p, { bots: game.bots, level: game.botLevel, source: game.source, team: game.team ? JSON.parse(JSON.stringify(game.team)) : p.team }));
+  }
+
+  /** Dossier et application du jeu qui joue cette partie. */
+  const game = (p) => (p.map ? { name: 'Carte 2D', dir: 'VirtualRide2D', app: 'jeu2d' } : STYLES[p.style]);
+
+  /** L'écran de jeu qui contient cette page (Jouer/index.html ouvre la course dans un cadre, sans changer de page : plein écran et capteurs restent), ou null. */
+  function host() {
+    try { return typeof window !== 'undefined' && window.parent !== window && window.parent.PYR && window.parent.PYR.jouer || null; } catch (e) { return null; }
+  }
+
+  PYR.partie = { host, KEY, STYLE_KEY, STYLES, LEVELS, MAX_BOTS, DEFAULTS, normalize, read, write, known, choose, demo, demos, routeId, route, athleteId, athlete, applyTo, capture, game };
+})(globalThis.PYR = globalThis.PYR || {});

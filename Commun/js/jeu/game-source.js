@@ -145,7 +145,10 @@
   }
 
   function init() {
-    Sx = PYR.sensors;
+    // course ouverte dans l'écran de jeu : le home trainer y est déjà relié, on reprend sa connexion au lieu d'en demander une autre
+    const host = PYR.partie && PYR.partie.host();
+    Sx = (host && host.sensors) || PYR.sensors;
+    if (host && host.sensors) Sx.power.listen(onPower, onPowerState);
     store.on('game', (ev) => { if (!ev || /^game\.(source|trainerSim)$/.test(ev.path)) render(); });
     render();
   }
