@@ -514,26 +514,6 @@
     return best;
   }
 
-  /**
-   * Le joueur qui suit une roue : un coureur plus lent juste devant dans la voie visée (qui n'est pas la roue suivie) l'obligerait à freiner
-   * (garde-fou) ; il s'écarte de quelques centimètres pour passer à côté (MIN_DY de plus un peu de marge), du côté le plus proche de sa
-   * voie, si la route le permet. Renvoie la voie visée, éventuellement décalée.
-   */
-  function dodge(ctx, i, ty, wheelId, hw) {
-    const { ents, ys } = ctx, e = ents[i], s = e.s, v = e.v || 0;
-    let out = ty;
-    for (let j = i - 1; j >= 0; j--) {
-      const o = ents[j], dx = o.s - s;
-      if (dx - BIKE > 6) break;
-      if (o.stopped || o.id === wheelId || dx < BIKE - 0.5 || (o.v || 0) > v + 0.3) continue;
-      if (Math.abs(ys[j] - out) >= MIN_DY + 0.02) continue;
-      const a = ys[j] + MIN_DY + 0.05, b = ys[j] - MIN_DY - 0.05;
-      const okA = a <= hw, okB = b >= -hw;
-      if (okA && (!okB || Math.abs(a - out) <= Math.abs(b - out))) out = a; else if (okB) out = b;
-    }
-    return out;
-  }
-
   /** Place idéale dans le sillage de l'entrée w, pour un coureur en s avec le lacet tb. */
   function wakeY(ctx, w, s, tb) {
     return yOf(ctx, w) - (Math.max(0, w.s - s - BIKE) + 0.1) * tb;
@@ -634,7 +614,6 @@
     // qu'on remonte (sauf qui y remonte, qui s'y laisse glisser après son relais, ou le joueur en allure libre)
     const band = hwA - LANE;
     if (!free && calm && auto && band >= LANE && !(L.nudge && t < L.nudge.until) && tac.phase !== 'swing') ty = clamp(ty, -band, band);
-    if (!free && PYR.tactics.led(r) && LAYER_MODES.includes(tac.mode) && !(L.nudge && t < L.nudge.until) && tac.mode !== 'relay') ty = dodge(ctx, i, ty, tac.wheel, hwA);
     if (free) ty = freeLane(ctx, i, L, L.y, hwA, rm, tac.phase === 'slip' ? 'in' : rush ? 'out' : null); else L.freeTy = null;
     // virage : on descend à la corde, côté intérieur, dès qu'il approche (le joueur en allure libre garde sa voie, ← → pour la prendre)
     // (trajectoire automatique de Course 3D, L.linePref : le coureur piloté prend aussi la corde, ou l'extérieur, quelle que soit sa tactique)
@@ -833,13 +812,10 @@
     const L = r.lat, s = r.st.s, cur = r.tac.wheel;
     const k = L.mode === 'up' ? 20 : 1.5 + 4.5 * (1 - L.need);
     const yOfE = (o) => (Number.isFinite(o.y) ? o.y : 0);
-    // coureur mené par le joueur : à écart égal, la roue la plus au cœur du groupe, où l'on est le mieux abrité (sans vent de côté : l'éventail
-    // a sa propre place idéale)
-    const inner = PYR.tactics.led(r) && Math.abs(L.tb) < 0.2 ? HEART_K : 0, mid = inner ? heart(field, r) : 0;
     const cost = (o) => {
       const d = o.s - s;
       const wy = yOfE(o) - (Math.max(0, d - BIKE) + 0.1) * L.tb;
-      return d + k * Math.max(0, Math.abs(wy - L.ty) - 0.3) + inner * Math.abs(wy - mid) + (taken(o, r.id, d - BIKE) ? 3 : 0);
+      return d + k * Math.max(0, Math.abs(wy - L.ty) - 0.3) + (taken(o, r.id, d - BIKE) ? 3 : 0);
     };
     // devant nous au sens strict (position, puis identifiant à égalité) : le graphe des roues reste sans cycle
     const ahead = (o) => o.s > s || (o.s === s && idLess(o.id, r.id));
@@ -856,9 +832,7 @@
       const c = cost(o);
       if (c < bestC) { bestC = c; best = o; }
     }
-    // joueur : on ne change pas de roue à chaque seconde (3 s au moins) ni pour une roue à peine meilleure
-    const led = PYR.tactics.led(r), settled = led && curE && r.st.t - (r.tac.wheelT || -99) < 3;
-    let w = curE && (settled || !(bestC < curC - (led ? 2 * SWITCH : SWITCH))) ? curE : best;
+    let w = curE && !(bestC < curC - SWITCH) ? curE : best;
     if (L.need > 0.5) {
       // personne devant, mais quelqu'un à notre hauteur (et devant nous, à égalité selon l'identifiant) : on se range derrière lui
       if (!w) {

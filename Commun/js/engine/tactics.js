@@ -57,6 +57,11 @@
   const SOFT_BACK_T = 3;     // s : durée pour se laisser glisser quand on est trop près
   const SOFT_ACC = 0.3, SOFT_ACC_GAIN = 0.1; // m/s² : accélération maximale à la roue, plus 0,1 m/s² par mètre d'écart (franche si l'écart grandit)
   const SLEW_UP = 35, SLEW_UP_GAIN = 30;     // W/s : montée maximale de la consigne, plus 30 W/s par mètre d'écart (jusqu'à 5 m)
+  // dans un peloton, l'abri vaut plus que la douceur : une consigne trop lente laisse l'écart s'ouvrir, et il faut payer pour revenir
+  const PACK_SIZE = 6;       // coureurs : à partir de là, c'est un peloton
+  const SLEW_PACK = 140;     // W/s : montée maximale de la consigne
+  const FILE_AHEAD = 20, FILE_DY = 1.5; // m : la file devant (jusqu'où, et à quel écart latéral) sur l'allure de laquelle on se règle…
+  const FILE_MIX = 0.5;      // … pour cette part, le reste sur la roue : on amortit ses à-coups au lieu de les suivre
   const SLEW_DOWN = 140;     // W/s : descente maximale (on peut arrêter de pédaler vite)
   const TIGHT_E = -0.3;      // m : « trop près » : moins de 0,3 m entre les roues…
   const TIGHT_P = 15;        // W : … et qu'on ne pédale plus (ou presque)
@@ -199,6 +204,30 @@
     return clamp(powerForSpeedRaw(r.setup, r.st.v, vT, r.cond), 0, maxP);
   }
 
+  /**
+   * Suivre une roue dans un peloton (joueur) : coller à la roue, là où l'abri est le meilleur, en se réglant pour moitié sur l'allure de la
+   * file devant (FILE_AHEAD m) pour amortir ses à-coups. On ne freine jamais ici, on arrête seulement de pédaler : seul le garde-fou
+   * (Pel.guard) freine, s'il faut éviter une collision. L'écart e (m, > 0 : trop loin) est gardé dans tac.e.
+   */
+  function packFollow(r, lead, maxP, field) {
+    const ref = lead.ref && lead.ref.st.t > r.st.t ? lead.ref.st : null;
+    const e = ref ? ref.s - Dr.BIKE - FOLLOW_GAP - (r.st.s + 0.5 * (r.st.v + ref.v)) : lead.s - r.st.s - Dr.BIKE - FOLLOW_GAP;
+    let vRef = ref ? ref.v : lead.v + clamp((lead.a || 0) + slopeChange(r.ctx.course, lead.s, lead.v), -2, 1.5);
+    r.tac.e = e;
+    if (e > -0.5 * (FOLLOW_GAP - 0.3)) { // trop près : la roue seule compte
+      let sum = 0, n = 0;
+      for (const o of field) {
+        const d = o.s - r.st.s;
+        if (o.id === r.id || o.stopped || o.finished || isAttack(o) || d <= 0 || d >= FILE_AHEAD || Math.abs((o.y || 0) - r.lat.y) >= FILE_DY) continue;
+        sum += o.v; n++;
+      }
+      if (n) vRef += FILE_MIX * (sum / n - vRef);
+    }
+    const dv = e > 0 ? Math.min(CLOSE_GAIN * e, Math.sqrt(2 * CLOSE_DECEL * e), CLOSE_DV) : Math.max(CLOSE_GAIN * e, -1.5);
+    const vT = clamp(vRef + dv, 0, r.st.v + accelMax(r.st.v));
+    return clamp(powerForSpeedRaw(r.setup, r.st.v, vT, r.cond), 0, maxP);
+  }
+
   /** Lisse la consigne du joueur : elle ne monte ni ne descend plus vite que SLEW_* (la montée est plus franche quand l'écart à la roue grandit). */
   function slew(r, P) {
     const tac = r.tac, t = r.st.t;
@@ -207,7 +236,7 @@
     const fresh = !(t - tac.slewT <= 2);
     const prev = fresh ? Math.max(0, powerForSpeedRaw(r.setup, r.st.v, r.st.v, r.cond)) : r.lastPcmd;
     tac.slewT = t;
-    const up = SLEW_UP + SLEW_UP_GAIN * clamp(tac.e || 0, 0, 5);
+    const up = tac.pack ? SLEW_PACK : SLEW_UP + SLEW_UP_GAIN * clamp(tac.e || 0, 0, 5);
     return clamp(P, Math.max(0, prev - SLEW_DOWN), prev + up);
   }
 
@@ -534,7 +563,8 @@
     const escaping = (o) => group && !cover && isAttack(o);
     const cur = tac.wheel ? view.field.find((o) => o.id === tac.wheel) : null;
     if (cur && escaping(cur)) { tac.letGo = t; tac.letGoSprint = cur.mode === 'sprint'; }
-    const ok = (o) => o.phase !== 'swing' && !escaping(o);
+    const ok = (o) => o.phase !== 'swing' && !escaping(o), info = view.info.get(r.id);
+    tac.pack = led(r) && !!r.lat && group && !!info && info.groupSize >= PACK_SIZE;
     const w = wheelToFollow(view.field, r, group ? LET_GO : CHASE_RANGE, ok);
     // peloton, voie choisie pour nous : garder son élan plutôt que freiner, puis prendre les places libres plus loin devant
     if (led(r) && r.lat && !r.lat.manual && !finale) {
@@ -560,8 +590,8 @@
       // joueur : on ne pédale plus depuis plusieurs secondes tant on est près de la roue (on est plus fort que celui qu'on suit) : on se
       // décale et on le double pour se replacer plus loin dans le groupe (hors final : on y suit tout le monde)
       if (finale) return followPower(r, w, L.pmax);
-      const P = softFollow(r, w, group && r.lat ? thriftyEffort(r, w, L) : followEffort(r, L));
-      tac.tight = tac.e < TIGHT_E && P < TIGHT_P ? (tac.tight || 0) + 1 : 0;
+      const P = tac.pack ? packFollow(r, w, thriftyEffort(r, w, L), view.field) : softFollow(r, w, followEffort(r, L));
+      tac.tight = !tac.pack && tac.e < TIGHT_E && P < TIGHT_P ? (tac.tight || 0) + 1 : 0;
       if (!finale && tac.tight >= TIGHT_PASS && wFrac(r) > MOVE_UP_MIN_W) { tac.passUntil = t + PASS_MAX; tac.tight = 0; }
       if (!finale && tac.passUntil > t && wFrac(r) > MOVE_UP_MIN_W) {
         const Pm = movePower(r, view, view.info.get(r.id));
