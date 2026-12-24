@@ -199,3 +199,18 @@ test('kv : un gros projet (400 km) passe sans toucher à localStorage', async ()
   assert.equal(ls.m.size, 0);
   assert.throws(() => { for (const k of ['a', 'b', 'c', 'd']) ls.setItem(k, big); }, /quota/, 'les mêmes données ne tenaient pas dans localStorage');
 });
+
+test('kv : une base occupée par un autre onglet fait attendre ; skip() ouvre la page sans elle et ne touche pas à ses données', async () => {
+  const be = fakeBackend({ a: 'garde' }), ls = fakeLs(), read = be.getAll;
+  be.getAll = () => new Promise(() => {});
+  const kv = make(be, ls);
+  assert.equal(await Promise.race([kv.ready.then(() => 'prêt'), new Promise((r) => setTimeout(r, 30, 'attend'))]), 'attend');
+  kv.skip(); await kv.ready;
+  assert.equal(kv.mode, 'ls');
+  assert.equal(kv.getItem('a'), null);
+  kv.setItem('a', 'neuf'); await kv.flush();
+  assert.equal(be.data.get('a'), 'garde');
+  be.getAll = read;
+  const next = make(be, ls); await next.ready;
+  assert.equal(next.getItem('a'), 'garde', 'la base, relue ensuite, fait foi');
+});

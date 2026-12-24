@@ -91,17 +91,51 @@
 
   const list = app.light ? app.scripts : app.scripts.concat(['Commun/js/app.js']);
 
+  /** Message du démarrage : affiché tout de suite, avant que la page ait ses propres scripts. buttons : [[texte, action]]. Renvoie de quoi le retirer. */
+  function notice(text, buttons) {
+    const box = document.getElementById('toasts'), t = document.createElement('div');
+    t.className = 'toast error'; t.setAttribute('role', 'alert'); t.textContent = text;
+    const row = document.createElement('div'); row.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;margin-top:10px';
+    for (const [label, act] of buttons) { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = act; b.style.cssText = 'min-height:44px;padding:0 16px;border:0;border-radius:10px;background:#181428;color:#fff;font:inherit;font-weight:700;cursor:pointer'; row.append(b); }
+    t.append(row); (box || document.body).append(t);
+    return () => t.remove();
+  }
+
+  /* Juste après une publication, le cache du navigateur peut mêler d'anciens et de nouveaux fichiers, et la page reste vide. Si un script échoue au
+   * démarrage, on redemande donc tous les fichiers au serveur et on recharge, une seule fois ; si l'échec revient, on montre l'erreur. */
+  const RETRY = 'wattlas.relance:' + location.pathname;
+  const mark = (v) => { try { if (v === undefined) return sessionStorage.getItem(RETRY); if (v) sessionStorage.setItem(RETRY, v); else sessionStorage.removeItem(RETRY); } catch (e) { /* stockage refusé */ } return v === undefined ? 'refusé' : v; };
+  async function refetch() {
+    const urls = [location.href.split('#')[0], self.src, PYR.root + 'Commun/js/core/kv.js'].concat(list.map((s) => PYR.root + s), Array.from(document.querySelectorAll('link[rel=stylesheet]'), (l) => l.href));
+    const got = await Promise.all(urls.map((u) => fetch(u, { cache: 'reload' }).then((r) => r.ok && r.arrayBuffer().then(() => true))));
+    if (got.includes(false)) throw new Error('fichier absent');
+    location.reload();
+  }
+  let failure = '';
+  const onError = (e) => { if (!failure && (e.filename || '').startsWith(PYR.root)) failure = e.message; };
+  function settled() {
+    window.removeEventListener('error', onError);
+    if (!failure) { mark(''); return; }
+    const tell = () => notice(`La page n'a pas pu démarrer (${failure}). Vérifie ta connexion, puis recharge.`, [['Recharger', () => { mark(''); refetch().catch(() => location.reload()); }]]);
+    if (mark()) { tell(); return; }
+    mark('1');
+    refetch().catch(tell);
+  }
+
   // insérés dynamiquement, les scripts se téléchargent ensemble mais s'exécutent dans l'ordre de la liste (async = false)
   function start() {
+    let left = list.length;
+    const one = () => { left -= 1; if (!left) settled(); };
+    window.addEventListener('error', onError);
     for (const src of list) {
       const el = document.createElement('script');
       el.src = PYR.root + src;
       el.async = false;
+      el.onload = one;
       el.onerror = () => {
-        const msg = `Impossible de charger ${src} : la page doit être servie depuis la racine du site (python3 -m http.server).`;
-        console.error(msg);
-        const box = document.getElementById('toasts');
-        if (box) { const t = document.createElement('div'); t.className = 'toast error'; t.textContent = msg; box.appendChild(t); }
+        failure = failure || `${src} est introuvable`;
+        console.error(`Impossible de charger ${src} : la page doit être servie depuis la racine du site (python3 -m http.server).`);
+        one();
       };
       document.body.appendChild(el);
     }
@@ -111,7 +145,16 @@
   // dans son cache, qu'il faut donc avoir rempli avant. S'il échoue, les données restent dans localStorage.
   const gate = document.createElement('script');
   gate.src = PYR.root + 'Commun/js/core/kv.js';
-  gate.onload = () => { Promise.resolve(PYR.kv && PYR.kv.ready).then(start, start); };
+  gate.onload = () => {
+    // un autre onglet peut garder la base occupée : la page attendrait sans rien montrer. Elle démarre seule dès que la base se libère.
+    let clear = () => {};
+    const late = setTimeout(() => {
+      clear = notice('Tes données mettent du temps à s’ouvrir : un autre onglet Wattlas les occupe sans doute. Ferme les autres onglets, cette page s’ouvrira toute seule. Rien n’est effacé.',
+        [['Recharger', () => location.reload()], ['Ouvrir sans mes données', () => PYR.kv.skip()]]);
+    }, 5000);
+    const go = () => { clearTimeout(late); clear(); start(); };
+    Promise.resolve(PYR.kv && PYR.kv.ready).then(go, go);
+  };
   gate.onerror = start;
   document.body.appendChild(gate);
 })();
