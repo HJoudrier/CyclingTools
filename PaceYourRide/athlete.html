@@ -7,7 +7,7 @@
   <meta name="referrer" content="strict-origin-when-cross-origin"> <!-- requis par la politique d'usage des tuiles OSM -->
   <meta name="theme-color" content="#181428">
   <title>Athlète — Wattlas</title>
-  <meta name="description" content="Ton profil de cycliste : seuils, courbe de puissance record, zones, niveau et carte athlète du modèle physiologique.">
+  <meta name="description" content="Ton niveau et tes points forts, ton profil de puissance (seuils, courbe record, zones) et ton profil physiologique.">
   <link rel="icon" href="../Commun/img/marque/plan.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../Commun/vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="../Commun/css/style.css">
@@ -50,10 +50,47 @@
     </div>
   </header>
 
-  <main class="layout" data-vues="profil:Profil|puissance:Puissance|physio:Physiologie|simulation:Sortie simulée|importer:Importer mes sorties">
+  <!-- l'athlète, au-dessus des vues : son nom (affiché dans les défis et les courses en direct), que le crayon rend modifiable, et l'enregistrement -->
+  <div class="ath-tete">
+    <div class="title-edit">
+      <h2 id="rider-title">Cycliste sans nom</h2>
+      <input type="text" id="r-name" maxlength="30" autocomplete="nickname" aria-label="Nom du cycliste" placeholder="Ton nom ou pseudo" data-bind="rider.name" hidden>
+      <button class="btn icon ghost" type="button" id="btn-rename-rider" title="Modifier le nom du cycliste" aria-label="Modifier le nom du cycliste">✎</button>
+    </div>
+    <button class="btn" type="button" id="btn-save-rider" title="Enregistrer cet athlète dans la bibliothèque sous son nom">Enregistrer</button>
+  </div>
+
+  <main class="layout" data-vues="resume:Résumé|puissance:Puissance|physio:Physiologie|simulation:Sortie simulée|importer:Importer mes sorties">
     <section class="stage">
       <!-- page Athlète : courbe de puissance record, zones et niveau à la place de la carte -->
       <div class="rider-stage" id="rider-stage">
+        <!-- Résumé : catégorie et toile d'araignée des spécialités (js/tab-rider.js, js/engine/rider-radar.js), puis le niveau (plus bas) -->
+        <div class="rs-resume" data-vue="resume">
+          <div>
+            <div class="field">
+              <label for="r-division">Catégorie</label>
+              <select id="r-division" data-bind="rider.division"></select>
+              <small class="hint" id="r-division-note"></small>
+            </div>
+            <p class="hint">La catégorie sert d'échelle à la toile d'araignée : chaque spécialité est notée par rapport aux athlètes de cette catégorie (100 = le meilleur). Choisis-en une autre que « Automatique » pour te comparer à tes pairs réels (ta licence, ton groupe) ; un coureur du World Tour est Pro.</p>
+          </div>
+          <div class="r-radar" id="r-radar" aria-live="polite"></div>
+        </div>
+        <!-- Puissance : les seuils d'abord. CP1 est ajouté en tête par js/rider-physio.js, le reste est la signature de puissance de physio.js -->
+        <div id="physio-thresholds" data-vue="puissance">
+          <div class="rs-bench-head">
+            <h3>Profil de puissance</h3>
+            <span class="hint">Tes seuils, et la courbe dont ils se déduisent. Une case vide prend la valeur estimée, en gris. <a href="../documentation.html#signature" target="_blank" rel="noopener">Comprendre les seuils</a></span>
+          </div>
+          <div id="phy-thresholds-grid">
+              <div class="field"><label for="r-cp">CP2 (W)</label><input type="number" id="r-cp" min="50" max="600" step="1" data-bind="rider.cp" placeholder="auto"><small class="hint phy-src" id="r-cp-src"></small></div>
+              <div class="field"><label for="r-wprime">W′ (kJ)</label><input type="number" id="r-wprime" min="2" max="60" step="0.1" data-bind="rider.wPrime" placeholder="auto"><small class="hint phy-src" id="r-wprime-src"></small></div>
+              <div class="field"><label for="r-pmax">Pmax (W)</label><input type="number" id="r-pmax" min="100" max="3000" step="1" data-bind="rider.pmax" placeholder="auto"><small class="hint phy-src" id="r-pmax-src"></small></div>
+              <div class="field"><label for="r-ftp">FTP (W)</label><input type="number" id="r-ftp" min="50" max="600" step="1" data-bind="rider.ftp"><small class="hint phy-src" id="r-ftp-src"></small></div>
+          </div>
+          <div class="toolbar"><button class="btn" id="btn-fit-cp">Calculer CP2 et W′ depuis la courbe</button></div>
+          <div class="note" id="rider-model-note"></div>
+        </div>
         <div class="rs-chart" data-vue="puissance importer">
           <div class="chart-head">
             <h3>Courbe de puissance record &amp; zones</h3>
@@ -73,53 +110,64 @@
           </div>
           <div class="chart-box curve-big" id="curve-chart"></div>
         </div>
-        <!-- modèle physiologique : carte athlète, lipides et glucides, recrutement des fibres (js/ui/rider-physio.js) ; la sortie simulée est en bas de page -->
+        <!-- Physiologie : la carte athlète (champs de js/rider-physio.js), puis lipides et glucides, recrutement des fibres -->
         <div class="rs-physio" id="rs-physio" data-vue="physio">
           <div class="rs-bench-head">
-            <h3>Modèle physiologique : ta carte athlète</h3>
-            <span class="hint">En gris : valeurs estimées d'après ton profil, à remplacer par tes mesures (carte athlète). <a href="../documentation.html#physio" target="_blank" rel="noopener">Comprendre le modèle</a> : <a href="../documentation.html#signature" target="_blank" rel="noopener">seuils</a>, <a href="../documentation.html#physio-fibres" target="_blank" rel="noopener">fibres</a>, <a href="../documentation.html#physio-thermo" target="_blank" rel="noopener">chaleur</a>, <a href="../documentation.html#physio-hydra" target="_blank" rel="noopener">hydratation</a>, <a href="../documentation.html#physio-fatigue" target="_blank" rel="noopener">fatigue</a>.</span>
+            <h3>Profil physiologique</h3>
+            <span class="hint">Il règle le jeu (option « Modèle physiologique détaillé ») et les réserves du compteur. Une case vide prend la valeur estimée, en gris, d'après tes records, ton âge et ton poids ; remplace-la par une mesure (épreuve d'effort, pesée avant et après une sortie, patch de sueur…). <a href="../documentation.html#physio" target="_blank" rel="noopener">Comprendre le modèle</a> : <a href="../documentation.html#physio-fibres" target="_blank" rel="noopener">fibres</a>, <a href="../documentation.html#physio-thermo" target="_blank" rel="noopener">chaleur</a>, <a href="../documentation.html#physio-hydra" target="_blank" rel="noopener">hydratation</a>, <a href="../documentation.html#physio-fatigue" target="_blank" rel="noopener">fatigue</a>.</span>
           </div>
-          <div class="phy-kpis" id="phy-kpis"></div>
+          <div class="phy-cartes">
+            <div id="physio-fields"></div>
+            <div class="phy-carte">
+              <h4 class="phy-group">Intestin</h4>
+              <div class="field">
+                <label for="r-gut">Absorption des glucides en course</label>
+                <select id="r-gut" data-bind="rider.gut"></select>
+              </div>
+              <p class="hint" id="r-gut-hint"></p>
+            </div>
+          </div>
           <div class="phy-grid">
             <div class="phy-card">
               <div class="chart-head"><h4>Lipides et glucides selon la puissance</h4><span class="hint">athlète frais, 20 °C ; en couleur, tes zones de puissance ; traits pleins : seuils CP1 et CP2</span></div>
               <div class="chart-box phy-small" id="phy-sub-chart"></div>
             </div>
             <div class="phy-card">
-              <div class="chart-head"><h4>Recrutement des fibres</h4><span class="hint">puissance fournie par les fibres I, IIa et IIx ; en pointillés, les fibres I à la fin de la sortie simulée (en bas de page) ; traits pleins : CP1 et CP2</span></div>
+              <div class="chart-head"><h4>Recrutement des fibres</h4><span class="hint">puissance fournie par les fibres I, IIa et IIx ; en pointillés, les fibres I à la fin de la sortie simulée ; traits pleins : CP1 et CP2</span></div>
               <div class="chart-box phy-small" id="phy-rec-chart"></div>
             </div>
           </div>
         </div>
-        <div class="rs-bench" data-vue="profil">
-          <div class="rs-bench-head">
-            <h3>Ton niveau, d'après des valeurs de référence publiées</h3>
-            <span class="inline-field" id="bench-sex"></span>
-          </div>
-          <div class="level-cards" id="level-cards"></div>
-          <div class="rs-tables">
-            <div class="table-wrap">
+        <div class="rs-bench" data-vue="puissance">
+          <div class="table-wrap">
               <table class="zone-table" id="zone-table">
                 <caption>Zones de puissance</caption>
                 <thead><tr><th scope="col">Zone</th><th scope="col">% FTP</th><th scope="col">Watts</th><th scope="col">W/kg</th><th scope="col">Usage</th></tr></thead>
                 <tbody></tbody>
               </table>
-            </div>
-            <div class="table-wrap">
+          </div>
+        </div>
+        <div class="rs-bench" data-vue="resume">
+          <div class="rs-bench-head">
+            <h3>Ton niveau en W/kg</h3>
+            <span class="inline-field" id="bench-sex"></span>
+          </div>
+          <div class="table-wrap">
               <table class="ref-table" id="ref-table">
-                <caption>Seuils de chaque niveau (W/kg)</caption>
+                <caption>Seuils de chaque catégorie, de 5 s à la FTP</caption>
                 <thead></thead>
                 <tbody></tbody>
               </table>
-            </div>
           </div>
+          <h4 class="rs-suite">Ce qui te sépare du niveau suivant</h4>
+          <div class="level-cards" id="level-cards"></div>
           <p class="hint sources" id="bench-sources"></p>
         </div>
-        <!-- sortie simulée du modèle physiologique, en bas de page (js/ui/rider-physio.js) -->
+        <!-- sortie simulée du modèle physiologique (js/rider-physio.js) -->
         <div class="rs-physio" id="rs-sim" data-vue="simulation">
           <div class="rs-bench-head">
             <h3>Sortie simulée</h3>
-            <span class="hint">Puissance constante sur le plat, seconde par seconde : comment ta signature se dégrade et où elle casse (ordres de grandeur).</span>
+            <span class="hint">Puissance constante sur le plat, seconde par seconde : comment ta signature se dégrade et où elle casse (ordres de grandeur). <span id="phy-sim-sig"></span></span>
           </div>
           <div class="phy-card phy-sim">
             <div class="phy-sim-controls" id="phy-sim-controls"></div>
@@ -136,14 +184,9 @@
     <aside class="side" id="side">
       <!-- ============ CYCLISTE ============ -->
       <section class="panel" data-panel="rider">
-        <!-- le nom du cycliste tient lieu de titre (affiché dans les défis et les courses en direct) ; le crayon le rend modifiable -->
-        <div class="title-edit">
-          <h2 id="rider-title">Profil du cycliste</h2>
-          <input type="text" id="r-name" maxlength="30" autocomplete="nickname" aria-label="Nom du cycliste" placeholder="Ton nom ou pseudo" data-bind="rider.name" hidden>
-          <button class="btn icon ghost" type="button" id="btn-rename-rider" title="Modifier le nom du cycliste" aria-label="Modifier le nom du cycliste">✎</button>
-        </div>
         <!-- photo d'avatar : recadrée au centre en carré, elle remplace le point de couleur dans le mode course (carte et classement) -->
-        <div class="avatar-edit" data-vue="profil">
+        <h3 data-vue="resume">Identité et morphologie</h3>
+        <div class="avatar-edit">
           <div class="avatar-preview" id="r-avatar-preview" aria-hidden="true"></div>
           <div class="avatar-actions">
             <div class="avatar-btns">
@@ -171,51 +214,25 @@
           <div class="field"><label for="r-cda-tt">CdA CLM (m²)</label><input type="number" id="r-cda-tt" min="0.1" max="0.8" step="0.001" data-bind="rider.cdaTT" placeholder="auto"><small class="hint phy-src" id="r-cda-tt-src"></small></div>
         </div>
         <p class="hint">Surface équivalente de <b>ton corps seul</b> (sans vélo, roues, casque ni tenue : ceux-là se règlent sur la page Équipement), dans trois positions : sur la route (mains en bas du cintre), au sprint (hors selle) et en contre-la-montre (prolongateurs). Une case vide prend l'estimation d'après ta taille et ton poids (Bassett et al.) ; une mesure en soufflerie la remplace. Ces valeurs servent aux scores de rouleur, de contre-la-montre et de sprinteur (watts par m² de CdA) sur l'accueil.</p>
-        <!-- catégorie et toile d'araignée des spécialités (js/tab-rider.js, js/engine/rider-radar.js) -->
-        <div class="field">
-          <label for="r-division">Catégorie</label>
-          <select id="r-division" data-bind="rider.division"></select>
-          <small class="hint" id="r-division-note"></small>
-        </div>
-        <div class="r-radar" id="r-radar" aria-live="polite"></div>
-        <p class="hint">La catégorie sert d'échelle à la toile d'araignée ci-dessus : chaque spécialité est notée par rapport aux athlètes de cette catégorie (100 = le meilleur de la catégorie). « Automatique » la déduit de tes watts par kilo (FTP et 5 min). Choisis-en une autre pour te comparer à tes pairs réels (ta licence, ton groupe) ; un coureur du World Tour est Pro.</p>
-        <div class="field">
-          <label for="r-gut">Intestin (absorption des glucides en course)</label>
-          <select id="r-gut" data-bind="rider.gut"></select>
-        </div>
-        <p class="hint" id="r-gut-hint"></p>
 
-        <h3 data-vue="physio">Carte athlète — modèle physiologique</h3>
-        <p class="hint">Seuils, cœur, fibres, lipides et glycogène, sueur, chaleur et altitude : ils règlent le modèle physiologique du mode jeu (option « Modèle physiologique détaillé ») et les réserves du compteur. Une case vide prend la valeur estimée (en gris) d'après ton profil ; remplace-la par une mesure (épreuve d'effort, pesée avant et après une sortie, patch de sueur…). Pour comprendre chaque notion, consulte la <a href="../documentation.html#physio" target="_blank" rel="noopener">documentation du modèle physiologique</a>.</p>
-        <!-- seuils : CP1 (champ de la carte, ajouté en tête par js/ui/rider-physio.js), puis la signature de puissance de physio.js -->
-        <div id="physio-thresholds" data-vue="puissance physio simulation">
-          <h4 class="phy-group">Seuils</h4>
-          <div class="grid2" id="phy-thresholds-grid">
-            <div class="field"><label for="r-cp">CP2 (W)</label><input type="number" id="r-cp" min="50" max="600" step="1" data-bind="rider.cp" placeholder="auto"><small class="hint phy-src" id="r-cp-src"></small></div>
-            <div class="field"><label for="r-wprime">W′ (kJ)</label><input type="number" id="r-wprime" min="2" max="60" step="0.1" data-bind="rider.wPrime" placeholder="auto"><small class="hint phy-src" id="r-wprime-src"></small></div>
-            <div class="field"><label for="r-pmax">Pmax (W)</label><input type="number" id="r-pmax" min="100" max="3000" step="1" data-bind="rider.pmax" placeholder="auto"><small class="hint phy-src" id="r-pmax-src"></small></div>
-            <div class="field"><label for="r-ftp">FTP (W)</label><input type="number" id="r-ftp" min="50" max="600" step="1" data-bind="rider.ftp"><small class="hint phy-src" id="r-ftp-src"></small></div>
-          </div>
-          <div class="toolbar">
-            <button class="btn" id="btn-fit-cp">Calculer CP2 et W′ depuis la courbe</button>
-            <button class="btn" id="btn-curve-from-ftp">Remplir la courbe depuis la FTP</button>
-          </div>
-          <div class="note" id="rider-model-note"></div>
-        </div>
-        <div id="physio-fields" data-vue="physio"></div>
 
-        <h3 data-vue="puissance">Courbe de puissance record</h3>
-        <p class="hint">Saisis tes meilleures puissances moyennes. Les cases vides sont estimées (en gris) à partir des records saisis et de la FTP. La courbe, les zones et ton niveau s'affichent en grand à la place de la carte.</p>
+        <div class="toolbar sep-top">
+          <button class="btn" id="btn-export-rider" title="Enregistre l'athlète (identité, morphologie, intestin, seuils et records) dans un petit fichier, sans le parcours ni l'équipement">Exporter l'athlète</button>
+          <label class="btn" title="Charge un athlète enregistré dans un fichier : il remplace l'athlète actuel (le parcours et l'équipement sont conservés)">Charger un athlète<input type="file" id="input-import-rider" accept=".json,application/json" hidden></label>
+        </div>
+
+        <h3 data-vue="puissance">Records de puissance</h3>
+        <p class="hint">Saisis tes meilleures puissances moyennes. Les cases vides sont estimées (en gris) à partir des records saisis et de la FTP. La courbe et les seuils estimés suivent aussitôt.</p>
         <div class="table-wrap">
           <table class="records" id="records-table">
-            <thead><tr><th scope="col">Durée</th><th scope="col">Record (W)</th><th scope="col">W/kg</th><th scope="col">Modèle CP1/CP2/W′/Pmax</th></tr></thead>
+            <thead><tr><th scope="col">Durée</th><th scope="col">Record (W)</th><th scope="col">W/kg</th><th scope="col" title="Modèle CP1, CP2, W′, Pmax">Modèle</th></tr></thead>
             <tbody></tbody>
           </table>
         </div>
-        <div class="toolbar"><button class="btn ghost" id="btn-clear-records">Effacer les records</button></div>
+        <div class="toolbar"><button class="btn" id="btn-curve-from-ftp">Remplir la courbe depuis la FTP</button><button class="btn ghost" id="btn-clear-records">Effacer les records</button></div>
 
-        <h3 data-vue="importer">Estimer le profil depuis mes sorties</h3>
-        <p class="hint">Importe l'archive d'export de ton compte Strava (fichier .zip : Paramètres › Mon compte › Télécharger ou supprimer ton compte › Demander une archive), un dossier ou des fichiers FIT, GPX ou TCX (éventuellement .gz). Records, puissance critique, W′, Pmax, FC maximale et VO₂max sont estimés d'après tes meilleures sorties sur la période choisie ; coche ce que tu veux appliquer au profil. Les fichiers sont lus sur ton appareil, rien n'est envoyé.</p>
+        <h3 data-vue="importer">Estimer mes valeurs depuis mes sorties</h3>
+        <p class="hint">Importe l'archive d'export de ton compte Strava (fichier .zip : Paramètres › Mon compte › Télécharger ou supprimer ton compte › Demander une archive), un dossier ou des fichiers FIT, GPX ou TCX (éventuellement .gz). Records, puissance critique, W′, Pmax, FC maximale et VO₂max sont estimés d'après tes meilleures sorties sur la période choisie ; coche ce que tu veux appliquer. Les fichiers sont lus sur ton appareil, rien n'est envoyé.</p>
         <div class="cal-file" id="imp-box">
           <label class="btn" for="imp-files" title="Archive zip d'export Strava, ou plusieurs fichiers de sorties">Archive zip ou fichiers…</label>
           <input type="file" id="imp-files" multiple accept=".zip,.fit,.gpx,.tcx,.gz,application/zip" hidden>
@@ -258,11 +275,6 @@
           <div class="cal-actions"><button class="btn primary" type="button" id="imp-apply">Appliquer la sélection</button></div>
         </div>
 
-        <div class="toolbar sep-top" data-vue="*">
-          <button class="btn" type="button" id="btn-save-rider" title="Enregistrer cet athlète dans la bibliothèque sous son nom">Enregistrer</button>
-          <button class="btn" id="btn-export-rider" title="Enregistre ton profil (identité, morphologie, intestin, seuils et records) dans un petit fichier, sans le parcours ni l'équipement">Exporter le profil</button>
-          <label class="btn" title="Charge un profil enregistré : il remplace le profil actuel (le parcours et l'équipement sont conservés)">Charger un profil<input type="file" id="input-import-rider" accept=".json,application/json" hidden></label>
-        </div>
       </section>
     </aside>
   </main>

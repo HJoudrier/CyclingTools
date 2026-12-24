@@ -341,7 +341,7 @@ footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--rule);font-fa
   </figure>
 
   <h3>S'y retrouver</h3>
-  <p>L'accueil mène aux quatre parties : <b>Jouer</b>, <b>S'entraîner</b>, <b>Préparer</b> et <b>Rouler</b>. Dans Préparer, les pages sont en haut de l'écran, ou en bas sur téléphone : <b>Projet</b> (ce qui sert partout), <b>Bibliothèque</b> (choisir un parcours ou un coureur), <b>Parcours</b>, <b>Athlète</b>, <b>Équipement</b> et <b>Allure</b>. Le menu, à droite, donne l'export, l'import et la réinitialisation du projet. Les pages longues sont découpées en vues : par exemple Profil, Puissance, Physiologie, Sortie simulée et Importer mes sorties pour l'athlète.</p>
+  <p>L'accueil mène aux quatre parties : <b>Jouer</b>, <b>S'entraîner</b>, <b>Préparer</b> et <b>Rouler</b>. Dans Préparer, les pages sont en haut de l'écran, ou en bas sur téléphone : <b>Projet</b> (ce qui sert partout), <b>Bibliothèque</b> (choisir un parcours ou un coureur), <b>Parcours</b>, <b>Athlète</b>, <b>Équipement</b> et <b>Allure</b>. Le menu, à droite, donne l'export, l'import et la réinitialisation du projet. Les pages longues sont découpées en vues : pour l'athlète, <b>Résumé</b> (catégorie, toile d'araignée, niveau en W/kg, morphologie), <b>Puissance</b> (seuils, courbe record, zones), <b>Physiologie</b> (cœur, fibres, lipides et glycogène, chaleur, intestin), <b>Sortie simulée</b> et <b>Importer mes sorties</b>.</p>
 
   <h3>1. Le parcours</h3>
   <p>Sur la page <b>Parcours</b>, chaque clic sur la carte ajoute un point de passage ; le tracé suit les routes à vélo (routage BRouter) ou va en ligne droite. On peut aussi importer un fichier GPX. L'altitude vient d'un modèle numérique de terrain (Copernicus, maille de 90 m) si le fichier n'en contient pas. Au-dessus de la carte, le nom du parcours (un clic pour le modifier), sa distance, son D+ et son D− ; sur la carte, les outils de tracé : recherche de lieu, mode de tracé, annuler et rétablir (<kbd>Ctrl</kbd>+<kbd>Z</kbd>, <kbd>Ctrl</kbd>+<kbd>Y</kbd>), boucler, inverser, centrer, effacer. Sous la carte, le profil est coloré par la pente ; les montées principales sont détectées et classées.</p>
@@ -355,7 +355,7 @@ footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--rule);font-fa
 
   <h3>2. Le cycliste</h3>
   <p>La page <b>Athlète</b> décrit le moteur : sexe, âge, poids, taille, la <b>catégorie</b> (automatique ou choisie : elle fixe l'échelle de la toile d'araignée des spécialités), les trois <b>CdA du corps seul</b> (route, sprint, contre-la-montre : estimés d'après la taille et le poids, remplaçables par des mesures de soufflerie), entraînement de l'intestin, et surtout la <b>courbe de puissance record</b> : la meilleure puissance moyenne tenue sur 23 durées, de 1 s à 5 h. Les cases vides sont estimées à partir des records saisis et de la FTP. Les <b>seuils</b> (CP1, CP2, W′, Pmax, FTP) sont calculés depuis la courbe ou saisis. La <b>carte athlète</b> règle le modèle physiologique : fréquences cardiaques, VO₂max, fibres lentes, lipides et glycogène, chaleur, eau, altitude, acidose, caféine. Une case vide prend une valeur estimée, affichée en gris.</p>
-  <div class="note user"><b>Le bon réflexe</b>Saisissez au moins quelques records réels (5 s, 1 min, 5 min, 20 min, 60 min) : toute la physiologie en découle. Le bouton <b>« Estimer le profil depuis mes sorties »</b> les tire de vos fichiers FIT, GPX ou TCX, ou de l'archive d'export d'un compte Strava (chapitre <a href="#histo">11</a>).</div>
+  <div class="note user"><b>Le bon réflexe</b>Saisissez au moins quelques records réels (5 s, 1 min, 5 min, 20 min, 60 min) : toute la physiologie en découle. La vue <b>« Importer mes sorties »</b> les tire de vos fichiers FIT, GPX ou TCX, ou de l'archive d'export d'un compte Strava (chapitre <a href="#histo">11</a>).</div>
 
   <h3>3. L'équipement</h3>
   <p>La page <b>Équipement</b> décrit le vélo (poids, cadre, roues, pneus, chaîne) et le cycliste dessus (casque, lunettes, tenue, chaussettes, chaussures, pilosité, position). Il en déduit la masse, la traînée aérodynamique <i>CdA</i>, le coefficient de roulement <i>Crr</i> et le rendement de la transmission (chapitre <a href="#meca">04</a>). Un CdA mesuré peut remplacer l'estimation ; la calibration depuis une sortie réelle (fichier avec puissance) l'estime. Le <b>Magasin</b> montre l'effet de chaque article sur la vitesse.</p>
@@ -838,7 +838,7 @@ H[t+1] ← H[t] + P</pre>
   </figure>
 
   <h3>La carte athlète</h3>
-  <p>Les paramètres individuels forment la <b>carte athlète</b> de la page Athlète. Une case vide prend une valeur estimée d'après le profil ; une mesure la remplace.</p>
+  <p>Les paramètres individuels forment la <b>carte athlète</b> (page Athlète, vue Physiologie ; les seuils sont dans la vue Puissance). Une case vide prend une valeur estimée d'après le profil ; une mesure la remplace.</p>
   <div class="tw"><table>
     <thead><tr><th>Paramètre</th><th>Valeur estimée par défaut</th><th>Source</th></tr></thead>
     <tbody>

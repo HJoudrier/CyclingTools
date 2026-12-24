@@ -93,6 +93,25 @@ h1, .hm-hero h1 { font-size: clamp(28px, 3.4vw, 46px); font-stretch: 125%; margi
 .hint.long.ouvert { margin-bottom: 0; }
 .suite { display: block; align-self: flex-start; min-height: 36px; margin: 0 0 8px; padding: 0; border: 0; background: none; color: var(--accent); font-weight: 700; font-size: 15px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
+/* ---------- Athlète ---------- */
+.ath-tete { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px 6px; background: var(--page); }
+.ath-tete .title-edit { flex: 1 1 auto; min-width: 0; margin: 0; }
+.ath-tete h2 { font: 850 24px/1.15 var(--titre); font-stretch: 118%; }
+.ath-tete input { max-width: 420px; }
+:root:is([data-vue-ouverte="physio"], [data-vue-ouverte="simulation"]) body[data-tab="rider"] .side { display: none; }      /* tout est à gauche : pleine largeur */
+.rs-resume { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 12px 24px; align-items: center; }
+.rs-resume .r-radar .gs-radar { width: min(100%, 400px); }
+.rs-suite { margin: 18px 0 8px; font-size: 16px; font-weight: 800; }
+#physio-thresholds { flex: none; }
+table.zone-table td:last-child { min-width: 230px; }
+#phy-thresholds-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0 12px; align-items: end; }
+#phy-thresholds-grid .field, #physio-fields .field { min-width: 0; }
+.phy-cartes { columns: 300px; column-gap: 12px; }
+#physio-fields { display: contents; }
+.phy-carte { break-inside: avoid; margin: 0 0 12px; padding: 12px 16px; border-radius: 14px; background: var(--surface-2); }
+#physio-fields .phy-group, .phy-carte .phy-group { margin: 0 0 8px; font-size: 16px; font-weight: 800; color: var(--ink); }
+#physio-fields .grid2 { gap: 0 12px; align-items: end; }
+
 /* ---------- Textes ---------- */
 .hint, .note, .status-line, .rd-note, .rd-line, .gs-cloud .gs-cloud-txt, .hm-note { font-size: 15px; line-height: 1.42; color: var(--ink-2); }
 .chart-head .hint, .rs-physio .rs-bench-head .hint, .phy-card .chart-head .hint, .rs-chart .chart-head .hint, .shop-cat .hint, .portion .effect, .rs-bench .sources { font-size: 14px; }
@@ -274,10 +293,11 @@ body:not([data-ride="live"]) .rd-top { min-height: 60px; background: var(--page)
   body[data-tab="perf"]:has(#perf-results[hidden]) .bottom-view[data-view="perf"], :root:not([data-vue-ouverte="depart"]) body[data-tab="perf"]:has(#perf-results[hidden]) .bottom { display: none; }
   :root:not([data-vue-ouverte="depart"]) body[data-tab="perf"] .bottom-view[data-view="pweather"] { display: none; }
   body[data-tab="perf"] .bottom { height: auto; }
-  /* athlète : qui il est d'abord, son niveau ensuite */
-  :root:is([data-vue-ouverte="profil"], [data-vue-ouverte="importer"]) .side { order: -1; }
+  /* athlète : le fichier à importer d'abord, la courbe ensuite */
+  .rs-resume { grid-template-columns: minmax(0, 1fr); }
+  :root[data-vue-ouverte="importer"] .side { order: -1; }
   .level-cards { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
-  #phy-thresholds-grid, #physio-fields .grid2 { grid-template-columns: 1fr 1fr; gap: 0 12px; align-items: end; }
+  #phy-thresholds-grid, #physio-fields .grid2 { grid-template-columns: 1fr 1fr; }
   body[data-tab="game"] .side { width: 100%; }
 }
 @media (max-width: 420px) {

@@ -256,7 +256,7 @@
     store.emit('rider', { path: 'rider.records' });
     store.save();
     PYR.app.refreshBindings();
-    D.toast(`Appliqué au profil : ${done.join(', ')}.`);
+    D.toast(`Appliqué à l'athlète : ${done.join(', ')}.`);
   }
 
   PYR.riderImport = {

@@ -1,10 +1,9 @@
 /* author : Hugo Joudrier-Faure */
 /* PaceYourRide — page Athlète (PaceYourRide/athlete.html), modèle physiologique (metabo.js) :
- *   - la carte athlète dans le formulaire (panneau de droite) : champs vides = valeurs estimées, affichées en gris ;
- *   - sa synthèse au-dessus du niveau (signature, seuils, carburants, chaleur) ;
+ *   - la carte athlète, en tête de la vue Physiologie (CP1 : avec les seuils, vue Puissance) : champs vides = valeurs estimées, affichées en gris ;
  *   - lipides et glucides selon la puissance, avec les zones de puissance (d'après la FTP), les seuils CP1 et CP2 et FATmax ;
  *   - recrutement des fibres I, IIa et IIx selon la puissance, frais et à la fin de la sortie simulée (mêmes zones et seuils) ;
- *   - en bas de page, une sortie simulée à puissance constante sur le plat (durée, intensité, ravitaillement, météo) : signature effective,
+ *   - dans sa vue, une sortie simulée à puissance constante sur le plat (durée, intensité, ravitaillement, météo) : signature effective,
  *     glycogène, glycémie, températures, eau, FC et substrats seconde par seconde, et ce qui a fait baisser la PC. */
 (function (PYR) {
   'use strict';
@@ -34,7 +33,7 @@
 
   const fmtV = (f, v) => U.fmt(v, f.step < 0.1 ? 2 : f.step < 1 ? 1 : 0);
 
-  /* ---------- formulaire (panneau de droite) ---------- */
+  /* ---------- formulaire ---------- */
   function buildForm() {
     const box = $('#physio-fields');
     if (!box) return;
@@ -59,12 +58,17 @@
       Mx.FIELDS.filter((x) => x.group === 'thresholds').reverse().forEach((f) => tgrid.prepend(field(f)));
     }
     for (const [g, title] of Object.entries(Mx.GROUPS)) {
-      box.appendChild(h('h4', { class: 'phy-group' }, title));
       const grid = h('div', { class: 'grid2' });
       for (const f of Mx.FIELDS.filter((x) => x.group === g)) grid.appendChild(field(f));
-      box.appendChild(grid);
+      box.appendChild(h('div', { class: 'phy-carte' }, h('h4', { class: 'phy-group' }, title), grid));
     }
   }
+
+  // ce que la valeur veut dire, à côté de sa source
+  const NOTE = {
+    fI: (c) => (c.fI >= 0.6 ? 'plutôt endurant' : c.fI <= 0.45 ? 'plutôt explosif' : 'mixte'),
+    fatmax: (c) => `à ${U.fmt(c.kFat * c.CP1, 0)} W`,
+  };
 
   function renderForm(c) {
     const p = store.state.rider.physio || {};
@@ -75,31 +79,8 @@
       inp.placeholder = fmtV(f, c.values[f.key]);
       inp.classList.toggle('estimated', c.src[f.key] !== 'saisie');
       const src = document.getElementById('phy-' + f.key + '-src');
-      if (src) src.textContent = c.src[f.key] === 'saisie' ? 'saisie' : `estimée : ${fmtV(f, c.values[f.key])}`;
+      if (src) src.textContent = (c.src[f.key] === 'saisie' ? 'saisie' : `estimée : ${fmtV(f, c.values[f.key])}`) + (NOTE[f.key] ? ` · ${NOTE[f.key](c)}` : '');
     }
-  }
-
-  /* ---------- synthèse ---------- */
-  function renderKpis(c) {
-    const box = $('#phy-kpis');
-    if (!box) return;
-    D.clear(box);
-    const v = c.values, s = c.src;
-    const est = (...keys) => keys.some((k) => s[k] !== 'saisie');
-    const chip = (label, value, sub, estimated) => h('div', { class: 'phy-kpi' + (estimated ? ' est' : '') },
-      h('span', { class: 'l' }, label), h('strong', null, value), sub ? h('small', null, sub) : null);
-    const pf = c.kFat * c.CP1;
-    box.append(
-      chip('CP1 (premier seuil)', `${U.fmt(c.CP1, 0)} W`, `${U.fmt(c.CP1 / c.CP2 * 100, 0)} % de CP2`, est('cp1')),
-      chip('CP2 (puissance critique)', `${U.fmt(c.CP2, 0)} W`, `${U.fmt(c.CP2 / c.mass, 2)} W/kg`, false),
-      chip('W′', `${U.fmt(c.Wp, 1)} kJ`, 'signature (page Athlète)', false),
-      chip('Pmax', `${U.fmt(c.Pmax, 0)} W`, `${U.fmt(c.Pmax / c.mass, 1)} W/kg`, false),
-      chip('VO₂max', `${U.fmt(v.vo2max, 1)} mL/min/kg`, `FC ${U.fmt(c.HRrest, 0)}–${U.fmt(c.HRmax, 0)}`, est('vo2max', 'hrRest', 'hrMax')),
-      chip('Fibres lentes (I)', `${U.fmt(c.fI * 100, 0)} %`, c.fI >= 0.6 ? 'profil endurant' : c.fI <= 0.45 ? 'profil explosif' : 'profil mixte', est('fI')),
-      chip('Lipides : MFO à FATmax', `${U.fmt(c.MFO, 2)} g/min`, `à ${U.fmt(pf, 0)} W`, est('mfo', 'fatmax')),
-      chip('Glycogène', `${U.fmt(c.GIcap + c.GIIcap, 0)} + ${U.fmt(c.GLcap, 0)} g`, `muscles + foie, rempli à ${U.fmt(c.gluFill * 100, 0)} %`, est('glyMuscle', 'glyLiver', 'glyFill')),
-      chip('Chaleur · altitude', `T crit. ${U.fmt(c.Tcrit, 1)} °C`, `acclimatation ${U.fmt(c.heatAcc * 100, 0)} % · ${U.fmt(c.altAcc * 100, 0)} %`, est('tcrit', 'heatAcc', 'altAcc')),
-      chip('Sueur', `${U.fmt(c.SRmax, 1)} L/h max`, `${U.fmt(c.NaSweat, 0)} mmol/L de sodium`, est('sweatMax', 'sweatNa')));
   }
 
   /* ---------- petits graphiques : en fonction de la puissance ---------- */
@@ -412,7 +393,8 @@
     try { cc = currentCard(); } catch (e) { console.warn('Carte athlète', e); return; }
     const c = cc.card;
     renderForm(c);
-    renderKpis(c);
+    const sig = $('#phy-sim-sig');
+    if (sig) { D.clear(sig); sig.append(`Calculée avec CP1 ${U.fmt(c.CP1, 0)} W, CP2 ${U.fmt(c.CP2, 0)} W, W′ ${U.fmt(c.Wp, 1)} kJ et Pmax ${U.fmt(c.Pmax, 0)} W : `, h('a', { href: '#puissance' }, 'les changer'), '.'); }
     const { xMax, out } = powersOf(c);
     const sim = runSim(c);
     const fresh = Mx.substrateCurve(c, out);
