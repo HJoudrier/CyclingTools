@@ -15,12 +15,8 @@
     weather: { box: '#weather-chart', name: 'Météo' },
     perf: { box: '#perf-chart', name: 'Stratégie', series: true },
     pweather: { box: '#weather-chart-perf', name: 'Météo' },
-    // grand écran, mode jeu : le profil et la puissance selon la durée sont des vignettes sur la carte, dont on règle aussi la largeur
-    // (clés `gamew` et `gamecurvew`) ; `block` : l'élément qui porte la largeur
-    // `place` : réglage (store.state.ui) qui envoie le graphique dans le panneau de droite, sous le classement, plutôt que sur la carte
-    game: { box: '#game-chart', name: 'Profil et position', place: 'gameProfileSide', order: 'profile', width: { key: 'gamew', min: 200, max: 900, def: 320, block: '#bottom' } },
+    game: { box: '#game-chart', name: 'Profil et position' },
     curve: { box: '#curve-chart', name: 'Courbe de puissance record' },
-    gamecurve: { box: '#game-curve', name: 'Puissance selon la durée', place: 'gameCurveSide', order: 'curve', width: { key: 'gamecurvew', min: 200, max: 900, def: 320, block: '#game-curve-wrap' } },
   };
   const BOX_MIN = 120, BOX_MAX = 900;       // px : hauteur d'un graphique d'un seul tenant
   const PANEL_MIN = 30, PANEL_MAX = 400;    // px : hauteur de tracé d'un panneau
@@ -119,8 +115,6 @@
     const chart = reg.series ? series[id] : null;
     let refresh = () => {};
     let widthRow = null;
-    let refreshPlace = () => {};
-    let posRow = null; // ligne « Position » (monter / descendre) du bloc, pour les graphiques du mode jeu
 
     if (chart && chart.data) {
       // graphique à panneaux : une hauteur par panneau
@@ -151,39 +145,6 @@
       });
       rows.push(r);
       nodes.push(r.el);
-      if (reg.place) {
-        // mode jeu, grand écran : sur la carte, ou dans le panneau de droite (sous le classement, au-dessus du texte « Gère toi-même l'effort… »)
-        const setPlace = (side) => {
-          store.set('ui.' + reg.place, side, true);
-          refreshPlace();
-          apply();
-          if (PYR.gameMobile && PYR.gameMobile.placeCharts) PYR.gameMobile.placeCharts();
-          if (posRow) posRow.refresh(); // carte ou bande : les voisins possibles ne sont plus les mêmes
-        };
-        const bMap = h('button', { type: 'button', onclick: () => setPlace(false) }, 'Sur la carte');
-        const bSide = h('button', { type: 'button', onclick: () => setPlace(true) }, 'Panneau de droite');
-        refreshPlace = () => {
-          const side = !!store.state.ui[reg.place];
-          bMap.setAttribute('aria-pressed', String(!side));
-          bSide.setAttribute('aria-pressed', String(side));
-        };
-        nodes.push(h('p', { class: 'hint' }, 'En mode jeu sur grand écran, le graphique s\'affiche sur la carte ou dans le panneau de droite, sous le classement et au-dessus du texte « Gère toi-même l\'effort… ».'),
-          h('div', { class: 'cc-place' }, h('span', { class: 'cc-label' }, 'Affichage'), h('div', { class: 'seg-control', role: 'radiogroup', 'aria-label': 'Où afficher le graphique' }, bMap, bSide)));
-        refreshPlace();
-      }
-      // place du bloc parmi les autres (classements, statistiques, profil, puissance) : monter ou descendre
-      if (reg.order && PYR.gameMobile && PYR.gameMobile.positionRow) {
-        posRow = PYR.gameMobile.positionRow(reg.order);
-        nodes.push(posRow);
-      }
-      if (reg.width) {
-        const W = reg.width;
-        widthRow = row({
-          label: 'Largeur de la vignette', min: W.min, max: W.max, value: heights()[W.key] || W.def, def: W.def,
-          onChange: (v) => { setHeight(W.key, v); apply(); },
-        });
-        nodes.push(h('p', { class: 'hint' }, 'En mode jeu sur grand écran, ce graphique est une vignette posée sur la carte : on peut aussi l\'étirer à la souris par son bord droit (largeur) et son bord haut (hauteur).'), widthRow.el);
-      }
     }
     refresh();
 
@@ -194,11 +155,7 @@
         {
           label: 'Tout réinitialiser', onClick: () => {
             for (const k of Object.keys(heights())) if (k === id || k.startsWith(id + ':')) setHeight(k, null);
-            if (reg.width) setHeight(reg.width.key, null);
-            if (reg.place) { store.set('ui.' + reg.place, false, true); refreshPlace(); }
             apply();
-            if (reg.place && PYR.gameMobile && PYR.gameMobile.placeCharts) PYR.gameMobile.placeCharts();
-            if (widthRow) widthRow.set(reg.width.def, false);
             // les curseurs reprennent les valeurs par défaut
             if (chart && chart.data) chart.panelInfo().forEach((p) => { const r = rows.find((x) => x.id === p.id); if (r) r.set(p.px, false); });
             else if (rows[0]) rows[0].set(defaultHeight(id), false);
@@ -226,18 +183,6 @@
     setHeight(id, px) {
       setHeight(id, px === null || px === undefined ? null : Math.min(BOX_MAX, Math.max(BOX_MIN - 40, px)));
       apply();
-    },
-    /** Règle la largeur (px) de la vignette d'un graphique (profil ou puissance du mode jeu), ou la remet par défaut (null). */
-    setWidth(id, px) {
-      const W = REGISTRY[id] && REGISTRY[id].width;
-      if (!W) return;
-      setHeight(W.key, px === null || px === undefined ? null : Math.min(W.max, Math.max(W.min, px)));
-      apply();
-    },
-    /** Largeur (px) réglée ou par défaut de la vignette. */
-    width(id) {
-      const W = REGISTRY[id] && REGISTRY[id].width;
-      return W ? heights()[W.key] || W.def : 0;
     },
 
     init() {

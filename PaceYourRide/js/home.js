@@ -704,8 +704,8 @@
 
   function init() {
     // un ancien lien de partage pointait sur la page d'ouverture : un défi s'ouvre sur la page Jeu, une invitation sur l'écran de course
-    if (/^#defi=/.test(location.hash)) { location.replace(UP + 'VirtualRide2D/index.html' + location.hash); return; }
-    if (/^#live=/.test(location.hash)) { location.replace(UP + 'VirtualRide2D/course.html' + location.hash); return; }
+    if (/^#defi=/.test(location.hash)) { location.replace(UP + 'VirtualRide3DRealiste/index.html' + location.hash); return; }
+    if (/^#live=/.test(location.hash)) { location.replace(UP + 'VirtualRide3DRealiste/course.html' + location.hash); return; }
     dlg = $('#wiz');
     const on = (sel, evt, fn) => { const el = $(sel); if (el) el.addEventListener(evt, fn); };      // (chaque page n'a qu'une partie de ces éléments)
     const pv = $('#hm-route');

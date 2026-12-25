@@ -25,7 +25,7 @@
     <button id="cam">🎥 Caméra</button>
     <span id="st">…</span>
   </div>
-  <script src="../../../VirtualRide3D/univers/js/gpx.js"></script>
+  <script src="../../../Commun/js/monde/gpx.js"></script>
   <script>
     'use strict';
     const view = document.getElementById('v');
@@ -34,7 +34,7 @@
     const post = (m) => view.contentWindow.postMessage(Object.assign({ pyr3d: 1 }, m), '*');
     let course = null, riders = [], t = 0, pts = null, len = 0;
     async function load() {
-      const txt = await (await fetch('../../../VirtualRide3D/univers/samples/' + document.getElementById('gpx').value)).text();
+      const txt = await (await fetch('../../../Commun/donnees/parcours-demo/' + document.getElementById('gpx').value)).text();
       const g = window.B3D.gpx.parse(txt);
       pts = g.points;
       len = 0;

@@ -1,6 +1,6 @@
 # Virtual Ride Unity — préparation du jeu 3D natif
 
-Ce dossier prépare une version **native** de la course 3D de Wattlas, faite avec le moteur **Unity**, pour **PC**, **casque Meta Quest autonome** et, plus tard, **Xbox**. Les vues 3D actuelles (`VirtualRide3D/`, `VirtualRide3DRealiste/`) tournent dans le navigateur avec three.js ; celle-ci sera une application installée.
+Ce dossier prépare une version **native** de la course 3D de Wattlas, faite avec le moteur **Unity**, pour **PC**, **casque Meta Quest autonome** et, plus tard, **Xbox**. La vue 3D actuelle (`VirtualRide3DRealiste/`) tourne dans le navigateur avec three.js ; celle-ci sera une application installée.
 
 | Fichier | Rôle |
 | --- | --- |

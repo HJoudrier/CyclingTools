@@ -3,7 +3,6 @@
  *   ProfileChart : profil altimétrique coloré par la pente, portions, sélection, marqueurs ;
  *   SeriesChart  : petits multiples synchronisés (altitude, puissance, vitesse, W′bal) ;
  *   CurveChart   : courbe de puissance record (durées en échelle logarithmique ou linéaire, zoomable) ;
- *   RaceCurveChart : mode jeu, puissance selon la durée (record du jour, étape en cours, disponible maintenant) ;
  *   WeatherChart : météo le long du parcours.
  * Les courbes en fonction de la distance ou du temps se zooment (ZoomView) : molette ou boutons + / −, glisser
  * pour se déplacer (Maj + glisser sur le profil du parcours, où le glisser sélectionne), pincement au doigt,
@@ -1358,144 +1357,6 @@
 
 
   /* ======================================================================
-   * Mode jeu (grand écran) : puissance en fonction de la durée, sous le profil d'élévation.
-   *   - record de référence (la courbe du cycliste) et record du jour (forme du jour, chutes, fringale, chaleur) ;
-   *   - meilleures moyennes de puissance de l'étape en cours, pour chaque durée déjà roulée ;
-   *   - puissance disponible à partir de maintenant (ce qui reste de la courbe record après ce qui vient d'être roulé).
-   * ==================================================================== */
-  class RaceCurveChart {
-    /** Durée maximale (s) de l'axe des x : 5 h. Les points sont calculés à chaque seconde de 1 s à cette durée. */
-    static get MAX() { return 18000; }
-
-    constructor(container) {
-      this.box = container;
-      this.data = null;
-      this.hoverK = null;
-      this.surface = new Surface(container, (ctx, w, h) => this.draw(ctx, w, h));
-      this.tip = makeTip(container);
-      const c = this.surface.canvas;
-      c.addEventListener('pointermove', (e) => this.onMove(e));
-      c.addEventListener('pointerleave', () => { this.hoverK = null; this.tip.hide(); this.surface.request(); });
-    }
-
-    /**
-     * d : {xmax (s), durations: [1, 2, 3 … xmax] (un point par seconde), base: [W], day: [W], stage: [W|null], now: [W],
-     *      cp (W), ftp (W)} — tableaux de même longueur.
-     */
-    setData(d) { this.data = d; this.surface.request(); }
-
-    xOf(s) {
-      const L = this.L, d = this.data;
-      return L.l + (Math.log(Math.max(s, 1)) / Math.log(d.xmax)) * L.pw;
-    }
-
-    onMove(e) {
-      const d = this.data, L = this.L;
-      if (!d || !L) return;
-      const r = this.surface.canvas.getBoundingClientRect();
-      const x = e.clientX - r.left, y = e.clientY - r.top;
-      if (x < L.l || x > L.l + L.pw) { this.hoverK = null; this.tip.hide(); this.surface.request(); return; }
-      // durée sous le curseur, à la seconde près (abscisse logarithmique : la durée d'indice k est k + 1)
-      const k = U.clamp(Math.round(Math.exp((x - L.l) / L.pw * Math.log(d.xmax))) - 1, 0, d.durations.length - 1);
-      this.hoverK = k;
-      const T = theme(), fmt = (p) => `${U.fmt(p, 0)} W`;
-      const rows = [
-        { color: T.s1, value: fmt(d.day[k]), label: 'record du jour' },
-        { color: T.axis, value: fmt(d.base[k]), label: 'record de référence' },
-        { color: T.s4, value: fmt(d.now[k]), label: 'disponible maintenant' },
-      ];
-      if (d.stage[k] !== null) rows.push({ color: T.s3, value: fmt(d.stage[k]), label: 'meilleure moyenne de l\'étape' });
-      this.tip.show(x, y, RaceCurveChart.label(d.durations[k]), rows);
-      this.surface.request();
-    }
-
-    /** Durée en texte : « 45 s », « 5 min », « 1 h 30 ». */
-    static label(s) {
-      if (s < 60) return `${s} s`;
-      if (s < 3600) return s % 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s / 60} min`;
-      const m = Math.round((s % 3600) / 60);
-      return m ? `${Math.floor(s / 3600)} h ${String(m).padStart(2, '0')}` : `${s / 3600} h`;
-    }
-
-    draw(ctx, w, h) {
-      const T = theme(), d = this.data;
-      if (!d) return;
-      const L = this.L = { l: 44, r: 12, t: 20, b: 18 };
-      L.pw = w - L.l - L.r; L.ph = h - L.t - L.b;
-      const n = d.durations.length;
-      const hi = Math.max(...d.base, ...d.day) * 1.05, pmin = Math.max(20, 0.35 * (d.ftp || 200));
-      const yOf = (p) => L.t + L.ph - (Math.log(Math.max(p, pmin) / pmin) / Math.log(hi / pmin)) * L.ph;
-      ctx.font = T.font; ctx.lineWidth = 1;
-      // graduations de puissance (logarithmiques) et de durée
-      ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-      let last = Infinity;
-      for (const v of [50, 75, 100, 150, 200, 250, 300, 400, 500, 600, 800, 1000, 1200, 1500, 2000]) {
-        if (v < pmin || v > hi) continue;
-        const y = yOf(v);
-        if (last - y < 22) continue;
-        last = y;
-        ctx.strokeStyle = T.grid; ctx.beginPath(); ctx.moveTo(L.l, Math.round(y) + 0.5); ctx.lineTo(L.l + L.pw, Math.round(y) + 0.5); ctx.stroke();
-        ctx.fillStyle = T.muted; ctx.fillText(String(v), L.l - 5, y);
-      }
-      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-      for (const [s, lab] of [[1, '1 s'], [5, '5 s'], [15, '15 s'], [60, '1 min'], [300, '5 min'], [1200, '20 min'], [3600, '1 h'], [10800, '3 h'], [18000, '5 h']]) {
-        if (s > d.xmax) continue;
-        const x = this.xOf(s);
-        ctx.strokeStyle = T.grid; ctx.beginPath(); ctx.moveTo(Math.round(x) + 0.5, L.t); ctx.lineTo(Math.round(x) + 0.5, L.t + L.ph); ctx.stroke();
-        ctx.fillStyle = T.muted; ctx.fillText(lab, Math.min(Math.max(x, L.l + 10), L.l + L.pw - 12), L.t + L.ph + 3);
-      }
-      ctx.strokeStyle = T.axis; ctx.beginPath(); ctx.moveTo(L.l, L.t + L.ph + 0.5); ctx.lineTo(L.l + L.pw, L.t + L.ph + 0.5); ctx.stroke();
-
-      ctx.save();
-      ctx.beginPath(); ctx.rect(L.l, L.t - 2, L.pw, L.ph + 4); ctx.clip();
-      const line = (vals, color, width, dash) => {
-        ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineJoin = 'round'; ctx.setLineDash(dash || []);
-        ctx.beginPath();
-        let started = false;
-        for (let i = 0; i < n; i++) {
-          if (vals[i] === null) continue;
-          const x = this.xOf(d.durations[i]), y = yOf(vals[i]);
-          if (started) ctx.lineTo(x, y); else { ctx.moveTo(x, y); started = true; }
-        }
-        ctx.stroke(); ctx.setLineDash([]);
-      };
-      // PC
-      if (d.cp) {
-        const y = Math.round(yOf(d.cp)) + 0.5;
-        ctx.strokeStyle = T.ink2; ctx.lineWidth = 1; ctx.setLineDash([4, 3]);
-        ctx.beginPath(); ctx.moveTo(L.l, y); ctx.lineTo(L.l + L.pw, y); ctx.stroke(); ctx.setLineDash([]);
-        ctx.fillStyle = T.ink2; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; ctx.fillText(`PC ${U.fmt(d.cp, 0)} W`, L.l + 4, y - 2);
-      }
-      line(d.base, T.axis, 1.5, [5, 3]);
-      line(d.day, T.s1, 2.5);
-      line(d.now, T.s4, 2, [2, 3]);
-      line(d.stage, T.s3, 2.5);
-      // repères sur la courbe de l'étape aux durées usuelles (la courbe elle-même a un point par seconde)
-      for (const s of [1, 5, 15, 60, 300, 1200, 3600, 10800]) {
-        const i = s - 1;
-        if (i >= n || d.stage[i] === null) continue;
-        ctx.beginPath(); ctx.arc(this.xOf(s), yOf(d.stage[i]), 3, 0, Math.PI * 2);
-        ctx.fillStyle = T.s3; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = T.surface; ctx.stroke();
-      }
-      ctx.restore();
-      // légende
-      let x = L.l + 8;
-      ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-      for (const [col, lab, dash] of [[T.s1, 'Record du jour', 0], [T.axis, 'Record de référence', 1], [T.s4, 'Disponible maintenant', 2], [T.s3, 'Étape en cours (meilleures moyennes)', 0]]) {
-        ctx.strokeStyle = col; ctx.lineWidth = dash === 1 ? 1.5 : 2.5; ctx.setLineDash(dash === 1 ? [5, 3] : dash === 2 ? [2, 3] : []);
-        ctx.beginPath(); ctx.moveTo(x, 9); ctx.lineTo(x + 16, 9); ctx.stroke(); ctx.setLineDash([]);
-        ctx.fillStyle = T.ink2; ctx.fillText(lab, x + 21, 9);
-        x += 21 + ctx.measureText(lab).width + 14;
-      }
-      if (this.hoverK !== null) {
-        const xx = Math.round(this.xOf(d.durations[this.hoverK])) + 0.5;
-        ctx.strokeStyle = T.ink2; ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(xx, L.t); ctx.lineTo(xx, L.t + L.ph); ctx.stroke();
-      }
-    }
-  }
-
-  /* ======================================================================
    * Météo le long du parcours : température et humidité, vent (de face / de dos), pluie et pression,
    * lues à l'heure estimée de passage en chaque point.
    * ==================================================================== */
@@ -1725,5 +1586,5 @@
     }
   }
 
-  PYR.charts = { theme, GRADE_CLASSES, gradeColor, ticks, kmTicks, rangeTicks, ZoomView, ProfileChart, SeriesChart, CurveChart, RaceCurveChart, WeatherChart, Surface };
+  PYR.charts = { theme, GRADE_CLASSES, gradeColor, ticks, kmTicks, rangeTicks, ZoomView, ProfileChart, SeriesChart, CurveChart, WeatherChart, Surface };
 })(globalThis.PYR = globalThis.PYR || {});

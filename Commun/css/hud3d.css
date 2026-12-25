@@ -1,6 +1,6 @@
 /* author : Hugo Joudrier-Faure */
-/* Wattlas — Course 3D (cartoon) : écran de jeu en plein écran et HUD superposé à la vue 3D (Commun/js/jeu/hud3d.js).
- * Liée seulement par VirtualRide3D/course.html (body data-hud="overlay") : Course 2D et Course 3D réaliste ne changent pas. */
+/* Wattlas — Course 3D : écran de jeu en plein écran et HUD superposé à la vue 3D (Commun/js/jeu/hud3d.js).
+ * Liée seulement par VirtualRide3DRealiste/course.html (body data-hud="overlay"). */
 
 /* ---------- la page : la vue remplit la fenêtre, ni entête ni panneau ---------- */
 body[data-hud="overlay"] .topbar, body[data-hud="overlay"] .side-grip,

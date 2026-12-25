@@ -28,23 +28,30 @@ test('partie : complète dès la première visite, prête à partir', () => {
 });
 
 test('partie : un enregistrement abîmé est remis d\'aplomb', () => {
-  const p = P.normalize({ bots: 999, level: 'dieu', style: 'peinture', source: 'fusée', route: 12, team: null, vr: true, map: true });
+  const p = P.normalize({ bots: 999, level: 'dieu', style: 'peinture', source: 'fusée', route: 12, team: null });
   assert.equal(p.bots, P.MAX_BOTS); assert.equal(p.level, 'equal'); assert.equal(p.style, 'anime'); assert.equal(p.source, 'avatar'); assert.equal(p.route, '');
-  assert.equal(p.vr, false, 'le casque demande un monde en 3D');
   assert.equal(P.normalize('n\'importe quoi').bots, P.DEFAULTS.bots);
   reset(); store.set(P.KEY, '{cassé');
   assert.equal(P.read().style, 'anime');
 });
 
-test('partie : le casque se joue dans les trois styles ; la carte l\'enlève, et il enlève la carte', () => {
+test('partie : le casque se joue dans les deux styles', () => {
   reset();
   let p = P.choose(P.read(), { vr: true });
-  assert.equal(p.style, 'anime'); assert.equal(p.vr, true); assert.equal(p.map, false);
-  for (const style of ['realiste', 'cartoon', 'anime']) { p = P.choose(p, { style }); assert.equal(p.style, style); assert.equal(p.vr, true, style); }
-  p = P.choose(P.choose(p, { vr: true }), { map: true });
-  assert.equal(p.map, true); assert.equal(p.vr, false);
-  p = P.choose(p, { vr: true });
-  assert.equal(p.map, false); assert.equal(p.vr, true);
+  assert.equal(p.style, 'anime'); assert.equal(p.vr, true);
+  for (const style of ['realiste', 'anime']) { p = P.choose(p, { style }); assert.equal(p.style, style); assert.equal(p.vr, true, style); }
+});
+
+test('partie : enregistrée quand le jeu avait un style cartoon et une carte 2D, elle reprend dans le monde 3D avec ses autres choix', () => {
+  reset();
+  store.set(P.KEY, JSON.stringify({ style: 'cartoon', map: false, bots: 12, route: 'demo:col' }));
+  let p = P.read();
+  assert.deepEqual([p.style, p.bots, p.route, P.game(p).dir], ['anime', 12, 'demo:col', 'VirtualRide3DRealiste']);
+  store.set(P.KEY, JSON.stringify({ style: 'realiste', map: true, bots: 5 }));
+  p = P.read();
+  assert.deepEqual([p.style, p.bots, 'map' in p, P.game(p).dir], ['realiste', 5, false, 'VirtualRide3DRealiste']);
+  store.set(P.STYLE_KEY, 'realiste'); store.set(P.KEY, JSON.stringify({ style: 'cartoon' }));
+  assert.equal(P.read().style, 'realiste', 'le dernier style choisi dans le monde 3D');
 });
 
 test('partie : écrite, elle est relue telle quelle, et le monde réaliste suit son style', () => {
@@ -54,8 +61,8 @@ test('partie : écrite, elle est relue telle quelle, et le monde réaliste suit 
   assert.equal(store.get(P.STYLE_KEY), 'realiste');
   const p = P.read();
   assert.deepEqual([p.style, p.bots, p.route, p.source], ['realiste', 5, 'demo:col', 'trainer']);
-  P.write(P.choose(p, { style: 'cartoon' }));
-  assert.equal(store.get(P.STYLE_KEY), 'realiste', 'le cartoon ne change pas le style du monde réaliste');
+  P.write(P.choose(p, { style: 'anime' }));
+  assert.equal(store.get(P.STYLE_KEY), 'anime');
 });
 
 test('partie : réglages recopiés vers le jeu, et repris de la page de réglages', () => {
@@ -85,7 +92,7 @@ test('partie : une séance d\'entraînement remplace le parcours, et un parcours
   const w = { name: 'Essai', blocks: [{ k: 'warm', s: 600, a: 0.5, b: 0.7 }, { k: 'reps', n: 3, s: 120, a: 1.1, s2: 120, b: 0.5 }] };
   let p = P.write(P.choose(P.read(), { team: { on: true }, seance: { w, seed: 42, plan: 'p1|2026-12-24' } }));
   assert.equal(P.read().seance.w.blocks.length, 2); assert.equal(p.seance.erg, true); assert.equal(p.seance.plan, 'p1|2026-12-24'); assert.equal(p.team.on, false, 'une séance se roule sans équipe');
-  p = P.choose(p, { style: 'cartoon' }); assert.equal(p.seance.seed, 42);
+  p = P.choose(p, { style: 'realiste' }); assert.equal(p.seance.seed, 42);
   p = P.choose(p, { route: 'demo:col' }); assert.equal(p.seance, null);
   assert.equal(P.normalize({ seance: { w: { blocks: 'abc' } } }).seance, null);
 });
@@ -101,4 +108,19 @@ test('journal et bibliothèque : séances faites, séances et plans rangés à c
   const old = L.normalize({ routes: [], athletes: [] }); assert.deepEqual([old.workouts, old.plans], [[], []], 'une bibliothèque d\'avant se lit telle quelle');
   L.add(old, 'workout', 'Ma séance', { blocks: [] }); L.add(old, 'plan', 'Mon plan', { goal: 'col' });
   const m = L.merge(L.empty(), old); assert.equal(m.workouts[0].name, 'Ma séance'); assert.equal(m.plans[0].data.goal, 'col');
+});
+
+test('défis des anciens jeux (carte 2D, cartoon) : repris une seule fois, sans toucher à leurs sauvegardes', () => {
+  reset();
+  const was = PYR.appId;
+  delete PYR.store; PYR.appId = 'jeu3dr'; PYR.storageNs = 'paceyourride.jeu3dr';
+  const old = JSON.stringify({ challenges: { a: { id: 'a', name: 'Col' } } });
+  store.set('paceyourride.jeu2d.v1', old); store.set('paceyourride.jeu3d.v1', '{cassé');
+  delete require.cache[js('core/store.js')]; require(js('core/store.js'));
+  PYR.store.load();
+  assert.deepEqual(Object.keys(PYR.store.state.challenges), ['a']);
+  delete PYR.store.state.challenges.a; PYR.store.saveNow(); PYR.store.load();
+  assert.deepEqual(Object.keys(PYR.store.state.challenges), [], 'un défi supprimé ne revient pas');
+  assert.equal(store.get('paceyourride.jeu2d.v1'), old);
+  PYR.appId = was;
 });

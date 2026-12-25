@@ -3,7 +3,7 @@
  * Tout tient sur un écran, sans défilement de page ; le fond montre le monde du choix ouvert. La partie (Commun/js/jeu/partie.js) est toujours complète :
  * le départ est possible dès l'ouverture, avec la dernière partie jouée ou, la première fois, un parcours de démonstration.
  *
- * La course s'ouvre dans cette page, dans un cadre (VirtualRide3DRealiste/course.html ou VirtualRide3D/course.html, ?partie=1) : le plein écran pris au
+ * La course s'ouvre dans cette page, dans un cadre (VirtualRide3DRealiste/course.html, ?partie=1) : le plein écran pris au
  * départ et le home trainer relié ici ne se perdent pas. L'écran de course retrouve cette page par PYR.partie.host() (sensors, quit). La carte 2D garde sa page.
  *
  * Clavier et manette : ← → d'un réglage à l'autre, ↑ ↓ dans la liste, Entrée ou A pour choisir, Échap ou B pour revenir, Start pour partir. */
@@ -19,12 +19,12 @@
     route: ['M2 19 8 8l4 6 4-9 6 14z'], coureur: ['M1.4 17a3.6 3.6 0 1 0 7.2 0 3.6 3.6 0 1 0-7.2 0', 'M15.4 17a3.6 3.6 0 1 0 7.2 0 3.6 3.6 0 1 0-7.2 0', 'M5 17l4-7h6l4 7M9 10l4 7 2-7M8 8h3M14 7h3'],
     rivaux: ['M5 8a3 3 0 1 0 6 0 3 3 0 1 0-6 0', 'M14.6 9a2.4 2.4 0 1 0 4.8 0 2.4 2.4 0 1 0-4.8 0', 'M2 20c0-4 3-6 6-6s6 2 6 6M15 14c4 0 7 2 7 6'], style: ['M4 20c0-3 2-4 4-4 1 2 0 4-4 4z', 'M9 15 19 4l2 2L11 17z'],
     vr: ['M3 8h18v9h-6l-2-3h-2l-2 3H3z'], pedales: ['M4 20h16M7 20l2-6h6l2 6', 'M7 9a5 5 0 1 0 10 0A5 5 0 1 0 7 9'], retour: ['M14 5l-7 7 7 7'], meteo: ['M7 10a4 4 0 1 1 7-3', 'M7 19a4 4 0 0 1 0-8 5.5 5.5 0 0 1 10.6 1.5A3.3 3.3 0 0 1 17.5 19z', 'M10 1v1M3.5 3.5l.8.8M1 10h1'], reglage: ['M4 7h10M18 7h2M4 17h2M10 17h10', 'M14 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0', 'M6 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0'],
-    carte: ['M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z', 'M9 4v14M15 6v14'], direct: ['M10 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0', 'M7 7a7 7 0 0 0 0 10M17 7a7 7 0 0 1 0 10M4 4a11 11 0 0 0 0 16M20 4a11 11 0 0 1 0 16'],
+    direct: ['M10 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0', 'M7 7a7 7 0 0 0 0 10M17 7a7 7 0 0 1 0 10M4 4a11 11 0 0 0 0 16M20 4a11 11 0 0 1 0 16'],
   };
   const TILES = ['route', 'coureur', 'rivaux', 'style', 'vr', 'pedales'];
   const LEVEL = { weaker: 'moins forts que toi', equal: 'de ton niveau', stronger: 'plus forts que toi', mixed: 'de tous niveaux', worldtour: 'du World Tour', 'worldtour-top': 'les stars du World Tour' };
   const STYLE_INFO = {
-    anime: { say: 'Le plus fluide au téléphone', img: 'campagne' }, realiste: { say: 'Lumière et matières physiques', img: 'realiste' }, cartoon: { say: 'Dessin simple, couleurs vives', img: 'cartoon' },
+    anime: { say: 'Le plus fluide au téléphone', img: 'campagne' }, realiste: { say: 'Lumière et matières physiques', img: 'realiste' },
   };
 
   const S = { p: P.read(), tab: 'route', sub: null, q: '', frame: null, vrOk: null, w: null, help: '', bg: 0, bgKey: '', live: null };
@@ -242,11 +242,10 @@
 
   /* ---------- style, casque, pédales ---------- */
 
-  const styleName = () => (S.p.map ? 'Carte 2D' : P.STYLES[S.p.style].name);
+  const styleName = () => P.STYLES[S.p.style].name;
   function panelStyle() {
-    return { title: 'Choisis le style visuel', say: S.p.map ? 'La course se suit sur la carte, sans monde en 3D.' : `${styleName()}. ${STYLE_INFO[S.p.style].say}.`, bg: STYLE_INFO[S.p.style].img,
-      opts: Object.keys(P.STYLES).map((k) => ({ id: k, name: P.STYLES[k].name, say: STYLE_INFO[k].say, img: IMG(STYLE_INFO[k].img), on: !S.p.map && S.p.style === k, act: () => set({ style: k }) }))
-        .concat([{ id: 'carte', name: 'Carte 2D', say: 'Vu du ciel, pour la tactique', icon: 'carte', on: S.p.map, act: () => set({ map: true }) }]) };
+    return { title: 'Choisis le style visuel', say: `${styleName()}. ${STYLE_INFO[S.p.style].say}.`, bg: STYLE_INFO[S.p.style].img,
+      opts: Object.keys(P.STYLES).map((k) => ({ id: k, name: P.STYLES[k].name, say: STYLE_INFO[k].say, img: IMG(STYLE_INFO[k].img), on: S.p.style === k, act: () => set({ style: k }) })) };
   }
   function panelVr() {
     const no = S.vrOk === false;
@@ -392,7 +391,6 @@
     }
     const G = P.game(S.p), q = new URLSearchParams(Object.assign({ partie: 1 }, params || { start: 1 }));
     await PYR.kv.flush().catch(() => {});
-    if (S.p.map) { location.href = `${ROOT}${G.dir}/course.html?${q}`; return; }
     fullscreen();
     const cur = P.route(S.p), wait = h('div', { class: 'attente', role: 'status' }, h('h2', null, seance() ? seance().w.name : cleanName(cur)), h('p', null, 'Le monde se construit…'));
     wait.style.backgroundImage = `url("${IMG(routeView(cur))}")`;

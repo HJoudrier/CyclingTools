@@ -20,7 +20,7 @@ let ctx = null;
 function worker(course) {
   if (ctx && !course) return ctx;
   const first = ctx;
-  const msgs = [], base = path.join(ROOT, 'VirtualRide3D/univers/js/');
+  const msgs = [], base = path.join(ROOT, 'Commun/js/monde/');
   ctx = { msgs, postMessage: (m) => msgs.push(m) };
   globalThis.window = globalThis.window || globalThis; globalThis.self = globalThis.self || globalThis;
   ctx.importScripts = (...f) => { globalThis.THREE = ctx.THREE; for (const f0 of f) { const x = path.isAbsolute(f0) ? f0 : path.join(MONDE, f0); vm.runInThisContext(fs.readFileSync(x, 'utf8'), { filename: x }); } ctx.B3D = globalThis.window.B3D || globalThis.B3D; };
@@ -151,7 +151,7 @@ test('terrain : deux passages de la route côte à côte, 350 m plus haut : une 
 
 test('terrain : la chaussée reste dégagée partout dans les parcours de démonstration, croisements compris', () => {
   for (const name of ['col-hors-categorie', 'col-des-marmottes']) {
-    const gpx = fs.readFileSync(path.join(ROOT, 'VirtualRide3D/univers/samples', name + '.gpx'), 'utf8');
+    const gpx = fs.readFileSync(path.join(ROOT, 'Commun/donnees/parcours-demo', name + '.gpx'), 'utf8');
     const pts = [...gpx.matchAll(/<trkpt[^>]*lat="([^"]+)"[^>]*lon="([^"]+)"[^>]*>(?:\s*<ele>([^<]+)<\/ele>)?/g)].map((m) => ({ lat: +m[1], lon: +m[2], ele: +m[3] }));
     const { T } = worker(pts), R = T.route, o = {}, H = (a, b) => T.sampleAt(a * 2, b * 2, o).h;
     for (let i = 40; i < R.n - 40; i += name === 'col-hors-categorie' && i < 160 ? 1 : 6) for (const l of [-3.2, 0, 3.2]) {
@@ -164,7 +164,7 @@ test('terrain : la chaussée reste dégagée partout dans les parcours de démon
 
 /** Points d'un parcours de démonstration. */
 function sample(name) {
-  const gpx = fs.readFileSync(path.join(ROOT, 'VirtualRide3D/univers/samples', name + '.gpx'), 'utf8');
+  const gpx = fs.readFileSync(path.join(ROOT, 'Commun/donnees/parcours-demo', name + '.gpx'), 'utf8');
   return [...gpx.matchAll(/<trkpt[^>]*lat="([^"]+)"[^>]*lon="([^"]+)"[^>]*>(?:\s*<ele>([^<]+)<\/ele>)?/g)].map((m) => ({ lat: +m[1], lon: +m[2], ele: +m[3] }));
 }
 /** Hauteur de la maille dessinée d'une tuile en (x, z) : triangles (a, c, b) et (b, c, d). */

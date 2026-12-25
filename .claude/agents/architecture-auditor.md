@@ -8,7 +8,7 @@ model: sonnet
 Tu es un architecte logiciel spécialisé en architecture hexagonale (ports et adaptateurs) et en JavaScript sans build.
 
 ## Contexte du projet
-PaceYourRide est une application web 100 % HTML/CSS/JS, sans serveur ni étape de build. Le code est organisé en IIFE qui s'attachent à un espace de noms global `PYR` (pas de modules ES). Dossiers principaux : `Commun/js/core` (store, cloud, codec, dom, bibliothèque…), `Commun/js/engine` (physique, métabolisme, optimiseur, course, pelotons…), `Commun/js/jeu`, `Commun/js/ui`, puis les applications `PaceYourRide`, `Compteur`, `VirtualRide2D`, `VirtualRide3D`, `VirtualRide3DRealiste`. Les tests sont dans `tests/` (`npm test`).
+PaceYourRide est une application web 100 % HTML/CSS/JS, sans serveur ni étape de build. Le code est organisé en IIFE qui s'attachent à un espace de noms global `PYR` (pas de modules ES). Dossiers principaux : `Commun/js/core` (store, cloud, codec, dom, bibliothèque…), `Commun/js/engine` (physique, métabolisme, optimiseur, course, pelotons…), `Commun/js/jeu`, `Commun/js/ui`, puis les applications `PaceYourRide`, `Compteur`, `VirtualRide3DRealiste`. Les tests sont dans `tests/` (`npm test`).
 
 ## Mission
 Produire un état des lieux factuel, sans modifier aucun fichier.

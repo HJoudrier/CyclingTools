@@ -8,11 +8,11 @@ const path = require('path');
 // navigateur minimal : stockage local, adresse, requêtes
 const store = new Map();
 globalThis.localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
-globalThis.location = { origin: 'https://exemple.test', pathname: '/site/VirtualRide2D/index.html', href: 'https://exemple.test/site/VirtualRide2D/index.html', search: '', hash: '' };
+globalThis.location = { origin: 'https://exemple.test', pathname: '/site/VirtualRide3DRealiste/index.html', href: 'https://exemple.test/site/VirtualRide3DRealiste/index.html', search: '', hash: '' };
 globalThis.history = { replaceState() {} };
 const { PYR, makeProfile } = require('./helpers.js');
 PYR.root = 'https://exemple.test/site/';
-PYR.storageNs = 'paceyourride.jeu2d';
+PYR.storageNs = 'paceyourride.jeu3dr';
 require(path.join(__dirname, '..', 'Commun/js/core/library.js'));
 require(path.join(__dirname, '..', 'Commun/js/core/cloud.js'));
 const L = PYR.library, C = PYR.cloud;
@@ -28,7 +28,7 @@ const mock = (handler) => { globalThis.fetch = async (url, init) => handler(Stri
 const reply = (status, body, headers) => ({ status, ok: status >= 200 && status < 300, headers: { get: (k) => (headers || {})[k.toLowerCase()] || null }, text: async () => body, json: async () => JSON.parse(body) });
 
 test('cloud : les clés du stockage sont celles de l\'application, la connexion est commune', () => {
-  assert.equal(L.STORAGE_KEY, 'paceyourride.jeu2d.library.v1');
+  assert.equal(L.STORAGE_KEY, 'paceyourride.jeu3dr.library.v1');
   localStorage.setItem('paceyourride.cloud.v1', JSON.stringify({ access: 'tok', refresh: '', expiresAt: Date.now() + 1e9 }));
   assert.equal(C.status().connected, true);
 });
@@ -63,7 +63,7 @@ test('cloud : la connexion revient par le portail de la racine du site et se sou
   assert.equal(u.origin + u.pathname, 'https://www.dropbox.com/oauth2/authorize');
   assert.equal(u.searchParams.get('redirect_uri'), 'https://exemple.test/site/index.html');
   const pk = JSON.parse(localStorage.getItem('paceyourride.cloud.pkce'));
-  assert.equal(pk.returnTo, 'https://exemple.test/site/VirtualRide2D/index.html');
+  assert.equal(pk.returnTo, 'https://exemple.test/site/VirtualRide3DRealiste/index.html');
   assert.equal(pk.redirect, 'https://exemple.test/site/index.html');
 });
 

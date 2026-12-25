@@ -47,13 +47,11 @@ const App = {
     // contexte d'essai, sur une autre toile : les options du vrai sont fixées par le moteur
     const gl = document.createElement('canvas').getContext('webgl2');
     if (!gl) {
-      this.fail('Ce navigateur n\'a pas WebGL 2 : le monde réaliste demande un appareil récent et un navigateur à jour (Chrome, Edge, Firefox, Safari).');
-      this.offerCartoon();
+      this.fail('Ce navigateur n\'a pas WebGL 2 : le monde 3D demande un appareil récent et un navigateur à jour (Chrome, Edge, Firefox, Safari).');
       return;
     }
     if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) {
-      this.fail('La puce graphique de cet appareil ne sait pas calculer la lumière du monde réaliste (rendu en virgule flottante).');
-      this.offerCartoon();
+      this.fail('La puce graphique de cet appareil ne sait pas calculer la lumière du monde 3D (rendu en virgule flottante).');
       return;
     }
     try {
@@ -90,15 +88,6 @@ const App = {
   progress(f, text) {
     $('ld-fill').style.width = Math.round(Math.max(0, Math.min(1, f)) * 100) + '%';
     if (text) $('ld-text').textContent = text;
-  },
-
-  /** La version cartoon tourne partout ; dans le cadre de l'écran de course, elle a sa propre page. */
-  offerCartoon() {
-    const a = document.createElement('a');
-    a.textContent = 'Ouvrir la version cartoon';
-    a.href = /[?&]pyr(=|&|$)/.test(location.search) ? '../../VirtualRide3D/index.html' : '../../VirtualRide3D/univers/index.html';
-    a.target = '_top'; a.style.color = 'inherit';
-    $('ld-hint').replaceChildren(a);
   },
 
   fail(text) {

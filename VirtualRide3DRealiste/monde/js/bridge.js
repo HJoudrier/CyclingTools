@@ -1,5 +1,5 @@
-/* Virtual Ride 3D Réaliste — vue pilotée par PaceYourRide (index.html?pyr), avec le même protocole que l'univers cartoon de Bike3D
-   (VirtualRide3D/univers/js/bridge.js, version 1) : PaceYourRide simule la course, cette vue la montre.
+/* Virtual Ride 3D Réaliste — vue pilotée par PaceYourRide (index.html?pyr), protocole version 1
+   (l'autre bout : Commun/js/jeu/view3d.js) : PaceYourRide simule la course, cette vue la montre.
 
    PaceYourRide → vue (messages pyr3d: 1)
      course : {key, name, seed, lat[], lng[], ele[], length, cps, feed, surfaces, roadW, me: {name, color, gear}, cp}
@@ -309,7 +309,7 @@ export class Bridge {
     this.post({ type: 'pad', src: 'gamepad', axes: Array.from(gp.axes || []).slice(0, 4), buttons: Array.from(gp.buttons || []).slice(0, 17).map(val) });
   }
 
-  /** Contrôleurs du casque : la même disposition qu'une manette (celle de l'univers cartoon) ; sticks, A B, X Y, grips, gâchettes (frein, sprint), clics. */
+  /** Contrôleurs du casque : la même disposition qu'une manette ; sticks, A B, X Y, grips, gâchettes (frein, sprint), clics. */
   vrPad(pads) {
     const now = performance.now();
     if (!this.hostWin || now - (this.vrPadAt || 0) < 33) return;

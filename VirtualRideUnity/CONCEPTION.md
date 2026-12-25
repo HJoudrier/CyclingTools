@@ -301,7 +301,7 @@ Le moteur de Wattlas (`Commun/js/engine/`, 34 modules) ne touche ni au DOM ni au
 | 3 · Simulation | `engine/weather.js`, `engine/sim.js`, `engine/slowdown.js`, `engine/tilt.js` | 1 351 | 1, 2 | course en solo complète : météo, vent, revêtements |
 | 4 · Course | `engine/draft.js`, `classif.js`, `feed.js`, `peloton.js`, `tactics.js`, `strategy.js`, `race.js`, `pros.js` | 4 360 | 1–3 | aspiration, peloton, coureurs virtuels, tactiques, classements |
 | 5 · Formats | `core/route-file.js`, `core/codec.js`, `core/library.js`, `engine/catalog.js` | 1 018 | — | lire parcours, athlètes et matériel de Plan |
-| Monde | `VirtualRide3D/univers/js/route.js`, `landscape.js`, `road.js`, `village.js`… | 3 000 et plus | générateur aléatoire | **le même monde** que les vues web, pour la même graine |
+| Monde | `Commun/js/monde/route.js`, `landscape.js` et `VirtualRide3DRealiste/monde/js/` | 3 000 et plus | générateur aléatoire | **le même monde** que les vues web, pour la même graine |
 | Pas nécessaire | `engine/course.js`, `gradient.js`, `optimizer.js` (calcul du plan optimal) | 1 636 | 1–3 | Plan calcule le plan ; le jeu le lit |
 
 Ordre conseillé : 1 → 3 (solo) → 5 → 2 → 4 → Monde. Chaque lot se termine quand ses tests passent (§ 7.4).

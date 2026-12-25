@@ -3,7 +3,7 @@
  * exagéré pour qu'il se voie), avec un rideau jusqu'au sol qui dessine le profil, le départ (vert) et l'arrivée (rouge). Il tourne doucement ;
  * on le fait tourner à la souris ou au doigt.
  * Un seul moteur WebGL sert toutes les vignettes (les navigateurs limitent le nombre de contextes) : à chaque image, chaque vignette
- * visible est rendue puis recopiée dans son propre canvas. three.js est celui de l'univers de Bike3D, chargé à la demande ; sans WebGL,
+ * visible est rendue puis recopiée dans son propre canvas. three.js (Commun/vendor/three/) est chargé à la demande ; sans WebGL,
  * la vignette montre le profil d'altitude à plat.
  *   const view = PYR.routeThumb.mount(canvas, profile);   // profile : PYR.library.routeProfile → { n, length, lat, lng, ele, up, down, hasEle }
  *   view.destroy();                                    // retire la vignette
@@ -11,7 +11,7 @@
 (function (PYR) {
   'use strict';
 
-  const THREE_SRC = 'VirtualRide3D/univers/vendor/three.min.js';
+  const THREE_SRC = 'Commun/vendor/three/three.min.js';
   const MAX_PTS = 500;          // points du ruban
   const SPAN = 10;              // étendue horizontale du tracé dans la scène (unités)
   const RIBBON_W = 0.1;         // demi-largeur du ruban

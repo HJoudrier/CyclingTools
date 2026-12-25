@@ -3,8 +3,8 @@
  * choisi. Un seul enregistrement pour tous les styles : parcours, coureur (ou équipe), adversaires, style, casque VR et pédales. Il est toujours complet :
  * à la première visite, un parcours de démonstration, le coureur par défaut et un peloton de son niveau, pour partir en un geste.
  *
- * Le style dit quel jeu s'ouvre : « Animé » et « Réaliste » (VirtualRide3DRealiste, le même monde peint de deux façons), « Cartoon » (VirtualRide3D). Les
- * trois se jouent aussi dans un casque VR. La vue « carte » ouvre VirtualRide2D. Les réglages avancés restent ceux de chaque jeu (store.state.game) ; ceux que la partie
+ * Deux styles, « Animé » et « Réaliste » : le même monde (VirtualRide3DRealiste) peint de deux façons, aussi dans un casque VR. Une partie enregistrée quand le
+ * jeu avait encore un style cartoon et une carte 2D reprend en Animé. Les réglages avancés restent ceux du jeu (store.state.game) ; ceux que la partie
  * connaît aussi (adversaires, équipe, pédales) sont recopiés dans les deux sens : applyTo au départ, capture quand la page de réglages les change.
  * Module sans DOM (tests/partie.test.js). */
 (function (PYR) {
@@ -20,13 +20,12 @@
   const STYLES = {
     anime: { name: 'Animé', dir: 'VirtualRide3DRealiste', app: 'jeu3dr', vr: true },
     realiste: { name: 'Réaliste', dir: 'VirtualRide3DRealiste', app: 'jeu3dr', vr: true },
-    cartoon: { name: 'Cartoon', dir: 'VirtualRide3D', app: 'jeu3d', vr: true },
   };
 
   const DEFAULTS = {
     route: '', athlete: '',                          // identifiants de la bibliothèque, '__project__', 'demo:…', 'pro:…' ; '' : le premier proposé
     team: { on: false, team: '', riders: [], plans: {}, opp: 9, size: 8 },
-    bots: 40, level: 'equal', style: 'anime', vr: false, source: 'avatar', map: false,
+    bots: 40, level: 'equal', style: 'anime', vr: false, source: 'avatar',
     wx: 'course',                                    // épreuve World Tour : 'course' (la météo relevée ce jour-là) ou 'jeu' (celle des réglages du jeu)
     seance: null,                                    // séance d'entraînement jouée à la place d'un parcours : { w (engine/seance.js), seed, erg, plan (date dans le plan) }
   };
@@ -64,19 +63,20 @@
       bots: Math.max(0, Math.min(MAX_BOTS, Math.round(num(r.bots, D.bots)))),
       level: LEVELS.includes(r.level) ? r.level : D.level,
       style: Object.hasOwn(STYLES, r.style) ? r.style : D.style,
-      vr: !!r.vr, source: r.source === 'trainer' ? 'trainer' : 'avatar', map: !!r.map, wx: r.wx === 'jeu' ? 'jeu' : 'course', seance: seanceOf(r.seance),
+      vr: !!r.vr, source: r.source === 'trainer' ? 'trainer' : 'avatar', wx: r.wx === 'jeu' ? 'jeu' : 'course', seance: seanceOf(r.seance),
     };
     if (p.seance) p.team.on = false;                 // une séance se roule seul, avec des adversaires mis en scène
     p.team.on = !!p.team.on && !!p.team.team;
-    if (!STYLES[p.style].vr || p.map) p.vr = false;
+    if (!STYLES[p.style].vr) p.vr = false;
     return p;
   }
-  /** Première ouverture de l'écran de jeu chez quelqu'un qui jouait déjà : ses adversaires, son équipe et ses pédales d'avant (null : rien de réglé). */
+  /** Première ouverture de l'écran de jeu chez quelqu'un qui jouait déjà : ses adversaires, son équipe et ses pédales d'avant, y compris dans les anciens
+   *  jeux cartoon et 2D (null : rien de réglé). */
   function seed() {
     for (const ns of ['paceyourride.jeu3dr', 'paceyourride.jeu3d', 'paceyourride.jeu2d']) {
       try {
         const g = (JSON.parse(PYR.kv.getItem(ns + '.v1')) || {}).game;
-        if (g && (g.bots !== 3 || g.source === 'trainer' || (g.team && g.team.on))) return { bots: g.bots, level: g.botLevel, source: g.source, team: g.team, style: ns === 'paceyourride.jeu3d' ? 'cartoon' : 'anime' };
+        if (g && (g.bots !== 3 || g.source === 'trainer' || (g.team && g.team.on))) return { bots: g.bots, level: g.botLevel, source: g.source, team: g.team, style: 'anime' };
       } catch (e) { /* pas de partie de ce jeu */ }
     }
     return null;
@@ -88,22 +88,20 @@
     // le style du monde a pu être changé dans son propre menu : c'est le dernier choix qui compte
     let st = null;
     try { st = localStorage.getItem(STYLE_KEY); } catch (e) { /* stockage indisponible */ }
-    if (p.style !== 'cartoon' && (st === 'anime' || st === 'realiste')) p.style = st;
+    if (st === 'anime' || st === 'realiste') p.style = st;
     return p;
   }
   /** Une partie a-t-elle déjà été choisie ici ? */
   function known() { try { return !!localStorage.getItem(KEY); } catch (e) { return false; } }
   function write(p) {
     const n = normalize(p);
-    try { localStorage.setItem(KEY, JSON.stringify(n)); if (n.style !== 'cartoon') localStorage.setItem(STYLE_KEY, n.style); } catch (e) { /* stockage indisponible : la partie vaut pour cette page */ }
+    try { localStorage.setItem(KEY, JSON.stringify(n)); localStorage.setItem(STYLE_KEY, n.style); } catch (e) { /* stockage indisponible : la partie vaut pour cette page */ }
     return n;
   }
 
-  /** Change un choix. Le casque demande un monde en 3D : il enlève la carte, et la carte l'enlève. Renvoie la partie. */
+  /** Change un choix. Renvoie la partie. */
   function choose(p, patch) {
     const n = Object.assign({}, p, patch);
-    if (patch.vr && !STYLES[n.style].vr) n.style = 'cartoon';
-    if (patch.vr || patch.style) n.map = false;
     if (!patch.seance && (patch.route || (patch.team && patch.team.on))) n.seance = null;   // un parcours ou une équipe : on ne s'entraîne plus, on court
     return normalize(n);
   }
@@ -141,7 +139,7 @@
   }
 
   /** Dossier et application du jeu qui joue cette partie. */
-  const game = (p) => (p.map ? { name: 'Carte 2D', dir: 'VirtualRide2D', app: 'jeu2d' } : STYLES[p.style]);
+  const game = (p) => STYLES[p.style];
 
   /** L'écran de jeu qui contient cette page (Jouer/index.html ouvre la course dans un cadre, sans changer de page : plein écran et capteurs restent), ou null. */
   function host() {

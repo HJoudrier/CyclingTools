@@ -1,5 +1,5 @@
 /* author : Hugo Joudrier-Faure */
-/* Course 3D (cartoon), écran de jeu plein écran et HUD superposé (Commun/js/jeu/hud3d.js) : le câblage des pages, des scripts, des styles,
+/* Course 3D, écran de jeu plein écran et HUD superposé (Commun/js/jeu/hud3d.js) : le câblage des pages, des scripts, des styles,
  * de l'état par défaut et du niveau de réalisme. (Le moteur est testé dans arcade.test.js et team-orders.test.js ; l'écran a été vérifié dans
  * Chromium, sur grand écran et sur téléphone.) */
 'use strict';
@@ -20,31 +20,25 @@ const idsOf = (name) => {
   return [...block.matchAll(/\{ id: '([a-z]+)'/g)].map((m) => m[1]);
 };
 
-test('écrans de course : les deux courses en 3D ont l\'écran plein écran et son HUD, la carte 2D non', () => {
-  for (const app of ['VirtualRide3D', 'VirtualRide3DRealiste']) {
-    const html = read(`${app}/course.html`);
-    assert.match(html, /<body[^>]*data-hud="overlay"/, app);
-    assert.match(html, /css\/hud3d\.css/, app);
-  }
-  const v2 = read('VirtualRide2D/course.html');
-  assert.doesNotMatch(v2, /data-hud=/);
-  assert.doesNotMatch(v2, /hud3d\.css/);
+test('écran de course : plein écran, avec le HUD superposé', () => {
+  const html = read('VirtualRide3DRealiste/course.html');
+  assert.match(html, /<body[^>]*data-hud="overlay"/);
+  assert.match(html, /css\/hud3d\.css/);
 });
 
-test('chargeur : steer-input.js puis hud3d.js ne sont chargés que pour les deux courses en 3D, après les écrans de jeu ; steer.js avec le moteur', () => {
+test('chargeur : un seul jeu, avec steer-input.js puis hud3d.js après les écrans de jeu ; steer.js avec le moteur', () => {
   const boot = read('Commun/js/boot.js');
-  const lines = boot.split('\n').filter((l) => l.includes('hud3d.js') && !l.trim().startsWith('//'));
-  assert.equal(lines.length, 1);
-  assert.match(lines[0], /FULL_3D = \['Commun\/js\/jeu\/steer-input\.js', 'Commun\/js\/jeu\/hud3d\.js'\]/);
-  for (const app of ['jeu3d', 'jeu3dr']) assert.match(boot, new RegExp(`^\\s*${app}:.*GAME_UI, FULL_3D`, 'm'), app);
-  assert.equal((boot.match(/FULL_3D/g) || []).length, 3);
-  assert.equal(boot.split('\n').filter((l) => l.includes('steer-input.js') && !l.trim().startsWith('//')).length, 1);
+  assert.match(boot, /'Commun\/js\/jeu\/steer-input\.js', 'Commun\/js\/jeu\/hud3d\.js',\n  \];/);
+  assert.match(boot, /^\s*jeu3dr: \{ dir: 'VirtualRide3DRealiste', ns: 'paceyourride\.jeu3dr', scripts: ENGINE\.concat\(SHARED_UI, GAME_UI\) \}/m);
+  assert.doesNotMatch(boot, /jeu2d|jeu3d\b/);
   assert.ok(boot.indexOf('engine/steer.js') > 0 && boot.indexOf('engine/steer.js') < boot.indexOf('engine/peloton.js'));
+  // chaque fichier que le chargeur nomme existe
+  for (const [, f] of boot.matchAll(/'((?:Commun|PaceYourRide|Compteur|Jouer|Entrainer)\/[\w./-]+\.js)'/g)) assert.ok(fs.existsSync(path.join(ROOT, f)), f);
 });
 
 test('trajectoire : réglage, page de choix, vignette, touches, messages de la vue 3D, bas-côté dans la vue', () => {
   assert.match(read('Commun/js/core/store.js'), /steer: 'auto',/);
-  const page = read('VirtualRide3D/index.html');
+  const page = read('VirtualRide3DRealiste/index.html');
   for (const v of ['auto', 'manual']) assert.match(page, new RegExp(`<option value="${v}">`));
   assert.doesNotMatch(page, /<option value="wide">/);
   assert.match(read('Commun/js/core/store.js'), /if \(state\.game\.steer === 'wide'\) state\.game\.steer = 'auto';/);
@@ -56,11 +50,10 @@ test('trajectoire : réglage, page de choix, vignette, touches, messages de la v
   const v3 = read('Commun/js/jeu/view3d.js');
   for (const t of ['keyup', 'pad', 'vr']) assert.match(v3, new RegExp(`m\\.type === '${t}'`));
   assert.match(v3, /xr-spatial-tracking; gamepad/);
-  const br = read('VirtualRide3D/univers/js/bridge.js');
-  assert.match(br, /meO\.free \? R\.half \+ 1\.5/);
+  const br = read('VirtualRide3DRealiste/monde/js/bridge.js');
+  assert.match(br, /o\.free \? c\.half \+ 1\.5/);
   assert.match(br, /type: 'keyup'/);
   assert.match(br, /type: 'pad', src: 'vr'/);
-  assert.match(read('VirtualRide3D/univers/js/vr.js'), /g\.state === 'pyr'/);
   const tg = read('Commun/js/jeu/tab-game.js');
   for (const fn of ['setSteer(mode)', 'toggleSteer()', 'applySteer()', 'steerFrame(dtReal, dtSim)', 'setVrLoop(on)', 'padAction(act, extra)']) assert.ok(tg.includes(`    ${fn} {`), fn);
 });
@@ -80,7 +73,7 @@ test('actions des vignettes : chacune est un ordre du moteur (ou manger), avec u
 
 test('éléments du HUD : ceux du menu « Affichage » (éléments, sensations) sont ceux de l\'état par défaut, tous actifs sauf le temps et la météo', () => {
   const widgets = idsOf('WIDGETS'), feel = [...HUD.slice(HUD.indexOf('const FEEL = ['), HUD.indexOf('];', HUD.indexOf('const FEEL = ['))).matchAll(/\{ id: '([a-zA-Z]+)'/g)].map((m) => m[1]);
-  assert.deepEqual(feel, ['redEdge', 'markers', 'breath', 'vibe', 'guide']);
+  assert.deepEqual(feel, ['redEdge', 'vibe']);
   const m = read('Commun/js/core/store.js').match(/hud3d: \{([^}]+)\}/);
   assert.ok(m, 'ui.hud3d dans store.js');
   const def = Object.fromEntries([...m[1].matchAll(/(\w+): (true|false)/g)].map((x) => [x[1], x[2] === 'true']));
@@ -119,46 +112,17 @@ test('téléphone en paysage : haut et bas (maquette D), radio d\'équipe et lis
   assert.match(CSS, /@media \(orientation: portrait\) \{\n\s+\.h3\[data-mode="phone"\] \.h3p-rotate/);
 });
 
-test('sensations (maquette I) : bord rouge et cœur au rythme de la FC, vibrations, marqueurs touchables, respiration', () => {
+test('sensations (maquette I) : bord rouge et cœur au rythme de la FC, vibrations', () => {
   assert.match(HUD, /P\.root\.style\.setProperty\('--beat'/);
   assert.match(HUD, /U\.clamp\(\(EDGE_FROM - s\.wf\) \/ EDGE_FROM, 0, 1\)/);
   assert.match(CSS, /\.h3p-edge\.on::after \{ animation: h3p-pulse var\(--beat\)/);
   assert.match(CSS, /\.h3p-heart\.beat \{ animation: h3p-heart var\(--beat\)/);
   assert.match(HUD, /navigator\.vibrate\(pattern\)/);
   assert.match(HUD, /if \(w\.id === 'vibe' && !canVibrate\(\)\) continue;/);
-  // la vue 3D : réglages dans la trame, marqueurs (message « pick »), respiration
-  const V3 = PYR.view3d;
-  const f = V3.frameMessage({ t: 1, me: { id: 'a', s: 10, v: 9, hr: 151.4, e: 0.8, own: true }, others: [{ id: 'b', s: 12, own: true, e: 0.5, w: 0.25 }, { id: 'c', s: 3 }], fx: { mk: true, br: false } });
-  assert.deepEqual(f.fx, { mk: 1, br: 0 });
+  const f = PYR.view3d.frameMessage({ t: 1, me: { id: 'a', s: 10, v: 9, hr: 151.4, own: true }, others: [{ id: 'b', s: 12, own: true, w: 0.25 }, { id: 'c', s: 3 }] });
   assert.equal(f.riders[0].hr, 151);
   assert.equal(f.riders[1].own, 1);
-  assert.equal(f.riders[1].w, 0.25);
   assert.equal(f.riders[2].own, undefined);
-  assert.equal(V3.frameMessage({ t: 0, me: { id: 'a' }, others: [] }).fx, undefined);
-  assert.match(read('Commun/js/jeu/view3d.js'), /m\.type === 'pick'/);
-  const br = read('VirtualRide3D/univers/js/bridge.js');
-  assert.match(br, /this\.post\(\{ type: 'pick', id: el\.dataset\.id \}\)/);
-  assert.match(br, /g\.sound\.breathe\(dt, this\.breathOf\(\)\)/);
-  assert.match(read('VirtualRide3D/univers/js/game.js'), /if \(this\.ext\.overlay\) this\.ext\.overlay\(\);/);
-  assert.match(br, /\n    overlay\(\) \{\n      this\.drawGuide\(\);\n      this\.marks\(\);/);
-  assert.match(read('VirtualRide3D/univers/js/audio.js'), /\n    breathe\(dt, B\) \{/);
-  assert.match(read('VirtualRide3D/univers/css/style.css'), /\.pyr-mark \{/);
-});
-
-test('aide à la trajectoire : calculée en trajectoire manuelle, envoyée dans la trame, dessinée en chevrons dans la vue', () => {
-  const tg = read('Commun/js/jeu/tab-game.js');
-  assert.match(tg, /me\.lat && me\.lat\.manual && !me\.incident && !me\.finished && \(PYR\.hud3d\.fx\(\) \|\| \{\}\)\.gd/);
-  assert.match(tg, /PYR\.steer\.guide\(G\.ctx\.course, me\.st\.s, Object\.assign\(\{ cond: me\.cond, maxHalf: me\.lat\.edgeMax \},/);
-  assert.match(tg, /grip: PYR\.handling\.PASS \* \(me\.lat\.mu/, 'physique des virages : la vitesse conseillée suit l\'adhérence du moment');
-  const V3 = PYR.view3d;
-  const f = V3.frameMessage({ t: 1, me: { id: 'a', s: 100 }, others: [], guide: { pts: [{ d: 4, s: 104, y: 1.234, v: 12.345 }, { d: 8, s: 108, y: 2, v: 11 }], corner: { d: 40, v: 9.87 } } });
-  assert.deepEqual(f.guide, { s0: 100, pts: [[4, 1.23, 12.35], [8, 2, 11]], corner: [40, 9.87] });
-  assert.equal(V3.frameMessage({ t: 1, me: { id: 'a' }, others: [], guide: { pts: [], corner: null } }).guide, undefined);
-  const br = read('VirtualRide3D/univers/js/bridge.js');
-  assert.match(br, /new THREE\.InstancedMesh\(geo, mat, 24\)/);
-  assert.match(br, /mesh\.setColorAt\(n, tint\(v\)\)/);
-  assert.match(br, /'Virage ' \+ kmh \+ ' km\/h' \+ \(fast \? ' · freine !' : ''\)/);
-  assert.match(read('VirtualRide3D/univers/css/style.css'), /\.pyr-turn\.fast \{/);
 });
 
 test('aide au pilotage : légère sur téléphone, aucune sinon, réglable dans « Affichage », et gardée', () => {
@@ -178,16 +142,11 @@ test('trajectoire : un seul bouton « Traj. Auto », jaune (pressé) en automati
 });
 
 test('réalité virtuelle : lancée depuis le menu (onglet Affichage), plus de bouton VR dans la vue intégrée', () => {
-  const br = read('VirtualRide3D/univers/js/bridge.js');
-  assert.match(br, /buildVR\(\) \{\n\s+if \(this\.embedded \|\| !this\.hostWin\) return;/);
-  assert.match(br, /m\.cmd === 'vr'/);
-  assert.match(br, /g\.vr\.enter\(\{ quiet: true \}\)\.then\(\(ok\) => \{ if \(!ok\) this\.armVR\(true\); \}\)/);
-  assert.match(br, /vr: !!\(g\.vr && g\.vr\.supported\)/);
+  assert.match(read('VirtualRide3DRealiste/monde/js/bridge.js'), /m\.cmd === 'vr'/);
   const v3 = read('Commun/js/jeu/view3d.js');
   assert.match(v3, /vrSupported, enterVR,/);
   assert.match(HUD, /'Réalité virtuelle'/);
   assert.match(HUD, /PYR\.view3d\.enterVR\(\)/);
-  assert.match(read('VirtualRide3D/univers/css/style.css'), /\.pyr-vrarm \{/);
 });
 
 test('plein écran sur téléphone : bouton ⛶, essai à chaque geste (HUD, vue 3D, Démarrer), écran d\'accueil sur iPhone', () => {
@@ -195,25 +154,23 @@ test('plein écran sur téléphone : bouton ⛶, essai à chaque geste (HUD, vue
   assert.match(HUD, /if \(S\.mode !== 'phone' \|\| S\.fsDone \|\| fsOn\(\)\) return;/);
   assert.match(HUD, /H\.gesture = \(\) => autoFullscreen\(\);/);
   assert.match(read('Commun/js/jeu/view3d.js'), /m\.type === 'touch'/);
-  assert.match(read('VirtualRide3D/univers/js/bridge.js'), /if \(this\.embedded && !this\.fsOn\) this\.post\(\{ type: 'touch' \}\);/);
+  assert.match(read('VirtualRide3DRealiste/monde/js/bridge.js'), /if \(this\.embedded\) this\.post\(\{ type: 'touch' \}\);/);
   assert.match(read('Commun/js/jeu/tab-game.js'), /PYR\.hud3d\.gesture\(\); T\.start\(\);/);
-  for (const f of ['VirtualRide3D/course.html', 'VirtualRide3D/index.html']) {
-    const html = read(f);
-    assert.match(html, /<meta name="apple-mobile-web-app-capable" content="yes">/, f);
-    assert.match(html, /<link rel="manifest" href="course3d\.webmanifest">/, f);
-  }
-  const man = JSON.parse(read('VirtualRide3D/course3d.webmanifest'));
+  // l'application installée est l'écran de jeu : la course s'ouvre dedans
+  const html = read('Jouer/index.html');
+  assert.match(html, /<meta name="apple-mobile-web-app-capable" content="yes">/);
+  assert.match(html, /<link rel="manifest" href="jeu\.webmanifest">/);
+  const man = JSON.parse(read('Jouer/jeu.webmanifest'));
   assert.equal(man.display, 'fullscreen');
-  assert.equal(man.orientation, 'landscape');
 });
 
-test('niveau de réalisme : Arcade ou Simulation sur la page de choix de Course 3D, Arcade par défaut dans Course 3D seulement', () => {
-  const html = read('VirtualRide3D/index.html');
+test('niveau de réalisme : Arcade ou Simulation sur la page de réglages, Simulation par défaut', () => {
+  const html = read('VirtualRide3DRealiste/index.html');
   assert.match(html, /id="gs-realism"/);
   assert.match(html, /data-realism="arcade"/);
   assert.match(html, /data-realism="simulation"/);
   assert.match(read('Commun/js/jeu/game-setup.js'), /store\.set\('game\.realism'/);
-  assert.match(read('Commun/js/core/store.js'), /realism: PYR\.appId === 'jeu3d' \? 'arcade' : 'simulation'/);
+  assert.match(read('Commun/js/core/store.js'), /realism: 'simulation'/);
   assert.match(read('Commun/js/jeu/tab-game.js'), /physio\|realism\|pullSec\|peloton\|strategy\|team\|source/);
 });
 

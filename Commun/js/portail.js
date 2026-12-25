@@ -26,13 +26,13 @@
     PYR.libCache.load();
     const p = P.read(), r = P.route(p), t = p.team.on ? PYR.pros.TEAMS[p.team.team] : '';
     const against = t ? `avec ${t}` : p.bots ? `contre ${p.bots} coureur${p.bots > 1 ? 's' : ''}` : 'seul sur la route';
-    box.textContent = `Reprends où tu en étais : ${r.name.replace(/ · projet en cours$/, '')}, ${against}, ${p.map ? 'sur la carte' : 'en style ' + P.STYLES[p.style].name}.`;
+    box.textContent = `Reprends où tu en étais : ${r.name.replace(/ · projet en cours$/, '')}, ${against}, en style ${P.STYLES[p.style].name}.`;
   }
 
-  /** Un ancien lien de partage pointait ici : un défi s'ouvre sur les réglages de la course 2D, une invitation sur son écran de course. */
+  /** Un ancien lien de partage pointait ici : un défi s'ouvre sur les réglages de la course, une invitation sur son écran de course. */
   function oldLinks() {
-    if (/^#defi=/.test(location.hash)) location.replace(PYR.root + 'VirtualRide2D/index.html' + location.hash);
-    else if (/^#live=/.test(location.hash)) location.replace(PYR.root + 'VirtualRide2D/course.html' + location.hash);
+    if (/^#defi=/.test(location.hash)) location.replace(PYR.root + 'VirtualRide3DRealiste/index.html' + location.hash);
+    else if (/^#live=/.test(location.hash)) location.replace(PYR.root + 'VirtualRide3DRealiste/course.html' + location.hash);
   }
 
   function init() {

@@ -1,14 +1,14 @@
 # Virtual Ride 3D Réaliste — le monde réaliste 🏔️
 
-La course de PaceYourRide dans un **monde 3D réaliste**, rendu dans le navigateur avec [three.js](https://threejs.org) (r185, WebGL 2), du **téléphone** au **PC**. Deux moteurs dessinent le même monde : le **complet** pour PC et consoles de salon (ombres en cascade, illumination globale, post-traitement HDR, herbe en géométrie, forêts jusqu'à l'horizon) et le **léger** pour téléphones, tablettes et consoles portables (qualités Mobile et Portable, voir [Qualités](#qualités)). Il remplace le paysage cartoon de Bike3D sur l'écran de course de l'application **Virtual Ride 3D Réaliste** (`VirtualRide3DRealiste/`), avec **le même protocole** : PaceYourRide simule, ce monde montre.
+La course de PaceYourRide dans un **monde 3D réaliste**, rendu dans le navigateur avec [three.js](https://threejs.org) (r185, WebGL 2), du **téléphone** au **PC**. Deux moteurs dessinent le même monde : le **complet** pour PC et consoles de salon (ombres en cascade, illumination globale, post-traitement HDR, herbe en géométrie, forêts jusqu'à l'horizon) et le **léger** pour téléphones, tablettes et consoles portables (qualités Mobile et Portable, voir [Qualités](#qualités)). C'est la vue de l'écran de course **Course 3D** (`VirtualRide3DRealiste/`), en style **Animé** ou **Réaliste** : PaceYourRide simule, ce monde montre.
 
-**Le même monde que l'univers cartoon.** Le tracé (`B3D.Route`) et le paysage (`B3D.Landscape` : relief, rivières et ponts, lacs et mares, villages, champs, forêts, alpages, biomes) sont ceux de Bike3D, chargés depuis `VirtualRide3D/univers/js/` avec **la même graine** : tous les joueurs d'une course en direct roulent dans le même monde, et c'est le même monde que dans Virtual Ride 3D, rendu autrement.
+**Un paysage partagé.** Le tracé (`B3D.Route`) et le paysage (`B3D.Landscape` : relief, rivières et ponts, lacs et mares, villages, champs, forêts, alpages, biomes) viennent de `Commun/js/monde/` (les fichiers de Bike3D, l'ancien univers cartoon, aujourd'hui retiré), avec **la même graine** : tous les joueurs d'une course en direct roulent dans le même monde.
 
 Le détail technique par technique (fait, équivalent, impossible en WebGL 2, non fait) et les coûts relevés sont dans [TECHNIQUES.md](TECHNIQUES.md). Il n'y a ni ray tracing matériel ni DLSS. Le rendu a été vérifié sans carte graphique (rendu logiciel) : **aucun temps de carte graphique n'a été mesuré**, et aucune fluidité n'est garantie.
 
 ## Ouvrir
 
-- Dans le site : portail → **Virtual Ride 3D Réaliste** → choisir le parcours, l'athlète, le matériel (vitrine réaliste), la météo, puis **Démarrer** : l'écran de course `VirtualRide3DRealiste/course.html` montre ce monde (`monde/index.html?pyr`) par-dessus la carte, avec le HUD, la jauge, les tactiques et les classements de PaceYourRide. Le bouton ⧉ ouvre la vue dans une autre fenêtre (téléviseur, second écran), avec son compteur.
+- Dans le site : accueil → **Jouer** → choisir le parcours, le coureur, le style, puis **C'est parti** : l'écran de course `VirtualRide3DRealiste/course.html` montre ce monde (`monde/index.html?pyr`), avec le HUD, la jauge, les tactiques et les classements de PaceYourRide. Le bouton ⧉ ouvre la vue dans une autre fenêtre (téléviseur, second écran), avec son compteur.
 - Seul, en démonstration : `VirtualRide3DRealiste/monde/index.html` (servir la racine du dépôt : `python3 -m http.server 8000`, puis `http://localhost:8000/VirtualRide3DRealiste/monde/`). Un parcours d'exemple de Bike3D et un peloton qui roule tout seul ; ↑ ↓ la puissance, ← → la place sur la route, C la caméra.
 - Page d'essai du pont (développement, non publiée) : `monde/tools/essai-pont.html` joue le rôle de PaceYourRide (parcours d'exemple, peloton, météo et heure réglables, revêtements).
 
@@ -149,9 +149,9 @@ Après une retouche du code de ces figures, `node VirtualRide3DRealiste/monde/to
 
 ## Protocole avec PaceYourRide
 
-Le même que l'univers cartoon (version 1, détaillé en tête de `js/bridge.js` et de `VirtualRide3D/univers/js/bridge.js`) : `course` (tracé, revêtements, points de passage, joueur et son équipement), `frame` à chaque image (position, vitesse, puissance, abri de chaque coureur ; météo à la position et à l'heure du joueur, avec le jour de l'année quand la météo est datée), `gear` (achat au magasin), `cmd` (caméra, son, autre paysage, compteur) ; en retour `hello`, `status` et `key`. Côté PaceYourRide, `Commun/js/jeu/view3d.js` choisit la vue selon l'application (`jeu3d` : l'univers cartoon ; `jeu3dr` : ce monde) ; une autre adresse peut être donnée par `localStorage.setItem('pyr.view3d.realiste', 'https://…/index.html')`.
+Version 1, détaillée en tête de `js/bridge.js` : `course` (tracé, revêtements, points de passage, joueur et son équipement), `frame` à chaque image (position, vitesse, puissance, abri de chaque coureur ; météo à la position et à l'heure du joueur, avec le jour de l'année quand la météo est datée), `gear` (achat au magasin), `cmd` (caméra, son, autre paysage, compteur) ; en retour `hello`, `status` et `key`. Côté PaceYourRide, `Commun/js/jeu/view3d.js` ouvre ce monde ; une autre adresse peut être donnée par `localStorage.setItem('pyr.view3d.realiste', 'https://…/index.html')`.
 
-La **vitrine** (`vitrine.html`, `js/vitrine.js`) reprend le protocole de la vitrine de Bike3D : la page de choix de Virtual Ride 3D Réaliste y règle le matériel (cadre, roues, pneus, position, casque, lunettes, tenue, chaussettes, chaussures) sur le vélo et le cycliste réalistes, dans un studio photo.
+La **vitrine** (`vitrine.html`, `js/vitrine.js`) sert au magasin de Plan et aux réglages de la partie : on y règle le matériel (cadre, roues, pneus, position, casque, lunettes, tenue, chaussettes, chaussures) sur le vélo et le cycliste réalistes, dans un studio photo.
 
 ## Organisation du code
 
@@ -215,7 +215,7 @@ Non publiés, dans `tools/`. Les captures passent par un rendu logiciel : leurs 
 
 ## Tests
 
-`npm test` lance, pour le monde réaliste : `tests/realiste.test.js` (application dans le site, soleil et lune, saisons, pont, cotes des vélos identiques à Bike3D, corps et posture, route lissée), les tests par domaine `tests/realiste-*.test.js` (ciel, coureurs, décor, effets, image, lumière, matières, ombres, performances, végétation) et `tests/audit-rendu.test.js`.
+`npm test` lance, pour le monde réaliste : `tests/realiste.test.js` (application dans le site, soleil et lune, saisons, pont, cotes des vélos, corps et posture, route lissée), les tests par domaine `tests/realiste-*.test.js` (ciel, coureurs, décor, effets, image, lumière, matières, ombres, performances, végétation) et `tests/audit-rendu.test.js`.
 
 ## Licences
 

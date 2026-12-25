@@ -1,5 +1,5 @@
 /* author : Hugo Joudrier-Faure */
-/* PaceYourRide — page de choix des jeux (VirtualRide2D/index.html, VirtualRide3D/index.html et VirtualRide3DRealiste/index.html) : le parcours et l'athlète de la partie
+/* PaceYourRide — réglages de la partie (VirtualRide3DRealiste/index.html) : le parcours et l'athlète de la partie
  * (rappelés en tête, choisis sur l'écran de jeu), le vélo et la tenue, la météo (celle d'une date, ou un temps aléatoire qui évolue), puis les réglages de la partie
  * (liés à l'état par data-bind, comme avant). « Démarrer » ouvre l'écran de course de l'application (course.html).
  *
@@ -15,11 +15,6 @@
   const { $, $$, h } = D;
 
   const C = PYR.libCache, NONE = 'none';            // vélo ou tenue : « réglages par défaut » (vide : le premier proposé)
-  // les deux jeux en 3D : parcours vus en 3D, matériel réglé sur la vue 3D ; seul l'univers cartoon a son propre ciel (le monde réaliste montre
-  // la météo de la simulation, comme la carte : pluie, vent, température, heure)
-  const is3d = () => PYR.appId === 'jeu3d' || PYR.appId === 'jeu3dr';
-  const ownSky = () => PYR.appId === 'jeu3d';
-
   const S = { mode: 'random', partie: PYR.partie.read() };
   const items = (kind) => C.items(kind), find = (kind, id) => C.find(kind, id);
   // parcours et athlète : ceux de la partie (écran de jeu, partie.js) : un choix, à défaut le projet en cours, la bibliothèque, puis une démonstration ;
@@ -102,14 +97,11 @@
     w.fetchedAt = Date.now();
     w.fetchedFor = We.freshKey(store.profile, w.startAt);
     st.weather = w;
-    if (ownSky() && G.skyMode !== 'course') { G.skyKept = skyMode(); G.skyMode = 'course'; }     // le ciel de l'univers cartoon suit cette météo, le temps de l'épreuve
-    S.wxOrigin = 'course';
   }
 
   /** Recopie dans l'état de l'application le parcours, l'athlète, le vélo et la tenue choisis, puis la météo choisie. */
   function compose() {
     const st = store.state, G = st.game;
-    G.display = is3d() ? '3d' : '2d';
     const keyBefore = store.profile ? We.routeKey(store.profile) : '';
     const wxBefore = st.weather;
     let route = C.compose(st, Object.assign({}, G.pick, { route: pickId('route'), athlete: pickId('athlete') }));
@@ -120,15 +112,13 @@
       PYR.routeModel.rebuildProfile();
     }
     S.raceDay = !!store.profile && raceDay(route);
-    if (!S.raceDay && G.skyKept) { G.skyMode = G.skyKept; delete G.skyKept; }
     if (S.raceDay) composeRaceDay(route);
-    else if (ownSky()) composeSky(route, wxBefore, keyBefore);
     else {
       // la météo suit le parcours : changer de parcours abandonne celle qui avait été récupérée
       st.weather = keyBefore && store.profile && We.routeKey(store.profile) === keyBefore && wxBefore ? wxBefore : freshWeather(wxBefore && wxBefore.startAt);
       if (!st.weather.startAt) st.weather.startAt = tomorrow();
     }
-    if (PYR.gearEdit) PYR.gearEdit.reapply();         // matériel modifié sur la vue 3D (VirtualRide3D)
+    if (PYR.gearEdit) PYR.gearEdit.reapply();         // matériel modifié sur la vue 3D
     applyWeather();
     store.save();
     PYR.app.refreshBindings();
@@ -146,12 +136,12 @@
 
   /* ---------- 3. météo ---------- */
 
-  /** Météo aléatoire : en 2D, un instantané tiré au hasard qui évolue (seed) et que la simulation lit ; en 3D, le ciel variable de Bike3D (sans effet sur la simulation). */
+  /** Météo aléatoire : un instantané tiré au hasard, qui évolue (seed), que la simulation lit et que la vue 3D montre. */
   function applyWeather() {
     const st = store.state, G = st.game;
-    if (S.mode !== 'random' || ownSky() || S.raceDay) return;
+    if (S.mode !== 'random' || S.raceDay) return;
     const p = store.profile;
-    if (ownSky() || !p) { st.weather.enabled = false; st.weather.snapshot = null; st.weather.fetchedFor = ''; return; }
+    if (!p) { st.weather.enabled = false; st.weather.snapshot = null; st.weather.fetchedFor = ''; return; }
     if (!G.weatherSeed) G.weatherSeed = 1 + Math.floor(Math.random() * 999999);
     // aujourd'hui, à une heure de jour tirée avec le temps (9 h à 17 h) : une partie du soir ne s'ouvre pas dans le noir
     // (une séance d'entraînement part le matin : elle peut durer des heures, et la nuit d'hiver tombe tôt)
@@ -166,7 +156,7 @@
 
   function randomSummary() {
     const w = store.state.weather, el = $('#gs-wx-random-sum');
-    if (ownSky() || !el) return;
+    if (!el) return;
     if (!w.snapshot || !w.enabled) { el.textContent = ''; return; }
     const T = [].concat(...w.snapshot.T), rain = w.snapshot.rain[0];
     const wetH = rain.filter((x) => x >= 0.2).length;
@@ -200,10 +190,7 @@
   }
 
   function renderWeatherPanel() {
-    $('#gs-wx-random-note').textContent = ownSky()
-      ? "Le ciel de l'univers 3D change tout seul pendant la course : soleil, nuages, pluie, orage ou neige, avec des transitions douces."
-      : 'Un temps tiré au hasard, qui évolue pendant la course : perturbations qui passent, pluie, vent qui tourne, température qui suit la journée et l\'altitude. Il agit sur la route (mouillée), la chaleur et le vent.';
-    $('#gs-wx-reroll').hidden = ownSky();
+    $('#gs-wx-random-note').textContent = 'Un temps tiré au hasard, qui évolue pendant la course : perturbations qui passent, pluie, vent qui tourne, température qui suit la journée et l\'altitude. Il agit sur la route (mouillée), la chaleur et le vent.';
     $('#gs-wx-reroll').onclick = () => {
       leaveRaceDay();
       store.state.game.weatherSeed = 1 + Math.floor(Math.random() * 999999);
@@ -212,121 +199,22 @@
     $$('[data-wx-mode]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.wxMode)));
   }
 
-  /* ---------- 3 bis. Ciel et Météo (Virtual Ride 3D) ---------- */
-
-  const SKY_MODES = ['course', 'real', 'game'];
-  const skyMode = () => (SKY_MODES.includes(store.state.game.skyMode) ? store.state.game.skyMode : 'game');
-  const FLOWS = [0, 1, 10, 60, 300];
-
-  /**
-   * Météo de la simulation selon la source choisie : « du parcours » = celle enregistrée avec le parcours (prévisions ou portions décrites à la main),
-   * recalée sur la date et l'heure de départ choisies ; « réelle » = les prévisions récupérées pour ce parcours et ce départ (à récupérer) ;
-   * « du jeu » = aucune, le ciel est seulement dessiné par la vue 3D.
-   */
-  function composeSky(route, wxBefore, keyBefore) {
-    const st = store.state, mode = skyMode();
-    const sameRoute = !!(keyBefore && store.profile && We.routeKey(store.profile) === keyBefore);
-    const prev = S.wxOrigin || mode;                          // d'où vient la météo qui était dans l'état : du parcours, des prévisions réelles ou de rien
-    let startAt = wxBefore && wxBefore.startAt;
-    // prévisions réelles déjà récupérées : gardées pour le cas où l'on quitte cette source puis qu'on y revient
-    if (prev === 'real' && sameRoute && wxBefore && wxBefore.source === 'api' && wxBefore.snapshot && !wxBefore.snapshot.custom) S.realWx = wxBefore;
-    const rw = route && route.data && route.data.weather;
-    if (!startAt) startAt = (rw && rw.startAt) || tomorrow();
-    let w;
-    if (mode === 'course' && rw && (rw.snapshot || rw.source === 'custom')) {
-      w = JSON.parse(JSON.stringify(rw));
-      w.startAt = startAt;
-      w.enabled = true;
-      const sn = w.snapshot;
-      if (sn && !sn.custom && w.source !== 'custom') {          // prévisions enregistrées : on les rejoue à partir du nouveau départ
-        const e = We.localToEpoch(startAt, sn.off);
-        if (Number.isFinite(e)) { const d = e - sn.start; sn.start += d; sn.t0 += d; }
-        w.fetchedFor = We.freshKey(store.profile, startAt);
-      } else { w.snapshot = null; w.fetchedFor = ''; }        // portions décrites à la main : l'instantané est refait pour le départ (tab-weather.js syncCustom)
-    } else if (mode === 'real' && prev === 'real' && sameRoute && wxBefore && wxBefore.source === 'api' && wxBefore.snapshot && !wxBefore.snapshot.custom) {
-      w = wxBefore;                                              // les prévisions récupérées (elles ne valent que pour ce départ : isFresh le vérifie)
-    } else if (mode === 'real' && S.realWx && sameRoute && S.realWx.fetchedFor === We.freshKey(store.profile, startAt)) {
-      w = S.realWx;
-    } else {
-      w = freshWeather(startAt);
-      w.source = 'api';
-    }
-    if (mode === 'game') { w.enabled = false; w.snapshot = null; w.fetchedFor = ''; }
-    w.startAt = startAt;
-    S.wxOrigin = mode;
-    st.weather = w;
-  }
-
-  function skySummary() {
-    const g = store.state.game, w = store.state.weather, mode = skyMode(), at = String(w.startAt || '').replace('T', ' à ');
-    const TW = { sun: 'soleil', cloud: 'nuageux', rain: 'pluie', storm: 'orage', snow: 'neige', random: 'temps aléatoire' }, TV = { calm: 'vent calme', breeze: 'brise', strong: 'vent fort', storm: 'tempête', random: 'vent aléatoire' };
-    if (mode === 'game') return `départ ${at} · ${TW[g.skyWeather] || 'temps aléatoire'}, ${TV[g.skyWind] || 'vent aléatoire'}`;
-    if (mode === 'real') return w.snapshot && w.enabled ? `météo réelle du ${at}` : `météo réelle du ${at} (à récupérer)`;
-    return w.snapshot && w.enabled ? `météo du parcours, départ ${at}` : 'pas de météo enregistrée avec ce parcours';
-  }
-
-  function renderSky() {
-    const g = store.state.game, w = store.state.weather, mode = skyMode();
-    $$('[data-sky-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.skyMode === mode)));
-    for (const m of SKY_MODES) $('#gs-wx-' + m).hidden = m !== mode;
-    $$('#gs-flow [data-flow]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.flow) === Number(g.skyFlow))));
-    $$('#gs-sky-weather [data-v]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === g.skyWeather)));
-    $$('#gs-sky-wind [data-v]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === g.skyWind)));
-    const inp = $('#gs-start');
-    if (document.activeElement !== inp) inp.value = w.startAt || '';
-    // météo du parcours : ce que le parcours apporte
-    const rw = (find('route', pickId('route')) || { data: {} }).data.weather;
-    const has = !!(rw && (rw.snapshot || rw.source === 'custom'));
-    $('#gs-wx-course-note').textContent = has
-      ? (rw.source === 'custom' ? 'Température, pluie et vent décrits sur la page Parcours de Plan, appliqués à partir de la date et de l\'heure de départ.' : 'Les prévisions enregistrées avec le parcours, rejouées à partir de la date et de l\'heure de départ.')
-      : "Ce parcours n'a pas de météo enregistrée : décris-en une, ou récupère des prévisions, sur la page Parcours de Plan. En attendant, le ciel du jeu est utilisé.";
-    $('#gs-wx-course-sum').textContent = has && w.snapshot ? `${fmt(Math.min(...[].concat(...w.snapshot.T)))} à ${fmt(Math.max(...[].concat(...w.snapshot.T)))} °C` : '';
-  }
-
-  function setSkyMode(mode) {
-    const g = store.state.game;
-    leaveRaceDay();
-    g.skyMode = SKY_MODES.includes(mode) ? mode : 'game';
-    compose();
-    renderSky();
-    renderSummary();
-  }
-
-  function initSky() {
-    const g = store.state.game;
-    if (!SKY_MODES.includes(g.skyMode)) g.skyMode = 'game';
-    if (!FLOWS.includes(Number(g.skyFlow))) g.skyFlow = 1;
-    $$('[data-sky-mode]').forEach((b) => b.addEventListener('click', () => setSkyMode(b.dataset.skyMode)));
-    $$('#gs-flow [data-flow]').forEach((b) => b.addEventListener('click', () => { g.skyFlow = Number(b.dataset.flow); store.save(); renderSky(); }));
-    $$('#gs-sky-weather [data-v]').forEach((b) => b.addEventListener('click', () => { g.skyWeather = b.dataset.v; store.save(); renderSky(); renderSummary(); }));
-    $$('#gs-sky-wind [data-v]').forEach((b) => b.addEventListener('click', () => { g.skyWind = b.dataset.v; store.save(); renderSky(); renderSummary(); }));
-    $('#gs-start').addEventListener('change', (e) => {
-      if (!e.target.value) { e.target.value = store.state.weather.startAt; return; }
-      store.set('weather.startAt', e.target.value);
-      compose();
-      renderSky();
-      renderSummary();
-    });
-  }
-
-  /* ---------- niveau de réalisme (Course 3D : #gs-realism) ---------- */
+  /* ---------- niveau de réalisme (#gs-realism) ---------- */
 
   const REALISM_NOTE = {
     arcade: 'Arcade : tu règles l\'intensité de l\'effort (en % de ta PC) ; deux barres comptent, l\'endurance (glycogène : mange pour la recharger) et l\'effort court (W′, au-dessus de 100 %). Ni chaleur, ni courbe de puissance record, ni hydratation.',
     simulation: 'Simulation : le modèle complet. La courbe de puissance record limite tes efforts, la chaleur et l\'hydratation comptent avec l\'alimentation, et le modèle physiologique détaillé si tu le coches.',
   };
 
-  /** En Arcade, l'alimentation est imposée et les options du modèle complet (alimentation, modèle physiologique, durée tenable) sont masquées. */
+  /** En Arcade, l'alimentation est imposée et les options du modèle complet (alimentation, modèle physiologique) sont masquées. */
   function renderRealism() {
-    if (!$('#gs-realism')) return;
     const r = store.state.game.realism === 'arcade' ? 'arcade' : 'simulation';
     $$('#gs-realism [data-realism]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.realism === r)));
-    for (const id of ['g-fuel', 'g-physio', 'g-tte']) { const el = $('#' + id); if (el && el.closest('label')) el.closest('label').hidden = r === 'arcade'; }
+    for (const id of ['g-fuel', 'g-physio']) { const el = $('#' + id); if (el && el.closest('label')) el.closest('label').hidden = r === 'arcade'; }
     $('#gs-realism-note').textContent = REALISM_NOTE[r];
   }
 
   function initRealism() {
-    if (!$('#gs-realism')) return;
     $$('#gs-realism [data-realism]').forEach((b) => b.addEventListener('click', () => { store.set('game.realism', b.dataset.realism); renderRealism(); }));
     renderRealism();
   }
@@ -336,7 +224,7 @@
   function renderSummary() {
     const route = find('route', pickId('route')), ath = find('athlete', pickId('athlete')), p = store.profile;
     const w = store.state.weather;
-    const wx = S.raceDay ? 'météo du jour de course' : ownSky() ? skySummary() : S.mode === 'random' ? 'météo aléatoire' : (w.snapshot && w.enabled ? 'météo du ' + String(w.startAt).replace('T', ' à ') : 'météo à récupérer');
+    const wx = S.raceDay ? 'météo du jour de course' : S.mode === 'random' ? 'météo aléatoire' : (w.snapshot && w.enabled ? 'météo du ' + String(w.startAt).replace('T', ' à ') : 'météo à récupérer');
     const team = PYR.teamSetup ? PYR.teamSetup.summary() : null;
     $('#gs-go-sum').textContent = route ? [route.name, team || (ath ? (L.summary('athlete', ath.data) || {}).title || ath.name : 'athlète par défaut'), wx].join(' · ') : 'Choisis un parcours pour commencer.';
     $('#g-go').disabled = !route || !p;
@@ -344,7 +232,7 @@
 
   async function start(params) {
     if (!store.profile) { D.toast('Choisis d\'abord un parcours.', 'error'); return; }
-    if ((ownSky() ? skyMode() === 'real' : S.mode === 'date') && !PYR.tabWeather.isFresh()) {
+    if (S.mode === 'date' && !PYR.tabWeather.isFresh()) {
       await PYR.tabWeather.fetch();
       if (!PYR.tabWeather.isFresh() && !confirm("La météo de cette date n'a pas pu être récupérée. Partir sans météo ?")) return;
     }
@@ -380,7 +268,7 @@
     },
     /** Récupère les prévisions quand la météo choisie est celle d'une date ; sans réseau, on part sans elles. */
     async fetchWeather() {
-      if (!(ownSky() ? skyMode() === 'real' : S.mode === 'date') || PYR.tabWeather.isFresh()) return;
+      if (S.mode !== 'date' || PYR.tabWeather.isFresh()) return;
       await PYR.tabWeather.fetch();
       if (!PYR.tabWeather.isFresh()) D.toast("La météo de cette date n'a pas pu être récupérée : la course part sans elle.", 'error');
     },
@@ -390,20 +278,20 @@
       PYR.app.refreshBindings();
       // adversaires, équipe et pédales changés ici : la partie les reprend (dans les deux sens, un seul réglage)
       store.on('game', () => { S.partie = PYR.partie.write(PYR.partie.capture(PYR.partie.read(), st.game)); });
-      if (ownSky()) initSky(); else renderWeatherPanel();
+      renderWeatherPanel();
       initRealism();
       $('#g-go').addEventListener('click', () => start());
       $('#g-live-create').addEventListener('click', () => start({ do: 'live-create' }));
       $('#g-live-join').addEventListener('click', () => start({ do: 'live-join' }));
       renderAll();
-      // VirtualRide3D : matériel modifié sur la vue 3D (gear-edit.js) ; les changements sont enregistrés tout de suite
+      // matériel modifié sur la vue 3D (gear-edit.js) ; les changements sont enregistrés tout de suite
       if ($('#gs-gear3d')) PYR.gearEdit.init($('#gs-gear3d'), () => { PYR.app.refreshBindings(); });
-      if (ownSky()) renderSky(); else setMode(S.mode, true);
+      setMode(S.mode, true);
       // le choix se fait sur l'écran de jeu : on le relit au retour sur cette page et quand une autre page le change
       const reread = () => { S.partie = PYR.partie.read(); C.load(); renderAll(); };
       window.addEventListener('pageshow', (e) => { if (e.persisted) PYR.kv.refresh().then(reread, reread); });
       window.addEventListener('pyr:kv', (e) => { const k = e.detail && e.detail.key; if (k === 'paceyourride.v1' || k === 'paceyourride.library.v1') reread(); });      // une autre page a écrit (kv.js)
-      store.on('weather', () => { randomSummary(); if (ownSky()) renderSky(); renderSummary(); });      // météo récupérée, ou tirée à nouveau
+      store.on('weather', () => { randomSummary(); renderSummary(); });      // météo récupérée, ou tirée à nouveau
       // lecture de Dropbox à l'ouverture, quand l'appareil est connecté
       if (PYR.cloud.status().connected) refresh();
       PYR.cloud.onChange(() => { if (!C.state.busy) renderCloud(); });

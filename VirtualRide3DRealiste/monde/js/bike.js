@@ -1,4 +1,4 @@
-/* Virtual Ride 3D Réaliste — vélo : la géométrie des cadres de Bike3D (mêmes cotes, js/cyclist.js de l'univers cartoon : route alu,
+/* Virtual Ride 3D Réaliste — vélo : la géométrie des cadres (route alu,
    endurance, grimpeur, aéro, contre-la-montre, gravel, VTT, ville), en pièces détaillées : tubes ronds ou profilés, fourche, potence
    et cintre (cocottes, leviers, guidoline), selle, tige, étriers ou disques, pédalier (plateaux, manivelles, pédales), cassette,
    dérailleur, chaîne, bidon et porte-bidon, roues (jante à hauteur de profil, rayons, moyeu, lenticulaire), pneus à flanc beige
@@ -44,7 +44,7 @@ export function normGear(g) {
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
-/** Cotes du cadre (comme frameLayout de Bike3D). */
+/** Cotes du cadre (m, repère du vélo). */
 export function frameLayout(id) {
   const F = Object.assign({}, FRAME_BASE, FRAMES[id] || {});
   const rearAxle = V(0, R, -0.5), frontAxle = V(0, R, 0.57), BB = V(0, 0.28, -0.08);

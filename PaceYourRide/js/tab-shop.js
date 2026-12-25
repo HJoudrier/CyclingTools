@@ -4,7 +4,7 @@
  *   Cycliste : position sur le vélo (un réglage, gratuit), casque, lunettes, maillot ou combinaison, chaussettes,
  *   chaussures, épilation.
  * À gauche, l'illustration du vélo (et du cycliste dessus) reflète l'équipement monté — et l'article
- * survolé, en aperçu : en 3D, le vélo et le cycliste du Virtual Ride 3D (la vitrine de Bike3D, VirtualRide3D/univers/showroom.html, dans un
+ * survolé, en aperçu : en 3D, le vélo et le cycliste du jeu (la vitrine du monde 3D, VirtualRide3DRealiste/monde/vitrine.html, dans un
  * cadre : le cycliste pédale sur place sur un home-trainer, on tourne la caméra autour de lui), ou en photos ;
  * à droite, la liste des composants. Chaque achat modifie les réglages du vélo et
  * du cycliste (visibles sur la page Équipements) ; la synthèse compare l'équipement monté à
@@ -22,9 +22,9 @@
 
   let pending = null, dirty = true, preview = null;
 
-  /* ---------- vélo en 3D : la vitrine de Bike3D, le même modèle que dans la vue 3D du mode jeu ---------- */
+  /* ---------- vélo en 3D : la vitrine du monde 3D, le même modèle que dans la vue 3D du mode jeu ---------- */
 
-  const SHOWROOM = (PYR.root || '') + 'VirtualRide3D/univers/showroom.html';   // la vitrine de Bike3D (univers 3D du jeu)
+  const SHOWROOM = (PYR.root || '') + 'VirtualRide3DRealiste/monde/vitrine.html';   // la vitrine du monde 3D du jeu
   const ME_COLOR = '#eb6834'; // couleur du joueur dans le mode jeu (maillot et casque)
   /** frame : le cadre (iframe) ; ready : la vitrine a répondu ; failed : elle ne répond pas (retour aux photos) ; opts : équipement à montrer. */
   const v3 = { frame: null, ready: false, failed: false, opts: null, sent: null, timer: null };
@@ -58,7 +58,7 @@
     if (v3.frame) return;
     v3.frame = h('iframe', { src: SHOWROOM, title: 'Ton vélo en 3D : glisse pour tourner autour du cycliste, molette ou pincement pour zoomer', allow: 'fullscreen' });
     $('#shop-art-3d').appendChild(v3.frame);
-    // pas de réponse (fichiers de Bike3D absents, navigateur trop ancien) : les photos
+    // pas de réponse (fichiers du monde 3D absents, navigateur trop ancien) : les photos
     v3.timer = setTimeout(() => { if (!v3.ready) fail3d(); }, 10000);
   }
 
@@ -265,7 +265,7 @@
       return { rider, bike, picks };
     },
 
-    /** Illustration : l'équipement monté, ou l'article survolé en aperçu ; en 3D (vitrine de Bike3D) ou en photos. */
+    /** Illustration : l'équipement monté, ou l'article survolé en aperçu ; en 3D (vitrine du monde 3D) ou en photos. */
     renderArt() {
       const box = $('#shop-art-photo'), box3 = $('#shop-art-3d');
       if (!box || !box3) return;
