@@ -459,6 +459,8 @@
         const Hd = PYR.handling, k = Hd.kappaAt(course, s), mu = L.mu > 0 ? L.mu : Hd.mu(course, me.cond.i || 0, me.cond, me.setup);
         const auto = Math.max(0, (me.prevV || me.st.v) - me.st.v - inp.brake * (me.ctx.aBrake || 3.5)); // coup de frein imposé (coureur devant)
         Hd.manual(L, dtSim, inp.u, { v, kappa: k, mu, brake: inp.brake * (me.ctx.aBrake || 3.5) * (me.cond.brakeK || 1) + auto, aid: T.steerAid() });
+        const wall = PYR.steer.edgeOf(course, s, L.edgeMax) + PYR.steer.VERGE;
+        if (me.st.t < (L.slowUntil || 0) && Math.abs(L.y) > wall) { L.y = Math.sign(L.y) * wall; if (L.y * L.psi > 0) L.psi = 0; } // sorti de la route : le talus le retient
         L.hot = v * v * Math.abs(k) > Hd.SAFE * mu * Hd.G;
         if (L.fall && !me.staged) { Race.incident(G.race, me, 'crash', 'slide'); me.incident.at -= 1; } // la glissade commence tout de suite
         return;

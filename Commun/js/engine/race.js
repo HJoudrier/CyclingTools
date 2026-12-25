@@ -497,12 +497,13 @@
       L.offT = (L.offT || 0) + 1;
       return;
     }
-    if (!r.staged && race.rnd() < Steer.exitRisk(v)) { incident(race, r, 'crash', 'offroad'); return; }
+    const again = race.rules.grip && st.t < (L.slowUntil || 0);   // déjà sorti : il insiste au pas contre le talus, ce n'est pas une nouvelle sortie
+    if (!again && !r.staged && race.rnd() < Steer.exitRisk(v)) { incident(race, r, 'crash', 'offroad'); return; }
     // sortie sans chute : on s'arrête presque, au bout du bas-côté
     L.y = (L.y >= 0 ? 1 : -1) * (edge + Steer.VERGE);
     L.vy = 0; L.psi = 0; L.vy1 = 0;
     L.slowUntil = st.t + 3;
-    log(race, r, 'offroad', {});
+    if (!again) log(race, r, 'offroad', {});
   }
 
   /**

@@ -27,6 +27,7 @@
   const V_FOOT = 2.5;                 // m/s : plus lentement, on pose le pied au lieu de tomber
   const K_VY = 4, A_SIDE = 3;         // conduite automatique : rappel de la vitesse latérale (1/s), accélération latérale en plus du virage (m/s²)
   const SAFE = 0.92;                  // part de l'adhérence qu'un coureur appliqué s'autorise à la corde
+  const YAW = 1;                      // rad/s : le guidon du joueur ne demande pas de tourner plus vite (basses vitesses)
   const PASS = 0.8, BRAKE = 0.64;     // … à laquelle il choisit sa vitesse de passage, et son freinage
 
   // adhérence sur sec et part que l'eau enlève, par revêtement (physics.js, SURFACES)
@@ -196,7 +197,7 @@
    */
   function manual(B, h, u, o) {
     const n = Math.max(1, Math.ceil(h / 0.05 - 1e-9)), dt = h / n, v = Math.max(0, o.v), cap = SAFE * o.mu * G;
-    const full = SAFE * MU_REF * G;
+    const full = Math.min(SAFE * MU_REF * G, YAW * v);
     for (let k = 0; k < n; k++) {
       const turn = v * v * o.kappa * Math.cos(B.psi) / (1 - clamp(B.y * o.kappa, -X_MAX, X_MAX)), side = v * Math.sin(B.psi);
       let a, ab = o.brake || 0;

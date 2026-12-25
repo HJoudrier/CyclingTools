@@ -124,6 +124,13 @@ test('manuel sans aide : en se penchant ce qu\'il faut, on prend le virage', () 
   assert.ok(x.r.finished && !x.race.events.some((e) => ['verge', 'offroad', 'crash'].includes(e.type)));
 });
 
+test('manuel : garder la direction à fond hors de la route ne répète pas « sortie de route » chaque seconde', () => {
+  const x = solo({ v0: 4, P: 120 });
+  drive(x, 20, () => 1);
+  const n = x.race.events.filter((e) => e.type === 'offroad').length;
+  assert.ok(n === 1 || (n === 0 && x.race.events.some((e) => e.type === 'crash')), `${n} sorties annoncées`);
+});
+
 test('manuel : direction à fond sur route mouillée, on glisse et on tombe ; sur sec, le pneu tient', () => {
   const x = solo({ v0: 9, surface: 'wet' });
   for (let t = 0; t < 6 && !x.r.incident; t++) drive(x, 1, () => 1);

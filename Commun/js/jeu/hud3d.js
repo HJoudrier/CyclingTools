@@ -876,7 +876,7 @@
     const gfx = PYR.appId === 'jeu3dr'
       ? h('button', { class: 'btn h3-gfx', type: 'button', onclick: () => H.worldSettings(true) }, 'Style et qualité graphique') : null;
     return h('div', { class: 'h3-pane' }, gfx, h('p', { class: 'hint' }, 'Les éléments affichés par-dessus la vue 3D. La touche H masque ou affiche tout le HUD.'), box,
-      h('h4', { class: 'h3-feel, aid-head' }, 'Sensations'), feel,
+      h('h4', { class: 'h3-feel-head' }, 'Sensations'), feel, aid,
       h('h4', { class: 'h3-feel-head' }, 'Réalité virtuelle'), vr);
   }
 
