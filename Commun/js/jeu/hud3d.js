@@ -617,7 +617,7 @@
     // téléphone : frein, gyroscope et classement se posent au-dessus de la vignette (sa hauteur change avec son contenu)
     if (S.mode === 'phone') E.root.style.setProperty('--h3-dock-h', E.dock.offsetHeight + 'px');
     renderSteer();
-    if (now - S.rankAt > RANK_MS || force) { S.rankAt = now; renderRank(); }
+    if (S.mode !== 'phone' && (now - S.rankAt > RANK_MS || force)) { S.rankAt = now; renderRank(); }
     if (S.mode === 'phone') { renderPhone(s); return; }
     for (const c of S.cards.values()) renderCard(c);
   }
@@ -788,6 +788,9 @@
       },
     });
     S.menu.el.classList.add('h3-menu');
+    // le profil et les classements ne sont pas tenus à jour tant qu'ils sont cachés (tab-game.js, bare)
+    G.boardDirty = true;
+    if (G.me && G.st && G.ctx && !G.finished) T.renderHud(true);
     open(tab || (G.finished ? 'result' : 'race'));
   };
 
@@ -935,6 +938,10 @@
   H.fx = fx;
   /** Un geste (toucher dans la vue 3D, Démarrer) : sur téléphone, c'est l'occasion de passer en plein écran. */
   H.gesture = () => autoFullscreen();
+
+  /** Le HUD est à l'écran ; son menu (profil de l'étape, classements) est ouvert. */
+  H.active = () => !!S.mode;
+  H.menuOpen = () => !!S.menu && !S.menu.closed;
 
   H.update = (s) => update(false);
   /** Effort du coureur piloté ±d % (manette). */

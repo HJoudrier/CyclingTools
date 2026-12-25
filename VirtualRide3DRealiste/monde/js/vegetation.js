@@ -32,7 +32,7 @@ const LIGHT = [
 ];
 /** Style animé : l'éclairage peint coûte moins, les vrais modèles vont plus loin et les photos sont plus fines. Téléphone, console portable, PC. */
 export const PAINTED = [
-  { lod: [6, 24, 66], imp: 128, impN: 64, tris: 95000 },
+  { lod: [6, 20, 54], imp: 128, impN: 64, tris: 70000 },
   { lod: [13, 44, 110], imp: 144, impN: 80 },
   { lod: [22, 70, 160], imp: 176, impN: 96, far: [1350, 1620], fine: 390 },
 ];
@@ -388,7 +388,8 @@ export class Vegetation {
       B.spent(t);
     }
     camera.getWorldDirection(this._d);
-    if (this.dirty || camera.position.distanceToSquared(this.lastPos) > 2.2 || this._d.dot(this.lastDir) < 0.9992 || camera.fov !== this.lastFov || this._epoch !== this.engine.csm.epoch) this._select(camera);
+    const old = this.dirty || camera.position.distanceToSquared(this.lastPos) > 2.2 || this._d.dot(this.lastDir) < 0.9992 || camera.fov !== this.lastFov || this._epoch !== this.engine.csm.epoch;
+    if (old && this.world.turn(this)) this._select(camera);
     this.scatter.update(dt, camera);
   }
 

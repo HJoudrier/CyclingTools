@@ -97,7 +97,7 @@ Une image du **moteur léger** (`js/lite.js`), faite pour les cartes graphiques 
 | | Mobile | Portable |
 | --- | --- | --- |
 | Pour | téléphone | tablette, console portable (Steam Deck, ROG Ally, Legion Go) |
-| Cadence visée par la résolution adaptative | 30 images par seconde | 60 |
+| Cadence visée par la résolution adaptative | 45 images par seconde | 60 |
 | Pixels calculés, au plus | 0,92 million | 1,08 million |
 | Anticrénelage | multi-échantillonnage × 2 | multi-échantillonnage × 2 |
 | Ombres portées | jusqu'à 90 m | jusqu'à 200 m |
@@ -106,6 +106,15 @@ Une image du **moteur léger** (`js/lite.js`), faite pour les cartes graphiques 
 | Lampes locales par bloc, au plus | 3 | 5 |
 | Gouttes ou flocons, au plus | 3 500 | 7 000 |
 | Public | jusqu'à 95 m, un sur deux au-delà de 25 m | jusqu'à 200 m |
+
+En Mobile, ce qui change peu d'une image à l'autre n'est pas refait à chaque image :
+
+- **pose des coureurs** : à chaque image jusqu'à 9 m, puis une sur deux, trois, quatre et cinq au-delà de 9, 22, 40 et 70 m (`paceOf`, `riders.js`) ; leur position, elle, suit toujours l'image ;
+- **listes des arbres, des plantes et du public** : une seule refaite par image, les autres attendent leur tour, trois images au plus (`World.turn`) ; un changement de plan les refait toutes ;
+- **pose du public** : un tiers par image ;
+- **coureurs à plus de 13 m et ombres du peloton** : une silhouette de 1 000 triangles, sur un vélo dont seuls les roues et les moyeux sont allégés (`speckBike`) ;
+- **arbres photographiés** : le relief et l'ombre ne sont lus que là où il reste de l'arbre ; au-delà de 180 m, l'ombre des rameaux est un ton moyen ;
+- **page de course** : la vue 3D reçoit la course trente fois par seconde et prolonge elle-même le mouvement ; la carte, le profil et les tableaux qu'elle cache ne sont plus tenus à jour, sauf dans le menu.
 
 Ce que le moteur léger n'a pas : illumination globale par sondes, occlusion, reflets et lumière indirecte en espace écran, brouillard volumétrique, accumulation temporelle, profondeur de champ et flou de mouvement, traces dans l'herbe. L'eau y reflète le ciel seul. Il n'utilise ni filtrage des textures flottantes ni mélange dans des cibles flottantes, que beaucoup de téléphones n'ont pas.
 

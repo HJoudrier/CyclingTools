@@ -185,11 +185,17 @@ const SHADE = /* glsl */`
 #define SHADE0 0
 #define SHADE1 3
 #endif
+#ifdef IMP_BLEND
+#define IMP_N(uv, b) texture(uIN, uv, b)
+#else
+float impL;      // niveau de détail de la photo, calculé avant tout abandon de point
+#define IMP_N(uv, b) textureLod(uIN, uv, impL + b)
+#endif
 float impShade(vec2 c, vec3 p) {
   float o = 0.0;
   for (int k = SHADE0; k < SHADE1; k++) {
     float t = k == 0 ? 0.014 : k == 1 ? 0.034 : 0.075;
-    vec3 q = p + vSunI.xyz * t; float d = texture(uIN, impUv(c, q.xy), 0.5).a;
+    vec3 q = p + vSunI.xyz * t; float d = IMP_N(impUv(c, q.xy), 0.5).a;
     o = max(o, smoothstep(0.004, 0.022, d - q.z) * smoothstep(0.503, 0.515, d));
   }
   return 1.0 - 0.95 * o;
@@ -252,12 +258,13 @@ export function makeImpostorMaterial(o) {
           impSun = impShade(c, vec3(ud, texture(uIN, impUv(c, ud)).a));
         }
         #else
+        vec2 cI; vec4 f;
         {
           vec3 w = vec3(vC2W.z, vC2W.w, 1.0 - vC2W.z - vC2W.w);
-          vec4 f = w.x > w.y && w.x > w.z ? vF0 : w.y > w.z ? vF1 : vF2;
-          vec2 c = w.x > w.y && w.x > w.z ? vC01.xy : w.y > w.z ? vC01.zw : vC2W.xy;
-${ANIME ? IMP_LEAFY : ''}          impA = texture(uIA, impUv(c, f.xy)); iN = texture(uIN, impUv(c, f.xy)); deep = texture(uIN, impUv(c, f.xy), 2.5);
-          impSun = impShade(c, vec3(f.xy, iN.a));
+          f = w.x > w.y && w.x > w.z ? vF0 : w.y > w.z ? vF1 : vF2;
+          cI = w.x > w.y && w.x > w.z ? vC01.xy : w.y > w.z ? vC01.zw : vC2W.xy;
+${ANIME ? IMP_LEAFY : ''}          impA = texture(uIA, impUv(cI, f.xy));
+          vec2 gx = dFdx(f.xy), gy = dFdy(f.xy); impL = 0.5 * log2(max(max(dot(gx, gx), dot(gy, gy)), 1.0e-12)) + log2(float(textureSize(uIN, 0).x) / NF);
         }
         #endif
         // couverture proportionnelle, tirée au pixel : le houppier reste ajouré et garde sa densité à toute distance
@@ -268,6 +275,16 @@ ${ANIME ? IMP_LEAFY : ''}          impA = texture(uIA, impUv(c, f.xy)); iN = tex
 ${ANIME ? IMP_CRISP : ''}        if (uCover < 0.5) al = step(0.5, al);
         if (al < 0.03) discard;
         diffuseColor.a = al;
+        #ifndef IMP_BLEND
+        // la moitié du cadre est vide : relief et ombres ne sont lus que là où il reste de l'arbre ; au loin, l'ombre des rameaux n'est plus qu'un ton moyen
+        iN = IMP_N(impUv(cI, f.xy), 0.0); deep = IMP_N(impUv(cI, f.xy), 2.5);
+        #ifdef VR_LEAF
+        float farI = smoothstep(120.0, 180.0, length(vViewPosition)); impSun = 0.8;
+        if (farI < 1.0) impSun = mix(impShade(cI, vec3(f.xy, iN.a)), impSun, farI);
+        #else
+        impSun = impShade(cI, vec3(f.xy, iN.a));
+        #endif
+        #endif
         vec3 ic = impA.rgb / max(impA.a, 0.02); ic *= ic;
         // creux entre les branches : en retrait de la profondeur moyenne voisine, donc à l'ombre des rameaux de devant
         impOcc = smoothstep(-0.018, 0.014, iN.a - deep.a); ic *= mix(0.28, 1.05, impOcc);

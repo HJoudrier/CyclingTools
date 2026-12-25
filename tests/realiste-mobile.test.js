@@ -431,11 +431,25 @@ test('bras : coude dans l\'axe du cintre et plié vers le bas, un profil sans re
 
 test('vélo lointain et son ombre : le cadre, la fourche, le guidon et la selle restent entre les roues', async () => {
   const src = require('fs').readFileSync(path.join(MONDE, 'riders.js'), 'utf8');
-  assert.doesNotMatch(src, /simplify\(far|far\.static = /, 'le modèle lointain est dessiné tel quel : ses roues prendraient tous les triangles');
-  const { buildBike } = await imp('bike.js');
+  assert.doesNotMatch(src, /simplify\(far\.static, [^,()]+\)|far\.static = /, 'jamais allégé à l\'aveugle, sans dire quoi garder : ses roues prendraient tous les triangles');
+  const { buildBike } = await imp('bike.js'), { speckBike } = await imp('riders.js');
+  // surface (cm²) hors des roues et des moyeux, et au guidon : le vélo des coureurs éloignés la garde, à un dixième près
+  const area = (g, L) => {
+    const P = g.attributes.position, I = g.index, v = (k) => [P.getX(k), P.getY(k), P.getZ(k)], o = [0, 0];
+    for (let i = 0; i < I.count; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => v(I.getX(i + k))), u = a.map((q, j) => b[j] - q), w = a.map((q, j) => c[j] - q), m = a.map((q, j) => (q + b[j] + c[j]) / 3);
+      const S = Math.hypot(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]) * 5e3;
+      if (Math.min(...[L.frontAxle, L.rearAxle].map((x) => Math.hypot(m[1] - x.y, m[2] - x.z))) > 0.37) o[0] += S;
+      if (m[1] > L.cockpit.by - 0.02 && Math.abs(m[0]) > 0.15) o[1] += S;
+    }
+    return o;
+  };
   for (const frame of ['aero', 'climber', 'allroad', 'gravel', 'tt']) {
     const far = buildBike({ frame, wheels: 'c65' }, 2, { round: true }), L = far.layout, P = far.static.attributes.position; let fork = 0, bar = 0, saddle = 0, tube = 0;
     assert.ok(far.static.index.count / 3 < 3500, 'reste léger');
+    const speck = speckBike(far, 2000), full = area(far.static, L), kept = area(speck, L);
+    assert.ok(speck.index.count / 3 <= 2000, `${frame} : vélo éloigné allégé`);
+    full.forEach((q, i) => assert.ok(kept[i] > 0.9 * q, `${frame} : ${['cadre', 'guidon'][i]} de ${q.toFixed(0)} à ${kept[i].toFixed(0)} cm²`));
     for (let i = 0; i < P.count; i++) {
       const x = Math.abs(P.getX(i)), y = P.getY(i), z = P.getZ(i), d = Math.hypot(y - L.frontAxle.y, z - L.frontAxle.z);
       if (x > 0.036 && x < 0.075 && d > 0.09 && d < 0.3) fork++;
@@ -495,4 +509,32 @@ test('passe finale : lectures aux coordonnées préparées par le vertex shader'
   const s = require('fs').readFileSync(path.join(MONDE, 'lite.js'), 'utf8'), frag = s.slice(s.indexOf('const FINAL_FRAG'), s.indexOf('const EYE_FRAG'));
   assert.equal((frag.match(/texture\(t(Src|Halo), v(Uv|NS\.xy|NS\.zw|EW\.xy|EW\.zw)\)/g) || []).length, 6);
   assert.doesNotMatch(frag, /textureLod\(t(Src|Halo)/);
+});
+
+test('téléphone : la pose des coureurs éloignés attend une à quatre images de plus, jamais celle des proches', async () => {
+  const { paceOf } = await imp('riders.js'), pace = [9, 22, 40, 70];
+  assert.deepEqual([3, 9, 10, 30, 50, 200].map((d) => paceOf(d, pace)), [1, 1, 2, 3, 4, 5]);
+  assert.deepEqual([10, 139, 141].map((d) => paceOf(d)), [1, 1, 3], 'ordinateur : inchangé');
+});
+
+test('téléphone : une seule liste lourde refaite par image, sans qu\'aucune attende plus de trois images', async () => {
+  const { World } = await imp('world.js'), W = (lite) => ({ engine: { Q: { lite }, cut: false }, loading: false, _taken: false });
+  const frame = (w, L) => { w._taken = false; return L.map((o) => World.prototype.turn.call(w, o)); };
+  const w = W(1), L = [{}, {}, {}], wait = [0, 0, 0];
+  for (let i = 0; i < 12; i++) {
+    const got = frame(w, L);
+    got.forEach((g, k) => { wait[k] = g ? 0 : wait[k] + 1; assert.ok(wait[k] <= 3, `liste ${k} : ${wait[k]} images d'attente`); });
+    assert.ok(got.filter(Boolean).length <= (i % 4 === 3 ? 3 : 1), 'image ' + i);
+  }
+  w.engine.cut = true; assert.deepEqual(frame(w, L), [true, true, true], 'changement de plan : tout de suite');
+  assert.deepEqual(frame(W(2), L), [true, true, true], 'Portable : inchangé');
+  assert.deepEqual(frame(W(undefined), L), [true, true, true], 'ordinateur : inchangé');
+});
+
+test('téléphone : les photos d\'arbres ne lisent leur relief que là où il reste de l\'arbre', () => {
+  const src = require('fs').readFileSync(path.join(MONDE, 'impostor.js'), 'utf8'), cut = src.indexOf('if (al < 0.03) discard;');
+  const single = src.indexOf('#else\n        vec2 cI; vec4 f;');
+  assert.ok(single > 0 && cut > single);
+  assert.doesNotMatch(src.slice(single, cut), /uIN, impUv|IMP_N\(/);
+  assert.match(src.slice(cut), /#ifndef IMP_BLEND[\s\S]*iN = IMP_N/);
 });
