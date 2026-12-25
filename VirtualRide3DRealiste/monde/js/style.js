@@ -13,6 +13,7 @@ export function chooseStyle(asked, saved) {
 
 function read() {
   const L = globalThis.location, D = globalThis.document;
+  if (L && !D) return chooseStyle(new URLSearchParams(L.search).get('style'), null);      // fil de calcul : le style est dans son adresse
   if (!L || !D || !D.documentElement || !('styles' in (D.documentElement.dataset || {}))) return 'realiste';
   let saved = null;
   try { saved = localStorage.getItem(STYLE_KEY); } catch (e) { /* stockage indisponible */ }

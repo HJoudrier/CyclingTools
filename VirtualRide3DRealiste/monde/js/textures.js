@@ -11,7 +11,7 @@
      2. albédo, normale (en vrai relief, d'après la hauteur en mètres), rugosité, occlusion (hauteurs voisines, à trois distances) ;
      3. chaque niveau de mipmap, moyenné en linéaire ; la dispersion des normales perdue par la moyenne passe dans la rugosité
         (Toksvig) : un gravier brillant de près devient mat au loin au lieu de scintiller. */
-import * as THREE from 'three';
+import * as THREE from '../vendor/three/three.module.min.js';
 import { NOISE, PNOISE } from './glsl.js';
 
 /** Taille (m) couverte par une répétition de chaque texture (sol : un diviseur de 480 m, route : de 200 m, pour les raccords), et relief (m)

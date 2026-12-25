@@ -2,7 +2,7 @@
    en environ trois mille triangles éclairés chacun d'un seul ton (animeObject, option flat). Les triangles sont fusionnés arête par arête, les
    moins coûteux d'abord ; les bords ouverts (manches, col, casque) restent droits et les limites entre peau et tenue restent des arêtes. Le
    devant du visage n'est pas simplifié : il est dessiné sur une grille à lui (FACETS.face, js/rider-head.js). */
-import * as THREE from 'three';
+import * as THREE from '../vendor/three/three.module.min.js';
 import { ANIME } from './style.js';
 
 /** Réglages, ou null dans le style réaliste. body : maille de départ (m) ; tris, mid : triangles gardés de près et à distance moyenne ;

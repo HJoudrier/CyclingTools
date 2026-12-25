@@ -8,7 +8,9 @@ import { QUALITY, chooseQuality, headsetQuality, readDevice } from './quality.js
 import { STYLE, ANIME, STYLES, STYLE_KEY } from './style.js';
 import { World } from './world.js';
 import { Director, CAMERAS } from './cameras.js';
-import { Riders } from './riders.js';
+import { Riders, figuresFor } from './riders.js';
+import { TREES } from './figures.js';
+import { need, prepare } from './figure-store.js';
 import { Vegetation } from './vegetation.js';
 import { Grass } from './grass.js';
 import { Water } from './water.js';
@@ -115,12 +117,17 @@ const App = {
     if (this.world) this.disposeWorld();
     const world = new World(E, course, Object.assign({ onProgress: (f, t) => this.progress(f, t) }, opts));
     this.world = world;
+    // corps, public et arbres se fabriquent dans un autre fil pendant ce temps (js/figure-store.js)
+    const figures = figuresFor(E.Q, (course.me || {}).gear), scenery = [...figures.crowd, TREES];
+    await prepare([...figures.riders, ...scenery]);
     await world.build();
     this.progress(0.32, 'Coureurs et vélos…');
     await new Promise((r) => requestAnimationFrame(r));
+    await need(figures.riders);
     this.riders = world.riders = world.add(new Riders(world, { me: course.me || {} }));
     this.progress(0.33, 'Eau, villages, forêts…');
     await new Promise((r) => requestAnimationFrame(r));
+    await need(scenery);
     world.add(new Water(world));
     this.roadside = world.roadside = world.add(new Roadside(world));
     this.props = world.props = world.add(new Props(world));

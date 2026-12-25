@@ -156,7 +156,7 @@ test('mobile : la matière des coureurs ne calcule ni bruits ni relief au pixel 
 });
 
 test('mobile : les sommets compactés gardent leurs valeurs', async () => {
-  const { packGeometry } = await imp('riders.js'), { buildBike } = await imp('bike.js'), THREE = await import(pathToFileURL(path.join(MONDE, '../vendor/three/three.module.min.js')).href);
+  const { packGeometry } = await imp('geo-pack.js'), { buildBike } = await imp('bike.js'), THREE = await import(pathToFileURL(path.join(MONDE, '../vendor/three/three.module.min.js')).href);
   const g = buildBike({ frame: 'aero', wheels: 'c65' }, 2).static, src = {}; for (const k in g.attributes) src[k] = g.attributes[k];
   g.setAttribute('aSkinI', src.aSkinI = new THREE.Float32BufferAttribute(Float32Array.from({ length: g.attributes.position.count * 4 }, (_, i) => i % 24), 4));
   const bytes = () => Object.values(g.attributes).reduce((s, a) => s + a.itemSize * a.array.BYTES_PER_ELEMENT, 0), before = bytes();

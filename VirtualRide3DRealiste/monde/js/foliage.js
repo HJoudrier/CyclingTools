@@ -6,7 +6,7 @@
      aMat = couche de l'atlas (ou −1 − couche d'écorce), occlusion dans le houppier, souplesse du rameau (0–1), phase du rameau ;
      aPiv = pivot de la branche (façon Pivot Painter) et poids de sa flexion.
    Les espèces du fil du terrain (familles) deviennent des essences dans js/veg-rules.js. */
-import * as THREE from 'three';
+import * as THREE from '../vendor/three/three.module.min.js';
 import { LAYER } from './veg-atlas.js';
 import { BARK } from './textures.js';
 import { rng, SPECIES } from './veg-rules.js';
@@ -387,19 +387,32 @@ function mesh(S, o, lod, density) {
   return B.geometry();
 }
 
-/** Construit une essence : [variantes] {lods: [géométries], height, radius, center, radii, …}. */
-export function buildKind(kind, v) {
+// les trois niveaux de détail d'une variante ; le premier porte la hauteur du squelette
+function kindLods(kind, v) {
   const o = KINDS[kind], S = GEN[o.gen](o, rng(9000 + kind.length * 131 + kind.charCodeAt(0) * 17 + kind.charCodeAt(1) * 7 + v * 1009));
   const D = new Density(S), lods = [0, 1, 2].map((l) => mesh(S, o, l, D));
+  lods[0].userData.height = S.H;
+  return lods;
+}
+
+function model(kind, v, lods) {
+  const o = KINDS[kind];
   let radius = 0;
   const p = lods[0].attributes.position;
   for (let i = 0; i < p.count; i++) radius = Math.max(radius, Math.hypot(p.getX(i), p.getZ(i)));
-  return { kind, v, o, lods, height: Math.max(S.H, lods[0].boundingBox.max.y), radius, tone: o.tone };
+  return { kind, v, o, lods, height: Math.max(lods[0].userData.height, lods[0].boundingBox.max.y), radius, tone: o.tone };
 }
 
-/** Tous les modèles : essence → variantes. */
-export function buildModels() {
+/** Construit une essence : {kind, lods : [géométries], height, radius, tone}. */
+export const buildKind = (kind, v) => model(kind, v, kindLods(kind, v));
+
+/** Géométries de tous les modèles, à la suite : essence, variante, niveau de détail (recette « arbres » de js/figures.js). */
+export const buildTrees = () => Object.keys(KINDS).flatMap((kind) => Array.from({ length: KINDS[kind].n }, (_, v) => kindLods(kind, v)).flat());
+
+/** Tous les modèles : essence → variantes ; geos : les géométries de buildTrees, déjà faites. */
+export function buildModels(geos = buildTrees()) {
   const out = {};
-  for (const kind of Object.keys(KINDS)) out[kind] = Array.from({ length: KINDS[kind].n }, (_, v) => buildKind(kind, v));
+  let at = 0;
+  for (const kind of Object.keys(KINDS)) out[kind] = Array.from({ length: KINDS[kind].n }, (_, v) => model(kind, v, geos.slice(at, at += 3)));
   return out;
 }

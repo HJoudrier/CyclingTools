@@ -132,6 +132,12 @@ Les textures du sol et de la route font 1024² dans les trois qualités. Changer
 
 La **résolution adaptative** (case du menu ⚙️) vise 60 images par seconde en choisissant parmi six paliers, de 100 à 50 % de la résolution de la qualité, d'après le temps de la carte graphique (Chrome, Edge) ou, à défaut, l'intervalle entre les images. C'est une cible, pas une garantie.
 
+## Chargement
+
+Le terrain se calcule dans plusieurs fils (`js/terrain-worker.js`). Les figures longues à fabriquer (corps des coureurs, public, arbres) le sont dans un autre (`js/figure-worker.js`), pendant que la page prépare le terrain et les textures. Elles sont gardées dans le navigateur (IndexedDB, base `pyr.realiste.figures`, environ 16 Mo en qualité Mobile, 40 figures au plus) : au lancement suivant, elles ne sont pas refaites. Sans fil ou sans stockage, la page les fabrique elle-même.
+
+Après une retouche du code de ces figures, `node VirtualRide3DRealiste/monde/tools/figure-version.mjs` change leur version ; sinon les joueurs garderaient les anciennes. `tests/realiste-figures.test.js` échoue tant que ce n'est pas fait.
+
 ## Protocole avec PaceYourRide
 
 Le même que l'univers cartoon (version 1, détaillé en tête de `js/bridge.js` et de `VirtualRide3D/univers/js/bridge.js`) : `course` (tracé, revêtements, points de passage, joueur et son équipement), `frame` à chaque image (position, vitesse, puissance, abri de chaque coureur ; météo à la position et à l'heure du joueur, avec le jour de l'année quand la météo est datée), `gear` (achat au magasin), `cmd` (caméra, son, autre paysage, compteur) ; en retour `hello`, `status` et `key`. Côté PaceYourRide, `Commun/js/jeu/view3d.js` choisit la vue selon l'application (`jeu3d` : l'univers cartoon ; `jeu3dr` : ce monde) ; une autre adresse peut être donnée par `localStorage.setItem('pyr.view3d.realiste', 'https://…/index.html')`.
@@ -164,6 +170,7 @@ Les fichiers sont dans `js/`, sauf mention contraire.
 | `build-kit.js`, `build-house.js`, `build-church.js`, `build-lines.js`, `build-material.js`, `build-textures.js`, `build-stream.js` | décor construit : pièces, maisons, église, ouvrages en ligne, matériau, textures, chargement par îlots |
 | `props.js`, `props-kit.js`, `props-batch.js`, `props-signs.js` | mobilier, accessoires et panneaux |
 | `riders.js`, `attitude.js`, `rider-anim.js`, `rider-crowd.js`, `rider-shading.js`, `rider-bike.js`, `simplify.js` | coureurs, animation, public, matières du corps et du vélo ; corps allégés par fusion d'arêtes |
+| `figures.js`, `figure-store.js`, `figure-worker.js`, `figure-version.js`, `geo-pack.js` | corps, public et arbres : recettes, fil de calcul, copies gardées dans le navigateur |
 | `body.js`, `rider-sdf.js`, `rider-head.js`, `rider-arm.js`, `rider-hands.js`, `bike.js`, `cloth.js`, `hair.js` | modelage du corps, de la tête et des mains ; vélos ; tissus ; cheveux |
 | `water.js`, `water-shader.js`, `water-waves.js` | lacs, mares, rivières |
 | `vfx.js`, `vfx-presets.js`, `vfx-shader.js`, `vfx-fluid.js`, `vfx-debris.js`, `vfx-cover.js` | particules, fumée, bidons |

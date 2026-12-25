@@ -6,8 +6,8 @@
    Chaque sommet porte sa couleur, son matériau (rugosité, métal, vernis) et ses coordonnées de matière (aTex : le shader de
    rider-bike.js y dessine tissage du carbone, maillons, dentures, perçages…) ; la peinture du cadre (masque) prend la couleur du
    coureur. Quatre maillages : le vélo, la roue avant, la roue arrière, le pédalier (qui tournent). */
-import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import * as THREE from '../vendor/three/three.module.min.js';
+import { joinGeometries } from './geo-pack.js';
 
 const R = 0.34;
 const HEAD = 0.3125;
@@ -712,7 +712,7 @@ export function buildBike(gear, low, opt = {}) {
       at(out.front, L.frontAxle); at(out.rear, L.rearAxle); at(out.crank, L.BB);
       const nv = (g) => g.attributes.position.count, n0 = nv(out.static);
       out.wheels = [n0, n0 + nv(out.front) + nv(out.rear)];
-      out.static = mergeGeometries([out.static, out.front, out.rear, out.crank]);
+      out.static = joinGeometries([out.static, out.front, out.rear, out.crank]);
       out.front = out.rear = out.crank = null;
     }
     return out;

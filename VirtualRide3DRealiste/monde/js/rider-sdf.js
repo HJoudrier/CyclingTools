@@ -1,6 +1,6 @@
 /* Virtual Ride 3D Réaliste — briques du modelage par champ de distance (corps, tête, mains, casque : body.js, rider-head.js,
    rider-hands.js) : cônes arrondis, ellipsoïdes orientées, boules, fondus d'union et de creusement, sphères englobantes. */
-import * as THREE from 'three';
+import * as THREE from '../vendor/three/three.module.min.js';
 
 export const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);

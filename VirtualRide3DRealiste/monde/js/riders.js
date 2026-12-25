@@ -7,17 +7,17 @@
    l'équipe, guidon, roues, pédalier et chaîne qui tournent. Le vélo s'incline dans les virages et suit la pente.
    Matières : rider-shading.js (corps), rider-bike.js (vélos) ; cheveux : hair.js ; public : rider-crowd.js. */
 import * as THREE from 'three';
-import { FACETS, facets } from './rider-facets.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { REGION, restJoints, buildBody, restInverse, morphology } from './body.js';
+import { bodyRecipe, crowdRecipes } from './figures.js';
+import { take } from './figure-store.js';
+import { packGeometry } from './geo-pack.js';
+import { restJoints, restInverse, morphology } from './body.js';
 import { buildBike, plan, normGear } from './bike.js';
 import { bodyMaterial, faceTraits, kitAtlas, packTint, COL, ST, ROW_W } from './rider-shading.js';
 import { bikeMaterial, veilGeometry, veilMaterial, PIECE } from './rider-bike.js';
 import { newState, advance, poseRider } from './rider-anim.js';
 import { attitude } from './attitude.js';
-import { ponytailGeometry, ponytailInverse, ponytailRest, Ponytail } from './hair.js';
+import { ponytailInverse, ponytailRest, Ponytail } from './hair.js';
 import { Crowd, CROWD_ROWS } from './rider-crowd.js';
-import { simplify } from './simplify.js';
 import { tier } from './quality.js';
 
 const MAXR = 128;             // coureurs dessinés au plus ; les lignes suivantes de la texture sont celles du public
@@ -118,17 +118,15 @@ export function pickLod(lod, d, D, first, room, hold) {
   return d < f && first && room ? 0 : d < m ? 1 : 2;
 }
 
-// allègement du corps : le casque a déjà le nombre de facettes voulu, le retoucher le cabosserait
-const isHelmet = (g, i) => g.attributes.aRef.getW(i) === REGION.HELMET || !!(g.userData.keep && g.userData.keep[i]);
-/** Allège le corps à n triangles, sans compter le visage, les lunettes et les cheveux, laissés tels quels. */
-/** Sommets du bord d'un morceau de surface (arête d'une seule facette) : ils restent en place, sinon le raccord d'un morceau à l'autre s'effile en pointes. */
-const borders = (g) => {
-  const I = g.index.array, n = g.attributes.position.count, seen = new Map(), open = new Uint8Array(n);
-  for (let t = 0; t < I.length; t += 3) for (let k = 0; k < 3; k++) { const a = I[t + k], b = I[t + (k + 1) % 3], e = a < b ? a * n + b : b * n + a; seen.set(e, (seen.get(e) || 0) + 1); }
-  for (const [e, c] of seen) if (c === 1) { open[e % n] = 1; open[Math.floor(e / n)] = 1; }
-  return open;
-};
-const slim = (g, n) => { const K = g.userData.keep, I = g.index; let k = 0; if (K) for (let t = 0; t < I.count; t += 3) if (K[I.getX(t)]) k++; const open = borders(g); return simplify(g, n + k, (q, i) => open[i] || isHelmet(q, i)); };
+const detailOf = (Q) => (Q && Q.level !== undefined ? tier(Q, DETAIL, LIGHT) : DETAIL[1]);
+const myGear = (gear) => normGear(Object.assign({ frame: 'aero', wheels: 'c45' }, gear || {}));
+const botGear = (sex, kind) => normGear({ frame: kind ? 'climber' : 'aero', wheels: kind ? 'c45' : 'c65', position: 'hoods', helmet: 'road', clothing: 'fitted', glasses: 'sport', socks: 'classic', shoes: kind ? 'road' : 'carbon', sex });
+
+/** Recettes (js/figures.js) des corps que demanderont les coureurs, puis le public ; gear : l'équipement du joueur. */
+export function figuresFor(Q, gear) {
+  const G = myGear(gear), D = detailOf(Q);
+  return { riders: [bodyRecipe(G, true, D), bodyRecipe(botGear(G.sex, 0), false, D)], crowd: crowdRecipes(Q.lite) };
+}
 
 export class Riders {
   /** opts : {me : {name, color, gear}} */
@@ -138,7 +136,7 @@ export class Riders {
     this.group = new THREE.Group();
     this.group.name = 'coureurs';
     E.scene.add(this.group);
-    this.detail = E.Q && E.Q.level !== undefined ? tier(E.Q, DETAIL, LIGHT) : DETAIL[1];
+    this.detail = detailOf(E.Q);
     this.boneData = new Float32Array(ROW_W * 4 * (MAXR + CROWD_ROWS));
     this.boneTex = new THREE.DataTexture(this.boneData, ROW_W, MAXR + CROWD_ROWS, THREE.RGBAFormat, THREE.FloatType);
     this.boneTex.needsUpdate = true;
@@ -175,7 +173,7 @@ export class Riders {
 
   /** Équipement du joueur (magasin) : son modèle est reconstruit, l'ancien libéré. */
   setGear(gear) {
-    const G = normGear(Object.assign({ frame: 'aero', wheels: 'c45' }, gear || {}));
+    const G = myGear(gear);
     const key = JSON.stringify(G);
     if (key === this.meKey) return;
     const old = this.models.get('me|' + this.meKey);
@@ -189,8 +187,6 @@ export class Riders {
   _model(key, G, cap) {
     if (this.models.has(key)) return this.models.get(key);
     const me = cap === 1, D = this.detail, lite = !!D.body, bike = lite ? buildBike(G, me ? 0 : D.parts, { thin: me ? D.thin : true, parts: true, round: true }) : buildBike(G);
-    // paliers légers, et coureurs éloignés sur PC : casque plein, à la surface lisse, et tête en maille dessinée (js/rider-head.js)
-    const away = Object.assign({ solid: true, face: true, mixed: lite && !me }, G), wear = lite ? away : G;
     // le corps ne dépend que de la morphologie, de la position et de la tenue : les coureurs virtuels le partagent (mixed : lunettes pour les uns, yeux nus pour les autres)
     const bodyKey = me ? key : 'bot|' + G.sex;
     let BD = this.bodies.get(bodyKey);
@@ -198,25 +194,9 @@ export class Riders {
       const morph = morphology(G.sex);
       const P = plan(bike.layout, G.position, false, morph);
       const J = restJoints(P, bike.layout.BB, morph);
-      const [h, head, hand] = me ? D.me : D.bot;
-      let fineGeo = buildBody(J, wear, h, { head, hand });
-      const pony = G.sex === 'f' && G.helmet !== 'none' && G.helmet !== 'tt';
+      const [fineGeo, midGeo, coarseGeo] = take(bodyRecipe(G, me, D));      // js/figures.js : fabriqués d'avance, d'habitude
       let hair = null;
-      if (pony) {
-        const rest = ponytailRest(J, morph);
-        hair = { rest, inv: ponytailInverse(rest) };
-        const keep = fineGeo.userData.keep;
-        fineGeo = mergeGeometries([fineGeo, ponytailGeometry(J, morph, COL.HAIR, me ? D.strands : 36)]); fineGeo.userData.keep = keep;
-      }
-      // au loin : une maille plus grosse, ou en mode léger le corps intermédiaire allégé (js/simplify.js) ; pour le joueur, ce modèle ne sert qu'aux ombres
-      let midGeo = me ? null : buildBody(J, away, lite ? D.body : 0.021);
-      const coarseGeo = lite ? slim(midGeo || buildBody(J, wear, D.body), D.tris) : buildBody(J, away, 0.036);
-      if (FACETS) { fineGeo = facets(buildBody(J, away, FACETS.body), FACETS.tris); if (midGeo) midGeo = facets(midGeo, FACETS.mid); }      // style animé
-      else {
-        if (D.full) fineGeo = slim(fineGeo, D.full[me ? 0 : 1]);
-        if (D.half && midGeo) midGeo = slim(midGeo, D.half);
-      }
-      for (const g of [fineGeo, midGeo, coarseGeo]) if (g) { renameSkin(g); if (lite) packGeometry(g); }
+      if (G.sex === 'f' && G.helmet !== 'none' && G.helmet !== 'tt') { const rest = ponytailRest(J, morph); hair = { rest, inv: ponytailInverse(rest) }; }
       const racing = G.position === 'hoods' || G.position === 'drops' || G.position === 'tops';
       BD = { morph, P, fineGeo, midGeo, coarseGeo, hair, restInv: restInverse(J), neck: J.neck, stand: plan(bike.layout, 'hoods', true, morph), tops: racing && bike.layout.F.bar !== 'flat' ? plan(bike.layout, 'tops', false, morph) : null };
       this.bodies.set(bodyKey, BD);
@@ -248,7 +228,7 @@ export class Riders {
 
   // vélos des coureurs virtuels : aéro ou grimpeur, selon le coureur ; même sexe que le joueur (une course de femmes)
   _botModel(sex, kind) {
-    const G = normGear({ frame: kind ? 'climber' : 'aero', wheels: kind ? 'c45' : 'c65', position: 'hoods', helmet: 'road', clothing: 'fitted', glasses: 'sport', socks: 'classic', shoes: kind ? 'road' : 'carbon', sex });
+    const G = botGear(sex, kind);
     return this._model('bot|' + sex + kind, G, MAXR);
   }
 
@@ -432,7 +412,7 @@ export class Riders {
   /** Public au bord de la route (roadside.js) : [{x, y, z, yaw, up (bras levés)}] ; dessiné près de la caméra (rider-crowd.js). */
   addCrowd(list) {
     if (!list || !list.length) return;
-    const make = (geo, cap) => { renameSkin(geo); if (this.engine.Q.lite) packGeometry(geo); return new Batch(this.group, geo, this.bodyMat, this.bodyDepth, cap, BODY_ATTRS); };
+    const make = (geo, cap) => new Batch(this.group, geo, this.bodyMat, this.bodyDepth, cap, BODY_ATTRS);
     make.casters = (near, far, cap) => new Casters(this.engine.csm, near, far, this.bodyMat, this.bodyDepth, cap, BODY_ATTRS);
     this.crowd = new Crowd(this.world, this.group, this.U, list, make, { D: this.boneData, W: ROW_W * 4, first: MAXR, prev: COL.PREV, skins: SKINS, state: (row, st) => this._state(row, st) });
   }
@@ -455,31 +435,6 @@ export class Riders {
 
 const FRUSTUM = new THREE.Frustum(), BALL = new THREE.Sphere(), _f = new THREE.Matrix4();
 const clampV = (x, m) => Math.max(-m, Math.min(m, x));
-
-/**
- * Attributs flottants rangés en entiers de 16 bits (8 pour les numéros d'os) quand leurs valeurs le permettent : la moitié de la mémoire à lire
- * par sommet, ce qui compte sur un téléphone. Les positions restent en flottants, les
- * couleurs aussi (à quatre composantes, three.js les croirait transparentes). Les valeurs lues par le shader sont les mêmes à 1/32 767 près.
- */
-export function packGeometry(g) {
-  for (const [name, a] of Object.entries(g.attributes)) {
-    if (name === 'position' || name === 'color' || !(a.array instanceof Float32Array)) continue;
-    let lo = Infinity, hi = -Infinity, whole = true;
-    for (const v of a.array) { if (v < lo) lo = v; if (v > hi) hi = v; if (v !== Math.floor(v)) whole = false; }
-    const byte = whole && lo >= 0 && hi <= 255, s = a.itemSize, w = byte || s > 2 ? 4 : 2;   // sommets alignés sur 4 octets
-    if (!byte && (lo < -1 || hi > 1)) continue;
-    const Type = byte ? Uint8Array : lo < 0 ? Int16Array : Uint16Array, k = byte ? 1 : lo < 0 ? 32767 : 65535, n = a.count, out = new Type(n * w);
-    for (let i = 0; i < n; i++) for (let j = 0; j < s; j++) out[i * w + j] = Math.round(a.array[i * s + j] * k);
-    g.setAttribute(name, new THREE.BufferAttribute(out, w, !byte));
-  }
-  return g;
-}
-
-function renameSkin(g) {
-  g.setAttribute('aSkinI', new THREE.Float32BufferAttribute(Float32Array.from(g.attributes.skinIndex.array), 4));
-  g.setAttribute('aSkinW', g.attributes.skinWeight);
-  g.deleteAttribute('skinIndex'); g.deleteAttribute('skinWeight');
-}
 
 function accentOf(c, h) {
   const l = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];

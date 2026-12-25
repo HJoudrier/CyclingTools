@@ -2,7 +2,7 @@
    sommet dont la disparition déforme le moins la surface rejoint un voisin. Les sommets gardés le sont tels quels, avec leurs normales,
    leurs os et leurs zones de matière : le modèle allégé se dessine donc comme l'original. Contrairement à une grille plus grossière, un
    poignet ou une cheville ne disparaît pas. */
-import * as THREE from 'three';
+import * as THREE from '../vendor/three/three.module.min.js';
 
 /** Rend une copie de geo (indexée) ramenée à `target` triangles au plus, ou au plus près si la surface ne s'y prête pas. keep(geo, i) : le
  *  sommet i reste (formes déjà au juste nombre de facettes : casque plein). */

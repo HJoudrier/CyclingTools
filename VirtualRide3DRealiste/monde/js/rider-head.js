@@ -2,7 +2,7 @@
    muscles du cou), yeux (un globe par œil : les paupières, l'iris et la cornée sont dessinés par le shader, rider-shading.js),
    casques (route à aérations profondes, aéro, ville, chrono) avec leurs sangles et leur molette, lunettes (écran, monture, branches).
    Repère de la tête : x de côté, u vers le haut, f vers l'avant (m, tête à l'échelle 1), voir headFrame. */
-import * as THREE from 'three';
+import * as THREE from '../vendor/three/three.module.min.js';
 import { FACETS } from './rider-facets.js';
 import { V, ss, sdRoundCone, sdEllipsoidF, smin, carve, ell, cone, elp, ball, cut } from './rider-sdf.js';
 
