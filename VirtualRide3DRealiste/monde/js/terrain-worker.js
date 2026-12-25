@@ -303,6 +303,11 @@ function weights(x, z, o, slope, W, wo, T, to, ST, so) {
   const var1 = 0.5 + 0.5 * L.noiseB.noise((x + L.ox) / 90, (z + L.oz) / 90);
   switch (c) {
     case C.SHOULDER: {
+      if (info.paint) {      // style animé : la chaussée peint elle-même la terre de son bord, puis de l'herbe (js/anime.js) ; le terrain la continue
+        const off = o.roadD - L.roadHalf, e = 0.6 * (1 - smoothstep(-0.2, 0.5, off)), far = smoothstep(0.5, 1.6, off);
+        W[wo + G.GRAVEL] = 0.5 * e; W[wo + G.SOIL] = 0.5 * e; W[wo + G.GRASS] = 1 - 0.28 * (1 - var1) * far; W[wo + G.DRY] = (0.3 * (1 - var1) + info.dry * 0.35) * far;
+        break;
+      }
       const t = smoothstep(0.6, 3.2, o.roadD - L.roadHalf + 0.9 * L.noiseB.noise((x + L.ox) / 2.7, (z + L.oz) / 2.7));
       W[wo + G.GRAVEL] = 0.55 * (1 - t); W[wo + G.SOIL] = 0.38 * (1 - t) + 0.05; W[wo + G.GRASS] = 0.35 + 0.35 * t; W[wo + G.DRY] = 0.12 + 0.2 * (1 - var1);
       break;
@@ -399,6 +404,14 @@ function clearRoad(H, N, x0, z0, step) {
   return G;
 }
 
+/** Distance à l'axe, rapportée à la largeur normale : là où la chaussée est plus étroite (pavés, chemins), le bas-côté et l'herbe s'en
+ *  rapprochent d'autant ; à partir de 10 m du bord, rien ne change. */
+function edgeDistance(o) {
+  const H = info.surfHalf, i = o.roadI, off = o.roadD - L.roadHalf;
+  if (!H || i < 0 || off > 10 || L.bridgeMask[i]) return o.roadD;
+  return o.roadD + (L.roadHalf - H[i]) * (1 - smoothstep(4, 10, off));
+}
+
 function buildTile(m) {
   const { level, tx, tz, size, seg } = m;
   const N = seg, V = N + 1, NB = N + 3, step = size / N;
@@ -419,7 +432,7 @@ function buildTile(m) {
       if (m.map) { Hb[b] = o.hb; Sx[b] = o.gx; Sz[b] = o.gz; Er[b] = o.ero; }
       if (i >= 1 && j >= 1 && i <= V && j <= V) {
         const k = (j - 1) * V + (i - 1);
-        info2.roadD[k] = o.roadD; info2.dr[k] = o.dr; info2.rw[k] = o.rw; info2.wl[k] = o.wl; info2.lakeRn[k] = o.lakeRn;
+        info2.roadD[k] = edgeDistance(o); info2.dr[k] = o.dr; info2.rw[k] = o.rw; info2.wl[k] = o.wl; info2.lakeRn[k] = o.lakeRn;
         info2.under[k] = o.under ? 1 : 0; info2.vill[k] = o.vill; info2.pond[k] = o.lakePond ? 1 : 0; info2.water[k] = o.waterLevel; info2.farD[k] = o.farD; cav[k] = o.cav;
         if (o.roadD < 60) nearRoad = true;
         if (o.under) hasWater = true;
@@ -663,7 +676,7 @@ self.onmessage = (e) => {
       COVER = B3D.Landscape.COVER; STRIPE = B3D.Landscape.STRIPE;
       route = new B3D.Route({ name: m.name, points: m.points });
       L = new B3D.Landscape(route, m.seed, { amb: m.amb });
-      info = { dry: m.dry || 0, hay: m.hay !== false };
+      info = { dry: m.dry || 0, hay: m.hay !== false, surfHalf: m.surfHalf || null, paint: !!m.paint };
       far = new FarField(route, L, m.margin || 12000, 128);
       slopes = new globalThis.VRSlopes(route, L);
       self.postMessage({ type: 'ready' });
