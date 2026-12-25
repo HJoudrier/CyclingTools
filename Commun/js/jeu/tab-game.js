@@ -417,6 +417,12 @@
     /** Auto ↔ manuel (touche V, bouton View de la manette). */
     toggleSteer() { T.setSteer(T.steerMode() === 'manual' ? 'auto' : 'manual'); },
 
+    /** Aide au pilotage en trajectoire manuelle (handling.AIDS) : celle choisie, sinon selon l'appareil (légère sur téléphone, aucune sinon). */
+    steerAid() {
+      const a = store.state.game.steerAid;
+      return a || (PYR.gameMobile && PYR.gameMobile.isPhone() ? 'light' : 'none');
+    },
+
     /** Applique la trajectoire choisie au coureur piloté (après une nouvelle course ou un changement de coureur). */
     applySteer() {
       if (!T.steerable()) return;
@@ -440,6 +446,7 @@
       if (!L || !T.steerable()) return;
       const inp = PYR.steerInput.read(dtReal);
       G.steerIn = inp;
+      L.hot = false;
       if (me.incident || me.finished || !(dtSim > 0)) return;
       G.brakeAcc = (G.brakeAcc || 0) + inp.brake * dtSim;
       G.brakeT = (G.brakeT || 0) + dtSim;
@@ -447,6 +454,15 @@
       const f = Math.min(1, Math.max(0, G.acc));
       const s = me.prevS + (me.st.s - me.prevS) * f, v = (me.prevV || me.st.v) + (me.st.v - (me.prevV || me.st.v)) * f;
       const course = G.ctx.course;
+      if (G.race && G.race.rules.grip) {
+        // physique des virages (handling.js) : la commande penche le vélo ; lâchée, il file tout droit (selon l'aide)
+        const Hd = PYR.handling, k = Hd.kappaAt(course, s), mu = L.mu > 0 ? L.mu : Hd.mu(course, me.cond.i || 0, me.cond, me.setup);
+        const auto = Math.max(0, (me.prevV || me.st.v) - me.st.v - inp.brake * (me.ctx.aBrake || 3.5)); // coup de frein imposé (coureur devant)
+        Hd.manual(L, dtSim, inp.u, { v, kappa: k, mu, brake: inp.brake * (me.ctx.aBrake || 3.5) * (me.cond.brakeK || 1) + auto, aid: T.steerAid() });
+        L.hot = v * v * Math.abs(k) > Hd.SAFE * mu * Hd.G;
+        if (L.fall && !me.staged) { Race.incident(G.race, me, 'crash', 'slide'); me.incident.at -= 1; } // la glissade commence tout de suite
+        return;
+      }
       PYR.steer.step(L, dtSim, v, PYR.steer.kappaAt(course, s), inp.u, PYR.steer.gripOf(course, me.cond));
     },
 
@@ -519,7 +535,7 @@
       const r = G.mode === 'solo' ? null : currentRules();
       note.hidden = !r;
       if (!r) return;
-      const on = [r.arcade && 'niveau Arcade', r.events && 'incidents', r.form && 'forme du jour', r.fuel && !r.arcade && 'alimentation', r.physio && 'modèle physiologique', r.peloton && 'peloton en 2D', r.strategy && 'stratégies des coureurs virtuels'].filter(Boolean);
+      const on = [r.arcade && 'niveau Arcade', r.events && 'incidents', r.form && 'forme du jour', r.fuel && !r.arcade && 'alimentation', r.physio && 'modèle physiologique', r.peloton && 'peloton en 2D', r.grip && 'adhérence en virage', r.strategy && 'stratégies des coureurs virtuels'].filter(Boolean);
       const cl = CV.cpsText(G.cps);
       // défi ou course d'une ancienne version, sans peloton en 2D : ses règles sont figées, les coureurs y roulent en file
       const file = r.peloton ? '' : ' Coureurs en file (règle d\'une ancienne version) : ils peuvent s\'y chevaucher.';
@@ -1034,8 +1050,8 @@
       T.onSlowEvent(ev);
       if (ev.type === 'puncture') D.toast(me ? `Crevaison ! Dépannage pendant ${ev.dur} s.` : `${ev.name} a crevé.`, me ? 'error' : undefined);
       else if (ev.type === 'crash') {
-        const why = { verge: 'Chute sur le bas-côté !', offroad: 'Sortie de route : chute !', pileup: 'Tu roules sur un coureur tombé : chute !' }[ev.cause] || 'Chute !';
-        D.toast(me ? `${why} Tu repars dans ${ev.dur} s, un peu diminué (−${U.fmt(ev.hurt * 100, 0)} %).` : `${ev.name} est tombé.`, me ? 'error' : undefined);
+        const why = { slide: 'Tu as perdu l\'adhérence : chute !', verge: 'Chute sur le bas-côté !', offroad: 'Sortie de route : chute !', pileup: 'Tu roules sur un coureur tombé : chute !' }[ev.cause] || 'Chute !';
+        D.toast(me ? `${why} Tu repars dans ${ev.dur} s, un peu diminué (−${U.fmt(ev.hurt * 100, 0)} %).` : `${ev.name} ${ev.cause === 'slide' ? 'a glissé dans le virage et est tombé' : 'est tombé'}.`, me ? 'error' : undefined);
       } else if (ev.type === 'verge' && me) D.toast('Bas-côté ! Reviens sur la route (risque de chute).', 'error');
       else if (ev.type === 'offroad' && me) D.toast('Sortie de route : tu t\'arrêtes presque. Reviens sur la route.', 'error');
       else if (ev.type === 'sealed' && me) D.toast('Crevaison colmatée par le liquide préventif : tu continues !');
@@ -1056,6 +1072,30 @@
       }
     },
 
+    /**
+     * Physique des virages : attitude d'un coureur à cette image, pour la vue. {y, h (cap par rapport à la route, rad), b (inclinaison, rad), > 0 à droite ;
+     * fl : au sol, du côté du signe ; out : hors de la chaussée ; roll : il a crevé et se laisse aller vers le bord}. null sans cette règle.
+     */
+    pose(r, frac, ext) {
+      const L = r.lat;
+      if (!L || !G.race || !G.race.rules.grip) return null;
+      const f = frac === undefined ? 1 : Math.min(1, Math.max(0, frac)), I = r.incident;
+      const v = Math.max(0.5, I ? (r.st.s - r.prevS) : r.prevV + (r.st.v - r.prevV) * f);
+      let y, h, b;
+      if (L.manual && !I) { y = L.y; h = L.psi; b = L.phi; }
+      else if (ext !== undefined) { y = L.y + (L.vy1 || 0) * Math.min(1, ext); h = L.psi; b = L.phi; }
+      else {
+        const p = PYR.handling.hermite(L.prevY, L.vy0 || 0, L.y, L.vy1 || 0, f);
+        y = p.y; b = L.phi0 + (L.phi - L.phi0) * f;
+        h = Math.asin(Math.max(-0.95, Math.min(0.95, p.vy / v)));
+      }
+      const o = { y, h, b };
+      if (I && I.type === 'crash') { if (I.until - r.st.t > 3) o.fl = I.side || 1; o.h = L.psi; o.b = 0; } // il se relève trois secondes avant de repartir
+      if (I && I.type === 'puncture' && I.slide > 0) o.roll = I.slide;
+      if (Math.abs(y) > PYR.steer.edgeOf(G.race.course, r.st.s, PYR.steer.HALF_3D) - 0.35) o.out = true;
+      return o;
+    },
+
     /** Positions des autres (fantômes, coureurs virtuels, joueurs en direct) au temps de course t. */
     others(t, frac, ext) {
       const f = frac === undefined ? 1 : frac;
@@ -1067,8 +1107,9 @@
         for (const r of G.race.riders) {
           if (r === G.me) continue;
           const s = r.finished ? L : Math.min(L, ext === undefined ? r.prevS + (r.st.s - r.prevS) * f : r.st.s + r.st.v * ext);
-          const y = r.lat ? (ext === undefined ? r.lat.prevY + (r.lat.y - r.lat.prevY) * f : r.lat.y) : undefined;
-          out.push({ id: r.id, name: r.name, color: r.color, s, y, v: r.st.v, P: r.lastP, time: r.finished ? r.time : null, bot: true, stopped: !!r.incident, strat: r.strat || undefined, own: !!r.own });
+          const at = T.pose(r, f, ext);
+          const y = at ? at.y : r.lat ? (ext === undefined ? r.lat.prevY + (r.lat.y - r.lat.prevY) * f : r.lat.y) : undefined;
+          out.push({ id: r.id, name: r.name, color: r.color, s, y, at, v: r.st.v, P: r.lastP, time: r.finished ? r.time : null, bot: true, stopped: !!r.incident, strat: r.strat || undefined, own: !!r.own });
         }
       }
       if (G.mode === 'live' && PYR.live) {
@@ -1092,7 +1133,8 @@
       const tNow = Math.max(0, ext === undefined ? me.st.t - 1 + frac : me.st.t + ext);
       const others = T.others(tNow, frac, ext);
       // peloton en 2D : position latérale du joueur, interpolée comme sa position sur la route
-      const y = me.lat ? (ext === undefined && !me.lat.manual ? me.lat.prevY + (me.lat.y - me.lat.prevY) * frac : me.lat.y) : undefined;
+      const at = T.pose(me, frac, ext);
+      const y = at ? at.y : me.lat ? (ext === undefined && !me.lat.manual ? me.lat.prevY + (me.lat.y - me.lat.prevY) * frac : me.lat.y) : undefined;
       PYR.map.setGameMarkers(s, others, y);
       const now = performance.now();
       // gros peloton : les repères du profil se redessinent 30 fois par seconde (le dessin de 90 points coûte)
@@ -1109,11 +1151,11 @@
       if (follows) PYR.map.follow(PYR.map.latLngAt(s, y));
       if (now - G.lastSock > 250) { PYR.map.updateWindsocks(sockWind(tNow)); G.lastSock = now; }
       G.renderS = s;
-      if (PYR.view3d) T.publish3d(s, y, others, tNow);
+      if (PYR.view3d) T.publish3d(s, y, others, tNow, at);
     },
 
     /** Vue 3D (view3d.js) : la place de chacun à cette image ; la vue lit aussi la météo à la position du joueur. */
-    publish3d(s, y, others, t) {
+    publish3d(s, y, others, t, at) {
       const me = G.me;
       // Course 3D, mode équipe : réserves des coéquipiers (marqueurs dans la vue) et FC du coureur piloté (respiration), deux fois par seconde
       const nowMs = performance.now();
@@ -1127,7 +1169,8 @@
       // aide à la trajectoire (trajectoire manuelle) : la corde et la vitesse conseillée sur les 80 m à venir
       const guideOn = PYR.hud3d && PYR.hud3d.fx && T.steerable() && me.lat && me.lat.manual && !me.incident && !me.finished && (PYR.hud3d.fx() || {}).gd;
       if (!guideOn) G.guide = null;
-      else if (!G.guide || nowMs - G.guide.at > 200) G.guide = Object.assign(PYR.steer.guide(G.ctx.course, me.st.s, { cond: me.cond, maxHalf: me.lat.edgeMax }), { at: nowMs });
+      else if (!G.guide || nowMs - G.guide.at > 200) G.guide = Object.assign(PYR.steer.guide(G.ctx.course, me.st.s, Object.assign({ cond: me.cond, maxHalf: me.lat.edgeMax },
+        G.race && G.race.rules.grip ? { grip: PYR.handling.PASS * (me.lat.mu || PYR.handling.MU_REF) * PYR.handling.G, line: (x) => PYR.handling.lineAt(G.ctx.course, x).y } : null)), { at: nowMs });
       PYR.view3d.publish({
         guide: G.guide || undefined,
         fx: PYR.hud3d && PYR.hud3d.fx ? PYR.hud3d.fx() : undefined,
@@ -1135,10 +1178,11 @@
         k: T.effScale(timeScale()),
         run: G.running && !G.finished && performance.now() >= G.holdUntil,
         me: {
-          id: meId(), name: myName(), color: G.team ? G.me.color : ME_COLOR, kind: source(), s, y, v: me.incident ? 0 : me.st.v, P: G.lastP, w: me.st.wbal / G.ctx.w0,
+          id: meId(), name: myName(), color: G.team ? G.me.color : ME_COLOR, kind: source(), s, y, v: at && at.roll ? at.roll : me.incident ? 0 : me.st.v, P: G.lastP, w: me.st.wbal / G.ctx.w0,
           hr: G.feel.hr, e: G.feel.e, own: !!G.team,
-          dr: me.draft && me.draft.k > 0 && me.draft.k < 1 ? 1 - me.draft.k : 0, st: !!me.incident, fin: !!me.finished, cp: G.ctx.cp,
-          free: me.lat && me.lat.manual ? 1 : 0, // trajectoire manuelle : la vue le laisse aller sur le bas-côté
+          dr: me.draft && me.draft.k > 0 && me.draft.k < 1 ? 1 - me.draft.k : 0, st: !!me.incident && !(at && at.roll), fin: !!me.finished, cp: G.ctx.cp,
+          h: at ? at.h : undefined, b: at ? at.b : undefined, fl: at ? at.fl : undefined,
+          free: (me.lat && me.lat.manual) || (at && at.out) ? 1 : 0, // trajectoire manuelle : la vue le laisse aller sur le bas-côté
           // ton vélo et ta tenue en 3D, ceux de la vitrine du magasin
           gear: PYR.gearArt ? PYR.gearArt.gear3d({ rider: store.state.rider, bike: store.state.bike, picks: store.state.shop || {} }) : undefined,
         },
@@ -1147,7 +1191,8 @@
           const ghost = !o.bot && !o.live;
           return {
             id: o.id, name: o.name, color: o.color, kind: o.bot ? 'bot' : o.live ? o.kind || 'avatar' : 'ghost', s: o.s, y: o.y, P: o.P,
-            v: ghost ? Math.max(0, R.tracePosAt(o.trace, t + 1) - o.s) : o.v, st: o.stopped, fin: ghost ? t >= o.time : o.time !== null && o.time !== undefined,
+            v: ghost ? Math.max(0, R.tracePosAt(o.trace, t + 1) - o.s) : o.at && o.at.roll ? o.at.roll : o.v, st: o.stopped && !(o.at && o.at.roll), h: o.at ? o.at.h : undefined, b: o.at ? o.at.b : undefined, fl: o.at ? o.at.fl : undefined, free: o.at && o.at.out ? 1 : 0,
+            fin: ghost ? t >= o.time : o.time !== null && o.time !== undefined,
             own: o.own && mate(o.id) ? true : undefined, e: o.own && mate(o.id) ? mate(o.id).e : undefined, w: o.own && mate(o.id) ? mate(o.id).w : undefined,
           };
         }),

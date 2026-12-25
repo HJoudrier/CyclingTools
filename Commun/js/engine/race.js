@@ -372,8 +372,9 @@
       log(race, r, 'restart', { of: r.incident.type });
       r.incident = null;
       if (race.rules.grip && r.lat) {
-        // physique des virages : on repart de là où l'on est, droit, sur la chaussée
-        const L = r.lat, e = Math.max(0.3, Steer.edgeOf(race.course, st.s, Steer.HALF_3D) - 0.35);
+        // physique des virages : on repart droit, de là où l'on est ; le joueur qui pilote, sur la chaussée (le pilote automatique, lui, y revient en roulant)
+        const L = r.lat, e = Math.max(0.3, Steer.edgeOf(race.course, st.s, Steer.HALF_3D) - 0.35) + (L.manual ? 0 : 1.6);
+        if (!L.manual) L.slowUntil = st.t + 4;
         L.y = Math.min(e, Math.max(-e, L.y)); L.stepY = L.y; L.psi = L.phi = L.phi0 = L.vy0 = L.vy1 = L.slip = 0; L.fall = false;
       } else if (r.lat && r.lat.manual) { // trajectoire manuelle : on repart sur la chaussée, au bord
         const e = Steer.edgeOf(race.course, st.s, r.lat.edgeMax); r.lat.y = (r.lat.y >= 0 ? 1 : -1) * Math.max(0, e - 0.3); r.lat.vy = 0; r.lat.stepY = r.lat.y; }

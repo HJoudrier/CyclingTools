@@ -637,7 +637,8 @@
       const zn = Steer.zone(L.y, Steer.edgeOf(G.ctx.course, me.st.s, L.edgeMax));
       if (me.incident) text = 'Chute…';
       else if (zn !== 'road') { text = zn === 'verge' ? '⚠ Bas-côté : reviens sur la route !' : '⚠ Hors de la route !'; warn = true; }
-      else if (Math.abs(L.drift || 0) > 0.3) { text = '⚠ Trop vite pour le virage : freine !'; warn = true; }
+      else if (L.slip > 0.05) { text = '⚠ Ça glisse : redresse le vélo et lâche les freins !'; warn = true; }
+      else if (L.hot || Math.abs(L.drift || 0) > 0.3) { text = '⚠ Trop vite pour le virage : freine !'; warn = true; }
       else if (inp.brake > 0.05) text += ' · frein';
     }
     if (E.steer.textContent !== text) E.steer.textContent = text;
@@ -861,6 +862,13 @@
       cb.addEventListener('change', () => { store.set('ui.hud3d', Object.assign(prefs(), { [w.id]: cb.checked }), true); update(true); });
       feel.appendChild(h('label', null, cb, ' ', w.label));
     }
+    // aide au pilotage (trajectoire manuelle)
+    const aids = PYR.handling.AIDS, sel = h('select', { class: 'h3-aid', 'aria-label': 'Aide au pilotage' }, aids.map((a) => h('option', { value: a.id }, a.label)));
+    const help = h('p', { class: 'hint' });
+    const showAid = () => { sel.value = T.steerAid(); help.textContent = (aids.find((a) => a.id === sel.value) || aids[0]).help + '.'; };
+    sel.addEventListener('change', () => { store.set('game.steerAid', sel.value, true); showAid(); });
+    showAid();
+    const aid = h('div', { class: 'field' }, h('label', null, 'Aide au pilotage (trajectoire manuelle) ', sel), help);
     // réalité virtuelle : le casque se lance d'ici (la vue n'a plus de bouton VR)
     const vr = PYR.view3d && PYR.view3d.vrSupported()
       ? h('button', { class: 'btn primary h3-vr-go', type: 'button', onclick: () => { if (S.menu && !S.menu.closed) S.menu.close(); PYR.view3d.enterVR(); } }, '🥽 Passer dans le casque')
@@ -868,7 +876,7 @@
     const gfx = PYR.appId === 'jeu3dr'
       ? h('button', { class: 'btn h3-gfx', type: 'button', onclick: () => H.worldSettings(true) }, 'Style et qualité graphique') : null;
     return h('div', { class: 'h3-pane' }, gfx, h('p', { class: 'hint' }, 'Les éléments affichés par-dessus la vue 3D. La touche H masque ou affiche tout le HUD.'), box,
-      h('h4', { class: 'h3-feel-head' }, 'Sensations'), feel,
+      h('h4', { class: 'h3-feel, aid-head' }, 'Sensations'), feel,
       h('h4', { class: 'h3-feel-head' }, 'Réalité virtuelle'), vr);
   }
 

@@ -238,7 +238,7 @@
 
   /**
    * Image de la course pour la vue. o : {course, cps, feed, t (temps de course), k (secondes de course par seconde réelle), run,
-   * me : {id, name, color, kind, s, y, v, P, w, dr, st, fin, cp, hr, e, own}, others : [{id, name, color, kind, s, y, v, P, st, fin, own, e, w}],
+   * me : {id, name, color, kind, s, y, v, P, w, dr, st, fin, cp, hr, e, own, h, b, fl, free}, others : [{id, name, color, kind, s, y, v, P, st, fin, own, e, w, h, b, fl, free}],
    * fx : réglages d'immersion de Course 3D {mk (marqueurs des coéquipiers), br (respiration)}, guide : aide à la trajectoire (steer.guide)}. own : coureur de ton équipe ; e : aérobie
    * (glycogène, 0 à 1) ; w : anaérobie (W′, 0 à 1) ; hr : FC (bpm).
    * Fonction pure (testée) : rien n'est envoyé.
@@ -248,6 +248,11 @@
     const rider = (x) => {
       const e = { id: String(x.id), name: String(x.name || 'Cycliste'), color: x.color || '#6f6d66', kind: x.kind || 'bot', s: r2(Number(x.s) || 0), v: r2(Number(x.v) || 0) };
       if (Number.isFinite(x.y)) e.y = r2(x.y);
+      // physique des virages : cap par rapport à la route et inclinaison (rad, > 0 à droite), chute (côté), hors de la chaussée
+      if (Number.isFinite(x.h)) e.h = Math.round(x.h * 1000) / 1000;
+      if (Number.isFinite(x.b)) e.b = Math.round(x.b * 1000) / 1000;
+      if (x.fl) e.fl = x.fl > 0 ? 1 : -1;
+      if (x.free) e.free = 1;
       if (Number.isFinite(x.P)) e.P = Math.round(x.P);
       if (Number.isFinite(x.w)) e.w = r2(x.w);
       if (Number.isFinite(x.dr)) e.dr = r2(x.dr);

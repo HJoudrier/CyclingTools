@@ -120,19 +120,20 @@
     const L = course && course.length > 0 ? course.length : 0;
     if (!L) return { pts: [], corner: null };
     const len = o.len > 0 ? o.len : GUIDE_LEN, st = o.step > 0 ? o.step : GUIDE_STEP;
-    const g = gripOf(course, o.cond), bk = o.cond && o.cond.brakeK > 0 ? o.cond.brakeK : 1;
+    // physique des virages : o.grip (m/s²) et o.line (ligne de course) remplacent l'adhérence et la corde de ce module
+    const g = o.grip > 0 ? o.grip : gripOf(course, o.cond), yAt = o.line || ((x) => lineAt(course, x, o.maxHalf)), bk = o.cond && o.cond.brakeK > 0 ? o.cond.brakeK : 1;
     const aB = (course.aBrake > 0 ? course.aBrake : 3.5) * bk;
     const h = Math.max(2, course.step || 5), n = Math.ceil((len + GUIDE_EXTRA) / h) + 2;
     const raw = new Float64Array(n), vc = new Float64Array(n);
     for (let i = 0; i < n; i++) {
-      const s = Math.min(L, s0 + i * h), k = kappaAt(course, s), x = clamp(lineAt(course, s, o.maxHalf) * k, -X_MAX, X_MAX);
+      const s = Math.min(L, s0 + i * h), k = kappaAt(course, s), x = clamp(yAt(s) * k, -X_MAX, X_MAX);
       raw[i] = Math.abs(k) > 1e-5 ? Math.min(V_FREE, GUIDE_SAFE * Math.sqrt(g * (1 - x) / Math.abs(k))) : V_FREE;
       vc[i] = raw[i];
     }
     for (let i = n - 2; i >= 0; i--) vc[i] = Math.min(vc[i], Math.sqrt(vc[i + 1] * vc[i + 1] + 2 * aB * h));
     const at = (d) => { const f = d / h, i = Math.min(n - 2, Math.floor(f)); return vc[i] + (vc[i + 1] - vc[i]) * (f - i); };
     const pts = [];
-    for (let d = st; d <= len + 1e-6 && s0 + d <= L; d += st) pts.push({ d, s: s0 + d, y: lineAt(course, s0 + d, o.maxHalf), v: at(d) });
+    for (let d = st; d <= len + 1e-6 && s0 + d <= L; d += st) pts.push({ d, s: s0 + d, y: yAt(s0 + d), v: at(d) });
     let corner = null;
     for (let i = 0; i * h <= len; i++) if (raw[i] < CORNER_V && (!corner || raw[i] < corner.v)) corner = { d: i * h, v: raw[i] };
     return { pts, corner };

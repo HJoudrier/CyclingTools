@@ -40,7 +40,7 @@
     for (const k of ['ws', 'gust']) if (snap && Array.isArray(snap[k])) snap[k] = snap[k].map((r) => (Array.isArray(r) ? r.map((x) => x * 0.35) : r * 0.35));
   }
   // niveau Arcade dans tous les styles : seuls comptent l'effort et la fréquence cardiaque, ni chaleur, ni incident
-  const rules = (r) => Object.assign(r, { arcade: true, events: false, strategy: false, form: false, fuel: true, physio: false, draft: true, peloton: true });
+  const rules = (r) => Object.assign(r, { arcade: true, events: false, strategy: false, form: false, fuel: true, physio: false, draft: true, peloton: true, grip: true }); // course mise en scène (scenario.attach) : on n'y tombe pas
 
   function begin(G) {
     if (!sc) return;

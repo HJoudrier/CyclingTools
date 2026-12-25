@@ -148,7 +148,8 @@ test('sensations (maquette I) : bord rouge et cœur au rythme de la FC, vibratio
 test('aide à la trajectoire : calculée en trajectoire manuelle, envoyée dans la trame, dessinée en chevrons dans la vue', () => {
   const tg = read('Commun/js/jeu/tab-game.js');
   assert.match(tg, /me\.lat && me\.lat\.manual && !me\.incident && !me\.finished && \(PYR\.hud3d\.fx\(\) \|\| \{\}\)\.gd/);
-  assert.match(tg, /PYR\.steer\.guide\(G\.ctx\.course, me\.st\.s, \{ cond: me\.cond, maxHalf: me\.lat\.edgeMax \}\)/);
+  assert.match(tg, /PYR\.steer\.guide\(G\.ctx\.course, me\.st\.s, Object\.assign\(\{ cond: me\.cond, maxHalf: me\.lat\.edgeMax \},/);
+  assert.match(tg, /grip: PYR\.handling\.PASS \* \(me\.lat\.mu/, 'physique des virages : la vitesse conseillée suit l\'adhérence du moment');
   const V3 = PYR.view3d;
   const f = V3.frameMessage({ t: 1, me: { id: 'a', s: 100 }, others: [], guide: { pts: [{ d: 4, s: 104, y: 1.234, v: 12.345 }, { d: 8, s: 108, y: 2, v: 11 }], corner: { d: 40, v: 9.87 } } });
   assert.deepEqual(f.guide, { s0: 100, pts: [[4, 1.23, 12.35], [8, 2, 11]], corner: [40, 9.87] });
@@ -158,6 +159,14 @@ test('aide à la trajectoire : calculée en trajectoire manuelle, envoyée dans 
   assert.match(br, /mesh\.setColorAt\(n, tint\(v\)\)/);
   assert.match(br, /'Virage ' \+ kmh \+ ' km\/h' \+ \(fast \? ' · freine !' : ''\)/);
   assert.match(read('VirtualRide3D/univers/css/style.css'), /\.pyr-turn\.fast \{/);
+});
+
+test('aide au pilotage : légère sur téléphone, aucune sinon, réglable dans « Affichage », et gardée', () => {
+  const tg = read('Commun/js/jeu/tab-game.js');
+  assert.match(tg, /isPhone\(\) \? 'light' : 'none'/);
+  assert.match(tg, /Hd\.manual\(L, dtSim, inp\.u, \{ v, kappa: k, mu, brake: [^}]*aid: T\.steerAid\(\) \}\)/);
+  assert.deepEqual(PYR.handling.AIDS.map((a) => a.id), ['none', 'light', 'full']);
+  assert.match(HUD, /store\.set\('game\.steerAid', sel\.value, true\)/);
 });
 
 test('trajectoire : un seul bouton « Traj. Auto », jaune (pressé) en automatique, qui bascule vers la manuelle', () => {

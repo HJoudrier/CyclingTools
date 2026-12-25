@@ -611,21 +611,36 @@
           r.done = !!o.fin;
           r.state = o.st ? 'flat' : 'follow';
           r.half = this.halfAt(r.sT);
-          if (Number.isFinite(o.y)) r.laneT = clamp(o.y, -(r.half - 0.35), r.half - 0.35);
+          if (Number.isFinite(o.y)) { const m = o.free ? r.half + 1.5 : r.half - 0.35; r.laneT = clamp(o.y, -m, m); }
           else lanes.push(r);
         });
       }
       if (lanes.length) assignLanes(lanes);
       // déplacement latéral lissé ; latV (m par seconde de course) sert au braquage et à l'inclinaison
-      const side = (a) => {
+      const side = (a, o) => {
         const tgt = a.laneT === undefined ? 0 : a.laneT;
-        const nl = a.lat + (tgt - a.lat) * (1 - Math.exp(-dtReal * 5));
+        a.phys = !!o && Number.isFinite(o.h);
+        if (a.phys) {
+          // physique des virages : cap et inclinaison viennent de la course, le vélo pointe où il va (même lissage que sa position)
+          const k = 1 - Math.exp(-dtReal / 0.08);
+          a.lat = Math.abs(tgt - a.lat) > 2.5 ? tgt : a.lat + (tgt - a.lat) * k;
+          a.hdg = (a.hdg || 0) + (o.h - (a.hdg || 0)) * k;
+          a.bank = (a.bank || 0) + (num(o.b, 0) - (a.bank || 0)) * k;
+          a.latV = a.v * Math.sin(a.hdg);
+          if (o.fl) a.downSide = o.fl;
+          a.down = clamp((a.down || 0) + (o.fl ? 1 / 0.45 : -1 / 1.2) * dt, 0, 1);
+          return;
+        }
+        a.down = 0;
+        if (!a.placed || Math.abs(tgt - a.lat) > 2.5) { a.placed = true; a.lat = tgt; a.latV = 0; return; }
+        // sans cap reçu (fantôme, joueur d'une ancienne version) : jamais de travers, l'écart ne change qu'en roulant
+        const most = 0.35 * (a.v || 0) * dt, nl = a.lat + clamp((tgt - a.lat) * (1 - Math.exp(-dtReal * 5)), -most, most);
         const lv = dt > 1e-4 ? (nl - a.lat) / dt : 0;
         a.latV = lerp(a.latV || 0, lv, 1 - Math.exp(-dtReal * 8));
         a.lat = nl;
       };
-      if (meO) side(R);
-      if (P) for (const r of P.riders) side(r);
+      if (meO) side(R, meO);
+      if (P) P.riders.forEach((r, i) => side(r, others[i]));
       // allure du joueur : danseuse dans les côtes raides, position aéro dans les descentes rapides
       const q = route.sample(R.s, g._rs);
       const cp = this.cpW();

@@ -163,7 +163,7 @@ Les fichiers sont dans `js/`, sauf mention contraire.
 | `roadside.js`, `village-plan.js`, `village-build.js` | bord de route ; plan et construction des villages |
 | `build-kit.js`, `build-house.js`, `build-church.js`, `build-lines.js`, `build-material.js`, `build-textures.js`, `build-stream.js` | décor construit : pièces, maisons, église, ouvrages en ligne, matériau, textures, chargement par îlots |
 | `props.js`, `props-kit.js`, `props-batch.js`, `props-signs.js` | mobilier, accessoires et panneaux |
-| `riders.js`, `rider-anim.js`, `rider-crowd.js`, `rider-shading.js`, `rider-bike.js`, `simplify.js` | coureurs, animation, public, matières du corps et du vélo ; corps allégés par fusion d'arêtes |
+| `riders.js`, `attitude.js`, `rider-anim.js`, `rider-crowd.js`, `rider-shading.js`, `rider-bike.js`, `simplify.js` | coureurs, animation, public, matières du corps et du vélo ; corps allégés par fusion d'arêtes |
 | `body.js`, `rider-sdf.js`, `rider-head.js`, `rider-arm.js`, `rider-hands.js`, `bike.js`, `cloth.js`, `hair.js` | modelage du corps, de la tête et des mains ; vélos ; tissus ; cheveux |
 | `water.js`, `water-shader.js`, `water-waves.js` | lacs, mares, rivières |
 | `vfx.js`, `vfx-presets.js`, `vfx-shader.js`, `vfx-fluid.js`, `vfx-debris.js`, `vfx-cover.js` | particules, fumée, bidons |

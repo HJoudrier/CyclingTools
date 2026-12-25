@@ -148,7 +148,7 @@
     if (!L) return;
     // physique des virages : le chemin vraiment roulé dans la seconde (cap et écart), sinon l'écart moyen
     if (L.pk > 0 && !L.manual) { r.cond.pathK = clamp(L.pk, 0.7, 1.45); return; }
-    r.cond.pathK = pathFactor(course, r.cond.i, 0.5 * (L.prevY + L.y)) * (L.pk > 0 ? Math.cos(L.psi || 0) : 1);
+    r.cond.pathK = pathFactor(course, r.cond.i, 0.5 * (L.prevY + L.y)) * Math.cos(L.psi || 0);
   }
 
   /** Tangente du lacet du vent apparent d'un coureur (conditions de la seconde écoulée) : > 0, vent venant de sa droite. */
