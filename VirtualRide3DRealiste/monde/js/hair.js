@@ -2,7 +2,7 @@
    mèches en tubes effilés, ombrées par rider-shading.js : Kajiya et Kay) et son mouvement secondaire. Une chaîne de deux segments (intégration de Verlet, longueurs
    fixes) suit la tête avec retard : pesanteur, vent de la course, secousses de la danseuse, appui sur la nuque ; elle donne deux os de plus
    que les mèches suivent. */
-import * as THREE from 'three';
+import * as THREE from '../vendor/three/three.module.min.js';
 import { B, REGION, boneFrame } from './body.js';
 import { headFrame } from './rider-head.js';
 import { V, ss } from './rider-sdf.js';
