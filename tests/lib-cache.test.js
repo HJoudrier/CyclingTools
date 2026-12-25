@@ -7,7 +7,7 @@ const path = require('path');
 const store = new Map();
 globalThis.localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
 const { PYR, makeProfile } = require('./helpers.js');
-PYR.storageNs = 'paceyourride.jeu2d';
+PYR.storageNs = 'paceyourride.jeu3dr';
 require(path.join(__dirname, '..', 'Commun/js/core/library.js'));
 require(path.join(__dirname, '..', 'Commun/js/core/lib-cache.js'));
 const L = PYR.library, C = PYR.libCache;

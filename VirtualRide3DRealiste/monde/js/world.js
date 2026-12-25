@@ -1,5 +1,5 @@
 /* Virtual Ride 3D Réaliste — le monde autour d'un parcours : il reprend le tracé et le paysage de Bike3D (B3D.Route, B3D.Landscape,
-   même graine : tous les joueurs d'une course en direct ont le même monde, et le même que dans l'univers cartoon), les revêtements
+   même graine : tous les joueurs d'une course en direct ont le même monde), les revêtements
    et les points de passage de PaceYourRide, puis construit le rendu réaliste : atmosphère, terrain, route, eau, végétation, villages,
    bord de route. update(dt, caméra) fait vivre le tout (tuiles, ciel, météo). */
 import * as THREE from 'three';
@@ -14,7 +14,7 @@ import { doyOfAmbiance, season } from './astro.js';
 import { tier } from './quality.js';
 import { ANIME } from './style.js';
 
-const B3D_BASE = new URL('../../../VirtualRide3D/univers/js/', import.meta.url).href;
+const B3D_BASE = new URL('../../../Commun/js/monde/', import.meta.url).href;
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const num = (x, d) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
@@ -80,7 +80,7 @@ export class World {
     return this;
   }
 
-  /** Revêtements et largeurs de PaceYourRide sur les échantillons de Bike3D (comme js/bridge.js de l'univers cartoon). */
+  /** Revêtements et largeurs de PaceYourRide sur les échantillons de la route. */
   _applySurfaces(c) {
     const L = this.landscape, route = this.route, n = route.n, sp = route.spacing;
     const hw = (w, d) => clamp(num(w, d * 2) / 2, 0.9, L.roadHalf);

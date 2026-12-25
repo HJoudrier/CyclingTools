@@ -9,12 +9,12 @@ const path = require('node:path');
 const ROOT = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const PREP = ['index', 'bibliotheque', 'parcours', 'athlete', 'equipement', 'pacing'].map((p) => `PaceYourRide/${p}.html`);
-const SETUP = ['VirtualRide2D', 'VirtualRide3D', 'VirtualRide3DRealiste'].map((d) => `${d}/index.html`);
-const WORK = [...PREP, ...SETUP, 'Compteur/index.html', 'VirtualRide2D/course.html'];
+const SETUP = ['VirtualRide3DRealiste'].map((d) => `${d}/index.html`);
+const WORK = [...PREP, ...SETUP, 'Compteur/index.html'];
 const views = (html) => { const m = /data-vues="([^"]+)"/.exec(html); return m ? m[1].split('|').map((v) => v.split(':')[0]) : []; };
 
 test('chaque lien mène à une page qui existe, et son ancre à une vue ou à un élément de cette page', () => {
-  for (const f of ['index.html', ...WORK]) {
+  for (const f of ['index.html', ...WORK, 'VirtualRide3DRealiste/course.html']) {
     for (const [, href] of read(f).matchAll(/<a [^>]*href="([^"]+)"/g)) {
       if (/^(https?:|mailto:)/.test(href)) continue;
       const [url, hash] = href.split('#'), target = url ? path.posix.join(path.posix.dirname(f), url.split('?')[0]) : f;

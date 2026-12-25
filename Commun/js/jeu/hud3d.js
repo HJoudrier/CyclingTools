@@ -1,5 +1,5 @@
 /* author : Hugo Joudrier-Faure */
-/* Wattlas — Course 3D (cartoon et réaliste) : l'écran de course en plein écran. La vue 3D remplit la fenêtre, sans entête ni panneau latéral ; toutes les
+/* Wattlas — Course 3D : l'écran de course en plein écran. La vue 3D remplit la fenêtre, sans entête ni panneau latéral ; toutes les
  * informations passent dans un HUD superposé, dont chaque élément se désactive (menu, onglet « Affichage » ; réglage ui.hud3d) :
  *   - en haut : puissance, vitesse et FC, puis pente, distance restante, temps, prochain point, météo, et l'alerte de course ;
  *   - en haut à droite : le classement de l'étape (les cinq premiers et ta place) ;
@@ -10,7 +10,7 @@
  * sur une seconde vue, à balayer. Échap (ou ☰) ouvre le menu : reprendre, profil de l'étape, classements, affichage, recommencer, quitter.
  * game-mobile.js garde la machine d'états de l'écran de course (enter, leave, sync, téléphone ou grand écran) et délègue ici le montage et
  * l'affichage ; la logique reste dans tab-game.js (setPct, act, togglePause, switchRider). Actif sur les écrans de course en 3D
- * (VirtualRide3D/course.html et VirtualRide3DRealiste/course.html : body data-hud="overlay").
+ * (VirtualRide3DRealiste/course.html : body data-hud="overlay").
  * Course ouverte par l'écran de jeu (Jouer/, dans un cadre) : le plein écran est celui de l'écran de jeu, et « Quitter » lui rend la main.
  * Trajectoire (vignette du coureur piloté, touche V) : automatique (à la corde) ou manuelle (← → et F, manette, gyroscope, contrôleurs VR :
  * jeu/steer-input.js).
@@ -19,8 +19,7 @@
  * radio d'équipe (les actions du coureur actif, en liste) et le menu. En bas, Freiner, l'effort (aspiration, aérobie, anaérobie) et
  * Accélérer (à tapoter).
  * Sensations (maquette I, réglables dans l'onglet Affichage) : sur téléphone, le bord de l'écran rougit et bat au rythme du cœur quand
- * l'anaérobie se vide, et le téléphone vibre (battements, bas-côté, chute, coup de frein) ; dans la vue 3D, les marqueurs des
- * coéquipiers (un toucher pilote ce coureur) et la respiration (bridge.js, audio.js). */
+ * l'anaérobie se vide, et le téléphone vibre (battements, bas-côté, chute, coup de frein). */
 (function (PYR) {
   'use strict';
 
@@ -44,10 +43,7 @@
   /** Sensations (onglet « Affichage », à part des éléments) : actives par défaut. */
   const FEEL = [
     { id: 'redEdge', label: 'Bord de l\'écran rouge qui bat au rythme du cœur quand l\'anaérobie se vide (téléphone)' },
-    { id: 'markers', label: 'Marqueurs des coéquipiers dans la vue 3D (touche-les pour les piloter)' },
-    { id: 'breath', label: 'Respiration du coureur (son de la vue 3D)' },
     { id: 'vibe', label: 'Vibrations (téléphone Android : battements, bas-côté, chute, freinage)' },
-    { id: 'guide', label: 'Aide à la trajectoire en manuelle : chevrons sur la route (corde, vitesse conseillée : rouge, freine !)' },
   ];
   const EDGE_FROM = 0.4, VIBE_FROM = 0.2; // anaérobie (W′) : le bord rougit sous 40 %, le téléphone bat sous 20 %
 
@@ -94,9 +90,7 @@
   const P = {};                                  // téléphone : éléments construits par buildPhone()
   let T = null, G = null;
 
-  const on = () => (PYR.appId === 'jeu3d' || PYR.appId === 'jeu3dr') && document.body.dataset.hud === 'overlay';
-  // le monde réaliste ne dessine pas (encore) ces trois sensations : leurs cases n'y sont pas proposées
-  const CARTOON_ONLY = ['markers', 'breath', 'guide'];
+  const on = () => PYR.appId === 'jeu3dr' && document.body.dataset.hud === 'overlay';
   H.on = on;
 
   /* ---------- outils ---------- */
@@ -455,8 +449,6 @@
     if (f.zone !== 'road' && f.v > 7 && now >= S.rumbleAt) { vibrate(f.zone === 'out' ? 60 : 35); S.rumbleAt = now + (f.zone === 'out' ? 140 : 200); return; }
     if (f.wf < VIBE_FROM && f.hr > 0 && now >= S.beatAt) { vibrate([22, 110, 14]); S.beatAt = now + 60000 / f.hr; }
   }
-  /** Réglages d'immersion pour la vue 3D (trame de view3d.js) : marqueurs des coéquipiers, respiration. */
-  function fx() { return S.mode ? { mk: feelOn('markers'), br: feelOn('breath'), gd: feelOn('guide') } : null; }
 
   /** Bouton de trajectoire : pressé (jaune) en automatique ; un appui bascule automatique ↔ manuelle (touche V). */
   function trajBtn(cls, label) {
@@ -859,7 +851,6 @@
     const feel = h('div', { class: 'field checks h3-display' });
     for (const w of FEEL) {
       if (w.id === 'vibe' && !canVibrate()) continue; // iPhone : pas de vibrations depuis une page web
-      if (PYR.appId !== 'jeu3d' && CARTOON_ONLY.includes(w.id)) continue;
       const cb = h('input', { type: 'checkbox' });
       cb.checked = p[w.id] !== false;
       cb.addEventListener('change', () => { store.set('ui.hud3d', Object.assign(prefs(), { [w.id]: cb.checked }), true); update(true); });
@@ -875,9 +866,8 @@
     // réalité virtuelle : le casque se lance d'ici (la vue n'a plus de bouton VR)
     const vr = PYR.view3d && PYR.view3d.vrSupported()
       ? h('button', { class: 'btn primary h3-vr-go', type: 'button', onclick: () => { if (S.menu && !S.menu.closed) S.menu.close(); PYR.view3d.enterVR(); } }, '🥽 Passer dans le casque')
-      : h('p', { class: 'hint h3-vr-none' }, PYR.appId === 'jeu3dr' ? 'Aucun casque de réalité virtuelle prêt. Sur ordinateur, choisis « Avec casque VR » sur l’écran de jeu avant de lancer la partie ; sinon, ouvre Wattlas dans le navigateur du casque (Meta Quest, par exemple).' : 'Aucun casque de réalité virtuelle détecté (il faut un casque et un navigateur WebXR, comme celui du Meta Quest).');
-    const gfx = PYR.appId === 'jeu3dr'
-      ? h('button', { class: 'btn h3-gfx', type: 'button', onclick: () => H.worldSettings(true) }, 'Style et qualité graphique') : null;
+      : h('p', { class: 'hint h3-vr-none' }, 'Aucun casque de réalité virtuelle prêt. Sur ordinateur, choisis « Avec casque VR » sur l’écran de jeu avant de lancer la partie ; sinon, ouvre Wattlas dans le navigateur du casque (Meta Quest, par exemple).');
+    const gfx = h('button', { class: 'btn h3-gfx', type: 'button', onclick: () => H.worldSettings(true) }, 'Style et qualité graphique');
     return h('div', { class: 'h3-pane' }, gfx, h('p', { class: 'hint' }, 'Les éléments affichés par-dessus la vue 3D. La touche H masque ou affiche tout le HUD.'), box,
       h('h4', { class: 'h3-feel-head' }, 'Sensations'), feel, aid,
       h('h4', { class: 'h3-feel-head' }, 'Réalité virtuelle'), vr);
@@ -935,7 +925,6 @@
     clearInterval(S.vibeTimer); S.vibeTimer = null;
     document.body.removeAttribute('data-h3-hidden');
   };
-  H.fx = fx;
   /** Un geste (toucher dans la vue 3D, Démarrer) : sur téléphone, c'est l'occasion de passer en plein écran. */
   H.gesture = () => autoFullscreen();
 

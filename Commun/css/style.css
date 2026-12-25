@@ -322,7 +322,7 @@ body[data-tab="shop"] .side, body[data-tab="bike"] .side { flex: 1 1 auto; width
 }
 .shop-art .art-stack { position: absolute; left: 0; width: 100%; }
 .shop-art .art-stack img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; pointer-events: none; }
-/* vélo en 3D : la vitrine de Bike3D (../showroom.html) dans un cadre aux mêmes proportions que les photos */
+/* vélo en 3D : la vitrine du monde 3D dans un cadre aux mêmes proportions que les photos */
 .shop-top .shop-views { margin-left: auto; }
 .shop-top .shop-views button { font-size: 13px; padding: 5px 14px; }
 .shop-art-3d {

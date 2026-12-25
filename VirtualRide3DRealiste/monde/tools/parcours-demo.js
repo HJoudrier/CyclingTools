@@ -1,17 +1,17 @@
 #!/usr/bin/env node
-/* Génère les fichiers GPX d'exemple du dossier samples/ à partir des parcours de démo. */
+/* Génère les fichiers GPX d'exemple (Commun/donnees/parcours-demo/) à partir des parcours de démonstration (Commun/js/monde/demo-routes.js). */
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const root = path.join(__dirname, '..');
-for (const f of ['util', 'gpx', 'demo-routes']) require(path.join(root, 'js', f + '.js'));
+const root = path.join(__dirname, '../../..');
+for (const f of ['util', 'gpx', 'demo-routes']) require(path.join(root, 'Commun/js/monde', f + '.js'));
 const B3D = globalThis.B3D;
 
 const files = { col: 'col-des-marmottes.gpx', campagne: 'balade-en-campagne.gpx', hc: 'col-hors-categorie.gpx' };
 for (const d of B3D.demoRoutes.list) {
   const data = B3D.demoRoutes.get(d.id);
   const name = d.name.replace(' (démo)', '');
-  const out = path.join(root, 'samples', files[d.id]);
+  const out = path.join(root, 'Commun/donnees/parcours-demo', files[d.id]);
   fs.writeFileSync(out, B3D.gpx.build(name, data.points));
   console.log('écrit', path.relative(root, out), '(' + data.points.length + ' points)');
 }

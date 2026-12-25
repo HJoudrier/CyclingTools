@@ -1,4 +1,4 @@
-/* Virtual Ride 3D Réaliste — y a-t-il des arbres ici ? D'après la couverture du sol de Bike3D (js/landscape.js de l'univers cartoon), la même
+/* Virtual Ride 3D Réaliste — y a-t-il des arbres ici ? D'après la couverture du sol (Commun/js/monde/landscape.js), la même
    que celle du terrain. Sert aux feuilles qui volent (js/vfx.js) et au paysage sonore (js/audio-scape.js). */
 import * as THREE from 'three';
 

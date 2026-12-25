@@ -7,7 +7,7 @@ namespace Wattlas.Presentation
     /// <summary>
     /// Route construite le long d'un parcours : chaussée bombée, accotements et un ruban de terrain qui ondule de part et
     /// d'autre, en tronçons d'environ 1 km (Unity écarte ceux qui sont hors champ). Repère : x vers l'est, z vers le nord,
-    /// y l'altitude moins celle du départ. Premier jet : le paysage de Bike3D (VirtualRide3D/univers) viendra avec son portage.
+    /// y l'altitude moins celle du départ. Premier jet : le paysage de Bike3D (Commun/js/monde) viendra avec son portage.
     /// </summary>
     public static class RouteMaillage
     {

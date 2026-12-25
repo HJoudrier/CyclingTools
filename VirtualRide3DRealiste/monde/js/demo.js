@@ -30,7 +30,7 @@ export class Demo {
     const app = this.app;
     try {
       app.progress(0.01, 'Parcours d\'exemple…');
-      const url = new URL('../../../VirtualRide3D/univers/samples/' + SAMPLES[this.which], import.meta.url);
+      const url = new URL('../../../Commun/donnees/parcours-demo/' + SAMPLES[this.which], import.meta.url);
       const txt = await (await fetch(url)).text();
       const gpx = window.B3D.gpx.parse(txt);
       const q = new URLSearchParams(location.search);

@@ -3,7 +3,7 @@
    droit : ni roulis, ni secousses, ni changement de focale. Le moteur léger (js/lite.js) dessine la scène une fois par œil, les ombres une
    seule fois pour les deux ; le moteur complet, qui garde l'historique de l'image, n'a pas de casque (js/quality.js, headsetQuality).
    Compteur, annonces et effet tunnel sont posés dans la nacelle et dessinés après l'image finale, à leur vraie couleur.
-   Les manettes sont relayées à Wattlas (bridge.vrPad), comme celles de l'univers cartoon : R3 change de vue ; sans manette, un
+   Les manettes sont relayées à Wattlas (bridge.vrPad) : R3 change de vue ; sans manette, un
    pincement des doigts fait de même. */
 import * as THREE from 'three';
 

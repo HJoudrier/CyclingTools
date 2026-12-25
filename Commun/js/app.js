@@ -1,10 +1,8 @@
 /* author : Hugo Joudrier-Faure */
-/* PaceYourRide — démarrage d'une page des applications (le chargeur Commun/js/boot.js dit laquelle : PYR.appId). Le site a quatre
+/* PaceYourRide — démarrage d'une page des applications (le chargeur Commun/js/boot.js dit laquelle : PYR.appId). Le site a trois
  * applications, chacune dans son dossier, qui ne se parlent que par Dropbox (Commun/js/core/cloud.js) :
  *   PaceYourRide/       accueil (index.html), parcours, athlète, équipements, pacing optimal
- *   VirtualRide2D/              index.html : choix du parcours, de l'athlète et de la météo, réglages ; course.html : la course sur la carte
- *   VirtualRide3D/              idem, la course dans l'univers 3D (Bike3D, VirtualRide3D/univers/)
- *   VirtualRide3DRealiste/      idem, la course dans le monde 3D réaliste (VirtualRide3DRealiste/monde/), qualité selon l'appareil, du téléphone au PC
+ *   VirtualRide3DRealiste/      index.html : réglages de la partie ; course.html : la course dans le monde 3D animé ou réaliste (VirtualRide3DRealiste/monde/), qualité selon l'appareil, du téléphone au PC
  *   Compteur/           compteur de la vraie sortie
  * Chaque page charge les scripts de son application (boot.js) mais n'initialise que les parties qu'elle contient. L'état (le projet) est
  * propre à l'application et gardé par le stockage local (Commun/js/core/store.js) : on le relit à l'ouverture de chaque page, on
@@ -27,10 +25,7 @@
     ride: { mapMode: 'grade', module: () => PYR.tabRide },
   };
 
-  /** Pages du site, depuis la racine : une par section de PaceYourRide, la page de choix et l'écran de course du jeu en cours (VirtualRide2D,
-   * VirtualRide3D ou VirtualRide3DRealiste). « jouer » : l'écran de jeu, commun à tous. */
-  const GAME_DIRS = ['VirtualRide2D', 'VirtualRide3D', 'VirtualRide3DRealiste'];
-  const gameDir = () => (GAME_DIRS.includes(PYR.appDir) ? PYR.appDir : 'VirtualRide2D');
+  /** Pages du site, depuis la racine : une par section de PaceYourRide, les réglages de la partie et l'écran de course. « jouer » : l'écran de jeu. */
   const PAGES = {
     home: 'index.html',
     jouer: 'Jouer/index.html',
@@ -39,8 +34,8 @@
     bike: 'PaceYourRide/equipement.html',
     shop: 'PaceYourRide/equipement.html?vue=magasin',
     perf: 'PaceYourRide/pacing.html',
-    get game() { return gameDir() + '/index.html'; },
-    get race() { return gameDir() + '/course.html'; },
+    game: 'VirtualRide3DRealiste/index.html',
+    race: 'VirtualRide3DRealiste/course.html',
     ride: 'Compteur/index.html',
   };
 
@@ -73,7 +68,7 @@
   const has = (tab) => (tab === 'ride' ? !!$('#ride') : !!$(`.panel[data-panel="${tab}"]`));
   const hasMap = () => !!(PYR.map && PYR.map.map);
 
-  /** Écran de course (VirtualRide2D, VirtualRide3D) : la partie configurée dans VirtualRide2D/index.html s'y joue. */
+  /** Écran de course (VirtualRide3DRealiste/course.html) : la partie configurée sur la page de réglages s'y joue. */
   const racePage = () => !!document.body.dataset.display;
 
   let current = null;

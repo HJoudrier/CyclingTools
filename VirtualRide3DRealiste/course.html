@@ -7,9 +7,13 @@
   <meta name="referrer" content="strict-origin-when-cross-origin"> <!-- requis par la politique d'usage des tuiles OSM -->
   <meta name="theme-color" content="#fcfcfb" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#1a1a19" media="(prefers-color-scheme: dark)">
-  <title>Course en 3D réaliste — Wattlas</title>
-  <meta name="description" content="La course dans un monde 3D réaliste autour du parcours (du téléphone au PC), avec le HUD, les tactiques et les classements.">
+  <title>Course en 3D — Wattlas</title>
+  <meta name="description" content="La course dans un monde 3D animé ou réaliste autour du parcours (du téléphone au PC), avec le HUD, les tactiques et les classements.">
   <link rel="icon" href="../Commun/img/marque/course.svg" type="image/svg+xml">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Wattlas">
+  <link rel="manifest" href="../Jouer/jeu.webmanifest">
   <link rel="stylesheet" href="../Commun/vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="../Commun/css/style.css">
   <link rel="stylesheet" href="../Commun/css/game-mobile.css">
@@ -22,7 +26,7 @@
   <header class="topbar">
     <a class="brand" href="../index.html" title="Retour à l'accueil">
       <img src="../Commun/img/marque/course.svg" alt="" width="26" height="26">
-      <span>Wattlas</span><small class="brand-app" data-app="course">Course 3D réaliste</small>
+      <span>Wattlas</span><small class="brand-app" data-app="course">Course 3D</small>
     </a>
         <div class="top-actions" id="top-actions">
       <a class="btn ghost" href="../documentation.html" target="_blank" rel="noopener" title="Documentation" aria-label="Documentation"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg></a>
@@ -107,9 +111,6 @@
       </div>
 
       <div class="bottom" id="bottom">
-        <!-- grand écran, mode jeu : le profil est une vignette sur la carte, étirée par son bord haut (hauteur) et son bord droit (largeur) -->
-        <div class="vg-grip vg-top" id="game-prof-grip-h" role="separator" aria-orientation="horizontal" tabindex="0" title="Glisse vers le haut ou le bas pour régler la hauteur (double clic : par défaut, ↑ ↓ au clavier)"></div>
-        <div class="vg-grip vg-right" id="game-prof-grip-w" role="separator" aria-orientation="vertical" tabindex="0" title="Glisse vers la gauche ou la droite pour régler la largeur (double clic : par défaut, ← → au clavier)"></div>
         <div class="bottom-view" data-view="game">
           <div class="chart-head">
             <h3>Profil &amp; position</h3>
@@ -119,29 +120,14 @@
         </div>
       </div>
 
-      <!-- grand écran, mode jeu : puissance selon la durée (record du jour, étape en cours, disponible maintenant) sous le profil -->
-      <div class="game-curve" id="game-curve-wrap">
-        <div class="gc-grip" id="game-curve-grip" role="separator" aria-orientation="horizontal" tabindex="0" title="Glisse vers le haut ou le bas pour régler la hauteur (double clic : par défaut, ↑ ↓ au clavier)"></div>
-        <div class="vg-grip vg-right" id="game-curve-grip-w" role="separator" aria-orientation="vertical" tabindex="0" title="Glisse vers la gauche ou la droite pour régler la largeur (double clic : par défaut, ← → au clavier)"></div>
-        <div class="chart-head">
-          <h3>Puissance selon la durée</h3>
-          <span class="hint">Record du jour (forme, chutes, fringale, chaleur), meilleures moyennes de l'étape en cours et puissance encore disponible.</span>
-        </div>
-        <div class="chart-box" id="game-curve"></div>
-      </div>
     </section>
 
-    <!-- mode jeu, grand écran : poignée entre la carte et la bande latérale pour élargir la bande (et réduire la carte) -->
-    <div class="side-grip" id="side-grip" role="separator" aria-orientation="vertical" tabindex="0" title="Glisse vers la gauche pour agrandir la bande latérale, vers la droite pour la réduire (double clic : largeur par défaut, ← → au clavier)"></div>
-
     <aside class="side" id="side">
-      <!-- ============ JEU : écran de course (monde 3D réaliste, VirtualRide3DRealiste/monde/, par Commun/js/jeu/view3d.js) ============ -->
+      <!-- ============ JEU : écran de course (monde 3D, VirtualRide3DRealiste/monde/, par Commun/js/jeu/view3d.js) ============ -->
       <section class="panel" data-panel="game">
-        <h2>Course <small class="game-display-name">· 3D réaliste</small></h2>
+        <h2>Course <small class="game-display-name">· 3D</small></h2>
         <!-- mode équipe : une vignette par coureur de ton équipe, pour le suivre et basculer de l'un à l'autre (Commun/js/jeu/team-panel.js) -->
         <section class="team-panel" id="team-panel" aria-label="Ton équipe" hidden></section>
-        <!-- sections du panneau : classements, puis (grand écran, selon leur réglage) statistiques, profil d'élévation et puissance selon la durée ;
-             l'ordre se règle dans la fenêtre de configuration de chaque bloc (propriété order de chaque section) -->
         <div class="game-side-charts" id="game-side-charts">
         <div class="game-classif-sec" id="game-classif-sec">
         <!-- classements de la course : étape (au temps, en direct), points, montagne, passages -->
@@ -173,7 +159,6 @@
           <div><kbd>Espace</kbd> pause</div>
           <div><kbd>A</kbd> pilote auto</div>
           <div><kbd>←</kbd> <kbd>→</kbd> changer de rang</div>
-          <div><kbd>Z</kbd> zoom peloton</div>
         </div>
         <!-- avant le départ : les derniers réglages de la course (la partie se configure sur la page Jeu), la connexion du capteur ou du GPS -->
         <div class="game-setup game-lobby">

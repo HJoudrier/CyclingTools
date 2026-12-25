@@ -1,6 +1,6 @@
 /* Virtual Ride 3D Réaliste — calcul du terrain dans un fil à part (Web Worker classique), pour ne jamais ralentir l'image.
    Le monde est celui de Bike3D : le même tracé (B3D.Route), le même paysage (B3D.Landscape, même graine) — relief, rivières, lacs,
-   villages, champs, forêts —, dont les fichiers sont chargés depuis l'univers cartoon (VirtualRide3D/univers/js/). Au-delà de ~1 km
+   villages, champs, forêts —, dont les fichiers sont chargés depuis Commun/js/monde/. Au-delà de ~1 km
    de la route, où le calcul de Bike3D devient très lent, un champ lointain prend le relais : l'altitude de la route diffusée sur une
    grille (« push-pull »), la distance à la route (chanfrein) et des chaînes de montagnes, pour un horizon de plusieurs kilomètres.
    Au-delà de 60 m de la route, un filtre d'érosion creuse ravins et couloirs dans la pente ; les tuiles lointaines emportent en plus
@@ -265,7 +265,7 @@ function sampleAt(x, z, o, minWave) {
     slopes.shape(x, z, o, minWave, d < REACH ? 1 - smoothstep(NEAR, REACH, d) : 0);
     const t = smoothstep(NEAR, 1050, d) * keep;
     if (t > 0) o.h = o.h * (1 - t) + _sl.h * t;
-    // les abords de la route restent ceux du cartoon : l'érosion ne creuse qu'à partir de 60 m
+    // les abords de la route restent ceux de landscape.js : l'érosion ne creuse qu'à partir de 60 m
     ero *= smoothstep(60, 330, o.D) * keep;
   } else {
     o.h = _sl.h;

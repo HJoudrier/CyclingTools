@@ -1,7 +1,7 @@
 /* Virtual Ride 3D Réaliste — vitrine (vitrine.html) : le vélo et le cycliste réalistes, équipés comme ils rouleront dans la course,
    pédalent sur place dans un studio photo (fond uni de la couleur de la page, éclairage doux de studio, ombre au sol). On tourne
    autour en glissant (souris ou doigt), on s'approche à la molette ou en pinçant, un double-clic revient à la vue de départ ; sans
-   geste, la caméra tourne doucement. Même protocole que la vitrine de Bike3D (VirtualRide3D/univers/js/showroom.js) :
+   geste, la caméra tourne doucement. Protocole (magasin : PaceYourRide/js/tab-shop.js ; réglages : Commun/js/jeu/gear-edit.js) :
      PaceYourRide → vitrine : gear {gear, color, bg, dark, rider} ; run {on}
      vitrine → PaceYourRide : hello {view: 'showroom'} ; status {state: 'ready'}
    Ouverte seule, elle lit l'équipement dans l'adresse : vitrine.html?frame=tt&wheels=disc&position=tt_pro&helmet=tt&sex=f…

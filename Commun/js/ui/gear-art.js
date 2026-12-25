@@ -5,7 +5,7 @@
  * Ce module choisit les images selon l'équipement monté et les affiche ; une nouvelle combinaison ne remplace
  * l'ancienne qu'une fois toutes ses images chargées.
  * Pour ajouter une photo : un PNG au cadre PHOTO dans Commun/img/bike/ et une entrée dans PHOTOS.
- * gear3d donne le même équipement au vélo en 3D de Bike3D (vitrine du magasin, vue 3D du mode jeu). */
+ * gear3d donne le même équipement au vélo en 3D (vitrine du magasin, vue 3D du mode jeu). */
 (function (PYR) {
   'use strict';
 
@@ -95,7 +95,7 @@
   }
 
   /**
-   * Équipement du vélo et du cycliste en 3D (le cycliste de Bike3D : vitrine du magasin et vue 3D du mode jeu) : le modèle de cadre et de
+   * Équipement du vélo et du cycliste en 3D (vitrine du magasin et vue 3D du mode jeu) : le modèle de cadre et de
    * roues du magasin (ceux choisis, sinon ceux de référence pour le réglage), les pneus, la position, le casque, la tenue, les lunettes,
    * les chaussettes et les chaussures, et le sexe du cycliste (profil de la page Athlète : une cycliste a sa morphologie). opts :
    * {rider, bike, picks}.

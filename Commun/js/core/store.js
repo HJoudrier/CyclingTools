@@ -3,7 +3,7 @@
 (function (PYR) {
   'use strict';
 
-  // chaque application (PaceYourRide, VirtualRide2D, VirtualRide3D, Compteur) a son propre projet dans le stockage local : PYR.storageNs, posé par Commun/js/boot.js
+  // chaque application (PaceYourRide, VirtualRide3DRealiste, Compteur) a son propre projet dans le stockage local : PYR.storageNs, posé par Commun/js/boot.js
   // (PaceYourRide garde les clés historiques 'paceyourride.v1…'). Les applications ne s'échangent leurs données que par Dropbox (cloud.js).
   const NS = PYR.storageNs || 'paceyourride';
   const KEY = NS + '.v1';
@@ -54,8 +54,8 @@
       countdown: 5,            // décompte avant le départ (s, temps réel ; 0 : aucun), affiché sur l'écran de course
       bots: 3, botLevel: 'equal', events: true, form: true, fuel: true, pullSec: 30,
       // niveau de réalisme : 'arcade' (effort, endurance = glycogène, effort court = W′ ; ni chaleur, ni courbe de puissance record, ni hydratation)
-      // ou 'simulation' (le modèle complet, selon les options ci-dessous) ; Course 3D (cartoon) commence en arcade
-      realism: PYR.appId === 'jeu3d' ? 'arcade' : 'simulation',
+      // ou 'simulation' (le modèle complet, selon les options ci-dessous)
+      realism: 'simulation',
       // Course 3D : trajectoire du coureur piloté : 'auto' (pilote automatique, à la corde) ou 'manual'
       // (le joueur la pilote : flèches, manette, gyroscope, contrôleurs VR ; il freine lui-même), voir engine/steer.js
       steer: 'auto',
@@ -65,22 +65,14 @@
       source: 'avatar',        // présence dans la course (presence.js) : avatar ou home-trainer (watts mesurés)
       trainerSim: true,        // home-trainer FTMS : il reçoit la pente, le vent et l'abri du peloton
       northUp: false,          // carte : nord en haut (boussole) ; sinon elle suit l'orientation du cycliste, comme le compteur
-      showTte: true,           // HUD : afficher la durée tenable (« Tenable », TTE) ; décoché, elle est masquée
       peloton: true,           // peloton en deux dimensions : coureurs côte à côte sur la largeur de la route, éventails (peloton.js) ; toujours vrai
       grip: true,              // physique des virages : inclinaison, adhérence des pneus, glissades (handling.js) ; toujours vraie, les défis et directs déjà créés gardent leur règle
       physio: true,            // modèle physiologique (avec l'alimentation) : glycogène par fibres, glycémie, chaleur, eau, fatigue, caféine
       fx: true,                // animations météo sur la carte (pluie, battement des manches à air)
       pick: { route: '', athlete: '', bike: '', outfit: '' },   // jeux : éléments de la bibliothèque choisis (identifiants ; '' : réglages par défaut, ou le premier proposé)
-      gearEdit: {},            // VirtualRide3D : matériel modifié sur la vue 3D (catégorie du catalogue, ou 'position' → article), repris après chaque choix (gear-edit.js)
+      gearEdit: {},            // matériel modifié sur la vue 3D (catégorie du catalogue, ou 'position' → article), repris après chaque choix (gear-edit.js)
       weatherMode: 'random',   // jeux : météo 'random' (aléatoire évolutive) ou 'date' (celle d'un jour et d'une heure)
       weatherSeed: 0,          // jeux : graine du temps aléatoire
-      // Virtual Ride 3D, « Ciel et Météo » : source de la météo ('course' : celle du parcours, 'real' : prévisions réelles, 'game' : celle du jeu), temps et vent
-      // du jeu (soleil, nuageux, pluie, orage, neige, random ; calm, breeze, strong, storm, random), vitesse du temps du ciel (secondes de ciel par seconde de course ; 0 : figé)
-      skyMode: 'game', skyWeather: 'random', skyWind: 'random', skyFlow: 1,
-      view3dQuality: 'medium', // VirtualRide3D : qualité du parcours (paysage) dans la vue 3D : 'low' rapide, 'medium' normale, 'high' belle
-      view3dDetail: 'auto',    // VirtualRide3D : niveau de détail des cyclistes : 'auto' (suit la qualité), 'simple', 'detailed', 'realistic'
-      view3dRelief: 'procedural', // VirtualRide3D : relief du paysage : 'procedural' inventé, 'real' celui de la carte autour du vrai parcours
-      display: '2d',           // écran de course : '2d' la carte (VirtualRide2D), '3d' l'univers de Bike3D (VirtualRide3D)
       // limites en « Dans les roues » / « Suivre les attaques » (en %) : on se laisse décrocher plutôt que de passer sous ce W′ (0 : aucune limite)
       // ou de dépasser cette part de la courbe de puissance record (100 : aucune limite)
       followW: 0, followPpr: 100,
@@ -105,27 +97,19 @@
     },
     shop: {},                // magasin : article acheté par catégorie (cadre, roues…)
     challenges: {},          // défis en différé (id → défi)
+    challengesAdopted: false, // ceux des anciens jeux (carte 2D, cartoon) ont été repris
     activeChallenge: null,
     // chartH : hauteurs de graphiques réglées par l'utilisateur, en px — « graphique » ou « graphique:panneau » → hauteur
     // curveScale / curveYScale : échelle des durées / des puissances de la courbe de puissance record (page Athlète) : 'log' ou 'lin'
     // poi : surcouches de la carte cochées (water, bakery, cafe : points d'eau, boulangeries, cafés)
-    ui: { tab: 'route', baseLayer: null, poi: { water: false, bakery: false, cafe: false }, center: null, zoom: null, shopPage: 'bike', chartH: {}, curveScale: 'log', curveYScale: 'log', gameProfile: true, gameCurve: true, gameStats: true,
-      // mode jeu, grand écran : vrai pour afficher le profil / la puissance selon la durée dans le panneau de droite, sous le classement, plutôt que sur la carte
-      gameProfileSide: false, gameCurveSide: false, gameStatsSide: false,
-      // mode jeu, grand écran : largeur (px) de la bande latérale réglée à la poignée, 0 pour la largeur par défaut
-      gameSideW: 0,
-      // mode jeu, grand écran : ordre des blocs (classement, statistiques, profil d'élévation, puissance selon la durée), du premier au dernier, dans la
-      // bande latérale comme dans la colonne de gauche de la carte
-      gameOrder: ['classif', 'stats', 'profile', 'curve'],
+    ui: { tab: 'route', baseLayer: null, poi: { water: false, bakery: false, cafe: false }, center: null, zoom: null, shopPage: 'bike', chartH: {}, curveScale: 'log', curveYScale: 'log',
       // page Athlète : sortie simulée du modèle physiologique (durée h, intensité % CP2, glucides g/h, boisson mL/h, sodium mmol/L,
       // température °C, humidité %, soleil W/m², altitude m, caféine mg/kg)
       physSim: { h: 4, pct: 70, cho: 60, fluid: 500, na: 20, T: 20, rh: 50, sun: 300, alt: 200, caf: 0 },
-      // mode jeu, grand écran : les statistiques en vignettes (une carte par donnée) plutôt qu'en liste
-      gameStatsTiles: false,
-      // magasin : le vélo en 3D (vitrine de Bike3D) ou en photos
+      // magasin : le vélo en 3D (vitrine du monde 3D) ou en photos
       shopView: '3d',
-      // Course 3D (cartoon) : éléments du HUD superposé à la vue 3D (Commun/js/jeu/hud3d.js), chacun désactivable dans le menu (Échap)
-      hud3d: { redEdge: true, markers: true, breath: true, vibe: true, guide: true, power: true, speed: true, hr: true, draft: true, grade: true, togo: true, time: false, banner: true, next: true, wx: false, rank: true, riders: true } },
+      // éléments du HUD superposé à la vue 3D (Commun/js/jeu/hud3d.js), chacun désactivable dans le menu (Échap)
+      hud3d: { redEdge: true, vibe: true, power: true, speed: true, hr: true, draft: true, grade: true, togo: true, time: false, banner: true, next: true, wx: false, rank: true, riders: true } },
   });
 
   const listeners = Object.create(null);
@@ -187,6 +171,7 @@
         console.warn('Lecture de la sauvegarde impossible', e);
         this.state = defaults();
       }
+      if (PYR.appId === 'jeu3dr') adoptChallenges(this.state);
     },
 
     reset() {
@@ -239,6 +224,18 @@
       return this.state.rider;
     },
   };
+
+  /** Défis lancés dans les anciens jeux (carte 2D, cartoon) : repris une fois, sans toucher à leurs sauvegardes. */
+  function adoptChallenges(state) {
+    if (state.challengesAdopted) return;
+    state.challengesAdopted = true;
+    for (const ns of ['paceyourride.jeu3d', 'paceyourride.jeu2d']) {
+      try {
+        const old = (JSON.parse(PYR.kv.getItem(ns + '.v1')) || {}).challenges || {};
+        for (const id of Object.keys(old)) if (!Object.prototype.hasOwnProperty.call(state.challenges, id)) state.challenges[id] = old[id];
+      } catch (e) { /* pas de partie de ce jeu, ou illisible */ }
+    }
+  }
 
   /** Sauvegarde d'avant la « forme » : l'ancienne marge de sécurité (%) devient une forme de 100 − marge. */
   function upgrade(obj) {

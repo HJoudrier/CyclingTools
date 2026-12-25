@@ -6,9 +6,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="referrer" content="strict-origin-when-cross-origin"> <!-- requis par la politique d'usage des tuiles OSM -->
   <meta name="theme-color" content="#181428">
-  <title>Course 3D réaliste — Wattlas</title>
-  <meta name="description" content="Choisis ton parcours (en 3D), ton athlète et la météo, règle ta partie, puis cours-la dans un monde 3D réaliste (PC, consoles, téléphone).">
+  <title>Course 3D — Wattlas</title>
+  <meta name="description" content="Choisis ton parcours (en 3D), ton athlète et la météo, règle ta partie, puis cours-la dans un monde 3D animé ou réaliste (PC, consoles, téléphone).">
   <link rel="icon" href="../Commun/img/marque/course.svg" type="image/svg+xml">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Wattlas">
+  <link rel="manifest" href="../Jouer/jeu.webmanifest">
   <link rel="stylesheet" href="../Commun/vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="../Commun/css/style.css">
   <link rel="stylesheet" href="../Commun/css/game-mobile.css">
@@ -42,7 +46,7 @@
   </header>
 
   <main class="gs">
-    <header class="gs-tete"><h1>Course 3D réaliste</h1><p>Les réglages fins de la partie.</p></header>
+    <header class="gs-tete"><h1>Course 3D</h1><p>Les réglages fins de la partie.</p></header>
     <!-- ============ LA PARTIE : le parcours et le coureur de l'écran de jeu, et où les changer (js/jeu/game-setup.js) ============ -->
     <section class="gs-partie" aria-label="La partie">
       <div id="gs-routes"></div>
@@ -103,10 +107,9 @@
           <div><kbd>Espace</kbd> pause</div>
           <div><kbd>A</kbd> pilote auto</div>
           <div><kbd>←</kbd> <kbd>→</kbd> changer de rang</div>
-          <div><kbd>Z</kbd> zoom peloton</div>
         </div>
       <div class="game-setup" data-vue="*">
-        <h3 data-vue="affichage">Temps et caméra</h3>
+        <h3 data-vue="affichage">Temps</h3>
         <div class="grid2">
           <div>
           <div class="field"><label for="g-speed">Vitesse du temps</label>
@@ -133,7 +136,6 @@
           </div>
           <div class="field checks">
             <label><input type="checkbox" id="g-ghost" data-bind="game.ghost"> Fantôme (plan optimal)</label>
-            <label><input type="checkbox" id="g-follow" data-bind="game.follow"> Caméra qui suit</label>
           </div>
         </div>
         <h3 data-vue="pilotage">Ta présence dans la course</h3>
@@ -145,6 +147,19 @@
         </div>
         <p class="hint">Avec un home-trainer, tu connectes ton capteur de puissance sur l'écran de course, juste avant le départ.
           Avatars et home-trainers se retrouvent dans la même course en direct ; les cyclistes qui roulent pour de vrai y participent avec le GPS de leur Compteur (« Rejoindre une partie »).</p>
+        <h3 data-vue="pilotage">Niveau de réalisme</h3>
+        <div class="seg-control gs-seg" id="gs-realism" role="radiogroup" aria-label="Niveau de réalisme">
+          <button type="button" data-realism="arcade" aria-pressed="false" title="L'intensité de l'effort, l'endurance (glycogène) et l'effort court (W′) ; ni chaleur, ni courbe de puissance record, ni hydratation">Arcade</button>
+          <button type="button" data-realism="simulation" aria-pressed="true" title="Le modèle complet : courbe de puissance record, chaleur, hydratation, et le modèle physiologique détaillé si tu le coches">Simulation</button>
+        </div>
+        <p class="hint" id="gs-realism-note"></p>
+        <div class="field"><label for="g-steer">Trajectoire de ton coureur</label>
+          <select id="g-steer" data-bind="game.steer">
+            <option value="auto">Automatique : le pilote prend les virages à la corde, remonte, évite les chutes et freine pour toi</option>
+            <option value="manual">Manuelle : tu pilotes (← → et F, manette, téléphone incliné, contrôleurs VR) et tu freines</option>
+          </select>
+          <p class="hint">Se change aussi en course (vignette de ton coureur, touche V). En manuelle, le temps passe à ×1 ; un virage pris trop vite fait sortir de la route, et une sortie de route fait souvent chuter, d'autant plus qu'on va vite.</p>
+        </div>
         <h3 data-vue="course">Course</h3>
         <div class="grid2">
           <div class="field"><label for="g-bots">Coureurs virtuels (0 à 89 : un peloton de 90 avec toi)</label>
@@ -168,7 +183,6 @@
             <label><input type="checkbox" id="g-fx" data-bind="game.fx"> Animations météo (pluie, battement des manches à air)</label>
             <label><input type="checkbox" id="g-form" data-bind="game.form"> Forme du jour tirée au hasard</label>
             <label><input type="checkbox" id="g-fuel" data-bind="game.fuel"> Alimentation et hydratation</label>
-            <label title="Durée pendant laquelle tu peux encore tenir ta puissance actuelle, dans le HUD (« Tenable ») : décoche pour la masquer"><input type="checkbox" id="g-tte" data-bind="game.showTte"> Afficher la durée tenable (TTE) dans le HUD</label>
             <label title="Avec l'alimentation : glycogène des fibres lentes et rapides et du foie, glycémie, température du corps, sueur et sodium, fatigue des fibres, altitude, caféine (page Athlète, carte athlète)"><input type="checkbox" id="g-physio" data-bind="game.physio"> Modèle physiologique détaillé (avec l'alimentation)</label>
           </div>
           <div class="field"><label for="g-pull">Durée d'un relais</label>
@@ -211,8 +225,8 @@
         </div>
       </div>
     </section>
-    <!-- la qualité du monde réaliste suit l'appareil (monde/js/quality.js) ; Commun/js/jeu/game-setup.js n'en dépend pas -->
-    <p class="hint gs-gpu" data-vue="affichage" id="gs-gpu">Ce jeu montre la course dans un <b>monde 3D réaliste</b> : lumière et ciel physiques, ombres portées, herbe, forêts, eau, pluie et nuit. La qualité suit l'appareil : complète sur un <b>PC</b> ou une <b>console de salon</b> avec une carte graphique, allégée sur une <b>console portable</b>, une tablette ou un <b>téléphone</b> récent (WebGL 2) ; elle se change en course (menu, onglet « Affichage »). Si la vue saccade, <a href="../VirtualRide3D/index.html">Course 3D</a> (cartoon) est plus légère.</p>
+    <!-- la qualité du monde 3D suit l'appareil (monde/js/quality.js) ; Commun/js/jeu/game-setup.js n'en dépend pas -->
+    <p class="hint gs-gpu" data-vue="affichage" id="gs-gpu">La course se montre dans un monde 3D, en style <b>Animé</b> ou <b>Réaliste</b> : lumière et ciel physiques, ombres portées, herbe, forêts, eau, pluie et nuit. La qualité suit l'appareil : complète sur un <b>PC</b> ou une <b>console de salon</b> avec une carte graphique, allégée sur une <b>console portable</b>, une tablette ou un <b>téléphone</b> récent (WebGL 2) ; elle se change en course (menu, onglet « Affichage »). Si la vue saccade, choisis le style Animé, le plus fluide au téléphone, ou une qualité plus basse.</p>
     <!-- Dropbox : d'où viennent les parcours et les athlètes (js/jeu/game-setup.js) -->
     <section class="gs-cloud" data-vue="*" id="gs-cloud" aria-live="polite"></section>
   </main>

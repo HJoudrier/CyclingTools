@@ -31,20 +31,13 @@ test('réaliste : une application à part (chargeur, pages, portail, déploiemen
   for (const f of ['index.html', 'vitrine.html']) assert.match(fs.readFileSync(path.join(ROOT, 'VirtualRide3DRealiste/monde', f), 'utf8'), /"three": "\.\/vendor\/three\/three\.module\.min\.js"/);
 });
 
-test('réaliste : l\'écran de course ouvre le monde réaliste, l\'univers cartoon reste celui de Virtual Ride 3D', () => {
+test('réaliste : l\'écran de course ouvre le monde 3D, dans la page ou dans une fenêtre à part', () => {
   globalThis.PYR = globalThis.PYR || {};
   require(path.join(ROOT, 'Commun/js/core/util.js'));
   require(path.join(ROOT, 'Commun/js/jeu/view3d.js'));
   const V3 = PYR.view3d;
-  const was = PYR.appId;
-  PYR.appId = 'jeu3dr';
-  assert.equal(V3.universe().url, 'VirtualRide3DRealiste/monde/index.html');
+  assert.match(V3.urlOf(false), /VirtualRide3DRealiste\/monde\/index\.html\?pyr$/);
   assert.match(V3.urlOf(true), /VirtualRide3DRealiste\/monde\/index\.html\?pyr&hud=1$/);
-  PYR.appId = 'jeu3d';
-  assert.equal(V3.universe().url, 'VirtualRide3D/univers/index.html');
-  PYR.appId = 'jeu2d';
-  assert.equal(V3.universe().url, 'VirtualRide3D/univers/index.html', 'la fenêtre à part de la carte : l\'univers cartoon');
-  PYR.appId = was;
 });
 
 test('réaliste : avec une météo datée, la vue reçoit l\'heure et le jour de l\'année', () => {
@@ -123,27 +116,8 @@ test('réaliste : temps affiché d\'après la pluie de la course, voies sans che
 
 /* ---------- vélos et cyclistes ---------- */
 
-/** Bike3D (univers cartoon) chargé à part, pour comparer les cotes des cadres. */
-function bike3dCyclist() {
-  const vm = require('vm');
-  const BIKE3D = path.join(ROOT, 'VirtualRide3D', 'univers');
-  const noop = new Proxy(function () {}, { get: (t, k) => (k === 'measureText' ? () => ({ width: 10 }) : noop), apply: () => undefined, set: () => true });
-  const ctx = { console: { log() {}, warn() {}, error() {} }, document: { createElement: () => ({ width: 0, height: 0, getContext: () => noop }) } };
-  ctx.window = ctx;
-  vm.createContext(ctx);
-  for (const f of ['vendor/three.min.js', 'js/util.js', 'js/toon.js', 'js/anatomy.js', 'js/cyclist.js']) vm.runInContext(fs.readFileSync(path.join(BIKE3D, f), 'utf8'), ctx, { filename: f });
-  return ctx.B3D.Cyclist;
-}
-
-test('réaliste : les cadres ont les cotes de Bike3D (selle, douille, boîtier, bidon, passage de roue du chrono)', async () => {
+test('réaliste : équipement du vélo et place du coureur', async () => {
   const K = await imp('bike.js');
-  const C = bike3dCyclist();
-  for (const id of C.GEAR.frames) {
-    const a = K.frameLayout(id), b = C.layout(id);
-    for (const k of ['BB', 'saddle', 'htTop', 'htBot', 'stTop', 'frontAxle', 'rearAxle']) assert.ok(a[k].distanceTo(b[k]) < 1e-9, `${id} : ${k}`);
-    assert.ok(Math.abs(a.dtHalf - b.dtHalf) < 1e-12, `${id} : tube oblique`);
-    assert.equal(!!a.arc, !!b.arc, `${id} : tube oblique qui épouse la roue`);
-  }
   // l'équipement inconnu prend des valeurs sûres
   const g = K.normGear({ frame: 'fusée', position: 'superman', sex: 'x' });
   assert.equal(g.frame, 'aero'); assert.equal(g.position, 'hoods'); assert.equal(g.sex, 'm');
@@ -475,12 +449,12 @@ test('réaliste : le corps (dos d\'un seul arc sans bosse, épaules rattachées 
 
 test('réaliste : la route lissée passe par les points de Bike3D, tangentes unitaires', async () => {
   const vm = require('vm');
-  const U = path.join(ROOT, 'VirtualRide3D', 'univers');
+  const U = path.join(ROOT, 'Commun');
   const ctx = { console };
   ctx.window = ctx;
   vm.createContext(ctx);
-  for (const f of ['js/util.js', 'js/route.js']) vm.runInContext(fs.readFileSync(path.join(U, f), 'utf8'), ctx, { filename: f });
-  const xml = fs.readFileSync(path.join(U, 'samples/col-hors-categorie.gpx'), 'utf8');
+  for (const f of ['js/monde/util.js', 'js/monde/route.js']) vm.runInContext(fs.readFileSync(path.join(U, f), 'utf8'), ctx, { filename: f });
+  const xml = fs.readFileSync(path.join(U, 'donnees/parcours-demo/col-hors-categorie.gpx'), 'utf8');
   const pts = [...xml.matchAll(/lat="([\d.-]+)" lon="([\d.-]+)">\s*<ele>([\d.-]+)/g)].map((m) => ({ lat: +m[1], lon: +m[2], ele: +m[3] }));
   const route = new ctx.B3D.Route({ name: 'hc', points: pts });
   const { RoadPath } = await imp('road.js');

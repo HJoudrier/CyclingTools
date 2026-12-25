@@ -9,7 +9,7 @@ const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
-const APPS = ['VirtualRide2D', 'VirtualRide3D', 'VirtualRide3DRealiste'];
+const APPS = ['VirtualRide3DRealiste'];
 
 test('pages de choix : l\'étape « Équipe » (deux modes, zone de l\'équipe, note), la feuille de style', () => {
   for (const app of APPS) {

@@ -16,8 +16,6 @@
   const LIVE_SEND_MS = 200; // direct : une position envoyée toutes les 200 ms
   const PAINT_3D_MS = 28, HUD_3D_MS = 160; // vue 3D par-dessus la carte : envois à la vue et rafraîchissement du HUD (ms)
   const STEP_BUDGET_MS = 9; // temps maximal passé à simuler entre deux images (gros pelotons à grande vitesse)
-  const CURVE_MAX = PYR.charts.RaceCurveChart.MAX; // puissance selon la durée : un point par seconde, de 1 s à 5 h
-  const curveDurations = new Map();               // xmax → [1, 2 … xmax]
   const FWD_TAUS = [5, 15, 60, 300, 1200, 3600]; // durées (s) de la courbe « disponible à partir de maintenant »
   const TTE_HELP = 'Durée pendant laquelle tu peux encore tenir ta puissance actuelle : le plus petit du temps avant épuisement de W′ et du temps avant d\'être limité par la courbe de puissance record.';
   const U = PYR.util, D = PYR.dom, store = PYR.store, R = PYR.raceData, Race = PYR.race, Tac = PYR.tactics, Fu = PYR.fuel, Pel = PYR.peloton;
@@ -246,9 +244,6 @@
       $('#hud-drink').addEventListener('click', () => T.drink());
       $('#hud-feed').addEventListener('click', () => T.feed());
       PYR.weatherFx.attach($('.map-wrap')); // animation de la pluie par-dessus la carte
-      G.curve = new PYR.charts.RaceCurveChart($('#game-curve')); // grand écran : puissance selon la durée, sous le profil
-      T.bindCurveGrip();
-      T.bindSideGrip();
       T.bindGauge();
       T.buildTactics();
       document.addEventListener('keydown', (e) => T.onKey(e));
@@ -333,7 +328,6 @@
       if (!on) {
         if (G.tiltHandler) window.removeEventListener('deviceorientation', G.tiltHandler);
         G.tiltHandler = null; G.tiltOn = false; G.tilt = null;
-        mobile('tiltOffset', 0);
         mobile('refresh');
         return false;
       }
@@ -350,14 +344,12 @@
       }
       const Tilt = PYR.tilt;
       G.tilt = Tilt.create();
-      let seen = false, shown = 0;
+      let seen = false;
       G.tiltHandler = (e) => {
         if (e.beta === null || e.beta === undefined || e.gamma === null || e.gamma === undefined) return;
         seen = true;
         const ang = (window.screen && screen.orientation && Number.isFinite(screen.orientation.angle)) ? screen.orientation.angle : Number(window.orientation) || 0;
         const dir = Tilt.feed(G.tilt, Tilt.rollFrom(e.alpha || 0, e.beta, e.gamma, ang), performance.now());
-        const off = Math.round(Tilt.offset(G.tilt));
-        if (off !== shown) { shown = off; mobile('tiltOffset', off); }
         if (dir && G.running && G.me && G.me.lat && !G.finished) T.nudge(dir);
       };
       window.addEventListener('deviceorientation', G.tiltHandler);
@@ -638,7 +630,6 @@
       T.applySteer();
       G.acc = 0; G.renderS = 0; G.pHist = []; G.savedHist = []; G.tteKey = null; G.surfKey = undefined;
       G.boostT = 0;
-      G.best = new Float64Array(CURVE_MAX); G.lastCurve = 0;
       G.slowUntil = 0; G.holdUntil = 0; G.zoneSeen = new Set(); G.zoneNow = null; G.slowed = false;
       G.usedAuto = G.auto;
       G.gaugeMax = Math.max(600, Math.ceil(G.me.athlete.pmax / 100) * 100);
@@ -966,10 +957,6 @@
       if (G.pHist.length > 5) G.pHist.shift();
       G.savedHist.push(me.savedW);
       if (G.savedHist.length > 3) G.savedHist.shift();
-      // meilleures moyennes de puissance de l'étape, pour chaque durée déjà roulée (fenêtre se terminant à cette seconde)
-      const Hh = G.st.hist, tt = G.st.t;
-      const dmax = tt < CURVE_MAX ? tt : CURVE_MAX, best = G.best;
-      for (let d = 1; d <= dmax; d++) { const a = (Hh[tt] - Hh[tt - d]) / d; if (a > best[d - 1]) best[d - 1] = a; }
       T.updateSlow();
       T.watchSurface();
     },
@@ -1184,15 +1171,8 @@
         G.feel = { at: nowMs, hr: fs && Number.isFinite(fs.hr) ? fs.hr : undefined, e: fs ? fs.energy : undefined, mates };
       }
       const mate = (id) => G.feel.mates.get(id);
-      // aide à la trajectoire (trajectoire manuelle) : la corde et la vitesse conseillée sur les 80 m à venir
-      const guideOn = PYR.hud3d && PYR.hud3d.fx && T.steerable() && me.lat && me.lat.manual && !me.incident && !me.finished && (PYR.hud3d.fx() || {}).gd;
-      if (!guideOn) G.guide = null;
-      else if (!G.guide || nowMs - G.guide.at > 200) G.guide = Object.assign(PYR.steer.guide(G.ctx.course, me.st.s, Object.assign({ cond: me.cond, maxHalf: me.lat.edgeMax },
-        G.race && G.race.rules.grip ? { grip: PYR.handling.PASS * (me.lat.mu || PYR.handling.MU_REF) * PYR.handling.G, line: (x) => PYR.handling.lineAt(G.ctx.course, x).y } : null)), { at: nowMs });
       PYR.view3d.publish({
-        guide: G.guide || undefined,
-        fx: PYR.hud3d && PYR.hud3d.fx ? PYR.hud3d.fx() : undefined,
-        course: G.ctx.course, cps: G.cps, feed: G.feed, t, sky: PYR.view3d.skySettings(store.state),
+        course: G.ctx.course, cps: G.cps, feed: G.feed, t,
         k: T.effScale(timeScale()),
         run: G.running && !G.finished && performance.now() >= G.holdUntil,
         me: {
@@ -1533,119 +1513,6 @@
     },
 
     /**
-     * Poignée entre la carte et la bande latérale (grand écran) : glisser vers la gauche agrandit la bande et réduit la carte, vers la droite
-     * l'inverse ; double clic : largeur par défaut ; ← → au clavier. La largeur est enregistrée (0 = par défaut) et reste dans des bornes
-     * qui gardent une carte et une bande utilisables, même après un redimensionnement de la fenêtre.
-     */
-    bindSideGrip() {
-      const grip = $('#side-grip');
-      if (!grip) return;
-      const root = document.documentElement;
-      const MIN = 340;
-      const maxW = () => Math.max(MIN, Math.min(Math.round(innerWidth * 0.7), innerWidth - 420)); // la carte garde 420 px au moins
-      const clampW = (w) => Math.min(maxW(), Math.max(MIN, Math.round(w)));
-      const defaultW = () => parseFloat(getComputedStyle(root).getPropertyValue('--side-w')) || 420;
-      const refit = () => { try { PYR.map.map.invalidateSize({ pan: false }); } catch (e) { /* carte pas encore prête */ } };
-      const apply = (w) => {
-        if (w) root.style.setProperty('--game-side-w', clampW(w) + 'px'); else root.style.removeProperty('--game-side-w');
-        refit();
-      };
-      const current = () => parseFloat(getComputedStyle($('#side')).width) || defaultW();
-      const save = (w) => { store.set('ui.gameSideW', w ? clampW(w) : 0, true); };
-      apply(store.state.ui.gameSideW);
-      window.addEventListener('resize', () => apply(store.state.ui.gameSideW));
-      let drag = null;
-      grip.addEventListener('pointerdown', (e) => {
-        grip.setPointerCapture(e.pointerId);
-        drag = { x0: e.clientX, w0: current() };
-        grip.classList.add('drag');
-        document.body.classList.add('side-resizing');
-        e.preventDefault();
-      });
-      grip.addEventListener('pointermove', (e) => {
-        if (!drag) return;
-        apply(drag.w0 + (drag.x0 - e.clientX)); // vers la gauche : bande plus large
-      });
-      const end = () => {
-        if (!drag) return;
-        drag = null;
-        grip.classList.remove('drag');
-        document.body.classList.remove('side-resizing');
-        save(current());
-        refit();
-      };
-      grip.addEventListener('pointerup', end);
-      grip.addEventListener('pointercancel', end);
-      grip.addEventListener('dblclick', () => { apply(0); save(0); });
-      grip.addEventListener('keydown', (e) => {
-        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-        e.preventDefault();
-        const w = current() + (e.key === 'ArrowLeft' ? 20 : -20);
-        apply(w); save(w);
-      });
-    },
-
-    /** Poignée au-dessus du graphique de puissance : glisser vers le haut l'agrandit, vers le bas le réduit (hauteur enregistrée). */
-    bindCurveGrip() {
-      const cc = PYR.chartConfig;
-      /** Poignée de bord : `size()` donne la taille actuelle, `set(px|null)` la règle ; `sign` : +1 si tirer vers le haut / la droite agrandit. */
-      const bind = (grip, axis, size, set, sign) => {
-        if (!grip) return;
-        const pos = (e) => (axis === 'y' ? e.clientY : e.clientX);
-        let drag = null;
-        grip.addEventListener('pointerdown', (e) => {
-          grip.setPointerCapture(e.pointerId);
-          drag = { p0: pos(e), s0: size() };
-          e.preventDefault();
-        });
-        grip.addEventListener('pointermove', (e) => {
-          if (drag) set(drag.s0 + sign * (pos(e) - drag.p0));
-        });
-        const end = () => { drag = null; };
-        grip.addEventListener('pointerup', end);
-        grip.addEventListener('pointercancel', end);
-        grip.addEventListener('dblclick', () => set(null)); // retour à la taille par défaut
-        grip.addEventListener('keydown', (e) => {
-          const k = axis === 'y' ? { ArrowUp: 20, ArrowDown: -20 } : { ArrowRight: 20, ArrowLeft: -20 };
-          if (!(e.key in k)) return;
-          e.preventDefault();
-          set(size() + k[e.key]);
-        });
-      };
-      const box = $('#game-curve'), prof = $('#game-chart');
-      bind($('#game-curve-grip'), 'y', () => box.getBoundingClientRect().height, (px) => cc.setHeight('gamecurve', px), -1);
-      // la vignette du profil : bord haut = hauteur du tracé, bord droit = largeur (grand écran)
-      bind($('#game-prof-grip-h'), 'y', () => prof.getBoundingClientRect().height, (px) => cc.setHeight('game', px), -1);
-      bind($('#game-prof-grip-w'), 'x', () => $('#bottom').getBoundingClientRect().width, (px) => cc.setWidth('game', px), 1);
-      // la puissance selon la durée, sous le profil : même réglage de largeur
-      bind($('#game-curve-grip-w'), 'x', () => $('#game-curve-wrap').getBoundingClientRect().width, (px) => cc.setWidth('gamecurve', px), 1);
-    },
-
-    /**
-     * Puissance selon la durée (grand écran) : record de référence et record du jour (forme, chutes, fringale, chaleur),
-     * meilleures moyennes de l'étape en cours, et ce qui reste disponible à partir de maintenant. Deux fois par seconde.
-     */
-    updateCurve() {
-      if (!G.curve || document.body.dataset.race !== 'wide' || !G.ctx || !G.me) return;
-      const now = performance.now();
-      if (now - G.lastCurve < 500) return;
-      G.lastCurve = now;
-      const ctx = G.ctx, st = G.st, kc = st.capK > 0 ? st.capK : 1, mmpR = ctx.mmpAt || ctx.athlete.mmp;
-      const xmax = st.t > 3000 ? 18000 : 3600;
-      let ds = curveDurations.get(xmax);
-      if (!ds) { ds = Array.from({ length: xmax }, (_, i) => i + 1); curveDurations.set(xmax, ds); }
-      const baseMmp = G.inputs && G.inputs.athlete ? G.inputs.athlete.mmp : ctx.athlete.mmp;
-      G.curve.setData({
-        xmax, durations: ds,
-        base: ds.map((d) => baseMmp(d) * ctx.marginK),
-        day: ds.map((d) => mmpR(d) * ctx.marginK * kc),
-        now: PYR.sim.forwardCurve(ctx, st, ds),
-        stage: ds.map((d, k) => (G.best[k] > 0 ? G.best[k] : null)), // un point par seconde de durée
-        cp: ctx.cp * kc, ftp: G.me.athlete.ftp,
-      });
-    },
-
-    /**
      * Limites de puissance du moment : limite de la seconde qui vient (jauge), courbe disponible à partir de maintenant (5 s … 1 h) et
      * part de la courbe record utilisée. Renvoie la limite de la seconde (availablePower).
      */
@@ -1658,7 +1525,6 @@
       const fw = PYR.sim.forwardCurve(ctx, st, FWD_TAUS);
       G.fwd = FWD_TAUS.map((tau, i) => ({ tau, P: fw[i], rec: mmpR(tau) * ctx.marginK * kcr }));
       G.usage = PYR.sim.recordUsage(ctx, st);
-      T.updateCurve();
       return avail;
     },
 
@@ -1986,9 +1852,7 @@
       Tac.sprintTap(me, me.st.t, line);
       if (!G.sprintHinted) {
         G.sprintHinted = true;
-        D.toast(PYR.appId === 'jeu3d'
-          ? 'Tapote Accélérer (touche 7, gâchette RT) pour monter et garder l\'effort au-dessus de ta consigne : il retombe dès que tu arrêtes.'
-          : 'Appuie plusieurs fois sur Sprint pour monter et maintenir l\'effort : chaque appui ajoute 20 % de l\'écart entre le haut de la zone PMA et ton record de puissance.', undefined, 6000);
+        D.toast('Tapote Accélérer (touche 7, gâchette RT) pour monter et garder l\'effort au-dessus de ta consigne : il retombe dès que tu arrêtes.', undefined, 6000);
       }
       T.renderTactics();
       if (G.ctx) T.renderGauge(PYR.sim.availablePower(G.ctx, G.st).cap);
@@ -2431,7 +2295,7 @@
       if (!r || r === G.me) return false;
       if (r.finished) { D.toast(`${r.name} est déjà arrivé.`); return false; }
       // ce qu'on affichait pour celui qu'on quitte (courbe de puissance, moyennes lissées) est gardé pour son retour
-      G.saved[G.me.id] = { pHist: G.pHist, savedHist: G.savedHist, best: G.best, cmd: G.cmd };
+      G.saved[G.me.id] = { pHist: G.pHist, savedHist: G.savedHist, cmd: G.cmd };
       // Course 3D : celui qu'on quitte garde sa tactique et son effort (ordre), celui qu'on prend reprend son ordre en cours
       const keep = !!(PYR.hud3d && PYR.hud3d.on()), ord = keep && r.order && !r.order.once ? Object.assign({}, r.order) : null;
       if (G.me.lat) { G.me.lat.manual = false; G.me.lat.linePref = null; G.me.brakeIn = 0; } // l'équipier quitté repasse en trajectoire automatique
@@ -2439,7 +2303,6 @@
       G.me = r; G.ctx = r.ctx; G.st = r.st;
       const sv = G.saved[id];
       G.pHist = sv ? sv.pHist : []; G.savedHist = sv ? sv.savedHist : [];
-      G.best = sv ? sv.best : new Float64Array(CURVE_MAX); G.lastCurve = 0;
       G.cmd = Math.round(r.lastP || r.athlete.ftp * 0.75);
       if (ord) {
         if (Number.isFinite(ord.pct)) G.cmd = Math.round(ord.pct / 100 * r.ctx.cp);
