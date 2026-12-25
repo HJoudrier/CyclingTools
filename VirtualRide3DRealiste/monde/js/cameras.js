@@ -294,7 +294,8 @@ export class Director {
       // derrière lui, dans le repère de la route ; décalée vers le milieu de la chaussée : le coureur n'est pas au centre, et la ligne de la
       // route part de l'autre côté vers l'horizon
       const back = go('back', 3.9 + Math.min(1.5, v * 0.05) + clamp(ac * 0.45, -0.5, 1.1), 3);
-      const lat = go('lat', f.lat * 0.75 - clamp(f.lat * 0.5, -0.35, 0.35) - clamp(curv * 14, -0.5, 0.5), 2.2);
+      const out = Math.sign(f.lat) * Math.max(0, Math.abs(f.lat) - 2); // sur le bas-côté (sortie de route, chute) : elle le suit
+      const lat = go('lat', f.lat * 0.75 + out * 0.6 - clamp(f.lat * 0.5, -0.35, 0.35) - clamp(curv * 14, -0.5, 0.5), 2.2);
       const up = go('up', 1.62 + clamp(-grade, -0.05, 0.12) * 2.5, 2);
       const b = P.sample(f.s - back, _b);
       tgt.set(b.x + b.rx * lat, Math.max(b.y, py - back * 0.25) + up, b.z + b.rz * lat);

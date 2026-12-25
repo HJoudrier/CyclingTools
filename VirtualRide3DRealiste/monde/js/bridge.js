@@ -10,6 +10,8 @@
      hello  : prête à recevoir le parcours (chaque seconde tant qu'il n'est pas arrivé)
      status : {state: 'building' | 'ready' | 'error', seed, text, cam, sound}
      key    : {key, code, shift, ctrl, alt, meta} (touches renvoyées au jeu ; C change de caméra ici) */
+import { glide } from './attitude.js';
+
 const V = 1;
 const MAX_AGE = 0.3;     // s réelles : au-delà, on ne prolonge plus le mouvement depuis la dernière image reçue
 const SNAP = 40;         // m : saut plus grand (reprise, nouveau départ) : on se place directement
@@ -217,12 +219,12 @@ export class Bridge {
       c.color = /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '#6f6d66';
       c.kind = o.kind; c.sex = o.sex; c.fin = !!o.fin; c.st = !!o.st;
       c.half = W.halfAt(sT);
-      if (Number.isFinite(o.y)) c.laneT = clamp(o.y, -(c.half - 0.35), c.half - 0.35);
+      if (Number.isFinite(o.y)) { const m = o.free ? c.half + 1.5 : c.half - 0.35; c.laneT = clamp(o.y, -m, m); }
       else lanes.push(c);
       list.push(c);
     }
     if (lanes.length) assignLanes(lanes);
-    for (const c of list) c.lat += (c.laneT - c.lat) * (1 - Math.exp(-dt * 5));
+    list.forEach((c, i) => glide(c, F.riders[i], dt, dtRace));
     // allure : danseuse dans les côtes raides, position aéro dans les descentes rapides
     const cp = num(this.course && this.course.cp, 280), q = {};
     for (const c of list) {
@@ -251,7 +253,7 @@ export class Bridge {
       return { s: W && W.route ? W.route.sStart + 30 : 30, lat: 0, v: 0, head: 1.55 };
     }
     const surf = this.world ? this.world.surfaceAt(m.s) : 'asphalt';
-    return { s: m.s, lat: m.lat, v: m.v, head: 1.55, shake: surf.startsWith('cobbles') ? (surf === 'cobbles_hard' ? 1.6 : 1) : surf === 'gravel_loose' || surf === 'dirt' ? 0.4 : 0, lean: m._lean || 0, stand: m._stand || 0 };
+    return { s: m.s, lat: m.lat, v: m.v, head: 1.55, shake: surf.startsWith('cobbles') ? (surf === 'cobbles_hard' ? 1.6 : 1) : surf === 'gravel_loose' || surf === 'dirt' ? 0.4 : 0, lean: (m._lean || 0) * (1 - (m.down || 0)), stand: m._stand || 0 };
   }
 
   // météo à la position et à l'heure du joueur

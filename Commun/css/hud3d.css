@@ -360,6 +360,7 @@ dialog.modal.h3-menu { width: min(720px, calc(100vw - 32px)); }
 .h3p-heart.beat { animation: h3p-heart var(--beat) ease-out infinite; }
 @keyframes h3p-heart { 0% { transform: scale(1.18); } 15% { transform: scale(1); } 28% { transform: scale(1.1); } 50%, 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .h3p-edge.on::after, .h3p-heart.beat { animation: none; } }
+.h3-menu .h3-aid { width: auto; max-width: 100%; margin-left: 6px; }
 .h3-menu .h3-feel-head { margin: 14px 0 4px; font-size: 13px; }
 
 /* en portrait : on demande de tourner le téléphone */

@@ -1095,19 +1095,22 @@
       const q = route.sample(R.s, this._rs);
       const offRoad = Math.abs(R.lat) > half - 0.2;
       const cyc = this.cyclist;
-      const steer = Math.atan2(R.latV, Math.max(R.v, 2));
-      const heading = Math.atan2(q.tx, q.tz) - steer;
+      const phys = !!(this.ext && R.phys); // course de PaceYourRide avec la physique des virages : cap, inclinaison et chute reçus
+      const steer = phys ? R.hdg : Math.atan2(R.latV, Math.max(R.v, 2));
+      const down = phys && R.down ? R.down * R.down * (3 - 2 * R.down) : 0;
+      const heading = Math.atan2(q.tx, q.tz) - steer - 0.6 * down * (R.downSide || 1);
       let y = q.y;
       if (Math.abs(R.lat) > half) y = Math.max(q.y - 0.12, L.heightAt(q.x + q.rx * R.lat, q.z + q.rz * R.lat));
-      cyc.root.position.set(q.x + q.rx * R.lat, y, q.z + q.rz * R.lat);
-      const lean = clamp(-Math.atan(R.v * R.v * q.curv / PHYS.g) + R.latV * 0.07 + (R.latV - prevLatV) * 0.3, -0.6, 0.6);
-      R.lean = lerp(R.lean || 0, lean, 1 - Math.exp(-dtReal * 6));
+      cyc.root.position.set(q.x + q.rx * R.lat, y + 0.14 * down, q.z + q.rz * R.lat);
+      const lean = phys ? R.bank : clamp(-Math.atan(R.v * R.v * q.curv / PHYS.g) + R.latV * 0.07 + (R.latV - prevLatV) * 0.3, -0.6, 0.6);
+      R.lean = phys ? lean : lerp(R.lean || 0, lean, 1 - Math.exp(-dtReal * 6));
       // secousses : bas-côté, ou revêtement de la route (pavés, chemins, imposés par PaceYourRide)
       const shake = this._shake = offRoad ? 1 : L.surf ? B3D.road.shakeOf(L.surf[q.i]) : 0;
       const bump = shake ? Math.sin(R.time * 37) * 0.025 * shake * Math.min(1, R.v / 5) : 0;
-      cyc.root.rotation.set(-Math.atan(q.grade) + bump, heading, R.lean, 'YXZ');
+      cyc.root.rotation.set(-Math.atan(q.grade) + bump, heading, lerp(R.lean, 1.42 * (R.downSide || 1), down), 'YXZ');
       cyc.update(dt, {
-        speed: R.v, pedaling: R.effort > 25 && R.v > 0.3 && !R.tuck, effort: clamp(R.effort / (PHYS.cp * 1.3), 0, 1), standing: R.standing, tuck: R.tuck, steer: -steer
+        speed: R.v, pedaling: R.effort > 25 && R.v > 0.3 && !R.tuck, effort: clamp(R.effort / (PHYS.cp * 1.3), 0, 1), standing: R.standing, tuck: R.tuck,
+        steer: phys ? -clamp(Math.tan(R.bank) * 10.5 / Math.max(9, R.v * R.v), -0.6, 0.6) : -steer // guidon : ce que demande l'arc
       });
       // « woum » des roues carbone à chaque coup de pédale
       if (cyc.strokes !== R.lastStrokes) {

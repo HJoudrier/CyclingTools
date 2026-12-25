@@ -923,14 +923,15 @@
       for (let i = 0; i < n; i++) {
         const r = this.riders[i];
         route.sample(r.s, q);
-        const steer = Math.atan2(r.latV, Math.max(r.v, 2));
-        const lean = clamp(-Math.atan(r.v * r.v * q.curv / 9.81) + r.latV * 0.06, -0.5, 0.5);
-        r.lean = lerp(r.lean, lean, 1 - Math.exp(-dt * 5));
+        const steer = r.phys ? r.hdg : Math.atan2(r.latV, Math.max(r.v, 2));
+        const lean = r.phys ? r.bank : clamp(-Math.atan(r.v * r.v * q.curv / 9.81) + r.latV * 0.06, -0.5, 0.5);
+        r.lean = r.phys ? lean : lerp(r.lean, lean, 1 - Math.exp(-dt * 5));
+        const down = r.down ? r.down * r.down * (3 - 2 * r.down) : 0; // tombé : couché sur le côté
         // danseuse dans les fortes pentes : le vélo se balance
         const dancing = q.grade > 0.07 && r.power > r.cp * 0.9;
         r.rock = lerp(r.rock, dancing ? Math.sin(r.crank) * 0.1 : 0, 1 - Math.exp(-dt * 6));
-        pos.set(q.x + q.rx * r.lat, q.y, q.z + q.rz * r.lat);
-        eul.set(-Math.atan(q.grade), Math.atan2(q.tx, q.tz) - steer, r.lean + r.rock, 'YXZ');
+        pos.set(q.x + q.rx * r.lat, q.y + 0.14 * down, q.z + q.rz * r.lat);
+        eul.set(-Math.atan(q.grade), Math.atan2(q.tx, q.tz) - steer - 0.6 * down * (r.downSide || 1), lerp(r.lean + r.rock, 1.42 * (r.downSide || 1), down), 'YXZ');
         quat.setFromEuler(eul);
         m4.compose(pos, quat, one);
         r.pos = r.pos || new THREE.Vector3();

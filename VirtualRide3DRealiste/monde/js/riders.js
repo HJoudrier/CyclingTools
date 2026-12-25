@@ -15,6 +15,7 @@ import { buildBike, plan, normGear } from './bike.js';
 import { bodyMaterial, faceTraits, kitAtlas, packTint, COL, ST, ROW_W } from './rider-shading.js';
 import { bikeMaterial, veilGeometry, veilMaterial, PIECE } from './rider-bike.js';
 import { newState, advance, poseRider } from './rider-anim.js';
+import { attitude } from './attitude.js';
 import { ponytailInverse, ponytailRest, Ponytail } from './hair.js';
 import { Crowd, CROWD_ROWS } from './rider-crowd.js';
 import { tier } from './quality.js';
@@ -310,19 +311,17 @@ export class Riders {
       const kappa = turn(o.s + 2) / 2;
       const latV = dt > 0 ? clampV((lat - a.latPrev) / dt, 6) : 0;
       a.latPrev = lat;
-      a.steer += (Math.atan2(latV, Math.max(2, v)) - a.steer) * (1 - Math.exp(-dt * 4));
-      const rollT = -Math.atan(v * v * kappa / 9.81) - a.steer * 0.8;
-      a.roll += (Math.max(-0.6, Math.min(0.6, rollT)) - a.roll) * (1 - Math.exp(-dt * 6));
+      const at = attitude(a, o, dt, v, kappa, latV); // cap (a.steer) et inclinaison (a.roll), > 0 à droite
       a.v = v;
-      C.cp = o.cp || 280; C.grade = grade; C.kappa = kappa; C.ahead = turn(o.s + 7 + v * 1.3); C.wet = wet; C.bottle = !!M.layout.F.bottle && !M.plans.seat.elbows;
+      C.cp = o.cp || 280; C.grade = grade; C.kappa = at.bend; C.ahead = turn(o.s + 7 + v * 1.3); C.wet = wet; C.bottle = !!M.layout.F.bottle && !M.plans.seat.elbows;
       C.toLine = line === null ? 1e9 : line - o.s; C.win = 0;
       if (C.toLine < 60 && C.toLine > -5) { if (!this.winner || this.winner.at < this.U.uTimeR.value - 600) { if (o.id === this._lead) this.winner = { id: o.id, at: this.U.uTimeR.value }; } C.win = this.winner && this.winner.id === o.id ? 1 : isMe ? 2 : 0; }
       C.feed = false; if (feeds) for (const f of feeds) if (o.s > f.s0 && o.s < f.s1) C.feed = true;
       advance(a, o, dt, C);
       a.stand = Math.max(0, Math.min(1, a.st.x));
-      this._e.set(-Math.atan(grade), yaw0 + a.steer + 0.4 * (a.bar - C.kappa * 1.07) * a.st.x, a.roll + a.sway);
+      this._e.set(-Math.atan(grade), yaw0 - a.steer + 0.4 * (a.bar - C.kappa * 1.07) * a.st.x + at.yaw, at.roll + a.sway * (1 - at.down));
       this._q.setFromEuler(this._e);
-      this._m.compose(this._p.set(x, y, z), this._q, this._s);
+      this._m.compose(this._p.set(x, y + 0.14 * at.down, z), this._q, this._s);
       // pose du corps → texture des os ; au loin, une image sur trois (chacun son tour)
       const base = row * ROW_W * 4, T = this.boneData, P = base + COL.PREV * 16;
       const fresh = a.age !== stamp - 1, rel = fresh ? _a.identity() : _a.multiplyMatrices(_inv.copy(this._m).invert(), a.M);
