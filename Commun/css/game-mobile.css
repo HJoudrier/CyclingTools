@@ -52,7 +52,7 @@ body[data-tab="game"][data-race="phone"] {
   height: 100dvh; min-height: 0; overflow: hidden;
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
 }
-body[data-race="phone"] .topbar, body[data-race="phone"] .credit, body[data-race="phone"] .side, body[data-race="phone"] .bottom { display: none; }
+body[data-race="phone"] .topbar, body[data-race="phone"] .side, body[data-race="phone"] .bottom { display: none; }
 body[data-tab="game"][data-race="phone"] .layout { flex: 1 1 auto; min-height: 0; height: 100%; }
 body[data-tab="game"][data-race="phone"] .stage { flex: 1 1 auto; min-height: 0; height: 100%; display: flex; flex-direction: column; }
 body[data-tab="game"][data-race="phone"] .map-wrap { flex: 1 1 auto; height: auto; min-height: 0; }

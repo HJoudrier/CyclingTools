@@ -37,6 +37,18 @@ test('lib-cache : le projet en cours est proposé en tête, la bibliothèque ens
   assert.equal(C.items('route').length, 1);
 });
 
+test('lib-cache : séances et plans se lisent aussi avec un projet en cours, qui n\'en propose pas', () => {
+  const lib = setup(true);
+  assert.deepEqual(C.items('workout'), []);
+  assert.deepEqual(C.items('plan'), []);
+  assert.ok(!C.find('workout', C.PROJECT_ID));
+  L.add(lib, 'workout', 'Ma séance', { blocks: [{ k: 'steady', s: 600, a: 0.7 }] }, 2000);
+  L.add(lib, 'plan', 'Mon plan', { goal: 'col', weeks: 12 }, 2000);
+  C.state.memo = {};
+  assert.deepEqual(C.items('workout').map((x) => x.name), ['Ma séance']);
+  assert.deepEqual(C.items('plan').map((x) => x.name), ['Mon plan']);
+});
+
 test('lib-cache : un projet identique à un élément de la bibliothèque n\'est pas proposé deux fois', () => {
   const lib = setup(true);
   C.state.project = Object.assign({ version: 1 }, route('Col'), { rider: { name: 'Hugo', weight: 70, ftp: 260 } });

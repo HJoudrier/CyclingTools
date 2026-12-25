@@ -198,6 +198,7 @@
       if (start && racePage() && PYR.tabGame) Promise.resolve(opened && PYR.gameSetup.fetchWeather()).then(() => PYR.tabGame.autoStart());
       const el = focus && document.getElementById(focus);
       if (el) {
+        el.dispatchEvent(new CustomEvent('wattlas:montre', { bubbles: true }));      // page en plusieurs vues (menu.js) : celle du champ d'abord
         const box = el.closest('label, button, .field') || el;     // un champ caché (import de fichier) : on montre son bouton
         box.scrollIntoView({ block: 'center', behavior: 'smooth' });
         box.classList.add('deeplink-flash');
@@ -206,9 +207,9 @@
     }, 150);
   }
 
-  /** Section affichée à l'ouverture : celle demandée (?vue=magasin), la dernière vue si elle est sur la page, sinon la première. */
+  /** Section affichée à l'ouverture : celle demandée (?vue=magasin ou #magasin), la dernière vue si elle est sur la page, sinon la première. */
   function firstTab() {
-    const want = new URLSearchParams(location.search).get('vue') === 'magasin' ? 'shop' : null;
+    const want = new URLSearchParams(location.search).get('vue') === 'magasin' || location.hash === '#magasin' ? 'shop' : null;
     if (want && has(want)) return want;
     if (has(store.state.ui.tab)) return store.state.ui.tab;
     return document.body.dataset.tab;

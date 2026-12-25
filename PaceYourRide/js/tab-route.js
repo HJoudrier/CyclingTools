@@ -136,7 +136,7 @@
             r = Lib.save(lib, 'route', name, data, Date.now(), true);
           }
           PYR.kv.setItem(Lib.STORAGE_KEY, JSON.stringify(lib));
-          D.toast(`« ${r.item.name} » ${r.replaced ? 'mis à jour dans' : 'enregistré dans'} ta bibliothèque (Mes parcours et coureurs).`);
+          D.toast(`« ${r.item.name} » ${r.replaced ? 'mis à jour dans' : 'enregistré dans'} ta bibliothèque.`);
         } catch (e) { D.toast('Enregistrement impossible : stockage du navigateur indisponible.', 'error'); }
       });
 

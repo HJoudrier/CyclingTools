@@ -12,17 +12,9 @@
 
   const T = {
     init() {
-      // le nom du cycliste tient lieu de titre de la page ; le crayon le transforme en champ de saisie (Entrée ou clic ailleurs : terminé, Échap : annuler)
-      const nameIn = $('#r-name'), title = $('#rider-title'), pen = $('#btn-rename-rider');
-      let before = '';
-      const showTitle = () => { title.textContent = String(store.state.rider.name || '').trim() || 'Profil du cycliste'; };
-      const edit = (on) => { nameIn.hidden = !on; title.hidden = on; pen.hidden = on; };
-      pen.addEventListener('click', () => { before = nameIn.value; edit(true); nameIn.focus(); nameIn.select(); });
-      nameIn.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') nameIn.blur();
-        else if (e.key === 'Escape') { nameIn.value = before; nameIn.blur(); }
-      });
-      nameIn.addEventListener('blur', () => { edit(false); showTitle(); });
+      // le nom, champ de la vue Profil, est rappelé au-dessus des vues
+      const nameIn = $('#r-name'), title = $('#rider-title');
+      const showTitle = () => { title.textContent = String(store.state.rider.name || '').trim() || 'Cycliste sans nom'; };
       ['name', 'rider'].forEach((e) => store.on(e, showTitle));
       showTitle();
 
@@ -32,7 +24,7 @@
         const url = PYR.avatar.get();
         avPrev.style.backgroundImage = url ? `url("${url}")` : '';
         avPrev.classList.toggle('has-photo', !!url);
-        avPrev.textContent = url ? '' : '🚴';
+        avPrev.textContent = '';
         avDel.hidden = !url;
         avBtn.textContent = url ? 'Changer la photo' : 'Ajouter une photo';
       };
@@ -76,7 +68,7 @@
             r = Lib.save(lib, 'athlete', name, data, Date.now(), true);
           }
           PYR.kv.setItem(Lib.STORAGE_KEY, JSON.stringify(lib));
-          D.toast(`« ${r.item.name} » ${r.replaced ? 'mis à jour dans' : 'enregistré dans'} ta bibliothèque (Mes parcours et coureurs).`);
+          D.toast(`« ${r.item.name} » ${r.replaced ? 'mis à jour dans' : 'enregistré dans'} ta bibliothèque.`);
         } catch (e) { D.toast('Enregistrement impossible : stockage du navigateur indisponible.', 'error'); }
       });
 
@@ -149,7 +141,7 @@
       $('#btn-export-rider').addEventListener('click', () => {
         const slug = String(store.state.rider.name || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
         D.download(`profil-${slug || 'cycliste'}.pyr-profil.json`, store.exportRider(), 'application/json');
-        D.toast('Profil enregistré dans un fichier.');
+        D.toast('Athlète enregistré dans un fichier.');
       });
       $('#input-import-rider').addEventListener('change', async (e) => {
         const f = e.target.files[0];
@@ -158,11 +150,11 @@
         try {
           const obj = JSON.parse(await D.readFile(f));
           const who = obj && obj.rider && typeof obj.rider.name === 'string' && obj.rider.name ? ` « ${obj.rider.name.slice(0, 30)} »` : '';
-          if (!(obj && obj.rider && typeof obj.rider === 'object')) throw new Error('Fichier de profil invalide');
-          if (!confirm(`Charger le profil${who} ? Il remplace le profil actuel (le parcours et le vélo sont conservés).`)) return;
+          if (!(obj && obj.rider && typeof obj.rider === 'object')) throw new Error('Fichier d\'athlète invalide');
+          if (!confirm(`Charger l'athlète${who} ? Il remplace l'athlète actuel (le parcours et le vélo sont conservés).`)) return;
           store.importRider(obj);
           PYR.app.refreshBindings();
-          D.toast(`Profil${who} chargé.`);
+          D.toast(`Athlète${who} chargé.`);
         } catch (err) { D.toast('Chargement impossible : ' + (err instanceof SyntaxError ? 'ce n\'est pas un fichier JSON' : err.message), 'error'); }
       });
 
@@ -201,7 +193,7 @@
       T.renderZones(bench.zones, ath, w);
       T.renderLevels(bench.efforts, w);
       T.renderReference(bench, w);
-      $('#bench-sex').textContent = bench.sex === 'f' ? 'Références : femmes (à changer dans le profil)' : 'Références : hommes (à changer dans le profil)';
+      $('#bench-sex').textContent = bench.sex === 'f' ? 'Références publiées, femmes' : 'Références publiées, hommes';
       // seuils : valeur estimée en gris et source sous chaque champ, comme CP1 et les autres champs de la carte athlète
       const ftpEst = Pz.estimateFtp(r.records) || ath.mmp(3600);
       [['cp', ath.fit.cp, 0, ath.cpSource], ['wprime', ath.fit.wPrime / 1000, 1, ath.w0Source],
@@ -220,7 +212,7 @@
       const box = $('#r-radar');
       D.clear(box);
       box.appendChild(PYR.libPick.radarSvg(rs));
-      box.appendChild(h('div', { class: 'gs-ath-spec' }, 'Profil : ', h('b', null, PYR.riderRadar.CATEGORIES.find((c) => c.id === rs.best[0]).label), ' · ', PYR.riderRadar.CATEGORIES.find((c) => c.id === rs.best[1]).short, ' — échelle : ', h('b', null, rs.division.full)));
+      box.appendChild(h('div', { class: 'gs-ath-spec' }, 'Points forts : ', h('b', null, PYR.riderRadar.CATEGORIES.find((c) => c.id === rs.best[0]).label), ' · ', PYR.riderRadar.CATEGORIES.find((c) => c.id === rs.best[1]).short, ' — échelle : ', h('b', null, rs.division.full)));
       // CdA du corps seul : estimation d'après la taille et le poids en gris, source sous chaque champ
       const bc = PYR.physics.bodyCda(r);
       [['road', 'cda-road'], ['sprint', 'cda-sprint'], ['tt', 'cda-tt']].forEach(([k, id]) => {

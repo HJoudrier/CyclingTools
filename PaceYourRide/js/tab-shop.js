@@ -323,7 +323,7 @@
         let status;
         if (on) status = Cat.get(cat.id, on).name;
         else if (rep) status = `remplacé par : ${rep.item.name.toLowerCase()}`;
-        else status = bought ? 'réglage modifié depuis l\'achat' : `réglage personnalisé (page Équipements)`;
+        else status = bought ? 'réglage modifié depuis l\'achat' : `réglage personnalisé (vue Vélo)`;
         const sec = h('section', { class: 'shop-cat', 'data-cat': cat.id });
         sec.appendChild(h('div', { class: 'shop-cat-head' }, h('h3', null, cat.label), h('span', { class: 'shop-cur' + (on ? '' : ' none') }, status)));
         sec.appendChild(h('p', { class: 'hint' }, cat.hint));
@@ -364,7 +364,7 @@
       const now = Ph.byId(Ph.POSITIONS, store.state.rider.position, 3).id;
       const sec = h('section', { class: 'shop-cat', 'data-cat': 'position' });
       sec.appendChild(h('div', { class: 'shop-cat-head' }, h('h3', null, 'Position sur le vélo'), h('span', { class: 'shop-cur' }, Ph.byId(Ph.POSITIONS, now).label)));
-      sec.appendChild(h('p', { class: 'hint' }, 'Un réglage, pas un achat (aussi dans l\'page Équipements) : plus le buste est couché, moins l\'air freine. Les positions contre-la-montre montent des prolongateurs sur le cintre.'));
+      sec.appendChild(h('p', { class: 'hint' }, 'Un réglage, pas un achat (aussi dans la vue Tenue et position) : plus le buste est couché, moins l\'air freine. Les positions contre-la-montre montent des prolongateurs sur le cintre.'));
       const list = h('div', { class: 'shop-opts', role: 'group', 'aria-label': 'Position sur le vélo' });
       for (const pos of Ph.POSITIONS) {
         const isOn = pos.id === now;

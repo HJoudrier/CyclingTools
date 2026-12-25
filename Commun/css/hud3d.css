@@ -3,7 +3,7 @@
  * Liée seulement par VirtualRide3D/course.html (body data-hud="overlay") : Course 2D et Course 3D réaliste ne changent pas. */
 
 /* ---------- la page : la vue remplit la fenêtre, ni entête ni panneau ---------- */
-body[data-hud="overlay"] .topbar, body[data-hud="overlay"] .credit, body[data-hud="overlay"] .side-grip,
+body[data-hud="overlay"] .topbar, body[data-hud="overlay"] .side-grip,
 body[data-hud="overlay"] .bottom, body[data-hud="overlay"] #game-curve-wrap, body[data-hud="overlay"] .game-dock { display: none !important; }
 body[data-hud="overlay"] { height: 100dvh; min-height: 0; overflow: hidden; }
 body[data-hud="overlay"] .layout { flex: 1 1 auto; height: 100%; min-height: 0; }

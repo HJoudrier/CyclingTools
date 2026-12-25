@@ -29,7 +29,7 @@
       { id: 'endurance', name: 'Carbone Endurance', price: 2200, mass: 7.1, bike: { frame: 'road' }, desc: 'Confortable sur les longues sorties.' },
       { id: 'climber', name: 'Carbone Grimpeur', price: 4800, mass: 5.5, bike: { frame: 'climber' }, desc: 'Ultraléger, tubes fins : taillé pour les cols.' },
       { id: 'aero', name: 'Carbone Aéro', price: 5200, mass: 6.7, bike: { frame: 'aero' }, desc: 'Tubes profilés, câbles intégrés : rapide sur le plat.' },
-      { id: 'tt', name: 'Contre-la-montre', price: 6500, mass: 7.6, bike: { frame: 'tt' }, desc: 'Le plus aérodynamique ; pense à la position CLM (page Équipements).' },
+      { id: 'tt', name: 'Contre-la-montre', price: 6500, mass: 7.6, bike: { frame: 'tt' }, desc: 'Le plus aérodynamique ; pense à la position CLM (vue Tenue et position).' },
       { id: 'gravel', name: 'Gravel Alu', price: 1400, mass: 8.8, bike: { frame: 'gravel' }, desc: 'Pour les chemins et les pistes.' },
     ],
     wheels: [

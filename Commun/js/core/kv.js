@@ -16,6 +16,7 @@
  *   - une écriture refusée (quota, base fermée) émet « pyr:kv-error » ; la valeur reste dans le cache pour la page ouverte ;
  *   - une page qui se ferme (pagehide, ou masquée sur téléphone) avant la fin d'une écriture la copie dans un journal de localStorage (clé « pyr.kvj.<clé> »,
  *     si elle y tient), que la page suivante reprend au chargement : une écriture en vol ne se perd pas.
+ *   - la lecture du démarrage peut attendre longtemps si un autre onglet garde la base occupée : boot.js prévient, et skip() permet de continuer sans elle.
  * Ne vont pas ici : les petites valeurs lues par plusieurs pages en même temps (date de modification du projet…), qui restent dans localStorage. */
 (function (PYR) {
   'use strict';
@@ -87,7 +88,8 @@
     async function load() {
       if (!backend) return;
       try {
-        for (const [k, v] of await backend.getAll()) if (typeof v === 'string' && !dirty.has(k)) cache.set(k, v);
+        const all = await Promise.race([backend.getAll(), skipped]);
+        for (const [k, v] of all) if (typeof v === 'string' && !dirty.has(k)) cache.set(k, v);
         replayJournal();
       } catch (e) {
         mode = 'ls';                       // base illisible : on repasse sur localStorage pour cette page
@@ -129,11 +131,16 @@
     }
     if (backend && channel) channel.onmessage = onMessage;
 
+    let skip = null;
+    const skipped = new Promise((ok, no) => { skip = () => no(new Error('lecture abandonnée')); });
+    skipped.catch(() => {});                              // sans lecture en cours, l'abandon n'est pas une erreur
     const ready = load();
 
     return {
       ready,
       get mode() { return mode; },
+      /** N'attend plus la lecture d'IndexedDB : la page s'ouvre sans les données de la base, qui y restent intactes. */
+      skip() { skip(); },
       getItem(key) {
         if (mode === 'ls') return lsGet(key);
         if (cache.has(key)) return cache.get(key);

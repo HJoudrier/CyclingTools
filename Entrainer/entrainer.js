@@ -1,13 +1,15 @@
 /* author : Hugo Joudrier-Faure */
-/* Wattlas — S'entraîner (Entrainer/index.html), trois vues :
- *   Séances   les séances livrées et celles du cycliste ; à droite, la séance choisie, la course qu'elle deviendra, l'export et le départ
+/* Wattlas — S'entraîner (Entrainer/index.html), quatre vues :
+ *   Séances   les séances livrées et celles du cycliste ; à droite, la séance choisie et sa réserve W′, la course qu'elle deviendra, ce qu'elle travaille
+ *             dans le corps (engine/seances-science.js), l'export et le départ
  *   Mon plan  un objectif, une date, des heures : macro-cycles, micro-cycles et séances de chaque jour (engine/plan-entrainement.js)
  *   Éditeur   les blocs se règlent sur le dessin (tirer une barre vers le haut ou vers la droite) ou aux boutons
+ *   Comprendre  une fiche par mécanisme (W′, cœur, mitochondries, fibres, hormones, force…) et ses études
  * « C'est parti » met la séance dans la partie (jeu/partie.js) et ouvre l'écran de jeu sur le choix des pédales. */
 (function (PYR) {
   'use strict';
 
-  const D = PYR.dom, C = PYR.libCache, L = PYR.library, P = PYR.partie, Se = PYR.seance, Base = PYR.seancesBase, X = PYR.scenario, V = PYR.seanceVue, Pl = PYR.planEntrainement, J = PYR.journal;
+  const D = PYR.dom, C = PYR.libCache, L = PYR.library, P = PYR.partie, Se = PYR.seance, Base = PYR.seancesBase, X = PYR.scenario, V = PYR.seanceVue, Pl = PYR.planEntrainement, J = PYR.journal, K = PYR.seancesScience;
   const { $, $$, h } = D;
   const SEEN = 'paceyourride.entrainer.v1';
   const today = () => J.day(Date.now());
@@ -21,7 +23,12 @@
   const mine = () => C.items('workout').map((it) => Object.assign(Se.normalize(it.data) || {}, { id: it.id, name: it.name, mine: true })).filter((w) => w.blocks);
   const all = () => mine().concat(Base.LIST);
   const find = (id) => all().find((w) => w.id === id) || null;
-  function ftp() { const a = P.athlete(P.read()), f = a && a.data.rider ? Number(a.data.rider.ftp) : 0; return f > 0 ? Math.round(f) : 250; }
+  /** Profil du cycliste choisi (seuil, PC, W′), comme dans la course ; un cycliste moyen si rien n'est renseigné. */
+  function profile() {
+    const a = P.athlete(P.read()), r = a && a.data.rider || {}, known = Number(r.ftp) > 0 || Object.values(r.records || {}).some((x) => Number(x) > 0);
+    return PYR.physio.buildAthlete(known ? r : Object.assign({}, r, { ftp: 250 }));
+  }
+  const ftp = () => Math.round(profile().ftp);
   function riderName() { const a = P.athlete(P.read()); return a && a.data.rider && a.data.rider.name || ''; }
 
   /** Range un élément (séance ou plan) : remplace celui d'identifiant id, sinon en ajoute un ; puis Dropbox s'il est relié. */
@@ -77,18 +84,79 @@
       detail(w));
   }
 
+  /* ---------- réserve W′ ---------- */
+
+  const pc = (x) => `${Math.round(x * 100)} %`;
+  /** Le dessin d'une séance avec sa réserve W′ : trait du seuil, point le plus bas, et les valeurs sous le doigt ou la souris. */
+  function drawing(w, wb, F, cls, svg) {
+    const T = Se.duration(w), list = Se.steps(w), low = lowMark(w, wb), cur = h('i', { class: 'curseur', hidden: true }), tip = h('span', { class: 'bulle', hidden: true });
+    const box = h('div', { class: 'dessin ' + (cls || '') }, svg, h('span', { class: 'trait', style: { bottom: 100 / V.topOf(w) + '%' } }, `${F} W`), low, cur, tip);
+    const show = (e) => {
+      const r = box.getBoundingClientRect(), x = clamp((e.clientX - r.left) / r.width, 0, 1), t = Math.min(T - 1, Math.floor(x * T)), st = list[Se.indexAt(list, t)];
+      cur.hidden = tip.hidden = false; cur.style.left = x * 100 + '%'; tip.style.left = clamp(x * 100, 12, 88) + '%';
+      tip.textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}, ${st.free ? 'libre' : Math.round(Se.powerIn(st, t) * F) + ' W'}${t <= wb.until ? `, W′ ${pc(Math.max(0, wb.s[t]))}` : ''}`;
+    };
+    const hide = () => { cur.hidden = tip.hidden = true; };
+    if (!cls) { box.addEventListener('pointermove', show); box.addEventListener('pointerdown', show); box.addEventListener('pointerleave', hide); box.addEventListener('pointercancel', hide); }
+    return box;
+  }
+  /** Repère du point le plus bas de W′ (rien à marquer quand la réserve reste pleine). */
+  function lowMark(w, wb) {
+    if (wb.min > 0.97) return h('span', { class: 'bas', hidden: true });
+    const x = wb.at / Se.duration(w), y = V.wbalY(wb.min);
+    return h('span', { class: 'bas' + (x > 0.8 ? ' gauche-de' : ''), style: { left: x * 100 + '%', bottom: y * 100 + '%' } }, h('i'), h('b', null, `W′ ${pc(Math.max(0, wb.min))}`));
+  }
+  /** Ce que la courbe dit, en une ou deux phrases. */
+  function wbalSay(w, wb, a) {
+    const cp = `${Math.round(a.cp)} W`, est = a.w0Source === 'estimée' ? ' (estimés d’après ton profil)' : '';
+    const base = `Le trait blanc est ta réserve W′ : ${(a.w0 / 1000).toFixed(0)} kJ à dépenser au-dessus de ta puissance critique, ${cp}${est}. `;
+    const say = wb.until === 0 ? 'La séance est libre : la réserve dépendra de toi.'
+      : wb.min > 0.97 ? 'Ici elle reste pleine : tu ne dépasses pas ta puissance critique, ou à peine. La fatigue viendra de la durée et du sucre brûlé.'
+        : wb.min <= 0 ? (w.goal === 'test' ? 'Elle se vide avant la fin : c’est le but du test, tu t’arrêteras à ta limite.' : 'Elle se vide avant la fin : cette séance dépasse ton profil. Baisse la puissance ou allonge les repos.')
+          : `Elle descend à ${pc(wb.min)} après ${Se.fmt(wb.at)} (${PYR.physio.wbalState(wb.min)}), puis se recharge quand tu ralentis.`;
+    return h('p', { class: 'wb-dit' }, base + say + (wb.free && wb.until ? ' Elle s’arrête au bloc libre, dont la puissance dépend de toi.' : ''), ' ', btn('Comprendre W′', () => learn('reserve'), 'lien'));
+  }
+
+  /* ---------- ce que ça travaille ---------- */
+
+  /** Ouvre une fiche ; S.back garde la vue d'où l'on vient (séance ou éditeur). */
+  function learn(id) { if (S.v !== 'comprendre') S.back = S.v; S.theme = id; S.v = 'comprendre'; S.open = true; render(); }
+  const studies = (ids) => h('ul', { class: 'etudes' }, ids.map((id) => { const r = K.REFS[id]; return h('li', null, h('p', null, r.f), h('small', null, `${r.a}, ${r.y}. ${r.who.charAt(0).toUpperCase() + r.who.slice(1)}. `, h('a', { href: r.url, target: '_blank', rel: 'noopener', title: r.t }, `Lire l’étude, ${r.j}`))); }));
+  function science(w) {
+    const x = K.of(w);
+    return h('section', { class: 'science', 'aria-label': 'Ce que ça travaille' }, h('h2', null, 'Ce que ça travaille'),
+      h('p', { class: 'but' }, x.but), h('h3', null, 'Dans ton corps'), h('p', null, x.corps),
+      h('ul', { class: 'adapt' }, x.adapt.map(([t, txt]) => h('li', null, h('button', { type: 'button', onclick: () => learn(t) }, h('b', null, K.THEMES[t].name), h('span', null, txt))))),
+      h('h3', null, 'Pour la réussir'), h('p', null, x.conseil),
+      x.limite ? [h('h3', null, 'Ce qui est moins sûr'), h('p', null, x.limite)] : null,
+      h('h3', null, 'Les études'), studies(x.refs));
+  }
+
+  function viewComprendre() {
+    const ids = Object.keys(K.THEMES), id = K.THEMES[S.theme] ? S.theme : ids[0], x = K.THEMES[id];
+    const uses = Base.LIST.filter((w) => K.of(w).adapt.some(([t]) => t === id)), seen = new Set(), some = uses.filter((w) => { const k = K.keyOf(w); return seen.has(k) ? false : seen.add(k); }).slice(0, 5);
+    return h('div', { class: 'deux' + (S.open ? ' ouvert' : '') },
+      h('section', { class: 'gauche', 'aria-label': 'Mécanismes' }, h('div', { class: 'liste' }, ids.map((k) => h('button', { type: 'button', class: 'ligne nu', 'aria-pressed': String(k === id), onclick: () => learn(k) }, h('span', null, h('b', null, K.THEMES[k].name), h('small', null, K.THEMES[k].say)))))),
+      h('section', { class: 'droite', 'aria-label': x.name }, h('div', { class: 'btns' }, S.back ? btn(S.back === 'editeur' ? 'Retour à l’éditeur' : 'Retour à la séance', () => { S.v = S.back; S.back = ''; S.open = true; render(); }) : null, btn('Toutes les fiches', () => { S.open = false; render(); }, 'b retour')),
+        h('div', { class: 'tete' }, h('h1', null, x.name), h('p', null, x.say)),
+        h('div', { class: 'science' }, x.text.map((t) => h('p', null, t)), h('h3', null, 'Les études'), studies(x.refs)),
+        some.length ? h('div', null, h('h2', null, 'Des séances qui le travaillent'), h('div', { class: 'liens' }, some.map((w) => btn(w.name, () => { S.sel = w.id; S.planKey = ''; S.goal = ''; S.open = true; S.v = 'seances'; render(); })))) : null));
+  }
+
   /** La séance choisie : son dessin, la course qu'elle deviendra, et ce qu'on peut en faire. */
   function detail(w) {
-    const st = Se.stats(w, ftp()), F = ftp(), sc = X.write(w, { ftp: F, mass: 82, seed: S.seed }), up = sc.points.reduce((t, p, i) => (i && p[2] > sc.points[i - 1][2] ? t + p[2] - sc.points[i - 1][2] : t), 0);
+    const A = profile(), F = Math.round(A.ftp), wb = Se.wbal(w, A, F), st = Se.stats(w, F), sc = X.write(w, { ftp: F, mass: 82, seed: S.seed }), up = sc.points.reduce((t, p, i) => (i && p[2] > sc.points[i - 1][2] ? t + p[2] - sc.points[i - 1][2] : t), 0);
     const plan = S.planKey ? S.planKey.split('|')[1] : '';
     return h('section', { class: 'droite', 'aria-label': w.name },
       btn('Retour aux séances', () => { S.open = false; render(); }, 'b retour'),
       h('div', { class: 'tete' }, h('h1', null, w.name), w.note ? h('p', null, w.note) : null, plan ? h('p', { class: 'pl' }, `Prévue ${longDate(plan)} dans ton plan.`) : null),
-      h('div', { class: 'dessin' }, V.chart(w, { height: 200, line: true }), h('span', { class: 'trait', style: { bottom: 100 / V.topOf(w) + '%' } }, `${F} W`)),
+      drawing(w, wb, F, '', V.chart(w, { height: 200, line: true, wbal: wb, label: `${w.name} : ${w.blocks.map(Se.describe).join(' ; ')}. Réserve W′ au plus bas : ${pc(Math.max(0, wb.min))}.` })),
+      wbalSay(w, wb, A),
       h('p', { class: 'chiffres' }, h('b', null, Se.fmt(st.s)), h('span', null, `charge ${Math.round(st.tss)}`), h('span', null, `intensité ${Math.round(st.IF * 100)} %`), h('span', null, `${Math.round(sc.length / 1000)} km, ${Math.round(up / 10) * 10} m à grimper`)),
       h('div', { class: 'colonnes' },
         h('div', null, h('h2', null, 'Les blocs'), h('ol', { class: 'blocs' }, w.blocks.map((b) => h('li', { style: { '--z': Se.zoneOf(b.k === 'free' ? 0.6 : b.k === 'steady' || b.k === 'reps' ? b.a : (b.a + b.b) / 2).color } }, Se.describe(b))))),
         h('div', null, h('h2', null, 'La course'), h('ol', { class: 'recit' }, X.story(sc).map((e) => h('li', null, h('time', null, Se.fmt(e.t)), h('span', null, e.title, e.n > 1 ? ` × ${e.n}` : '')))), btn('Autre scénario', () => { S.seed = 1 + Math.floor(Math.random() * 1e6); render(); }, 'b fin'))),
+      science(w),
       h('div', { class: 'actes' },
         h('button', { type: 'button', class: 'go', onclick: () => start(w, S.planKey) }, 'C’est parti'),
         btn(w.mine ? 'Modifier' : 'Copier et modifier', () => edit(w)), exporter(w),
@@ -168,12 +236,12 @@
 
   function viewEditeur() {
     if (!S.ed) { S.ed = Object.assign({ id: '', note: '' }, blank()); S.at = 1; }
-    const E = S.ed, w = Se.normalize(E), F = ftp(), st = Se.stats(w, F);
+    const E = S.ed, w = Se.normalize(E), A = profile(), F = Math.round(A.ftp), st = Se.stats(w, F), wb = Se.wbal(w, A, F);
     S.at = clamp(S.at, 0, E.blocks.length - 1);
     const b = E.blocks[S.at];
-    const chart = V.chart(w, { height: 260, line: true, label: `${w.name} : ${w.blocks.map(Se.describe).join(' ; ')}` });
+    const chart = V.chart(w, { height: 260, line: true, wbal: wb, label: `${w.name} : ${w.blocks.map(Se.describe).join(' ; ')}` });
     $$('[data-b]', chart).forEach((x) => x.classList.toggle('sel', Number(x.dataset.b) === S.at));
-    drag(chart);
+    drag(chart, A);
     const zone = (p) => { const z = Se.zoneOf(p); return `${Math.round(p * F)} W, ${z.name.toLowerCase()}`; };
     const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
     /** Un réglage : − valeur + ; la valeur s'écrit aussi au clavier. */
@@ -194,8 +262,9 @@
     return h('div', { class: 'edit' },
       h('div', { class: 'ed-tete' }, h('input', { class: 'nom', type: 'text', 'aria-label': 'Nom de la séance', maxlength: 60, value: E.name, oninput: (e) => { E.name = e.target.value; } }), h('p', { class: 'chiffres' }, h('b', null, Se.fmt(st.s)), h('span', null, `charge ${Math.round(st.tss)}`), h('span', null, `intensité ${Math.round(st.IF * 100)} %`)),
         h('div', { class: 'btns' }, h('button', { type: 'button', class: 'b', disabled: !S.hist.length, onclick: undo }, 'Annuler'), btn('Ouvrir un fichier', () => $('#fichier').click()), btn('Repartir de zéro', () => { remember(); E.blocks = blank().blocks; E.id = ''; E.name = 'Ma séance'; render(); }))),
-      h('div', { class: 'dessin grand' }, chart, h('span', { class: 'trait', style: { bottom: 100 / V.topOf(w) + '%' } }, `${F} W`)),
+      drawing(w, wb, F, 'grand', chart),
       h('p', { class: 'aide' }, 'Touche un bloc pour le régler. Tire-le vers le haut pour plus de watts, son bord droit pour plus de temps.'),
+      wbalSay(w, wb, A),
       h('div', { class: 'ajout', role: 'group', 'aria-label': 'Ajouter un bloc' }, h('span', null, 'Ajouter'), Object.keys(NEW).map((k) => btn(NEW[k][0], act((l) => { const at = k === 'warm' ? 0 : k === 'cool' ? l.length : l[S.at] && l[S.at].k === 'cool' ? S.at : S.at + 1; l.splice(at, 0, Object.assign({}, NEW[k][1])); S.at = at; })))),
       h('section', { class: 'bloc', 'aria-label': 'Bloc choisi' },
         h('div', { class: 'bloc-tete' }, h('h2', null, `Bloc ${S.at + 1} sur ${E.blocks.length} : ${KIND[b.k].toLowerCase()}`), h('div', { class: 'btns' }, h('button', { type: 'button', class: 'b', disabled: S.at === 0, onclick: move(-1) }, 'Avant'), h('button', { type: 'button', class: 'b', disabled: S.at === E.blocks.length - 1, onclick: move(1) }, 'Après'), btn('Dupliquer', act((l) => { l.splice(S.at + 1, 0, copy(l[S.at])); S.at++; })), h('button', { type: 'button', class: 'b', disabled: E.blocks.length < 2, onclick: act((l) => { l.splice(S.at, 1); S.at = Math.max(0, S.at - 1); }) }, 'Supprimer'))),
@@ -205,7 +274,7 @@
   function undo() { const p = S.hist.pop(); if (!p) return; const x = JSON.parse(p); S.ed.blocks = x.b; S.at = x.at; S.tag = ''; render(); }
 
   /** Régler un bloc sur le dessin : vers le haut pour la puissance, par le bord droit pour la durée. */
-  function drag(svg) {
+  function drag(svg, A) {
     let g = null;
     svg.addEventListener('pointerdown', (e) => {
       // l'étape et ses bords se lisent dans la durée (le cadre d'un élément compte aussi son contour) ; le trait entre deux blocs appartient à celui de gauche
@@ -227,7 +296,7 @@
       addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
     });
     // pendant le geste : seul le dessin change, l'échelle reste celle du départ du geste
-    const redraw = () => { const fresh = V.chart(Se.normalize(S.ed), { height: 260, line: true }); $$('[data-b]', fresh).forEach((x) => x.classList.toggle('sel', Number(x.dataset.b) === S.at)); while (svg.firstChild) svg.firstChild.remove(); svg.append(...Array.from(fresh.childNodes)); const c = $('.edit .chiffres b'); if (c) c.textContent = Se.fmt(Se.duration(S.ed)); };
+    const redraw = () => { const w = Se.normalize(S.ed), wb = Se.wbal(w, A, Math.round(A.ftp)), fresh = V.chart(w, { height: 260, line: true, wbal: wb }), low = $('.edit .bas'); if (low) low.replaceWith(lowMark(w, wb)); $$('[data-b]', fresh).forEach((x) => x.classList.toggle('sel', Number(x.dataset.b) === S.at)); while (svg.firstChild) svg.firstChild.remove(); svg.append(...Array.from(fresh.childNodes)); const c = $('.edit .chiffres b'); if (c) c.textContent = Se.fmt(Se.duration(S.ed)); };
   }
 
   async function openFile(e) {
@@ -238,11 +307,12 @@
 
   /* ---------- affichage ---------- */
 
-  const VIEWS = { seances: viewSeances, plan: viewPlan, editeur: viewEditeur };
+  const VIEWS = { seances: viewSeances, plan: viewPlan, editeur: viewEditeur, comprendre: viewComprendre };
+  const viewKey = () => S.v + (S.v === 'seances' ? S.sel + S.planKey : S.v === 'comprendre' ? S.theme || '' : '');
   function render() {
-    const box = $('#vue'), act = document.activeElement, f = act && act.dataset && act.dataset.f, tops = $$('.liste, .droite, .edit, .plan', box).map((x) => [x.className.split(' ')[0], x.scrollTop]), same = box.dataset.v === S.v + (S.v === 'seances' ? S.sel + S.planKey : ''), sameView = (box.dataset.v || '').startsWith(S.v);
+    const box = $('#vue'), act = document.activeElement, f = act && act.dataset && act.dataset.f, tops = $$('.liste, .droite, .edit, .plan', box).map((x) => [x.className.split(' ')[0], x.scrollTop]), same = box.dataset.v === viewKey(), sameView = (box.dataset.v || '').startsWith(S.v);
     D.clear(box); box.append(VIEWS[S.v]());
-    box.dataset.v = S.v + (S.v === 'seances' ? S.sel + S.planKey : '');
+    box.dataset.v = viewKey();
     if (sameView) for (const [c, y] of tops) { const x = $('.' + c, box); if (x && (same || c === 'liste')) x.scrollTop = y; }
     else { const on = $('.ligne[aria-pressed=true]', box), l = $('.liste', box); if (on && l) l.scrollTop = Math.max(0, on.offsetTop - l.offsetTop - l.clientHeight / 3); }
     if (f) { const x = $$('[data-f]', box).find((y) => y.dataset.f === f); if (x) x.focus({ preventScroll: true }); }
@@ -254,11 +324,11 @@
     C.load();
     const v = location.hash.slice(1); if (VIEWS[v]) S.v = v;
     const p = P.read(); if (p.seance && p.seance.w.id && find(p.seance.w.id)) S.sel = p.seance.w.id;
-    $$('#onglets button').forEach((b) => b.addEventListener('click', () => { S.v = b.dataset.v; S.open = false; S.form = null; if (S.v === 'seances' && !S.sel) { S.sel = Base.LIST[0].id; S.planKey = ''; } render(); }));
+    $$('#onglets button').forEach((b) => b.addEventListener('click', () => { S.v = b.dataset.v; S.open = false; S.form = null; S.back = ''; if (S.v === 'seances' && !S.sel) { S.sel = Base.LIST[0].id; S.planKey = ''; } render(); }));
     $('#fichier').addEventListener('change', openFile);
     document.addEventListener('dragover', (e) => e.preventDefault());
     document.addEventListener('drop', (e) => { e.preventDefault(); if (e.dataTransfer.files.length) openFile({ target: { files: e.dataTransfer.files, value: '' } }); });
-    document.addEventListener('keydown', (e) => { if (S.v === 'editeur' && (e.ctrlKey || e.metaKey) && e.key === 'z' && e.target.tagName !== 'INPUT') { e.preventDefault(); undo(); } else if (e.key === 'Escape' && S.open && S.v === 'seances') { S.open = false; render(); } });
+    document.addEventListener('keydown', (e) => { if (S.v === 'editeur' && (e.ctrlKey || e.metaKey) && e.key === 'z' && e.target.tagName !== 'INPUT') { e.preventDefault(); undo(); } else if (e.key === 'Escape' && S.open && (S.v === 'seances' || S.v === 'comprendre')) { S.open = false; render(); } });
     addEventListener('hashchange', () => { const x = location.hash.slice(1); if (VIEWS[x] && x !== S.v) { S.v = x; render(); } });
     addEventListener('pageshow', (e) => { if (e.persisted) { C.load(); render(); } });
     if (PYR.cloud.status().connected) C.refresh().then(render, () => {});

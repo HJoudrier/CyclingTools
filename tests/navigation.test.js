@@ -1,0 +1,51 @@
+/* author : Hugo Joudrier-Faure */
+/* Organisation des pages : les liens mènent à des pages et à des vues qui existent, la navigation est la même partout, chaque vue a un contenu. */
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const ROOT = path.join(__dirname, '..');
+const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const PREP = ['index', 'bibliotheque', 'parcours', 'athlete', 'equipement', 'pacing'].map((p) => `PaceYourRide/${p}.html`);
+const SETUP = ['VirtualRide2D', 'VirtualRide3D', 'VirtualRide3DRealiste'].map((d) => `${d}/index.html`);
+const WORK = [...PREP, ...SETUP, 'Compteur/index.html', 'VirtualRide2D/course.html'];
+const views = (html) => { const m = /data-vues="([^"]+)"/.exec(html); return m ? m[1].split('|').map((v) => v.split(':')[0]) : []; };
+
+test('chaque lien mène à une page qui existe, et son ancre à une vue ou à un élément de cette page', () => {
+  for (const f of ['index.html', ...WORK]) {
+    for (const [, href] of read(f).matchAll(/<a [^>]*href="([^"]+)"/g)) {
+      if (/^(https?:|mailto:)/.test(href)) continue;
+      const [url, hash] = href.split('#'), target = url ? path.posix.join(path.posix.dirname(f), url.split('?')[0]) : f;
+      assert.ok(fs.existsSync(path.join(ROOT, target)), `${f} → ${href}`);
+      if (hash) { const html = read(target); assert.ok(views(html).includes(hash) || html.includes(`id="${hash}"`), `${f} → ${href}`); }
+      const focus = /[?&]focus=([\w-]+)/.exec(href);
+      if (focus) assert.match(read(target), new RegExp(focus[1].startsWith('w-start-') ? 'data-wx-api' : `id="${focus[1]}"`), `${f} → ${href}`);
+    }
+  }
+});
+
+test('la même navigation partout : les autres parties de Wattlas depuis chaque page de travail', () => {
+  for (const f of WORK) {
+    const html = read(f);
+    for (const id of ['btn-menu', 'site-menu']) assert.ok(html.includes(`id="${id}"`), `${f} : ${id}`);
+    const nav = /<nav class="sections"[\s\S]*?<\/nav>/.exec(html);
+    assert.ok(nav, f);
+    for (const to of ['Jouer', 'Entrainer', 'Compteur']) assert.ok(nav[0].includes(`../${to}/index.html`), `${f} → ${to}`);
+  }
+  const pages = PREP.map((f) => /<nav class="pages"[\s\S]*?<\/nav>/.exec(read(f))[0]);
+  for (const [i, nav] of pages.entries()) {
+    assert.equal(nav.replace(' aria-current="page"', ''), pages[0].replace(' aria-current="page"', ''), PREP[i]);
+    assert.match(nav, new RegExp(`href="${path.basename(PREP[i])}" aria-current="page"`));
+  }
+});
+
+test('vues : chaque vue annoncée a un contenu, chaque contenu une vue annoncée', () => {
+  for (const f of ['PaceYourRide/athlete.html', 'PaceYourRide/parcours.html', 'PaceYourRide/equipement.html', 'PaceYourRide/pacing.html', ...SETUP]) {
+    const html = read(f), ids = views(html);
+    const used = new Set([...html.matchAll(/data-vue="([^"]+)"/g)].flatMap((m) => m[1].split(' ')));
+    used.delete('*');
+    assert.deepEqual([...used].sort(), [...ids].sort(), f);
+  }
+});

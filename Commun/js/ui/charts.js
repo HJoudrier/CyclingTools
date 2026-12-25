@@ -21,7 +21,7 @@
       grid: v('--grid'), axis: v('--axis'), accent: v('--accent'),
       s1: v('--series-1'), s2: v('--series-2'), s3: v('--series-3'), s4: v('--series-4'), s7: v('--series-7'),
       elevLine: v('--elev-line'), elevFill: v('--elev-fill'), critical: v('--critical'),
-      font: '11px system-ui, -apple-system, "Segoe UI", sans-serif',
+      font: '11px "Sofia Sans", system-ui, -apple-system, "Segoe UI", sans-serif',
     };
   }
 
@@ -492,7 +492,7 @@
           this.bandRects.push({ x0: vx0, x1: vx1, y0: tr.y, y1: tr.y + 10, kind: b.kind, id: b.id });
           if (b.label && vx1 - vx0 > ctx.measureText(b.label).width + 8) {
             ctx.fillStyle = b.textColor || '#fff'; ctx.textAlign = 'center';
-            ctx.font = '9px system-ui, sans-serif';
+            ctx.font = '9px "Sofia Sans", system-ui, sans-serif';
             ctx.fillText(b.label, (vx0 + vx1) / 2, tr.y + 5.5);
             ctx.font = T.font; ctx.textAlign = 'right';
           }
@@ -520,7 +520,7 @@
         ctx.strokeStyle = f.color; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
         ctx.beginPath(); ctx.moveTo(x, L.t); ctx.lineTo(x, L.t + L.ph); ctx.stroke();
         ctx.setLineDash([]);
-        ctx.font = '600 10px system-ui, sans-serif';
+        ctx.font = '600 10px "Sofia Sans", system-ui, sans-serif';
         const w = Math.ceil(ctx.measureText(f.label).width) + 8;
         const bx = U.clamp(x - w / 2, L.l, L.l + L.pw - w);
         ctx.fillStyle = f.color;
@@ -815,7 +815,7 @@
         }
         // titre du panneau (bandeau dédié, sans recouvrir les données)
         ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillStyle = T.ink2;
-        ctx.font = '600 11px system-ui, sans-serif';
+        ctx.font = '600 11px "Sofia Sans", system-ui, sans-serif';
         const titleText = `${pn.label} (${pn.unit})`;
         ctx.fillText(titleText, L.l, titleTop + 1);
         this.titleHits.push({ id: pn.id, x0: L.l - 2, x1: L.l + ctx.measureText(titleText).width + 4, y0: titleTop, y1: titleTop + titleH });
@@ -891,7 +891,7 @@
         ctx.save();
         ctx.beginPath(); ctx.rect(L.l, 0, L.pw, h); ctx.clip();
         ctx.strokeStyle = 'rgba(142, 68, 173, 0.75)'; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
-        ctx.font = '600 10px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+        ctx.font = '600 10px "Sofia Sans", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
         for (const sg of this.segments) {
           const xa = this.xOfT(sg.t0), xb = this.xOfT(sg.t1);
           if (xb < L.l || xa > L.l + L.pw) continue;
@@ -1161,7 +1161,7 @@
           ctx.textBaseline = 'middle'; ctx.textAlign = last ? 'right' : 'left';
           const x = last ? L.l + L.pw - 6 : L.l + 6, y = (y0 + y1) / 2;
           const txt = `${z.id} ${z.label}`;
-          ctx.fillStyle = T.ink; ctx.font = '600 11px system-ui, -apple-system, "Segoe UI", sans-serif';
+          ctx.fillStyle = T.ink; ctx.font = '600 11px "Sofia Sans", system-ui, -apple-system, "Segoe UI", sans-serif';
           ctx.fillText(txt, x, y);
           const wTxt = ctx.measureText(txt).width;
           ctx.font = T.font; ctx.fillStyle = T.ink2;
@@ -1285,7 +1285,7 @@
     drawMarkers(ctx, T, markers, L, xOf, yOf, taken) {
       const placed = (taken || []).slice();
       const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-      const bold = '650 12px system-ui, -apple-system, "Segoe UI", sans-serif';
+      const bold = '650 12px "Sofia Sans", system-ui, -apple-system, "Segoe UI", sans-serif';
       for (const m of markers) {
         const x = xOf(m.s), y = yOf(m.p);
         if (x < L.l || x > L.l + L.pw) continue;   // hors de la vue zoomée
@@ -1316,7 +1316,7 @@
         ctx.font = bold;
         ctx.strokeText(m.title, box.x, box.y); ctx.fillStyle = T.ink; ctx.fillText(m.title, box.x, box.y);
         ctx.font = T.font;
-        ctx.strokeText(m.sub, box.x, box.y + 15); ctx.fillStyle = m.color; ctx.fillText(m.sub, box.x, box.y + 15);
+        ctx.strokeText(m.sub, box.x, box.y + 15); ctx.fillStyle = T.ink2; ctx.fillText(m.sub, box.x, box.y + 15);
       }
     }
 

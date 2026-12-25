@@ -11,7 +11,9 @@
  *   dans les roues : on garde ≈ 0,6 m derrière la roue devant ; le joueur y revient sans à-coups
  *                    (1,3 × PMA au plus), reste avec son groupe quand ça attaque, laisse passer ceux
  *                    qui viennent relayer quand il se retrouve en tête, et suit les sprinteurs dans
- *                    les 400 derniers mètres ;
+ *                    les 400 derniers mètres. En peloton, on ne freine que pour éviter une collision (ou pour un virage) : on garde
+ *                    son élan en remontant entre les coureurs (slipPower) et on prend les places libres plus loin devant (freeSlot) ;
+ *   remonter en tête : vite, par l'extérieur du groupe, exposé au vent (rushPower), puis dans les roues ;
  *   relais : rotation entre les coureurs qui collaborent : on mène pendant la durée prévue, on
  *            s'écarte, on se laisse glisser en queue du groupe, puis on reprend la roue ;
  *   suivre les attaques : comme « dans les roues », mais en restant aux premières places du groupe
@@ -55,6 +57,11 @@
   const SOFT_BACK_T = 3;     // s : durée pour se laisser glisser quand on est trop près
   const SOFT_ACC = 0.3, SOFT_ACC_GAIN = 0.1; // m/s² : accélération maximale à la roue, plus 0,1 m/s² par mètre d'écart (franche si l'écart grandit)
   const SLEW_UP = 35, SLEW_UP_GAIN = 30;     // W/s : montée maximale de la consigne, plus 30 W/s par mètre d'écart (jusqu'à 5 m)
+  // dans un peloton, l'abri vaut plus que la douceur : une consigne trop lente laisse l'écart s'ouvrir, et il faut payer pour revenir
+  const PACK_SIZE = 6;       // coureurs : à partir de là, c'est un peloton
+  const SLEW_PACK = 140;     // W/s : montée maximale de la consigne
+  const FILE_AHEAD = 20, FILE_DY = 1.5; // m : la file devant (jusqu'où, et à quel écart latéral) sur l'allure de laquelle on se règle…
+  const FILE_MIX = 0.5;      // … pour cette part, le reste sur la roue : on amortit ses à-coups au lieu de les suivre
   const SLEW_DOWN = 140;     // W/s : descente maximale (on peut arrêter de pédaler vite)
   const TIGHT_E = -0.3;      // m : « trop près » : moins de 0,3 m entre les roues…
   const TIGHT_P = 15;        // W : … et qu'on ne pédale plus (ou presque)
@@ -75,6 +82,19 @@
   const MOVE_UP_DV = 1.2;    // m/s : de plus que la roue devant pour remonter le groupe
   const MOVE_UP_MIN_W = 0.5; // fraction de W′ sous laquelle on ne remonte plus
   const MOVE_UP_EFFORT = 1.1; // × FTP : effort maximal pour remonter, sauf s'il en faut plus pour tenir la roue
+  // « Dans les roues » : l'élan se garde (freiner, c'est jeter de l'énergie) et les places libres devant se prennent, sans forcer
+  const SLIP_DV = 0.4;       // m/s : on arrive au moins de cela plus vite que la roue…
+  const SLIP_T = 5;          // s : … et on y sera dans ce délai : on se décale et on remonte sur l'élan
+  const SLIP_END = 0.15;     // m/s : l'élan est épuisé quand on ne va presque plus plus vite que le groupe
+  const SLIP_MAX = 25;       // s : au plus
+  const SLIP_NEAR = 12;      // m : l'allure du groupe est celle des coureurs jusqu'à cette distance devant
+  const SLIP_CROWD = 3;      // coureurs devant : en deçà, il n'y a pas de groupe à remonter
+  const CLOSE_NEAR = 3, CLOSE_FAR = 7; // m : écart à la roue jusqu'où on se contente de la FTP, et à partir duquel on y met tout l'effort permis
+  const SLOT_T = 20;         // s : temps laissé pour prendre une place libre, avant d'y renoncer
+  // « Remonter en tête » (joueur, ou ordre à un équipier) : vite, par l'extérieur, exposé au vent
+  const RUSH_DV = 2;         // m/s : de plus que l'allure du groupe
+  const BOXED_DV = 0.6;      // m/s : de moins que le groupe pour se dégager quand on est enfermé
+  const RUSH_MIN_W = 0.25;   // fraction de W′ sous laquelle on renonce
   const FRONT_MAX = 5;       // places de tête visées dans un groupe : 15 % de ses coureurs, de 2 à 5
   const SPRINT_REACH = 400;  // m : un sprint lancé à moins de 400 m d'une ligne la vise
   const BOOST_STEP = 0.2;    // part de l'écart (haut de la zone PMA → record le plus élevé) gagnée à chaque appui sur « Sprint »
@@ -85,6 +105,8 @@
 
   const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
   const isAttack = (o) => o.mode === 'attack' || o.mode === 'sprint';
+  /** Coureur mené par le joueur : le sien, ou un équipier qui suit un de ses ordres (race.giveOrder). */
+  const led = (r) => !r.bot || !!r.order;
 
   /** Puissances de référence du coureur, fatigue comprise (fringale, déshydratation, blessure). */
   function levels(r) {
@@ -176,8 +198,33 @@
     const dv = ee > 0 ? Math.min(ee / SOFT_CLOSE_T, Math.sqrt(2 * CLOSE_DECEL * ee), CLOSE_DV) : Math.max(ee / SOFT_BACK_T, -0.8);
     const acc = Math.min(accelMax(r.st.v), SOFT_ACC + SOFT_ACC_GAIN * Math.max(0, e));
     const vT = clamp(vLead + dv, Math.max(0, r.st.v - 0.8), r.st.v + acc);
-    // les roues se touchent presque : seul cas où l'on freine (la contrainte de peloton ramène sinon à la roue)
-    if (ee < -0.45) return aimSpeed(r, Math.min(vT, vLead - 0.2), maxP);
+    // les roues se touchent presque : on freine, sauf en peloton quand la voie est choisie pour nous : on s'y décale (slipPower, peloton.js), et
+    // seul le garde-fou (Pel.guard) freine, s'il faut éviter une collision
+    if (ee < -0.45 && !(r.lat && !r.lat.manual)) return aimSpeed(r, Math.min(vT, vLead - 0.2), maxP);
+    return clamp(powerForSpeedRaw(r.setup, r.st.v, vT, r.cond), 0, maxP);
+  }
+
+  /**
+   * Suivre une roue dans un peloton (joueur) : coller à la roue, là où l'abri est le meilleur, en se réglant pour moitié sur l'allure de la
+   * file devant (FILE_AHEAD m) pour amortir ses à-coups. On ne freine jamais ici, on arrête seulement de pédaler : seul le garde-fou
+   * (Pel.guard) freine, s'il faut éviter une collision. L'écart e (m, > 0 : trop loin) est gardé dans tac.e.
+   */
+  function packFollow(r, lead, maxP, field) {
+    const ref = lead.ref && lead.ref.st.t > r.st.t ? lead.ref.st : null;
+    const e = ref ? ref.s - Dr.BIKE - FOLLOW_GAP - (r.st.s + 0.5 * (r.st.v + ref.v)) : lead.s - r.st.s - Dr.BIKE - FOLLOW_GAP;
+    let vRef = ref ? ref.v : lead.v + clamp((lead.a || 0) + slopeChange(r.ctx.course, lead.s, lead.v), -2, 1.5);
+    r.tac.e = e;
+    if (e > -0.5 * (FOLLOW_GAP - 0.3)) { // trop près : la roue seule compte
+      let sum = 0, n = 0;
+      for (const o of field) {
+        const d = o.s - r.st.s;
+        if (o.id === r.id || o.stopped || o.finished || isAttack(o) || d <= 0 || d >= FILE_AHEAD || Math.abs((o.y || 0) - r.lat.y) >= FILE_DY) continue;
+        sum += o.v; n++;
+      }
+      if (n) vRef += FILE_MIX * (sum / n - vRef);
+    }
+    const dv = e > 0 ? Math.min(CLOSE_GAIN * e, Math.sqrt(2 * CLOSE_DECEL * e), CLOSE_DV) : Math.max(CLOSE_GAIN * e, -1.5);
+    const vT = clamp(vRef + dv, 0, r.st.v + accelMax(r.st.v));
     return clamp(powerForSpeedRaw(r.setup, r.st.v, vT, r.cond), 0, maxP);
   }
 
@@ -189,7 +236,7 @@
     const fresh = !(t - tac.slewT <= 2);
     const prev = fresh ? Math.max(0, powerForSpeedRaw(r.setup, r.st.v, r.st.v, r.cond)) : r.lastPcmd;
     tac.slewT = t;
-    const up = SLEW_UP + SLEW_UP_GAIN * clamp(tac.e || 0, 0, 5);
+    const up = tac.pack ? SLEW_PACK : SLEW_UP + SLEW_UP_GAIN * clamp(tac.e || 0, 0, 5);
     return clamp(P, Math.max(0, prev - SLEW_DOWN), prev + up);
   }
 
@@ -481,13 +528,15 @@
    *     seul, on suit tout le monde et on revient sur une roue jusqu'à 150 m ;
    *   - personne devant : on se glisse dans la roue de celui qui roule à notre hauteur, ou on se
    *     relève pour laisser passer celui qui arrive derrière (10 s au plus, s'il ne passe pas) ;
+   *   - en peloton : arrivé plus vite que le groupe, on garde son élan pour remonter au lieu de freiner derrière le dernier (slipPower) ;
+   *     une place libre plus loin devant se prend si elle ne coûte pas plus que la FTP (freeSlot), jusqu'aux premières places ;
    *     sinon, personne ne relaie : on roule au tempo ;
    *   - dans les 400 derniers mètres, on suit tout le monde, sprinteurs compris, sans retenue.
    */
   function sitIn(r, view, cover) {
     const P = sitInRaw(r, view, cover);
     // final (400 derniers mètres) : on suit tout le monde sans retenue, pas de lissage
-    return r.bot || r.ctx.course.length - r.st.s < FINALE ? P : slew(r, P);
+    return !led(r) || r.ctx.course.length - r.st.s < FINALE ? P : slew(r, P);
   }
 
   function sitInRaw(r, view, cover) {
@@ -514,18 +563,35 @@
     const escaping = (o) => group && !cover && isAttack(o);
     const cur = tac.wheel ? view.field.find((o) => o.id === tac.wheel) : null;
     if (cur && escaping(cur)) { tac.letGo = t; tac.letGoSprint = cur.mode === 'sprint'; }
-    const w = wheelToFollow(view.field, r, group ? LET_GO : CHASE_RANGE, (o) => o.phase !== 'swing' && !escaping(o));
+    const ok = (o) => o.phase !== 'swing' && !escaping(o), info = view.info.get(r.id);
+    tac.pack = led(r) && !!r.lat && group && !!info && info.groupSize >= PACK_SIZE;
+    const w = wheelToFollow(view.field, r, group ? LET_GO : CHASE_RANGE, ok);
+    // peloton, voie choisie pour nous : garder son élan plutôt que freiner, puis prendre les places libres plus loin devant
+    if (led(r) && r.lat && !r.lat.manual && !finale) {
+      const Ps = slipPower(r, view, w, ok);
+      if (Ps !== null) return Ps;
+      const slot = freeSlot(r, view, w, ok);
+      // sans se fatiguer : si tenir l'allure demande déjà plus que la FTP, on reste où l'on est ; sinon on n'y met pas plus que la FTP
+      if (slot && powerForSpeedRaw(r.setup, r.st.v, slot.v, r.cond) < L.ftp) {
+        tac.phase = 'wheel';
+        tac.wheel = slot.id;
+        tac.wheelT = t;
+        tac.front = undefined;
+        tac.tight = 0;
+        return softFollow(r, slot, Math.min(followEffort(r, L), L.ftp));
+      }
+    }
     if (w) {
       tac.phase = 'wheel';
       if (tac.wheel !== w.id) tac.wheelT = t;
       tac.wheel = w.id;
       tac.front = undefined;
-      if (r.bot) return followPower(r, w, finale ? L.pmax : followEffort(r, L));
+      if (!led(r)) return followPower(r, w, finale ? L.pmax : followEffort(r, L));
       // joueur : on ne pédale plus depuis plusieurs secondes tant on est près de la roue (on est plus fort que celui qu'on suit) : on se
       // décale et on le double pour se replacer plus loin dans le groupe (hors final : on y suit tout le monde)
       if (finale) return followPower(r, w, L.pmax);
-      const P = softFollow(r, w, followEffort(r, L));
-      tac.tight = tac.e < TIGHT_E && P < TIGHT_P ? (tac.tight || 0) + 1 : 0;
+      const P = tac.pack ? packFollow(r, w, thriftyEffort(r, w, L), view.field) : softFollow(r, w, followEffort(r, L));
+      tac.tight = !tac.pack && tac.e < TIGHT_E && P < TIGHT_P ? (tac.tight || 0) + 1 : 0;
       if (!finale && tac.tight >= TIGHT_PASS && wFrac(r) > MOVE_UP_MIN_W) { tac.passUntil = t + PASS_MAX; tac.tight = 0; }
       if (!finale && tac.passUntil > t && wFrac(r) > MOVE_UP_MIN_W) {
         const Pm = movePower(r, view, view.info.get(r.id));
@@ -549,6 +615,75 @@
     // personne ne prend le relais (ou personne autour) : tempo
     tac.phase = company ? 'lead' : null;
     return steadyPower(r, 'tempo');
+  }
+
+  /**
+   * Effort maximal pour reprendre la roue w dans un groupe : la FTP (ou ce qu'il faut pour tenir l'allure) tant qu'elle est proche, l'écart se
+   * referme sans se fatiguer ; de CLOSE_NEAR à CLOSE_FAR mètres, on monte jusqu'à l'effort maximal pour ne pas se faire décrocher.
+   */
+  function thriftyEffort(r, w, L) {
+    const max = followEffort(r, L), hold = Math.max(0, powerForSpeedRaw(r.setup, r.st.v, w.v, r.cond));
+    const low = Math.min(max, Math.max(L.ftp, hold));
+    return low + (max - low) * clamp((w.s - r.st.s - Dr.BIKE - CLOSE_NEAR) / (CLOSE_FAR - CLOSE_NEAR), 0, 1);
+  }
+
+  /** Allure (m/s) des coureurs juste devant (SLIP_NEAR m), sans ceux qui attaquent ou s'écartent ; n : combien ils sont jusqu'à 25 m. */
+  function paceAhead(r, view) {
+    let sum = 0, k = 0, n = 0;
+    for (const o of view.field) {
+      if (o.id === r.id || o.stopped || o.finished || o.phase === 'swing' || isAttack(o)) continue;
+      const d = o.s - r.st.s;
+      if (d <= 0 || d > 25) continue;
+      n++;
+      if (d <= SLIP_NEAR) { sum += o.v; k++; }
+    }
+    return { v: k ? sum / k : null, n };
+  }
+
+  /**
+   * Garder son élan : on arrive sur la roue w plus vite qu'elle (ou on la touche presque). Plutôt que de freiner derrière elle, on se décale
+   * (peloton.js, phase « slip » : la voie la plus dégagée, à l'intérieur du groupe de préférence) et on remonte tant que l'élan dure, sans
+   * pédaler plus que pour tenir l'allure du groupe (au plus au tempo). null quand il n'y a pas d'élan à garder, ou pas de groupe à remonter.
+   */
+  function slipPower(r, view, w, ok) {
+    const tac = r.tac, t = r.st.t, v = r.st.v, on = tac.phase === 'slip' && t - tac.slipT < SLIP_MAX;
+    const pace = paceAhead(r, view);
+    if (pace.v === null || (pace.n < SLIP_CROWD && !on)) return null;
+    if (on) {
+      if (v - pace.v < SLIP_END) { tac.phase = null; return null; }
+    } else {
+      if (!w || !ok(w)) return null;
+      const dv = v - w.v, gap = w.s - r.st.s - Dr.BIKE;
+      if (!(dv > SLIP_DV && gap < SLIP_T * dv) && !(dv > SLIP_END && gap < FOLLOW_GAP + TIGHT_E)) return null;
+      if (v - pace.v < SLIP_END) return null;
+      tac.phase = 'slip';
+      tac.slipT = t;
+    }
+    tac.wheel = null;
+    tac.front = undefined;
+    tac.slot = null;
+    tac.tight = 0;
+    tac.e = 0;
+    return clamp(powerForSpeedRaw(r.setup, pace.v, pace.v, r.cond), 0, steadyPower(r, 'tempo'));
+  }
+
+  /**
+   * Place libre plus loin devant (peloton.js, openSlot) : la roue à prendre, gardée jusqu'à ce qu'on y soit, qu'un autre l'ait prise ou que
+   * SLOT_T secondes aient passé. null aux premières places du groupe, le W′ entamé, ou si aucune place ne s'offre.
+   */
+  function freeSlot(r, view, w, ok) {
+    const tac = r.tac, t = r.st.t, info = view.info.get(r.id);
+    const done = () => { tac.slot = null; return null; };
+    if (!info || info.groupSize < 4 || info.rank <= frontPlaces(info.groupSize) || wFrac(r) < 0.3) return done();
+    if (tac.slot && t - tac.slotT < SLOT_T) {
+      const o = view.field.find((x) => x.id === tac.slot);
+      if (o && ok(o) && o.s - r.st.s - Dr.BIKE > FOLLOW_GAP + 0.4 && Pel.slotOpen(view.field, r, o)) return o;
+    }
+    const o = Pel.openSlot(view.field, r, w, ok);
+    if (!o) return done();
+    tac.slot = o.id;
+    tac.slotT = t;
+    return o;
   }
 
   /** Fraction de W′ restante. */
@@ -656,14 +791,32 @@
   }
 
   /**
-   * « Remonter en tête » : on remonte le groupe (movePower) jusqu'à ses premières places, puis on y reste dans les roues (« Dans les
-   * roues »). Seul, sans personne devant à remonter, ou le W′ trop entamé : on passe tout de suite dans les roues.
+   * Remonter vite, par l'extérieur du groupe (peloton.js : le couloir libre au bord de la route), exposé au vent : RUSH_DV de plus que
+   * l'allure du groupe, à l'effort maximal « dans les roues » (1,3 × PMA, réduit quand le W′ s'épuise). null s'il n'y a personne devant.
+   */
+  function rushPower(r, view) {
+    const tac = r.tac, pace = paceAhead(r, view);
+    const near = pace.v === null ? nearestAhead(view.field, r, Dr.GROUP_GAP) : null;
+    if (pace.v === null && !near) return null;
+    const vRef = near ? near.v : pace.v;
+    // enfermé (des voisins à notre hauteur nous barrent l'extérieur) : on lève un peu le pied, sans freiner, le temps de se dégager derrière eux
+    const boxed = r.lat.boxed >= 2;
+    const vT = boxed ? Math.max(r.st.v - 0.5, vRef - BOXED_DV) : Math.min(vRef + RUSH_DV, r.st.v + accelMax(r.st.v));
+    tac.phase = 'move';
+    tac.wheel = null;
+    tac.front = undefined;
+    return clamp(powerForSpeedRaw(r.setup, r.st.v, vT, r.cond), 0, followEffort(r, levels(r)));
+  }
+
+  /**
+   * « Remonter en tête » : on remonte le groupe assez vite (rushPower) jusqu'à ses premières places, puis on y reste dans les roues (« Dans
+   * les roues »). Seul, sans personne devant à remonter, ou le W′ trop entamé : on passe tout de suite dans les roues.
    */
   function moveUpPower(r, view, rules) {
     const info = view.info.get(r.id);
-    if (info && info.groupSize > 1 && info.rank > frontPlaces(info.groupSize) && wFrac(r) > MOVE_UP_MIN_W) {
-      const P = movePower(r, view, info);
-      if (P !== null) return r.bot ? P : withLimits(r, P);
+    if (info && info.groupSize > 1 && info.rank > frontPlaces(info.groupSize) && wFrac(r) > RUSH_MIN_W) {
+      const P = r.lat ? rushPower(r, view) : movePower(r, view, info);
+      if (P !== null) return withLimits(r, P);
     }
     setMode(r, 'follow', r.st.t);
     return command(r, view, rules);
@@ -716,7 +869,7 @@
         return steadyPower(r, 'recover');
       }
       case 'follow': {
-        if (!r.bot) return withLimits(r, sitIn(r, view));
+        if (led(r)) return withLimits(r, sitIn(r, view));
         // peloton : le coureur virtuel qui « flotte » dans le groupe remonte vers la place qu'il vise (peloton.js)
         if (r.lat && r.lat.mode === 'up') {
           const P = movePower(r, view, view.info.get(r.id));
@@ -840,6 +993,8 @@
       if (tac.letGo !== undefined && t - tac.letGo < 12) return `${label} : W′ trop entamé, tu laisses filer ${tac.letGoSprint ? 'le sprinteur' : "l'attaque"}`;
       if (cover && tac.phase === 'move') return `${label} : tu remontes le groupe${place}`;
       if (!lay.follow) return `${label} : à l'affût, tu roules à la puissance de la jauge`;
+      if (tac.phase === 'slip') return `${label} : tu gardes ton élan et tu remontes${place}`;
+      if (tac.wheel && tac.slot) return `${label} : une place se libère, tu la prends${place}`;
       if (tac.wheel) return cover ? `${label} : en place${place}` : label;
       if (tac.phase === 'ease') return `${label} : tu te relèves pour laisser passer`;
       if (tac.phase === 'tuck') return `${label} : tu te glisses dans une roue`;
@@ -862,6 +1017,6 @@
     setMode, setLayers, toggleLayer, layersOf, afterLine, lineFor, passRelay, command, think, describe,
     BOOST_STEP, BOOST_GRACE, BOOST_RELEASE, boostRange, boostPower, sprintTap, decayBoost,
     // aides pour strategy.js
-    FINALE, KOM_LEAD, slopeChange, powerForSpeedRaw, aimSpeed, movePower, followEffort, wFrac, accelMax, wheelToFollow, isAttack,
+    FINALE, KOM_LEAD, slopeChange, powerForSpeedRaw, aimSpeed, movePower, followEffort, wFrac, accelMax, wheelToFollow, isAttack, led,
   };
 })(globalThis.PYR = globalThis.PYR || {});

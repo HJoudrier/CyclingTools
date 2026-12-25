@@ -35,6 +35,26 @@ main { min-height: 0; }
 .droite .retour { display: none; }
 .dessin { position: relative; height: clamp(130px, 26vh, 260px); flex: none; }
 .trait { position: absolute; right: 0; transform: translateY(100%); font-size: 13px; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: rgba(var(--nuit), .8); pointer-events: none; }
+/* réserve W′ : trait blanc sur les barres, repère du point le plus bas, valeurs au survol */
+.bas { position: absolute; width: 0; height: 0; pointer-events: none; }
+.bas i { position: absolute; left: -6px; top: -6px; width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 3px solid var(--encre); }
+.bas b { position: absolute; left: 10px; top: 4px; white-space: nowrap; font-size: 14px; padding: 1px 7px; border-radius: 6px; background: #fff; color: var(--encre); }
+.bas.gauche-de b { left: auto; right: 10px; }
+.curseur { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px solid #fff; pointer-events: none; }
+.bulle { position: absolute; top: 4px; transform: translateX(-50%); white-space: nowrap; padding: 3px 10px; border-radius: 8px; background: var(--encre); font-weight: 700; font-size: 15px; font-variant-numeric: tabular-nums; pointer-events: none; }
+.wb-dit { margin: 0; font-size: 16px; line-height: 1.45; max-width: 75ch; }
+.lien { text-decoration: underline; text-underline-offset: 3px; font-weight: 700; }
+
+/* ce que ça travaille, et l'onglet Comprendre */
+.science { max-width: 75ch; font-size: 17px; line-height: 1.5; } .science p { margin: 0 0 10px; }
+.science h2, .droite div > h2 { font-size: 20px; font-stretch: 110%; margin-bottom: 8px; } .science h3 { font-size: 17px; font-weight: 800; margin: 18px 0 4px; }
+.science .but { font-size: 19px; font-weight: 700; }
+.adapt, .etudes { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.adapt button { display: grid; grid-template-columns: 190px 1fr; gap: 2px 16px; width: 100%; min-height: 44px; padding: 10px 14px; border-radius: 12px; background: var(--carte); align-items: baseline; }
+.adapt button:hover { background: rgba(60, 50, 100, .9); } .adapt b { text-decoration: underline; text-underline-offset: 3px; }
+.etudes { gap: 14px; } .etudes p { margin: 0; } .etudes small { font-size: 15px; opacity: .9; } .etudes a { text-decoration: underline; text-underline-offset: 3px; }
+.liens { display: flex; flex-wrap: wrap; gap: 8px; } .liens .b { white-space: normal; }
+
 .chiffres { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 0; font-size: 18px; align-items: baseline; }
 .chiffres b { font-family: var(--titre); font-weight: 850; font-size: 26px; }
 .colonnes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
@@ -108,7 +128,8 @@ button.jour:hover { background: rgba(60, 50, 100, .9); }
   .droite .retour { display: block; align-self: start; flex: none; }
   .gauche .puces { flex-wrap: nowrap; overflow-x: auto; flex: none; scrollbar-width: none; margin: 0 calc(-1 * var(--bord)); padding: 0 var(--bord); } .puces button { white-space: nowrap; flex: none; }
   .forme { display: block; overflow-y: auto; } .forme .liste, .forme .droite { overflow: visible; } .forme .droite { margin-top: 18px; } .forme .pas > div.puces { overflow: visible; flex-wrap: wrap; margin: 0; padding: 0; }
-  .colonnes { grid-template-columns: 1fr; gap: 16px; }
+  .colonnes { grid-template-columns: 1fr; gap: 16px; } .adapt button { grid-template-columns: 1fr; }
+  .haut nav button { padding: 0 4px; font-size: 14px; }
   .actes .go { flex: 1 0 100%; } .actes .b { flex: 1; text-align: center; } .exp .b { width: 100%; } .actes .exp { flex: 1; }
   .menu { left: auto; right: 0; }
   .plan .tete { grid-template-columns: 1fr; } .plan .tete .btns { grid-row: auto; grid-column: 1; }

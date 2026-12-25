@@ -410,7 +410,7 @@
 
     const typeNote = h('p', { class: 'hint gs-pros-note' }, 'Profils estimés d\'après la taille, le poids, le type de coureur et le palmarès (ce ne sont pas des mesures). ',
       Object.keys(Pr.TYPES).map((k) => h('span', { class: 'gs-pros-ty' }, h('b', null, Pr.TYPES[k].label), ' : ' + Pr.TYPES[k].info + ' ')));
-    const box = h('details', { class: 'gs-pros' }, h('summary', null, '🚴 Coureurs World Tour (' + all.length + ') ', count),
+    const box = h('details', { class: 'gs-pros' }, h('summary', null, 'Coureurs World Tour (' + all.length + ') ', count),
       typeNote, h('div', { class: 'gs-pros-bar' }, teamSel, typeSel, sortSel, search), list);
     if (selected) box.open = true;
     return box;

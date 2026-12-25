@@ -53,13 +53,13 @@
 
   /** Actions d'un coureur (vignette), avec leur touche pour le coureur piloté et leur dessin (tracés d'une icône 24 × 24). */
   const ACTIONS = [
-    { id: 'moveup', key: 'U', label: 'Remonter en tête', help: 'Remonter aux premières places du groupe, puis rester dans les roues', d: ['M6 13l6-6 6 6', 'M6 19l6-6 6 6'] },
+    { id: 'moveup', key: 'U', label: 'Remonter en tête', help: 'Remonter vite aux premières places, par l\'extérieur du groupe (exposé au vent), puis rester dans les roues', d: ['M6 13l6-6 6 6', 'M6 19l6-6 6 6'] },
     { id: 'attack', key: '6', label: 'Attaquer', help: 'Attaquer : une accélération, puis un effort tenu une minute (jusqu\'au sommet dans une côte classée)', d: ['M13 2 4 14h7l-1 8 9-12h-7z'] },
     { id: 'cover', key: 'S', label: 'Suivre les attaques', help: 'Rester aux premières places et sauter dans la roue de ceux qui attaquent', d: ['M12 4a8 8 0 1 0 0 16 8 8 0 1 0 0-16', 'M12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6', 'M12 1v4M12 19v4M1 12h4M19 12h4'] },
     { id: 'sprint', key: '', label: 'Sprinter jusqu\'à la ligne', help: 'Un seul appui : à fond jusqu\'à la ligne si elle est proche (35 s au plus). Pour doser, tapote Accélérer (touche 7)', d: ['M5 21V4', 'M5 4h12l-3 4 3 4H5'] },
     { id: 'front', key: 'T', label: 'Rouler en tête', help: 'Remonter en tête du groupe et mener à l\'effort de la barre, sans relais', d: ['M4 12h12', 'm11 6 6 6-6 6', 'M21 4v16'] },
     { id: 'relay', key: '9', label: 'Prendre le relais', help: 'Relayer : mener le groupe à son tour (à l\'effort de la barre), puis se laisser glisser', d: ['M20 12a8 8 0 0 1-14 5.3', 'M4 12a8 8 0 0 1 14-5.3', 'M18 3v4h-4', 'M6 21v-4h4'] },
-    { id: 'follow', key: '8', label: 'Rester dans les roues', help: 'Rester abrité dans la roue de celui de devant', d: ['M3 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0', 'M15 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0', 'M6 17l4-8h5l3 8', 'M10 9 8 5h3'] },
+    { id: 'follow', key: '8', label: 'Rester dans les roues', help: 'Rester abrité au cœur du groupe en dépensant le moins possible : garder son élan, prendre les places qui se libèrent devant', d: ['M3 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0', 'M15 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0', 'M6 17l4-8h5l3 8', 'M10 9 8 5h3'] },
     { id: 'eat', key: 'M', label: 'Manger', help: 'Manger un gel ou une barre : l\'endurance remonte', d: ['M12 7c-3-2-7 0-7 5s3 9 7 9 7-4 7-9-4-7-7-5z', 'M12 7c0-2 1-4 3-4'] },
   ];
   const ICON = {
@@ -806,7 +806,7 @@
     const rules = G.rules || {};
     lines.push(h('p', { class: 'hint' }, rules.arcade
       ? 'Niveau Arcade : l\'effort, l\'endurance (glycogène) et l\'effort court (W′) ; ni chaleur, ni courbe de puissance record, ni hydratation.'
-      : 'Niveau Simulation : le modèle complet de la page de choix.'));
+      : 'Niveau Simulation : le modèle complet des réglages de la partie.'));
     const k = (keys, what) => h('div', null, ...keys.map((x) => h('kbd', null, x)), ' ', what);
     if (S.mode !== 'phone') lines.push(h('div', { class: 'keys h3-keys' },
       k(['↑', '↓'], 'effort ±5 % (Maj : ±25 %)'), k(['1', '…', '5'], 'effort 55, 75, 90, 100, 120 %'), k(['0'], 'roue libre'),

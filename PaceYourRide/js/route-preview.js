@@ -92,7 +92,7 @@
       const cols = Math.max(40, Math.min(p.n - 1, Math.floor(pw)));
       const curve = () => { for (let i = 0; i <= cols; i++) { const m = L0 * i / cols; if (i) ctx.lineTo(X(m), Y(eleAt(m))); else ctx.moveTo(X(m), Y(eleAt(m))); } };
       // repères : altitude (haut, bas) et kilomètres
-      ctx.font = '11px system-ui, sans-serif'; ctx.fillStyle = ink2; ctx.strokeStyle = border; ctx.lineWidth = 1;
+      ctx.font = '11px "Sofia Sans", system-ui, sans-serif'; ctx.fillStyle = ink2; ctx.strokeStyle = border; ctx.lineWidth = 1;
       ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
       for (const e of [hi, lo]) { ctx.beginPath(); ctx.moveTo(left, Y(e) + 0.5); ctx.lineTo(w - right, Y(e) + 0.5); ctx.stroke(); ctx.fillText(Math.round(e) + ' m', left - 4, Math.min(hgt - 20, Math.max(8, Y(e)))); }
       ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
@@ -117,7 +117,7 @@
         const x = X(c.s), yc = Y(eleAt(c.s)), kom = c.type === 'kom', color = kom ? '#d62828' : '#1d9a4a', by = Math.max(11, yc - 15);
         ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, by); ctx.lineTo(x, yc); ctx.stroke();
         ctx.beginPath(); ctx.arc(x, by, 9, 0, Math.PI * 2); ctx.fillStyle = kom ? '#fff' : color; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = kom ? color : '#fff'; ctx.stroke();
-        ctx.fillStyle = kom ? color : '#fff'; ctx.font = '700 10px system-ui, sans-serif'; ctx.fillText(CP_TEXT(c), x, by + 0.5);
+        ctx.fillStyle = kom ? color : '#fff'; ctx.font = '700 10px "Sofia Sans", system-ui, sans-serif'; ctx.fillText(CP_TEXT(c), x, by + 0.5);
       }
     }
 
