@@ -5,7 +5,7 @@
    Les mipmaps sont calculés ici : couleur étendue sous les zones transparentes (pas de liseré), et couverture alpha conservée à chaque
    niveau (le feuillage ne s'éclaircit pas au loin).
    Une couche a sa base en bas au milieu (v = 0) et pousse vers le haut. */
-import * as THREE from 'three';
+import * as THREE from '../vendor/three/three.module.min.js';
 import { rng } from './veg-rules.js';
 
 /** Couches : rameaux d'arbres (0–15), plantes du sol (16–31). */

@@ -9,6 +9,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildModels, SPECIES } from './foliage.js';
+import { TREES } from './figures.js';
+import { take } from './figure-store.js';
 import { bakeVegAtlas } from './veg-atlas.js';
 import { makeVegMaterial } from './veg-material.js';
 import { bakeImpostors, makeImpostorMaterial, ImpostorCell } from './impostor.js';
@@ -71,7 +73,7 @@ export class Vegetation {
     this.coverNames = []; for (const [k, v] of Object.entries(window.B3D.Landscape.COVER)) this.coverNames[v] = k;
     this.atlas = bakeVegAtlas(E.renderer, Q.atlas, { bloom: bloom(world.doy), samples: world.Q.msaa });
     if (world.Q.lite === 1) this.atlas.A.anisotropy = this.atlas.N.anisotropy = 1;   // des feuilles tournées en tous sens : ruineux sur un téléphone
-    this.models = buildModels();
+    this.models = buildModels(take(TREES));
     this.list = Object.values(this.models).flat();
     this.list.forEach((m, i) => { m.index = i; });
     this._clumps();

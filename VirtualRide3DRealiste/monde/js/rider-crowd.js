@@ -4,17 +4,18 @@
    maillages et même matériau que les coureurs (riders.js), trois niveaux de détail ; seuls ceux qui sont dans le champ sont dessinés, et leur
    ombre ne va que dans les cascades où elle peut se voir (js/shadows.js). */
 import * as THREE from 'three';
-import { buildBody, restInverse, boneEnds, boneFrame, B, BONES } from './body.js';
+import { restInverse, boneEnds, boneFrame, B, BONES } from './body.js';
+import { crowdRecipes, standing, LIGHT_BODY } from './figures.js';
+import { take } from './figure-store.js';
 import { Flags } from './cloth.js';
 import { V, clamp } from './rider-sdf.js';
 import { packTint } from './rider-shading.js';
 import { tier } from './quality.js';
-import { simplify } from './simplify.js';
+
+export { standing, LIGHT_BODY };
 
 export const CROWD_ROWS = 16;
 const REACH = [[9, 30, 260], [18, 48, 260], [18, 60, 260]], LIGHT = [[3, 10, 95], [7, 22, 200]];   // m, par qualité : corps détaillé, simplifié, puis silhouette (quelques pixels par membre)
-/** Moteur léger : maille du corps d'origine (m), puis triangles des trois corps qui en sont tirés (js/simplify.js). */
-export const LIGHT_BODY = [{ h: 0.036, tris: [3600, 1500, 640] }, { h: 0.03, tris: [5200, 2400, 1100] }];
 const ACTS = ['attend', 'applaudit', 'drapeau', 'leve', 'attend', 'crie', 'filme', 'applaudit', 'cloche', 'saute', 'attend', 'applaudit', 'drapeau', 'leve', 'filme', 'crie'];
 const UP = [3, 9, 13, 5, 2, 12, 15, 1], CALM = [0, 1, 4, 6, 7, 8, 10, 11, 14, 12];   // poses des plus et des moins démonstratifs
 export const FLAG_ROWS = ACTS.map((a, i) => (a === 'drapeau' ? i : -1)).filter((i) => i >= 0);
@@ -24,17 +25,6 @@ const TROUSERS = ['#22304a', '#2b2c30', '#6d5f4a', '#8b8272', '#3d4a38', '#16171
 // drapeaux : bandes verticales (1) ou horizontales (0)
 const FLAGS = [[['#0b2a86', '#e9e9e6', '#c8102e'], 1], [['#0f0f10', '#e9b90e', '#c8102e'], 1], [['#0a7a43', '#e9e9e6', '#c8102e'], 1], [['#b5152b', '#e9e9e6', '#1c3f94'], 0], [['#d9b310', '#1c3f94', '#c8102e'], 0], [['#e9e9e6', '#c8102e', '#e9e9e6'], 0]].map(([c, v]) => [c.map((x) => new THREE.Color(x).toArray()), v]);
 
-/** Spectateur debout, face à +z (bras un peu écartés : la pose de référence de la peau). */
-export function standing(sh = 0.185) {
-  const J = { pelvis: V(0, 0.95, 0), chest: V(0, 1.2, 0), neck: V(0, 1.45, -0.005), head: V(0, 1.6, 0.015) };
-  for (const [k, sx] of [['L', -1], ['R', 1]]) {
-    J['sh' + k] = V(sx * sh, 1.41, -0.01);
-    J['el' + k] = V(sx * (sh + 0.085), 1.145, -0.015); J['wr' + k] = V(sx * (sh + 0.135), 0.9, 0.03); J['hd' + k] = V(sx * (sh + 0.152), 0.812, 0.045);
-    J['hip' + k] = V(sx * 0.09, 0.92, 0.01); J['kn' + k] = V(sx * 0.1, 0.5, 0.03); J['an' + k] = V(sx * 0.1, 0.09, -0.01);
-    J['toe' + k] = V(sx * 0.11, 0.09, 0.14);   // l'os du pied est parallèle à la semelle : pied à plat
-  }
-  return J;
-}
 const REST = standing(), UA = REST.shL.distanceTo(REST.elL), FA = REST.elL.distanceTo(REST.wrL), HA = REST.wrL.distanceTo(REST.hdL), TH = REST.hipL.distanceTo(REST.knL), SH = REST.knL.distanceTo(REST.anL);
 
 function bend(a, b, l1, l2, pole) {
@@ -94,10 +84,9 @@ export class Crowd {
     this.at = new THREE.Vector3(1e9, 0, 0); this.dir = new THREE.Vector3();
     this.inv = restInverse(REST);
     this.models = [];
-    const Q = world.engine.Q, L = Q.lite ? LIGHT_BODY[Q.lite - 1] : null;
-    for (const sex of ['m', 'f']) for (const trousers of [false, true]) {
-      const J = standing(sex === 'f' ? 0.172 : 0.185), gear = { helmet: 'none', glasses: 'none', clothing: 'casual', trousers, socks: 'short', shoes: 'flat', sex, hair: sex === 'f' ? 'long' : 'short' };
-      const base = L ? buildBody(J, gear, L.h) : null, [near, far, tiny] = L ? L.tris.map((n) => simplify(base, n)) : [0.026, 0.05, 0.085].map((h) => buildBody(J, gear, h));
+    const Q = world.engine.Q;
+    for (const recipe of crowdRecipes(Q.lite)) {
+      const [near, far, tiny] = take(recipe);
       const M = { near: make(near, 24), far: make(far, 200), tiny: make(tiny, 700) };
       // ombre : le maillage simplifié dans la première cascade (moteur léger : déjà la silhouette), la silhouette ensuite
       M.shade = make.casters(Q.lite ? M.tiny : M.far, M.tiny, 400); M.near.mesh.castShadow = M.far.mesh.castShadow = false;

@@ -20,7 +20,7 @@
    (manches, cuissard, chaussettes, col, gants) sont des lignes nettes.
    Repère : celui du vélo de Bike3D (y en haut, z vers l'avant, x vers la gauche du coureur ; roue de 0,34 m, boîtier en
    (0 ; 0,28 ; −0,08)). */
-import * as THREE from 'three';
+import * as THREE from '../vendor/three/three.module.min.js';
 import { FACETS } from './rider-facets.js';
 import { CRANK, FOOT, footPitch, WRIST } from './bike.js';
 import { V, clamp, ss, sdRoundCone, sdEllipsoidF as sdEll, smin, ell, cone, elp, ball, evalGroup } from './rider-sdf.js';
