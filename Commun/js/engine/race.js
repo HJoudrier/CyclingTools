@@ -12,14 +12,15 @@
 (function (PYR) {
   'use strict';
 
-  const Steer = PYR.steer;
+  const Steer = PYR.steer, Hd = PYR.handling;
   const Sim = PYR.sim, Feed = PYR.feed, Dr = PYR.draft, Pel = PYR.peloton, Tac = PYR.tactics, Strat = PYR.strategy, Fu = PYR.fuel, Ph = PYR.physio, Cl = PYR.classif;
 
   // peloton : positions latérales et aspiration en deux dimensions (peloton.js) ; sans elle, tout le monde roule dans l'axe (une file)
-  const RULES = { arcade: false, events: false, form: false, fuel: false, physio: false, pullSec: 30, sprints: 0, kom: false, draft: true, peloton: false, strategy: false };
+  const RULES = { arcade: false, events: false, form: false, fuel: false, physio: false, pullSec: 30, sprints: 0, kom: false, draft: true, peloton: false, strategy: false, grip: false };
   // modèle physiologique : la courbe record ne limite que les efforts de 20 min au plus, la durabilité vient de la couche lente
   const PHYSIO_REC_MAX = 1200;
   const PUNCTURE_KM = 250;  // une crevaison tous les 250 km en moyenne (asphalte, pneus route) ; revêtement et pneus la modulent
+  const CORNER_ERR = 0.0015; // physique des virages : part des virages serrés abordés trop vite par un coureur virtuel (sec, seul), avant facteurs de risque
   const CRASH_KM = 600;     // une chute tous les 600 km en moyenne, avant facteurs de risque
   // 89 coureurs virtuels au plus : avec le joueur, un peloton de 90
   const BOT_NAMES = [
@@ -75,6 +76,8 @@
       peloton: x.peloton === true && x.draft !== false, // seulement demandé explicitement : les anciens défis et courses restent en file
       // stratégies des coureurs virtuels (strategy.js) : équipes, rôles, objectifs ; explicite aussi, les anciens défis gardent leurs coureurs d'avant
       strategy: x.strategy === true,
+      // physique des virages (handling.js) : inclinaison, adhérence, glissades ; explicite aussi, avec le peloton en 2D
+      grip: x.grip === true && x.peloton === true && x.draft !== false,
     };
   }
 
@@ -271,8 +274,9 @@
     if (!(km > 0.0005)) return;
     const pP = km / PUNCTURE_KM * punctureRisk(C, i, r.setup) * (c.punctK || 1);
     let risk = (C.crashR ? C.crashR[i] : 1) * (c.crashK || 1); // route mouillée, rafales, verglas (météo)
+    if (race.rules.grip) risk = Math.sqrt(risk);                // physique des virages : une part de ces chutes est maintenant une vraie glissade (tyres)
     if (st.v > 15) risk *= 2;                                   // plus de 54 km/h
-    if (c.vlim < 16 && st.v > c.vlim - 1.5) risk *= 3;          // virage pris à la limite
+    if (!race.rules.grip && c.vlim < 16 && st.v > c.vlim - 1.5) risk *= 3; // virage pris à la limite (avec la physique des virages, c'est le pneu qui décide)
     if (d.role === 'follow' && d.gapAhead < 0.8) risk *= 1.5;   // collé à la roue
     if (r.tac.mode === 'sprint' && d.groupSize > 1) risk *= 2;  // sprint en groupe
     if (race.rules.strategy && d.groupSize >= 12) risk *= Strat.depthRisk(d.rank, d.groupSize); // gros groupe : plus de chutes au fond qu'à l'avant
@@ -290,15 +294,17 @@
     if (type === 'puncture') {
       const dur = Math.round(25 + 25 * race.rnd());
       r.incident = { type, until: st.t + dur, dur };
+      if (race.rules.grip) r.incident.slide = st.v; // il finit sur son élan, vers le bord
       return log(race, r, type, { dur });
     }
     const dur = Math.round(15 + 30 * race.rnd());
     const hurt = 0.01 + 0.04 * race.rnd();
     r.incident = { type: 'crash', until: st.t + dur, dur, hurt, cause: cause || null };
+    if (race.rules.grip && r.lat) Object.assign(r.incident, { slide: st.v, at: st.t, side: (r.lat.phi || r.lat.psi || r.lat.y || 1) > 0 ? 1 : -1 }); // il glisse, couché du côté où il penchait
     r.injuryK *= 1 - hurt;
     st.wbal *= 0.6;
-    if (r.lat) r.lat.vy = 0;
-    // cause : 'verge' (bas-côté), 'offroad' (sortie de route), 'pileup' (sur un coureur tombé) — trajectoire manuelle, steer.js
+    if (r.lat) { r.lat.vy = 0; r.lat.err = 0; r.lat.fall = false; r.lat.slip = 0; }
+    // cause : 'slide' (perte d'adhérence, handling.js), 'verge' (bas-côté), 'offroad' (sortie de route), 'pileup' (sur un coureur tombé) — trajectoire manuelle, steer.js
     return log(race, r, 'crash', cause ? { dur, hurt, cause } : { dur, hurt });
   }
 
@@ -365,10 +371,18 @@
     if (r.incident && st.t >= r.incident.until) {
       log(race, r, 'restart', { of: r.incident.type });
       r.incident = null;
-      // trajectoire manuelle : on repart sur la chaussée, au bord
-      if (r.lat && r.lat.manual) { const e = Steer.edgeOf(race.course, st.s, r.lat.edgeMax); r.lat.y = (r.lat.y >= 0 ? 1 : -1) * Math.max(0, e - 0.3); r.lat.vy = 0; r.lat.stepY = r.lat.y; }
+      if (race.rules.grip && r.lat) {
+        // physique des virages : on repart de là où l'on est, droit, sur la chaussée
+        const L = r.lat, e = Math.max(0.3, Steer.edgeOf(race.course, st.s, Steer.HALF_3D) - 0.35);
+        L.y = Math.min(e, Math.max(-e, L.y)); L.stepY = L.y; L.psi = L.phi = L.phi0 = L.vy0 = L.vy1 = L.slip = 0; L.fall = false;
+      } else if (r.lat && r.lat.manual) { // trajectoire manuelle : on repart sur la chaussée, au bord
+        const e = Steer.edgeOf(race.course, st.s, r.lat.edgeMax); r.lat.y = (r.lat.y >= 0 ? 1 : -1) * Math.max(0, e - 0.3); r.lat.vy = 0; r.lat.stepY = r.lat.y; }
     }
     if (!r.incident && race.rules.events && st.t > 5 && !r.measured && !r.driven) maybeIncident(race, r, d);
+    if (race.rules.grip && r.lat && r.lat.fall) { // le pneu a lâché pendant la seconde (peloton.ride, ou l'image du joueur)
+      if (!r.incident && !r.staged && !r.driven) incident(race, r, 'crash', 'slide');
+      r.lat.fall = false; r.lat.slip = 0;
+    }
     r.draft = r.incident || r.driven ? SOLO : d;
     c.cdaK = r.draft.k;
     c.stopped = !!r.incident;
@@ -377,10 +391,13 @@
     c.manual = man;
     c.brakeIn = r.human && !r.incident ? Math.min(1, Math.max(0, Number(r.brakeIn) || 0)) : 0; // le frein du joueur (Course 3D : bouton Freiner, F)
     c.vlimMul = 1;
+    c.vLimArr = null;
+    if (race.rules.grip && r.lat && !r.driven) tyres(race, r, c, d, man);
+    if (r.lat && !man && !r.driven && st.t < (r.lat.slowUntil || 0)) c.vCap = Math.min(c.vCap, 8 / 3.6);
     if (man) {
       if (Steer.zone(r.lat.y, Steer.edgeOf(race.course, st.s, r.lat.edgeMax)) !== 'road') c.crr *= 3;
       if (st.t < (r.lat.slowUntil || 0)) c.vCap = Math.min(c.vCap, 8 / 3.6);
-    } else if (r.lat && r.lat.linePref === 'wide') {
+    } else if (r.lat && r.lat.linePref === 'wide' && !race.rules.grip) {
       // à l'extérieur du virage, le rayon est plus grand : on y passe un peu plus vite (le chemin est plus long, pathFactor)
       const k = Math.abs(Steer.kappaAt(race.course, st.s)), hw = Pel.halfWidth(race.course, st.s);
       if (k > 0 && Number.isFinite(hw)) c.vlimMul = Math.sqrt(1 + hw * k);
@@ -410,13 +427,14 @@
     c.raw = r.measured;
     c.gain = r.gain || 1;
     const P = r.driven ? Sim.drive(ctx, st, r.drive, c) : Sim.step(ctx, st, Pcmd, c);
+    if (r.incident && r.incident.slide > 0) slide(race, r, c);
     // peloton en 2D : on ne traverse personne, on ne finit pas la seconde dans la roue de celui de devant (contrainte stricte)
     if (r.lat) {
       const hit = Pel.resolve(race, r, view);
       if (hit && r.human && hit.dv > 1.2 && race.onEvent) race.onEvent({ t: st.t, id: r.id, name: r.name, type: 'bump', other: hit.id });
     }
     crossings(race, r, s0, t0);
-    if (man && !r.incident) offRoad(race, r, s0);
+    if (!r.incident && (man || (race.rules.grip && race.rules.events && r.lat && !r.driven && !r.measured))) offRoad(race, r, s0, man);
     // ligne du sprint ou du sommet franchie : l'effort s'arrête là
     if (r.tac.target !== null && r.tac.target !== undefined && st.s >= r.tac.target) Tac.afterLine(r, st.t);
     if (r.fuel) {
@@ -458,11 +476,12 @@
    * monte avec la vitesse ; hors de la route, la chute est probable (sinon on s'arrête presque au bord du bas-côté) ; sur un coureur tombé,
    * la chute aussi. Indépendant de l'option « Incidents » : c'est le pilotage du joueur.
    */
-  function offRoad(race, r, s0) {
+  function offRoad(race, r, s0, man) {
     const L = r.lat, st = r.st, v = st.v;
-    const edge = Steer.edgeOf(race.course, st.s, L.edgeMax), zn = Steer.zone(L.y, edge);
+    // en trajectoire automatique, on ne quitte la chaussée qu'en ratant un virage (10 cm de tolérance)
+    const edge = Steer.edgeOf(race.course, st.s, L.edgeMax) + (man ? 0 : 0.1), zn = Steer.zone(L.y, edge);
     // un coureur tombé sur la trajectoire de la seconde
-    for (const o of race.riders) {
+    if (man && !r.staged) for (const o of race.riders) {
       if (o === r || !o.incident || !o.lat || o.finished) continue;
       if (o.st.s < s0 - 1 || o.st.s > st.s + 0.5) continue;
       // au début ou à la fin de la seconde (le coureur tombé glisse vers le bord, le joueur se déplace)
@@ -472,17 +491,66 @@
     }
     if (zn === 'road') { L.offT = 0; return; }
     if (zn === 'verge') {
-      if (race.rnd() < Steer.vergeRisk(v)) { incident(race, r, 'crash', 'verge'); return; }
+      if (!r.staged && race.rnd() < Steer.vergeRisk(v)) { incident(race, r, 'crash', 'verge'); return; }
       if (!L.offT) log(race, r, 'verge', {});
       L.offT = (L.offT || 0) + 1;
       return;
     }
-    if (race.rnd() < Steer.exitRisk(v)) { incident(race, r, 'crash', 'offroad'); return; }
+    if (!r.staged && race.rnd() < Steer.exitRisk(v)) { incident(race, r, 'crash', 'offroad'); return; }
     // sortie sans chute : on s'arrête presque, au bout du bas-côté
     L.y = (L.y >= 0 ? 1 : -1) * (edge + Steer.VERGE);
-    L.vy = 0;
+    L.vy = 0; L.psi = 0; L.vy1 = 0;
     L.slowUntil = st.t + 3;
     log(race, r, 'offroad', {});
+  }
+
+  /**
+   * Physique des virages : ce que les pneus permettent ici et maintenant (adhérence, vitesse de passage, freinage), et, avec les incidents, l'erreur
+   * d'un coureur qui se trompe de vitesse à l'entrée d'un virage : il arrive trop vite, élargit, et tombe s'il en demande trop.
+   */
+  function tyres(race, r, c, d, man) {
+    const L = r.lat, C = race.course, i = c.i, st = r.st;
+    const verge = man && Steer.zone(L.y, Steer.edgeOf(C, st.s, L.edgeMax)) !== 'road';
+    L.mu = Hd.mu(C, i, c, r.setup, verge);
+    const dry = Hd.mu(C, i, null, null), k = Math.min(1, L.mu / dry);
+    c.vLimArr = Hd.speedLimit(C);
+    c.vlim = c.vLimArr[i];
+    c.vlimMul = Math.sqrt(k);
+    c.brakeK = Math.min(c.brakeK, 0.64 * L.mu * Hd.G / (r.ctx.aBrake || 3.5));
+    if (man || !race.rules.events || r.measured || r.staged || r.incident) { L.err = 0; return; }
+    const cw = Math.abs(Pel.cornerAhead(C, st.s, st.v));
+    if (cw < 0.05) { L.turn = false; L.err = 0; } else if (cw > 0.5 && !L.turn) {
+      L.turn = true;
+      const rnd = race.gripRnd || (race.gripRnd = PYR.util.mulberry32((race.seed ^ 0x3c6ef372) >>> 0));
+      let p = CORNER_ERR * (c.crashK || 1) * (C.crashR ? C.crashR[i] : 1);
+      if (race.rules.strategy && d.groupSize >= 12) p *= Strat.depthRisk(d.rank, d.groupSize); // au fond d'un gros groupe, on voit le virage trop tard
+      const u = rnd(), x = 1.05 + 0.75 * rnd();
+      if (u < p) L.err = x;                                 // part de l'adhérence que demandera le virage
+    }
+    if (L.err) {
+      // vitesse à laquelle il croit pouvoir passer : celle qui demande err × l'adhérence au plus serré du virage
+      let km = 1e-4, va = Infinity;
+      for (let j = i, e = Math.min(C.n - 1, i + Math.ceil(5 * Math.max(4, st.v) / C.step)); j <= e; j++) { const q = Math.abs(C.kappa[j]); if (q > km) { km = q; va = c.vLimArr[j]; } }
+      if (va < Infinity) c.vlimMul = Math.max(c.vlimMul, Math.sqrt(L.err * L.mu * Hd.G / km) / va);
+    }
+  }
+
+  /**
+   * Physique des virages : la seconde d'un coureur arrêté qui a encore de l'élan. Tombé, il glisse tout droit (la route tourne sous lui) en freinant sur
+   * le bitume ; crevé, il se laisse aller jusqu'au bord. La glissade ne franchit pas la ligne d'arrivée.
+   */
+  function slide(race, r, c) {
+    const I = r.incident, st = r.st, L = r.lat, C = race.course, v0 = I.slide, crash = I.type === 'crash';
+    const v1 = Math.max(0, v0 - (crash ? 0.65 * (L && L.mu > 0 ? L.mu : 0.8) * Hd.G : 2)), t = v1 > 0 ? 1 : v0 / Math.max(0.1, v0 - v1), ds = 0.5 * (v0 + v1) * Math.min(1, t);
+    const s1 = Math.max(st.s, Math.min(C.length - 1, st.s + ds * (L ? Math.cos(L.psi) : 1)));
+    if (crash && L && I.at < st.t - 1) {                    // la seconde de la chute a déjà son déplacement de côté (peloton.ride)
+      L.psi = Math.min(1.2, Math.max(-1.2, L.psi - Hd.kappaAt(C, st.s) * (s1 - st.s)));
+      const e = Steer.edgeOf(C, st.s, Steer.HALF_3D) + Steer.VERGE;
+      L.y = Math.min(e, Math.max(-e, L.y + ds * Math.sin(L.psi)));
+      L.vy1 = v1 * Math.sin(L.psi); L.stepY = L.y;
+    }
+    st.s = s1;
+    I.slide = v1 > 0.2 ? v1 : 0;
   }
 
   /** Points de passage franchis pendant la seconde [t0, t0 + 1] (temps interpolé, comme l'arrivée). */

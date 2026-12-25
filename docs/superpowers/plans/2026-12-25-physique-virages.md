@@ -29,6 +29,6 @@ Règle commune `crab(latV, v)` ; vitesse latérale affichée ≤ 0,35 × v ; sig
 ### Task 3: Course (règle `grip`)
 `peloton.steer`, `race.stepRider`, `sim.step` (`cond.vLimArr`), erreurs, glissade, chute, reprise. Tests : aucun décalage impossible, pas de chevauchement, chutes sur mouillé, règle absente = résultats d'avant.
 ### Task 4: Pilotage manuel et aide (`steer-input` inchangé, `tab-game.js`, `hud3d.js`, `store.js`)
-`game.steerAid` : `none | light | full` ; vide = `none` sur ordinateur, `full` sur téléphone.
+`game.steerAid` : `none | light | full` ; vide = `none` sur ordinateur, `light` sur téléphone.
 ### Task 5: Trame et vues (`view3d.js`, deux `bridge.js`) : `h`, `b`, `fall`, `free` ; chute dessinée.
 ### Task 6: Vérification à l'écran, documentation (README, documentation.html), suite complète.

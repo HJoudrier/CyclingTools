@@ -30,7 +30,7 @@
 (function (PYR) {
   'use strict';
 
-  const Dr = PYR.draft;
+  const Dr = PYR.draft, Hd = PYR.handling;
   const BIKE = Dr.BIKE;
   const RIDER_W = 0.45;   // m : largeur d'un cycliste (guidon, épaules)
   const LANE = 0.6;       // m : écart latéral entre deux coureurs côte à côte dans un peloton compact (rang de changement de voie)
@@ -145,7 +145,10 @@
   /** Applique la trajectoire du coureur (position latérale moyenne de la seconde) à ses conditions (race.stepRider, après Sim.conditions). */
   function applyLine(course, r) {
     const L = r.lat;
-    if (L) r.cond.pathK = pathFactor(course, r.cond.i, 0.5 * (L.prevY + L.y));
+    if (!L) return;
+    // physique des virages : le chemin vraiment roulé dans la seconde (cap et écart), sinon l'écart moyen
+    if (L.pk > 0 && !L.manual) { r.cond.pathK = clamp(L.pk, 0.7, 1.45); return; }
+    r.cond.pathK = pathFactor(course, r.cond.i, 0.5 * (L.prevY + L.y)) * (L.pk > 0 ? Math.cos(L.psi || 0) : 1);
   }
 
   /** Tangente du lacet du vent apparent d'un coureur (conditions de la seconde écoulée) : > 0, vent venant de sa droite. */
@@ -323,6 +326,8 @@
       y: 0, prevY: 0, ty: 0, tb: 0, need: 0,
       mode: 'hold', roam: !!r.bot, rho: null, rhoT: 0, upT: 0, upBest: 0, upAgain: 0,
       nudge: null, squeezed: false, blocker: null, swingY: null, freeTy: null, boxed: 0, line: 0,
+      // physique des virages (handling.js) : cap et inclinaison, glissade ; vitesses de côté aux deux bouts de la seconde ; erreur de virage en cours
+      psi: 0, phi: 0, slip: 0, fall: false, wide: 0, phi0: 0, vy0: 0, vy1: 0, pk: 0, err: 0, turn: false,
     };
   }
 
@@ -331,6 +336,7 @@
     const L = r.lat;
     if (!L) return;
     L.y = L.prevY = L.ty = y;
+    L.psi = L.phi = L.phi0 = L.vy0 = L.vy1 = L.slip = 0;
   }
 
   /** Puissance qu'il faudrait seul au vent pour rouler à v (conditions de la seconde écoulée, abri exclu). */
@@ -430,6 +436,7 @@
         r.lat.prevY = Number.isFinite(r.lat.stepY) ? r.lat.stepY : r.lat.y;
         r.lat.stepY = r.lat.y;
         ny = r.lat.y;
+        if (race.rules.grip) glide(r.lat, r.driven ? ny - r.lat.prevY : (r.st.v || 0) * Math.sin(r.lat.psi || 0));
       } else if (r && r.lat) ny = steerRider(ctx, i, r);
       else if (e.pelLocal) ny = steerPassive(ctx, i);
       else ny = ys[i];
@@ -466,7 +473,7 @@
    */
   function room(ctx, i, y, hw) {
     const { ents, ys } = ctx, e = ents[i], s = e.s, v = e.v || 0;
-    let lo = -hw, hi = hw, blocker = null, bd = Infinity, left = null, right = null, dl = Infinity, dr = Infinity;
+    let lo = -hw, hi = hw, nlo = -Infinity, nhi = Infinity, blocker = null, bd = Infinity, left = null, right = null, dl = Infinity, dr = Infinity;
     const side = (j) => ys[j] < y || (ys[j] === y && idLess(ents[j].id, e.id));
     const near = (j) => { const d = Math.abs(ys[j] - y); if (side(j)) { if (d < dl) { dl = d; left = ents[j].id; } } else if (d < dr) { dr = d; right = ents[j].id; } };
     // dans notre voie, juste devant ou juste derrière (sans chevauchement) : c'est le garde-fou qui règle l'écart, pas un écart latéral
@@ -488,7 +495,10 @@
       if (Math.abs(ys[j] - y) < MIN_DY - 1e-9) continue;
       if (side(j)) lo = Math.max(lo, ys[j] + MIN_DY); else hi = Math.min(hi, ys[j] - MIN_DY);
     }
-    return { lo, hi, blocker, left, right };
+    // sans le bord de la route (nlo, nhi) : pour celui qui a raté son virage
+    if (lo > -hw) nlo = lo;
+    if (hi < hw) nhi = hi;
+    return { lo, hi, nlo, nhi, blocker, left, right };
   }
 
   /**
@@ -543,6 +553,7 @@
     L.prevY = L.y;
     const hw = halfWidth(C, s), hwA = Math.min(hw, halfAhead(C, s, v));
     // arrêté (crevaison, chute) : on se range au bord le plus proche ; les autres ne nous comptent plus
+    if (r.incident && race.rules.grip) return aside(ctx, r, L, hw);
     if (r.incident) {
       const ty = (L.y >= 0 ? 1 : -1) * hw;
       L.y += clamp(ty - L.y, -VY_FORCE, VY_FORCE);
@@ -617,19 +628,24 @@
     if (free) ty = freeLane(ctx, i, L, L.y, hwA, rm, tac.phase === 'slip' ? 'in' : rush ? 'out' : null); else L.freeTy = null;
     // virage : on descend à la corde, côté intérieur, dès qu'il approche (le joueur en allure libre garde sa voie, ← → pour la prendre)
     // (trajectoire automatique de Course 3D, L.linePref : le coureur piloté prend aussi la corde, ou l'extérieur, quelle que soit sa tactique)
-    L.line = 0;
+    L.line = 0; L.lineV = 0;
     if ((lively || L.linePref) && !(L.nudge && t < L.nudge.until) && !(tac.mode === 'relay' && tac.phase === 'swing')) {
       const cw = cornerAhead(C, s, v);
       if (cw) {
         L.line = cw;
         const mix = clamp(2 * Math.abs(cw), 0, 1) * LINE_MIX * (free ? 0.5 : 1);
-        ty += mix * (lineY(ctx, i, v, L.linePref === 'wide' ? -cw : cw, hwA) - ty); // large : contre le bord extérieur
+        if (race.rules.grip) {
+          // physique des virages : la ligne de course (large, corde, large) ; sa pente est suivie telle quelle
+          const ln = Hd.lineAt(C, s + 0.5 * v);
+          ty += mix * (laneOff(ctx, i, v, clamp(ln.y, -hwA, hwA), cw) - ty);
+          L.lineV = mix * ln.dy * v;
+        } else ty += mix * (lineY(ctx, i, v, L.linePref === 'wide' ? -cw : cw, hwA) - ty); // large : contre le bord extérieur
       }
     }
     // un coureur tombé devant, dans notre voie : on le contourne
     const av = avoidFallen(ctx, i, L.y, ty, hwA);
     if (av !== null) ty = av;
-    const y0 = L.y, y1 = move(L, ty, rm, hw, hwA, rush || tac.phase === 'slip' ? VY_PASS : VY_MAX);
+    const y0 = L.y, y1 = move(L, ty, rm, hw, hwA, rush || tac.phase === 'slip' ? VY_PASS : VY_MAX, race.rules.grip ? (aim, vy) => ride(ctx, i, r, L, aim, vy, rm) : null);
     // enfermé : on veut sortir par l'extérieur, un voisin nous en empêche (tactics.rushPower)
     L.boxed = rush && Math.abs(L.ty - y0) > LANE / 2 && Math.abs(y1 - y0) < 0.1 ? L.boxed + 1 : 0;
     return y1;
@@ -679,8 +695,73 @@
     return null;
   }
 
-  /** Déplacement latéral vers ty, borné (vitesse, place libre, route) ; squeezed quand la place manque. */
-  function move(L, ty, rm, hw, hwA, vy) {
+  /**
+   * Physique des virages : dans la ligne de course à l'écart yl, la place libre. Un coureur nettement plus lent juste devant dans cette voie :
+   * on prend celle d'à côté, vers l'extérieur du virage (comme lineY).
+   */
+  function laneOff(ctx, i, v, yl, cw) {
+    const { ents, ys } = ctx, s = ents[i].s, side = cw > 0 ? 1 : -1;
+    for (let k = 0; k < 4; k++) {
+      const yc = yl - side * k * LANE;
+      let slow = false;
+      for (let j = i - 1; j >= 0; j--) {
+        const dx = ents[j].s - s;
+        if (dx - BIKE > 10) break;
+        if (ents[j].stopped || dx < BIKE - 0.5) continue;
+        if (Math.abs(ys[j] - yc) < MIN_DY && (ents[j].v || 0) < v - 0.5) { slow = true; break; }
+      }
+      if (!slow) return yc;
+    }
+    return yl - side * 3 * LANE;
+  }
+
+  /** Vitesse de côté (m/s) au bout de la seconde ; celle d'avant devient celle du début (la vue interpole entre les deux, handling.hermite). */
+  function glide(L, vy) { L.vy0 = L.vy1 || 0; L.vy1 = vy; L.phi0 = L.phi || 0; }
+
+  /**
+   * Physique des virages : le coureur conduit son vélo pendant la seconde à venir vers la voie `aim` (handling.follow), à la vitesse du moment. Il ne
+   * peut ni se décaler à l'arrêt, ni tourner plus que ses pneus ne le permettent. Renvoie l'écart atteint ; L.pk : mètres de tracé par mètre roulé.
+   */
+  function ride(ctx, i, r, L, aim, vy, rm) {
+    const C = ctx.C, e = ctx.ents[i], n = 10, h = 1 / n;
+    const v0 = r.incident ? r.incident.slide || 0 : e.v || 0, dv = clamp(r.st.v - r.prevV, -4, 2);
+    const mu = L.mu > 0 ? L.mu : Hd.MU_REF, y0 = L.y;
+    glide(L, 0);
+    let s = e.s, v = v0, pk = 0;
+    const o = { v: 0, kappa: 0, kappaAhead: 0, target: 0, targetV: L.lineV || 0, vyMax: vy, mu, brake: dv < 0 ? -dv : 0, over: L.err ? 1.6 : 0 };
+    for (let q = 0; q < n; q++) {
+      v = Math.max(0, v0 + (r.incident ? -2 : dv) * q * h);
+      o.v = v; o.kappa = Hd.kappaAt(C, s); o.kappaAhead = Hd.kappaAt(C, s + 0.2 * v); o.target = aim + o.targetV * (q * h - 0.5);
+      Hd.follow(L, h, o);
+      const k = Math.cos(L.psi) / (1 - clamp(L.y * o.kappa, -X_MAX, X_MAX));
+      pk += k * h; s += v * k * h;
+    }
+    L.pk = pk;
+    L.vy1 = v * Math.sin(L.psi);
+    // épaule contre épaule : on ne passe pas à travers le voisin ; hors erreur de virage, on reste sur la chaussée
+    const lo = L.err ? rm.nlo : rm.lo, hi = L.err ? rm.nhi : rm.hi;
+    if (lo <= hi && (L.y < lo || L.y > hi)) {
+      L.y = clamp(L.y, Math.min(lo, y0), Math.max(hi, y0));
+      if (L.y * L.psi !== 0 && ((L.y <= lo && L.psi < 0) || (L.y >= hi && L.psi > 0))) { L.psi = 0; L.vy1 = 0; }
+    }
+    return L.y;
+  }
+
+  /** Physique des virages : coureur arrêté. En roue libre (crevaison), il va se ranger ; tombé, il glisse (race.slide) puis reste où il est. */
+  function aside(ctx, r, L, hw) {
+    const I = r.incident;
+    L.ty = L.y; L.squeezed = false; L.mode = 'hold'; L.err = 0;
+    if (I.type === 'puncture' && I.slide > 0.5) {
+      const i = ctx.ents.findIndex((e) => e.id === r.id), rm = { lo: -Infinity, hi: Infinity, nlo: -Infinity, nhi: Infinity };
+      return ride(ctx, i, r, L, (L.y >= 0 ? 1 : -1) * hw, VY_FORCE, rm);
+    }
+    glide(L, 0);
+    if (I.type === 'puncture') L.phi = L.psi = L.phi0 = 0;
+    return L.y;
+  }
+
+  /** Déplacement latéral vers ty, borné (vitesse, place libre, route) ; squeezed quand la place manque. drive : le vélo est conduit (physique des virages). */
+  function move(L, ty, rm, hw, hwA, vy, drive) {
     ty = clamp(ty, -hwA, hwA);
     L.ty = ty;
     const forced = Math.abs(L.y) > hwA + 1e-9 || L.y < rm.lo - 1e-9 || L.y > rm.hi + 1e-9;
@@ -704,6 +785,7 @@
       const inner = ny > 0 ? rm.left : rm.right;
       if (inner) { L.squeezed = true; L.blocker = inner; L.narrow = true; }
     }
+    if (drive) return drive(L.squeezed ? ny : clamp(ty, Math.min(rm.lo, rm.hi), Math.max(rm.lo, rm.hi)), vmax);
     L.y = ny;
     return ny;
   }
