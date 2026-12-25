@@ -24,7 +24,7 @@ function worker(course) {
   ctx = { msgs, postMessage: (m) => msgs.push(m) };
   globalThis.window = globalThis.window || globalThis; globalThis.self = globalThis.self || globalThis;
   ctx.importScripts = (...f) => { globalThis.THREE = ctx.THREE; for (const f0 of f) { const x = path.isAbsolute(f0) ? f0 : path.join(MONDE, f0); vm.runInThisContext(fs.readFileSync(x, 'utf8'), { filename: x }); } ctx.B3D = globalThis.window.B3D || globalThis.B3D; };
-  new Function('self', 'importScripts', fs.readFileSync(path.join(MONDE, 'terrain-worker.js'), 'utf8') + '\nself.T = { sampleAt, buildTile, get far() { return far; }, get L() { return L; }, get route() { return route; } };')(ctx, ctx.importScripts);
+  new Function('self', 'importScripts', fs.readFileSync(path.join(MONDE, 'terrain-worker.js'), 'utf8') + '\nself.T = { sampleAt, buildTile, get info() { return info; }, get far() { return far; }, get L() { return L; }, get route() { return route; } };')(ctx, ctx.importScripts);
   // une montée en lacets de 6 km
   const points = course || Array.from({ length: 121 }, (_, i) => ({ lat: 45.2 + i * 0.00035, lon: 6.1 + 0.004 * Math.sin(i / 9), ele: 900 + i * 4 }));
   ctx.onmessage({ data: { type: 'init', base, name: 'essai', points, seed: 1234, dry: 0.3, margin: 6000 } });
@@ -40,6 +40,22 @@ test('terrain : les abords de la route gardent le relief du monde partagé', () 
     const x = R.x[i] - R.tz[i] * lat, z = R.z[i] + R.tx[i] * lat;
     assert.ok(Math.abs(T.sampleAt(x, z, a).h - T.L.sample(x, z, b).h) < 1e-6, `à ${lat} m de la route`);
   }
+});
+
+test('terrain : sur une route étroite, le bas-côté et l\'herbe se rapprochent, sans toucher au relief ni au-delà de 10 m', () => {
+  const { T } = worker(), R = T.route, half = T.L.roadHalf, i = 60, m = { id: 1, level: 0, tx: Math.floor(R.x[i] / 128), tz: Math.floor(R.z[i] / 128), size: 128, seg: 64 };
+  const wide = T.buildTile(m).out;
+  T.info.surfHalf = new Float32Array(R.n).fill(1.5);
+  const slim = T.buildTile(m).out;
+  assert.deepEqual(slim.H, wide.H, 'même relief');
+  let near = 0;
+  for (let k = 0; k < wide.roadD.length; k++) {
+    const off = wide.roadD[k] - half, add = slim.roadD[k] - wide.roadD[k];
+    if (off > 10) assert.equal(add, 0);
+    else if (off < 4 && !wide.under[k]) { near++; assert.ok(Math.abs(add - (half - 1.5)) < 1e-4, `${off} m : ${add}`); }
+  }
+  T.info.surfHalf = null;
+  assert.ok(near > 20, 'la tuile longe la route');
 });
 
 test('terrain : les objets du bord de la route se posent sur le relief affiché, à-pics compris', () => {

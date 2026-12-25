@@ -144,7 +144,7 @@ export class Profiler {
  * Banc d'essai, à lancer sur l'appareil lui-même : durée de l'image figée, puis ce que l'on gagne en retirant chaque partie. Les images
  * s'enchaînent comme en course (la carte graphique reste à pleine cadence, le processeur prépare la suivante pendant ce temps) et l'on attend la
  * dernière jusqu'au bout, par la lecture d'un pixel : cela mesure la carte graphique là où EXT_disjoint_timer_query_webgl2 manque (téléphones).
- * L'image entière est remesurée régulièrement : un téléphone ralentit en chauffant. Moteur léger seulement. say(texte) : avancement ; n : images par mesure
+ * L'image entière est remesurée avant et après chaque partie : un téléphone ralentit en chauffant ; l'écart entre les deux donne l'incertitude. Moteur léger seulement. say(texte) : avancement ; n : images par mesure
  * (multiple de six : les ombres lointaines, le halo et l'exposition ne reviennent pas à chaque image) ; résout avec le tableau.
  */
 export async function bench(E, say = () => {}, n = 12) {
@@ -162,12 +162,14 @@ export async function bench(E, say = () => {}, n = 12) {
     return { ms: (performance.now() - t) / n, cpu: c / n };
   };
   const f1 = (x) => x.toFixed(1).padStart(6);
-  let ref = null, first = null, since = 0;
+  let ref = null, first = null;
+  const drift = [];
   // une mesure, encadrée par celles de l'image entière
   const row = async (name, on, off) => {
-    if (++since > 3) { ref = await time('image entière'); since = 0; }
     on(); let t; try { t = await time(name); } finally { off(); }
-    rows.push([name, ref.ms - t.ms]);
+    const old = ref; ref = await time('image entière');
+    drift.push(Math.abs(ref.ms - old.ms) / 2);
+    rows.push([name, (old.ms + ref.ms) / 2 - t.ms]);
     return t.ms;
   };
   const DRAWS = ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced'];
@@ -206,9 +208,9 @@ export async function bench(E, say = () => {}, n = 12) {
       (name === 'toutes' ? all : flat).push([name, rows[0][1]]);
     }
     rows.length = 0; rows.push(...gone); flat.sort((a, b) => b[1] - a[1]);
-    const again = await time('image entière');
+    const again = await time('image entière'), doubt = drift.sort((a, b) => a - b)[drift.length >> 1];
     rows.sort((a, b) => b[1] - a[1]);
     return `BANC D'ESSAI ${W}×${H} · ${info.calls} appels · ${(info.tris / 1e6).toFixed(2)} M tri\n${f1(first.ms)} ms image entière (à la fin : ${f1(again.ms).trim()})\n${f1(half)} ms à 50 % · ${f1(tiny).trim()} ms à 10 %\n`
-      + `${f1(verts)} ms sans les pixels\n${f1(bare)} ms sans rien dessiner (processeur ${f1(first.cpu).trim()})\ngain en retirant :\n${rows.map(([k, v]) => `${f1(v)}  ${k}`).join('\n')}\ngain sans leur matière (toutes : ${f1(all.length ? all[0][1] : 0).trim()}) :\n${flat.filter(([, v]) => Math.abs(v) >= 1).map(([k, v]) => `${v.toFixed(1)} ${k}`).reduce((t, x, i) => t + (!i ? '' : i % 2 ? ' · ' : '\n') + x, '')}`;
+      + `${f1(verts)} ms sans les pixels\n${f1(bare)} ms sans rien dessiner (processeur ${f1(first.cpu).trim()})\ngain en retirant (± ${f1(doubt).trim()}) :\n${rows.map(([k, v]) => `${f1(v)}  ${k}`).join('\n')}\ngain sans leur matière (toutes : ${f1(all.length ? all[0][1] : 0).trim()}) :\n${flat.filter(([, v]) => Math.abs(v) >= 1).map(([k, v]) => `${v.toFixed(1)} ${k}`).reduce((t, x, i) => t + (!i ? '' : i % 2 ? ' · ' : '\n') + x, '')}`;
   } finally { scale(keep.scale); if (keep.auto) E.setAutoScale(true); }
 }
