@@ -149,8 +149,19 @@ export class World {
 
   add(system) { this.systems.push(system); return system; }
 
+  /**
+   * Téléphone : une seule liste lourde refaite par image (arbres, plantes, public) ; les autres attendent la suivante, trois images au plus. o : qui
+   * demande. Les listes ont quelques mètres de marge, l'attente ne se voit pas ; tout de suite pendant le chargement et aux changements de plan.
+   */
+  turn(o) {
+    const E = this.engine;
+    if (E.Q.lite !== 1 || this.loading || E.cut || !this._taken || (o._late = (o._late || 0) + 1) > 3) { this._taken = true; o._late = 0; return true; }
+    return false;
+  }
+
   update(dt, camera) {
     if (!this.ready) return;
+    this._taken = false;
     const A = this.atmo;
     A.update(dt, camera);
     // la lumière des ombres en cascade suit le soleil (ou la lune)

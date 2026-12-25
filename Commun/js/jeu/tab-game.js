@@ -14,6 +14,7 @@
   const BIG_FIELD = 12; // au-delà de 12 coureurs, on n'annonce plus tous les évènements des autres
   const MAX_LEGEND = 8; // au-delà, la légende ne nomme plus les coureurs virtuels
   const LIVE_SEND_MS = 200; // direct : une position envoyée toutes les 200 ms
+  const PAINT_3D_MS = 28, HUD_3D_MS = 160; // vue 3D par-dessus la carte : envois à la vue et rafraîchissement du HUD (ms)
   const STEP_BUDGET_MS = 9; // temps maximal passé à simuler entre deux images (gros pelotons à grande vitesse)
   const CURVE_MAX = PYR.charts.RaceCurveChart.MAX; // puissance selon la durée : un point par seconde, de 1 s à 5 h
   const curveDurations = new Map();               // xmax → [1, 2 … xmax]
@@ -794,6 +795,20 @@
       }
     },
 
+    /** Seuls la vue 3D et son HUD sont à l'écran : la carte est couverte, le profil et les tableaux ne se voient que dans le menu. */
+    bare() { return !!(PYR.view3d && PYR.view3d.covers() && PYR.hud3d && PYR.hud3d.active() && !PYR.hud3d.menuOpen()); },
+
+    /**
+     * L'affichage d'une image de course. Vue 3D par-dessus la carte : elle prolonge elle-même le mouvement entre deux envois (bridge.js), trente par
+     * seconde suffisent ; et le HUD superposé ne se rafraîchit que quelques fois par seconde : les limites suivent sa cadence.
+     */
+    paint(now, frac, ext, hudMs = 90) {
+      const over = !!(PYR.view3d && PYR.view3d.covers());
+      if (!over || now - (G.lastPaint || 0) > PAINT_3D_MS || now < G.lastPaint) { T.render(frac, ext); G.lastPaint = now; }
+      if (now - G.lastHud > (over ? HUD_3D_MS : hudMs)) { T.renderHud(); G.lastHud = now; }
+      else if (!over) T.renderLimits(); // limites et durée tenable : à chaque image
+    },
+
     frame(now, noLoop) {
       if (!G.running || G.mode === 'live') return;
       const dt = Math.min(0.25, (now - G.last) / 1000);
@@ -801,8 +816,7 @@
       G.lastFrameAt = now;
       const next = noLoop ? () => {} : (cb) => requestAnimationFrame(cb);
       if (now < G.holdUntil) { // pause de réaction : la course est figée, les commandes restent actives
-        T.render(Math.min(1, G.acc));
-        if (now - G.lastHud > 90) { T.renderHud(); G.lastHud = now; } else T.renderLimits();
+        T.paint(now, Math.min(1, G.acc));
         next((t) => T.frame(t));
         return;
       }
@@ -823,8 +837,7 @@
       }
       if (G.acc > 2 * scale + 1) G.acc = scale; // retard accumulé : on le laisse tomber plutôt que de le rattraper
       if (G.st.finished) { PYR.map.followSettle(); T.finish(); return; }
-      T.render(Math.min(1, G.acc));
-      if (now - G.lastHud > 90) { T.renderHud(); G.lastHud = now; } else T.renderLimits(); // limites et durée tenable : à chaque image
+      T.paint(now, Math.min(1, G.acc));
       next((t) => T.frame(t));
     },
 
@@ -906,10 +919,9 @@
       const dtL = Math.min(0.25, Math.max(0, (now - (G.liveLast || now)) / 1000));
       G.liveLast = now;
       if (G.running && !G.finished && raceT >= 0 && T.steerable()) T.steerFrame(dtL, dtL); // Course 3D : frein, trajectoire manuelle
-      if (G.finished || raceT < 0) T.render(raceT < 0 ? 0 : 1);
-      else T.render(1, U.clamp(raceT - G.st.t, 0, 1.5));
       if (G.running) T.decayBoost(now);
-      if (now - G.lastHud > 150) { T.renderHud(); G.lastHud = now; } else T.renderLimits();
+      if (G.finished || raceT < 0) T.paint(now, raceT < 0 ? 0 : 1, undefined, 150);
+      else T.paint(now, 1, U.clamp(raceT - G.st.t, 0, 1.5), 150);
       requestAnimationFrame((t) => T.liveFrame(t, loop));
     },
 
@@ -1137,8 +1149,13 @@
       // peloton en 2D : position latérale du joueur, interpolée comme sa position sur la route
       const at = T.pose(me, frac, ext);
       const y = at ? at.y : me.lat ? (ext === undefined && !me.lat.manual ? me.lat.prevY + (me.lat.y - me.lat.prevY) * frac : me.lat.y) : undefined;
-      PYR.map.setGameMarkers(s, others, y);
       const now = performance.now();
+      G.renderS = s;
+      if (T.bare() && G.running && !G.finished) { // la vue 3D cache la carte : ni repères, ni caméra, ni profil à tenir à jour
+        T.publish3d(s, y, others, tNow, at);
+        return;
+      }
+      PYR.map.setGameMarkers(s, others, y);
       // gros peloton : les repères du profil se redessinent 30 fois par seconde (le dessin de 90 points coûte)
       if (others.length < 20 || (frac >= 1 && ext === undefined) || now - G.lastChart > 33) {
         const th = PYR.charts.theme();
@@ -1152,7 +1169,6 @@
       PYR.map.setHeadingUp(G.inGame && follows && !store.state.game.northUp ? s : null);
       if (follows) PYR.map.follow(PYR.map.latLngAt(s, y));
       if (now - G.lastSock > 250) { PYR.map.updateWindsocks(sockWind(tNow)); G.lastSock = now; }
-      G.renderS = s;
       if (PYR.view3d) T.publish3d(s, y, others, tNow, at);
     },
 
@@ -1253,14 +1269,14 @@
 
     renderBoard() {
       const box = $('#game-classif'), title = $('#game-classif-title');
-      if (!box) return;
+      if (!box || (!G.boardDirty && T.bare())) return;
+      const nowMs = performance.now();
+      if (nowMs - G.lastBoard < 350 && !G.boardDirty && !box.hidden) return; // quelques fois par seconde suffisent
       const rows = G.me && G.st && G.ctx ? T.boardRows() : null;
       const on = !!rows && rows.length >= 2;
       box.hidden = !on; title.hidden = !on;
       if (!on) return;
       if (G.ctab !== 'stage' && T.classTabs().some((x) => x.id === G.ctab)) return; // un autre onglet est affiché
-      const nowMs = performance.now();
-      if (nowMs - G.lastBoard < 350 && !G.boardDirty) return; // quelques fois par seconde suffisent
       G.lastBoard = nowMs; G.boardDirty = false;
       const meIdx = rows.findIndex((r) => r.me), lead = rows[0];
       const myFin = rows[meIdx].fin;
@@ -1383,7 +1399,7 @@
         b.textContent = banner;
         b.classList.toggle('info', info);
       }
-      if (force || Math.random() < 0.35) T.renderStats();
+      if (force || (Math.random() < 0.35 && !T.bare())) T.renderStats();
       if (PYR.gameMobile) PYR.gameMobile.update(T.snapshot());
     },
 

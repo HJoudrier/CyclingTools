@@ -259,6 +259,11 @@ dialog.modal.h3-menu { width: min(720px, calc(100vw - 32px)); }
   background: var(--h3-bg); border: 1px solid var(--h3-line); border-radius: 12px; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.25);
   -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
 }
+/* téléphone : un fond un peu plus dense au lieu du flou. Flouter la vue 3D derrière chaque bouton oblige la puce graphique à relire l'image
+   entière plusieurs fois à chaque trame ; le halo animé du cœur la fait redessiner aussi. */
+.h3[data-mode="phone"] { --h3-bg: rgba(14, 17, 22, 0.76); }
+.h3[data-mode="phone"] :is(.h3p-sq, .h3p-top, .h3p-low, .h3p-pop, .h3p-warn, .h3p-traj, .h3-tools > button) { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.h3[data-mode="phone"] .h3p-heart { filter: none; }
 .h3p button { font: inherit; color: var(--h3-ink); -webkit-tap-highlight-color: transparent; }
 .h3p [hidden] { display: none !important; }
 

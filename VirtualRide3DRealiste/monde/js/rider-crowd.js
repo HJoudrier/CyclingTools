@@ -104,7 +104,9 @@ export class Crowd {
     this.t += dt;
     if (this.active) {
       const D = this.rows.D, W = this.rows.W, NB = BONES.length * 16, P = this.rows.prev * 16;
+      const tel = this.world.engine.Q.lite === 1; this.beat = (this.beat || 0) + 1;
       for (let k = 0; k < CROWD_ROWS; k++) {
+        if (tel && this.posed && (k + this.beat) % 3) continue;      // téléphone : un tiers des poses par image
         const base = (this.rows.first + k) * W;
         if (this.posed) D.copyWithin(base + P, base, base + NB);
         const ends = boneEnds(crowdJoints(k, this.t));
@@ -116,6 +118,7 @@ export class Crowd {
     // listes refaites quand la caméra a bougé d'un mètre et demi ou tourné de deux degrés
     const E = this.world.engine, csm = E.csm, camera = E.camera, e = camera.matrixWorld.elements, turn = e[8] * this.dir.x + e[9] * this.dir.y + e[10] * this.dir.z;
     if (cam.distanceToSquared(this.at) < 2.25 && turn > 0.9994 && this.fov === camera.fov && this.epoch === csm.epoch) return;
+    if (this.world.turn && !this.world.turn(this)) return;
     this.at.copy(cam); this.dir.set(e[8], e[9], e[10]); this.fov = camera.fov; this.epoch = csm.epoch;
     _f.setFromProjectionMatrix(_m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const T = this.world.terrain;

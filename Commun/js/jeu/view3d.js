@@ -422,9 +422,12 @@
     return s === 'ready' || s === 'error';
   }
 
+  /** La vue 3D couvre-t-elle toute la carte ? Ce qui est dessous n'a alors pas à être redessiné. */
+  const covers = () => !!frameEl && !frameEl.hidden;
+
   /** Casque de réalité virtuelle : la vue de la page en a-t-elle un (WebXR), et l'y faire passer (Course 3D : menu, onglet Affichage). */
   const vrSupported = () => vrOk && on() && stage;
   function enterVR() { if (frameEl && frameEl.contentWindow) post(frameEl.contentWindow, { type: 'cmd', cmd: 'vr' }); }
 
-  PYR.view3d = { isReady, vrSupported, enterVR, V, UNIVERSES, universe, urlOf, courseKey, courseMessage, ambianceOf, surfaceKind, surfacesOf, frameMessage, envAt, skySettings, skyEnv, clockAt, publish, buttons, setStage, openWindow, command, get on() { return on(); } };
+  PYR.view3d = { isReady, covers, vrSupported, enterVR, V, UNIVERSES, universe, urlOf, courseKey, courseMessage, ambianceOf, surfaceKind, surfacesOf, frameMessage, envAt, skySettings, skyEnv, clockAt, publish, buttons, setStage, openWindow, command, get on() { return on(); } };
 })(globalThis.PYR = globalThis.PYR || {});

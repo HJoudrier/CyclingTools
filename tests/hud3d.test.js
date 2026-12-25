@@ -224,3 +224,23 @@ test('écran de course : tab-game.js et game-mobile.js passent au HUD (touches, 
   const gm = read('Commun/js/jeu/game-mobile.js');
   for (const fn of ['PYR.hud3d.mount(mode)', 'PYR.hud3d.unmount()', 'PYR.hud3d.update(s)', 'PYR.hud3d.finished()', 'PYR.hud3d.init()']) assert.ok(gm.includes(fn), fn);
 });
+
+test('téléphone, vue 3D plein écran : la carte cachée n\'est ni dessinée ni animée, et aucun panneau ne floute l\'image dessous', () => {
+  const mob = read('Commun/css/game-mobile.css');
+  assert.match(mob, /\.map-wrap\.v3d-on #map \{[^}]*visibility: hidden/);
+  assert.match(mob, /\.map-wrap\.v3d-on \.wsock-flap \{[^}]*animation: none/);
+  assert.match(CSS, /\.h3p-sq[^{]*\{[^}]*backdrop-filter: none/);
+});
+
+test('vue 3D par-dessus la carte : trente envois et six rafraîchissements du HUD par seconde ; carte visible : à chaque image', () => {
+  const { runInNewContext } = require('node:vm'), src = read('Commun/js/jeu/tab-game.js');
+  const body = src.slice(src.indexOf('paint(now, frac, ext, hudMs = 90) {'), src.indexOf('\n    },', src.indexOf('paint(now, frac, ext, hudMs = 90) {'))) + '\n}';
+  const run = (covers) => runInNewContext(`(() => {
+    const PAINT_3D_MS = 28, HUD_3D_MS = 160, G = { lastHud: 0 }, n = { render: 0, hud: 0, limits: 0 }, PYR = { view3d: { covers: () => ${covers} } };
+    const T = { render() { n.render++; }, renderHud() { n.hud++; }, renderLimits() { n.limits++; }, ${body} };
+    for (let i = 1; i <= 120; i++) T.paint(1000 + i * 1000 / 120, 0);
+    return n; })()`);
+  const over = run(true), map = run(false);
+  assert.ok(over.render >= 28 && over.render <= 36 && over.hud >= 5 && over.hud <= 8 && over.limits === 0, JSON.stringify(over));
+  assert.ok(map.render === 120 && map.hud >= 9 && map.limits + map.hud === 120, JSON.stringify(map));
+});

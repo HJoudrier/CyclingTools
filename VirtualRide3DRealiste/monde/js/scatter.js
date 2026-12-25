@@ -174,6 +174,7 @@ export class Scatter {
     const csm = this.veg.engine.csm;
     camera.getWorldDirection(this._d);
     if (!this.dirty && p.distanceToSquared(this.last) < 2 && this._d.dot(this.dir) > 0.9992 && this._epoch === csm.epoch) return;
+    if (!W.turn(this)) return;
     this.dirty = false; this._epoch = csm.epoch; this.last.copy(p); this.dir.copy(this._d);
     const see = this._see || (this._see = []); see.length = 0;
     for (const [i, j] of this.order) { const e = this.cells.get((ci + i) + ',' + (cj + j)); if (!e) continue; this._s.center.set(e.x, e.y, e.z); this._s.radius = e.r + 3; e.d = Math.hypot(e.x - p.x, e.z - p.z) - 11.4; e.v = this.veg.frustum.intersectsSphere(this._s); e.sun = csm.mask(e.x, e.y, e.z, e.r, 1.5) > 0; if (e.v || e.sun) see.push(e); }

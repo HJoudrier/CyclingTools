@@ -19,6 +19,7 @@ import { attitude } from './attitude.js';
 import { ponytailInverse, ponytailRest, Ponytail } from './hair.js';
 import { Crowd, CROWD_ROWS } from './rider-crowd.js';
 import { tier } from './quality.js';
+import { simplify } from './simplify.js';
 
 const MAXR = 128;             // coureurs dessinés au plus ; les lignes suivantes de la texture sont celles du public
 const VIS_D = 900, FAR_ANIM = 140;
@@ -32,8 +33,10 @@ const DETAIL = [
 ];
 // paliers légers : en plus, maille du corps intermédiaire et triangles du corps lointain, qui porte aussi les ombres ; les vélos y ont moins de facettes
 // (full, half : triangles du corps détaillé (joueur, voisin) et du corps intermédiaire, allégés eux aussi ; far : modèle du vélo lointain, celui des ombres)
+// téléphone : speck [m, triangles du corps, du vélo], silhouette des coureurs plus loin que cette distance et de toutes les ombres du peloton ;
+// pace [m, …] : au-delà de chaque distance, la pose attend une image de plus (une sur deux, sur trois…, chacun son tour)
 const LIGHT = [
-  { me: [0.027, 0.0108, 0.0088], bot: [0.036, 0.0165, 0.0155], near: 1, fine: 5, mid: 6.5, strands: 24, body: 0.039, full: [13000, 9000], half: 3000, tris: 1500, shade: 45, thin: true, parts: 1, far: 2 },
+  { me: [0.027, 0.0108, 0.0088], bot: [0.036, 0.0165, 0.0155], near: 1, fine: 5, mid: 6.5, strands: 24, body: 0.039, full: [13000, 9000], half: 3000, tris: 1500, shade: 45, thin: true, parts: 1, far: 2, speck: [13, 1000, 2000], pace: [9, 22, 40, 70] },
   { me: [0.0165, 0.0062, 0.0068], bot: [0.022, 0.0092, 0.0112], near: 3, fine: 6, mid: 22, strands: 48, body: 0.026, tris: 3000, shade: 90, thin: false, parts: 0, far: 1 },
 ];
 const BODY_ATTRS = [['aTint', 4], ['aWho', 3]], BIKE_ATTRS = [['aPaint', 4], ['aPaint2', 4]];
@@ -118,6 +121,23 @@ export function pickLod(lod, d, D, first, room, hold) {
   return d < f && first && room ? 0 : d < m ? 1 : 2;
 }
 
+/** Vélo d'un coureur éloigné : seuls les roues et les moyeux s'allègent ; cadre, fourche, guidon et selle, aux tubes déjà réduits à trois faces, s'y
+ *  refermeraient sur eux-mêmes. far : vélo de buildBike, tris : triangles visés. */
+export function speckBike(far, tris) {
+  const { frontAxle: F, rearAxle: R } = far.layout;
+  return simplify(far.static, tris, (g, i) => {
+    const P = g.attributes.position, x = Math.abs(P.getX(i)), y = P.getY(i), z = P.getZ(i), d = Math.min(Math.hypot(y - F.y, z - F.z), Math.hypot(y - R.y, z - R.z));
+    return d > 0.37 || (x > 0.03 && d > 0.12);
+  });
+}
+
+/** Images entre deux poses d'un coureur à d mètres : pace, distances (m) au-delà desquelles on en attend une de plus ; sans elles, une sur trois au loin. */
+export function paceOf(d, pace) {
+  if (!pace) return d < FAR_ANIM ? 1 : 3;
+  let n = 1; for (const m of pace) if (d > m) n++;
+  return n;
+}
+
 const detailOf = (Q) => (Q && Q.level !== undefined ? tier(Q, DETAIL, LIGHT) : DETAIL[1]);
 const myGear = (gear) => normGear(Object.assign({ frame: 'aero', wheels: 'c45' }, gear || {}));
 const botGear = (sex, kind) => normGear({ frame: kind ? 'climber' : 'aero', wheels: kind ? 'c45' : 'c65', position: 'hoods', helmet: 'road', clothing: 'fitted', glasses: 'sport', socks: 'classic', shoes: kind ? 'road' : 'carbon', sex });
@@ -197,11 +217,12 @@ export class Riders {
       const [fineGeo, midGeo, coarseGeo] = take(bodyRecipe(G, me, D));      // js/figures.js : fabriqués d'avance, d'habitude
       let hair = null;
       if (G.sex === 'f' && G.helmet !== 'none' && G.helmet !== 'tt') { const rest = ponytailRest(J, morph); hair = { rest, inv: ponytailInverse(rest) }; }
+      const speckGeo = D.speck && !me ? simplify(coarseGeo, D.speck[1]) : null;
       const racing = G.position === 'hoods' || G.position === 'drops' || G.position === 'tops';
-      BD = { morph, P, fineGeo, midGeo, coarseGeo, hair, restInv: restInverse(J), neck: J.neck, stand: plan(bike.layout, 'hoods', true, morph), tops: racing && bike.layout.F.bar !== 'flat' ? plan(bike.layout, 'tops', false, morph) : null };
+      BD = { morph, P, fineGeo, midGeo, coarseGeo, speckGeo, hair, restInv: restInverse(J), neck: J.neck, stand: plan(bike.layout, 'hoods', true, morph), tops: racing && bike.layout.F.bar !== 'flat' ? plan(bike.layout, 'tops', false, morph) : null };
       this.bodies.set(bodyKey, BD);
     }
-    const { morph, neck, fineGeo, midGeo, coarseGeo } = BD;
+    const { morph, neck, fineGeo, midGeo, coarseGeo, speckGeo } = BD;
     const far = buildBike(G, lite ? D.far : 1, { round: lite });
     if (lite) for (const g of [far.static, bike.static, bike.front, bike.rear, bike.crank]) packGeometry(g);
     const bodyLot = (geo, n) => new Batch(this.group, geo, this.bodyMat, this.bodyDepth, n, BODY_ATTRS), bikeLot = (geo, n) => new Batch(this.group, geo, this.bikeMat, this.bikeDepth, n, BIKE_ATTRS);
@@ -211,17 +232,18 @@ export class Riders {
       fine: bodyLot(fineGeo, me ? 1 : D.near * 2),
       mid: midGeo ? bodyLot(midGeo, cap) : null,
       coarse: bodyLot(coarseGeo, cap),
+      speck: speckGeo && bodyLot(speckGeo, cap), bikeSpeck: speckGeo && bikeLot(speckBike(far, D.speck[2]), cap),
       bikeFar: bikeLot(far.static, cap),
       bike: bikeLot(bike.static, cap), front: bikeLot(bike.front, cap), rear: bikeLot(bike.rear, cap), crank: bikeLot(bike.crank, cap),
     };
     // ombres : le joueur garde son corps complet près de lui, les autres le modèle intermédiaire ; au-delà de la première cascade, modèles légers
     const sh = (near, light, mat, depth, attrs) => new Casters(this.engine.csm, near, light, mat, depth, me ? 1 : 48, attrs), B = this.bodyMat, K = this.bikeMat;
     M.fine.mesh.castShadow = false;
-    M.shBody = sh(lite ? M.coarse : me ? M.fine : M.mid, M.coarse, B, this.bodyDepth, BODY_ATTRS);
-    M.shBike = sh(lite ? M.bikeFar : M.bike, M.bikeFar, K, this.bikeDepth, BIKE_ATTRS);
+    M.shBody = sh(M.speck || (lite ? M.coarse : me ? M.fine : M.mid), M.speck || M.coarse, B, this.bodyDepth, BODY_ATTRS);
+    M.shBike = sh(M.bikeSpeck || (lite ? M.bikeFar : M.bike), M.bikeSpeck || M.bikeFar, K, this.bikeDepth, BIKE_ATTRS);
     M.shPart = (lite ? [] : [M.front, M.rear, M.crank]).map((b) => sh(b, null, K, this.bikeDepth, BIKE_ATTRS));
-    if (lite && this.engine.csm) for (const b of [M.mid, M.front, M.rear, M.crank, M.bike]) if (b) b.mesh.castShadow = false;   // l'ombre vient des seuls porteurs légers
-    M.batches = [M.fine, M.mid, M.coarse, M.bike, M.bikeFar, M.front, M.rear, M.crank, M.shBody, M.shBike, ...M.shPart].filter(Boolean);
+    if (lite && this.engine.csm) for (const b of [M.mid, M.coarse, M.bikeFar, M.front, M.rear, M.crank, M.bike]) if (b) b.mesh.castShadow = false;   // l'ombre vient des seuls porteurs légers
+    M.batches = [M.fine, M.mid, M.coarse, M.speck, M.bike, M.bikeFar, M.bikeSpeck, M.front, M.rear, M.crank, M.shBody, M.shBike, ...M.shPart].filter(Boolean);
     this.models.set(key, M);
     return M;
   }
@@ -244,7 +266,7 @@ export class Riders {
   _newState(o) {
     const a = newState(hashStr(o.id), o.s, o.lat || 0);
     Object.assign(a, {
-      stand: 0, pony: new Ponytail(), v: 0, lod: 0, lodOld: 0, lodT: 1, far: false, seen: false, col: null, colSrc: '',
+      stand: 0, pony: new Ponytail(), v: 0, lod: 0, lodOld: 0, lodT: 1, far: false, seen: false, speck: false, col: null, colSrc: '',
       B: new Float32Array(COL.N * 16), M: new THREE.Matrix4(), parts: [0, 1, 2, 3].map(() => new THREE.Matrix4()), age: -1,
       skin: SKINS[a.h % SKINS.length], number: 2 + (a.h >>> 7) % 217, face: faceTraits(a.h),
       body: { aTint: [0, 0, 0, 0], aWho: [0, 1, 0] }, bike: { aPaint: [0, 0, 0, 1], aPaint2: [0, 0, 0, 0] },
@@ -324,10 +346,11 @@ export class Riders {
       this._m.compose(this._p.set(x, y + 0.14 * at.down, z), this._q, this._s);
       // pose du corps → texture des os ; au loin, une image sur trois (chacun son tour)
       const base = row * ROW_W * 4, T = this.boneData, P = base + COL.PREV * 16;
-      const fresh = a.age !== stamp - 1, rel = fresh ? _a.identity() : _a.multiplyMatrices(_inv.copy(this._m).invert(), a.M);
+      // (la pose de l'image précédente ne sert qu'au flou de mouvement du moteur complet)
+      const fresh = a.age !== stamp - 1, rel = fresh || cull ? _a.identity() : _a.multiplyMatrices(_inv.copy(this._m).invert(), a.M);
       const R = rel.elements;
-      if (!fresh) for (let b = 0; b < COL.N; b++) mulInto(R, a.B, b * 16, T, P + b * 16);
-      if (isMe || fresh || o._d < FAR_ANIM || (row + stamp) % 3 === 0) { poseRider(M, a, T, base, dt); a.B.set(T.subarray(base, base + COL.N * 16)); } else T.set(a.B, base);
+      if (!fresh && !cull) for (let b = 0; b < COL.N; b++) mulInto(R, a.B, b * 16, T, P + b * 16);
+      if (isMe || fresh || (row + stamp) % paceOf(o._d, D.pace) === 0) { poseRider(M, a, T, base, dt); a.B.set(T.subarray(base, base + COL.N * 16)); } else T.set(a.B, base);
       if (fresh) T.copyWithin(P, base, base + COL.N * 16);
       a.M.copy(this._m); a.age = stamp;
       const S = a.out, o4 = base + COL.STATE * 4, L = M.layout, hide = !isMe ? 0 : this.cameraMode === 'rider' ? 1 : this.cameraMode === 'headset' ? 2 : 0;
@@ -352,7 +375,8 @@ export class Riders {
         // paliers légers : un seul corps à la fois ; sans accumulation d'images pour lisser le tramage, deux corps superposés se verraient (deux casques)
         if (fresh || cull) { a.lod = a.lodOld = want; a.lodT = 1; } else if (want !== a.lod && a.lodT >= 1) { a.lodOld = a.lod; a.lod = want; a.lodT = 0; }
         a.lodT = Math.min(1, a.lodT + dt * 3);
-        const lots = [M.fine, M.mid, M.coarse];
+        a.speck = !!M.speck && a.lod === 2 && d > D.speck[0] * (a.speck ? 0.9 : 1);
+        const lots = [M.fine, M.mid, a.speck ? M.speck : M.coarse];
         V.aWho[1] = Math.max(0.002, a.lodT); if (seen) lots[a.lod].push(this._m, V);
         if (seen && a.lodT < 1) { V.aWho[1] = -Math.max(0.002, a.lodT); lots[a.lodOld].push(this._m, V); }
       }
@@ -364,10 +388,11 @@ export class Riders {
       const part = (lot, k, w, f) => {
         K.aPaint[3] = f; K.aPaint2[3] = row + 256 * k; if (seen) lot.push(w, K);
         if (sun && (!k || M.shPart.length)) (k ? M.shPart[k - 1] : M.shBike).push(tel ? (o._d < 16 || isMe ? sun & 1 : 0) : sun, w, K);
+        if (cull) return;
         if (fresh) _b.identity(); else _b.multiplyMatrices(_inv.copy(w).invert(), a.parts[k]);
         _b.toArray(parts, pb + k * 16); a.parts[k].copy(w);
       };
-      if (isFar || blend < 1) { K.aPaint[3] = isFar ? blend : -blend; K.aPaint2[3] = row; if (seen) M.bikeFar.push(this._m, K); if (isFar && blend === 1) M.shBike.push(M.shPart.length ? sun & ~1 : sun, this._m, K); }
+      if (isFar || blend < 1) { K.aPaint[3] = isFar ? blend : -blend; K.aPaint2[3] = row; if (seen) (a.speck ? M.bikeSpeck : M.bikeFar).push(this._m, K); if (isFar && blend === 1) M.shBike.push(M.shPart.length ? sun & ~1 : sun, this._m, K); }
       if (!isFar || blend < 1) {
         const f = isFar ? -blend : blend, w = this._m2;
         part(M.bike, PIECE.FRAME, this._m, f);
@@ -382,7 +407,7 @@ export class Riders {
         if (seen && (o._d < 30 || isMe)) this._veil(w, M.spokes.rear, v);
         part(M.rear, PIECE.REAR, w, f);
         w.makeRotationX(a.crank).setPosition(L.BB).premultiply(this._m); part(M.crank, PIECE.CRANK, w, f);
-      } else {
+      } else if (!cull) {
         // la matrice du vélo entier sert aussi au maillage allégé
         rel.toArray(parts, pb);
         a.parts[0].copy(this._m); a.parts[1].copy(this._m); a.parts[2].copy(this._m); a.parts[3].copy(this._m);
