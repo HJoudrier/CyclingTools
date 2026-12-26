@@ -1,9 +1,17 @@
-/* Virtual Ride 3D Réaliste — table de mixage : bus (vélo, peloton, monde, public, météo, musique), réverbération par convolution qui passe
+/* Virtual Ride 3D Réaliste — table de mixage : bus (vélo, peloton, monde, public, météo, musique, voix des commentateurs), réverbération par convolution qui passe
    d'une zone à l'autre en fondu, compression douce puis limiteur ; voix spatialisées (PannerNode HRTF) avec effet Doppler, filtrage par la
    distance et par le relief. Fonctionne sur un AudioContext comme sur un OfflineAudioContext (essais). */
 import { impulseResponse, ZONES, muffle } from './audio-dsp.js';
 
-export const BUSES = ['velo', 'peloton', 'monde', 'public', 'meteo', 'musique'];
+export const BUSES = ['velo', 'peloton', 'monde', 'public', 'meteo', 'musique', 'voix'];
+
+/** Source qui tourne en boucle, lancée n'importe où dans le tour ; buf.tour : [début, fin] (s) d'une boucle enregistrée (js/audio-files.js). */
+function looped(C, buf) {
+  const s = C.createBufferSource(), [a, b] = buf.tour || [0, buf.duration];
+  s.buffer = buf; s.loop = true; if (buf.tour) { s.loopStart = a; s.loopEnd = b; }
+  s.start(0, a + Math.random() * (b - a));
+  return s;
+}
 
 /** Position d'un nœud (panoramique ou auditeur), avec repli sur l'ancienne interface. */
 function place(node, x, y, z) {
@@ -61,9 +69,9 @@ export class Mixer {
 
   /** Boucle non spatialisée : {src, f (filtre), g (gain)}. */
   loop(buf, bus, type, freq, q) {
-    const C = this.ctx, src = C.createBufferSource(), f = C.createBiquadFilter(), g = C.createGain();
-    src.buffer = buf; src.loop = true; f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = 0;
-    src.connect(f); f.connect(g); g.connect(this.bus[bus]); src.start(0, Math.random() * buf.duration);
+    const C = this.ctx, src = looped(C, buf), f = C.createBiquadFilter(), g = C.createGain();
+    f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = 0;
+    src.connect(f); f.connect(g); g.connect(this.bus[bus]);
     return { src, f, g };
   }
 
@@ -100,10 +108,10 @@ export class Voice {
 
   /** Ajoute une boucle à la voix : {src, g, f?}. */
   loop(buf, type, freq, q) {
-    const C = this.mx.ctx, src = C.createBufferSource(), g = C.createGain(); let f = null, n = src;
-    src.buffer = buf; src.loop = true; g.gain.value = 0;
+    const C = this.mx.ctx, src = looped(C, buf), g = C.createGain(); let f = null, n = src;
+    g.gain.value = 0;
     if (type) { f = C.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q; n.connect(f); n = f; }
-    n.connect(g); g.connect(this.f); src.start(0, Math.random() * buf.duration);
+    n.connect(g); g.connect(this.f);
     return { src, g, f };
   }
 

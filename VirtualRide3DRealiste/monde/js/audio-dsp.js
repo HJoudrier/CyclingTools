@@ -139,7 +139,7 @@ export function cheer(st, target, dt) { const k = target > st.x ? 1.8 : 0.35; st
 
 /**
  * Gains des bus selon la situation (mixage dynamique) : cam (nom du plan), effort (0–1,2), crowd (0–1), thunder (0–1, tonnerre en cours),
- * music (bool). Renvoie {velo, peloton, monde, public, meteo, musique} dans out.
+ * music (bool), voice (un commentateur parle : le reste s'efface). Renvoie {velo, peloton, monde, public, meteo, musique, voix} dans out.
  */
 export function mixTargets(st, out = {}) {
   const near = st.cam === 'chase' || st.cam === 'rider' ? 1 : st.cam === 'tv' || st.cam === 'roadside' ? 0.5 : 0.12;
@@ -150,6 +150,8 @@ export function mixTargets(st, out = {}) {
   out.public = 1;
   out.meteo = 1;
   out.musique = st.music ? 0.55 * duck * (1 - 0.6 * c) : 0;
+  if (st.voice) for (const b in out) out[b] *= 0.5;
+  out.voix = 1;
   return out;
 }
 

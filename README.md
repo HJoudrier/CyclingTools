@@ -654,6 +654,8 @@ L'illustration du magasin n'affiche que des photos détourées (PNG transparents
 
 ## Crédits
 
+Sons de la Course 3D (public, animaux, voix de synthèse des commentateurs) : auteurs et licences dans [`VirtualRide3DRealiste/monde/sons/CREDITS.md`](VirtualRide3DRealiste/monde/sons/CREDITS.md).
+
 Polices de l'écran de jeu : [Anybody](https://github.com/Etcetera-Type-Co/Anybody) et [Sofia Sans](https://github.com/lettersoup/Sofia-Sans) (SIL Open Font License, `Commun/polices/OFL-*.txt`).
 
 Carte : [Leaflet](https://leafletjs.com) (BSD-2-Clause, voir `Commun/vendor/leaflet/LICENSE`) — données © contributeurs [OpenStreetMap](https://www.openstreetmap.org/copyright). Routage : BRouter, OSRM. Altitude : Open-Meteo / Copernicus. Relief en 3D : [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (AWS Open Data, tuiles Terrarium de Mapzen). Géocodage : Photon (komoot), Nominatim. Relais de mise en relation : [ntfy](https://ntfy.sh) (service public ntfy.sh). QR codes : [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) de Kazuhiko Arase (MIT, `vendor/qrcode-generator/LICENSE`) et [jsQR](https://github.com/cozmo/jsQR) (Apache-2.0, `vendor/jsqr/LICENSE`). « QR Code » est une marque déposée de DENSO WAVE INCORPORATED.
