@@ -62,7 +62,7 @@ Le menu ⚙️ règle le **style** (Réaliste ou Animé), la qualité, la résol
 
 Trois voix racontent la course : le meneur, une consultante et un reporter à moto. Elles suivent ce qui se passe vraiment (`js/commentary-core.js`) : départ, attaques et nombre d'attaquants, écart de l'échappée, jonctions, cassures, cols, sprints, pavés, météo, chutes, kilomètres restants, arrivée, place du joueur ; et meublent quand il ne se passe rien. Sous six coureurs, il n'est question ni de peloton ni d'échappée.
 
-Les phrases sont enregistrées d'avance (`sons/voix/`), chargées au moment où elles servent. Elles ne citent donc pas les noms des coureurs. Pour en ajouter ou en changer : modifier `js/commentary-lines.js`, puis lancer `tools/voix.py` (voix de synthèse Piper), qui enregistre ce qui manque.
+Les phrases sont enregistrées d'avance (`sons/voix/`), chargées au moment où elles servent. Elles ne citent donc pas les noms des coureurs. Pour en ajouter ou en changer : modifier `js/commentary-lines.js`, puis lancer `tools/voix.py` (voix de synthèse Supertonic 3), qui enregistre ce qui manque.
 
 ## Ordre des passes
 
