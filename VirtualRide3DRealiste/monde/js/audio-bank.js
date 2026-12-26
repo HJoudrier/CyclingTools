@@ -1,5 +1,5 @@
-/* Virtual Ride 3D Réaliste — banque de sons, tous calculés au premier démarrage du son (aucun fichier) : bruits, cliquetis, clameur,
-   applaudissements, ruisseau, sonnailles, oiseaux, grillons, tonnerre… Chaque fonction renvoie un Float32Array à la cadence demandée ;
+/* Virtual Ride 3D Réaliste — sons calculés au premier démarrage du son : bruits, cliquetis, ruisseau, sonnailles, tonnerre… Clameur,
+   applaudissements, oiseaux et grillons ne servent que si les enregistrements (js/audio-files.js) n'ont pas pu être chargés. Chaque fonction renvoie un Float32Array à la cadence demandée ;
    sans Web Audio : testé sous Node. */
 import { rng } from './audio-dsp.js';
 
@@ -201,20 +201,6 @@ export function rain(rate, seed) {
   for (let k = 0; k < 420; k++) {
     const i0 = Math.floor(R() * n), a = 0.5 * Math.pow(R(), 3), f = 1200 + 3600 * R(), dec = 380 + 600 * R();
     for (let i = 0; i < rate * 0.01; i++) { const t = i / rate; d[(i0 + i) % n] += a * Math.exp(-t * dec) * Math.sin(TAU * f * t); }
-  }
-  return norm(d, 0.7);
-}
-
-/** Une respiration (0 : inspiration, 1 : expiration), soufflée ; dure `sec`. */
-export function breath(rate, out, sec, seed) {
-  const n = Math.floor(rate * sec), d = new Float32Array(n), R = rng(seed), f = out ? 900 : 1500, g = out ? 2100 : 3000;
-  const r1 = Math.exp(-Math.PI * 500 / rate), r2 = Math.exp(-Math.PI * 900 / rate), c1 = 2 * r1 * Math.cos(TAU * f / rate), c2 = 2 * r2 * Math.cos(TAU * g / rate);
-  let a1 = 0, a2 = 0, b1 = 0, b2 = 0;
-  for (let i = 0; i < n; i++) {
-    const w = R() * 2 - 1, y = w + c1 * a1 - r1 * r1 * a2; a2 = a1; a1 = y;
-    const z = w + c2 * b1 - r2 * r2 * b2; b2 = b1; b1 = z;
-    const t = i / n, e = out ? Math.min(1, t * 12) * Math.pow(1 - t, 1.6) : Math.pow(Math.sin(Math.PI * t), 1.3);
-    d[i] = (y * 0.5 + z * 0.35) * e;
   }
   return norm(d, 0.7);
 }

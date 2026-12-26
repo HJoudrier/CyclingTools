@@ -1,12 +1,14 @@
 /* Virtual Ride 3D Réaliste — tout ce qui sonne autour de la caméra, placé dans l'espace : peloton (pneus, roues libres), public, rivières,
-   troupeaux et leurs sonnailles, oiseaux, grillons, vent dans les arbres, tonnerre. Quelques voix HRTF seulement, prêtées aux sources les
+   troupeaux, leurs cris et leurs sonnailles, animaux des fermes, oiseaux, grillons, vent dans les arbres, tonnerre. Quelques voix HRTF seulement, prêtées aux sources les
    plus proches ; hauteur selon l'effet Doppler, timbre et niveau selon la distance et le relief. */
 import { Voice } from './audio-core.js';
 import { BELLS } from './fauna-rules.js';
 import { treesAt } from './vfx-cover.js';
 import { doppler, occlusion, tyreTone, freewheelRate, soundscape, zoneOf, cheer, clamp, smooth, rng } from './audio-dsp.js';
 
-const PELOTON = 7, HERD_STEP = 700;
+const PELOTON = 7, HERD_STEP = 700, CRY = 130;
+/** Cri d'une espèce qui n'a pas le sien : [enregistrement, vitesse de lecture]. */
+const BORROW = { goose: ['duck', 0.72] };
 
 export class Scape {
   constructor(mx, bank, world, seed) {
@@ -43,7 +45,10 @@ export class Scape {
       if (W.landscape.villageW && W.landscape.villageW[i] > 0) continue;
       this.herds.push({ x: q.x + q.rx * side * d, y: q.y + 1, z: q.z + q.rz * side * d, n: 3 + Math.floor(R() * 4), p: 0.85 + 0.35 * R() });
     }
-    this.nextBell = this.nextBird = this.nextOwl = 0;
+    // toutes les bêtes que l'on voit peuvent se faire entendre
+    this.flocks = W.fauna ? W.fauna.herds.filter((h) => bank.cries[(BORROW[h.kind] || [h.kind])[0]]) : [];
+    this.beast = null;              // le troupeau le plus proche {kind, d} (js/commentary.js)
+    this.nextBell = this.nextBird = this.nextOwl = 0; this.nextCry = 2; this.nextFarm = 6; this.nextCrow = 15;
   }
 
   _free() { for (const v of this.one) if (this.t > v.until) return v; return null; }
@@ -167,18 +172,34 @@ export class Scape {
       v.crick.g.gain.setTargetAtTime(0.055 * (S.crickets || 0) + 0.05 * (S.cicadas || 0), t, 1);
     }
     const at = (d0, d1, h) => { const a = Math.random() * 6.283, d = d0 + Math.random() * (d1 - d0), x = cam.x + Math.cos(a) * d, z = cam.z + Math.sin(a) * d, g = this.ground(x, z); return { x, z, y: Math.max(g === null ? cam.y : g, cam.y - 30) + h }; };
-    const play = (p, buf, gain, rate, dur) => {
-      const v = this._free();
+    const play = (p, buf, gain, rate) => {
+      const v = buf && this._free();
       if (!v) return;
-      v.until = this.t + dur; v.set(p.x, p.y, p.z, 1, Math.hypot(p.x - cam.x, p.y - cam.y, p.z - cam.z), occlusion(cam, p, this.ground), 0.001); v.shot(buf, gain, rate);
+      v.until = this.t + buf.duration / rate + 0.1; v.set(p.x, p.y, p.z, 1, Math.hypot(p.x - cam.x, p.y - cam.y, p.z - cam.z), occlusion(cam, p, this.ground), 0.001); v.shot(buf, gain, rate);
     };
-    if (S.birds > 0.03 && this.t > this.nextBird) { this.nextBird = this.t + 0.8 + Math.random() * 5 / S.birds; play(at(12, 55, 7), this.B.birds[Math.floor(Math.random() * 3)], 0.55, 0.92 + Math.random() * 0.18, 2.2); }
-    if (S.owl > 0.2 && this.t > this.nextOwl) { this.nextOwl = this.t + 14 + Math.random() * 30; play(at(40, 90, 9), this.B.birds[3], 0.7, 0.95 + 0.1 * Math.random(), 3); }
+    const any = (l) => (l ? l[Math.floor(Math.random() * l.length)] : null), cries = this.B.cries, day = c.sunY > -0.05;
+    if (this.t > this.nextCry) {
+      // la bête la plus proche : plus elle est près, plus elle se fait entendre ; la nuit, il ne reste que le loup
+      this.nextCry = this.t + 1; this.beast = null;
+      let h = null, bd = CRY;
+      for (const o of this.flocks) { const d = Math.hypot(o.x - cam.x, o.z - cam.z) - (o.r || 0); if (d < bd && (day || o.kind === 'wolf')) { bd = d; h = o; } }
+      if (h) {
+        const [kind, rate] = BORROW[h.kind] || [h.kind, 1], a = Math.random() * 6.283, r = (h.r || 5) * Math.sqrt(Math.random()), x = h.x + r * Math.cos(a), z = h.z + r * Math.sin(a), g = this.ground(x, z);
+        this.beast = { kind: h.kind, d: bd };
+        play({ x, y: (g === null ? cam.y : g) + 1, z }, any(cries[kind]), kind === 'wolf' ? 0.8 : 1, rate * (0.92 + 0.16 * Math.random()));
+        this.nextCry = this.t + 2.5 + Math.random() * 6;
+      }
+    }
+    // autour des villages : le chien, et le coq le matin ; dans les champs : le corbeau
+    if (this.t > this.nextFarm) { this.nextFarm = this.t + 9 + Math.random() * 20; if (c.village > 0.3 && c.rain < 0.3) { const l = c.hour > 4.5 && c.hour < 11 && Math.random() < 0.6 ? cries.rooster : cries.dog; play(at(30, 80, 1), any(l), 0.7, 0.95 + 0.1 * Math.random()); } }
+    if (this.t > this.nextCrow) { this.nextCrow = this.t + 22 + Math.random() * 45; if (day && c.rain < 0.3 && c.village < 0.3 && c.forest < 0.6) play(at(40, 100, 14), any(cries.crow), 0.6, 0.95 + 0.1 * Math.random()); }
+    if (S.birds > 0.03 && this.t > this.nextBird) { this.nextBird = this.t + 1.5 + Math.random() * 6 / S.birds; play(at(12, 55, 7), any(this.B.birds), 0.6, 0.94 + Math.random() * 0.12); }
+    if (S.owl > 0.2 && this.t > this.nextOwl) { this.nextOwl = this.t + 14 + Math.random() * 30; play(at(40, 90, 9), this.B.owl, 0.7, 0.95 + 0.1 * Math.random()); }
     if (S.bells > 0.05 && this.t > this.nextBell) {
       this.nextBell = this.t + 0.12 + Math.random() * 0.9;
       let h = null, bd = 170;
       for (const o of this.herds) { const d = Math.hypot(o.x - cam.x, o.z - cam.z); if (d < bd) { bd = d; h = o; } }
-      if (h) { const p = { x: h.x + (Math.random() - 0.5) * 26, y: h.y, z: h.z + (Math.random() - 0.5) * 26 }, k = Math.floor(Math.random() * h.n); play(p, this.B.bells[k % 3], 0.75 * S.bells * (0.35 + 0.65 * Math.random()), h.p * (0.88 + 0.09 * k), 1); }
+      if (h) { const p = { x: h.x + (Math.random() - 0.5) * 26, y: h.y, z: h.z + (Math.random() - 0.5) * 26 }, k = Math.floor(Math.random() * h.n); play(p, this.B.bells[k % 3], 0.75 * S.bells * (0.35 + 0.65 * Math.random()), h.p * (0.88 + 0.09 * k)); }
     }
   }
 

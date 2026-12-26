@@ -188,7 +188,7 @@ test('son : les réponses impulsionnelles ont une énergie de 1, s\'éteignent �
 
 test('son : la banque ne contient ni silence, ni saturation, ni boucle qui claque', async () => {
   const B = await imp('audio-bank.js'), r = 12000;
-  const all = { pink: B.pink(r, 1, 1), cobbles: B.cobbles(r, 40, 1), gravel: B.gravel(r, 1), freewheel: B.freewheel(r, 24, 1), chain: B.chain(r, 1), shift: B.shift(r, 1), crowd: B.crowd(r, 30, 1), claps: B.claps(r, 12, 1), stream: B.stream(r, 1), bell: B.cowbell(r, 600, 1), bird0: B.bird(r, 0, 1), bird1: B.bird(r, 1, 1), bird2: B.bird(r, 2, 1), owl: B.bird(r, 3, 1), crickets: B.crickets(r, 5, 1), thunder: B.thunder(r, 1, 1), rain: B.rain(r, 1), breath: B.breath(r, 1, 0.8, 1), splash: B.splash(r, 1), bottle: B.bottle(r, 1) };
+  const all = { pink: B.pink(r, 1, 1), cobbles: B.cobbles(r, 40, 1), gravel: B.gravel(r, 1), freewheel: B.freewheel(r, 24, 1), chain: B.chain(r, 1), shift: B.shift(r, 1), crowd: B.crowd(r, 30, 1), claps: B.claps(r, 12, 1), stream: B.stream(r, 1), bell: B.cowbell(r, 600, 1), bird0: B.bird(r, 0, 1), bird1: B.bird(r, 1, 1), bird2: B.bird(r, 2, 1), owl: B.bird(r, 3, 1), crickets: B.crickets(r, 5, 1), thunder: B.thunder(r, 1, 1), rain: B.rain(r, 1), splash: B.splash(r, 1), bottle: B.bottle(r, 1) };
   for (const [k, d] of Object.entries(all)) {
     assert.ok(d.every(Number.isFinite), k);
     assert.ok(peak(d) <= 1.0001 && peak(d) > 0.05, k + ' crête ' + peak(d));

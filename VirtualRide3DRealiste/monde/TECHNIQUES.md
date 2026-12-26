@@ -271,9 +271,11 @@ Fichiers dans /home/user/CyclingTools/VirtualRide3DRealiste/monde/js/ sauf menti
 | Occlusion / obstruction | fait | relief seulement (8 sondages) : atténuation et passe-bas ; les bâtiments ne masquent pas |
 | Zones de réverbération, convolution | fait | 5 réponses synthétisées : ouvert, vallée, village, forêt, pont |
 | Ambisonie | équivalent | lit d'ambiance sur 4 sources HRTF fixes dans le monde |
-| Audio procédural | fait | `audio-bank.js` : 24 sons calculés, aucun fichier |
+| Audio procédural | fait | `audio-bank.js` : vélo, vent, pluie, eau, sonnailles, tonnerre |
+| Sons enregistrés | fait | `audio-files.js` : public, animaux, insectes, 29 fichiers (0,6 Mo) ; public, oiseaux et grillons sont calculés si le chargement échoue |
+| Commentaires de la course | fait | `commentary*.js` : 247 répliques, trois voix de synthèse (4,2 Mo, chargées à la demande) ; le reste du mixage baisse de moitié pendant qu'elles parlent |
 | Musique adaptative | fait | `music.js` ; **coupée par défaut**, case « Musique » du menu |
-| Mixage dynamique | fait | 6 bus, atténuation sous le public et le tonnerre, compresseur puis limiteur |
+| Mixage dynamique | fait | 7 bus, atténuation sous le public, le tonnerre et les commentateurs, compresseur puis limiteur |
 | Détection de la surface des pas | équivalent | son des pneus selon 10 revêtements et l'eau au sol |
 | Effet Doppler | fait | peloton (hauteur et cliquets) |
 | Paysages sonores | fait | oiseaux, grillons, cigales, chouette, sonnailles, feuillage selon heure, saison, altitude, temps |

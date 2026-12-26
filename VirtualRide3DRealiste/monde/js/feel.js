@@ -75,7 +75,7 @@ export class Feel {
     const fx = W.vfx;
     if (e.type === 'sprint') { this.kick(0.10 * e.force, 0.35 * e.force, 0.6 * e.force, 0.35); this.sound('sprint', e.force); }
     else if (e.type === 'frein') { this.kick(0.08 * e.force, 0.15, 0.5 * e.force, 0.3); this.sound('frein', e.force); }
-    else if (e.type === 'depasse') { this.kick(0.03, 0, 0.22, 0.14); this.sound('depasse', e.cote, e.v); }
+    else if (e.type === 'depasse') { this.kick(0.03, 0, 0.22, 0.14); }
     else if (e.type === 'sommet') { this.kick(0, 0.2, 0.3, 0.5); this.sound('sommet', Math.min(1, e.montee / 300)); }
     else if (e.type === 'revetement') {
       const a = ROUGH[e.de] || ROUGH.asphalt, b = ROUGH[e.vers] || ROUGH.asphalt, d = Math.abs(b[0] - a[0]);

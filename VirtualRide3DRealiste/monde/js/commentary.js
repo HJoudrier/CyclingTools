@@ -1,0 +1,68 @@
+/* Virtual Ride 3D Réaliste — les commentateurs : lit la course (js/commentary-core.js), charge les répliques enregistrées (sons/voix/<id>.mp3) au
+   moment de les dire et les joue l'une après l'autre sur le bus « voix » ; le reste du mixage s'efface pendant qu'ils parlent (speaking). */
+import { RaceReader, Booth } from './commentary-core.js';
+import { fetchBuffer } from './audio-files.js';
+
+const KEEP = 24;         // répliques gardées décodées
+const NEAR = 60;         // m : un troupeau dont on parle
+
+export class Commentary {
+  constructor(mx) {
+    this.mx = mx; this.reader = new RaceReader(); this.booth = new Booth(); this.cache = new Map();
+    this.out = mx.ctx.createGain(); this.out.gain.value = 1.15; this.out.connect(mx.bus.voix);
+    this.playing = []; this.until = 0; this.turn = 0; this.o = {}; this.place = {}; this.q = {}; this.legend = null; this.legendT = 0;
+  }
+
+  /** Une créature vient de crier (js/sound.js). */
+  creature(kind) { this.legend = kind; this.legendT = this.mx.ctx.currentTime; }
+
+  get speaking() { return this.mx.ctx.currentTime < this.until; }
+
+  _read(app, scape) {
+    const W = app.world, D = app.driver, o = this.o, P = W.points || {}, F = D.fr, A = W.atmo;
+    o.riders = D.list || D.riders || []; o.me = D.me ? D.me.id : null; o.k = D.timeK === undefined ? 1 : D.timeK; o.run = o.k > 0; o.t = F ? Number(F.t) || 0 : D.t || 0;
+    o.end = W.toS(W.pyrLen); o.s0 = W.toS(0); o.koms = P.koms; o.sprints = P.sprints; o.feeds = P.feeds; o.sectors = W.sectors; o.sky = A.state; o.wind = A.wind.length();
+    let lead = o.s0; for (const r of o.riders) if (!r.fin && r.kind !== 'ghost' && r.s > lead) lead = r.s;
+    o.grade = W.path.sample(lead, this.q).grade;
+    const p = this.place; p.village = scape.ctxt.village; p.crowd = scape.crowd.x; p.beast = scape.beast && scape.beast.d < NEAR ? scape.beast.kind : null;
+    p.legend = this.legend && this.mx.ctx.currentTime - this.legendT < 6 ? this.legend : null;
+    return o;
+  }
+
+  update(dt, app, scape) {
+    const now = this.mx.ctx.currentTime, o = this._read(app, scape), R = this.reader;
+    this.booth.push(R.read(dt, o), now);
+    if (!R.sit) return;
+    const sc = this.booth.next(now, this.speaking, R.sit, this.place);
+    if (sc) this._say(sc);
+  }
+
+  _load(id) {
+    let b = this.cache.get(id);
+    if (b) this.cache.delete(id); else b = fetchBuffer(this.mx.ctx, `voix/${id}`).catch(() => null);
+    this.cache.set(id, b);
+    if (this.cache.size > KEEP) this.cache.delete(this.cache.keys().next().value);
+    return b;
+  }
+
+  async _say(sc) {
+    const C = this.mx.ctx, turn = ++this.turn;
+    if (sc.cut) this._hush(0.12);
+    this.until = C.currentTime + 4;              // on ne choisit rien d'autre pendant le chargement
+    const bufs = await Promise.all(sc.lines.map((l) => this._load(l.id)));
+    if (turn !== this.turn) return;
+    let t = C.currentTime + 0.05;
+    for (const b of bufs) {
+      if (!b) continue;
+      const s = C.createBufferSource();
+      s.buffer = b; s.connect(this.out); s.start(t); this.playing.push(s); s.onended = () => { this.playing = this.playing.filter((x) => x !== s); };
+      t += b.duration + 0.12 + 0.25 * Math.random();
+    }
+    this.until = t;
+  }
+
+  _hush(sec) { const t = this.mx.ctx.currentTime; for (const s of this.playing) { try { s.stop(t + sec); } catch (e) { /* déjà fini */ } } this.playing = []; }
+
+  /** Fait taire les commentateurs (case décochée, autre parcours). */
+  stop() { this.turn++; this._hush(0.05); this.until = 0; this.reader.reset(); this.booth.list = []; this.booth.over = false; }
+}

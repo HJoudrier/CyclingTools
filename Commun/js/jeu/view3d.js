@@ -309,7 +309,7 @@
     // sur téléphone, toucher la vue change de caméra : le bouton n'est que sur grand écran
     btn.cam = h('button', { class: 'rm-sq rm-card wide-only', type: 'button', hidden: true, 'aria-label': 'Changer de caméra (vue 3D)', title: 'Changer de caméra : poursuite, large, TV, vue cycliste, drone (touche C ou clic dans la vue)', onclick: () => command('camera') }, '🎥');
     btn.sound = h('button', {
-      class: 'rm-sq rm-card', type: 'button', hidden: true, 'aria-pressed': 'false', 'aria-label': 'Son de la vue 3D', title: 'Son de la vue 3D (vent, roues, public…)',
+      class: 'rm-sq rm-card', type: 'button', hidden: true, 'aria-pressed': 'false', 'aria-label': 'Son de la vue 3D', title: 'Son de la vue 3D (vent, roues, public, commentateurs…)',
       onclick: () => { sound = !sound; if (frameEl) post(frameEl.contentWindow, { type: 'cmd', cmd: 'sound', on: sound }); render(); },
     }, '🔇');
     btn.win = h('button', {

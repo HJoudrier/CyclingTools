@@ -45,7 +45,7 @@ Il faut un navigateur récent avec **WebGL 2** (Chrome, Edge, Firefox, Safari ; 
 
 Les touches et les boutons de la manette sont renvoyés au jeu exactement comme les touches du clavier de l'écran de course.
 
-Le menu ⚙️ règle le **style** (Réaliste ou Animé), la qualité, la résolution adaptative, l'affichage des mesures, les « Secousses et vibrations » et la **musique** (coupée par défaut).
+Le menu ⚙️ règle le **style** (Réaliste ou Animé), la qualité, la résolution adaptative, l'affichage des mesures, les « Secousses et vibrations », les **commentateurs** (allumés par défaut, avec le son) et la **musique** (coupée par défaut).
 
 ## Ce qu'on voit
 
@@ -56,7 +56,13 @@ Le menu ⚙️ règle le **style** (Réaliste ou Animé), la qualité, la résol
 - **Eau** : vagues, réfraction, reflets, écume, courant des rivières, caustiques (haute, ultra), lacs gelés l'hiver.
 - **Villages et bord de route** : maisons et église par style (montagne, Sud, Nord), mobilier, panneaux, glissières, ponts, arches et barrières de course, public.
 - **Coureurs** : corps d'une seule surface rattaché à un squelette, à la **posture d'un coureur professionnel**, mains et visage modelés, animation entièrement calculée (assis, danseuse, sprint, boisson, victoire), tissu et queue de cheval qui bougent ; **vélos** aux cotes de ceux de Bike3D ; dessin instancié et trois niveaux de détail.
-- **Sons et sensations** : sons calculés (aucun fichier), placés dans l'espace, avec réverbération selon le lieu ; secousses de caméra et vibrations de la manette ; musique adaptative en option.
+- **Sons et sensations** : sons du vélo, du vent et de la météo calculés ; public et animaux **enregistrés** (banques libres, voir `sons/CREDITS.md`) ; le tout placé dans l'espace, avec réverbération selon le lieu ; secousses de caméra et vibrations de la manette ; musique adaptative en option.
+
+## Commentateurs
+
+Trois voix racontent la course : le meneur, une consultante et un reporter à moto. Elles suivent ce qui se passe vraiment (`js/commentary-core.js`) : départ, attaques et nombre d'attaquants, écart de l'échappée, jonctions, cassures, cols, sprints, pavés, météo, chutes, kilomètres restants, arrivée, place du joueur ; et meublent quand il ne se passe rien. Sous six coureurs, il n'est question ni de peloton ni d'échappée.
+
+Les phrases sont enregistrées d'avance (`sons/voix/`), chargées au moment où elles servent. Elles ne citent donc pas les noms des coureurs. Pour en ajouter ou en changer : modifier `js/commentary-lines.js`, puis lancer `tools/voix.py` (voix de synthèse Piper), qui enregistre ce qui manque.
 
 ## Ordre des passes
 
@@ -184,7 +190,9 @@ Les fichiers sont dans `js/`, sauf mention contraire.
 | `water.js`, `water-shader.js`, `water-waves.js` | lacs, mares, rivières |
 | `vfx.js`, `vfx-presets.js`, `vfx-shader.js`, `vfx-fluid.js`, `vfx-debris.js`, `vfx-cover.js` | particules, fumée, bidons |
 | `feel.js`, `feel-core.js`, `input.js` | sensations (secousses, vibrations) ; manette |
-| `sound.js`, `music.js`, `audio-core.js`, `audio-bank.js`, `audio-scape.js`, `audio-dsp.js` | sons, musique, mixage |
+| `sound.js`, `music.js`, `audio-core.js`, `audio-bank.js`, `audio-files.js`, `audio-scape.js`, `audio-dsp.js` | sons calculés et enregistrés, musique, mixage |
+| `commentary.js`, `commentary-core.js`, `commentary-lines.js` | commentateurs : jeu des voix, lecture de la course, textes |
+| `sons/` | enregistrements : public, animaux, commentateurs (`voix/`) ; origine et licences dans `CREDITS.md` |
 | `cameras.js`, `camkit.js` | caméras de la course |
 | `perf.js` | budget par image, compilation des shaders au chargement, mesures par passe |
 | `post/screenlight.js`, `post/sl-*.js` | éclairage en espace écran et son débruitage |
@@ -212,6 +220,7 @@ Non publiés, dans `tools/`. Les captures passent par un rendu logiciel : leurs 
 - `audit-rendu.js` : captures, appels, triangles, passes et mémoire, comparés aux budgets de `budgets-rendu.json`.
 - `audit-modeles.js` : cotes des vélos et des cyclistes comparées à `references-modelisation.json` (sous Node, sans navigateur).
 - `essai-pont.html` : page d'essai du protocole.
+- `voix.py` : enregistre les répliques des commentateurs (mode d'emploi en tête du fichier).
 
 ## Tests
 
