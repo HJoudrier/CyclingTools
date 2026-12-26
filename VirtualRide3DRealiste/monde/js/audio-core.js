@@ -1,67 +1,105 @@
-/* Virtual Ride 3D Réaliste — table de mixage : bus (vélo, peloton, monde, public, météo, musique, voix des commentateurs), réverbération par convolution qui passe
-   d'une zone à l'autre en fondu, compression douce puis limiteur ; voix spatialisées (PannerNode HRTF) avec effet Doppler, filtrage par la
-   distance et par le relief. Fonctionne sur un AudioContext comme sur un OfflineAudioContext (essais). */
-import { impulseResponse, ZONES, muffle, leveler } from './audio-dsp.js';
+/* Virtual Ride 3D Réaliste — table de mixage : bus (vélo, peloton, monde, public, météo, voix des commentateurs), réverbération par convolution,
+   limiteur. Le fil audio d'un téléphone n'a que quelques pour cent de processeur à donner : au-delà, le navigateur ne sort plus aucun son pendant des
+   secondes. D'où trois règles : une boucle n'existe que tant qu'on l'entend (Loop) ; la position devient ici un niveau et un côté (js/audio-dsp.js, hear),
+   sans PannerNode ; un réglage n'est envoyé au navigateur que s'il change vraiment. Fonctionne aussi sur un OfflineAudioContext (essais). */
+import { impulseResponse, ZONES, leveler, hear } from './audio-dsp.js';
 
 const DUCK = 0.65;         // part de l'ambiance gardée sous une voix
-export const BUSES = ['velo', 'peloton', 'monde', 'public', 'meteo', 'musique', 'voix'];
+const MUTE = 0.0015;       // gain sous lequel une boucle ne s'entend plus
+const LINGER = 1.5;        // s : une boucle devenue muette est gardée un peu, au cas où elle reprendrait
+export const BUSES = ['velo', 'peloton', 'monde', 'public', 'meteo', 'voix'];
 
-/** Source qui tourne en boucle, lancée n'importe où dans le tour ; buf.tour : [début, fin] (s) d'une boucle enregistrée (js/audio-files.js). */
-function looped(C, buf) {
-  const s = C.createBufferSource(), [a, b] = buf.tour || [0, buf.duration];
-  s.buffer = buf; s.loop = true; if (buf.tour) { s.loopStart = a; s.loopEnd = b; }
-  s.start(0, a + Math.random() * (b - a));
-  return s;
+const differs = (a, b, tol) => a === undefined || Math.abs(a - b) > tol * Math.abs(a) + 1e-4;
+
+/** Gain qui rejoint une valeur en douceur ; rien n'est programmé tant que la cible bouge de moins de 4 %. */
+class Fader {
+  constructor(param, v) { this.p = param; param.value = this.v = v; }
+  to(v, t, tc) { if (v === this.v || (v !== 0 && !differs(this.v, v, 0.04))) return; this.v = v; this.p.setTargetAtTime(v, t, tc); }
 }
 
-/** Position d'un nœud (panoramique ou auditeur), avec repli sur l'ancienne interface. */
-function place(node, x, y, z) {
-  if (node.positionX) { node.positionX.value = x; node.positionY.value = y; node.positionZ.value = z; } else node.setPosition(x, y, z);
+/** Boucle à la demande : les nœuds sont créés quand le gain devient audible, supprimés quand il ne l'est plus. opt : {type, freq, q, pan, send}. */
+export class Loop {
+  constructor(mx, buf, bus, opt = {}) { this.mx = mx; this.buf = buf; this.bus = bus; this.o = opt; this.n = null; this.r = 1; this.hz = opt.freq || 0; this.offT = 0; }
+
+  _open() {
+    const { mx, buf, o } = this, C = mx.ctx, src = C.createBufferSource(), g = C.createGain(), [a, b] = buf.tour || [0, buf.duration], n = this.n = { src, all: [src, g] };
+    // buf.tour : [début, fin] (s) d'une boucle enregistrée (js/audio-files.js) ; lancée n'importe où dans le tour
+    src.buffer = buf; src.loop = true; if (buf.tour) { src.loopStart = a; src.loopEnd = b; }
+    src.playbackRate.value = n.r = this.r;
+    let x = src;
+    if (o.type) { const f = n.f = C.createBiquadFilter(); f.type = o.type; f.frequency.value = n.hz = this.hz; f.Q.value = o.q || 0.5; x.connect(f); x = f; n.all.push(f); }
+    x.connect(g); n.g = new Fader(g.gain, 0);
+    x = g;
+    if (o.pan && C.createStereoPanner) { const p = C.createStereoPanner(); x.connect(p); x = p; n.p = new Fader(p.pan, 0); n.all.push(p); }
+    x.connect(mx.bus[this.bus]);
+    if (o.send) { const e = C.createGain(); e.gain.value = o.send; g.connect(e); e.connect(mx.send); n.all.push(e); }
+    src.start(0, a + Math.random() * (b - a)); mx.loops.add(this);
+  }
+
+  /** Réglage de l'image : gain, vitesse de lecture, fréquence du filtre (Hz), côté (−1 à 1). */
+  set(gain, tc = 0.12, rate, hz, pan) {
+    if (rate) this.r = rate;
+    if (hz) this.hz = hz;
+    const t = this.mx.ctx.currentTime, on = gain >= MUTE;
+    if (!on && !this.n) return;
+    if (on && !this.n) this._open();
+    const n = this.n;
+    n.g.to(on ? gain : 0, t, tc);
+    if (on) this.offT = 0; else if (!this.offT) this.offT = t + LINGER + 5 * tc; else if (t > this.offT) { this.stop(); return; }
+    if (differs(n.r, this.r, 0.008)) n.src.playbackRate.value = n.r = this.r;
+    if (n.f && differs(n.hz, this.hz, 0.03)) n.f.frequency.value = n.hz = this.hz;
+    if (n.p && pan !== undefined && Math.abs(pan - n.p.v) > 0.03) n.p.to(pan, t, 0.1);
+  }
+
+  stop() { const n = this.n; if (!n) return; this.n = null; this.offT = 0; n.src.stop(); for (const x of n.all) x.disconnect(); this.mx.loops.delete(this); }
 }
 
 export class Mixer {
   constructor(ctx) {
     const C = this.ctx = ctx;
+    this.loops = new Set();                                    // boucles qui tournent en ce moment
     this.master = C.createGain(); this.master.gain.value = 0;
-    // compression de l'ensemble (colle, protège les faibles), puis limiteur
-    const co = this.comp = C.createDynamicsCompressor();
-    co.threshold.value = -20; co.knee.value = 14; co.ratio.value = 2.6; co.attack.value = 0.012; co.release.value = 0.22;
+    // un seul étage : compression douce de l'ensemble, qui protège aussi des crêtes
     const li = this.limit = C.createDynamicsCompressor();
-    li.threshold.value = -5; li.knee.value = 0; li.ratio.value = 20; li.attack.value = 0.001; li.release.value = 0.09;
-    const trim = C.createGain(); trim.gain.value = 0.95;        // le compresseur de Web Audio compense de lui-même : on redonne de la marge
+    li.threshold.value = -16; li.knee.value = 12; li.ratio.value = 8; li.attack.value = 0.003; li.release.value = 0.18;
+    const trim = C.createGain(); trim.gain.value = 1.1;        // le compresseur de Web Audio compense de lui-même : on redonne de la marge
     this.sum = C.createGain();
-    this.sum.connect(co); co.connect(li); li.connect(trim); trim.connect(this.master); this.master.connect(C.destination);
+    this.sum.connect(li); li.connect(trim); trim.connect(this.master); this.master.connect(C.destination);
     // tout sauf les voix passe par l'ambiance : mesurée, remontée quand elle est trop basse, baissée quand un commentateur parle (level)
-    this.ambIn = C.createGain(); this.amb = C.createGain(); this.ambIn.connect(this.amb); this.amb.connect(this.sum);
+    this.ambIn = C.createGain(); const amb = C.createGain(); this.ambIn.connect(amb); amb.connect(this.sum); this.amb = new Fader(amb.gain, 1);
     this.meter = C.createAnalyser(); this.meter.fftSize = 2048; this.ambIn.connect(this.meter); this.wave = new Float32Array(2048);
     this.lift = { x: 1 }; this.ambPow = 0.0008;
-    this.bus = {};
-    for (const b of BUSES) { const g = this.bus[b] = C.createGain(); g.gain.value = 0; g.connect(b === 'voix' ? this.sum : this.ambIn); }
-    // réverbération : deux convolueurs, l'un sonne pendant que l'autre se prépare
-    this.send = C.createGain();
-    this.rev = [0, 1].map(() => { const c = C.createConvolver(), g = C.createGain(); c.normalize = false; g.gain.value = 0; this.send.connect(c); c.connect(g); g.connect(this.ambIn); return { c, g, zone: null }; });
-    this.cur = 0; this.zone = null; this.zoneT = -9; this.ir = {};
+    this.bus = {}; this.fade = {};
+    for (const b of BUSES) { const g = this.bus[b] = C.createGain(); this.fade[b] = new Fader(g.gain, 0); g.connect(b === 'voix' ? this.sum : this.ambIn); }
+    // réverbération : un convolueur, branché seulement dans les lieux qui résonnent
+    this.send = C.createGain(); this.send.channelCount = 1; this.send.channelCountMode = 'explicit';
+    this.wet = C.createGain(); this.wet.gain.value = 0; this.wet.connect(this.ambIn);
+    this.conv = null; this.zone = null; this.zoneT = -9; this.dry = false; this.ir = {};
+    this.ear = { x: 0, y: 0, z: 0, rx: 1, rz: 0 }; this._h = {};
   }
 
   impulse(zone) {
-    if (this.ir[zone]) return this.ir[zone];
+    if (this.ir[zone] || !ZONES[zone].wet) return this.ir[zone];
     const C = this.ctx, d = impulseResponse(zone, C.sampleRate, 5), b = C.createBuffer(2, d[0].length, C.sampleRate);
     b.copyToChannel(d[0], 0); b.copyToChannel(d[1], 1);
     return (this.ir[zone] = b);
   }
 
-  /** Passe à une autre zone en 1,2 s ; au plus un changement toutes les 2 s. */
+  /** Zone où l'on se trouve : l'ancienne réverbération s'éteint, puis la nouvelle monte ; au plus un changement toutes les 2 s. */
   setZone(zone) {
-    const t = this.ctx.currentTime;
-    if (zone === this.zone || t - this.zoneT < 2) return;
-    this.zone = zone; this.zoneT = t;
-    const old = this.rev[this.cur]; this.cur = 1 - this.cur;
-    const nw = this.rev[this.cur];
-    nw.c.buffer = this.impulse(zone); nw.zone = zone;
-    nw.g.gain.setTargetAtTime(ZONES[zone].wet * 2.2, t, 0.4); old.g.gain.setTargetAtTime(0, t, 0.4);
+    const t = this.ctx.currentTime, wet = this.dry ? 0 : ZONES[zone].wet;
+    if (this.nextIr !== undefined && t > this.zoneT + 0.6) {
+      if (this.conv) { this.send.disconnect(this.conv); this.conv.disconnect(); this.conv = null; }
+      if (this.nextIr) { const c = this.conv = this.ctx.createConvolver(); c.normalize = false; c.buffer = this.nextIr; this.send.connect(c); c.connect(this.wet); this.wet.gain.setTargetAtTime(this.nextWet, t, 0.3); }
+      this.nextIr = undefined;
+    }
+    const key = wet ? zone : null;
+    if (key === this.zone || t - this.zoneT < 2) return;
+    this.zone = key; this.zoneT = t; this.nextIr = key ? this.impulse(key) : null; this.nextWet = wet * 2.2;
+    this.wet.gain.setTargetAtTime(0, t, 0.12);
   }
 
-  setBuses(m, tc = 0.25) { const t = this.ctx.currentTime; for (const b of BUSES) this.bus[b].gain.setTargetAtTime(m[b], t, tc); }
+  setBuses(m, tc = 0.25) { const t = this.ctx.currentTime; for (const b of BUSES) this.fade[b].to(m[b], t, tc); }
 
   /** Niveau de l'ambiance (js/audio-dsp.js, leveler) ; voice : un commentateur parle, elle s'efface un peu. */
   level(dt, voice) {
@@ -71,27 +109,15 @@ export class Mixer {
       this.ambPow += (e / this.wave.length - this.ambPow) * (1 - Math.exp(-dt / 0.4));
       leveler(this.lift, Math.sqrt(this.ambPow), dt);
     }
-    this.amb.gain.setTargetAtTime(this.lift.x * (voice ? DUCK : 1), this.ctx.currentTime, 0.15);
+    this.amb.to(this.lift.x * (voice ? DUCK : 1), this.ctx.currentTime, 0.15);
   }
 
-  /** Auditeur, près de la caméra. p, f (avant), u (haut) : {x, y, z}. */
-  listener(p, f, u) {
-    const L = this.ctx.listener;
-    place(L, p.x, p.y, p.z);
-    if (L.forwardX) { L.forwardX.value = f.x; L.forwardY.value = f.y; L.forwardZ.value = f.z; L.upX.value = u.x; L.upY.value = u.y; L.upZ.value = u.z; } else L.setOrientation(f.x, f.y, f.z, u.x, u.y, u.z);
-  }
+  /** Auditeur, près de la caméra : p : position, f : direction regardée. */
+  listener(p, f) { const e = this.ear, k = Math.hypot(f.x, f.z) || 1; e.x = p.x; e.y = p.y; e.z = p.z; e.rx = -f.z / k; e.rz = f.x / k; }
 
   buffer(data, rate) { const b = this.ctx.createBuffer(1, data.length, rate); b.copyToChannel(data, 0); return b; }
 
-  /** Boucle non spatialisée : {src, f (filtre), g (gain)}. */
-  loop(buf, bus, type, freq, q) {
-    const C = this.ctx, src = looped(C, buf), f = C.createBiquadFilter(), g = C.createGain();
-    f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = 0;
-    src.connect(f); f.connect(g); g.connect(this.bus[bus]);
-    return { src, f, g };
-  }
-
-  /** Son bref non spatialisé ; opt : {gain, rate, pan, send, when, type, freq}. */
+  /** Son bref ; opt : {gain, rate, pan, send, when, type, freq}. Les nœuds disparaissent avec lui. */
   shot(buf, bus, opt) {
     const C = this.ctx, s = C.createBufferSource(), g = C.createGain(), t = C.currentTime + (opt.when || 0);
     s.buffer = buf; s.playbackRate.value = opt.rate || 1; g.gain.value = opt.gain;
@@ -100,55 +126,14 @@ export class Mixer {
     n.connect(g); n = g;
     if (opt.pan && C.createStereoPanner) { const p = C.createStereoPanner(); p.pan.value = opt.pan; g.connect(p); n = p; }
     n.connect(this.bus[bus]);
-    if (opt.send) { const e = C.createGain(); e.gain.value = opt.send; n.connect(e); e.connect(this.send); }
+    if (opt.send) { const e = C.createGain(); e.gain.value = opt.send; g.connect(e); e.connect(this.send); }
     s.start(t);
     return s;
   }
-}
 
-/** Voix spatialisée : source quelconque → filtre → gain → HRTF → bus, avec un envoi vers la réverbération. */
-export class Voice {
-  constructor(mx, bus, opt = {}) {
-    const C = mx.ctx;
-    this.mx = mx; this.gain = 0; this.free = true;
-    this.f = C.createBiquadFilter(); this.f.type = 'lowpass'; this.f.frequency.value = 18000; this.f.Q.value = 0.4;
-    this.g = C.createGain(); this.g.gain.value = 0;
-    this.p = C.createPanner();
-    this.p.panningModel = opt.hrtf === false ? 'equalpower' : 'HRTF'; this.p.distanceModel = 'inverse';
-    this.p.refDistance = opt.ref || 3; this.p.rolloffFactor = opt.roll || 1; this.p.maxDistance = 2000;
-    this.s = C.createGain(); this.s.gain.value = opt.send === undefined ? 0.5 : opt.send;
-    this.f.connect(this.g); this.g.connect(this.p); this.p.connect(mx.bus[bus]); this.g.connect(this.s); this.s.connect(mx.send);
-    this.ref = opt.ref || 3; this.sendK = opt.send === undefined ? 0.5 : opt.send;
-    this.occ = 0; this._m = {};
-  }
-
-  /** Ajoute une boucle à la voix : {src, g, f?}. */
-  loop(buf, type, freq, q) {
-    const C = this.mx.ctx, src = looped(C, buf), g = C.createGain(); let f = null, n = src;
-    g.gain.value = 0;
-    if (type) { f = C.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q; n.connect(f); n = f; }
-    n.connect(g); g.connect(this.f);
-    return { src, g, f };
-  }
-
-  /** Place la voix ; gain (0–1), dist : distance à l'auditeur (m), occ : occlusion (0–1). */
-  set(x, y, z, gain, dist, occ, tc = 0.08) {
-    const t = this.mx.ctx.currentTime;
-    this.occ += (occ - this.occ) * 0.3;
-    place(this.p, x, y, z);
-    const m = muffle(dist, this.occ, this._m);
-    this.f.frequency.setTargetAtTime(m.freq, t, 0.1);
-    this.g.gain.setTargetAtTime(gain * m.gain, t, tc);
-    // la part réverbérée baisse moins vite que le son direct avec la distance
-    this.s.gain.setTargetAtTime(this.sendK * Math.sqrt(this.ref / (this.ref + dist)), t, 0.2);
-    this.gain = gain;
-  }
-
-  mute(tc = 0.2) { this.g.gain.setTargetAtTime(0, this.mx.ctx.currentTime, tc); this.gain = 0; }
-
-  /** Son bref joué par cette voix, à l'endroit où elle se trouve. */
-  shot(buf, gain, rate, when) {
-    const C = this.mx.ctx, s = C.createBufferSource(), g = C.createGain();
-    s.buffer = buf; s.playbackRate.value = rate || 1; g.gain.value = gain; s.connect(g); g.connect(this.f); s.start(C.currentTime + (when || 0));
+  /** Son bref placé en p : opt en plus : {ref, roll (js/audio-dsp.js, hear), occ : relief entre lui et nous (0–1)}. */
+  shotAt(p, buf, bus, opt) {
+    const h = hear(this.ear, p, opt.ref, opt.roll, opt.occ || 0, this._h);
+    return this.shot(buf, bus, { gain: opt.gain * h.gain, rate: opt.rate, when: opt.when, pan: h.pan, freq: h.freq < 12000 ? h.freq : 0, send: opt.send });
   }
 }

@@ -267,16 +267,16 @@ Fichiers dans /home/user/CyclingTools/VirtualRide3DRealiste/monde/js/ sauf menti
 | Haptique | fait, non essayé sur matériel | manette (moteurs, gâchettes si disponibles) et téléphone |
 | Commandes réactives | fait | courbe de gâchette, zone morte, appuis relevés hors de l'image |
 | Courbes d'interpolation | fait | `feel-core.js` |
-| Audio spatial, HRTF | fait | `audio-core.js`, `audio-scape.js` : 22 voix (peloton 7, public 3, rivières 2, sons brefs 5, ambiance 4, tonnerre 1) |
+| Audio spatial | équivalent | `audio-dsp.js` (`hear`) : côté, distance et relief donnent un niveau, un panoramique et un filtre. Pas de HRTF : trop lourd pour un téléphone |
+| Charge du fil audio | fait | mesurée hors ligne sur un cœur à 2,1 GHz : 15 à 17 % avant, 2 à 3 % maintenant. Au-delà de ce que l'appareil peut donner, le navigateur ne sort **plus aucun son** pendant des secondes sans le signaler : avant, avec 20 % d'un cœur pour 21,6 % demandés, 73 % de silence et des trous de 6 s. Boucles à la demande (`Loop` : 13 au plus, 40 permanentes avant), réglages envoyés seulement s'ils changent, filtres réglés par pas ; `overrun` repère le retard de l'horloge audio et allège (réverbération, puis peloton, eau et insectes) |
 | Occlusion / obstruction | fait | relief seulement (8 sondages) : atténuation et passe-bas ; les bâtiments ne masquent pas |
-| Zones de réverbération, convolution | fait | 5 réponses synthétisées : ouvert, vallée, village, forêt, pont |
-| Ambisonie | équivalent | lit d'ambiance sur 4 sources HRTF fixes dans le monde |
-| Audio procédural | fait | `audio-bank.js` : vélo, vent, pluie, eau, sonnailles, tonnerre |
+| Zones de réverbération, convolution | fait | 4 réponses synthétisées : vallée, village, forêt, pont ; rien en terrain ouvert, un seul convolueur ailleurs |
+| Ambisonie | non fait | le lit d'ambiance (feuillage, insectes) est mono ; quatre sources spatialisées coûtaient plus qu'elles n'apportaient |
+| Audio procédural | fait | `audio-bank.js` : vélo, cœur, vent, pluie, eau, sonnailles, tonnerre |
 | Sons enregistrés | fait | `audio-files.js` : public, animaux, insectes, 29 fichiers (0,6 Mo) ; public, oiseaux et grillons sont calculés si le chargement échoue |
 | Commentaires de la course | fait | `commentary*.js` : 2 397 répliques, trois voix de synthèse (33 Mo, chargées à la demande : quelques dizaines de ko par intervention) ; l'ambiance baisse d'un tiers pendant qu'elles parlent, pas pendant leur chargement |
 | Description du parcours | fait | `commentary-course.js` : profil au pas de 25 m, 621 lieux reconnus à leurs coordonnées, pentes, régularité et virages mesurés sur le tracé ; calcul unique à l'ouverture (moins de 30 ms par étape) |
-| Musique adaptative | fait | `music.js` ; **coupée par défaut**, case « Musique » du menu |
-| Mixage dynamique | fait | 7 bus, atténuation sous le public, le tonnerre et les commentateurs, ambiance remontée (jusqu'à 14 dB) quand elle devient trop basse, micro gardé près de la course dans les plans éloignés, compresseur puis limiteur |
+| Mixage dynamique | fait | 6 bus, atténuation sous le public, le tonnerre et les commentateurs, ambiance remontée (jusqu'à 14 dB) quand elle devient trop basse, micro gardé près de la course dans les plans éloignés, un compresseur-limiteur |
 | Détection de la surface des pas | équivalent | son des pneus selon 10 revêtements et l'eau au sol |
 | Effet Doppler | fait | peloton (hauteur et cliquets) |
 | Paysages sonores | fait | oiseaux, grillons, cigales, chouette, sonnailles, feuillage selon heure, saison, altitude, temps |

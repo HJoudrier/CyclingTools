@@ -214,7 +214,7 @@ export class Bridge {
       c.s = follow(c.s, sT, dt);
       c.v = o.st || o.fin ? 0 : num(o.v, 0);
       c.P = Number.isFinite(o.P) ? o.P : c.v > 1 ? 180 : 0;
-      c.dr = num(o.dr, 0);
+      c.dr = num(o.dr, 0); c.w = o.w; c.hr = o.hr;        // réserve anaérobie et FC : battements de cœur (js/sound.js)
       c.name = (KIND_ICON[o.kind] || '') + String(o.name || 'Cycliste').slice(0, 30);
       c.color = /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '#6f6d66';
       c.kind = o.kind; c.sex = o.sex; c.fin = !!o.fin; c.st = !!o.st;

@@ -45,7 +45,7 @@ Il faut un navigateur récent avec **WebGL 2** (Chrome, Edge, Firefox, Safari ; 
 
 Les touches et les boutons de la manette sont renvoyés au jeu exactement comme les touches du clavier de l'écran de course.
 
-Le menu ⚙️ règle le **style** (Réaliste ou Animé), la qualité, la résolution adaptative, l'affichage des mesures, les « Secousses et vibrations », les **commentateurs** (allumés par défaut, avec le son) et la **musique** (coupée par défaut).
+Le menu ⚙️ règle le **style** (Réaliste ou Animé), la qualité, la résolution adaptative, l'affichage des mesures, les « Secousses et vibrations » et les **commentateurs** (allumés par défaut, avec le son). Il n'y a pas de musique.
 
 ## Ce qu'on voit
 
@@ -56,7 +56,7 @@ Le menu ⚙️ règle le **style** (Réaliste ou Animé), la qualité, la résol
 - **Eau** : vagues, réfraction, reflets, écume, courant des rivières, caustiques (haute, ultra), lacs gelés l'hiver.
 - **Villages et bord de route** : maisons et église par style (montagne, Sud, Nord), mobilier, panneaux, glissières, ponts, arches et barrières de course, public.
 - **Coureurs** : corps d'une seule surface rattaché à un squelette, à la **posture d'un coureur professionnel**, mains et visage modelés, animation entièrement calculée (assis, danseuse, sprint, boisson, victoire), tissu et queue de cheval qui bougent ; **vélos** aux cotes de ceux de Bike3D ; dessin instancié et trois niveaux de détail.
-- **Sons et sensations** : sons du vélo, du vent et de la météo calculés ; public et animaux **enregistrés** (banques libres, voir `sons/CREDITS.md`) ; le tout placé dans l'espace, avec réverbération selon le lieu ; secousses de caméra et vibrations de la manette ; musique adaptative en option.
+- **Sons et sensations** : sur ton vélo, le vent, la roue libre, les freins, les pavés et le gravier, et ton cœur qui bat à haute intensité (sous 40 % de réserve anaérobie, ou bien au-dessus de la puissance critique) ; peloton et météo calculés ; public et animaux **enregistrés** (banques libres, voir `sons/CREDITS.md`) ; le tout placé dans l'espace, avec réverbération selon le lieu ; secousses de caméra et vibrations de la manette. Une boucle ne tourne que quand on l'entend, et le son s'allège de lui-même si l'appareil ne suit pas.
 
 ## Commentateurs
 
@@ -194,7 +194,7 @@ Les fichiers sont dans `js/`, sauf mention contraire.
 | `water.js`, `water-shader.js`, `water-waves.js` | lacs, mares, rivières |
 | `vfx.js`, `vfx-presets.js`, `vfx-shader.js`, `vfx-fluid.js`, `vfx-debris.js`, `vfx-cover.js` | particules, fumée, bidons |
 | `feel.js`, `feel-core.js`, `input.js` | sensations (secousses, vibrations) ; manette |
-| `sound.js`, `music.js`, `audio-core.js`, `audio-bank.js`, `audio-files.js`, `audio-scape.js`, `audio-dsp.js` | sons calculés et enregistrés, musique, mixage |
+| `sound.js`, `audio-core.js`, `audio-bank.js`, `audio-files.js`, `audio-scape.js`, `audio-dsp.js` | sons calculés et enregistrés, mixage |
 | `commentary.js`, `commentary-core.js`, `commentary-course.js`, `commentary-lines.js` | commentateurs : jeu des voix, lecture de la course, lecture du parcours, chargement des textes |
 | `commentaires/` | textes des commentateurs et tableaux des lieux connus |
 | `sons/` | enregistrements : public, animaux, commentateurs (`voix/`) ; origine et licences dans `CREDITS.md` |

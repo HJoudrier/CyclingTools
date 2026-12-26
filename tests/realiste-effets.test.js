@@ -1,6 +1,6 @@
 /* author : Hugo Joudrier-Faure */
 /* Tests de Virtual Ride 3D Réaliste : eau (vagues, courant, carte de flux), effets (recettes, bidons), sensations (événements de course,
- * vibrations, courbes), manette (appuis jamais perdus) et son (réglages, réponses impulsionnelles, banque, musique). */
+ * vibrations, courbes), manette (appuis jamais perdus) et son (réglages, réponses impulsionnelles, banque, coût pour le processeur). */
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -148,16 +148,12 @@ test('manette : un appui plus bref qu\'une image n\'est pas perdu, ni compté de
 
 /* ---------- son ---------- */
 
-test('son : pneus, roue libre, rapports, vent et Doppler suivent la physique', async () => {
+test('son : pneus, roue libre, vent et Doppler suivent la physique', async () => {
   const A = await imp('audio-dsp.js');
   assert.ok(A.tyreTone('cobbles', 10, 0).rumble > 5 * A.tyreTone('rough', 10, 0).rumble / 2);
   assert.ok(A.tyreTone('gravel_loose', 8, 0).crunch > 0.1 && A.tyreTone('asphalt', 8, 0).crunch === 0);
   assert.ok(A.tyreTone('asphalt', 10, 1).hiss > 0.05 && A.tyreTone('asphalt', 10, 0).hiss === 0);
   assert.ok(Math.abs(A.freewheelRate(10.5) - 120) < 1e-9);
-  let g = -1, n = 0;
-  for (let i = 0; i < 600; i++) { const v = 9 + 0.12 * Math.sin(i / 5), k = A.pickGear(g, v); if (k !== g) n++; g = k; }
-  assert.equal(n, 1, 'pas d\'hésitation entre deux rapports');
-  assert.ok(Math.abs(A.cadence(g, 9) - 88) < 9);
   assert.ok(A.windTone(14, 0, 0.5).gain < 0.5 * A.windTone(14, 0, 0).gain);
   assert.ok(A.doppler(20, 0) > 1.05 && A.doppler(-20, 0) < 0.95 && A.doppler(0, 0) === 1);
 });
@@ -188,7 +184,7 @@ test('son : les réponses impulsionnelles ont une énergie de 1, s\'éteignent �
 
 test('son : la banque ne contient ni silence, ni saturation, ni boucle qui claque', async () => {
   const B = await imp('audio-bank.js'), r = 12000;
-  const all = { pink: B.pink(r, 1, 1), cobbles: B.cobbles(r, 40, 1), gravel: B.gravel(r, 1), freewheel: B.freewheel(r, 24, 1), chain: B.chain(r, 1), shift: B.shift(r, 1), crowd: B.crowd(r, 30, 1), claps: B.claps(r, 12, 1), stream: B.stream(r, 1), bell: B.cowbell(r, 600, 1), bird0: B.bird(r, 0, 1), bird1: B.bird(r, 1, 1), bird2: B.bird(r, 2, 1), owl: B.bird(r, 3, 1), crickets: B.crickets(r, 5, 1), thunder: B.thunder(r, 1, 1), rain: B.rain(r, 1), splash: B.splash(r, 1), bottle: B.bottle(r, 1) };
+  const all = { pink: B.pink(r, 1, 1), cobbles: B.cobbles(r, 40, 1), gravel: B.gravel(r, 1), freewheel: B.freewheel(r, 24, 1), heart: B.heart(r), crowd: B.crowd(r, 30, 1), claps: B.claps(r, 12, 1), stream: B.stream(r, 1), bell: B.cowbell(r, 600, 1), bird0: B.bird(r, 0, 1), bird1: B.bird(r, 1, 1), bird2: B.bird(r, 2, 1), owl: B.bird(r, 3, 1), crickets: B.crickets(r, 5, 1), thunder: B.thunder(r, 1, 1), rain: B.rain(r, 1), splash: B.splash(r, 1), bottle: B.bottle(r, 1) };
   for (const [k, d] of Object.entries(all)) {
     assert.ok(d.every(Number.isFinite), k);
     assert.ok(peak(d) <= 1.0001 && peak(d) > 0.05, k + ' crête ' + peak(d));
@@ -197,15 +193,14 @@ test('son : la banque ne contient ni silence, ni saturation, ni boucle qui claqu
   for (const k of ['pink', 'crowd', 'stream', 'rain']) { const d = all[k]; assert.ok(Math.abs(d[0] - d[d.length - 1]) < 0.8 * peak(d), k); }
 });
 
-test('son : le paysage sonore suit l\'heure, la saison et le temps ; le public étouffe le reste ; la musique reste muette si elle est coupée', async () => {
+test('son : le paysage sonore suit l\'heure, la saison et le temps ; le public étouffe le reste', async () => {
   const A = await imp('audio-dsp.js'), base = { rain: 0, T: 22, sunY: 0.7, hour: 13, snow: 0, forest: 0.2, alt: 1300, village: 0, south: false, wind: 3 };
   const jour = { ...A.soundscape(base) }, soir = { ...A.soundscape({ ...base, sunY: -0.1, hour: 22 }) }, pluie = { ...A.soundscape({ ...base, rain: 0.8 }) }, hiver = { ...A.soundscape({ ...base, T: -4, snow: 1 }) };
   assert.ok(jour.bells > 0.3 && jour.crickets === 0 && jour.birds > 0.1);
   assert.ok(soir.crickets > 0.6 && soir.bells === 0);
   assert.equal(pluie.birds, 0);
   assert.ok(hiver.birds === 0 && hiver.crickets === 0 && hiver.bells === 0);
-  const m = A.mixTargets({ cam: 'chase', crowd: 1, effort: 1, thunder: 0, music: false });
-  assert.equal(m.musique, 0);
+  const m = A.mixTargets({ cam: 'chase', crowd: 1, effort: 1, thunder: 0 });
   assert.ok(m.velo < A.mixTargets({ cam: 'chase', crowd: 0 }).velo && A.mixTargets({ cam: 'heli' }).velo < 0.2);
 });
 
@@ -228,13 +223,62 @@ test('son : dans les plans éloignés, le micro reste près de la course', async
   assert.deepEqual(A.micro('chase', { x: 4, y: 2, z: 0 }, f), { x: 4, y: 2, z: 0 });
 });
 
-test('musique : coupée par défaut ; elle s\'épaissit avec l\'effort et reste dans la gamme', async () => {
-  const M = await imp('music.js'), bars = (I) => { const st = { bar: 0, chord: 0, seed: 9 }, o = []; for (let i = 0; i < 16; i++) o.push(...M.nextBar(st, I)); return o; };
-  assert.match(fs.readFileSync(path.join(MONDE, 'sound.js'), 'utf8'), /getItem\(MKEY\) === '1'/);
-  const calm = bars(0.15), full = bars(0.95);
-  assert.deepEqual([...new Set(calm.map((n) => n.k))], ['nappe']);
-  assert.deepEqual([...new Set(full.map((n) => n.k))].sort(), ['arpege', 'balai', 'basse', 'nappe', 'peau']);
-  assert.ok(full.every((n) => n.t >= 0 && n.t < 4 && n.d > 0 && n.v > 0 && n.v <= 1));
-  assert.deepEqual(bars(0.7), bars(0.7));
-  assert.ok(M.intensity({ effort: 1.2, left: 300, sprint: true }) > 0.8 && M.intensity({ effort: 0.3, left: 9e4 }) < 0.2);
+test('son : le cœur ne s\'entend qu\'à haute intensité, à la fréquence du joueur', async () => {
+  const A = await imp('audio-dsp.js');
+  assert.equal(A.heartTone(0.9, 0.7, 130).gain, 0, 'allure tranquille');
+  assert.equal(A.heartTone(0.45, 0.95, 160).gain, 0, 'au seuil');
+  assert.ok(A.heartTone(0.1, 0.9, 178).gain > 0.35, 'réserve anaérobie vide');
+  assert.ok(A.heartTone(0.8, 1.3, 170).gain > 0.2, 'bien au-dessus de la puissance critique');
+  assert.equal(A.heartTone(0.1, 1.2, 178).bpm, 178);
+  const x = A.heartTone(undefined, 1.4, undefined); assert.ok(x.gain > 0.2 && x.bpm > 140 && x.bpm < 200);
+});
+
+test('son : la direction et la distance donnent le côté et le niveau', async () => {
+  const A = await imp('audio-dsp.js'), ear = { x: 0, y: 0, z: 0, rx: 1, rz: 0 }, h = (x, z, occ) => ({ ...A.hear(ear, { x, y: 0, z }, 5, 1, occ) });
+  assert.ok(h(30, 0).pan > 0.7 && h(-30, 0).pan < -0.7 && Math.abs(h(0, -30).pan) < 1e-9 && Math.abs(h(0.3, 0).pan) < 0.2);
+  assert.equal(h(0, -5).gain, 1); assert.ok(Math.abs(h(0, -20).gain - 0.25) < 1e-9);
+  assert.ok(h(0, -20, 1).gain < 0.3 * h(0, -20).gain && h(0, -20, 1).freq < 2000);
+});
+
+/** Contexte audio de papier : compte les nœuds, les sources qui tournent et les réglages programmés. */
+function paperContext() {
+  const C = { currentTime: 0, sampleRate: 8000, made: {}, running: 0, planned: 0, destination: {} };
+  const param = () => ({ value: 0, setTargetAtTime() { C.planned++; } });
+  const node = (kind, extra) => () => { C.made[kind] = (C.made[kind] || 0) + 1; return Object.assign({ connect() {}, disconnect() {} }, extra && extra()); };
+  C.createGain = node('gain', () => ({ gain: param() })); C.createAnalyser = node('analyser'); C.createStereoPanner = node('pan', () => ({ pan: param() }));
+  C.createBiquadFilter = node('filter', () => ({ frequency: param(), Q: param() })); C.createConvolver = node('convolver');
+  C.createDynamicsCompressor = node('comp', () => ({ threshold: param(), knee: param(), ratio: param(), attack: param(), release: param() }));
+  C.createBufferSource = node('source', () => ({ playbackRate: param(), start() { C.running++; }, stop() { C.running--; } }));
+  C.createBuffer = (n, len, rate) => ({ duration: len / rate, copyToChannel() {} });
+  return C;
+}
+
+test('son : une boucle muette n\'existe pas, une boucle stable ne programme rien (le fil audio débordé coupait tout le son)', async () => {
+  const { Mixer, Loop } = await imp('audio-core.js'), C = paperContext(), mx = new Mixer(C), l = new Loop(mx, { duration: 1 }, 'velo', { type: 'lowpass', freq: 500, pan: true });
+  const go = (sec, f) => { for (let i = 0; i < sec * 60; i++) { C.currentTime += 1 / 60; f(i); } };
+  go(2, () => l.set(0)); assert.equal(C.running, 0); assert.equal(C.made.source, undefined);
+  C.planned = 0; go(5, (i) => l.set(0.3 + 0.002 * Math.sin(i), 0.1, 1, 500 + 3 * Math.sin(i), 0.2)); assert.equal(C.running, 1); assert.ok(C.planned <= 3, C.planned + ' réglages');
+  go(0.5, () => l.set(0)); assert.equal(C.running, 1, 'gardée un instant'); go(3, () => l.set(0)); assert.equal(C.running, 0); assert.equal(mx.loops.size, 0);
+  go(0.1, () => l.set(0.4)); assert.equal(C.running, 1); l.stop(); assert.equal(C.running, 0);
+});
+
+test('son : pas de réverbération en terrain ouvert, une seule ailleurs', async () => {
+  const { Mixer } = await imp('audio-core.js'), C = paperContext(), mx = new Mixer(C), go = (z) => { for (let i = 0; i < 8; i++) { C.currentTime += 0.5; mx.setZone(z); } };
+  go('ouvert'); assert.equal(C.made.convolver, undefined); assert.equal(mx.conv, null);
+  go('pont'); assert.ok(mx.conv); go('foret'); assert.ok(mx.conv); go('ouvert'); assert.equal(mx.conv, null);
+  mx.dry = true; go('village'); assert.equal(mx.conv, null, 'son allégé');
+});
+
+test('son : aucune source spatialisée lourde, et une dizaine de boucles au plus dans tout le jeu', () => {
+  const src = ['sound.js', 'audio-scape.js', 'audio-core.js', 'commentary.js'].map((f) => fs.readFileSync(path.join(MONDE, f), 'utf8')).join('\n');
+  assert.ok(!/createPanner|HRTF/.test(src));
+  assert.ok((src.match(/\bL\(B\.|\bL\(bank\./g) || []).length <= 13);
+  assert.ok(!/music/i.test(src), 'pas de musique');
+});
+
+test('son : un fil audio qui prend du retard est repéré, une page figée ou un léger flottement non', async () => {
+  const A = await imp('audio-dsp.js'), run = (k, sec, st = {}) => { let n = 0; for (let t = 0; t < sec; t += 1 / 60) if (A.overrun(st, t * k, t)) n++; return n; };
+  assert.equal(run(1, 60), 0); assert.equal(run(0.98, 60), 0);
+  assert.ok(run(0.86, 5) === 1 && run(0.7, 9) === 2);
+  const st = {}; run(1, 10, st); assert.equal(A.overrun(st, 10, 40), false);
 });
