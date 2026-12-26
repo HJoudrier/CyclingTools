@@ -123,3 +123,26 @@ test('sons enregistrés : tous les fichiers sont là et crédités ; plus aucun 
   for (const f of FILES) assert.ok(cr.includes('`' + f + '`'), f);
   for (const f of ['sound.js', 'audio-bank.js', 'audio-scape.js', 'feel.js']) assert.doesNotMatch(fs.readFileSync(path.join(MONDE, 'js', f), 'utf8'), /breath|respiration/i, f);
 });
+
+/** Contexte audio de théâtre : l'horloge avance à la main, les fichiers arrivent quand on le décide. */
+function stage(Commentary) {
+  const ctx = { currentTime: 10, createGain: () => ({ gain: { value: 1 }, connect() {} }), createBufferSource: () => { const s = { connect() {}, start(t) { s.at = t; }, stop(t) { s.end = t; } }; return s; } };
+  const T = new Commentary({ ctx, bus: { voix: {} } }), wait = [];
+  T._load = () => new Promise((ok) => wait.push(ok));
+  return { ctx, T, arrive: async () => { wait.splice(0).forEach((ok) => ok({ duration: 2 })); await new Promise((r) => setTimeout(r)); } };
+}
+const scene = (cut) => ({ lines: [{ id: 'a' }], cut });
+
+test('commentaires : l\'ambiance ne baisse que lorsqu\'une voix se fait entendre, pas pendant le chargement', async () => {
+  const { Commentary } = await imp('commentary.js'), { ctx, T, arrive } = stage(Commentary);
+  T._say(scene(false)); assert.equal(T.speaking, false); assert.equal(T.busy, true, 'rien d\'autre n\'est choisi en attendant');
+  ctx.currentTime += 3; assert.equal(T.speaking, false); await arrive();
+  assert.equal(T.speaking, true); ctx.currentTime += 5; assert.equal(T.speaking, false); assert.equal(T.busy, false);
+});
+
+test('commentaires : une voix coupée parle jusqu\'à ce que la suivante soit prête ; une phrase arrivée trop tard est oubliée', async () => {
+  const { Commentary } = await imp('commentary.js'), { ctx, T, arrive } = stage(Commentary);
+  T._say(scene(false)); await arrive(); const first = T.playing[0];
+  T._say(scene(true)); assert.equal(first.end, undefined); assert.equal(T.speaking, true); await arrive(); assert.ok(first.end > 0); assert.equal(T.playing.length, 1);
+  ctx.currentTime += 10; T._say(scene(false)); ctx.currentTime += 9; await arrive(); assert.equal(T.speaking, false); assert.equal(T.busy, false);
+});

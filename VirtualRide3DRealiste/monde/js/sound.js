@@ -10,7 +10,7 @@ import { Scape } from './audio-scape.js';
 import { Music, intensity } from './music.js';
 import { loadSounds } from './audio-files.js';
 import { Commentary } from './commentary.js';
-import { tyreTone, windTone, freewheelRate, pickGear, cadence, mixTargets, ZONES, clamp, smooth } from './audio-dsp.js';
+import { tyreTone, windTone, freewheelRate, pickGear, cadence, mixTargets, micro, ZONES, clamp, smooth } from './audio-dsp.js';
 
 const RATE = 24000, HI = 44100;
 const MKEY = 'pyr.realiste.musique', CKEY = 'pyr.realiste.commentaires';
@@ -59,7 +59,7 @@ export class Sound {
     this.on = !!v;
     if (this.on && !this.ctx) this.start();
     if (this.ctx && this.mx) {
-      if (this.on && this.ctx.state === 'suspended') this.ctx.resume();
+      if (this.on && this.ctx.state !== 'running') this.ctx.resume();
       this.mx.master.gain.setTargetAtTime(this.on ? 0.9 : 0, this.ctx.currentTime, 0.1);
     }
   }
@@ -67,7 +67,15 @@ export class Sound {
   /** Page cachée : le contexte est suspendu, puis repris si le son est allumé. */
   hush(hidden) {
     if (!this.ctx || this.given) return;
+    this.hidden = hidden;
     if (hidden) this.ctx.suspend(); else if (this.on) this.ctx.resume();
+  }
+
+  /** Le navigateur a coupé le contexte de lui-même (appel, casque débranché, autre application) : on le relance, une fois par seconde au plus. */
+  _alive(dt) {
+    this.aliveT = (this.aliveT || 0) - dt;
+    if (this.given || this.hidden || this.ctx.state === 'running' || this.aliveT > 0) return;
+    this.aliveT = 1; const p = this.ctx.resume(); if (p) p.catch(() => {});
   }
 
   /** Ouvre le contexte et calcule la banque ; résout quand tout peut sonner. */
@@ -98,7 +106,7 @@ export class Sound {
     this.brake = L(B.pink, 'bandpass', 3400, 2.2);
     this.rain = mx.loop(B.rain, 'meteo', 'highpass', 300, 0.4);
     this.gear = -1; this.shiftT = 0;
-    this.T = {}; this.W = {}; this.M = {}; this.st = { cam: 'chase', effort: 0, crowd: 0, thunder: 0, music: false, voice: false };
+    this.T = {}; this.W = {}; this.M = {}; this.st = { cam: 'chase', effort: 0, crowd: 0, thunder: 0, music: false };
     this.f = { x: 0, y: 0, z: -1 }; this.u = { x: 0, y: 1, z: 0 };
     this.mst = { effort: 0, left: 1e5, sprint: false, crowd: 0 };
     this.bankReady = true;
@@ -107,18 +115,19 @@ export class Sound {
   update(dt, app) {
     const world = app.world, D = app.driver;
     if (!this.on || !this.bankReady || !world || !world.ready || !D) return;
+    this._alive(dt);
     // un nouveau monde : la nature sonore est refaite
     if (this.world !== world) { this.world = world; if (this.scape) this.scape.dispose(); this.scape = new Scape(this.mx, this.B, world, world.seed || 1); this.talk.stop(); this.music = this.music || new Music(this.mx, this.B.pink, world.seed || 1); if (world.vfx) world.vfx.onDebris = (p, h) => this.bottle(p, h); }
     const mx = this.mx, t = this.ctx.currentTime, f = D.focus(), me = D.me || {}, v = f.v || 0, A = world.atmo, wx = world.weather, wet = wx ? wx.wet : 0, st = this.st;
     const e = app.engine.camera.matrixWorld.elements, F = this.f, U = this.u;
     F.x = -e[8]; F.y = -e[9]; F.z = -e[10]; U.x = e[4]; U.y = e[5]; U.z = e[6];
-    const cam = app.engine.camera.position;
+    const q = world.path.sample(f.s, this._q || (this._q = {})), cam = micro(app.director ? app.director.mode : 'chase', app.engine.camera.position, q, this._mic || (this._mic = {}));
     mx.listener(cam, F, U);
     this.scape.update(dt, app, cam, F, f);
     const set = (l, g, tc) => l.g.gain.setTargetAtTime(g, t, tc || 0.12);
 
     /* vélo du joueur */
-    const surf = world.surfaceAt(f.s), T = tyreTone(surf, v, wet, this.T), q = world.path.sample(f.s, this._q || (this._q = {}));
+    const surf = world.surfaceAt(f.s), T = tyreTone(surf, v, wet, this.T);
     set(this.roll, T.roll * 1.1); this.roll.f.frequency.setTargetAtTime(T.freq, t, 0.15);
     set(this.rumble, 0.42 * T.rumble); this.rumble.src.playbackRate.setTargetAtTime(clamp(T.rumbleHz / 40, 0.15, 2.4), t, 0.1);
     set(this.crunch, T.crunch * 1.5); this.crunch.src.playbackRate.setTargetAtTime(clamp(0.6 + v * 0.05, 0.6, 1.5), t, 0.2);
@@ -146,8 +155,7 @@ export class Sound {
     /* mixage et musique */
     st.cam = app.director ? app.director.mode : 'chase'; st.effort = effort; st.crowd = this.scape.crowd.x; st.thunder = this.scape.thunderK; st.music = this.musicOn;
     if (this.voiceOn) this.talk.update(dt, app, this.scape);
-    st.voice = this.talk.speaking;
-    mx.setBuses(mixTargets(st, this.M));
+    mx.setBuses(mixTargets(st, this.M)); mx.level(dt, this.talk.speaking);
     if (this.musicOn) { const m = this.mst; m.effort = effort; m.sprint = !!(app.feel && app.feel.race && app.feel.race.sprinting); m.crowd = st.crowd; m.left = Math.max(0, world.toS(world.pyrLen) - f.s); this.music.update(dt, intensity(m)); }
   }
 

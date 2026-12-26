@@ -4,19 +4,22 @@ import { RaceReader, Booth } from './commentary-core.js';
 import { fetchBuffer } from './audio-files.js';
 
 const KEEP = 24;         // répliques gardées décodées
+const LATE = 8;          // s : au-delà, la phrase arrive après la bataille
 const NEAR = 60;         // m : un troupeau dont on parle
 
 export class Commentary {
   constructor(mx) {
     this.mx = mx; this.reader = new RaceReader(); this.booth = new Booth(); this.cache = new Map();
     this.out = mx.ctx.createGain(); this.out.gain.value = 1.15; this.out.connect(mx.bus.voix);
-    this.playing = []; this.until = 0; this.turn = 0; this.o = {}; this.place = {}; this.q = {}; this.legend = null; this.legendT = 0;
+    this.playing = []; this.from = this.until = 0; this.loading = false; this.turn = 0; this.o = {}; this.place = {}; this.q = {}; this.legend = null; this.legendT = 0;
   }
 
   /** Une créature vient de crier (js/sound.js). */
   creature(kind) { this.legend = kind; this.legendT = this.mx.ctx.currentTime; }
 
-  get speaking() { return this.mx.ctx.currentTime < this.until; }
+  /** Une voix se fait entendre (le mixage s'efface) ; busy : elle parle ou elle arrive (on ne choisit rien d'autre). */
+  get speaking() { const t = this.mx.ctx.currentTime; return t >= this.from && t < this.until; }
+  get busy() { return this.loading || this.speaking; }
 
   _read(app, scape) {
     const W = app.world, D = app.driver, o = this.o, P = W.points || {}, F = D.fr, A = W.atmo;
@@ -33,7 +36,7 @@ export class Commentary {
     const now = this.mx.ctx.currentTime, o = this._read(app, scape), R = this.reader;
     this.booth.push(R.read(dt, o), now);
     if (!R.sit) return;
-    const sc = this.booth.next(now, this.speaking, R.sit, this.place);
+    const sc = this.booth.next(now, this.busy, R.sit, this.place);
     if (sc) this._say(sc);
   }
 
@@ -46,11 +49,14 @@ export class Commentary {
   }
 
   async _say(sc) {
-    const C = this.mx.ctx, turn = ++this.turn;
-    if (sc.cut) this._hush(0.12);
-    this.until = C.currentTime + 4;              // on ne choisit rien d'autre pendant le chargement
+    const C = this.mx.ctx, turn = ++this.turn, asked = C.currentTime;
+    this.loading = true;
     const bufs = await Promise.all(sc.lines.map((l) => this._load(l.id)));
     if (turn !== this.turn) return;
+    this.loading = false;
+    if (C.currentTime - asked > LATE || !bufs.some(Boolean)) return;
+    // celui que l'on coupe parle jusqu'ici : pas de blanc pendant le chargement
+    this._hush(0.12); this.from = C.currentTime;
     let t = C.currentTime + 0.05;
     for (const b of bufs) {
       if (!b) continue;
@@ -64,5 +70,5 @@ export class Commentary {
   _hush(sec) { const t = this.mx.ctx.currentTime; for (const s of this.playing) { try { s.stop(t + sec); } catch (e) { /* déjà fini */ } } this.playing = []; }
 
   /** Fait taire les commentateurs (case décochée, autre parcours). */
-  stop() { this.turn++; this._hush(0.05); this.until = 0; this.reader.reset(); this.booth.list = []; this.booth.over = false; }
+  stop() { this.turn++; this._hush(0.05); this.from = this.until = 0; this.loading = false; this.reader.reset(); this.booth.list = []; this.booth.over = false; }
 }

@@ -273,9 +273,9 @@ Fichiers dans /home/user/CyclingTools/VirtualRide3DRealiste/monde/js/ sauf menti
 | Ambisonie | équivalent | lit d'ambiance sur 4 sources HRTF fixes dans le monde |
 | Audio procédural | fait | `audio-bank.js` : vélo, vent, pluie, eau, sonnailles, tonnerre |
 | Sons enregistrés | fait | `audio-files.js` : public, animaux, insectes, 29 fichiers (0,6 Mo) ; public, oiseaux et grillons sont calculés si le chargement échoue |
-| Commentaires de la course | fait | `commentary*.js` : 247 répliques, trois voix de synthèse (4,2 Mo, chargées à la demande) ; le reste du mixage baisse de moitié pendant qu'elles parlent |
+| Commentaires de la course | fait | `commentary*.js` : 247 répliques, trois voix de synthèse (4,2 Mo, chargées à la demande) ; l'ambiance baisse d'un tiers pendant qu'elles parlent, pas pendant leur chargement |
 | Musique adaptative | fait | `music.js` ; **coupée par défaut**, case « Musique » du menu |
-| Mixage dynamique | fait | 7 bus, atténuation sous le public, le tonnerre et les commentateurs, compresseur puis limiteur |
+| Mixage dynamique | fait | 7 bus, atténuation sous le public, le tonnerre et les commentateurs, ambiance remontée (jusqu'à 14 dB) quand elle devient trop basse, micro gardé près de la course dans les plans éloignés, compresseur puis limiteur |
 | Détection de la surface des pas | équivalent | son des pneus selon 10 revêtements et l'eau au sol |
 | Effet Doppler | fait | peloton (hauteur et cliquets) |
 | Paysages sonores | fait | oiseaux, grillons, cigales, chouette, sonnailles, feuillage selon heure, saison, altitude, temps |

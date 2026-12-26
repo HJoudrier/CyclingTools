@@ -209,6 +209,25 @@ test('son : le paysage sonore suit l\'heure, la saison et le temps ; le public �
   assert.ok(m.velo < A.mixTargets({ cam: 'chase', crowd: 0 }).velo && A.mixTargets({ cam: 'heli' }).velo < 0.2);
 });
 
+test('son : l\'ambiance ne disparaît jamais (plan éloigné, montée lente) et reste sous les voix', async () => {
+  const A = await imp('audio-dsp.js'), db = (x) => 20 * Math.log10(x), run = (level, s, st = { x: 1 }) => { for (let i = 0; i < s * 30; i++) A.leveler(st, level, 1 / 30); return st.x; };
+  // niveaux relevés avant correction : −50 dB en hélicoptère, −44 dB en montée, −34 dB au milieu du peloton, −24 dB avec du public
+  assert.ok(db(10 ** (-44 / 20) * run(10 ** (-44 / 20), 6)) > -34, 'montée');
+  assert.ok(db(run(10 ** (-50 / 20), 10)) <= 14.1, 'le silence n\'est pas monté sans limite');
+  assert.ok(run(10 ** (-24 / 20), 10) <= 1.01, 'le public n\'est pas monté');
+  // un passage bruyant redescend vite, un creux remonte sans à-coup
+  const st = { x: 4 }; run(10 ** (-20 / 20), 0.6, st); assert.ok(st.x < 1.6);
+  const c = { x: 1 }; A.leveler(c, 0.003, 1 / 30); assert.ok(c.x < 1.05);
+  assert.equal(A.leveler({ x: 1 }, NaN, 1 / 30), 1);
+});
+
+test('son : dans les plans éloignés, le micro reste près de la course', async () => {
+  const A = await imp('audio-dsp.js'), f = { x: 0, y: 0, z: 0 }, d = (p) => Math.hypot(p.x, p.y, p.z);
+  assert.ok(Math.abs(d(A.micro('heli', { x: 60, y: 60, z: 0 }, f)) - 14) < 0.01);
+  assert.ok(Math.abs(d(A.micro('roadside', { x: 80, y: 1, z: 0 }, f)) - 30) < 0.01);
+  assert.deepEqual(A.micro('chase', { x: 4, y: 2, z: 0 }, f), { x: 4, y: 2, z: 0 });
+});
+
 test('musique : coupée par défaut ; elle s\'épaissit avec l\'effort et reste dans la gamme', async () => {
   const M = await imp('music.js'), bars = (I) => { const st = { bar: 0, chord: 0, seed: 9 }, o = []; for (let i = 0; i < 16; i++) o.push(...M.nextBar(st, I)); return o; };
   assert.match(fs.readFileSync(path.join(MONDE, 'sound.js'), 'utf8'), /getItem\(MKEY\) === '1'/);
