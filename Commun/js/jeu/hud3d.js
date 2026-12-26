@@ -806,7 +806,7 @@
     }
     const rules = G.rules || {};
     lines.push(h('p', { class: 'hint' }, rules.arcade
-      ? 'Niveau Arcade : l\'effort, l\'endurance (glycogène) et l\'effort court (W′) ; ni chaleur, ni hydratation. Au-dessus de ta courbe de puissance record, le W′ se vide 2 fois plus vite et se recharge 2 fois moins vite.'
+      ? 'Niveau Arcade : l\'effort, l\'endurance (glycogène) et l\'effort court (W′) ; ni chaleur, ni hydratation. Au-dessus de ta courbe de puissance record, le W′ se vide plus vite et se recharge moins vite : 2 fois à 5 % de dépassement, 4 fois à 10 %, 5 fois au plus.'
       : 'Niveau Simulation : le modèle complet des réglages de la partie.'));
     const k = (keys, what) => h('div', null, ...keys.map((x) => h('kbd', null, x)), ' ', what);
     if (S.mode !== 'phone') lines.push(h('div', { class: 'keys h3-keys' },

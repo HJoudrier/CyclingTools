@@ -18,7 +18,7 @@
   const STEP_BUDGET_MS = 9; // temps maximal passé à simuler entre deux images (gros pelotons à grande vitesse)
   const FWD_TAUS = [5, 15, 60, 300, 1200, 3600]; // durées (s) de la courbe « disponible à partir de maintenant »
   const TTE_HELP = 'Durée pendant laquelle tu peux encore tenir ta puissance actuelle : le plus petit du temps avant épuisement de W′ et du temps avant d\'être limité par la courbe de puissance record.';
-  const TTE_HELP_ARCADE = 'Durée pendant laquelle tu peux encore tenir ta puissance actuelle, avant épuisement de W′. Au-dessus de ta courbe de puissance record, W′ se vide deux fois plus vite.';
+  const TTE_HELP_ARCADE = 'Durée pendant laquelle tu peux encore tenir ta puissance actuelle, avant épuisement de W′. Au-dessus de ta courbe de puissance record, W′ se vide de plus en plus vite.';
   const tteHelp = () => (G.ctx && G.ctx.softRec ? TTE_HELP_ARCADE : TTE_HELP);
   const U = PYR.util, D = PYR.dom, store = PYR.store, R = PYR.raceData, Race = PYR.race, Tac = PYR.tactics, Fu = PYR.fuel, Pel = PYR.peloton;
   const Cl = PYR.classif, CV = PYR.classifView;
@@ -1367,7 +1367,7 @@
         else if (fs && fs.bonk) banner = 'Fringale ! Mange vite (touche M)';
         else if (fs && fs.dehydrated && fs.fluid > 0) banner = 'Déshydratation : bois (touche B)';
         else if (fs && fs.phys && fs.phys.hypoNa) banner = `Natrémie basse (${U.fmt(fs.phys.Na, 0)} mmol/L) : trop d'eau pure, préfère une boisson salée`;
-        else if (ctx.softRec && st.over) banner = `Au-dessus de ton record sur ${durLabel(st.overD)} (${U.fmt(st.overUse * 100, 0)}\u00a0%) : ta réserve anaérobie se vide 2 fois plus vite`;
+        else if (ctx.softRec && st.over) banner = `Au-dessus de ton record sur ${durLabel(st.overD)} (${U.fmt(st.overUse * 100, 0)}\u00a0%) : ta réserve anaérobie se ${(G.lastP || 0) >= ctx.cp * (st.capK > 0 ? st.capK : 1) ? `vide ${U.fmt(st.overK, 1)} fois plus` : `recharge ${U.fmt(st.overK, 1)} fois moins`} vite`;
         else if (cond.wet > 0.4) banner = `Route mouillée : adhérence réduite, risque de chute ×${U.fmt(cond.crashK, 1)}`;
         else if (fs && fs.phys && fs.phys.hot) { banner = `Chaleur : ${U.fmt(fs.phys.Tc, 1)} °C au noyau, capacité −${U.fmt((1 - fs.phys.mT * fs.phys.VA_T) * 100, 0)} % — bois (touche B)`; info = true; }
         else if (fs && fs.phys && fs.phys.gutFull) { banner = `Estomac chargé : ${U.fmt(fs.phys.gut, 0)} g de glucides en attente, risque d'inconfort digestif`; info = true; }

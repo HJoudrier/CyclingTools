@@ -49,31 +49,49 @@ function after(me, P, sec, w) {
 }
 const second = (me, st, P) => { const c = {}, w = st.wbal; Sim.conditions(me.ctx, 0, st.t, c); c.raw = true; Sim.step(me.ctx, st, P, c); return st.wbal - w; };
 
-test('Arcade : au-dessus du record, le W′ se vide deux fois plus vite et se recharge deux fois moins vite', () => {
-  const { me, athlete } = newRace({ realism: 'arcade' }), cp = me.ctx.cp, w0 = me.ctx.w0, P = 1.15 * athlete.mmp(300);
-  const frais = after(me, 0, 400, w0 / 2), use = after(me, P, 300, w0 / 2);
-  const d0 = second(me, frais, cp + 60), d1 = second(me, use, cp + 60);
-  assert.ok(!frais.over && Math.abs(d0 + 60) < 1e-6, 'sous le record : 1 J par watt');
-  assert.ok(use.over && use.overUse > 1.1 && Math.abs(d1 + 120) < 1e-6, 'au-dessus : 2 J par watt');
-  const r0 = second(me, after(me, 0, 400, w0 / 2), 0), r1 = second(me, after(me, P, 300, w0 / 2), 0);
-  assert.ok(r0 > 0 && r1 > 0 && Math.abs(r1 / r0 - 0.5) < 0.02, `recharge ${r1.toFixed(1)} contre ${r0.toFixed(1)}`);
-  // au repos, la moyenne repasse sous le record et la recharge redevient normale
-  let n = 0; while (second(me, use, 0) && use.over && n < 3600) n++;
-  assert.ok(n > 5 && n < 600, `fin de la pénalité après ${n} s`);
-  // en Simulation, rien de tout cela
-  const sim = newRace({ fuel: true }).me, st = after(sim, P, 300, w0 / 2);
-  assert.ok(Math.abs(second(sim, st, cp + 60) + 60) < 1e-6 && !st.over);
+test('Arcade : le coefficient part de 1 au record, double tous les 5 % et plafonne à 5', () => {
+  const K = Sim.overCoef, near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} au lieu de ${b}`);
+  near(K(0.5), 1); near(K(1), 1); near(K(1.05), 2); near(K(1.1), 4); near(K(1.2), 5); near(K(3), 5);
+  assert.ok(K(1.001) < 1.02, 'pas de saut au passage du record');
 });
 
-test('Arcade : la durée tenable annonce la pénalité', () => {
+test('Arcade : au-dessus du record, le W′ se vide plus vite et se recharge moins vite, du même coefficient', () => {
   const { me, athlete } = newRace({ realism: 'arcade' }), cp = me.ctx.cp, w0 = me.ctx.w0;
-  const frais = after(me, 0, 400, 6000), use = after(me, 1.15 * athlete.mmp(300), 300, 6000);
-  const T = (st) => Sim.timeToExhaustion(me.ctx, st, cp + 100);
-  assert.equal(T(frais).wprime, 60); assert.equal(T(use).wprime, 30); assert.equal(T(use).record, Infinity);
-  assert.equal(Sim.timeToExhaustion(me.ctx, frais, cp).t, Infinity);
-  // elle correspond à ce que le simulateur fait vraiment
-  let n = 0; while (use.wbal > 0 && n < 100) { second(me, use, cp + 100); n++; }
-  assert.equal(n, 30); assert.ok(w0 > 6000);
+  const frais = after(me, 0, 400, w0 / 2);
+  assert.ok(Math.abs(second(me, frais, cp + 60) + 60) < 1e-6 && !frais.over && frais.overK === 1, 'sous le record : 1 J par watt');
+  const r0 = second(me, after(me, 0, 400, w0 / 2), 0);
+  let last = 1;
+  for (const x of [1.03, 1.06, 1.1]) {
+    const P = x * athlete.mmp(300), a = after(me, P, 300, w0 / 2), d = second(me, a, cp + 60);
+    assert.ok(a.over && a.overK > last * 1.2, `coefficient croissant à ${x}`); last = a.overK;
+    assert.ok(Math.abs(d + 60 * a.overK) < 1e-6 && Math.abs(a.overK - Sim.overCoef(a.overUse)) < 1e-9);
+    const b = after(me, P, 300, w0 / 2), r = second(me, b, 0);
+    assert.ok(r > 0 && Math.abs(r0 / r / b.overK - 1) < 0.03, `recharge divisée par ${b.overK.toFixed(2)}`);
+  }
+  // au repos, la moyenne repasse sous le record et la recharge redevient normale
+  const st = after(me, 1.1 * athlete.mmp(300), 300, w0 / 2);
+  let n = 0; do { second(me, st, 0); n++; } while (st.overK > 1 && n < 3600);
+  assert.ok(n > 5 && n < 600, `fin de la pénalité après ${n} s`);
+  // une seconde de sprint très au-dessus du record : le plafond borne ce qu'elle coûte
+  const sp = after(me, 0, 400, w0), c = 1.5 * athlete.mmp(1), cost = -second(me, sp, c);
+  assert.equal(sp.overK, Sim.OVER_MAX); assert.ok(Math.abs(cost - Sim.OVER_MAX * (c - cp)) < 1e-6);
+  // réserve presque vide : la pénalité la met à zéro, sans dette à rembourser ensuite
+  const vide = after(me, 1.1 * athlete.mmp(300), 300, 100); second(me, vide, cp + 60); assert.equal(vide.wbal, 0);
+  // en Simulation, rien de tout cela
+  const sim = newRace({ fuel: true }).me, s2 = after(sim, 1.1 * athlete.mmp(300), 300, w0 / 2);
+  assert.ok(Math.abs(second(sim, s2, cp + 60) + 60) < 1e-6 && !s2.over);
+});
+
+test('Arcade : la durée tenable suit la pénalité que le simulateur applique', () => {
+  const { me, athlete } = newRace({ realism: 'arcade' }), cp = me.ctx.cp;
+  assert.equal(Sim.timeToExhaustion(me.ctx, after(me, 0, 400, 6000), cp + 100).wprime, 60, 'loin du record');
+  assert.equal(Sim.timeToExhaustion(me.ctx, after(me, 0, 400, 6000), cp).t, Infinity);
+  for (const [x, w, over] of [[1.05, 6000, 100], [1.1, 9000, 60], [1.02, 15000, 40], [0.9, 15000, 120]]) {
+    const st = after(me, x * athlete.mmp(300), 300, w), T = Sim.timeToExhaustion(me.ctx, st, cp + over);
+    assert.equal(T.record, Infinity); assert.equal(T.by, 'wprime');
+    let n = 0; while (st.wbal > 0 && n < 3000) { second(me, st, cp + over); n++; }
+    assert.ok(Math.abs(T.t - n) <= 1 + 0.03 * n, `annoncé ${T.t.toFixed(1)} s, réel ${n} s`);
+  }
 });
 
 test('Arcade : la chaleur ne réduit pas la capacité, en Simulation si', () => {
