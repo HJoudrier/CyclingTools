@@ -1,0 +1,839 @@
+# La course
+
+Ce que disent les commentateurs quand il se passe quelque chose, ou quand il ne se passe rien. Le format est expliqué dans [LISEZMOI.md](LISEZMOI.md).
+
+---
+
+# Départ
+
+## depart
+- M! C'est parti ! Le peloton s'élance sous les applaudissements du public !
+- M! Et voilà, la course est lancée ! Bonjour à toutes et à tous, et bienvenue au bord de la route.
+- M! Le drapeau s'abaisse, c'est parti ! Les coureurs s'élancent !
+- M! Bonjour à toutes et à tous ! Le départ réel est donné, et ça roule déjà bon train !
+- M! Les voilà partis ! Que de monde pour saluer le peloton ce matin !
+- M! Top départ ! On s'installe confortablement, la journée promet beaucoup !
+
+## depart.avis
+- C Bonjour à tous. Ça va être une belle bagarre aujourd'hui, je le sens.
+- C Il faudra bien se placer d'entrée. Personne ne veut se faire piéger dès les premiers kilomètres.
+- R Bonjour ! Je suis sur la moto, juste derrière les coureurs. L'ambiance est formidable ici !
+- C Bonjour. Les visages sont détendus, mais ne vous y trompez pas : chacun a son plan en tête.
+- C Les premiers kilomètres sont souvent nerveux. Tout le monde veut prendre la bonne échappée.
+- C J'aime ce moment. Pendant quelques minutes, tout le monde a encore une chance de gagner.
+- R Bonjour à vous deux ! Les moteurs tournent, les coureurs aussi. Je vous retrouve dès que ça bouge !
+- R Ici la moto. J'ai vu beaucoup de concentration sur la ligne de départ. Personne ne plaisantait.
+
+## depart.seul
+- M! C'est parti ! Bonjour à toutes et à tous, on va suivre cet effort kilomètre par kilomètre.
+  C Le plus important, c'est de ne pas partir trop vite. Il faut trouver son rythme.
+- M! Et c'est parti pour cet effort en solitaire !
+  C Seul face à la route, il n'y a pas de cachette. Tout est affaire de dosage.
+- M! Le chronomètre est lancé ! Un coureur, un vélo, et la route devant lui !
+  C Un bon conseil : gardez-en toujours un peu pour la fin.
+
+---
+
+# Attaques et échappées
+
+## attaque.1
+- M! Attaque en tête du peloton ! Un coureur s'en va tout seul !
+- M! Et ça part ! Un coureur vient de fausser compagnie au peloton !
+- M! Oh, une accélération ! Il part tout seul, sans se retourner !
+- M! Un homme sort du peloton ! Il a pris tout le monde par surprise !
+- M! Démarrage sec sur le côté de la route ! Un coureur se détache !
+- R! Ça attaque ! Un coureur vient de passer juste sous mon nez, à toute allure !
+
+## attaque.n
+- M! Attaque en tête du peloton ! Tout un groupe est en train de sortir !
+- M! Ça s'agite en tête du peloton ! Un groupe entier prend le large !
+- R! Ça sort en nombre ! Je compte beaucoup de maillots différents à l'avant !
+
+## attaque.{n} — n = 2 3 4 5 6 7 8
+- M! Attaque de {n:nombre} coureurs en tête du peloton !
+- M! Et ça sort ! {n:Nombre} coureurs faussent compagnie au peloton !
+- M! Ils sont {n:nombre} à prendre le large ! Le peloton ne réagit pas !
+- R! Attaque de {n:nombre} hommes, juste devant moi ! Ça roule fort !
+
+## attaque.loin
+- C Ça me paraît un peu loin de l'arrivée, mais c'est l'occasion de montrer le maillot.
+- C C'est courageux, mais la route est encore longue. Derrière, personne ne s'affole.
+- C Le peloton va sûrement laisser filer. Ce n'est pas encore le moment de paniquer.
+- R Je suis à leur hauteur avec la moto : ça appuie très fort sur les pédales !
+- C Il reste beaucoup de route. Il faudra être très généreux pour aller au bout.
+- C Partir de si loin, c'est un pari. Mais sans pari, pas de grande victoire.
+- C Pour les partenaires de l'équipe, c'est parfait : le maillot passera à l'écran toute la journée.
+- R Le peloton occupe toute la largeur de la route. Le message est clair : allez-y, on se reverra plus tard.
+- C Avec un homme devant, les équipiers peuvent souffler. Ils n'ont plus à rouler derrière.
+
+## attaque.milieu
+- C C'est bien joué. Derrière, personne ne veut prendre la poursuite à son compte.
+- C Le moment est bien choisi. Tout le monde venait de lever le pied.
+- R Ça se retourne pour voir les dégâts. Il y a déjà un vrai trou !
+- C On entre dans la partie intéressante. Ce coup-là, je le prendrais au sérieux.
+- C Regardez les équipiers : ils cherchent des yeux leur meneur. Personne ne sait qui doit rouler.
+- C C'est une attaque bien sentie. Ni trop tôt, ni trop tard.
+- R L'accélération a fait mal. Derrière, la file s'est étirée d'un seul coup.
+
+## attaque.fin
+- C! Là, c'est pour la gagne ! À cette distance de l'arrivée, il ne faut surtout pas les laisser partir.
+- C! C'est maintenant que la course se joue !
+- C! C'est l'attaque que l'on attendait ! Il faut sauter dans la roue, tout de suite !
+- C! Quel culot ! Si derrière on hésite dix secondes, c'est terminé !
+- R! Tout le monde est à fond ! Il n'y a plus d'équipier pour boucher le trou !
+
+## attaque.col
+- C Dans la pente, c'est le terrain idéal pour faire la différence.
+- C En montée, l'abri ne compte presque plus. C'est la force des jambes qui parle.
+- C Il a attendu que la pente soit la plus raide. Ça, c'est un vrai grimpeur.
+- C Attaquer en côte, ça coûte cher. Mais ça coûte encore plus cher à ceux qui suivent.
+- R Il s'est dressé sur les pédales, et en trois coups de reins il était parti !
+
+## renfort.n
+- M! Du renfort en tête ! Un vrai groupe est en train de se former devant !
+- M! Ça revient de l'arrière ! Le groupe de tête grossit encore !
+
+## renfort.{n} — n = 2 3 4 5 6 7 8
+- M! Du renfort devant ! Ils sont maintenant {n:nombre} en tête de la course !
+- M! Jonction à l'avant ! Les voilà {n:nombre} pour mener la danse !
+
+## seul
+- M! Il lâche ses compagnons d'échappée ! Le voilà seul en tête de la course !
+  C Il a senti qu'il était le plus fort. Maintenant, il faut tenir.
+- M! Il a décroché tout le monde ! Il est seul, désormais, à l'avant de la course !
+  C Quelle force. Mais la solitude, sur un vélo, ça pèse vite très lourd.
+- R! Ses compagnons ont lâché prise ! Il ne reste qu'un homme en tête !
+  C Il n'a plus personne pour le relayer. C'est lui contre tous les autres.
+
+## ecart.plus.{n} — n = 15 30 45 60 90 120 180 240 300 360 480 600 720 900 1200
+- M L'échappée compte maintenant {n:duree} d'avance.
+- R Nouveau pointage : {n:duree} d'avance pour la tête de la course.
+- M L'avance monte à {n:duree} pour la tête de la course.
+
+## ecart.moins.{n} — n = 15 30 45 60 90 120 180 240 300 360 480 600 720 900 1200
+- M L'écart se réduit : plus que {n:duree} entre l'échappée et le peloton.
+- R Ça revient ! L'avance n'est plus que de {n:duree}.
+
+## ecart.grand.avis
+- C On dirait que c'est peut-être le bon coup.
+- C Le peloton a laissé filer, et ça pourrait lui coûter très cher.
+- C Avec une telle avance, ils peuvent commencer à y croire.
+- C À ce niveau-là, le peloton ne maîtrise plus rien. Il espère, c'est tout.
+- C Il faudrait que toutes les équipes roulent ensemble. Et ça, ça n'arrive presque jamais.
+- C J'ai vu des courses se gagner avec bien moins que ça.
+- R Devant, on commence à se sourire. Ils savent qu'ils tiennent quelque chose.
+
+## ecart.monte.avis
+- C L'entente est bonne devant. Tout le monde passe ses relais.
+- C Derrière, on se regarde. Et pendant ce temps, l'écart se creuse.
+- R Ça tourne parfaitement dans ce groupe. Les relais sont courts et réguliers.
+- C Ils se parlent, ils se répartissent le travail. Voilà une échappée qui fonctionne.
+- C Personne ne saute son tour. C'est la clé, quand on veut aller loin.
+- C Le peloton temporise. Il ne veut pas reprendre les fuyards trop tôt.
+- R Je vois des coudes qui bougent pour demander le relais. C'est propre, c'est fluide.
+
+## ecart.monte.seul
+- C Tout seul face au vent, quel effort ! Il ne faut pas se mettre dans le rouge.
+- R Il est couché sur son vélo, les yeux fixés sur la route. Il ne se retourne même pas.
+- C Il a trouvé son rythme. La tête est basse, les coudes sont serrés, c'est du beau travail.
+- C Chaque seconde qu'il gagne, il la paie de sa poche.
+- R Son souffle est court, mais le coup de pédale reste rond. Il est impressionnant.
+
+## ecart.baisse.avis
+- C Le peloton a mis en route. Et quand il roule comme ça, c'est impitoyable.
+- C Les jambes commencent à être lourdes, là-devant.
+- R À l'avant du peloton, ça roule très vite. On sent que la poursuite est organisée.
+- C C'est mathématique. Un peloton organisé reprend une minute tous les dix kilomètres.
+- C Devant, on sent que les relais sont moins francs. Certains pensent déjà à la suite.
+- C Quand l'écart fond, le moral fond avec.
+- R Le peloton est en file indienne. À cette allure, l'échappée est condamnée.
+
+## ecart.baisse.fin
+- C! Ça va se jouer à rien ! Quel suspense !
+- C! Ils voient les échappés au bout de la ligne droite. Ça, ça donne des ailes !
+- C! Le peloton les a en ligne de mire ! Ça va être terrible !
+- C! Allez, encore un effort ! Il ne faut surtout pas se regarder maintenant !
+- R! Je les vois qui se retournent ! Ils savent que ça revient très fort !
+
+## repris
+- M C'est terminé pour l'échappée : le peloton a fait la jonction.
+- M! Regroupement en tête de la course ! Tout est à refaire !
+- M! Et voilà, c'est fini ! Les fuyards sont avalés par le peloton !
+- M La parenthèse se referme. Le peloton est de nouveau au complet.
+- R L'échappée est reprise. Quelques tapes dans le dos, et chacun retrouve son équipe.
+
+## repris.avis
+- C Ils auront bien montré le maillot. Chapeau pour l'effort.
+- C On repart de zéro. Et c'est souvent à ce moment-là que ça contre-attaque.
+- C C'est cruel, mais le peloton est toujours plus fort que quelques coureurs.
+- C Ils n'ont rien à regretter. Il fallait essayer.
+- C Attention, un peloton qui vient de rouler vite, c'est un peloton qui a mal aux jambes.
+- C Maintenant, les cartes sont redistribuées. Qui veut tenter sa chance ?
+- C Les équipes de sprinteurs ont fait le travail. Du beau boulot.
+
+## cassure
+- M! Cassure dans le peloton ! Un groupe est en train de perdre le contact !
+- R! Ça craque à l'arrière ! Plusieurs coureurs n'arrivent plus à suivre le rythme !
+- M! Le peloton se coupe en deux ! Il y a un trou, et il grandit !
+- R! Cassure ! Je suis entre les deux groupes, et je peux vous dire que ça bataille !
+- M Le rythme fait des dégâts : une partie du peloton a lâché prise.
+
+## cassure.avis
+- C Il faut réagir tout de suite. Dans deux minutes, ce sera trop tard.
+- C C'est l'usure qui parle. Le rythme est élevé depuis un bon moment.
+- C Quand on est mal placé, on le paie toujours.
+- C Un coureur laisse deux mètres, et derrière lui ils sont vingt à être piégés.
+- C Il vaut mieux faire l'effort une minute maintenant que courir après toute la journée.
+- C C'est le moment de compter ses équipiers. Et d'espérer qu'ils sont du bon côté.
+
+---
+
+# Montées, sprints, revêtements
+
+## col.pied.0
+- M On arrive au pied de la grande difficulté du jour : un col classé hors catégorie !
+- M! Nous y sommes ! Voici le juge de paix : une ascension hors catégorie !
+- M Les choses sérieuses commencent, avec un géant classé hors catégorie.
+
+## col.pied.1
+- M Voici le pied de ce col de première catégorie. Un très gros morceau !
+- M Et voici une ascension de première catégorie. Le peloton va s'étirer, c'est certain.
+- M! La route se cabre ! C'est parti pour un col de première catégorie !
+
+## col.pied.2
+- M La route s'élève : c'est le début d'une ascension de deuxième catégorie.
+- M Les coureurs attaquent une montée de deuxième catégorie.
+- M On change de braquet : voici une difficulté de deuxième catégorie.
+
+## col.pied.3
+- M Début de la montée, classée en troisième catégorie.
+- M Une côte de troisième catégorie à avaler, maintenant.
+- M La route monte. Troisième catégorie, de quoi réveiller les jambes.
+
+## col.pied.4
+- M Une petite côte de quatrième catégorie se présente devant les coureurs.
+- M Voici une petite bosse, classée en quatrième catégorie.
+- M Une côte de quatrième catégorie pour casser le rythme.
+
+## col.dur.avis
+- C C'est ici qu'on va voir qui a vraiment les jambes. Il faut monter à son rythme, sans exploser.
+- C Les grimpeurs attendaient ce moment-là. Pour les autres, il va falloir serrer les dents.
+- C Le premier piège, c'est l'euphorie. Au pied, tout le monde se sent fort.
+- C Les sprinteurs vont se regrouper à l'arrière. Pour eux, l'objectif, c'est de survivre.
+- C Il faut boire et manger avant que ça devienne trop dur. Après, on n'y arrive plus.
+- C Chacun connaît la puissance qu'il peut tenir. La difficulté, c'est de ne pas la dépasser.
+- R Au pied de la montée, plus personne ne parle. On entend les dérailleurs, et c'est tout.
+
+## col.facile.avis
+- C Rien d'insurmontable, mais ça peut donner des idées à certains.
+- C Attention quand même : c'est dans ces petites bosses que ça casse, quand on est fatigué.
+- C Ça passe sur le grand plateau pour les plus costauds.
+- C C'est court, mais il faut relancer au sommet. C'est là que ça fait mal.
+- C Une bosse, ce n'est rien. C'est l'accumulation qui use.
+- C Attention à être bien placé, car derrière on subit toujours l'accordéon.
+
+## col.approche
+- M Plus qu'un kilomètre avant le sommet.
+  C Le dernier kilomètre est toujours le plus long, croyez-moi.
+- R On aperçoit le sommet, là-haut. Il y a du monde sur le bord de la route !
+- M On approche du sommet. Encore un kilomètre d'effort.
+  C C'est maintenant qu'il faut tenir la roue. Lâcher ici, c'est perdre toute la descente.
+- M La banderole du dernier kilomètre d'ascension est là.
+- R Je vois le sommet. Les spectateurs courent à côté des coureurs !
+
+## col.sommet
+- M! Ça bascule au sommet ! La tête de la course en a fini avec cette ascension !
+- M! Et voilà le sommet !
+- M! La tête de la course franchit le sommet !
+- M! C'est fait ! Le sommet est derrière eux !
+- R! On bascule ! Ça remet déjà le grand braquet !
+
+## col.sommet.avis
+- C Attention à la descente, maintenant. On ferme le maillot, on boit, et on reste concentré.
+- C C'est le moment de manger quelque chose. On récupère, mais on ne se relâche pas.
+- C Surtout, ne pas couper son effort. On relance, et on se repose plus tard.
+- C On compte les écarts au sommet, et souvent ce sont les mêmes en bas.
+- C Un journal sous le maillot, un geste vieux comme le vélo, pour ne pas prendre froid.
+- C Les jambes brûlent encore, mais il faut déjà penser au premier virage.
+
+## pente
+- R La pente dépasse les dix pour cent ici. On les voit zigzaguer pour garder de la vitesse.
+- M Regardez cette pente ! Les coureurs sont presque à l'arrêt.
+- R Ici, c'est un mur. Même la moto peine à repartir.
+- C À ce pourcentage-là, on ne grimpe plus, on se bat avec son vélo.
+- M Quelle rampe ! On cherche le plus petit braquet, et on n'en trouve plus.
+- C Il faut rester assis le plus possible, sinon la roue arrière patine.
+
+## sprint.approche
+- M Le sprint intermédiaire est dans un kilomètre.
+  C Il y a des points à prendre. Les sprinteurs vont remonter.
+- M On arrive bientôt au sprint intermédiaire. Plus qu'un kilomètre.
+  C Certains comptent leurs points comme on compte ses sous.
+- M Un kilomètre avant le sprint intermédiaire. Les trains se mettent en place.
+
+## sprint.passage
+- M! Et c'est passé au sprint intermédiaire ! De beaux points pour le classement !
+- M! Le sprint intermédiaire est franchi ! Les points sont distribués !
+- M! Belle bagarre pour ce sprint intermédiaire !
+
+## ravito
+- M Zone de ravitaillement. Les coureurs attrapent leur musette au vol.
+  C Un moment à ne pas rater. Sans manger, on ne va pas au bout.
+- M Voici le ravitaillement. Riz, barres, gels : on refait le plein.
+  C On brûle cinq mille calories sur une journée pareille. Il faut les retrouver quelque part.
+- M Les soigneurs tendent les musettes au bord de la route.
+  C Il est mal vu d'attaquer ici. Mais ça s'est déjà fait !
+- R Je suis à la zone de ravitaillement. Ça crie, ça attrape, ça jette. Un vrai marché !
+
+## paves
+- M! Attention, secteur pavé ! Ça va secouer !
+  C Il faut rester devant, les mains souples, et garder de la vitesse.
+- R! On entre dans les pavés ! Ça tremble de partout, même sur la moto !
+- M! Et voilà les pavés ! Accrochez-vous !
+  C On roule au milieu, sur le haut du pavé. Les bas-côtés, c'est tentant, mais c'est plein de pièges.
+- M! Les coureurs entrent dans le secteur pavé !
+  C Il ne faut pas serrer le guidon. On laisse le vélo danser tout seul.
+- R! Nous voilà sur les pavés ! J'ai les dents qui claquent sur la moto !
+
+## gravier
+- M On quitte le bitume pour les chemins. La poussière se lève.
+  C Là, c'est du pilotage. Et il faut prier pour ne pas crever.
+- M Fini le bitume, place aux chemins blancs.
+  C On garde de la vitesse, on regarde loin, et on évite de freiner dans les virages.
+- R Ici, la route n'est plus qu'un chemin. On ne voit plus grand-chose derrière, avec toute cette poussière.
+
+---
+
+# Temps qu'il fait et incidents
+
+## pluie
+- M La pluie fait son apparition sur la course.
+  C Ça change tout. La route devient glissante, il va falloir être prudent dans les virages.
+- R Il commence à pleuvoir ici. Les coureurs réclament leur imperméable.
+- M Il pleut, maintenant, sur la course.
+  C On baisse un peu la pression des pneus, et on oublie les prises de risques.
+- M Les premières gouttes tombent sur le peloton.
+  C Les bandes blanches deviennent de vraies patinoires.
+- R Ça y est, la visière est pleine de gouttes. La route brille, il faut se méfier.
+
+## orage
+- M! L'orage éclate au-dessus des coureurs ! Quelles conditions !
+- M! Un coup de tonnerre au-dessus du peloton ! Le ciel est noir !
+  C On ne voit plus la roue de devant. Il faut laisser de l'espace.
+- R! C'est le déluge ! Je suis trempé, et eux aussi !
+
+## neige
+- M! Incroyable, voilà la neige ! Les conditions deviennent dantesques !
+- M! De la neige sur la course ! On se croirait dans les grandes légendes du cyclisme !
+  C Il faut bouger les doigts sans arrêt. Sinon, on ne peut plus freiner.
+- R La route blanchit. Je roule au pas, et je vous assure que ce n'est pas du luxe.
+
+## eclaircie
+- M Le ciel se dégage enfin. Voilà qui va faire du bien au moral.
+- M Le soleil revient ! Les imperméables vont pouvoir retourner dans la voiture.
+- M La pluie cesse enfin. Reste une route encore bien humide.
+
+## vent
+- C Le vent souffle fort. Attention aux bordures, il faut absolument rester à l'abri.
+- R Le vent nous secoue sur la moto. Je n'aimerais pas être à leur place !
+- C Avec un vent pareil, une bordure peut faire exploser la course en deux minutes.
+- M Le vent se lève. Regardez les drapeaux, au bord de la route !
+  C Il faut savoir d'où il souffle, et se placer du bon côté.
+- R Quelles rafales ! Les coureurs penchent, comme des voiliers.
+
+## chute
+- M! Oh là là, une chute ! Un coureur est au sol !
+- R! Chute ! Il y a un coureur à terre, juste devant nous !
+- M! Chute ! Il y a du monde par terre !
+- R! Attention, un vélo en travers de la route ! Un coureur est tombé !
+- M! Un coureur vient de chuter ! On espère que ce n'est rien !
+
+## chute.avis
+- C Espérons qu'il n'y a rien de grave. Le voilà qui cherche son vélo.
+- C Ça va tellement vite. Un instant d'inattention, et c'est la chute.
+- C Il bouge, il se relève. C'est tout ce qu'on voulait voir.
+- C Le premier réflexe, c'est toujours de chercher son vélo. Même quand on a mal.
+- C Deux roues qui se touchent, et voilà. On ne peut rien faire.
+
+## arret
+- M Un coureur est arrêté sur le bord de la route. Sans doute un ennui mécanique.
+  C C'est rageant. Il va laisser beaucoup d'énergie pour revenir.
+- M Un coureur a mis pied à terre. Il lève le bras pour appeler sa voiture.
+  C Le plus dur, ce n'est pas la réparation. C'est de rentrer ensuite.
+- R Un ennui mécanique, ici. Il change de vélo et il repart à toute vitesse.
+
+---
+
+# Distance et final
+
+## mi
+- M Nous sommes à la mi-course.
+  C C'est maintenant qu'il faut penser à bien s'alimenter. La deuxième moitié, c'est là que tout se joue.
+- M La moitié du parcours est faite.
+  C Les jambes savent déjà si c'est un bon jour.
+- M Voilà, il y a maintenant plus de route derrière que devant.
+  C On regarde ce qu'il reste dans les poches. Et surtout dans les jambes.
+
+## km.{n} — n = 100 75 50 40 30 25 20 15 10
+- M Il reste {n:nombre} kilomètres à parcourir.
+- M Nous entrons dans les {n:nombre} derniers kilomètres.
+- R La pancarte des {n:nombre} kilomètres vient de passer.
+
+## km.{n} — n = 5 3 2
+- M! Plus que {n:nombre} kilomètres !
+
+## km.avis
+- C La tension monte d'un cran. Chacun cherche à se placer.
+- C À ce stade de la course, chaque effort inutile se paie comptant.
+- C On sent la nervosité. Les équipes remontent leur meneur vers l'avant.
+- C Le rythme ne descendra plus, maintenant. Il faut être assis dans la bonne roue.
+- C C'est l'heure du dernier gel, de la dernière gorgée. Après, on n'aura plus le temps.
+- C Dans les oreillettes, ça doit hurler.
+
+## flamme
+- M! La flamme rouge ! Dernier kilomètre !
+- M! La voilà, la flamme rouge ! Il reste un kilomètre !
+- M! Sous la flamme rouge ! Mille mètres, et tout sera dit !
+
+## flamme.groupe
+- C! Il faut trouver la bonne roue, et surtout ne pas lancer trop tôt !
+- C! Personne ne veut emmener ! Ça se regarde, ça se regarde !
+- C! Il faut rester caché jusqu'au dernier moment, et jaillir !
+
+## flamme.seul
+- C! Il doit tout donner, maintenant ! Il ne faut plus se retourner !
+- C! Encore mille mètres à souffrir ! Il faut aller les chercher au courage !
+- R! Il serre les dents ! Le public hurle son nom !
+
+## final.groupe
+- M! Le sprint est lancé ! C'est du coude à coude !
+- M! Ça frotte, ça se déboîte ! Qui va l'emporter ?
+- M! Ils sont tous sur la même ligne ! Quel sprint !
+- M! Ça lance ! Ça lance ! Personne ne lâche !
+
+## final.seul
+- M! Il aperçoit la ligne ! Il va le faire !
+- M! Plus que quelques mètres d'effort ! Le public l'encourage !
+- M! La ligne est là ! Il peut savourer !
+- M! Il se redresse ! Il n'en croit pas ses yeux !
+
+## arrivee.sprint
+- M! Et c'est fini ! Quelle arrivée, il fallait bien une photo pour les départager !
+- M! La ligne est franchie ! Quel sprint, mais quel sprint !
+- M! Oh, quelle arrivée ! Il a jeté son vélo sur la ligne !
+- M! Victoire au sprint ! Ça s'est joué à quelques centimètres !
+
+## arrivee.seul
+- M! C'est gagné ! Il lève les bras, tout seul sur la ligne ! Quelle victoire !
+- M! Victoire en solitaire ! Quel panache !
+- M! Il l'emporte ! Personne n'a pu le suivre aujourd'hui !
+
+## arrivee.avis
+- C Quel numéro ! On s'en souviendra longtemps, de celle-là.
+- C C'était le plus fort aujourd'hui, il n'y a rien à redire.
+- C Il a couru avec la tête autant qu'avec les jambes. Bravo.
+- C Voilà pourquoi on aime ce sport.
+- R Il est tombé dans les bras de son soigneur. Il pleure, et je le comprends.
+
+## km.{n} — n = 5
+- M Il reste {n:nombre} kilomètres à parcourir.
+
+## km.{n} — n = 3 2
+- M! Il reste {n:nombre} kilomètres à parcourir !
+
+---
+
+# Le coureur du joueur
+
+## joueur.attaque
+- C Et regardez qui est dans le coup : c'est le coureur que nous suivons depuis le départ !
+- R! Notre coureur est là ! Il est bien dans l'échappée !
+- C! Et notre coureur a pris le bon wagon ! Quel sens de la course !
+- R! C'est notre coureur ! Il est là, devant moi, et il a fière allure !
+- M Notre coureur fait partie du voyage. Voilà qui devient très intéressant !
+
+## joueur.lache
+- M Le coureur que nous suivons est en difficulté. Il vient de perdre la roue du peloton.
+  C Il ne faut pas paniquer. On revient petit à petit, sans se mettre dans le rouge.
+- M Notre coureur laisse filer quelques mètres.
+  C Il faut accrocher une roue, n'importe laquelle. Tout seul, ça ne rentrera pas.
+- R Notre coureur est décroché. Il regarde loin devant, il n'a pas abandonné l'idée de revenir.
+
+## joueur.chute
+- M! Oh non ! C'est notre coureur qui est à terre !
+  C Il se relève, c'est l'essentiel. Allez, on remonte sur le vélo !
+- M! Notre coureur est tombé !
+  C Doucement. On vérifie le guidon, la roue, et on repart.
+- R! C'est notre coureur ! Il est à terre, mais il se relève déjà !
+
+## joueur.1
+- C! Et c'est notre coureur qui s'impose ! Quelle victoire, c'est magnifique !
+- C! Il l'a fait ! Notre coureur gagne la course, quelle démonstration !
+- C! Notre coureur est le plus fort ! Il gagne, et avec la manière !
+- C! Je n'en reviens pas ! C'est notre coureur ! Il a gagné !
+
+## joueur.2
+- M! Notre coureur prend une superbe deuxième place !
+  C Si près de la victoire ! Il aura des regrets, mais quelle course.
+- M! Deuxième ! Notre coureur est deuxième !
+  C Il tape sur son guidon. Dans une heure, il sera fier de sa course.
+
+## joueur.3
+- M! Et notre coureur monte sur le podium ! Troisième place !
+  C C'est une très belle performance. Il a couru juste.
+- M! Troisième place pour notre coureur !
+  C Monter sur la boîte, comme on dit, ça se fête !
+
+## joueur.10
+- M Notre coureur passe la ligne dans les dix premiers.
+  C Il peut être content de sa journée. Il a toujours été dans le bon wagon.
+- M Notre coureur finit parmi les dix meilleurs.
+  C Une place d'honneur, et de belles promesses pour la suite.
+
+## joueur.fin
+- M Et notre coureur en termine à son tour, sous les applaudissements.
+  C Aller au bout, c'est déjà une victoire. Bravo à lui.
+- M Voici notre coureur qui franchit la ligne.
+  C Il est allé au bout de lui-même. C'est ça, le vélo.
+- M Notre coureur a terminé. Il peut souffler, et boire quelque chose de frais.
+  C Demain, les jambes tireront un peu. Mais c'est de la bonne fatigue.
+
+## seul.fin
+- M! C'est terminé ! La ligne est franchie, bravo !
+  C Un bel effort, mené avec beaucoup de régularité.
+- M! La ligne est là ! C'est fini, et c'est bien fait !
+  C On ne se bat jamais aussi bien que contre soi-même.
+
+---
+
+# Quand il ne se passe rien
+
+## calme.peloton
+- M Le peloton roule groupé pour le moment.
+  C Tout le monde s'observe. C'est la partie d'échecs avant la bagarre.
+- C Regardez comme ils s'abritent. Dans les roues, on économise presque un tiers de ses forces.
+- R Ça discute dans le peloton. On sent que personne ne veut se découvrir.
+- M Une équipe a pris la tête du peloton et imprime le tempo.
+  C C'est un travail de l'ombre, mais sans ces coureurs-là, il n'y a pas de victoire.
+- C Le secret, c'est le placement. Dans les vingt premiers, on évite presque tous les ennuis.
+- R Je remonte le long du peloton avec la moto. Quelle impression de vitesse !
+- M Le peloton avance en bon ordre.
+  C C'est trompeur. À l'intérieur, on se bat pour chaque centimètre.
+- C Les équipiers sont allés chercher des bidons. Sept ou huit sous le maillot, et il faut encore remonter !
+- R J'ai vu deux coureurs partager un gâteau de riz. On reste entre gens de bonne compagnie.
+- M Tiens, un regroupement par équipes se dessine à l'avant.
+  C Chaque équipe veut protéger son meneur. Et la route n'est pas assez large pour tout le monde.
+- C Un peloton, c'est comme un banc de poissons. Un seul bouge, et tous les autres suivent.
+- M Quarante à l'heure, l'air de rien.
+  C Au milieu du groupe, on pédale à peine. Devant, on souffre pour les autres.
+- R Le peloton occupe toute la route. Impossible de passer pour le moment !
+- C Celui qui reste toujours en queue finit par le payer, au premier coup d'accélérateur.
+- M On patiente dans le peloton.
+  C C'est une forme de travail aussi. Savoir attendre, ça s'apprend.
+- M Le peloton s'étire, puis se regroupe.
+  C Comme un accordéon. En queue, on relance sans arrêt, et c'est épuisant.
+- C On reconnaît les vieux renards : ils ne touchent presque jamais aux freins.
+- R Un coureur vient de lever la main. Il demande sa voiture, sans doute pour un bidon.
+- M Pas de temps mort à l'avant du peloton.
+  C Deux ou trois équipes se partagent le travail. Les autres regardent, bien à l'abri.
+- C Rouler à dix centimètres de la roue de devant, pendant cinq heures. Essayez, vous verrez, c'est aussi une fatigue de la tête.
+- R Ça sent l'huile de massage et la banane. L'odeur du peloton, on s'y habitue.
+- M Les maillots se mélangent, c'est un vrai tableau.
+  C Et moi, je cherche toujours mon ancien maillot. Les couleurs ont bien changé.
+- C Un équipier ne gagne presque jamais. Mais demandez aux vainqueurs à qui ils téléphonent en premier.
+- R Une petite blague à l'arrière, et tout le monde rit. Ça fait du bien.
+- M Le peloton roule sur toute la largeur de la route.
+  C C'est bon signe pour ceux qui récupèrent. Quand ça va vite, on est en file indienne.
+- C Si vous voyez le peloton en longue file, c'est que quelqu'un, devant, est en train de faire mal.
+- R La voiture du médecin remonte la file. Rien de grave, un simple coup de soleil.
+
+## calme.echappee
+- M L'échappée poursuit son effort, en tête de la course.
+  C Il faut une sacrée volonté pour rouler devant comme ça toute la journée.
+- R Je suis avec les hommes de tête. Les visages sont marqués, mais ça roule toujours.
+- C En échappée, il faut collaborer sans se griller. Tout l'art est là.
+- M Le peloton garde l'échappée à distance.
+  C Il joue avec le feu. Un écart, ça ne se referme pas toujours.
+- M Devant, les relais s'enchaînent.
+  C Celui qui prend le vent ne dure que quelques secondes. Et c'est déjà beaucoup.
+- R Je viens de donner l'écart aux échappés. Ils ont hoché la tête, sans un mot.
+- C La question, dans une échappée, c'est toujours la même : qui est le plus fort, et qui fait semblant de ne pas l'être ?
+- M La tête de la course garde son avance.
+  C Tant qu'ils s'entendent bien, tout reste possible.
+- C Derrière, on calcule. Reprendre trop tôt, c'est ouvrir la porte à d'autres attaques.
+- R Devant, ça ne rigole plus. Les bidons sont vides, et la voiture n'est pas là.
+- M Ils ont choisi la solitude, loin du confort du peloton.
+  C Le public aime les échappés. Et moi aussi, je l'avoue.
+- C Dans l'échappée, chacun a son plan. Et personne ne le dit à voix haute.
+- M Devant, l'entente a l'air bonne.
+  C Pour l'instant. Attendez que l'arrivée approche !
+- R Petit partage de nourriture chez les hommes de tête. Demain, ils seront de nouveau adversaires.
+- C Un peloton lancé roule plus vite qu'une échappée. Toute la question est de savoir quand il se met au travail.
+- M Les hommes de tête continuent leur chemin.
+  C Sur cent échappées, il n'y en a que quelques-unes qui vont au bout. Mais on s'en souvient toute sa vie.
+- R Un des hommes de tête regarde par-dessus son épaule. Il n'y a personne, seulement moi !
+- C Celui qui saute un relais, on le remarque tout de suite. Et il va se faire gronder.
+- M Combien de temps peuvent-ils tenir ?
+  C Tant que le peloton le voudra bien. C'est cruel, mais c'est souvent la vérité.
+- C Être devant, c'est aussi une sécurité : on choisit sa trajectoire, et on évite les chutes.
+
+## calme.montee
+- C En montée, tout se joue au rapport entre la puissance et le poids.
+- R On n'entend plus que les chaînes et le public. L'effort est terrible.
+- M La route continue de s'élever.
+  C Le mot d'ordre, c'est la régularité. Celui qui part trop vite le paiera plus haut.
+- C Certains montent assis, d'autres en danseuse. Chacun son style, mais la pente est la même pour tous.
+- C Regardez les épaules. Quand elles commencent à balancer, c'est que la fin est proche.
+- R Je suis au milieu d'eux. Les gouttes de sueur tombent sur le cadre.
+- C En altitude, chaque respiration compte un peu moins. Il faut accepter de ralentir.
+- M Ça grimpe toujours.
+  C Le bon tempo, c'est celui que l'on déteste, mais que l'on peut tenir.
+- C Un kilo de moins, dans une montée comme celle-ci, ce sont de précieuses secondes.
+- M Les organismes sont mis à rude épreuve.
+  C Et pourtant, certains ont encore l'air de se promener. C'est énervant !
+- R Un spectateur leur verse de l'eau sur la nuque. Ça, ça fait un bien fou !
+- M Le silence s'installe dans le groupe.
+  C C'est la montée. Quand plus personne ne parle, c'est que tout le monde souffre.
+- C On ouvre le maillot, on respire par le ventre, et on pense à autre chose.
+- R J'entends les changements de vitesse, un par un. Chacun cherche le bon.
+- M Virage après virage, le sommet se rapproche.
+  C Il ne faut surtout pas le regarder. On regarde la roue de devant, c'est tout.
+- C À l'intérieur du virage, c'est plus court, mais c'est plus raide. Les malins passent au large.
+- M On se croirait au ralenti, et pourtant quel effort !
+  C À cette vitesse, l'abri ne compte presque plus. Chacun est face à lui-même.
+- R Les vitesses craquent un peu. Il ne reste plus beaucoup de dents en réserve.
+- C Dans une longue montée, on boit même sans avoir soif. Et on mange avant le pied, jamais dedans.
+- M Certains commencent à perdre le contact, à l'arrière.
+  C Ils vont monter à leur rythme. Le tout est de ne pas paniquer.
+
+## calme.descente
+- R Ça descend très vite ! J'ai du mal à les suivre avec la moto !
+- C Dans la descente, le regard doit porter loin devant. Le vélo va là où l'on regarde.
+- M Quelle vitesse dans cette descente !
+  C On récupère un peu les jambes, mais pas la tête.
+- C On freine avant le virage, jamais dedans. C'est la règle d'or.
+- R Je suis à quatre-vingts à l'heure, et ils s'éloignent !
+- M La descente, ce sont des secondes gratuites.
+  C Gratuites, oui, pour ceux qui n'ont pas peur.
+- C Les mains en bas du guidon, le poids sur la pédale extérieure. C'est beau à voir.
+- M Ça file, ça file !
+  C Il faut faire confiance à ses pneus. Et un peu à sa bonne étoile.
+- C À cette vitesse, un simple gravillon peut tout gâcher. Il faut lire la route.
+- M Les coureurs plongent vers la vallée.
+  C Attention au froid. On a transpiré dans la montée, et là, le vent glace tout.
+- R Certains glissent un journal sous le maillot. C'est vieux comme le vélo, et ça marche !
+- C Une bonne descente se fait en silence. Quand on entend les freins, c'est que ça va mal.
+- M Superbe enchaînement de virages !
+  C Ceux qui suivent la bonne roue gagnent du temps sans le savoir.
+- C On ouvre le genou vers l'intérieur, on relâche les bras, et on laisse courir.
+
+## calme.village
+- M Les coureurs traversent un village en fête.
+  C C'est la magie de ce sport : la course passe devant les maisons des gens.
+- R Attention aux virages et au mobilier urbain, dans la traversée du village.
+- M Toute la commune est dehors pour voir passer la course.
+  C Il y a des vélos accrochés aux balcons. J'adore ça.
+- R Traversée de village. Un rond-point, un virage serré, et tout le peloton s'étire.
+- M Encore un joli village sur la route.
+  C Les enfants tendent la main. On aimerait pouvoir s'arrêter.
+- C Dans les villages, il faut lever la tête. Un trottoir, une chicane, et c'est la catastrophe.
+- M La place du village est noire de monde.
+  C Et la boulangerie est fermée. Tout le monde est dehors !
+- R Un dos d'âne ! Heureusement, ils l'avaient tous vu.
+- M On passe devant l'école, les enfants ont préparé des dessins.
+  C C'est peut-être un futur champion qui agite son drapeau.
+- C Une plaque d'égout, une bande blanche, et vous êtes par terre. En ville, on reste concentré.
+- R Des vieux vélos fleuris partout. Le village a bien fait les choses.
+
+## calme.public
+- M Quelle ambiance au bord de la route ! Le public est venu en nombre !
+- R On ne s'entend plus ici ! Écoutez-moi ce public !
+- C Quand le public vous pousse comme ça, on oublie la douleur.
+- R Le couloir est tout étroit ! Il y a des spectateurs des deux côtés !
+- M Des drapeaux, des trompettes, des costumes : tout y est !
+  C On sent les encouragements dans les jambes. Je vous le jure, c'est vrai.
+- M Merci à tous ces passionnés venus au bord de la route.
+- C Encourager, oui. Mais on laisse de la place aux coureurs, s'il vous plaît.
+- R Quelqu'un vient de me tendre un sandwich. Je ne dis pas non !
+- M Les campeurs sont là depuis plusieurs jours, dit-on.
+  C Ils ont choisi le meilleur endroit. C'est tout un art, de bien se placer.
+- C On n'entend pas les mots, quand on est sur le vélo. On entend une vague.
+- M Écoutez ce vacarme !
+  C J'en ai la chair de poule. Ça ne m'a jamais quittée.
+- R Les cloches, les sifflets, les casseroles : il y a tout l'orchestre !
+
+## calme.route
+- M Quel magnifique paysage !
+  C Les coureurs, eux, ne voient que la roue de devant.
+- C Il faut boire régulièrement, une gorgée toutes les dix minutes. Quand on a soif, il est déjà trop tard.
+- M Les kilomètres défilent, et la fatigue commence à se faire sentir.
+- C Pédaler rond, rester souple, garder les épaules relâchées. C'est la base.
+- M Restez avec nous. La course peut basculer à tout moment.
+- M On profite de ce moment d'accalmie pour admirer la région.
+  C Je note l'adresse pour les prochaines vacances.
+- C Un bon coureur change de position souvent. Le dos lui dira merci ce soir.
+- M Rien à signaler pour le moment sur le front de la course.
+  C C'est justement quand il ne se passe rien qu'il faut se méfier.
+- C Quatre-vingt-dix tours de pédales par minute. À la fin de la journée, ça en fait des milliers.
+- R Tout est calme ici. J'en profite pour saluer les amis qui nous regardent.
+- M Le vélo, c'est un sport d'équipe qui se gagne tout seul.
+  C Et qui se perd à plusieurs !
+- C Manger un peu, tout le temps. Celui qui attend d'avoir faim a déjà perdu.
+- M Vous nous rejoignez ? Installez-vous, vous n'avez pas manqué le meilleur.
+- C Le bon braquet, c'est celui qui tourne tout seul. Si on y pense, c'est qu'il est mauvais.
+- M On me demande souvent à quoi pensent les coureurs.
+  C À la prochaine bosse. Et au repas du soir, aussi.
+- C Le sommeil, c'est la moitié de l'entraînement. Et la moitié la plus agréable.
+- M Prenons le temps de regarder la route.
+  C Un bon bitume, bien lisse. Ça change tout, on gagne facilement un kilomètre à l'heure.
+- C On ne mouline pas trop, on n'écrase pas les pédales. La vérité est entre les deux.
+- M La journée est encore longue.
+  C C'est un sport de patience. On attend des heures pour jouer sa chance en une minute.
+- R Tout va bien de mon côté. Le réservoir est plein, et la vue est belle.
+- C Les pneus ne sont plus gonflés aussi fort qu'autrefois. Plus larges, plus souples, et on va plus vite.
+- M On me signale que tout se passe bien à l'arrière de la course.
+  C Alors profitons-en, ça ne dure jamais très longtemps.
+- C Le matin, au petit déjeuner, on mange des pâtes. Et le soir, on recommence.
+- R Une voiture d'équipe passe à côté de moi. Le directeur sportif a l'air bien silencieux.
+- M Regardez ces couleurs !
+  C Quand j'étais coureuse, je ne voyais rien de tout ça. Quel dommage.
+- C Après l'arrivée, la journée n'est pas finie : massage, repas, et au lit très tôt.
+- M Quel plaisir de vous retrouver sur ces routes.
+  C Et quel plaisir de ne pas avoir à pédaler, pour une fois !
+- C Un coureur professionnel roule plus de trente mille kilomètres par an. C'est presque le tour de la Terre.
+- R Le mécanicien passe la tête par la fenêtre. Un tour de clé, et c'est reparti. Du grand art.
+- C Dans une étape de montagne, on brûle plus de cinq mille calories. Imaginez les assiettes !
+
+## calme.savoir
+- M Le premier Tour de France est parti en dix-neuf cent trois. Ils étaient soixante au départ.
+  C Et vingt et un à l'arrivée. Avec des étapes de plus de quatre cents kilomètres !
+- M Pourquoi un maillot jaune ? Parce que le journal qui organisait le Tour était imprimé sur du papier jaune.
+- M En Italie, le maillot de leader est rose.
+  C Pour la même raison : c'est la couleur du journal qui a créé la course.
+- C Le maillot à pois du meilleur grimpeur date de dix-neuf cent soixante-quinze. À l'époque, on trouvait ça très laid !
+- M Le maillot vert récompense le classement par points. Il existe depuis dix-neuf cent cinquante-trois.
+- C On appelle lanterne rouge le dernier du classement, comme la lampe à l'arrière des trains.
+- M Liège, Bastogne, Liège est la plus vieille des grandes classiques. On la surnomme la Doyenne.
+- M L'enfer du Nord, ce n'était pas pour les pavés, au départ. C'était pour les paysages détruits par la guerre, en dix-neuf cent dix-neuf.
+- C À Roubaix, le vainqueur ne reçoit pas une coupe. Il reçoit un pavé, et il doit le porter à bout de bras !
+- M Milan, San Remo, c'est près de trois cents kilomètres. La plus longue des grandes classiques.
+  C Et tout se joue dans les dix dernières minutes. Quelle folie.
+- C Longtemps, les dérailleurs ont été interdits sur le Tour. On les a acceptés en dix-neuf cent trente-sept.
+- M Un vélo de course ne peut pas peser moins de six kilos huit cents. C'est le règlement.
+  C Certains mécaniciens doivent même ajouter du poids !
+- C Une bordure, c'est quand le vent souffle de côté. On se met en éventail, et ceux qui n'ont pas de place sont perdus.
+- M La musette, c'est le petit sac que l'on attrape au vol.
+  C Il faut viser juste, ralentir un peu, et surtout ne pas se la prendre dans le guidon.
+- C On dit qu'un coureur a la fringale quand il n'a plus de sucre dans le corps. D'un coup, plus rien. C'est horrible.
+- M Une montée hors catégorie, qu'est-ce que c'est exactement ?
+  C Une montée trop longue ou trop raide pour être classée avec les autres. Tout simplement.
+- C Sucer les roues, avoir la giclette, frotter : le peloton a son propre langage.
+- M Le Tour de Lombardie se court en octobre.
+  C La course des feuilles mortes. C'est très beau, et un peu triste aussi, car la saison se termine.
+- C Une coureuse ou un coureur de haut niveau a un cœur très lent au repos. Quarante battements par minute, parfois moins.
+- M Pourquoi se rasent-ils les jambes ?
+  C Pour soigner plus facilement les plaies, et pour les massages. Et aussi parce que tout le monde le fait !
+
+## calme.debut
+- M La course est encore jeune.
+  C On cherche ses repères, on échauffe la machine.
+- C Au début, tout paraît facile. C'est justement là qu'on dépense trop.
+- R Certains gardent encore les manchettes. Les muscles ont besoin d'un peu de temps pour chauffer.
+- M On trouve son rythme, on observe les autres.
+  C Et on cache son jeu. Personne ne va vous dire qu'il a de bonnes jambes.
+- C On garde un gilet, on le donnera à la voiture tout à l'heure.
+- M Le début de la course est souvent trompeur.
+  C C'est là que les échappées se forment, et il faut être attentif à tout.
+- R Beaucoup de sourires au départ. On en reparlera dans quelques heures.
+- C Le premier objectif, c'est de trouver sa place dans le peloton. Ça prend plus de temps qu'on ne croit.
+
+## calme.fin
+- M On entre dans le final de la course.
+  C Tout ce qui a été économisé aujourd'hui va se dépenser maintenant.
+- C Les meneurs ne quittent plus les premières places. Ils se surveillent du coin de l'œil.
+- R La vitesse a encore augmenté. Je le vois au compteur de la moto.
+- M L'arrivée se rapproche, et on ne sait toujours pas qui va gagner.
+  C C'est exactement pour ça qu'on est là !
+- C À partir de maintenant, on ne court plus avec ses jambes. On court avec ce qu'il en reste.
+- C On ne boit plus que de petites gorgées, et on vide ses poches. Il faut être léger.
+- R Les voitures d'équipe se rapprochent. Ça parle beaucoup dans les oreillettes.
+- M La tension monte d'un cran.
+  C On sent les coudes s'écarter. Personne ne veut céder sa place.
+- C Le finisseur, on le reconnaît maintenant : c'est celui que l'on n'a pas vu de la journée.
+- M Chaque virage compte, à présent.
+  C Les directeurs sportifs ont tout étudié. Les coureurs connaissent la fin par cœur.
+
+## calme.pluie
+- C Sous la pluie, on boit moins, et c'est une erreur. Le corps a toujours soif.
+- R Les visages sont noirs de boue. On ne reconnaît plus personne !
+- M Il pleut toujours sur la course.
+  C Certains détestent ça. D'autres, au contraire, ont déjà le sourire.
+- C Le froid, c'est l'ennemi des jambes. Il faut continuer à tourner, coûte que coûte.
+- C Sous la pluie, on dégonfle un peu les pneus. Ça accroche mieux.
+- M Drôle de temps pour faire du vélo.
+  C C'est dans ces journées-là que naissent les légendes. On se le répète pour se donner du courage.
+- R Mes lunettes sont pleines d'eau. Je n'ose pas imaginer les leurs.
+
+## calme.vent
+- C Quand il y a du vent, un équipier vaut de l'or.
+- R Ça souffle de côté. Le peloton se déploie en éventail sur la route.
+- M Le vent reste le grand adversaire du jour.
+  C On ne le voit pas, mais on ne sent que lui.
+- C Le vent de face, tout le monde souffre. Le vent de côté, seuls les malins s'en sortent.
+- R Les drapeaux sont tout droits, au bord de la route. Accrochez-vous !
+- C Quand ça souffle, on cherche la roue, mais un peu décalée. Il faut sentir d'où vient l'abri.
+
+## calme.plat
+- M La route est toute plate, et le compteur s'affole.
+  C Sur ce terrain, c'est l'aérodynamisme qui commande.
+- C Sur le plat, neuf dixièmes de l'effort servent à fendre l'air. Alors, on se fait tout petit.
+- R C'est une longue ligne droite. On voit la route trembler au loin.
+- C Rouler à plat, ce n'est pas se reposer. On ne s'arrête jamais de pédaler.
+- M Les kilomètres filent, sur ces routes toutes droites.
+  C Attention à l'ennui. C'est quand on s'endort que l'on tombe.
+- C Le dos bien plat, les coudes rentrés, la tête basse. On gagne des watts sans pédaler plus fort.
+- M On dirait une étape pour les sprinteurs.
+  C Leurs équipes n'ont aucun intérêt à laisser partir qui que ce soit.
+- R Au loin, je vois un clocher. Il n'a pas l'air de se rapprocher !
+
+---
+
+# Animaux et créatures
+
+## animaux.cow
+- M Et regardez ces vaches ! Elles sont aux premières loges !
+  C Elles n'ont pas l'air très impressionnées par la moyenne horaire.
+- M Les vaches ont levé la tête au passage du peloton.
+  C Elles, au moins, ne râlent pas quand ça va trop vite.
+- R Une vache me regarde passer. Je crois qu'elle préfère le vélo.
+
+## animaux.sheep
+- M Un troupeau de moutons au bord de la route. Voilà un autre peloton !
+  C Et celui-là roule bien groupé !
+- R Des moutons, juste à côté de nous ! Pourvu qu'ils ne traversent pas !
+- M Des moutons au bord de la route. Ils ont mis la laine, eux.
+
+## animaux.goat
+- R Il y a des chèvres au bord de la route. Voilà de vraies grimpeuses !
+- M Quelques chèvres nous observent.
+  C Voilà des spécialistes de la pente raide.
+
+## animaux.horse
+- M Des chevaux galopent le long de la course ! Quelle image superbe !
+- R Des chevaux au galop, à notre hauteur ! Et sans oreillette !
+- C Regardez ces chevaux. Ça, c'est de la puissance !
+
+## legende.trex
+- R! Mais... C'est un dinosaure ! Un vrai dinosaure ! Accélérez !
+  C En trente ans de vélo, je n'avais encore jamais vu ça.
+- R! Je confirme ! Il est grand, il a beaucoup de dents, et il court vite !
+
+## legende.dragon
+- M! Un dragon au-dessus de la course ! Mais ce n'était pas prévu au programme !
+  C Voilà une bonne raison de ne pas traîner en queue de peloton.
+- R! Le dragon a craché du feu ! Il fait soudain très chaud, ici !
+
+## legende.unicorn
+- R Une licorne au bord de la route... Je crois que je dois boire un peu d'eau.
+- M Est-ce que vous avez vu une licorne, vous aussi ?
+  C Je n'osais pas en parler.

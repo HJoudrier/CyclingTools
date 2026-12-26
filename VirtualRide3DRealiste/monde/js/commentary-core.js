@@ -1,13 +1,14 @@
 /* Virtual Ride 3D Réaliste — commentaires de la course, partie calcul (testée sous Node). RaceReader lit la course image après image et en tire ce
-   qu'un commentateur raconterait (attaque, écart, jonction, col, sprint, chute, arrivée…) ; Booth choisit quand parler et avec quelles répliques
+   qu'un commentateur raconterait (attaque, écart, jonction, col, sprint, chute, arrivée… et la route qui vient : js/commentary-course.js) ; Booth choisit quand parler et avec quelles répliques
    (js/commentary-lines.js). Le jeu des voix est dans js/commentary.js. */
-import { SCENES, GAPS, KMS, COUNTS } from './commentary-lines.js';
+import { SCENES, valuesOf } from './commentary-lines.js';
+import { announce, big, enter, over, programme } from './commentary-course.js';
 
 const SPLIT = 5;           // s : écart qui sépare deux groupes
 const BIKE = 1.8;          // m
 const HOLD = 4;            // s de course : une situation doit durer pour être annoncée
 const FIELD = 6;           // coureurs : en dessous, on ne parle ni de peloton ni d'échappée
-const REPEAT = 900;        // s : une phrase d'ambiance ne revient pas avant
+const REPEAT = 5400;       // s : une phrase d'ambiance ne revient pas avant
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 /** Groupes de l'avant vers l'arrière : [{ids, n, head, tail, v}] ; les coureurs arrivés, arrêtés et les fantômes n'en sont pas. */
@@ -21,13 +22,17 @@ export function groupsOf(riders) {
   return out;
 }
 
-const counted = (base, n) => (COUNTS.some(([c]) => c === n) || SCENES[base + '.' + n] ? `${base}.${n}` : base + '.n');
+const counted = (base, n) => (SCENES[base + '.' + n] ? `${base}.${n}` : base + '.n');
+const WET = { pluie: 1, orage: 1, neige: 1 };
 
 /**
- * read(dt, o) rend les événements de l'image : [{type, keys (clés de SCENES, dites à la suite), prio, ttl (s réelles avant d'être périmé), ok(sit)}].
+ * read(dt, o) rend les événements de l'image : [{type, keys (clés de SCENES, dites à la suite), prio, ttl (s réelles avant d'être périmé), ok(sit),
+ * long (description que l'on coupe pour une vraie nouvelle)}]. Une clé peut imposer sa voix : « longueur.3000@meneur ».
  * o : {t (s de course), k (s de course par seconde réelle), run, me (id), end (abscisse de l'arrivée), s0 (départ), riders: [{id, s, v, kind, fin, st, down}],
- *      grade (pente en tête), koms: [{s0, s1, cat}], sprints: [s], feeds: [{s0}], sectors: [{s0, title}], sky (temps qu'il fait), wind (m/s)}.
- * `sit` garde la situation : {field, big, lead, left, front (coureurs devant le peloton), gap (s), lost, meFront, groups}.
+ *      grade (pente en tête), koms: [{s0, s1, cat}], sprints: [s], feeds: [{s0}], sectors: [{s0, title}], sky (temps qu'il fait), wind (m/s),
+ *      book (livre de route, js/commentary-course.js : remplace koms et sectors)}.
+ * `sit` garde la situation : {field, big, lead, left, front (coureurs devant le peloton), gap (s), lost, meFront, groups, part (part du parcours faite en tête), here (lieu où
+ * se trouve la tête)}.
  */
 export class RaceReader {
   constructor() { this.sit = null; this.reset(); }
@@ -36,13 +41,14 @@ export class RaceReader {
   reset() {
     this.t = null; this.pel = null; this.away = new Set(); this.front = 0; this.seen = 0; this.held = 0; this.lost = 0; this.lostSeen = 0; this.lostHeld = 0; this.meBack = false; this.meHeld = 0;
     this.gapSaid = null; this.gapAt = -1e9; this.s = null; this.sky = null; this.windAt = -1e9; this.steepAt = -1e9; this.down = new Set(); this.stop = new Map(); this.stopAt = -1e9;
-    this.fin = null; this.won = false; this.finals = false; this.clock = 0; this.fresh = true;
+    this.fin = null; this.won = false; this.finals = false; this.clock = 0; this.fresh = true; this.told = new Set(); this.plan = false;
   }
 
   _situation(o) {
-    const riders = o.riders.filter((r) => r.kind !== 'ghost'), G = groupsOf(riders), S = { t: o.t, run: o.run, k: o.k || 1, grade: o.grade || 0, field: riders.length, big: riders.length >= FIELD, groups: G, front: 0, gap: 0, lost: 0, flip: false, meFront: false, meBack: false, lead: 0, left: Infinity, duel: 1 };
+    const riders = o.riders.filter((r) => r.kind !== 'ghost'), G = groupsOf(riders), S = { t: o.t, run: o.run, k: o.k || 1, grade: o.grade || 0, field: riders.length, big: riders.length >= FIELD, groups: G, front: 0, gap: 0, lost: 0, flip: false, meFront: false, meBack: false, lead: 0, left: Infinity, duel: 1, part: 0, here: null, sky: o.sky, wind: o.wind || 0 };
     if (!G.length) return S;
-    S.lead = G[0].head; S.left = o.end - S.lead; S.duel = G[0].n;
+    S.lead = G[0].head; S.left = o.end - S.lead; S.duel = G[0].n; S.part = (S.lead - o.s0) / Math.max(1, o.end - o.s0);
+    if (o.book) for (const x of o.book.items) if (x.name && S.lead >= x.s0 && S.lead < x.s1) S.here = x.name;
     // le peloton : le groupe qui garde le plus de l'ancien ; s'il s'est éparpillé, le plus gros
     let p = 0, best = -1;
     if (this.pel) G.forEach((g, i) => { let c = 0; for (const id of g.ids) if (this.pel.has(id)) c++; if (c > best) { best = c; p = i; } });
@@ -57,7 +63,7 @@ export class RaceReader {
   }
 
   read(dt, o) {
-    const E = [], say = (type, prio, ttl, keys, ok) => E.push({ type, prio, ttl, keys: keys.filter(Boolean), ok });
+    const E = [], say = (type, prio, ttl, keys, ok, long) => { const k = keys.filter(Boolean); if (k.length) E.push({ type, prio, ttl, keys: k, ok, long: !!long }); };
     if (!o.riders.length) return E;
     // reprise, nouveau départ, son rallumé après un moment : on regarde sans rien dire
     const jump = this.t !== null && (o.t < this.t - 2 || o.t - this.t > 12 + 4 * dt * (o.k || 1));
@@ -110,9 +116,9 @@ export class RaceReader {
     if (this.meHeld > HOLD) { this.meBack = S.meBack; this.meHeld = 0; if (S.meBack && !final) say('lache', 58, 15, ['joueur.lache'], (x) => x.meBack); }
     // l'écart, quand il passe tout près d'une valeur ronde différente de la dernière annoncée
     if (this.front && S.front === this.front && this.clock - this.gapAt > 40 && S.left > 800) {
-      const near = GAPS.find(([g]) => Math.abs(S.gap - g) <= Math.max(3, 0.06 * g));
-      if (near && near[0] !== this.gapSaid) {
-        const g = near[0], up = this.gapSaid === null || g > this.gapSaid;
+      const g = valuesOf('ecart.plus').find((x) => Math.abs(S.gap - x) <= Math.max(3, 0.06 * x));
+      if (g && g !== this.gapSaid) {
+        const up = this.gapSaid === null || g > this.gapSaid;
         this.gapSaid = g; this.gapAt = this.clock;
         const view = up ? (g >= 300 ? 'ecart.grand.avis' : S.front > 1 ? 'ecart.monte.avis' : 'ecart.monte.seul') : S.left < 10000 && g <= 45 ? 'ecart.baisse.fin' : 'ecart.baisse.avis';
         say('ecart', 45, 12, [`ecart.${up ? 'plus' : 'moins'}.${g}`, view], (x) => x.front > 0 && Math.abs(x.gap - g) <= Math.max(6, 0.12 * g));
@@ -125,7 +131,8 @@ export class RaceReader {
     const a = this.s, b = S.lead; this.s = Math.max(a, b);
     if (b <= a) return;
     const at = (x) => a < x && b >= x, L = o.end - o.s0;
-    for (const c of o.koms || []) {
+    if (o.book) this._book(o.book, a, b, o, S, say);
+    for (const c of (o.book ? null : o.koms) || []) {
       if (at(c.s0)) say('col', 48, 15, ['col.pied.' + clamp(c.cat, 0, 4), c.cat <= 2 ? 'col.dur.avis' : 'col.facile.avis'], (x) => x.lead < c.s1 - 300);
       if (c.s1 < o.end - 200) {
         if (c.s1 - c.s0 > 3000 && at(c.s1 - 1000)) say('approche', 40, 6, ['col.approche'], (x) => x.lead < c.s1 - 500);
@@ -137,12 +144,31 @@ export class RaceReader {
       if (at(s)) say('sprint', 52, 6, ['sprint.passage']);
     }
     for (const z of o.feeds || []) if (at(z.s0)) say('ravito', 38, 8, ['ravito']);
-    for (const z of o.sectors || []) if (at(z.s0)) { if (z.title.startsWith('SECTEUR')) say('paves', 60, 10, ['paves']); else say('gravier', 44, 8, ['gravier']); }
-    for (const [n] of KMS) if (n * 1000 < L - 500 && at(o.end - n * 1000)) say('km', n <= 5 ? 62 : 36, 15, ['km.' + n, n <= 20 && n !== 2 ? 'km.avis' : null], (x) => x.left > n * 850);
+    for (const z of (o.book ? null : o.sectors) || []) if (at(z.s0)) { if (z.title.startsWith('SECTEUR')) say('paves', 60, 10, ['paves']); else say('gravier', 44, 8, ['gravier']); }
+    for (const n of valuesOf('km')) if (n * 1000 < L - 500 && at(o.end - n * 1000)) say('km', n <= 5 ? 62 : 36, 15, ['km.' + n, n <= 20 && n !== 2 ? 'km.avis' : null], (x) => x.left > n * 850);
     if (L > 12000 && at(o.end - L / 2)) say('mi', 34, 15, ['mi']);
     if (L > 1500 && at(o.end - 1000)) say('flamme', 80, 6, ['flamme', S.field < 2 ? null : S.duel > 1 ? 'flamme.groupe' : 'flamme.seul'], (x) => x.left > 500);
     if (!this.finals && S.field > 1 && S.left < 300 && S.left > 60) { this.finals = true; say('final', 84, 3, [S.duel > 1 ? 'final.groupe' : 'final.seul'], (x) => x.left > 40); }
     if (S.grade > 0.1 && this.clock - this.steepAt > 420) { this.steepAt = this.clock; say('pente', 30, 6, ['pente'], (x) => x.grade > 0.08); }
+  }
+
+  /* la route qui vient : le programme, puis chaque montée et chaque secteur, annoncés, abordés, quittés */
+  _book(B, a, b, o, S, say) {
+    const at = (x) => a < x && b >= x, voice = () => (Math.random() < 0.65 ? 'meneur' : 'consultante');
+    if (!this.plan && this.clock > 40) { this.plan = true; if (S.part < 0.06 && o.t < 1800) say('programme', 43, 40, programme(B), null, true); }
+    B.items.forEach((x, i) => {
+      const prev = B.items[i - 1], far = big(x) ? (x.type === 'montee' ? 3000 : 2000) : 1000;
+      // pas avant d'avoir quitté l'élément précédent ; trop près, l'annonce se fait en entrant ; un petit bout de chemin sans nom n'en a pas
+      const from = Math.max(x.s0 - far, prev ? prev.s1 + 60 : -Infinity);
+      if (x.place && x.place.major && x.s0 - 10000 > o.s0 + 5000 && !x.again && at(x.s0 - 10000)) say('annonce10', 42, 20, ['annonce.10', 'annonce|' + x.name], (q) => q.lead < x.s0 - 8500, true);
+      if (x.s0 - from >= 500 && (x.name || x.type === 'montee' || x.len >= 400) && at(from)) { this.told.add(x); say('annonce', big(x) ? 49 : 44, 25, announce(x, x.s0 - from, voice()), (q) => q.lead < x.s0 - 250, true); }
+      if (at(x.s0)) say(x.type === 'montee' ? 'col' : x.kind === 'paves' ? 'paves' : 'gravier', x.type === 'secteur' ? (x.stars >= 4 ? 61 : 54) : big(x) ? 56 : 46, 14, enter(x, this.told.has(x), voice()), (q) => q.lead < Math.min(x.s1, x.s0 + 1500), !this.told.has(x));
+      const top = x.type === 'montee' && x.s1 < o.end - 200, long = x.s1 - x.s0;
+      if (x.type === 'montee' && long > 5000 && at((x.s0 + x.s1) / 2)) say('mipente', 31, 12, ['montee.mi']);
+      if (top && long > 3000 && at(x.s1 - 1000)) say('approche', 40, 6, ['col.approche'], (q) => q.lead < x.s1 - 500);
+      if (top && at(x.s1)) { const D = over(x); say('sommet', 52, 12, ['col.sommet', ...(D.length ? D : ['col.sommet.avis'])], (q) => q.lead < x.s1 + 1200); }
+      if (x.type === 'secteur' && (x.stars >= 3 || !(i % 3)) && at(x.s1)) say('sortie', 32, 6, ['secteur.fin'], (q) => q.lead < x.s1 + 400);
+    });
   }
 
   _incidents(dr, o, S, say) {
@@ -188,8 +214,14 @@ export function quietKeys(sit, place) {
   if (sit.big && place.village > 0.5) k.push('calme.village');
   if (sit.field > 1 && sit.grade > 0.045) k.push('calme.montee');
   if (sit.field > 1 && sit.grade < -0.045) k.push('calme.descente');
+  if (sit.here && SCENES['recit|' + sit.here]) k.unshift('recit|' + sit.here);
+  if (sit.field > 1 && WET[sit.sky]) k.push('calme.pluie');
+  if (sit.field > 1 && sit.wind > 7) k.push('calme.vent');
+  if (sit.field > 1 && sit.part > 0 && sit.part < 0.12) k.push('calme.debut');
+  if (sit.big && sit.part > 0.75 && sit.left > 2000 && sit.left < 25000) k.push('calme.fin');
   if (sit.big && sit.left > 3000) k.push(sit.front ? 'calme.echappee' : 'calme.peloton');
-  if (sit.field > 1) k.push('calme.route');
+  if (sit.field > 1 && Math.abs(sit.grade) < 0.008) k.push('calme.plat');
+  if (sit.field > 1) k.push('calme.route', 'calme.savoir');
   return k;
 }
 
@@ -201,19 +233,24 @@ export class Booth {
     for (const e of events) { this.list = this.list.filter((x) => x.type !== e.type); this.list.push(Object.assign({ at: now }, e)); }
   }
 
+  /** Phrases dites, de la plus ancienne à la plus récente ; remember : les reprendre d'une course précédente, elles reviendront en dernier. */
+  heard() { return [...this.said].sort((a, b) => a[1] - b[1]).map((x) => x[0]); }
+  remember(ids) { ids.forEach((id, i) => { if (!this.said.has(id)) this.said.set(id, i - ids.length - 1e6); }); }
+
   /** Un échange de la clé, celui qui a été dit il y a le plus longtemps ; fresh : seulement s'il n'a pas été dit depuis longtemps. */
   _pick(key, now, fresh) {
-    const L = (SCENES[key] || []).map((ex) => ({ ex, t: this.said.has(ex[0].id) ? this.said.get(ex[0].id) : -1e9, r: this.rnd() })).filter((x) => !fresh || now - x.t > REPEAT);
+    const [k, voice] = key.split('@'), all = SCENES[k] || [], mine = voice ? all.filter((ex) => ex[0].voice === voice) : all;
+    const L = (mine.length ? mine : all).map((ex) => ({ ex, t: this.said.has(ex[0].id) ? this.said.get(ex[0].id) : -1e9, r: this.rnd() })).filter((x) => !fresh || now - x.t > REPEAT);
     L.sort((a, b) => a.t - b.t || a.r - b.r);
     return L.length ? L[0].ex : null;
   }
 
-  _scene(keys, prio, now) {
+  _scene(keys, prio, now, long) {
     const lines = [];
-    // deux répliques de suite de la même voix : on garde la première (personne ne se répond à lui-même)
-    for (const k of keys) { const ex = this._pick(k, now); if (ex && !(lines.length && lines[lines.length - 1].voice === ex[0].voice && ex[0].voice !== 'meneur')) lines.push(...ex); }
+    // deux répliques de suite de la même voix : on garde la première (personne ne se répond à lui-même) ; une description, elle, va jusqu'au bout
+    for (const k of keys) { const ex = this._pick(k, now); if (ex && (long || !(lines.length && lines[lines.length - 1].voice === ex[0].voice && ex[0].voice !== 'meneur'))) lines.push(...ex); }
     for (const l of lines) this.said.set(l.id, now);
-    this.prio = prio; this.last = now; this.wait = 16 + 22 * this.rnd();
+    this.prio = long ? Math.min(prio, 20) : prio; this.last = now; this.wait = 16 + 22 * this.rnd();
     return lines.length ? { lines, prio } : null;
   }
 
@@ -227,7 +264,7 @@ export class Booth {
       // le vainqueur est connu : plus rien de ce qui précède n'a d'intérêt
       this.list = best.prio >= 98 ? [] : this.list.filter((e) => e !== best);
       if (best.prio >= 98) this.over = true; else if (best.type === 'depart') this.over = false;
-      const sc = this._scene(best.keys, best.prio, now);
+      const sc = this._scene(best.keys, best.prio, now, best.long);
       return sc && Object.assign(sc, { cut: speaking });
     }
     if (speaking || best || !sit.run || this.over) return null;
@@ -235,9 +272,11 @@ export class Booth {
     if (now - this.last < this.wait) return null;
     const keys = quietKeys(sit, place).filter((k) => this._pick(k, now, true));
     if (!keys.length) { this.last = now; return null; }
-    // ce qu'on a sous les yeux d'abord
-    const k = keys[Math.floor(Math.pow(this.rnd(), 1.6) * keys.length)];
-    const ex = this._pick(k, now, true);
+    // ce qu'on a sous les yeux d'abord ; et plutôt un sujet où il reste des choses jamais dites
+    const L = keys.map((k, i) => { const ex = this._pick(k, now, true); return { ex, w: (this.said.has(ex[0].id) ? 0.25 : 1) * SCENES[k].length ** 0.5 / (1 + 0.35 * i) }; });
+    let x = this.rnd() * L.reduce((a, b) => a + b.w, 0), n = 0;
+    while (n < L.length - 1 && (x -= L[n].w) > 0) n++;
+    const ex = L[n].ex;
     for (const l of ex) this.said.set(l.id, now);
     this.prio = 10; this.last = now; this.wait = 16 + 22 * this.rnd();
     return { lines: ex, prio: 10, cut: false };

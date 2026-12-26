@@ -1,4 +1,4 @@
-"""Enregistre les commentateurs de la course : chaque réplique de js/commentary-lines.js devient sons/voix/<id>.mp3 (voix de synthèse Supertonic 3).
+"""Enregistre les commentateurs de la course : chaque réplique de commentaires/*.md (lus par js/commentary-lines.js) devient sons/voix/<id>.mp3 (voix de synthèse Supertonic 3).
 N'enregistre que ce qui manque et retire les fichiers dont la réplique n'existe plus ; --tout refait tout ; --part 0/4 : une part du travail ;
 --seules id1,id2 : refait ces répliques-là.
 
@@ -24,9 +24,21 @@ VOIX = {
 }
 
 
+# noms étrangers écrits comme un commentateur français les dit (mots entiers)
+NOMS = {
+    'puerto': 'pouerto', 'colle': 'collé', 'coll': 'col', 'Monte': 'Monté', 'muro': 'mouro', 'Poggio': 'Podjio', 'Cipressa': 'Tchipressa', 'Ghisallo': 'Guizallo', 'Civiglio': 'Tchivilio', 'Giau': 'Djaou',
+    'Finestre': 'Finestré', 'Falzarego': 'Falzarégo', 'Giovo': 'Djovo', 'Ceneri': 'Tchénéri', 'Pieve': 'Piévé', 'Tolfe': 'Tolfé', 'Sante': 'Santé', 'Angliru': 'Anglirou', 'Mundo': 'Moundo', 'Duque': 'Douqué',
+    'Morredero': 'Morédéro', 'Locubín': 'Locoubine', 'Gane': 'Gané', 'Jebel': 'Djebel', 'Hafeet': 'Hafit', 'Willunga': 'Ouilounga', 'Wickham': 'Ouicam', 'Hill': 'Hil', 'Blockhaus': 'Blocaousse', 'Wildhaus': 'Vildaousse',
+    'Quérénaing': 'Quérénin', 'Maing': 'Min', 'Haveluy': 'Avelui', 'Wallers': 'Valère',
+}
+
+
 def prononce(texte):
-    """Ce que l'on donne au moteur : le « s » de « plus » est muet (« plus que deux », « plus fort »), il le fait parfois entendre. Restent « de plus » et « en plus »."""
-    return re.sub(r'(?<!\bde )(?<!\ben )\b([Pp])lus\b', r'\1lu', texte)
+    """Ce que l'on donne au moteur : les noms étrangers selon NOMS et la finale de « -berg » ; et le « s » muet de « plus » (« plus que deux », « plus fort »),
+    qu'il fait parfois entendre. Restent « de plus », « en plus » et la liaison (« le plus usant »)."""
+    texte = re.sub(r"[\wÀ-ÿ]+", lambda m: NOMS.get(m[0], re.sub(r'berg$', 'bergue', m[0])), texte)
+    texte = re.sub(r'\b([Dd])ix-sept\b', r'\1issette', texte)      # sinon il dit « dix, sept »
+    return re.sub(r'(?<!\bde )(?<!\ben )\b([Pp])lus\b(?! [aeiouyàâéèêîôû])', r'\1lu', texte)
 
 
 def charger(d):
@@ -38,7 +50,8 @@ def charger(d):
 def dire(tts, r):
     num, pose, action, filtres = VOIX[r['voice']]
     g = so.GenerationConfig()
-    g.sid, g.speed, g.num_steps, g.extra = num, action if r['hot'] else pose, 16, {'lang': 'fr'}
+    # une phrase courte (un nom, un chiffre) est dite plus posément : elle passe trop vite sinon
+    g.sid, g.speed, g.num_steps, g.extra = num, (action if r['hot'] else pose) * (0.88 if len(r['text']) < 48 else 1), 16, {'lang': 'fr'}
     a = tts.generate(prononce(r['text']), g)
     x = np.array(a.samples, '<f4')
     fort = np.flatnonzero(np.abs(x) > 0.01)
@@ -51,7 +64,7 @@ def dire(tts, r):
     y *= 0.126 / np.sqrt(np.mean(y[blocs > 0.25 * blocs.max()] ** 2))
     y = np.tanh(y * 1.1) / 1.1
     n = 240; y[:n] *= np.linspace(0, 1, n); y[-n:] *= np.linspace(1, 0, n)
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(CADENCE), '-ac', '1', '-i', '-', '-map_metadata', '-1', '-c:a', 'libmp3lame', '-b:a', '56k', str(SORTIE / f"{r['id']}.mp3")],
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(CADENCE), '-ac', '1', '-i', '-', '-map_metadata', '-1', '-c:a', 'libmp3lame', '-b:a', '40k', str(SORTIE / f"{r['id']}.mp3")],
                    input=y.astype('<f4').tobytes(), check=True)
 
 
@@ -64,7 +77,7 @@ def main():
     a = p.parse_args()
     k, n = map(int, a.part.split('/'))
     url = (ICI / 'js' / 'commentary-lines.js').as_uri()
-    lignes = json.loads(subprocess.run(['node', '--no-warnings', '--input-type=module', '-e', f'import {{ allLines }} from "{url}"; console.log(JSON.stringify(allLines()))'], stdout=subprocess.PIPE, check=True).stdout)
+    lignes = json.loads(subprocess.run(['node', '--no-warnings', '--input-type=module', '-e', f'import {{ allLines, ready }} from "{url}"; await ready; console.log(JSON.stringify(allLines()))'], stdout=subprocess.PIPE, check=True).stdout)
     SORTIE.mkdir(parents=True, exist_ok=True)
     garde = {r['id'] for r in lignes}
     if k == 0:

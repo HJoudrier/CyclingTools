@@ -8,12 +8,12 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 
 const MONDE = path.join(__dirname, '..', 'VirtualRide3DRealiste', 'monde');
-const imp = (f) => import(pathToFileURL(path.join(MONDE, 'js', f)).href);
+const imp = async (f) => { const m = await import(pathToFileURL(path.join(MONDE, 'js', f)).href); if (m.ready) await m.ready; return m; };
 const FIN = 100000;
 
 /** Course jouée d'avance : 20 coureurs à 10 m/s, dont `n` échappés qui prennent de l'avance ; step(s) avance d'une seconde de course à la fois. */
 async function course(opt = {}) {
-  const { RaceReader } = await imp('commentary-core.js'), R = new RaceReader(), all = [];
+  await imp('commentary-lines.js'); const { RaceReader } = await imp('commentary-core.js'), R = new RaceReader(), all = [];
   const riders = Array.from({ length: opt.field || 20 }, (_, i) => ({ id: 'r' + i, s: (opt.at || 0) + 40 - i * 2, v: 10, kind: 'bot' }));
   const o = { t: opt.t || 0, k: 1, run: true, me: 'r5', end: FIN, s0: 0, riders, grade: 0, koms: [], sprints: [], feeds: [], sectors: [], sky: 'soleil', wind: 2, ...opt.road };
   const step = (n, f) => { const out = []; for (let i = 0; i < n; i++) { o.t += 1; for (const r of riders) if (!r.fin && !r.st) r.s += r.v; if (f) f(o); out.push(...R.read(1, o)); } all.push(...out); return out; };
@@ -89,7 +89,7 @@ test('commentaires : cols, sprints, pavés et kilomètres au passage de la tête
 });
 
 test('commentaires : la cabine ne coupe la parole que pour l\'important, oublie ce qui n\'est plus vrai, et ne se répète pas', async () => {
-  const { Booth } = await imp('commentary-core.js'); let x = 7; const rnd = () => (x = (x * 16807) % 2147483647) / 2147483647;
+  await imp('commentary-lines.js'); const { Booth } = await imp('commentary-core.js'); let x = 7; const rnd = () => (x = (x * 16807) % 2147483647) / 2147483647;
   const B = new Booth(rnd), sit = { run: true, big: true, field: 20, front: 0, gap: 0, grade: 0, left: 50000 }, place = {};
   B.push([{ type: 'attaque', prio: 70, ttl: 20, keys: ['attaque.3', 'attaque.loin'], ok: (s) => s.front > 0 }], 0);
   assert.equal(B.next(0.1, false, sit, place), null, 'l\'échappée n\'existe déjà plus');
@@ -104,17 +104,81 @@ test('commentaires : la cabine ne coupe la parole que pour l\'important, oublie 
 });
 
 test('commentaires : trois voix, toutes les clés existent, et chaque réplique a son enregistrement (sinon : tools/voix.py)', async () => {
-  const { SCENES, allLines, GAPS, KMS } = await imp('commentary-lines.js'), L = allLines(), dir = path.join(MONDE, 'sons', 'voix');
+  const { SCENES, allLines, valuesOf } = await imp('commentary-lines.js'), L = allLines(), dir = path.join(MONDE, 'sons', 'voix');
   assert.deepEqual([...new Set(L.map((l) => l.voice))].sort(), ['consultante', 'meneur', 'moto']);
   assert.deepEqual(fs.readdirSync(dir).sort(), L.map((l) => l.id + '.mp3').sort());
   for (const f of fs.readdirSync(dir)) assert.ok(fs.statSync(path.join(dir, f)).size > 3000, f);
   // clés écrites en toutes lettres dans le lecteur de course
-  const src = fs.readFileSync(path.join(MONDE, 'js', 'commentary-core.js'), 'utf8');
-  for (const [, k] of src.matchAll(/'((?:depart|attaque|ecart|repris|seul|cassure|col|sprint|ravito|paves|gravier|mi|km|flamme|final|arrivee|joueur|calme|arret|chute|pente|vent|eclaircie)(?:\.[a-z0-9]+)*)'/g)) assert.ok(SCENES[k] || /^(attaque|km|sprint|col|chute|arrivee|joueur|ecart|final)$/.test(k), k);
+  const src = ['commentary-core.js', 'commentary-course.js'].map((f) => fs.readFileSync(path.join(MONDE, 'js', f), 'utf8')).join('\n');
+  for (const [, k] of src.matchAll(/'((?:depart|attaque|ecart|repris|seul|cassure|col|sprint|ravito|paves|gravier|mi|km|flamme|final|arrivee|joueur|calme|arret|chute|pente|vent|eclaircie|annonce|programme|montee|descente|secteur|reste)(?:\.[a-z0-9]+)*)'/g)) assert.ok(SCENES[k] || valuesOf(k).length || /^(attaque|km|sprint|col|chute|arrivee|joueur|ecart|final|secteur|programme|montee|descente)$/.test(k), k);
   for (const w of ['fin', 'col', 'loin', 'milieu']) assert.ok(SCENES['attaque.' + w]);
-  for (const [g] of GAPS) assert.ok(SCENES['ecart.plus.' + g] && SCENES['ecart.moins.' + g]);
-  for (const [n] of KMS) assert.ok(SCENES['km.' + n]);
+  assert.ok(valuesOf('ecart.plus').length > 10); assert.deepEqual(valuesOf('ecart.plus'), valuesOf('ecart.moins')); assert.ok(valuesOf('km').length > 8);
+  for (const q of ['longue', 'reguliere', 'irreguliere', 'mur', 'finit.raide', 'commence.raide', 'roulante', 'pavee', 'mi']) assert.ok(SCENES['montee.' + q], q);
+  for (const q of ['technique', 'rapide', 'raide']) assert.ok(SCENES['descente.' + q], q);
   for (const s of ['pluie', 'orage', 'neige']) assert.ok(SCENES[s]);
+});
+
+test('commentaires : textes lus dans commentaires/*.md — nombres en toutes lettres, tableaux de lieux, récits rattachés à un lieu', async () => {
+  const L = await imp('commentary-lines.js'), say = (k) => (L.SCENES[k] || []).map((e) => e[0].text).join(' / ');
+  assert.deepEqual([0, 21, 71, 80, 81, 92, 200, 201, 1000, 1994].map(L.words), ['zéro', 'vingt et un', 'soixante et onze', 'quatre-vingts', 'quatre-vingt-un', 'quatre-vingt-douze', 'deux cents', 'deux cent un', 'mille', 'mille neuf cent quatre-vingt-quatorze']);
+  assert.match(say('ecart.moins.60'), /plus qu'une minute/); assert.match(say('ecart.plus.90'), /une minute trente/); assert.match(say('longueur.13000'), /[Tt]reize kilomètres/);
+  assert.match(say('pente.moyenne.7.5'), /sept virgule cinq pour cent/i); assert.match(say('denivele.1100'), /mille cent mètres/);
+  for (const r of L.allLines()) { assert.doesNotMatch(r.text, /[{}\d]|\bque une?\b|\bde une?\b/, r.text); assert.match(r.text, /[.!?…]$/, r.text); }
+  const names = new Set(L.PLACES.map((p) => p.name));
+  for (const k of Object.keys(L.SCENES)) if (k.startsWith('recit|')) assert.ok(names.has(k.slice(6)), 'récit sans lieu : ' + k);
+  for (const n of ['la trouée d\'Arenberg', 'le Carrefour de l\'Arbre', 'Mons-en-Pévèle', 'le Vieux Quaremont', 'le Koppenberg', 'le mur de Grammont', 'le mur de Huy', 'le Poggio', 'le col du Tourmalet', 'le mont Ventoux', 'l\'Alpe d\'Huez', 'le passo Giau', 'l\'Angliru', 'Monte Sante Marie']) assert.ok(names.has(n), n);
+  for (const p of L.PLACES) { assert.ok(p.len >= 200 && p.len < 45000 && [...p.a, ...p.b].every(Number.isFinite), p.name); assert.ok(L.SCENES['annonce|' + p.name], p.name); if (p.avg) assert.ok(p.avg < 20 && (!p.max || p.max >= p.avg), p.name); }
+  // ajouter une ligne suffit : section, échange à deux voix, tableau
+  assert.deepEqual(L.sections('# t\n## a.b\ntexte libre\n- M! Un !\n  C Deux.\n- R Trois.'), [['a.b', [['M! Un !', 'C Deux.'], ['R Trois.']]]]);
+});
+
+/** Tracé de théâtre : 5 km de plat vers le nord, la montée du lieu (tout droit), puis `after` m ; back : dans l'autre sens. */
+function track(p, after = 5000, back = false) {
+  const M = 1 / 111195, mid = Math.cos(p.a[0] * Math.PI / 180), d = Math.hypot(p.b[0] - p.a[0], (p.b[1] - p.a[1]) * mid) / M, u = [(p.b[0] - p.a[0]) / d, (p.b[1] - p.a[1]) / d], k = p.len / d, out = [], up = p.len * (p.avg || 0) / 100;
+  // le chemin réel est plus long que la ligne droite : zigzags de 40 m
+  const at = (x, side) => ({ lat: p.a[0] + u[0] * x - u[1] * mid * side, lon: p.a[1] + u[1] * x + u[0] / mid * side }), z = 20 * Math.sqrt(Math.max(0, k * k - 1));
+  for (let x = -5000; x < 0; x += 20) out.push({ ...at(x, 0), ele: 200 });
+  for (let x = 0, i = 0; x < d; x += 20, i++) out.push({ ...at(x, i % 2 ? z : 0), ele: 200 + up * x / d });
+  for (let x = 0; x <= after; x += 20) out.push({ ...at(d + x, 0), ele: 200 + up - (up ? Math.min(up, x * 0.06) : 0) });
+  return back ? out.reverse() : out;
+}
+
+test('commentaires : une montée connue est reconnue dans son sens, décrite avec ses chiffres, et remplace le grand prix de la montagne', async () => {
+  const { PLACES, SCENES } = await imp('commentary-lines.js'), C = await imp('commentary-course.js'), p = PLACES.find((q) => q.name === 'l\'Alpe d\'Huez'), pts = track(p);
+  const B = C.roadbook({ pts, length: 0, toS: (d) => d, koms: [{ s0: 5200, s1: 5000 + p.len - 100, cat: 0 }], sectors: [] }), x = B.items[0];
+  assert.equal(B.items.length, 1); assert.equal(x.name, 'l\'Alpe d\'Huez'); assert.equal(x.cat, 0); assert.ok(Math.abs(x.s0 - 5000) < 400, x.s0); assert.ok(x.down);
+  const texts = C.announce(x, 3000, 'meneur').map((k) => SCENES[k.split('@')[0]][0][0].text).join(' ');
+  assert.match(texts, /l'Alpe d'Huez/); assert.match(texts, /kilomètres/); assert.match(texts, /pour cent/); assert.match(texts, /mille .*mètres/);
+  assert.equal(C.findPlaces(C.profile(track(p, 5000, true))).filter((f) => f.place === p).length, 0, 'descendue, elle n\'est pas une montée');
+  const top = C.roadbook({ pts: track(p, 0), length: 0, toS: (d) => d, koms: [], sectors: [] }).items[0]; assert.ok(top.finish); assert.ok(C.announce(top, 3000, 'meneur').includes('annonce.arrivee'));
+});
+
+test('commentaires : un secteur pavé est nommé, avec ses étoiles et sa longueur ; un secteur inconnu est décrit sans nom', async () => {
+  const { PLACES } = await imp('commentary-lines.js'), C = await imp('commentary-course.js'), p = PLACES.find((q) => q.name === 'la trouée d\'Arenberg');
+  const B = C.roadbook({ pts: track(p), length: 0, toS: (d) => d, koms: [], sectors: [{ s0: 1000, s1: 2200, title: 'SECTEUR PAVÉ' }, { s0: 5000, s1: 5000 + p.len, title: 'SECTEUR PAVÉ' }] }), [a, b] = B.items;
+  assert.equal(a.name, null); assert.deepEqual(C.announce(a, 1000, 'meneur'), ['annonce.paves', 'secteur.longueur.1200']);
+  assert.equal(b.name, p.name); assert.equal(b.stars, 5); const K = C.announce(b, 2000, 'meneur');
+  for (const k of ['annonce|' + p.name, 'secteur.longueur.2300', 'secteur.etoiles.5', 'annonce.cle']) assert.ok(K.includes(k), k);
+  assert.ok(C.enter(b, true, 'meneur').includes('recit|' + p.name));
+});
+
+test('commentaires : profil d\'une montée — régulière, irrégulière, mur, fin raide — et relief manquant', async () => {
+  const C = await imp('commentary-course.js'), road = (g) => { const pts = []; let e = 100; for (let i = 0; i <= g.length * 10; i++) { pts.push({ lat: 45 + i * 50 / 111195, lon: 6, ele: e }); e += (g[Math.min(g.length - 1, Math.floor(i / 10))] || 0) / 2; } const P = C.profile(pts); return C.measure(P, 0, P.n - 1); };
+  assert.equal(road([7, 7, 7, 7, 7, 7, 7, 7, 7, 7]).shape, 'reguliere'); assert.equal(road([3, 3, 11, 11, 3, 3, 11, 11, 3, 3, 11, 11, 3, 3, 11, 11, 4, 4]).shape, 'irreguliere'); assert.equal(road([12, 12]).shape, 'mur');
+  assert.equal(road([4, 4, 4, 4, 9, 9, 10]).shape, 'finit.raide'); assert.equal(road([10, 9, 9, 4, 4, 4, 4]).shape, 'commence.raide'); assert.ok(Math.abs(road([7, 7, 7, 7, 7, 7, 7, 7]).avg - 7) < 0.3);
+  const flat = [0, 1, 2, 3].map((i) => ({ lat: 45 + i * 0.05, lon: 6, ele: null })), B = C.roadbook({ pts: flat, length: 0, toS: (d) => d, koms: [{ s0: 2000, s1: 5000, cat: 3 }], sectors: [] });
+  assert.equal(B.items.length, 1); assert.ok(C.announce(B.items[0], 1000, 'meneur').every((k) => !/pente|denivele/.test(k)));
+});
+
+test('commentaires : la montée est annoncée avant le pied, abordée, puis quittée au sommet ; une attaque coupe la description', async () => {
+  const { PLACES } = await imp('commentary-lines.js'), C = await imp('commentary-course.js'), { Booth } = await imp('commentary-core.js'), p = PLACES.find((q) => q.name === 'l\'Alpe d\'Huez');
+  const book = C.roadbook({ pts: track(p, 9000), length: 0, toS: (d) => d, koms: [], sectors: [] }), x = book.items[0], c = await course({ at: 100, road: { book } });
+  const seen = []; c.step(Math.ceil((x.s1 + 300) / 10), (o) => { seen.lead = o.riders[0].s; }); for (const e of c.all) seen.push(e.type);
+  const i = (t) => seen.indexOf(t); assert.equal(seen.filter((t) => t === 'annonce').length, 1); assert.ok(i('programme') < i('annonce') && i('annonce') < i('col') && i('col') < i('sommet'), seen.join(' '));
+  assert.ok(!seen.includes('paves')); const ann = c.all.find((e) => e.type === 'annonce'); assert.ok(ann.long); assert.equal(ann.ok({ lead: x.s0 + 10 }), false);
+  const B = new Booth(() => 0.5), sit = { run: true, big: true, field: 20, front: 3, gap: 0, grade: 0, left: 50000, lead: x.s0 - 2900 };
+  B.next(0, false, sit, {}); B.push([ann], 0); const s = B.next(2, false, sit, {}); assert.ok(s.lines.length >= 5, 'la description va jusqu\'au bout');
+  B.push([{ type: 'attaque', prio: 70, ttl: 20, keys: ['attaque.3'] }], 3); assert.equal(B.next(3, true, sit, {}).cut, true);
 });
 
 test('sons enregistrés : tous les fichiers sont là et crédités ; plus aucun bruit de respiration', async () => {

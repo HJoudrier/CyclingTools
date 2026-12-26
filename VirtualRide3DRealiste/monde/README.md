@@ -60,9 +60,13 @@ Le menu ⚙️ règle le **style** (Réaliste ou Animé), la qualité, la résol
 
 ## Commentateurs
 
-Trois voix racontent la course : le meneur, une consultante et un reporter à moto. Elles suivent ce qui se passe vraiment (`js/commentary-core.js`) : départ, attaques et nombre d'attaquants, écart de l'échappée, jonctions, cassures, cols, sprints, pavés, météo, chutes, kilomètres restants, arrivée, place du joueur ; et meublent quand il ne se passe rien. Sous six coureurs, il n'est question ni de peloton ni d'échappée.
+Trois voix racontent la course : le meneur, une consultante et un reporter à moto. Elles suivent ce qui se passe vraiment (`js/commentary-core.js`) : départ, attaques et nombre d'attaquants, écart de l'échappée, jonctions, cassures, sprints, météo, chutes, kilomètres restants, arrivée, place du joueur ; et meublent quand il ne se passe rien. Sous six coureurs, il n'est question ni de peloton ni d'échappée.
 
-Les phrases sont enregistrées d'avance (`sons/voix/`), chargées au moment où elles servent. Elles ne citent donc pas les noms des coureurs. Pour en ajouter ou en changer : modifier `js/commentary-lines.js`, puis lancer `tools/voix.py` (voix de synthèse Supertonic 3), qui enregistre ce qui manque.
+Elles décrivent aussi la route qui vient (`js/commentary-course.js`) : programme du jour au départ, puis chaque montée et chaque secteur, annoncés 1 à 3 km avant, abordés et quittés, avec longueur, pente moyenne et maximale, dénivelé, étoiles des pavés, profil (régulière, irrégulière, mur, fin raide…), descente qui suit (technique, rapide, raide) et distance restante. Les nombres sont arrondis à la phrase enregistrée la plus proche. Une attaque ou une chute coupe la description.
+
+Environ 620 cols, côtes, monts, secteurs pavés et chemins des courses du World Tour sont connus par leur nom. Ils sont reconnus à leurs coordonnées (pied, puis sommet, dans ce sens) : une sortie personnelle qui passe par l'Alpe d'Huez l'entend donc nommée aussi. Les autres montées sont décrites sans nom, d'après le tracé.
+
+**Tous les textes sont dans [`commentaires/`](commentaires/LISEZMOI.md)**, en fichiers Markdown lus par le jeu : la course, le parcours, les tableaux de lieux et leurs récits. Les phrases sont enregistrées d'avance (`sons/voix/`) et chargées au moment où elles servent ; elles ne citent donc pas les noms des coureurs. Après un changement de texte, lancer `tools/voix.py` (voix de synthèse Supertonic 3), qui enregistre ce qui manque.
 
 ## Ordre des passes
 
@@ -191,7 +195,8 @@ Les fichiers sont dans `js/`, sauf mention contraire.
 | `vfx.js`, `vfx-presets.js`, `vfx-shader.js`, `vfx-fluid.js`, `vfx-debris.js`, `vfx-cover.js` | particules, fumée, bidons |
 | `feel.js`, `feel-core.js`, `input.js` | sensations (secousses, vibrations) ; manette |
 | `sound.js`, `music.js`, `audio-core.js`, `audio-bank.js`, `audio-files.js`, `audio-scape.js`, `audio-dsp.js` | sons calculés et enregistrés, musique, mixage |
-| `commentary.js`, `commentary-core.js`, `commentary-lines.js` | commentateurs : jeu des voix, lecture de la course, textes |
+| `commentary.js`, `commentary-core.js`, `commentary-course.js`, `commentary-lines.js` | commentateurs : jeu des voix, lecture de la course, lecture du parcours, chargement des textes |
+| `commentaires/` | textes des commentateurs et tableaux des lieux connus |
 | `sons/` | enregistrements : public, animaux, commentateurs (`voix/`) ; origine et licences dans `CREDITS.md` |
 | `cameras.js`, `camkit.js` | caméras de la course |
 | `perf.js` | budget par image, compilation des shaders au chargement, mesures par passe |
