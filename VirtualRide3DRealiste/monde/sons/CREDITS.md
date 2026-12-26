@@ -28,10 +28,12 @@ Tous sous [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (domaine
 
 ## Commentateurs (`voix/`)
 
-Voix de synthèse ([Piper](https://github.com/OHF-Voice/piper1-gpl)), textes de `js/commentary-lines.js`, enregistrées par `tools/voix.py`. Ce ne sont pas les voix de commentateurs réels.
+Voix de synthèse ([Supertonic 3](https://github.com/supertone-inc/supertonic), Supertone Inc.), textes de `js/commentary-lines.js`, enregistrées par `tools/voix.py`. Ce ne sont pas les voix de commentateurs réels.
 
-| Rôle | Modèle | Données d'origine | Licence |
-|---|---|---|---|
-| meneur | `fr_FR-tom-medium` | [French-tts-model-piper](https://git.bksp.space/Tjiho/French-tts-model-piper), Tjiho | AGPL v3 |
-| consultante | `fr_FR-siwis-medium` | [SIWIS French Speech Synthesis Database](https://datashare.is.ed.ac.uk/handle/10283/2353), Honnet et al., université d'Édimbourg | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| reporter à moto | `fr_FR-upmc-medium`, voix « pierre » | [upmc-pierre-data](https://github.com/marytts/upmc-pierre-data), UPMC, projet MaryTTS | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| Rôle | Voix du modèle (numéro) |
+|---|---|
+| meneur | 5 |
+| consultante | 1 |
+| reporter à moto | 7, filtrée comme une radio |
+
+Le code de Supertonic est sous licence MIT ; le modèle est sous [licence OpenRAIL-M](https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE), qui interdit certains usages (à lire avant une autre utilisation des voix). Le modèle n'est pas dans ce dépôt : seuls les enregistrements y sont.

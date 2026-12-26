@@ -1,53 +1,64 @@
-"""Enregistre les commentateurs de la course : chaque réplique de js/commentary-lines.js devient sons/voix/<id>.mp3 (voix de synthèse Piper).
-N'enregistre que ce qui manque et retire les fichiers dont la réplique n'existe plus ; --tout refait tout ; --part 0/4 : une part du travail.
+"""Enregistre les commentateurs de la course : chaque réplique de js/commentary-lines.js devient sons/voix/<id>.mp3 (voix de synthèse Supertonic 3).
+N'enregistre que ce qui manque et retire les fichiers dont la réplique n'existe plus ; --tout refait tout ; --part 0/4 : une part du travail ;
+--seules id1,id2 : refait ces répliques-là.
 
-Il faut Node, ffmpeg, « pip install piper-tts numpy » et les trois voix (dossiers vits-piper-fr_FR-*), à décompresser dans le dossier --voix :
+Il faut Node, ffmpeg, « pip install sherpa-onnx numpy » et le modèle sherpa-onnx-supertonic-3-tts-int8-2026-05-11, à décompresser :
 https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models
 
-    python3 tools/voix.py --voix <dossier>
+    python3 tools/voix.py --modele <dossier du modèle>
 """
-import argparse, json, pathlib, subprocess
+import argparse, json, pathlib, re, subprocess
 import numpy as np
-from piper_tts import PiperVoice, SynthesisConfig
+import sherpa_onnx as so
 
 ICI = pathlib.Path(__file__).resolve().parent.parent
 SORTIE = ICI / 'sons' / 'voix'
-CADENCE = 24000
-# voix : (modèle, locuteur, hauteur, débit posé, débit de l'action, filtres) ; le reporter parle dans une radio de moto
-CLAIR = 'highpass=f=80,equalizer=f=3200:t=q:w=1:g=3,acompressor=threshold=-22dB:ratio=3:attack=6:release=120:makeup=2'
-RADIO = 'highpass=f=330,lowpass=f=3400,equalizer=f=1700:t=q:w=1:g=4,acompressor=threshold=-28dB:ratio=6:attack=3:release=80:makeup=4'
+CADENCE = 32000
+# voix : (numéro, débit posé, débit de l'action, filtres) ; le reporter parle dans une radio de moto
+CLAIR = 'highpass=f=70,acompressor=threshold=-20dB:ratio=2.5:attack=8:release=140:makeup=2'
+RADIO = 'highpass=f=330,lowpass=f=3600,acompressor=threshold=-26dB:ratio=5:attack=3:release=80:makeup=3'
 VOIX = {
-    'meneur': ('tom-medium', None, 1.0, 0.95, 0.86, CLAIR),
-    'consultante': ('siwis-medium', None, 1.0, 1.0, 0.92, CLAIR),
-    'moto': ('upmc-medium', 1, 1.0, 1.0, 0.94, RADIO),
+    'meneur': (5, 1.12, 1.23, CLAIR),
+    'consultante': (1, 1.1, 1.14, CLAIR),
+    'moto': (7, 1.12, 1.18, RADIO),
 }
 
 
-def dire(modele, r):
-    _, loc, haut, pose, action, filtres = VOIX[r['voice']]
-    v = modele(r['voice'])
-    # dans l'action, la voix monte un peu et va plus vite
-    haut *= 1.07 if r['hot'] else 1.0
-    cfg = SynthesisConfig(speaker_id=loc, length_scale=(action if r['hot'] else pose) * haut, noise_scale=0.8 if r['hot'] else 0.667)
-    x = np.concatenate([c.audio_float_array for c in v.synthesize(r['text'], cfg)])
-    fort = np.flatnonzero(np.abs(x) > 0.012)
-    x = x[max(0, fort[0] - 400):fort[-1] + 1600]
-    cadence = v.config.sample_rate
-    brut = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'f32le', '-ar', str(round(cadence * haut)), '-ac', '1', '-i', '-', '-af', f'{filtres},aresample={CADENCE}', '-f', 'f32le', '-'],
+def prononce(texte):
+    """Ce que l'on donne au moteur : le « s » de « plus » est muet (« plus que deux », « plus fort »), il le fait parfois entendre. Restent « de plus » et « en plus »."""
+    return re.sub(r'(?<!\bde )(?<!\ben )\b([Pp])lus\b', r'\1lu', texte)
+
+
+def charger(d):
+    m = so.OfflineTtsSupertonicModelConfig(duration_predictor=f'{d}/duration_predictor.int8.onnx', text_encoder=f'{d}/text_encoder.int8.onnx', vector_estimator=f'{d}/vector_estimator.int8.onnx',
+                                           vocoder=f'{d}/vocoder.int8.onnx', tts_json=f'{d}/tts.json', unicode_indexer=f'{d}/unicode_indexer.bin', voice_style=f'{d}/voice.bin')
+    return so.OfflineTts(so.OfflineTtsConfig(model=so.OfflineTtsModelConfig(supertonic=m, num_threads=1)))
+
+
+def dire(tts, r):
+    num, pose, action, filtres = VOIX[r['voice']]
+    g = so.GenerationConfig()
+    g.sid, g.speed, g.num_steps, g.extra = num, action if r['hot'] else pose, 16, {'lang': 'fr'}
+    a = tts.generate(prononce(r['text']), g)
+    x = np.array(a.samples, '<f4')
+    fort = np.flatnonzero(np.abs(x) > 0.01)
+    x = x[max(0, fort[0] - 600):fort[-1] + 3000]
+    brut = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'f32le', '-ar', str(a.sample_rate), '-ac', '1', '-i', '-', '-af', f'{filtres},aresample={CADENCE}', '-f', 'f32le', '-'],
                           input=x.astype('<f4').tobytes(), stdout=subprocess.PIPE, check=True).stdout
     y = np.frombuffer(brut, '<f4').copy()
     # même force pour tous : valeur efficace des passages parlés à −18 dBFS, crêtes arrondies
-    blocs = np.sqrt(np.convolve(y ** 2, np.ones(480) / 480, 'same'))
+    blocs = np.sqrt(np.convolve(y ** 2, np.ones(640) / 640, 'same'))
     y *= 0.126 / np.sqrt(np.mean(y[blocs > 0.25 * blocs.max()] ** 2))
     y = np.tanh(y * 1.1) / 1.1
     n = 240; y[:n] *= np.linspace(0, 1, n); y[-n:] *= np.linspace(1, 0, n)
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(CADENCE), '-ac', '1', '-i', '-', '-map_metadata', '-1', '-c:a', 'libmp3lame', '-b:a', '40k', str(SORTIE / f"{r['id']}.mp3")],
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(CADENCE), '-ac', '1', '-i', '-', '-map_metadata', '-1', '-c:a', 'libmp3lame', '-b:a', '56k', str(SORTIE / f"{r['id']}.mp3")],
                    input=y.astype('<f4').tobytes(), check=True)
 
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('--voix', required=True, type=pathlib.Path)
+    p.add_argument('--modele', required=True, type=pathlib.Path)
+    p.add_argument('--seules', default='')
     p.add_argument('--tout', action='store_true')
     p.add_argument('--part', default='0/1')
     a = p.parse_args()
@@ -60,18 +71,11 @@ def main():
         for f in SORTIE.glob('*.mp3'):
             if f.stem not in garde:
                 f.unlink()
-    prets = {}
-
-    def modele(nom):
-        if nom not in prets:
-            m = VOIX[nom][0]
-            prets[nom] = PiperVoice.load(a.voix / f'vits-piper-fr_FR-{m}' / f'fr_FR-{m}.onnx')
-        return prets[nom]
-
+    tts, seules = charger(a.modele), set(filter(None, a.seules.split(',')))
     faits = 0
     for r in lignes[k::n]:
-        if a.tout or not (SORTIE / f"{r['id']}.mp3").exists():
-            dire(modele, r)
+        if r['id'] in seules or a.tout or not (SORTIE / f"{r['id']}.mp3").exists():
+            dire(tts, r)
             faits += 1
     print(f'{faits} répliques enregistrées sur {len(lignes[k::n])}')
 

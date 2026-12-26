@@ -1,8 +1,9 @@
 /* Virtual Ride 3D Réaliste — table de mixage : bus (vélo, peloton, monde, public, météo, musique, voix des commentateurs), réverbération par convolution qui passe
    d'une zone à l'autre en fondu, compression douce puis limiteur ; voix spatialisées (PannerNode HRTF) avec effet Doppler, filtrage par la
    distance et par le relief. Fonctionne sur un AudioContext comme sur un OfflineAudioContext (essais). */
-import { impulseResponse, ZONES, muffle } from './audio-dsp.js';
+import { impulseResponse, ZONES, muffle, leveler } from './audio-dsp.js';
 
+const DUCK = 0.65;         // part de l'ambiance gardée sous une voix
 export const BUSES = ['velo', 'peloton', 'monde', 'public', 'meteo', 'musique', 'voix'];
 
 /** Source qui tourne en boucle, lancée n'importe où dans le tour ; buf.tour : [début, fin] (s) d'une boucle enregistrée (js/audio-files.js). */
@@ -30,11 +31,15 @@ export class Mixer {
     const trim = C.createGain(); trim.gain.value = 0.95;        // le compresseur de Web Audio compense de lui-même : on redonne de la marge
     this.sum = C.createGain();
     this.sum.connect(co); co.connect(li); li.connect(trim); trim.connect(this.master); this.master.connect(C.destination);
+    // tout sauf les voix passe par l'ambiance : mesurée, remontée quand elle est trop basse, baissée quand un commentateur parle (level)
+    this.ambIn = C.createGain(); this.amb = C.createGain(); this.ambIn.connect(this.amb); this.amb.connect(this.sum);
+    this.meter = C.createAnalyser(); this.meter.fftSize = 2048; this.ambIn.connect(this.meter); this.wave = new Float32Array(2048);
+    this.lift = { x: 1 }; this.ambPow = 0.0008;
     this.bus = {};
-    for (const b of BUSES) { const g = this.bus[b] = C.createGain(); g.gain.value = 0; g.connect(this.sum); }
+    for (const b of BUSES) { const g = this.bus[b] = C.createGain(); g.gain.value = 0; g.connect(b === 'voix' ? this.sum : this.ambIn); }
     // réverbération : deux convolueurs, l'un sonne pendant que l'autre se prépare
     this.send = C.createGain();
-    this.rev = [0, 1].map(() => { const c = C.createConvolver(), g = C.createGain(); c.normalize = false; g.gain.value = 0; this.send.connect(c); c.connect(g); g.connect(this.sum); return { c, g, zone: null }; });
+    this.rev = [0, 1].map(() => { const c = C.createConvolver(), g = C.createGain(); c.normalize = false; g.gain.value = 0; this.send.connect(c); c.connect(g); g.connect(this.ambIn); return { c, g, zone: null }; });
     this.cur = 0; this.zone = null; this.zoneT = -9; this.ir = {};
   }
 
@@ -58,7 +63,18 @@ export class Mixer {
 
   setBuses(m, tc = 0.25) { const t = this.ctx.currentTime; for (const b of BUSES) this.bus[b].gain.setTargetAtTime(m[b], t, tc); }
 
-  /** Auditeur à la caméra. p, f (avant), u (haut) : {x, y, z}. */
+  /** Niveau de l'ambiance (js/audio-dsp.js, leveler) ; voice : un commentateur parle, elle s'efface un peu. */
+  level(dt, voice) {
+    if (this.meter.getFloatTimeDomainData) {
+      this.meter.getFloatTimeDomainData(this.wave);
+      let e = 0; for (const x of this.wave) e += x * x;
+      this.ambPow += (e / this.wave.length - this.ambPow) * (1 - Math.exp(-dt / 0.4));
+      leveler(this.lift, Math.sqrt(this.ambPow), dt);
+    }
+    this.amb.gain.setTargetAtTime(this.lift.x * (voice ? DUCK : 1), this.ctx.currentTime, 0.15);
+  }
+
+  /** Auditeur, près de la caméra. p, f (avant), u (haut) : {x, y, z}. */
   listener(p, f, u) {
     const L = this.ctx.listener;
     place(L, p.x, p.y, p.z);

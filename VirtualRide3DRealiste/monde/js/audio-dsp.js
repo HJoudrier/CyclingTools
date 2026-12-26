@@ -139,7 +139,7 @@ export function cheer(st, target, dt) { const k = target > st.x ? 1.8 : 0.35; st
 
 /**
  * Gains des bus selon la situation (mixage dynamique) : cam (nom du plan), effort (0–1,2), crowd (0–1), thunder (0–1, tonnerre en cours),
- * music (bool), voice (un commentateur parle : le reste s'efface). Renvoie {velo, peloton, monde, public, meteo, musique, voix} dans out.
+ * music (bool). Renvoie {velo, peloton, monde, public, meteo, musique, voix} dans out.
  */
 export function mixTargets(st, out = {}) {
   const near = st.cam === 'chase' || st.cam === 'rider' ? 1 : st.cam === 'tv' || st.cam === 'roadside' ? 0.5 : 0.12;
@@ -150,8 +150,24 @@ export function mixTargets(st, out = {}) {
   out.public = 1;
   out.meteo = 1;
   out.musique = st.music ? 0.55 * duck * (1 - 0.6 * c) : 0;
-  if (st.voice) for (const b in out) out[b] *= 0.5;
   out.voix = 1;
+  return out;
+}
+
+/** L'ambiance ne disparaît jamais : gain (1 à 5) qui la remonte lentement quand elle passe sous −31 dBFS (montée lente, plan éloigné, campagne
+ *  vide) et la relâche vite dès que la course fait du bruit. st : {x} ; level : valeur efficace mesurée avant ce gain. */
+export function leveler(st, level, dt) {
+  if (!(level >= 0)) return st.x;
+  const want = clamp(0.028 / Math.max(level, 1e-6), 1, 5);
+  st.x += (want - st.x) * (1 - Math.exp(-dt * (want > st.x ? 0.35 : 3)));
+  return st.x;
+}
+
+const MICRO = { heli: 14, drone: 14, roadside: 30 };
+/** Où l'on écoute : à la caméra, mais jamais à plus de quelques mètres de la course dans les plans éloignés (comme les micros des motos à la télévision). */
+export function micro(mode, cam, focus, out = {}) {
+  const dx = cam.x - focus.x, dy = cam.y - focus.y, dz = cam.z - focus.z, k = Math.min(1, (MICRO[mode] || Infinity) / Math.max(0.01, Math.hypot(dx, dy, dz)));
+  out.x = focus.x + dx * k; out.y = focus.y + dy * k; out.z = focus.z + dz * k;
   return out;
 }
 

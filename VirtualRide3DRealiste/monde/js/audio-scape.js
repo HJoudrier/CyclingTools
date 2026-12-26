@@ -166,7 +166,7 @@ export class Scape {
     const S = this.S, c = this.ctxt;
     for (const v of this.bed) {
       v.gust += dt * (0.25 + 0.05 * c.wind);
-      const raf = 0.55 + 0.45 * Math.sin(v.gust) * Math.sin(v.gust * 0.37 + 1);
+      const raf = 0.7 + 0.2 * Math.sin(v.gust) * Math.sin(v.gust * 0.37 + 1);
       v.set(cam.x + Math.cos(v.a) * 10, cam.y + 2, cam.z + Math.sin(v.a) * 10, 1, 10, 0, 0.3);
       v.leaf.g.gain.setTargetAtTime(0.16 * (S.leaves || 0) * raf, t, 0.5);
       v.crick.g.gain.setTargetAtTime(0.055 * (S.crickets || 0) + 0.05 * (S.cicadas || 0), t, 1);
