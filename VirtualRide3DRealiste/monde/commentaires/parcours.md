@@ -86,7 +86,7 @@ phrases courtes (le lieu, la longueur, la pente, le dénivelé, le profil). Le f
 
 ## longueur.{n} — n = 1000 1100 1200 1300 1400 1500 1600 1700 1800 1900 2000 2200 2400 2500 2700 3000 3300 3500 4000 4500 5000 6000 7000 8000 9000 10000 11000 12000 13000 14000 15000 16000 17000 18000 19000 20000 21000 22000 23000 24000 25000 26000
 - M {n:Km} d'ascension.
-- C {n:Km} à grimper.
+- C {n:Km} de montée.
 
 ## pente.moyenne.{n} — n = 2 2.5 3 3.5 4 4.5 5 5.5 6 6.5 7 7.5 8 8.5 9 9.5 10 11 12 13
 - M {n:Pct} de pente moyenne.
@@ -102,7 +102,7 @@ phrases courtes (le lieu, la longueur, la pente, le dénivelé, le profil). Le f
 
 ## denivele.{n} — n = 50 100 150 200 250 300 350 400 450 500 600 700 800 900 1000 1100 1200 1300 1400 1500 1600 1700
 - M Dénivelé : {n:m}.
-- C Soit {n:m} à gravir.
+- C Au total, {n:m} à gravir.
 
 ## montee.reguliere
 - C C'est une montée régulière. On trouve son rythme, et on n'en bouge plus.

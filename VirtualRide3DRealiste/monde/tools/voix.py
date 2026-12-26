@@ -24,8 +24,20 @@ VOIX = {
 }
 
 
+# noms étrangers écrits comme un commentateur français les dit (mots entiers)
+NOMS = {
+    'puerto': 'pouerto', 'colle': 'collé', 'coll': 'col', 'Monte': 'Monté', 'muro': 'mouro', 'Poggio': 'Podjio', 'Cipressa': 'Tchipressa', 'Ghisallo': 'Guizallo', 'Civiglio': 'Tchivilio', 'Giau': 'Djaou',
+    'Finestre': 'Finestré', 'Falzarego': 'Falzarégo', 'Giovo': 'Djovo', 'Ceneri': 'Tchénéri', 'Pieve': 'Piévé', 'Tolfe': 'Tolfé', 'Sante': 'Santé', 'Angliru': 'Anglirou', 'Mundo': 'Moundo', 'Duque': 'Douqué',
+    'Morredero': 'Morédéro', 'Locubín': 'Locoubine', 'Gane': 'Gané', 'Jebel': 'Djebel', 'Hafeet': 'Hafit', 'Willunga': 'Ouilounga', 'Wickham': 'Ouicam', 'Hill': 'Hil', 'Blockhaus': 'Blocaousse', 'Wildhaus': 'Vildaousse',
+    'Quérénaing': 'Quérénin', 'Maing': 'Min', 'Haveluy': 'Avelui', 'Wallers': 'Valère',
+}
+
+
 def prononce(texte):
-    """Ce que l'on donne au moteur : le « s » de « plus » est muet (« plus que deux », « plus fort »), il le fait parfois entendre. Restent « de plus », « en plus » et la liaison (« le plus usant »)."""
+    """Ce que l'on donne au moteur : les noms étrangers selon NOMS et la finale de « -berg » ; et le « s » muet de « plus » (« plus que deux », « plus fort »),
+    qu'il fait parfois entendre. Restent « de plus », « en plus » et la liaison (« le plus usant »)."""
+    texte = re.sub(r"[\wÀ-ÿ]+", lambda m: NOMS.get(m[0], re.sub(r'berg$', 'bergue', m[0])), texte)
+    texte = re.sub(r'\b([Dd])ix-sept\b', r'\1issette', texte)      # sinon il dit « dix, sept »
     return re.sub(r'(?<!\bde )(?<!\ben )\b([Pp])lus\b(?! [aeiouyàâéèêîôû])', r'\1lu', texte)
 
 
@@ -38,7 +50,8 @@ def charger(d):
 def dire(tts, r):
     num, pose, action, filtres = VOIX[r['voice']]
     g = so.GenerationConfig()
-    g.sid, g.speed, g.num_steps, g.extra = num, action if r['hot'] else pose, 16, {'lang': 'fr'}
+    # une phrase courte (un nom, un chiffre) est dite plus posément : elle passe trop vite sinon
+    g.sid, g.speed, g.num_steps, g.extra = num, (action if r['hot'] else pose) * (0.88 if len(r['text']) < 48 else 1), 16, {'lang': 'fr'}
     a = tts.generate(prononce(r['text']), g)
     x = np.array(a.samples, '<f4')
     fort = np.flatnonzero(np.abs(x) > 0.01)
