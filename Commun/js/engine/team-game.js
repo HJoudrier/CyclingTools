@@ -134,7 +134,7 @@
 
   /**
    * Remplit une course (race.create) : l'équipe du joueur, puis les équipes adverses tirées au hasard (graine de la course), chacune avec ses
-   * meilleurs coureurs. opts : {cfg (voir normalize), rider (kit : position, casque…), bike, v0, controlled (id du coureur piloté)}.
+   * meilleurs coureurs et une ambition adaptée au parcours. opts : {cfg (voir normalize), rider (kit : position, casque…), bike, v0, controlled (id du coureur piloté)}.
    * Les coureurs sont des coureurs virtuels (stratégies) ; celui qui est piloté passe sous le contrôle du joueur. Renvoie
    * {teams: [{index, id, name, color, own, ids}], own: [coureurs], controlled}.
    */
@@ -151,7 +151,7 @@
     const field = [{ team: mine, own: true, items: cfg.riders.map((id) => mine.riders.find((x) => x.id === id)), plans: cfg.plans }];
     for (const t of others.slice(0, cfg.opp)) {
       const items = t.riders.slice(0, cfg.size);
-      if (items.length >= 2) field.push({ team: t, own: false, items, plans: defaultPlans(items) });
+      if (items.length >= 2) field.push({ team: t, own: false, items });
     }
     const info = [], layout = { teams: [], solo: [] };
     field.forEach((f, index) => {
@@ -162,7 +162,8 @@
         ids.push(it.id);
       }
       info.push({ index, id: f.team.id, name: f.team.name, color: f.team.color, own: f.own, ids });
-      layout.teams.push(layoutFor(ids, f.plans));
+      // l'équipe du joueur suit les plans qu'il a choisis ; les autres choisissent le leur d'après le parcours et leurs coureurs (strategy.js)
+      layout.teams.push(f.own ? layoutFor(ids, f.plans) : { auto: ids });
     });
     Strat.init(race, layout);
     const own = info[0].ids.map((id) => race.riders.find((r) => r.id === id));

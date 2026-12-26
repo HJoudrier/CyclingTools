@@ -61,7 +61,7 @@
       steer: 'auto',
       steerAid: '',            // aide au pilotage en trajectoire manuelle : 'none', 'light', 'full' (handling.AIDS) ; '' : selon l'appareil (légère sur téléphone, aucune sinon)
       team: { on: false, team: '', riders: [], plans: {}, opp: 9, size: 8 }, // mode équipe : l'équipe du World Tour que le joueur gère, ses coureurs et leurs plans (team-game.js)
-      strategy: true,         // stratégies des coureurs virtuels : équipes, rôles et objectifs (strategy.js) ; sans elles, les coureurs d'avant
+      strategy: true,         // stratégies des coureurs virtuels : rôles, objectifs, et équipes en mode équipe (strategy.js) ; sans elles, les coureurs d'avant
       source: 'avatar',        // présence dans la course (presence.js) : avatar ou home-trainer (watts mesurés)
       trainerSim: true,        // home-trainer FTMS : il reçoit la pente, le vent et l'abri du peloton
       northUp: false,          // carte : nord en haut (boussole) ; sinon elle suit l'orientation du cycliste, comme le compteur

@@ -80,10 +80,25 @@ test('rouler en tête : l\'équipier remonte puis mène son groupe', () => {
   assert.ok(led > 60, `en tête ${led} s sur 120 (place de départ ${r0})`);
 });
 
+test('rouler en tête : enfermé dans la roue du premier, le coureur obtient le passage', () => {
+  for (const seed of [3, 7]) { // deux courses où il restait bloqué, un voisin de chaque côté
+    const { race, res } = teamRace({ len: 14000, seed });
+    run(race, 90);
+    const b = res.own.slice(1).sort((x, y) => x.st.s - y.st.s)[0];
+    Race.giveOrder(race, b, { mode: 'front', pct: 105 });
+    let led = 0;
+    for (let i = 0; i < 240; i++) { Race.step(race); if (i > 120 && b.tac.phase === 'pull') led++; }
+    assert.ok(led > 60, `graine ${seed} : en tête ${led} s sur 120`);
+  }
+});
+
 test('remonter en tête : l\'équipier gagne des places puis reste dans les roues', () => {
   const { race, res } = teamRace({ len: 14000, size: 8, opp: 5 });
-  run(race, 120);
-  const b = res.own.slice(1).sort((x, y) => (y.draft.rank || 0) - (x.draft.rank || 0))[0];
+  run(race, 60);
+  // l'équipier le plus loin de la tête, dès que l'un d'eux en est vraiment loin
+  const last = () => res.own.slice(1).sort((x, y) => (y.draft.rank || 0) - (x.draft.rank || 0))[0];
+  for (let i = 0; i < 240 && rankIn(race, last()) <= Tac.frontPlaces(last().draft.groupSize || 1) + 2; i++) Race.step(race);
+  const b = last();
   const r0 = rankIn(race, b);
   Race.giveOrder(race, b, { mode: 'moveup' });
   let best = r0;
