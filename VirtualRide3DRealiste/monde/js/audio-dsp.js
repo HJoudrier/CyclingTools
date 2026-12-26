@@ -1,5 +1,5 @@
 /* Virtual Ride 3D Réaliste — son, partie calcul (testée sous Node, sans Web Audio) : timbre des pneus selon le revêtement, roue libre,
-   rapports de vitesse, vent aux oreilles, effet Doppler, occlusion par le relief, zones de réverbération, humeur du public, mixage. */
+   vent aux oreilles, battements de cœur, effet Doppler, placement dans l'espace, occlusion par le relief, zones de réverbération, humeur du public, mixage. */
 
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -39,19 +39,6 @@ export const WHEEL = 2.1;                              // m par tour de roue
 /** Cliquets de la roue libre par seconde (moyeu à n dents). */
 export function freewheelRate(v, n = 24) { return Math.max(0, v) / WHEEL * n; }
 
-/** Rapports d'une transmission 50/34 × 11–30, du plus petit au plus grand (sans doublons gênants). */
-export const GEARS = [1.13, 1.26, 1.42, 1.62, 1.79, 2.0, 2.27, 2.5, 2.78, 3.12, 3.33, 3.57, 3.85, 4.17, 4.55];
-
-/** Rapport choisi pour garder ~88 tours par minute à la vitesse v ; le changement attend un vrai écart (hystérésis). */
-export function pickGear(cur, v) {
-  const want = v / WHEEL * 60 / 88;
-  let best = 0;
-  for (let i = 1; i < GEARS.length; i++) if (Math.abs(Math.log(GEARS[i] / want)) < Math.abs(Math.log(GEARS[best] / want))) best = i;
-  if (cur < 0 || Math.abs(best - cur) > 1) return best;
-  return Math.abs(Math.log(GEARS[cur] / want)) > 0.075 ? best : cur;
-}
-export function cadence(gear, v) { return v / WHEEL * 60 / GEARS[clamp(gear, 0, GEARS.length - 1)]; }
-
 /** Vent aux oreilles : vitesse de l'air ressentie (m/s), avec l'abri des roues (dr 0–1). {gain, freq}. */
 export function windTone(v, windAlong, draft, out = {}) {
   const u = Math.max(0, v - windAlong) * (1 - 0.65 * clamp(draft, 0, 0.6) / 0.6);
@@ -61,7 +48,30 @@ export function windTone(v, windAlong, draft, out = {}) {
   return out;
 }
 
+/**
+ * Cœur du joueur à haute intensité : muet tant que la réserve anaérobie w (0–1) reste au-dessus de 40 % (comme le bord rouge de l'écran) et que
+ * l'effort (puissance / puissance critique, lissé) reste sous la puissance critique. {gain, bpm} ; hr : FC du jeu, sinon estimée.
+ */
+export function heartTone(w, effort, hr, out = {}) {
+  const low = Number.isFinite(w) ? 1 - smooth(0.05, 0.4, w) : 0, k = Math.max(low, 0.8 * smooth(1.02, 1.35, effort || 0));
+  out.gain = 0.55 * k;
+  out.bpm = clamp(hr > 30 ? hr : 140 + 45 * k, 50, 220);
+  return out;
+}
+
 /* ---------------------------------------------------------------- espace */
+
+/**
+ * Ce que l'oreille ear ({x, y, z, rx, rz : direction de sa droite}) reçoit d'une source en p : {gain, pan, freq, d}. ref : distance (m) à laquelle elle
+ * est à son niveau ; roll : vitesse à laquelle elle baisse ensuite ; occ : relief entre les deux (0–1). Tout près, le son est au centre.
+ */
+export function hear(ear, p, ref = 3, roll = 1, occ = 0, out = {}) {
+  const dx = p.x - ear.x, dy = p.y - ear.y, dz = p.z - ear.z, d = out.d = Math.hypot(dx, dy, dz);
+  muffle(d, occ, out);
+  out.gain *= ref / (ref + roll * Math.max(0, d - ref));
+  out.pan = clamp(0.85 * (dx * ear.rx + dz * ear.rz) / (d + 0.25 * ref), -0.85, 0.85);
+  return out;
+}
 
 /** Facteur de hauteur d'une source : vs, vl = vitesses de la source et de l'auditeur vers l'autre (m/s, + s'ils se rapprochent). */
 export function doppler(vs, vl) { return clamp((SOUND_SPEED + clamp(vl, -60, 60)) / (SOUND_SPEED - clamp(vs, -60, 60)), 0.75, 1.33); }
@@ -86,10 +96,10 @@ export function muffle(dist, occ, out = {}) {
   return out;
 }
 
-/** Zones de réverbération : durée (s) à −60 dB, premier retard (s), échos francs [(retard, gain)], amortissement des aigus, densité. */
+/** Zones de réverbération (wet 0 : aucune, rien n'est calculé) : durée (s) à −60 dB, premier retard (s), échos francs [(retard, gain)], amortissement des aigus, densité. */
 export const ZONES = {
-  ouvert: { rt: 0.5, pre: 0.008, echoes: [], damp: 0.75, dens: 0.5, wet: 0.03 },
-  vallee: { rt: 2.8, pre: 0.11, echoes: [[0.42, 0.5], [0.71, 0.34], [1.12, 0.22]], damp: 0.88, dens: 0.35, wet: 0.16 },
+  ouvert: { rt: 0.5, pre: 0.008, echoes: [], damp: 0.75, dens: 0.5, wet: 0 },
+  vallee: { rt: 1.6, pre: 0.11, echoes: [[0.42, 0.5], [0.71, 0.34], [1.12, 0.22]], damp: 0.88, dens: 0.35, wet: 0.16 },
   village: { rt: 0.95, pre: 0.012, echoes: [[0.021, 0.8], [0.034, 0.7], [0.055, 0.5], [0.083, 0.35]], damp: 0.55, dens: 1, wet: 0.22 },
   foret: { rt: 0.8, pre: 0.02, echoes: [], damp: 0.9, dens: 0.7, wet: 0.12 },
   pont: { rt: 1.5, pre: 0.006, echoes: [[0.014, 0.9], [0.023, 0.8], [0.041, 0.6]], damp: 0.35, dens: 1, wet: 0.30 },
@@ -138,8 +148,8 @@ export function zoneOf(c) {
 export function cheer(st, target, dt) { const k = target > st.x ? 1.8 : 0.35; st.x += (target - st.x) * (1 - Math.exp(-dt * k)); return st.x; }
 
 /**
- * Gains des bus selon la situation (mixage dynamique) : cam (nom du plan), effort (0–1,2), crowd (0–1), thunder (0–1, tonnerre en cours),
- * music (bool). Renvoie {velo, peloton, monde, public, meteo, musique, voix} dans out.
+ * Gains des bus selon la situation (mixage dynamique) : cam (nom du plan), effort (0–1,2), crowd (0–1), thunder (0–1, tonnerre en cours).
+ * Renvoie {velo, peloton, monde, public, meteo, voix} dans out.
  */
 export function mixTargets(st, out = {}) {
   const near = st.cam === 'chase' || st.cam === 'rider' ? 1 : st.cam === 'tv' || st.cam === 'roadside' ? 0.5 : 0.12;
@@ -149,9 +159,20 @@ export function mixTargets(st, out = {}) {
   out.monde = duck * (1 - 0.5 * c) * (1 - 0.25 * clamp((st.effort || 0) - 0.8, 0, 0.4) / 0.4);
   out.public = 1;
   out.meteo = 1;
-  out.musique = st.music ? 0.55 * duck * (1 - 0.6 * c) : 0;
   out.voix = 1;
   return out;
+}
+
+/**
+ * Le fil audio suit-il ? Débordé, il ne sort plus que du silence, sans que le navigateur le dise ; mais son horloge prend du retard sur la vraie.
+ * audio, real : les deux horloges (s) ; vrai quand le retard dépasse 5 % pendant deux fenêtres de 2 s de suite.
+ */
+export function overrun(st, audio, real) {
+  if (st.r === undefined || real - st.r > 6 || audio < st.a) { st.a = audio; st.r = real; st.n = 0; return false; }     // départ, ou page restée figée
+  if (real - st.r < 2) return false;
+  const late = (audio - st.a) / (real - st.r) < 0.95; st.a = audio; st.r = real; st.n = late ? st.n + 1 : 0;
+  if (st.n < 2) return false;
+  st.n = 0; return true;
 }
 
 /** L'ambiance ne disparaît jamais : gain (1 à 5) qui la remonte lentement quand elle passe sous −31 dBFS (montée lente, plan éloigné, campagne

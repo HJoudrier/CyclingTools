@@ -1,25 +1,24 @@
-/* Virtual Ride 3D Réaliste — sons (Web Audio) : calculés, sauf le public, les animaux et les commentateurs, enregistrés (dossier sons/). Ce module joue ce que le coureur produit et ressent : pneus
-   selon le revêtement, roue libre (cliquets à la cadence exacte de la roue), chaîne sous charge, changements de vitesse, freins,
-   vent aux oreilles selon la vitesse, le vent et l'abri des roues, pluie ; plus les sons brefs demandés par
-   js/feel.js (event). Autour : js/audio-scape.js (peloton, public, nature, dans l'espace), js/commentary.js (commentateurs), js/audio-core.js (bus, réverbération,
-   limiteur), js/audio-bank.js (sons calculés), js/audio-files.js (sons enregistrés), js/audio-dsp.js (réglages), js/music.js (musique, coupée par défaut).
+/* Virtual Ride 3D Réaliste — sons (Web Audio). Ce module joue ce que le coureur produit et ressent : le vent aux oreilles selon la vitesse, le vent et
+   l'abri des roues ; la roue libre (cliquets à la cadence exacte de la roue) ; les freins ; les pavés et le gravier, sur ces secteurs seulement ; les
+   battements de son cœur à haute intensité ; la pluie ; plus les sons brefs demandés par js/feel.js (event). Autour : js/audio-scape.js (peloton,
+   public, nature, dans l'espace), js/commentary.js (commentateurs), js/audio-core.js (bus, boucles à la demande, réverbération, limiteur),
+   js/audio-bank.js (sons calculés une fois, au démarrage, puis joués comme des enregistrements), js/audio-files.js (sons enregistrés), js/audio-dsp.js (réglages).
    Le son ne démarre qu'après un geste (règle des navigateurs). */
 import * as BANK from './audio-bank.js';
-import { Mixer } from './audio-core.js';
+import { Mixer, Loop } from './audio-core.js';
 import { Scape } from './audio-scape.js';
-import { Music, intensity } from './music.js';
 import { loadSounds } from './audio-files.js';
 import { Commentary } from './commentary.js';
-import { tyreTone, windTone, freewheelRate, pickGear, cadence, mixTargets, micro, ZONES, clamp, smooth } from './audio-dsp.js';
+import { tyreTone, windTone, freewheelRate, heartTone, mixTargets, micro, overrun, ZONES, clamp } from './audio-dsp.js';
 
 const RATE = 24000, HI = 44100;
-const MKEY = 'pyr.realiste.musique', CKEY = 'pyr.realiste.commentaires';
+const CKEY = 'pyr.realiste.commentaires';
 const CALL = { unicorn: 'horse' };      // cri emprunté : la licorne hennit
 
 /** Recettes de la banque, calculées une par une au démarrage (l'image ne se fige pas) : [nom, cadence, fonction]. */
 const TASKS = [
-  ['pink', HI, () => BANK.pink(HI, 3, 1)], ['freewheel', HI, () => BANK.freewheel(HI, 24, 2)], ['chain', RATE, () => BANK.chain(RATE, 3)],
-  ['shift', HI, () => BANK.shift(HI, 4)], ['cobbles', RATE, () => BANK.cobbles(RATE, 40, 5)], ['gravel', RATE, () => BANK.gravel(RATE, 6)],
+  ['pink', HI, () => BANK.pink(HI, 3, 1)], ['freewheel', HI, () => BANK.freewheel(HI, 24, 2)], ['heart', RATE, () => BANK.heart(RATE)],
+  ['cobbles', RATE, () => BANK.cobbles(RATE, 40, 5)], ['gravel', RATE, () => BANK.gravel(RATE, 6)],
   ['rain', RATE, () => BANK.rain(RATE, 9)],
   ['splash', RATE, () => BANK.splash(RATE, 10)], ['bottle', RATE, () => BANK.bottle(RATE, 11)], ['stream', RATE, () => BANK.stream(RATE, 14)],
   ['bells.0', RATE, () => BANK.cowbell(RATE, 520, 16)], ['bells.1', RATE, () => BANK.cowbell(RATE, 690, 17)], ['bells.2', RATE, () => BANK.cowbell(RATE, 880, 18)],
@@ -36,9 +35,9 @@ export class Sound {
   /** ctx : contexte audio déjà ouvert (essais hors ligne) ; sinon il est créé au premier geste. */
   constructor(ctx) {
     this.on = false; this.ctx = null; this.given = ctx || null;
-    let m = false, c = true;
-    try { m = localStorage.getItem(MKEY) === '1'; c = localStorage.getItem(CKEY) !== '0'; } catch (e) { /* stockage indisponible */ }
-    this.musicOn = m; this.voiceOn = c;
+    let c = true;
+    try { c = localStorage.getItem(CKEY) !== '0'; } catch (e) { /* stockage indisponible */ }
+    this.voiceOn = c;
     if (!ctx) this._menu();
   }
 
@@ -52,7 +51,6 @@ export class Sound {
       box.onchange = () => { set(box.checked); try { localStorage.setItem(key, box.checked ? '1' : '0'); } catch (e) { /* stockage indisponible */ } };
     };
     add('m-voices', 'Commentateurs de la course', CKEY, this.voiceOn, (v) => { this.voiceOn = v; if (!v && this.talk) this.talk.stop(); });
-    add('m-music', 'Musique (suit l\'effort et la course)', MKEY, this.musicOn, (v) => { this.musicOn = v; });
   }
 
   setOn(v) {
@@ -61,6 +59,8 @@ export class Sound {
     if (this.ctx && this.mx) {
       if (this.on && this.ctx.state !== 'running') this.ctx.resume();
       this.mx.master.gain.setTargetAtTime(this.on ? 0.9 : 0, this.ctx.currentTime, 0.1);
+      // son coupé : plus rien n'est calculé
+      if (!this.on && !this.given) setTimeout(() => { if (!this.on) this.ctx.suspend(); }, 600);
     }
   }
 
@@ -78,10 +78,19 @@ export class Sound {
     this.aliveT = 1; const p = this.ctx.resume(); if (p) p.catch(() => {});
   }
 
+  /** Fil audio débordé : on allège, d'abord la réverbération, puis le peloton, l'eau et les insectes ; mieux vaut moins de sons que plus aucun. */
+  _clock() {
+    if (this.given || this.ctx.state !== 'running') { this.late = {}; return; }
+    if (overrun(this.late || (this.late = {}), this.ctx.currentTime, performance.now() / 1000)) { this.eco = Math.min(2, (this.eco || 0) + 1); console.info(`Son allégé (niveau ${this.eco}) : l'appareil ne suit pas.`); }
+    if (this.eco) this.mx.dry = true;
+    if (this.scape) this.scape.spare = this.eco > 1;
+  }
+
   /** Ouvre le contexte et calcule la banque ; résout quand tout peut sonner. */
   async start() {
     let C = this.given;
-    if (!C) { try { C = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); } catch (e) { return; } }
+    // « playback » : une réserve de son plus longue, qui couvre une image lente ; le retard ajouté (moins de 0,1 s) ne s'entend pas ici
+    if (!C) { try { C = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' }); } catch (e) { return; } }
     this.ctx = C;
     const mx = this.mx = new Mixer(C), B = this.B = {};
     if (this.on) mx.master.gain.setTargetAtTime(0.9, C.currentTime, 0.1);
@@ -99,72 +108,62 @@ export class Sound {
     Object.assign(B, rec);
     await make(SPARE.filter(([n]) => { const k = n.split('.')[0]; return !rec[k] || rec[k].length === 0; }));
     this.talk = new Commentary(mx);
-    const L = (buf, type, f, q) => mx.loop(buf, 'velo', type, f, q);
-    this.wind = L(B.pink, 'lowpass', 500, 0.5); this.windHi = L(B.pink, 'bandpass', 1400, 0.6);
-    this.roll = L(B.pink, 'bandpass', 600, 0.7); this.rumble = L(B.cobbles, 'lowpass', 900, 0.5); this.crunch = L(B.gravel, 'highpass', 700, 0.4);
-    this.hiss = L(B.pink, 'highpass', 2600, 0.5); this.free = L(B.freewheel, 'highpass', 900, 0.5); this.chain = L(B.chain, 'bandpass', 2300, 0.5);
-    this.brake = L(B.pink, 'bandpass', 3400, 2.2);
-    this.rain = mx.loop(B.rain, 'meteo', 'highpass', 300, 0.4);
-    this.gear = -1; this.shiftT = 0;
-    this.T = {}; this.W = {}; this.M = {}; this.st = { cam: 'chase', effort: 0, crowd: 0, thunder: 0, music: false };
-    this.f = { x: 0, y: 0, z: -1 }; this.u = { x: 0, y: 1, z: 0 };
-    this.mst = { effort: 0, left: 1e5, sprint: false, crowd: 0 };
+    const L = (buf, bus, type, freq, q) => new Loop(mx, buf, bus, { type, freq, q });
+    this.wind = L(B.pink, 'velo', 'lowpass', 500, 0.5); this.free = L(B.freewheel, 'velo', 'highpass', 900, 0.5); this.brake = L(B.pink, 'velo', 'bandpass', 3400, 2.2);
+    this.rumble = L(B.cobbles, 'velo', 'lowpass', 900, 0.5); this.crunch = L(B.gravel, 'velo', 'highpass', 700, 0.4);
+    this.rain = L(B.rain, 'meteo', 'highpass', 300, 0.4);
+    this.T = {}; this.W = {}; this.M = {}; this.H = {}; this.st = { cam: 'chase', effort: 0, crowd: 0, thunder: 0 };
+    this.beatT = 0; this.effort = 0;
+    this.f = { x: 0, y: 0, z: -1 };
     this.bankReady = true;
   }
 
   update(dt, app) {
     const world = app.world, D = app.driver;
     if (!this.on || !this.bankReady || !world || !world.ready || !D) return;
-    this._alive(dt);
+    this._alive(dt); this._clock();
     // un nouveau monde : la nature sonore est refaite
-    if (this.world !== world) { this.world = world; if (this.scape) this.scape.dispose(); this.scape = new Scape(this.mx, this.B, world, world.seed || 1); this.talk.stop(); this.music = this.music || new Music(this.mx, this.B.pink, world.seed || 1); if (world.vfx) world.vfx.onDebris = (p, h) => this.bottle(p, h); }
+    if (this.world !== world) { this.world = world; if (this.scape) this.scape.dispose(); this.scape = new Scape(this.mx, this.B, world, world.seed || 1); this.talk.stop(); if (world.vfx) world.vfx.onDebris = (p, h) => this.bottle(p, h); }
     const mx = this.mx, t = this.ctx.currentTime, f = D.focus(), me = D.me || {}, v = f.v || 0, A = world.atmo, wx = world.weather, wet = wx ? wx.wet : 0, st = this.st;
-    const e = app.engine.camera.matrixWorld.elements, F = this.f, U = this.u;
-    F.x = -e[8]; F.y = -e[9]; F.z = -e[10]; U.x = e[4]; U.y = e[5]; U.z = e[6];
+    const e = app.engine.camera.matrixWorld.elements, F = this.f;
+    F.x = -e[8]; F.y = -e[9]; F.z = -e[10];
     const q = world.path.sample(f.s, this._q || (this._q = {})), cam = micro(app.director ? app.director.mode : 'chase', app.engine.camera.position, q, this._mic || (this._mic = {}));
-    mx.listener(cam, F, U);
+    mx.listener(cam, F);
     this.scape.update(dt, app, cam, F, f);
-    const set = (l, g, tc) => l.g.gain.setTargetAtTime(g, t, tc || 0.12);
 
-    /* vélo du joueur */
-    const surf = world.surfaceAt(f.s), T = tyreTone(surf, v, wet, this.T);
-    set(this.roll, T.roll * 1.1); this.roll.f.frequency.setTargetAtTime(T.freq, t, 0.15);
-    set(this.rumble, 0.42 * T.rumble); this.rumble.src.playbackRate.setTargetAtTime(clamp(T.rumbleHz / 40, 0.15, 2.4), t, 0.1);
-    set(this.crunch, T.crunch * 1.5); this.crunch.src.playbackRate.setTargetAtTime(clamp(0.6 + v * 0.05, 0.6, 1.5), t, 0.2);
-    set(this.hiss, T.hiss);
+    /* vélo du joueur : sur une route lisse, seulement l'air, la roue libre et les freins */
+    const T = tyreTone(world.surfaceAt(f.s), v, wet, this.T);
+    this.rumble.set(0.42 * T.rumble, 0.12, clamp(T.rumbleHz / 40, 0.15, 2.4));
+    this.crunch.set(T.crunch * 1.5, 0.12, clamp(0.6 + v * 0.05, 0.6, 1.5));
     const P = Number.isFinite(me.P) ? me.P : v > 1 ? 150 : 0, cp = me.cp || (D.course && Number(D.course.cp)) || 280, effort = P / cp, pedals = P > 15 && v > 0.5;
-    set(this.free, !pedals && v > 1.5 ? 0.075 : 0, 0.03); this.free.src.playbackRate.setTargetAtTime(clamp(freewheelRate(v) / 96, 0.05, 4), t, 0.05);
-    // transmission : la chaîne tourne à la cadence et chante plus sous la charge ; un rapport qui change claque
-    const g = pickGear(this.gear, Math.max(v, 1.5)), rpm = cadence(g, v);
-    this.shiftT -= dt;
-    if (g !== this.gear) { if (this.gear >= 0 && pedals && this.shiftT < 0) { this.shiftT = 0.7; mx.shot(this.B.shift, 'velo', { gain: 0.20 + 0.10 * Math.min(1, effort), rate: 0.95 + 0.1 * Math.random() }); } this.gear = g; }
-    set(this.chain, pedals ? 0.016 + 0.045 * smooth(0.3, 1.5, effort) : 0, 0.06); this.chain.src.playbackRate.setTargetAtTime(clamp(rpm / 88, 0.25, 1.8), t, 0.1);
+    this.free.set(!pedals && v > 1.5 ? 0.075 : 0, 0.03, clamp(freewheelRate(v) / 96, 0.05, 4));
     const br = app.feel && app.feel.race ? app.feel.race.braking : 0;
-    set(this.brake, 0.12 * br * Math.min(1, v / 6) * (1 + 0.6 * wet), 0.05); this.brake.f.frequency.setTargetAtTime(2500 + 90 * v, t, 0.1);
+    this.brake.set(0.12 * br * Math.min(1, v / 6) * (1 + 0.6 * wet), 0.05, 0, 2500 + 90 * v);
+
+    /* le cœur, à haute intensité ; il suit l'effort avec quelques secondes de retard, comme en vrai */
+    this.effort += (effort - this.effort) * (1 - Math.exp(-dt / 6));
+    const H = heartTone(me.w, this.effort, me.hr, this.H);
+    this.beatT -= dt;
+    if (this.beatT <= 0 && H.gain > 0.02 && !me.st && !me.fin) { this.beatT = 60 / H.bpm; mx.shot(this.B.heart, 'velo', { gain: H.gain }); }
 
     /* air et pluie */
     const along = A.wind.x * q.tx + A.wind.y * q.tz, N = windTone(v, along, me.dr || 0, this.W);
     this.buff = (this.buff || 0) + dt * (2 + 0.4 * N.air);
     // rafales légères : plus marquées, elles s'entendent comme un souffle
     const fl = 1 + 0.07 * Math.sin(this.buff * 1.7) * Math.sin(this.buff * 0.63) + 0.05 * Math.sin(this.buff * 5.1) * Math.sin(this.buff * 1.31);
-    set(this.wind, N.gain * fl); this.wind.f.frequency.setTargetAtTime(N.freq * fl, t, 0.1);
-    set(this.windHi, 0.10 * N.gain * fl); this.windHi.f.frequency.setTargetAtTime(900 + 60 * N.air, t, 0.2);
-    set(this.rain, wx && !(A.state === 'neige') ? 0.5 * Math.pow(clamp(wx.rain, 0, 1), 0.7) : 0, 0.6);
+    this.wind.set(N.gain * fl, 0.12, 0, N.freq * fl);
+    this.rain.set(wx && !(A.state === 'neige') ? 0.5 * Math.pow(clamp(wx.rain, 0, 1), 0.7) : 0, 0.6);
     if (A.thunder) { this.scape.thunder(A.thunder); A.thunder = 0; }
 
-    /* mixage et musique */
-    st.cam = app.director ? app.director.mode : 'chase'; st.effort = effort; st.crowd = this.scape.crowd.x; st.thunder = this.scape.thunderK; st.music = this.musicOn;
+    /* mixage */
+    st.cam = app.director ? app.director.mode : 'chase'; st.effort = effort; st.crowd = this.scape.crowd.x; st.thunder = this.scape.thunderK;
     if (this.voiceOn) this.talk.update(dt, app, this.scape);
     mx.setBuses(mixTargets(st, this.M)); mx.level(dt, this.talk.speaking);
-    if (this.musicOn) { const m = this.mst; m.effort = effort; m.sprint = !!(app.feel && app.feel.race && app.feel.race.sprinting); m.crowd = st.crowd; m.left = Math.max(0, world.toS(world.pyrLen) - f.s); this.music.update(dt, intensity(m)); }
   }
 
   /** Un bidon touche le sol en p à la vitesse h (m/s). */
   bottle(p, h) {
-    const v = this.on && this.scape && this.scape._free();
-    if (!v) return;
-    const c = this.scape.lp, d = Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z);
-    v.until = this.scape.t + 0.2; v.set(p.x, p.y, p.z, 1, d, 0, 0.001); v.shot(this.B.bottle, Math.min(1.4, 0.25 * h), 0.9 + 0.25 * Math.random());
+    if (this.on && this.scape) this.scape.one({ x: p.x, y: p.y, z: p.z }, this.B.bottle, Math.min(1.4, 0.25 * h), 0.9 + 0.25 * Math.random());
   }
 
   /** Sons brefs demandés par js/feel.js. */
@@ -173,7 +172,7 @@ export class Sound {
     const mx = this.mx, B = this.B;
     if (name === 'flaque') mx.shot(B.splash, 'velo', { gain: 0.4 * a, rate: 0.9 + 0.25 * Math.random(), pan: Math.random() - 0.5 });
     else if (name === 'jonction') mx.shot(B.cobbles, 'velo', { gain: 0.35 * Math.min(1, a), rate: 0.8, freq: 260 }).stop(this.ctx.currentTime + 0.09);
-    else if (name === 'sprint') { mx.shot(B.shift, 'velo', { gain: 0.3 * a, rate: 0.85 }); if (this.scape) this.scape.excite = Math.max(this.scape.excite, 0.5); }
+    else if (name === 'sprint') { if (this.scape) this.scape.excite = Math.max(this.scape.excite, 0.5); }
     else if (name === 'pas') mx.shot(B.thud, 'monde', { gain: 0.9 * a * a, rate: 0.9 + 0.15 * Math.random(), send: 0.4 });
     else if (name === 'cri') {
       const own = CALL[b] && B.cries[CALL[b]], buf = b === 'dragon' ? B.roar[1] : b === 'trex' ? B.roar[0] : own && own[0];

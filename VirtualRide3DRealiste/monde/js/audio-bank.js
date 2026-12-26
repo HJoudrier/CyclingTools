@@ -47,27 +47,15 @@ export function freewheel(rate, teeth, seed) {
   return norm(d, 0.8);
 }
 
-/** Chaîne sous charge : engrènement des maillons, un peu rugueux ; la boucle vaut un tour de pédalier (50 dents), joué à la cadence. */
-export function chain(rate, seed) {
-  const n = Math.floor(rate * 0.68), d = new Float32Array(n), R = rng(seed);
-  let lp = 0;
-  for (let k = 0; k < 50; k++) {
-    const i0 = Math.floor(k / 50 * n), a = 0.6 + 0.4 * R();
-    for (let i = 0; i < rate * 0.009; i++) { const t = i / rate; lp += 0.35 * ((R() * 2 - 1) - lp); d[(i0 + i) % n] += a * Math.exp(-t * 420) * (lp + 0.35 * Math.sin(TAU * 1750 * t)); }
-  }
-  // la charge passe deux fois par tour
-  for (let i = 0; i < n; i++) d[i] *= 0.45 + 0.55 * Math.pow(Math.abs(Math.sin(TAU * i / n)), 1.5);
-  return norm(d, 0.8);
-}
-
-/** Changement de vitesse : le câble, le saut de la chaîne, l'accroche. */
-export function shift(rate, seed) {
-  const d = new Float32Array(Math.floor(rate * 0.22)), R = rng(seed);
-  for (const [t0, a, f, dec] of [[0, 0.5, 3100, 420], [0.055, 0.8, 1900, 260], [0.085, 1, 2400, 190], [0.12, 0.45, 1500, 240]]) {
+/** Battement de cœur : deux coups sourds, « toum-ta », tels qu'on les sent dans la poitrine. */
+export function heart(rate) {
+  const d = new Float32Array(Math.floor(rate * 0.42));
+  for (const [t0, a, f, dec] of [[0, 1, 58, 26], [0.17, 0.62, 74, 34]]) {
     const i0 = Math.floor(t0 * rate);
-    for (let i = 0; i0 + i < d.length; i++) { const t = i / rate; d[i0 + i] += a * Math.exp(-t * dec) * (Math.sin(TAU * f * t) * 0.5 + 0.3 * Math.sin(TAU * f * 2.41 * t) + 0.5 * (R() * 2 - 1)); }
+    // une part d'harmonique : un téléphone ne rend pas 58 Hz
+    for (let i = 0; i0 + i < d.length; i++) { const t = i / rate, e = a * Math.exp(-t * dec) * Math.min(1, t * 180), p = TAU * f * (t + 0.004 * Math.exp(-t * 60)); d[i0 + i] += e * (Math.sin(p) + 0.45 * Math.sin(2 * p) + 0.25 * Math.sin(3 * p)); }
   }
-  return norm(d, 0.8);
+  return norm(d, 0.95);
 }
 
 /** Clameur : une foule qui crie, voyelles « o », « a », « é » sur des hauteurs mêlées ; boucle de 7 s. */
