@@ -273,7 +273,8 @@ Fichiers dans /home/user/CyclingTools/VirtualRide3DRealiste/monde/js/ sauf menti
 | Ambisonie | équivalent | lit d'ambiance sur 4 sources HRTF fixes dans le monde |
 | Audio procédural | fait | `audio-bank.js` : vélo, vent, pluie, eau, sonnailles, tonnerre |
 | Sons enregistrés | fait | `audio-files.js` : public, animaux, insectes, 29 fichiers (0,6 Mo) ; public, oiseaux et grillons sont calculés si le chargement échoue |
-| Commentaires de la course | fait | `commentary*.js` : 247 répliques, trois voix de synthèse (5,4 Mo, chargées à la demande) ; l'ambiance baisse d'un tiers pendant qu'elles parlent, pas pendant leur chargement |
+| Commentaires de la course | fait | `commentary*.js` : 2 397 répliques, trois voix de synthèse (33 Mo, chargées à la demande : quelques dizaines de ko par intervention) ; l'ambiance baisse d'un tiers pendant qu'elles parlent, pas pendant leur chargement |
+| Description du parcours | fait | `commentary-course.js` : profil au pas de 25 m, 621 lieux reconnus à leurs coordonnées, pentes, régularité et virages mesurés sur le tracé ; calcul unique à l'ouverture (moins de 30 ms par étape) |
 | Musique adaptative | fait | `music.js` ; **coupée par défaut**, case « Musique » du menu |
 | Mixage dynamique | fait | 7 bus, atténuation sous le public, le tonnerre et les commentateurs, ambiance remontée (jusqu'à 14 dB) quand elle devient trop basse, micro gardé près de la course dans les plans éloignés, compresseur puis limiteur |
 | Détection de la surface des pas | équivalent | son des pneus selon 10 revêtements et l'eau au sol |
