@@ -2,8 +2,11 @@
    moment de les dire et les joue l'une après l'autre sur le bus « voix » ; le reste du mixage s'efface pendant qu'ils parlent (speaking). */
 import { RaceReader, Booth } from './commentary-core.js';
 import { fetchBuffer } from './audio-files.js';
+import { ready } from './commentary-lines.js';
+import { roadbook } from './commentary-course.js';
 
-const KEEP = 24;         // répliques gardées décodées
+const HEARD = 'pyr.realiste.commentaires.dits', MEMORY = 1500;   // phrases déjà entendues, gardées d'une course à l'autre pour varier
+const KEEP = 40;         // répliques gardées décodées
 const LATE = 8;          // s : au-delà, la phrase arrive après la bataille
 const NEAR = 60;         // m : un troupeau dont on parle
 
@@ -12,6 +15,8 @@ export class Commentary {
     this.mx = mx; this.reader = new RaceReader(); this.booth = new Booth(); this.cache = new Map();
     this.out = mx.ctx.createGain(); this.out.gain.value = 1.15; this.out.connect(mx.bus.voix);
     this.playing = []; this.from = this.until = 0; this.loading = false; this.turn = 0; this.o = {}; this.place = {}; this.q = {}; this.legend = null; this.legendT = 0;
+    this.texts = false; this.world = this.book = null; ready.then((ok) => { this.texts = ok; });
+    try { this.booth.remember(JSON.parse(localStorage.getItem(HEARD) || '[]')); } catch (e) { /* stockage indisponible */ }
   }
 
   /** Une créature vient de crier (js/sound.js). */
@@ -21,10 +26,19 @@ export class Commentary {
   get speaking() { const t = this.mx.ctx.currentTime; return t >= this.from && t < this.until; }
   get busy() { return this.loading || this.speaking; }
 
+  /** Livre de route du monde affiché, lu une fois. */
+  _book(W) {
+    if (this.world === W) return this.book;
+    this.world = W; this.book = null;
+    const P = W.points || {}, pts = W.course && W.course.points;
+    try { if (pts && pts.length > 1) this.book = roadbook({ pts, length: W.pyrLen, toS: (d) => W.toS(d), koms: P.koms, sectors: W.sectors }); } catch (e) { console.warn('Parcours non décrit :', e); }
+    return this.book;
+  }
+
   _read(app, scape) {
     const W = app.world, D = app.driver, o = this.o, P = W.points || {}, F = D.fr, A = W.atmo;
     o.riders = D.list || D.riders || []; o.me = D.me ? D.me.id : null; o.k = D.timeK === undefined ? 1 : D.timeK; o.run = o.k > 0; o.t = F ? Number(F.t) || 0 : D.t || 0;
-    o.end = W.toS(W.pyrLen); o.s0 = W.toS(0); o.koms = P.koms; o.sprints = P.sprints; o.feeds = P.feeds; o.sectors = W.sectors; o.sky = A.state; o.wind = A.wind.length();
+    o.end = W.toS(W.pyrLen); o.s0 = W.toS(0); o.koms = P.koms; o.sprints = P.sprints; o.feeds = P.feeds; o.sectors = W.sectors; o.book = this._book(W); o.sky = A.state; o.wind = A.wind.length();
     let lead = o.s0; for (const r of o.riders) if (!r.fin && r.kind !== 'ghost' && r.s > lead) lead = r.s;
     o.grade = W.path.sample(lead, this.q).grade;
     const p = this.place; p.village = scape.ctxt.village; p.crowd = scape.crowd.x; p.beast = scape.beast && scape.beast.d < NEAR ? scape.beast.kind : null;
@@ -33,11 +47,12 @@ export class Commentary {
   }
 
   update(dt, app, scape) {
+    if (!this.texts) return;
     const now = this.mx.ctx.currentTime, o = this._read(app, scape), R = this.reader;
     this.booth.push(R.read(dt, o), now);
     if (!R.sit) return;
     const sc = this.booth.next(now, this.busy, R.sit, this.place);
-    if (sc) this._say(sc);
+    if (sc) { this._say(sc); try { localStorage.setItem(HEARD, JSON.stringify(this.booth.heard().slice(-MEMORY))); } catch (e) { /* stockage indisponible */ } }
   }
 
   _load(id) {

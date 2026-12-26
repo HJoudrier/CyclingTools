@@ -28,7 +28,7 @@ Tous sous [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (domaine
 
 ## Commentateurs (`voix/`)
 
-Voix de synthèse ([Supertonic 3](https://github.com/supertone-inc/supertonic), Supertone Inc.), textes de `js/commentary-lines.js`, enregistrées par `tools/voix.py`. Ce ne sont pas les voix de commentateurs réels.
+Voix de synthèse ([Supertonic 3](https://github.com/supertone-inc/supertonic), Supertone Inc.), textes de `commentaires/`, enregistrées par `tools/voix.py`. Ce ne sont pas les voix de commentateurs réels.
 
 | Rôle | Voix du modèle (numéro) |
 |---|---|

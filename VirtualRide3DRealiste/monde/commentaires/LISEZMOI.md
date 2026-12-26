@@ -1,0 +1,53 @@
+# Textes des commentateurs
+
+Tout ce que disent les commentateurs de la Course 3D est ici, et le jeu lit ces fichiers directement.
+
+| Fichier | Contenu |
+|---|---|
+| [`course.md`](course.md) | la course : attaques, écarts, sprints, météo, chutes, arrivée, moments calmes |
+| [`parcours.md`](parcours.md) | la route qui vient : programme du jour, annonces, longueurs, pentes, profils, descentes |
+| [`lieux-paves-et-monts.md`](lieux-paves-et-monts.md) | Paris – Roubaix, Tour des Flandres et courses flandriennes, Strade Bianche |
+| [`lieux-classiques.md`](lieux-classiques.md) | côtes des autres classiques |
+| [`lieux-grands-tours.md`](lieux-grands-tours.md) | cols et côtes du Tour, du Giro et de la Vuelta |
+| [`lieux-courses-par-etapes.md`](lieux-courses-par-etapes.md) | cols et côtes des courses par étapes d'une semaine |
+| [`lieux-recits.md`](lieux-recits.md) | ce que l'on raconte des lieux célèbres |
+
+## Écrire une réplique
+
+```
+## attaque.loin
+- C Une réplique : un échange possible.
+- M! Première réplique d'un autre échange.
+  C La suite du même échange, sur une ligne décalée de deux espaces.
+```
+
+- Le titre `##` dit quand la phrase sert. Le jeu choisit un des échanges de la section, celui qui a été entendu il y a le plus longtemps : **en ajouter suffit pour varier**.
+- `M` le meneur, `C` la consultante, `R` le reporter à moto. Un `!` après la lettre : ton de l'action, débit plus rapide.
+- Une phrase finit par un point, et ses nombres sont écrits en toutes lettres. Pas de nom de coureur : les phrases sont enregistrées d'avance.
+
+## Phrases à nombres
+
+`## longueur.{n} — n = 1000 1500 2000` crée une section par valeur. Dans la phrase : `{n:nombre}` (douze), `{n:km}` (deux kilomètres et demi), `{n:m}` (six cents mètres), `{n:long}` (un kilomètre trois cents), `{n:pct}` (sept virgule cinq pour cent), `{n:duree}` (une minute trente). Avec une majuscule (`{n:Km}`), la phrase commence par ce nombre. Le jeu prend la valeur la plus proche du vrai chiffre, et se tait si aucune ne l'est assez.
+
+## Ajouter un lieu
+
+Une ligne dans un des tableaux `lieux-*.md` :
+
+- **Lieu** : le nom avec son article, comme on le dit (« le col d'Aspin »).
+- **Genre** : `montée`, `montée pavée`, `pavés` ou `chemin`.
+- **Pente maximale**, **étoiles** : vides si elles ne sont pas connues ; elles ne sont alors pas annoncées.
+- **Pied** et **sommet ou sortie** : latitude et longitude. Le lieu est reconnu sur n'importe quel parcours qui passe par les deux points, dans cet ordre.
+
+Pour le raconter, ajouter une section `## <nom du lieu>` dans `lieux-recits.md`.
+
+Noms, longueurs, pentes et étoiles viennent des fiches d'étape de [cyclingstage.com](https://www.cyclingstage.com) (saisons 2025 et 2026) ; les coordonnées, des tracés du jeu. Quelques pentes maximales de monts célèbres sont des valeurs couramment citées, ajoutées à la main.
+
+## Après un changement
+
+Une phrase nouvelle ou modifiée n'a pas encore de voix : le jeu la passe. Pour l'enregistrer (et retirer les enregistrements devenus inutiles) :
+
+```bash
+python3 tools/voix.py --modele <dossier du modèle>
+```
+
+`npm test` vérifie que chaque phrase a son enregistrement.
