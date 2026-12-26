@@ -63,7 +63,7 @@
   function normRules(x) {
     x = x || {};
     // niveau Arcade (réglage game.realism, ou règle arcade d'un défi ou d'une course en direct) : seuls comptent l'intensité de l'effort,
-    // le glycogène (endurance) et le W′ (effort court) ; ni chaleur, ni courbe de puissance record, ni hydratation (fuel.js, sim.js)
+    // le glycogène (endurance) et le W′ (effort court) ; ni chaleur, ni hydratation ; dépasser la courbe de puissance record coûte du W′ (fuel.js, sim.js)
     const arcade = x.arcade === true || x.realism === 'arcade';
     return {
       arcade,
@@ -125,9 +125,9 @@
   function addRider(race, o) {
     const athlete = o.form ? Ph.scaleAthlete(o.athlete, o.form.cpK, o.form.wK) : o.athlete;
     const phy = physioOn(race), arcade = !!race.rules.arcade;
-    // Arcade : pas de courbe de puissance record (seule la fenêtre d'une seconde reste : la puissance maximale), l'effort n'est limité que par le W′
+    // Arcade : la courbe de puissance record ne limite rien ; la dépasser vide le W′ plus vite et le recharge moins vite (sim.js, overRecord)
     const ctx = Sim.createContext(race.course, o.setup, athlete, arcade
-      ? { margin: o.margin || 0, seed: race.gustSeed, recMax: 1, flatEnv: true }
+      ? { margin: o.margin || 0, seed: race.gustSeed, smoothRec: true, softRec: true }
       : { margin: o.margin || 0, seed: race.gustSeed, smoothRec: true, recMax: phy ? PHYSIO_REC_MAX : 0 });
     const st = Sim.initState(ctx, o.v0 || 0);
     st.capK = 1;

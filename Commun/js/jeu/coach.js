@@ -108,7 +108,8 @@
     E.msg = h('div', { class: 'co-msg', role: 'status', hidden: true });
     E.cur = h('i', { class: 'co-cur' }); E.tot = h('span', { class: 'co-tot' });
     E.bar = h('div', { class: 'co-bar' }, h('div', null, PYR.seanceVue.chart(sc.seance, { height: 40, label: false }), E.cur), E.tot);
-    document.querySelector('.map-wrap').append(E.root, E.msg, E.bar);
+    document.querySelector('.map-wrap').append(E.root, E.bar);
+    (document.querySelector('.h3-side') || document.querySelector('.map-wrap')).prepend(E.msg);   // sur le côté, avec les autres messages
   }
 
   function render() {

@@ -20,7 +20,7 @@
  *                         et en sautant dans la roue de ceux qui attaquent plutôt que de les laisser filer.
  * Peloton en deux dimensions (règle `peloton`, peloton.js) : la roue à suivre tient compte de la position latérale
  * (pickWheel), les coureurs virtuels ne relaient qu'en tête du groupe et remontent le reste du temps par une voie libre.
- * Les consignes passent ensuite par le simulateur, qui les plafonne (W′, courbe record). */
+ * Les consignes passent ensuite par le simulateur, qui les plafonne (W′, et courbe record sauf en Arcade). */
 (function (PYR) {
   'use strict';
 
@@ -863,7 +863,7 @@
         if (tac.target !== null && r.st.s >= tac.target) { afterLine(r, t); return command(r, view, rules); }
         if (r.human && !tac.oneShot) return boostPower(r); // joueur : consigne montée par les appuis, voir sprintTap
         // coureur virtuel, ou sprint d'un seul appui du joueur (Course 3D) : à fond jusqu'à la ligne, 35 s au plus
-        if (t - tac.since < SPRINT_MAX) { tac.phase = 'sprint'; return 1.5 * levels(r).pmax; }
+        if (t - tac.since < SPRINT_MAX) { tac.phase = 'sprint'; return (r.ctx.softRec ? 1 : 1.5) * levels(r).pmax; } // la courbe record plafonne, sauf en Arcade
         if (r.human) { afterLine(r, t); return command(r, view, rules); }
         setMode(r, 'recover', t);
         return steadyPower(r, 'recover');

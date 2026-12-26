@@ -202,7 +202,7 @@
   /* ---------- niveau de réalisme (#gs-realism) ---------- */
 
   const REALISM_NOTE = {
-    arcade: 'Arcade : tu règles l\'intensité de l\'effort (en % de ta PC) ; deux barres comptent, l\'endurance (glycogène : mange pour la recharger) et l\'effort court (W′, au-dessus de 100 %). Ni chaleur, ni courbe de puissance record, ni hydratation.',
+    arcade: 'Arcade : tu règles l\'intensité de l\'effort (en % de ta PC) ; deux barres comptent, l\'endurance (glycogène : mange pour la recharger) et l\'effort court (W′, au-dessus de 100 %). Ni chaleur, ni hydratation. Ta courbe de puissance record ne te limite pas, mais au-dessus d\'elle l\'effort court se vide plus vite et se recharge moins vite : 2 fois à 5 % de dépassement, 4 fois à 10 %, 5 fois au plus.',
     simulation: 'Simulation : le modèle complet. La courbe de puissance record limite tes efforts, la chaleur et l\'hydratation comptent avec l\'alimentation, et le modèle physiologique détaillé si tu le coches.',
   };
 
