@@ -239,6 +239,9 @@
       if (m.state === 'error' && m.text) D.toast(`Vue 3D : ${String(m.text).slice(0, 160)}`, 'error');
       if (src !== win && typeof m.sound === 'boolean') sound = m.sound;
       render();
+    } else if (m.type === 'toast') {
+      // message de la vue (caméra, secteur, arrivée) : dans la colonne des messages du jeu, sur le côté
+      if (typeof m.text === 'string') D.toast(m.sub ? `${m.text.slice(0, 120)} · ${String(m.sub).slice(0, 160)}` : m.text.slice(0, 120), null, U.clamp(Number(m.ms) || 2000, 800, 8000));
     } else if (m.type === 'settings') {
       if (!m.open && PYR.hud3d) PYR.hud3d.worldSettings(false);
     } else if (m.type === 'key') {

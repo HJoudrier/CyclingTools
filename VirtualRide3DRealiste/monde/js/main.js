@@ -230,7 +230,10 @@ const App = {
   /* ---------- interface de la vue ---------- */
 
   toast(html, ms) {
-    if (this.vr.on) { const [a, b] = String(html).split('<small>').map((x) => x.replace(/<[^>]*>/g, '')); this.vr.toast(a, b, ms ? ms + 600 : 0); return; }
+    const [a, b] = String(html).split('<small>').map((x) => x.replace(/<[^>]*>/g, ''));
+    if (this.vr.on) { this.vr.toast(a, b, ms ? ms + 600 : 0); return; }
+    // dans la page de jeu : elle l'affiche avec ses autres messages, sur le côté
+    if (this.driver && this.driver.embedded && this.driver.post) { this.driver.post({ type: 'toast', text: a, sub: b || '', ms: (ms || 2000) + 400 }); return; }
     const el = $('toast');
     el.innerHTML = html;
     el.hidden = false;

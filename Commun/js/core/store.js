@@ -53,7 +53,7 @@
       timeScale: 5, ghost: true, follow: true,
       countdown: 5,            // décompte avant le départ (s, temps réel ; 0 : aucun), affiché sur l'écran de course
       bots: 3, botLevel: 'equal', events: true, form: true, fuel: true, pullSec: 30,
-      // niveau de réalisme : 'arcade' (effort, endurance = glycogène, effort court = W′ ; ni chaleur, ni courbe de puissance record, ni hydratation)
+      // niveau de réalisme : 'arcade' (effort, endurance = glycogène, effort court = W′ ; ni chaleur, ni hydratation ; dépasser la courbe record use le W′ plus vite)
       // ou 'simulation' (le modèle complet, selon les options ci-dessous)
       realism: 'simulation',
       // Course 3D : trajectoire du coureur piloté : 'auto' (pilote automatique, à la corde) ou 'manual'

@@ -188,7 +188,9 @@
     });
     E.drive = h('div', { class: 'h3-drive', hidden: true }, E.tiltBtn, E.brake);
     E.root = h('div', { class: 'h3', hidden: true }, E.top, E.tools, E.rank, E.dock, E.dots, E.drive);
-    $('.map-wrap').append(E.root);
+    // tous les messages (alerte, infobulles, demandes d'accès, consignes de séance) dans une colonne sur le côté : rien au milieu de la route
+    E.side = h('div', { class: 'h3-side' }, $('#live-requests'), $('#hud-banner'), $('#toasts'));
+    $('.map-wrap').append(E.side, E.root);
     buildPhone();
   }
 
@@ -275,8 +277,9 @@
     P.popActs = h('div', { class: 'h3p-pop h3p-pop-acts', hidden: true, role: 'dialog', 'aria-label': 'Actions du coureur actif' });
     P.edge = h('div', { class: 'h3p-edge', 'aria-hidden': 'true' });
     P.rotate = h('div', { class: 'h3p-rotate' }, icon(ICON.rotate), h('p', null, 'Tourne ton téléphone : la course se joue en paysage.'));
-    P.root = h('div', { class: 'h3p' }, P.edge, P.tl, P.top, P.warn, P.low, P.brake, P.accel, P.popTeam, P.popActs, P.rotate);
+    P.root = h('div', { class: 'h3p' }, P.edge, P.tl, P.top, P.low, P.brake, P.accel, P.popTeam, P.popActs, P.rotate);
     E.root.appendChild(P.root);
+    E.side.prepend(P.warn);
     // un toucher ailleurs ferme les fenêtres ; le premier toucher demande le plein écran et le paysage (quand le navigateur le permet)
     document.addEventListener('pointerdown', (e) => {
       if (S.mode !== 'phone') return;
@@ -415,6 +418,7 @@
     if (s.fuel) { P.aer.style.width = (U.clamp(s.fuel.energy, 0, 1) * 100).toFixed(1) + '%'; P.aerRow.classList.toggle('low', s.fuel.energy < 0.2); }
     P.ana.style.width = (U.clamp(s.wf, 0, 1) * 100).toFixed(1) + '%';
     P.anaRow.classList.toggle('low', s.wf < 0.2);
+    P.anaRow.classList.toggle('over', !!s.over);
     // Accélérer : l'anneau se remplit à chaque appui et se vide en une seconde
     P.accel.style.setProperty('--fill', (U.clamp(s.boost || 0, 0, 1) * 360).toFixed(0) + 'deg');
     // le cœur bat à la FC ; le bord de l'écran rougit quand l'anaérobie passe sous 40 % et bat avec lui
@@ -675,6 +679,7 @@
     const w = U.clamp(r.st.wbal / Math.max(1, Sim.w0Of(r.ctx, r.st)), 0, 1);
     c.anaer.style.width = (w * 100).toFixed(1) + '%';
     c.anaerRow.classList.toggle('low', w < 0.2);
+    c.anaerRow.classList.toggle('over', !!r.st.over);
     // action en cours
     const mode = r.tac.mode, lay = Tac.layersOf(r);
     for (const [id, b] of c.btns) {
@@ -801,7 +806,7 @@
     }
     const rules = G.rules || {};
     lines.push(h('p', { class: 'hint' }, rules.arcade
-      ? 'Niveau Arcade : l\'effort, l\'endurance (glycogène) et l\'effort court (W′) ; ni chaleur, ni courbe de puissance record, ni hydratation.'
+      ? 'Niveau Arcade : l\'effort, l\'endurance (glycogène) et l\'effort court (W′) ; ni chaleur, ni hydratation. Au-dessus de ta courbe de puissance record, le W′ se vide 2 fois plus vite et se recharge 2 fois moins vite.'
       : 'Niveau Simulation : le modèle complet des réglages de la partie.'));
     const k = (keys, what) => h('div', null, ...keys.map((x) => h('kbd', null, x)), ' ', what);
     if (S.mode !== 'phone') lines.push(h('div', { class: 'keys h3-keys' },

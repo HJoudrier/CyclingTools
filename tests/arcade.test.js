@@ -1,6 +1,6 @@
 /* author : Hugo Joudrier-Faure */
 /* Tests du niveau Arcade (règle `arcade`, réglage game.realism) : seuls comptent l'intensité de l'effort, le glycogène (endurance) et le W′
- * (effort court) ; ni chaleur, ni courbe de puissance record, ni hydratation. Et la FC simple (fuel.js), sans le modèle physiologique. */
+ * (effort court) ; ni chaleur, ni hydratation ; la courbe de puissance record ne limite pas, la dépasser coûte du W′. Et la FC simple (fuel.js), sans le modèle physiologique. */
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -27,17 +27,53 @@ test('règles : le niveau Arcade impose l\'énergie et écarte le modèle physio
   assert.equal(Race.normRules({}).arcade, false);
 });
 
-test('Arcade : pas de courbe de puissance record, seule la puissance maximale et le W′ limitent', () => {
-  const { me, athlete } = newRace({ realism: 'arcade' });
-  assert.deepEqual(Array.from(me.ctx.win), [1]);
-  assert.ok(me.fuel && me.fuel.arcade && !me.fuel.phy, 'énergie Arcade, sans modèle physiologique');
-  // l'enveloppe d'un effort maximal reste à la puissance maximale
-  assert.ok(Math.abs(me.ctx.env[600] - athlete.mmp(1)) < 1);
-  // la durée tenable ne vient que du W′ (ou de la fringale)
-  const tte = Race.timeToExhaustion(me, 1.2 * me.ctx.cp);
-  assert.notEqual(tte.by, 'record');
-  const sim = newRace({ fuel: true });
-  assert.ok(sim.me.ctx.win.length > 10, 'Simulation : la courbe record limite toujours');
+test('Arcade : la courbe de puissance record ne limite pas la puissance', () => {
+  const run = (rules) => {
+    const { race, me, athlete } = newRace(rules, 9000), P = 1.25 * me.ctx.cp;
+    Race.step(race); Tac.setMode(me, 'manual', 0); me.tac.cmd = P;
+    let low = 0, capped = 0;
+    for (let i = 0; i < 1500 && !me.st.finished; i++) { me.st.wbal = me.ctx.w0; Race.step(race); if (me.st.t > 60 && me.st.v < 14) { if (me.lastP < P - 1) low++; if (me.st.capped) capped++; } }
+    return { me, athlete, low, capped };
+  };
+  const a = run({ realism: 'arcade' });
+  assert.equal(a.low, 0, 'la consigne passe toujours'); assert.equal(a.capped, 0);
+  assert.ok(Sim.recordUsage(a.me.ctx, a.me.st).use > 1.05, 'au-dessus du record');
+  assert.equal(Sim.availablePower(a.me.ctx, a.me.st).cap, Sim.powerTop(a.athlete), 'il ne reste que le haut de la barre');
+  assert.notEqual(Race.timeToExhaustion(a.me, 1.2 * a.me.ctx.cp).by, 'record');
+  assert.ok(run({ fuel: true }).capped > 100, 'Simulation : la courbe record limite toujours');
+});
+
+/** Un état après `sec` secondes à P watts (W′ remis à `w` à la fin), sans la route. */
+function after(me, P, sec, w) {
+  const { ctx } = me, st = Sim.initState(ctx, 8), H = st.hist; for (let i = 0; i < sec; i++) H[i + 1] = H[i] + P; st.t = sec; st.wbal = w; return st;
+}
+const second = (me, st, P) => { const c = {}, w = st.wbal; Sim.conditions(me.ctx, 0, st.t, c); c.raw = true; Sim.step(me.ctx, st, P, c); return st.wbal - w; };
+
+test('Arcade : au-dessus du record, le W′ se vide deux fois plus vite et se recharge deux fois moins vite', () => {
+  const { me, athlete } = newRace({ realism: 'arcade' }), cp = me.ctx.cp, w0 = me.ctx.w0, P = 1.15 * athlete.mmp(300);
+  const frais = after(me, 0, 400, w0 / 2), use = after(me, P, 300, w0 / 2);
+  const d0 = second(me, frais, cp + 60), d1 = second(me, use, cp + 60);
+  assert.ok(!frais.over && Math.abs(d0 + 60) < 1e-6, 'sous le record : 1 J par watt');
+  assert.ok(use.over && use.overUse > 1.1 && Math.abs(d1 + 120) < 1e-6, 'au-dessus : 2 J par watt');
+  const r0 = second(me, after(me, 0, 400, w0 / 2), 0), r1 = second(me, after(me, P, 300, w0 / 2), 0);
+  assert.ok(r0 > 0 && r1 > 0 && Math.abs(r1 / r0 - 0.5) < 0.02, `recharge ${r1.toFixed(1)} contre ${r0.toFixed(1)}`);
+  // au repos, la moyenne repasse sous le record et la recharge redevient normale
+  let n = 0; while (second(me, use, 0) && use.over && n < 3600) n++;
+  assert.ok(n > 5 && n < 600, `fin de la pénalité après ${n} s`);
+  // en Simulation, rien de tout cela
+  const sim = newRace({ fuel: true }).me, st = after(sim, P, 300, w0 / 2);
+  assert.ok(Math.abs(second(sim, st, cp + 60) + 60) < 1e-6 && !st.over);
+});
+
+test('Arcade : la durée tenable annonce la pénalité', () => {
+  const { me, athlete } = newRace({ realism: 'arcade' }), cp = me.ctx.cp, w0 = me.ctx.w0;
+  const frais = after(me, 0, 400, 6000), use = after(me, 1.15 * athlete.mmp(300), 300, 6000);
+  const T = (st) => Sim.timeToExhaustion(me.ctx, st, cp + 100);
+  assert.equal(T(frais).wprime, 60); assert.equal(T(use).wprime, 30); assert.equal(T(use).record, Infinity);
+  assert.equal(Sim.timeToExhaustion(me.ctx, frais, cp).t, Infinity);
+  // elle correspond à ce que le simulateur fait vraiment
+  let n = 0; while (use.wbal > 0 && n < 100) { second(me, use, cp + 100); n++; }
+  assert.equal(n, 30); assert.ok(w0 > 6000);
 });
 
 test('Arcade : la chaleur ne réduit pas la capacité, en Simulation si', () => {

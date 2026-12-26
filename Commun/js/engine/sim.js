@@ -115,9 +115,7 @@
     const nEnv = 3600;
     const env = new Float32Array(nEnv + 1);
     let prev = 0;
-    // opts.flatEnv (niveau Arcade, sans courbe de puissance record) : l'effort maximal reste à la puissance maximale, seul le W′ le limite
-    if (opts.flatEnv) env.fill(athlete.mmp(1) * k);
-    else for (let tau = 1; tau <= nEnv; tau++) { const w = tau * athlete.mmp(tau) * k; env[tau] = w - prev; prev = w; }
+    for (let tau = 1; tau <= nEnv; tau++) { const w = tau * athlete.mmp(tau) * k; env[tau] = w - prev; prev = w; }
     return {
       course, setup, athlete,
       cp: athlete.cp * k,
@@ -131,6 +129,9 @@
       nWinShort: sortedWin.filter((d) => d < LONG_WINDOW).length,
       longCap: true, // false : fenêtres ≥ 20 min non appliquées (phase de recherche de l'optimiseur)
       smoothRec: !!opts.smoothRec, // mode jeu : anticiper les records longs (cf. sustainCap)
+      // niveau Arcade : la courbe record ne plafonne rien, la dépasser use le W′ (cf. overRecord) ; il ne reste que le haut de la barre de puissance
+      softRec: !!opts.softRec,
+      pTop: powerTop(athlete),
       env, nEnv,
       marginK: k,
       endK,
@@ -144,6 +145,35 @@
       capS: opts.capS && opts.capS.length === course.n ? opts.capS : null,
       wS: opts.wS && opts.wS.length === course.n ? opts.wS : null,
     };
+  }
+
+  /** Haut de la barre de puissance du jeu (W) : la puissance maximale, arrondie à la centaine au-dessus. */
+  function powerTop(athlete) { return Math.max(600, Math.ceil(athlete.pmax / 100) * 100); }
+
+  /**
+   * Niveau Arcade : la courbe de puissance record est-elle dépassée ? Vrai quand la puissance moyenne d'une des durées de la courbe, seconde en cours
+   * comprise (à la puissance P), passe au-dessus du record de cette durée. Tant que c'est vrai, le W′ se vide OVER_DRAIN fois plus vite au-dessus de la
+   * PC et se recharge OVER_REST fois moins vite en dessous. Le record est celui de l'athlète : ni la fringale ni une blessure ne l'abaissent.
+   * Note dans st : over, overUse (moyenne / record, le plus fort rapport), overD (sa durée, s).
+   */
+  const OVER_DRAIN = 2, OVER_REST = 0.5;
+  function overRecord(ctx, st, t, P) {
+    if (!ctx.softRec) return false;
+    const H = st.hist;
+    let use = 0, jb = 0;
+    for (let j = 0; j < ctx.nWin; j++) {
+      const i0 = t - ctx.win[j] + 1, u = (H[t] - H[i0 > 0 ? i0 : 0] + P) / ctx.capTot[j];
+      if (u > use) { use = u; jb = j; }
+    }
+    st.over = use > 1.001; st.overUse = use; st.overD = ctx.win[jb];
+    return st.over;
+  }
+
+  /** W′bal après une seconde à la puissance P (modèle différentiel de Skiba), pénalité du niveau Arcade comprise. */
+  function nextWbal(ctx, st, t, P, cpE, w0E) {
+    const over = overRecord(ctx, st, t, P);
+    if (P >= cpE) return st.wbal - (P - cpE) * (over ? OVER_DRAIN : 1);
+    return w0E - (w0E - st.wbal) * Math.exp(-ctx.recF * (over ? OVER_REST : 1) * (cpE - P) / w0E);
   }
 
   const subCond = {};  // conditions des sous-pas (réutilisées, aucune allocation dans la boucle)
@@ -178,7 +208,7 @@
    * Ici il ralentit progressivement jusqu'à rouler au record de la fenêtre, tant qu'il lui reste du W′.
    */
   function sustainCap(ctx, st, pMax) {
-    if (!ctx.smoothRec || !(pMax > 0) || ctx.nWin <= ctx.nWinShort) return pMax;
+    if (!ctx.smoothRec || ctx.softRec || !(pMax > 0) || ctx.nWin <= ctx.nWinShort) return pMax;
     const H = st.hist, t = st.t;
     const kc = st.capK > 0 ? st.capK : 1;
     const cpE = ctx.cp * kc, w = st.wbal > 0 ? st.wbal : 0;
@@ -307,6 +337,7 @@
       if (d >= LONG_WINDOW && c < capLong) capLong = c;
     }
     if (capM < 0) capM = 0;
+    if (ctx.softRec) capM = capLong = ctx.pTop * kc;
     const capW = ctx.cp * kc + (st.wbal > 0 ? st.wbal : 0);
     capM = sustainCap(ctx, st, capM < capW ? capM : capW);
     return { cap: capM < capW ? capM : capW, capM, capW, capLong };
@@ -364,7 +395,7 @@
   /**
    * Courbe « disponible à partir de maintenant » : pour chaque durée tau (s), la plus forte puissance constante que le cycliste
    * pourrait tenir pendant tau secondes sans dépasser un record de la courbe (en comptant ce qu'il vient de rouler) ni
-   * son W′. À l'état frais, c'est la courbe de puissance record ; après un effort, elle s'affaisse, d'abord aux durées courtes
+   * son W′ (niveau Arcade : le W′ seul). À l'état frais, c'est la courbe de puissance record ; après un effort, elle s'affaisse, d'abord aux durées courtes
    * (le contre-effort) puis se reconstitue seconde après seconde. La limite d'une seule seconde (availablePower) ne la montre pas.
    */
   function forwardCurve(ctx, st, taus) {
@@ -375,7 +406,7 @@
     for (const tau of taus) if (tau > kmax) kmax = tau;
     const out = taus.map((tau) => cpE + w / tau);
     const rm = new Float64Array(kmax + 1); // plus petite contrainte d'une fenêtre sur ses k premières secondes
-    for (let j = 0; j < ctx.nWin; j++) {
+    for (let j = 0; j < (ctx.softRec ? 0 : ctx.nWin); j++) {
       const d = ctx.win[j], cap = ctx.capTot[j] * kc, K = d < kmax ? d : kmax;
       // à chaque seconde k de l'effort, la fenêtre de d secondes contient k secondes de l'effort et d − k secondes déjà roulées : la
       // contrainte doit tenir à chaque seconde (les secondes anciennes qui sortent de la fenêtre peuvent être plus fortes que P)
@@ -403,7 +434,7 @@
    */
   function recordUsage(ctx, st) {
     const H = st.hist, t = st.t;
-    const kc = st.capK > 0 ? st.capK : 1;
+    const kc = st.capK > 0 && !ctx.softRec ? st.capK : 1;
     let use = 0, jb = 0;
     for (let j = 0; j < ctx.nWin; j++) {
       const d = ctx.win[j];
@@ -530,7 +561,16 @@
     const cpE = ctx.cp * kc;
     // W′ ne se consomme qu'au-dessus de la PC (tolérance de 0,5 W, comme `capped` dans step) : à la PC, W′ vide plafonne la
     // puissance sans la rendre intenable, et W′ / (P − PC) n'aurait pas de sens (0 / ε)
-    const wprime = P > cpE + W_TOL ? Math.max(0, st.wbal) / (P - cpE) : Infinity;
+    let wprime = P > cpE + W_TOL ? Math.max(0, st.wbal) / (P - cpE) : Infinity;
+    if (ctx.softRec) {
+      // niveau Arcade : le record ne limite pas ; une fois dépassé, ce qui reste de W′ part OVER_DRAIN fois plus vite
+      if (wprime < Infinity) {
+        const left = recordUsage(ctx, st).use > 1 ? 0 : recordLimit(ctx, st.hist, st.t, P, 0, 1, maxT, false);
+        if (left < wprime) wprime = left + (wprime - left) / OVER_DRAIN;
+      }
+      if (wprime > maxT) wprime = Infinity;
+      return { t: wprime, by: wprime < Infinity ? 'wprime' : null, wprime, record: Infinity };
+    }
     const total = !!(opts && opts.total);
     const s4 = !total ? 0 : opts.np4 !== undefined ? opts.np4 : npSum4(st.hist, st.t);
     const record = recordLimit(ctx, st.hist, st.t, P, s4, kc, maxT, total);
@@ -614,8 +654,8 @@
 
     // Arrêt (crevaison, chute) : pas de mouvement, W′ se reconstitue
     if (cond.stopped) {
+      st.wbal = nextWbal(ctx, st, t, 0, cpE, w0E);
       st.v = 0; st.t = t + 1; st.braking = false; st.capped = false; st.allout = 0;
-      st.wbal = w0E - (w0E - st.wbal) * Math.exp(-ctx.recF * cpE / w0E);
       H[t + 1] = H[t];
       st.P = 0;
       return 0;
@@ -630,6 +670,7 @@
       if (c < capM) capM = c;
     }
     if (capM < 0) capM = 0;
+    if (ctx.softRec) capM = ctx.pTop * kl;
     const capW = cpE + (st.wbal > 0 ? st.wbal : 0);
     st.capM = capM; st.capW = capW;
 
@@ -648,7 +689,7 @@
 
     // Effort maximal prolongé : on suit l'enveloppe lissée plutôt que le plafond « glouton »
     // (évite les oscillations 1150 → 650 → 1150 W d'un sprint).
-    if (st.allout > 0) {
+    if (st.allout > 0 && !ctx.softRec) {
       const e = ctx.env[st.allout + 1 < ctx.nEnv ? st.allout + 1 : ctx.nEnv] * kc;
       if (e < capM) capM = e;
     }
@@ -731,9 +772,7 @@
     st.s += ds; st.v = vn; st.t = t + 1;
     }
 
-    // W′bal (modèle différentiel de Skiba)
-    if (P >= cpE) st.wbal -= (P - cpE);
-    else st.wbal = w0E - (w0E - st.wbal) * Math.exp(-ctx.recF * (cpE - P) / w0E);
+    st.wbal = nextWbal(ctx, st, t, P, cpE, w0E);
 
     H[t + 1] = H[t] + P;
     st.work += P;
@@ -761,8 +800,7 @@
     }
     st.v = d && Number.isFinite(d.v) && d.v >= 0 ? Math.min(d.v, 40) : s1 - s0;
     st.s = s1; st.t = t + 1; st.braking = false; st.capped = false; st.allout = 0;
-    if (P >= cpE) st.wbal -= (P - cpE);
-    else st.wbal = w0E - (w0E - st.wbal) * Math.exp(-ctx.recF * (cpE - P) / w0E);
+    st.wbal = nextWbal(ctx, st, t, P, cpE, w0E);
     H[t + 1] = H[t] + P;
     st.work += P;
     st.P = P;
@@ -801,5 +839,5 @@
     return u;
   }
 
-  PYR.sim = { LONG_WINDOW, SUSTAIN_H, enduranceUse, makeGusts, createContext, initState, cloneState, conditions, accel, availablePower, limitCap, recordBinding, forwardCurve, recordUsage, timeToExhaustion, recordTimeLeft, wprimeTimeLeft, w0Of, step, drive };
+  PYR.sim = { LONG_WINDOW, SUSTAIN_H, enduranceUse, makeGusts, createContext, initState, cloneState, conditions, accel, availablePower, limitCap, recordBinding, forwardCurve, recordUsage, timeToExhaustion, recordTimeLeft, wprimeTimeLeft, w0Of, powerTop, OVER_DRAIN, OVER_REST, step, drive };
 })(globalThis.PYR = globalThis.PYR || {});

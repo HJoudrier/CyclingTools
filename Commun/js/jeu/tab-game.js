@@ -18,6 +18,8 @@
   const STEP_BUDGET_MS = 9; // temps maximal passé à simuler entre deux images (gros pelotons à grande vitesse)
   const FWD_TAUS = [5, 15, 60, 300, 1200, 3600]; // durées (s) de la courbe « disponible à partir de maintenant »
   const TTE_HELP = 'Durée pendant laquelle tu peux encore tenir ta puissance actuelle : le plus petit du temps avant épuisement de W′ et du temps avant d\'être limité par la courbe de puissance record.';
+  const TTE_HELP_ARCADE = 'Durée pendant laquelle tu peux encore tenir ta puissance actuelle, avant épuisement de W′. Au-dessus de ta courbe de puissance record, W′ se vide deux fois plus vite.';
+  const tteHelp = () => (G.ctx && G.ctx.softRec ? TTE_HELP_ARCADE : TTE_HELP);
   const U = PYR.util, D = PYR.dom, store = PYR.store, R = PYR.raceData, Race = PYR.race, Tac = PYR.tactics, Fu = PYR.fuel, Pel = PYR.peloton;
   const Cl = PYR.classif, CV = PYR.classifView;
   const { h, $ } = D;
@@ -632,7 +634,7 @@
       G.boostT = 0;
       G.slowUntil = 0; G.holdUntil = 0; G.zoneSeen = new Set(); G.zoneNow = null; G.slowed = false;
       G.usedAuto = G.auto;
-      G.gaugeMax = Math.max(600, Math.ceil(G.me.athlete.pmax / 100) * 100);
+      G.gaugeMax = PYR.sim.powerTop(G.me.athlete);
       G.lastP = 0; G.lastPcmd = 0;
       // fantômes
       G.ghosts = [];
@@ -1365,13 +1367,14 @@
         else if (fs && fs.bonk) banner = 'Fringale ! Mange vite (touche M)';
         else if (fs && fs.dehydrated && fs.fluid > 0) banner = 'Déshydratation : bois (touche B)';
         else if (fs && fs.phys && fs.phys.hypoNa) banner = `Natrémie basse (${U.fmt(fs.phys.Na, 0)} mmol/L) : trop d'eau pure, préfère une boisson salée`;
+        else if (ctx.softRec && st.over) banner = `Au-dessus de ton record sur ${durLabel(st.overD)} (${U.fmt(st.overUse * 100, 0)}\u00a0%) : ta réserve anaérobie se vide 2 fois plus vite`;
         else if (cond.wet > 0.4) banner = `Route mouillée : adhérence réduite, risque de chute ×${U.fmt(cond.crashK, 1)}`;
         else if (fs && fs.phys && fs.phys.hot) { banner = `Chaleur : ${U.fmt(fs.phys.Tc, 1)} °C au noyau, capacité −${U.fmt((1 - fs.phys.mT * fs.phys.VA_T) * 100, 0)} % — bois (touche B)`; info = true; }
         else if (fs && fs.phys && fs.phys.gutFull) { banner = `Estomac chargé : ${U.fmt(fs.phys.gut, 0)} g de glucides en attente, risque d'inconfort digestif`; info = true; }
         else if (!(fs && fs.phys) && cond.heatK < 0.97) { banner = `Chaleur : −${U.fmt((1 - cond.heatK) * 100, 0)} % de capacité, pense à boire (touche B)`; info = true; }
         else if (T.inFeedZone()) { banner = 'Zone de ravitaillement : prends ta musette (touche R)'; info = true; }
-        else if (st.capped && avail.capM < avail.capW) banner = T.recordText();
-        else if (G.usage.use >= 0.97 && st.t > 5) { banner = `Courbe record presque atteinte (${durLabel(G.usage.d)} : ${U.fmt(G.usage.use * 100, 0)} %) : tu vas être limité`; info = true; }
+        else if (!ctx.softRec && st.capped && avail.capM < avail.capW) banner = T.recordText();
+        else if (!ctx.softRec && G.usage.use >= 0.97 && st.t > 5) { banner = `Courbe record presque atteinte (${durLabel(G.usage.d)} : ${U.fmt(G.usage.use * 100, 0)} %) : tu vas être limité`; info = true; }
         else if (cond.W > 0.5 && ctx.gusts && ctx.course.wAmp[cond.i] > 0 && cond.W > ctx.course.wMean[cond.i] * 1.25) { banner = `Rafale ! ${U.fmt(cond.W * 3.6, 0)} km/h`; info = true; }
         if (coach() && !(holdLeft > 0 && G.running)) banner = '';        // pendant une séance, la consigne seule parle : ni chute ni limite à annoncer
         const b = $('#hud-banner');
@@ -1397,7 +1400,7 @@
         rank: x.sd ? x.sd.rank : 0, total: x.sd ? x.sd.total : 0,
         shown: shownCmd(), cap: x.avail.cap, cp: ctx.cp * kc, ftp: me.athlete.ftp,
         max: Math.min(G.gaugeMax, Math.ceil(1.5 * me.athlete.ftp / 10) * 10), // la barre s'arrête à la zone Z6 : au-delà, le sprint
-        wf: x.wf, wkJ: st.wbal / 1000,
+        wf: x.wf, over: !!st.over, wkJ: st.wbal / 1000,
         fuel: fs ? {
           energy: fs.energy, hydration: fs.hydration, gut: fs.gut, fluid: fs.fluid, gutFrac: fs.gutFrac, gutParts: fs.gutParts, split: fs.split,
           stomach: fs.stomach, intestine: fs.intestine, absorbing: fs.absorbing, ceiling: fs.ceiling, trend: fs.trend,
@@ -1409,7 +1412,7 @@
         } : null,
         // durée tenable : les trois limites séparément (W′, courbe de puissance record, fringale), la puissance moyenne sur 5 s et la PC
         tte: G.tteKey && G.tteVal ? { t: G.tteVal.t, by: G.tteVal.by, wprime: G.tteVal.wprime, record: G.tteVal.record, fuel: G.tteVal.fuel } : null,
-        ttP: avg(G.pHist), tteHelp: TTE_HELP, tteTitle: $('#hud-tte').parentElement.title, gutTitle: $('#hud-energy-meter').title,
+        ttP: avg(G.pHist), tteHelp: tteHelp(), tteTitle: $('#hud-tte').parentElement.title, gutTitle: $('#hud-energy-meter').title,
         draft: me.incident || st.t === 0 ? 0 : avg(G.savedHist), savedKJ: me.stats.savedJ / 1000,
         // statistiques de l'étape en cours (colonne de gauche sur grand écran)
         avgV: st.s / Math.max(1, st.t) * 3.6, avgP: me.stats.sumP / Math.max(1, st.t), np: me.stats.npCnt ? Race.np(me) : 0,
@@ -1443,7 +1446,7 @@
       const p = (t) => h('p', null, t);
       const now = (t) => h('p', { class: 'hint' }, t);
       const E = {
-        tte: ['Durée tenable', [p(TTE_HELP), p('Trois limites jouent : la réserve W′ (au-dessus de la puissance critique), la courbe de puissance record (PPR : ce que tu sais produire pour chaque durée) et le glycogène (fringale). La plus proche fixe la durée affichée ; « roue libre » veut dire qu\'aucune ne te limite à cette puissance.'), now(`Maintenant : ${$('#hud-tte').textContent} ${$('#hud-tte-sub').textContent}`.trim())]],
+        tte: ['Durée tenable', [p(tteHelp()), G.ctx && G.ctx.softRec ? p('Deux limites jouent : la réserve W′ (au-dessus de la puissance critique) et le glycogène (fringale). La plus proche fixe la durée affichée.') : p('Trois limites jouent : la réserve W′ (au-dessus de la puissance critique), la courbe de puissance record (PPR : ce que tu sais produire pour chaque durée) et le glycogène (fringale). La plus proche fixe la durée affichée ; « roue libre » veut dire qu\'aucune ne te limite à cette puissance.'), now(`Maintenant : ${$('#hud-tte').textContent} ${$('#hud-tte-sub').textContent}`.trim())]],
         wbal: ['W′ (réserve d\'effort)', [p('W′ est ta réserve d\'énergie au-dessus de ta puissance critique : elle se vide quand tu roules plus fort que ta puissance critique et se reconstitue quand tu roules en dessous.'), p('À 0 %, tu es à bout : tu ne peux plus tenir qu\'une puissance proche de ta puissance critique.'), now(`Maintenant : ${$('#hud-wbal').textContent}`)]],
         energy: ['Énergie (glycogène)', [p('Le glycogène est le carburant stocké dans tes muscles et ton foie. Il baisse avec l\'effort, plus vite quand tu roules fort ; à zéro, c\'est la fringale et ta puissance s\'effondre.'), p('Avec le modèle physiologique, la barre montre le glycogène des muscles (vert) puis celui du foie (jaune pâle). La partie hachurée représente les glucides avalés et pas encore absorbés : dans l\'intestin (vert), ou encore dans l\'estomac (marron) ; manger (gels, barres, boissons) recharge la barre.'), now(`Maintenant : ${$('#hud-energy').textContent}`)]],
         hydra: ['Hydratation', [p('L\'hydratation baisse avec la durée et la chaleur ; une fois déshydraté, tu perds en puissance et tu digères moins bien.'), p('Bois régulièrement dans tes bidons ou ton camelback pour la maintenir.'), now(`Maintenant : ${$('#hud-hydra').textContent}`)]],
@@ -1590,7 +1593,7 @@
     renderTte() {
       const el = $('#hud-tte'), sub = $('#hud-tte-sub'), card = el.parentElement;
       const P = T.tenablePower();
-      if (G.me.incident || P < 30) { el.textContent = '–'; sub.textContent = G.me.st.t ? 'roue libre' : ''; card.title = TTE_HELP; G.tteKey = null; G.tteNow = null; return; }
+      if (G.me.incident || P < 30) { el.textContent = '–'; sub.textContent = G.me.st.t ? 'roue libre' : ''; card.title = tteHelp(); G.tteKey = null; G.tteNow = null; return; }
       // le calcul parcourt les fenêtres de la courbe record : une fois par seconde de jeu et par puissance arrondie suffit
       const key = G.me.st.t + '|' + Math.round(P);
       if (key !== G.tteKey) { G.tteKey = key; G.tteVal = Race.timeToExhaustion(G.me, P); }
@@ -1599,7 +1602,7 @@
       const clock = (t) => (Number.isFinite(t) ? U.fmtClock(t) : '> 6 h');
       el.textContent = clock(tte.t);
       sub.textContent = `à ${U.fmt(P, 0)} W${tte.by ? ' · ' + { wprime: 'W′', record: 'courbe record', fuel: 'fringale' }[tte.by] : ''}`;
-      card.title = `${TTE_HELP}\nÀ ${U.fmt(P, 0)} W : épuisement de W′ dans ${clock(tte.wprime)}, limité par la courbe de puissance record dans ${clock(tte.record)}`
+      card.title = `${tteHelp()}\nÀ ${U.fmt(P, 0)} W : épuisement de W′ dans ${clock(tte.wprime)}${G.ctx.softRec ? '' : `, limité par la courbe de puissance record dans ${clock(tte.record)}`}`
         + (G.me.fuel ? `, fringale dans ${clock(tte.fuel)}` : '') + '.';
     },
 
@@ -2312,7 +2315,7 @@
       r.tac.cmd = G.cmd;
       G.tteKey = null; G.tteVal = null; G.surfKey = undefined; G.boostT = 0;
       G.lastP = r.lastP; G.lastPcmd = r.lastPcmd;
-      G.gaugeMax = Math.max(600, Math.ceil(r.athlete.pmax / 100) * 100);
+      G.gaugeMax = PYR.sim.powerTop(r.athlete);
       G.auto = false; $('#g-auto').checked = false;
       T.applySteer();
       T.applyFollowLimits();

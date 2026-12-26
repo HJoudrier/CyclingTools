@@ -1,5 +1,5 @@
 /* author : Hugo Joudrier-Faure */
-/* Wattlas — la séance pendant la course (Commun/js/jeu/coach.js) : la consigne à gauche, la frise de la séance en bas. */
+/* Wattlas — la séance pendant la course (Commun/js/jeu/coach.js) : la consigne à gauche, ses annonces à droite (.h3-side), la frise de la séance en bas. */
 .co, .co-bar, .co-msg { font-variant-numeric: tabular-nums; color: #fff; }
 .co { --z: #fff; position: absolute; z-index: 1102; left: max(12px, env(safe-area-inset-left)); top: calc(max(12px, env(safe-area-inset-top)) + 46px); width: 268px; padding: 12px 14px; border-radius: 14px; background: rgba(28, 24, 48, .78); display: grid; gap: 6px; }
 .co[hidden], .co-bar[hidden], .co-msg[hidden], .co-gauge[hidden] { display: none; }
@@ -29,13 +29,13 @@
 .co-cur { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1px; background: #fff; border-radius: 2px; }
 .co-tot { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-weight: 800; font-size: 17px; }
 
-.co-msg { position: absolute; z-index: 1103; left: 50%; top: 15%; transform: translateX(-50%); width: min(560px, 60vw); text-align: center; pointer-events: none; text-shadow: 0 2px 14px rgba(0, 0, 0, .75), 0 0 3px rgba(0, 0, 0, .6); }
+.co-msg { padding: 12px 14px; border-radius: 14px; background: rgba(28, 24, 48, .86); pointer-events: none; }
 .co-msg.vu { animation: co-in .35s ease-out; }
-.co-msg strong { display: block; font-size: clamp(30px, 4.4vw, 58px); font-weight: 850; line-height: 1; }
-.co-msg p { margin: 8px 0 0; font-size: clamp(16px, 1.5vw, 21px); font-weight: 650; }
+.co-msg strong { display: block; font-size: clamp(20px, 2.2vw, 28px); font-weight: 850; line-height: 1.1; }
+.co-msg p { margin: 8px 0 0; font-size: clamp(14px, 1.3vw, 17px); font-weight: 650; }
 .co-msg .co-verdict { margin: 0 0 10px; display: inline-block; padding: 5px 14px; border-radius: 999px; text-shadow: none; color: #1c1330; }
 .co-verdict.ok { background: #7fe0ac; } .co-verdict.ko { background: #ffc48a; }
-@keyframes co-in { from { opacity: 0; transform: translate(-50%, 14px); } }
+@keyframes co-in { from { opacity: 0; transform: translateX(14px); } }
 @media (prefers-reduced-motion: reduce) { .co-msg.vu { animation: none; } .co-gauge i { transition: none; } }
 
 .co-list { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
@@ -55,7 +55,7 @@ body:not([data-race]) .co, body:not([data-race]) .co-bar, body:not([data-race]) 
   .co-say { display: none; } .co p, .co-gap { font-size: 13px !important; } .co-next { padding-top: 4px; }
   .co-bias span::before { content: ""; } .co-bias button { width: 44px; height: 40px; }
   .co-bar { height: 42px; padding: 5px 66px 5px 8px; bottom: max(8px, env(safe-area-inset-bottom)); }
-  .co-msg { top: 17%; width: 50vw; }
+  .co-msg { padding: 8px 12px; border-radius: 12px; }
 }
 /* téléphone debout : l'écran demande de le tourner, rien ne passe par-dessus */
 @media (orientation: portrait) and (max-width: 600px) { .co, .co-bar, .co-msg { display: none; } }
