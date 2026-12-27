@@ -1011,10 +1011,31 @@
     return label;
   }
 
+  /**
+   * L'action en cours en deux mots (bouton de la radio, Course 3D) : { id (mode ou couche dominante), left }. left : ce qui reste, « 24 s »
+   * (relais en tête, attaque) ou « 180 m » (ligne visée), sinon ''. Pendant une accélération à appuis répétés sans ligne visée, c'est l'action
+   * qu'elle interrompt, et qui reprendra.
+   */
+  function brief(r, rules) {
+    const tac = r.tac, t = r.st.t, lay = layersOf(r);
+    const secs = (x) => `${Math.max(0, Math.ceil(x))} s`;
+    const line = tac.target !== null && tac.target !== undefined ? `${Math.max(0, Math.round(tac.target - r.st.s))} m` : '';
+    if (tac.mode === 'attack') return { id: 'attack', left: line || secs(ATTACK_SURGE + ATTACK_HOLD - (t - tac.since)) };
+    if (tac.mode === 'sprint') {
+      if (tac.oneShot) return { id: 'sprint', left: line || secs(SPRINT_MAX - (t - tac.since)) };
+      return line || !tac.resume ? { id: 'sprint', left: line } : { id: tac.resume.mode, left: '' };
+    }
+    if (tac.mode === 'relay') {
+      const len = tac.phase === 'pull' ? pullLenOf(r, rules) : 0;
+      return { id: 'relay', left: len > 0 ? secs(len - (t - tac.phaseT)) : '' };
+    }
+    return { id: lay.cover ? 'cover' : tac.mode, left: '' };
+  }
+
   PYR.tactics = {
     MODES, LABELS, FOLLOW_GAP, CHASE_RANGE, SPRINT_REACH, frontPlaces,
     levels, steadyPower, powerForSpeed, powerForSpeedRaw, followPower, nearestAhead, nearestBehind,
-    setMode, setLayers, toggleLayer, layersOf, afterLine, lineFor, passRelay, command, think, describe,
+    setMode, setLayers, toggleLayer, layersOf, afterLine, lineFor, passRelay, command, think, describe, brief,
     BOOST_STEP, BOOST_GRACE, BOOST_RELEASE, boostRange, boostPower, sprintTap, decayBoost,
     // aides pour strategy.js
     FINALE, KOM_LEAD, slopeChange, powerForSpeedRaw, aimSpeed, movePower, followEffort, wFrac, accelMax, wheelToFollow, isAttack, led,

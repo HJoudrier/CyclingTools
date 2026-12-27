@@ -36,7 +36,7 @@ test('chargeur : un seul jeu, avec steer-input.js puis hud3d.js après les écra
   for (const [, f] of boot.matchAll(/'((?:Commun|PaceYourRide|Compteur|Jouer|Entrainer)\/[\w./-]+\.js)'/g)) assert.ok(fs.existsSync(path.join(ROOT, f)), f);
 });
 
-test('trajectoire : réglage, page de choix, vignette, touches, messages de la vue 3D, bas-côté dans la vue', () => {
+test('trajectoire : réglage, page de choix, menu, touches, messages de la vue 3D, bas-côté dans la vue', () => {
   assert.match(read('Commun/js/core/store.js'), /steer: 'auto',/);
   const page = read('VirtualRide3DRealiste/index.html');
   for (const v of ['auto', 'manual']) assert.match(page, new RegExp(`<option value="${v}">`));
@@ -46,7 +46,8 @@ test('trajectoire : réglage, page de choix, vignette, touches, messages de la v
   assert.deepEqual([...HUD.slice(HUD.indexOf('const STEERS = ['), HUD.indexOf('];', HUD.indexOf('const STEERS = ['))).matchAll(/\{ id: '([a-z]+)'/g)].map((m) => m[1]), ['auto', 'manual']);
   assert.match(HUD, /kl === 'v'/);
   assert.match(HUD, /kl === 'f' \|\| \(T\.steerMode\(\) === 'manual' && \(k === 'ArrowLeft' \|\| k === 'ArrowRight'\)\)/);
-  for (const cls of ['h3-steer', 'h3p-traj', 'h3-drive', 'h3-brake', 'h3-tiltbtn']) assert.ok(CSS.includes('.' + cls), cls);
+  assert.match(HUD, /row\(ICON\.auto, 'Pilotage', tag\(manual \? 'Manuel' : 'Auto', !manual\), \(\) => \{ T\.toggleSteer\(\);/);
+  assert.match(HUD, /PYR\.steerInput\.setTilt\(!PYR\.steerInput\.tiltOn\)/);
   const v3 = read('Commun/js/jeu/view3d.js');
   for (const t of ['keyup', 'pad', 'vr']) assert.match(v3, new RegExp(`m\\.type === '${t}'`));
   assert.match(v3, /xr-spatial-tracking; gamepad/);
@@ -58,20 +59,23 @@ test('trajectoire : réglage, page de choix, vignette, touches, messages de la v
   for (const fn of ['setSteer(mode)', 'toggleSteer()', 'applySteer()', 'steerFrame(dtReal, dtSim)', 'setVrLoop(on)', 'padAction(act, extra)']) assert.ok(tg.includes(`    ${fn} {`), fn);
 });
 
-test('actions des vignettes : chacune est un ordre du moteur (ou manger), avec une touche distincte', () => {
+test('actions de la radio : chacune est un ordre du moteur (ou manger), avec une touche distincte', () => {
   const acts = idsOf('ACTIONS');
   assert.deepEqual(acts, ['moveup', 'attack', 'cover', 'sprint', 'front', 'relay', 'follow', 'eat']);
   for (const a of acts) if (a !== 'eat') assert.ok(PYR.race.ORDER_MODES.includes(a), a);
   const keys = [...HUD.slice(HUD.indexOf('const ACTIONS = ['), HUD.indexOf('const ICON')).matchAll(/key: '(.)'/g)].map((m) => m[1]);
-  assert.equal(keys.length, 7, 'Sprinter jusqu\'à la ligne n\'a pas de touche');
+  assert.equal(keys.length, 7, 'Sprinter (un seul appui) n\'a pas de touche');
   assert.equal(new Set(keys).size, 7);
   // les touches de tactique communes aux jeux ne changent pas : celles du HUD reprennent 6, 8, 9 et S ; 7 accélère (appuis répétés)
   for (const k of ['6', '8', '9', 'S']) assert.ok(keys.includes(k), k);
   assert.match(HUD, /if \(k === '7'\) \{ T\.sprintTap\(\);/);
   for (const id of ['moveup', 'front']) assert.ok(PYR.tactics.LABELS[id], id);
+  // chaque action qui dure a son nom court sur le bouton de la radio
+  const short = [...HUD.match(/const SHORT = \{([^}]+)\}/)[1].matchAll(/(\w+): '/g)].map((m) => m[1]);
+  for (const id of acts.filter((a) => a !== 'eat').concat('manual', 'strat')) assert.ok(short.includes(id), id);
 });
 
-test('éléments du HUD : ceux du menu « Affichage » (éléments, sensations) sont ceux de l\'état par défaut, tous actifs sauf le temps et la météo', () => {
+test('éléments du HUD : ceux du menu « Affichage » (éléments, sensations) sont ceux de l\'état par défaut, tous actifs sauf le temps, le prochain point et la météo', () => {
   const widgets = idsOf('WIDGETS'), feel = [...HUD.slice(HUD.indexOf('const FEEL = ['), HUD.indexOf('];', HUD.indexOf('const FEEL = ['))).matchAll(/\{ id: '([a-zA-Z]+)'/g)].map((m) => m[1]);
   assert.deepEqual(feel, ['redEdge', 'vibe']);
   const m = read('Commun/js/core/store.js').match(/hud3d: \{([^}]+)\}/);
@@ -79,44 +83,63 @@ test('éléments du HUD : ceux du menu « Affichage » (éléments, sensations) 
   const def = Object.fromEntries([...m[1].matchAll(/(\w+): (true|false)/g)].map((x) => [x[1], x[2] === 'true']));
   assert.deepEqual(Object.keys(def).sort(), widgets.concat(feel).sort());
   for (const f of feel) assert.equal(def[f], true, f);
-  assert.equal(def.time, false);
-  assert.equal(def.wx, false);
+  assert.deepEqual(widgets.filter((w) => !def[w]), ['time', 'point', 'wx']);
   for (const w of widgets) assert.ok(w === 'banner' || CSS.includes(`.h3-w-${w}`), `.h3-w-${w}`);
   for (const w of widgets) assert.ok(CSS.includes(`data-h3-off~="${w}"`), `masquer ${w}`);
 });
 
 test('feuille de style : les classes h3-* que dessine le module existent', () => {
   const used = new Set([...HUD.matchAll(/class(?:Name)?: '([^']+)'/g)].flatMap((x) => x[1].split(/\s+/)).filter((c) => /^h3-/.test(c)));
-  used.add('h3-paged'); used.add('h3-team'); // posées par classList.toggle
-  assert.ok(used.size > 20);
+  assert.ok(used.size > 25);
+  assert.doesNotMatch(CSS, /\.h3p|\.h3-(card|dock|pager|drive|chip)\b/, 'l\'ancienne disposition a disparu');
   for (const cls of used) assert.ok(CSS.includes('.' + cls), `.${cls}`);
 });
 
-test('téléphone en paysage : haut et bas (maquette D), radio d\'équipe et liste d\'actions en une colonne (F), paysage demandé', () => {
-  // la couche du téléphone n'apparaît qu'en mode « phone » ; elle remplace les vignettes, le défileur et l'ancienne cellule Frein
-  assert.match(CSS, /\.h3\[data-mode="phone"\] \.h3p \{ display: block;/);
-  assert.match(CSS, /\.h3\[data-mode="phone"\] \.h3-dock,/);
-  assert.match(HUD, /if \(S\.mode === 'phone'\) \{ renderPhone\(s\); return; \}/);
-  // les éléments : équipe, trajectoire, ◀ ▶, éclair, cœur, Freiner, Accélérer (tapoté), effort, aspiration, aérobie, anaérobie
-  for (const cls of ['h3p-tl', 'h3p-top', 'h3p-nav', 'h3p-heart', 'h3p-brake', 'h3p-accel', 'h3p-low', 'h3p-draft', 'h3p-aer', 'h3p-ana', 'h3p-pop-acts', 'h3p-pop-team', 'h3p-rotate'])
-    assert.ok(HUD.includes(cls) && CSS.includes('.' + cls), cls);
-  for (const k of ['team', 'bolt', 'radio', 'accel', 'rotate']) assert.match(HUD, new RegExp(`\\n    ${k}: \\[`), k);
-  assert.match(HUD, /P\.accel\.addEventListener\('pointerdown', \(e\) => \{ if \(e\.cancelable\) e\.preventDefault\(\); T\.sprintTap\(\);/);
-  assert.match(HUD, /PYR\.steerInput\.setBrakeButton\(on\)/);
+test('une seule disposition, téléphone et ordinateur : informations en bas au centre, deux compteurs, place, radio et menu en haut', () => {
+  for (const cls of ['h3-infos', 'h3-dial-l', 'h3-dial-r', 'h3-tl', 'h3-tools', 'h3-pop-rank', 'h3-pop-team', 'h3-pop-acts', 'h3-pop-menu', 'h3-rotate']) assert.ok(CSS.includes('.' + cls), cls);
+  // l'ordre des informations : la vitesse au milieu
+  assert.deepEqual([...HUD.slice(HUD.indexOf("class: 'h3-infos-row'"), HUD.indexOf('buildDials();')).matchAll(/info\('(\w+)'/g)].map((m) => m[1]), ['hr', 'power', 'speed', 'grade', 'togo']);
+  // effort : Accélérer se tapote, et devient Sprint près d'une ligne (même geste) ; − et + restent faciles à toucher (28 px à voir, 48 à toucher)
+  assert.match(HUD, /E\.accel\.addEventListener\('pointerdown', \(e\) => \{ if \(e\.cancelable\) e\.preventDefault\(\); tap\(\); \}\)/);
+  assert.match(HUD, /const tap = \(\) => \{ T\.sprintTap\(\);/);
+  assert.match(HUD, /s\.rest <= Tac\.SPRINT_REACH\) \|\| Tac\.lineFor\(G\.me, G\.cps, 'sprint'\) !== null/);
+  assert.match(CSS, /\.h3-step::after \{ content: ""; position: absolute; inset: -10px;/);
+  // réserves : Freiner seulement en trajectoire manuelle, et relâché si elle s'arrête pendant l'appui
+  assert.match(CSS, /\.h3 \.h3-brake \{ display: none;/);
+  assert.match(CSS, /\.h3-dial\.manual \.h3-brake \{ display: flex; \}/);
+  assert.match(HUD, /if \(!manual && E\.brake\.classList\.contains\('on'\)\) \{[^}]*setBrakeButton\(false\)/);
+  // équipe : ◀ ▶, un toucher pilote le coureur, le casque lui donne un ordre (et « Auto » le rend à sa stratégie)
   assert.match(HUD, /T\.nearRider\(dir\)/);
-  // actions du coureur actif, toutes (une colonne), et l'équipe : un toucher pilote le coureur
-  assert.match(HUD, /for \(const a of ACTIONS\) \{\n\s+const on = /);
   assert.match(HUD, /onclick: \(\) => \{ T\.switchRider\(r\.id\); togglePop\(null\);/);
+  assert.match(HUD, /S\.actsFor = r; togglePop\('acts'\)/);
+  assert.match(HUD, /T\.act\('auto', r\)/);
+  // un toucher ailleurs, Échap ou un geste dans la vue ferment la liste ouverte
+  assert.match(HUD, /if \(k === 'Escape' && S\.pop\) \{ togglePop\(null\); return true; \}/);
   // paysage : plein écran et verrouillage au premier toucher, message en portrait
   assert.match(HUD, /o\.lock\('landscape'\)/);
-  assert.match(CSS, /@media \(orientation: portrait\) \{\n\s+\.h3\[data-mode="phone"\] \.h3p-rotate/);
+  assert.match(CSS, /@media \(orientation: portrait\) \{\n\s+\.h3\[data-mode="phone"\] \.h3-rotate/);
 });
 
-test('sensations (maquette I) : bord rouge et cœur au rythme de la FC, vibrations', () => {
-  assert.match(HUD, /P\.root\.style\.setProperty\('--beat'/);
+test('radio : l\'action en cours en deux mots, avec le temps ou la distance qui restent', () => {
+  const Tac = PYR.tactics, r = { human: true, tac: {}, st: { t: 100, s: 5000 }, lat: null };
+  const set = (o) => { r.tac = Object.assign({ mode: 'manual', since: 0, phaseT: 0 }, o); return Tac.brief(r, { pullSec: 30 }); };
+  assert.deepEqual(set({}), { id: 'manual', left: '' });
+  assert.deepEqual(set({ mode: 'follow' }), { id: 'follow', left: '' });
+  assert.deepEqual(set({ mode: 'relay', phase: 'pull', phaseT: 94 }), { id: 'relay', left: '24 s' });
+  assert.deepEqual(set({ mode: 'relay', phase: 'pull', phaseT: 94, relayFree: true }), { id: 'relay', left: '' });
+  assert.deepEqual(set({ mode: 'attack', since: 82, target: null }), { id: 'attack', left: '42 s' });
+  assert.deepEqual(set({ mode: 'attack', since: 82, target: 5310 }), { id: 'attack', left: '310 m' });
+  assert.deepEqual(set({ mode: 'sprint', oneShot: true, since: 90, target: 5180 }), { id: 'sprint', left: '180 m' });
+  assert.deepEqual(set({ mode: 'sprint', oneShot: true, since: 90, target: null }), { id: 'sprint', left: '25 s' });
+  // accélération à appuis répétés, sans ligne : l'action interrompue reste affichée
+  assert.deepEqual(set({ mode: 'sprint', target: null, resume: { mode: 'follow' } }), { id: 'follow', left: '' });
+});
+
+test('sensations : bord rouge et cœur au rythme de la FC, vibrations', () => {
+  assert.match(HUD, /E\.root\.style\.setProperty\('--beat'/);
   assert.match(HUD, /U\.clamp\(\(EDGE_FROM - s\.wf\) \/ EDGE_FROM, 0, 1\)/);
-  assert.match(CSS, /\.h3p-edge\.on::after \{ animation: h3p-pulse var\(--beat\)/);
-  assert.match(CSS, /\.h3p-heart\.beat \{ animation: h3p-heart var\(--beat\)/);
+  assert.match(CSS, /\.h3-edge\.on::after \{ animation: h3-pulse var\(--beat\)/);
+  assert.match(CSS, /\.h3-heart\.beat \{ animation: h3-heart var\(--beat\)/);
   assert.match(HUD, /navigator\.vibrate\(pattern\)/);
   assert.match(HUD, /if \(w\.id === 'vibe' && !canVibrate\(\)\) continue;/);
   const f = PYR.view3d.frameMessage({ t: 1, me: { id: 'a', s: 10, v: 9, hr: 151.4, own: true }, others: [{ id: 'b', s: 12, own: true, w: 0.25 }, { id: 'c', s: 3 }] });
@@ -133,14 +156,6 @@ test('aide au pilotage : légère sur téléphone, aucune sinon, réglable dans 
   assert.match(HUD, /store\.set\('game\.steerAid', sel\.value, true\)/);
 });
 
-test('trajectoire : un seul bouton « Traj. Auto », jaune (pressé) en automatique, qui bascule vers la manuelle', () => {
-  assert.doesNotMatch(HUD, /h3p-seg|h3-seg|steerBtns/);
-  assert.match(HUD, /onclick: \(e\) => \{ e\.stopPropagation\(\); T\.toggleSteer\(\); update\(true\); \}/);
-  assert.match(HUD, /P\.steer = trajBtn\('h3p-traj', 'Traj\. Auto'\)/);
-  assert.match(HUD, /P\.steer\.setAttribute\('aria-pressed', String\(T\.steerMode\(\) !== 'manual'\)\)/);
-  assert.match(CSS, /\.h3p-traj\[aria-pressed="true"\] \{ background: var\(--h3-effort\)/);
-});
-
 test('réalité virtuelle : lancée depuis le menu (onglet Affichage), plus de bouton VR dans la vue intégrée', () => {
   assert.match(read('VirtualRide3DRealiste/monde/js/bridge.js'), /m\.cmd === 'vr'/);
   const v3 = read('Commun/js/jeu/view3d.js');
@@ -149,10 +164,10 @@ test('réalité virtuelle : lancée depuis le menu (onglet Affichage), plus de b
   assert.match(HUD, /PYR\.view3d\.enterVR\(\)/);
 });
 
-test('plein écran sur téléphone : bouton ⛶, essai à chaque geste (HUD, vue 3D, Démarrer), écran d\'accueil sur iPhone', () => {
-  assert.match(HUD, /P\.full = btn\('h3-tool h3p-full phone-only'/);
+test('plein écran sur téléphone : dans le menu, essai à chaque geste (HUD, vue 3D, Démarrer), écran d\'accueil sur iPhone', () => {
+  assert.match(HUD, /go\(toggleFullscreen\)/);
   assert.match(HUD, /if \(S\.mode !== 'phone' \|\| S\.fsDone \|\| fsOn\(\)\) return;/);
-  assert.match(HUD, /H\.gesture = \(\) => autoFullscreen\(\);/);
+  assert.match(HUD, /H\.gesture = \(\) => \{ if \(S\.pop\) togglePop\(null\); autoFullscreen\(\); \};/);
   assert.match(read('Commun/js/jeu/view3d.js'), /m\.type === 'touch'/);
   assert.match(read('VirtualRide3DRealiste/monde/js/bridge.js'), /if \(this\.embedded\) this\.post\(\{ type: 'touch' \}\);/);
   assert.match(read('Commun/js/jeu/tab-game.js'), /PYR\.hud3d\.gesture\(\); T\.start\(\);/);
@@ -186,7 +201,7 @@ test('téléphone, vue 3D plein écran : la carte cachée n\'est ni dessinée ni
   const mob = read('Commun/css/game-mobile.css');
   assert.match(mob, /\.map-wrap\.v3d-on #map \{[^}]*visibility: hidden/);
   assert.match(mob, /\.map-wrap\.v3d-on \.wsock-flap \{[^}]*animation: none/);
-  assert.match(CSS, /\.h3p-sq[^{]*\{[^}]*backdrop-filter: none/);
+  assert.doesNotMatch(CSS, /backdrop-filter/);
 });
 
 test('vue 3D par-dessus la carte : trente envois et six rafraîchissements du HUD par seconde ; carte visible : à chaque image', () => {
