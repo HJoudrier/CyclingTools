@@ -73,6 +73,38 @@ test('partie : réglages recopiés vers le jeu, et repris de la page de réglage
   assert.deepEqual([back.bots, back.level, back.source, back.team.on], [12, 'stronger', 'trainer', false]);
 });
 
+test('partie : tenue et vélo choisis sur l\'écran de jeu, recopiés vers la course, repris des réglages, et remis d\'aplomb', () => {
+  reset();
+  const gear = { items: { frame: 'tt', helmet: 'aero' }, jersey: '#2F9E58', paint: '#d62839', bike: '', outfit: 'none' };
+  const p = P.write(P.choose(P.read(), { gear })), g = { pick: { athlete: 'x' } };
+  assert.equal(p.gear.jersey, '#2f9e58');
+  assert.deepEqual(P.read().gear, p.gear, 'relue telle quelle');
+  P.applyTo(g, p);
+  assert.deepEqual([g.gearEdit, g.jersey, g.paint, g.pick], [{ frame: 'tt', helmet: 'aero' }, '#2f9e58', '#d62839', { athlete: 'x', bike: '', outfit: 'none' }]);
+  g.gearEdit.frame = 'climber';
+  assert.equal(p.gear.items.frame, 'tt', 'la course a sa propre copie');
+  assert.equal(P.capture(P.read(), g).gear.items.frame, 'climber');
+  assert.deepEqual(P.normalize({ gear: { items: { frame: 3, wheels: 'low' }, jersey: 'rouge', paint: 7 } }).gear, { items: { wheels: 'low' }, jersey: '', paint: '', bike: '', outfit: '' });
+  assert.deepEqual(P.normalize({ gear: 'cassé' }).gear, P.DEFAULTS.gear);
+});
+
+test('partie : enregistrée avant ce choix, elle reprend le matériel déjà réglé dans la page de réglages', () => {
+  reset();
+  store.set(P.KEY, JSON.stringify({ bots: 5 }));
+  store.set('paceyourride.jeu3dr.v1', JSON.stringify({ game: { gearEdit: { frame: 'aero' }, pick: { bike: 'none' } } }));
+  const p = P.read();
+  assert.deepEqual([p.gear.items, p.gear.bike, p.bots], [{ frame: 'aero' }, 'none', 5]);
+});
+
+test('partie : le cycliste équipé pour la vitrine, avec les articles choisis par-dessus ceux de départ', () => {
+  reset();
+  const suit = PYR.catalog.ITEMS.suit[0].id, gear = { items: { frame: 'tt', suit }, jersey: '', paint: '', bike: '', outfit: '' };
+  const base = P.kit(P.read()), st = P.kit(P.choose(P.read(), { gear }));
+  assert.equal(base.bike.frame, 'road');
+  assert.deepEqual([st.bike.frame, st.shop.frame, st.rider.helmet], ['tt', 'tt', 'road']);
+  assert.equal(st.rider.clothing, PYR.catalog.get('suit', suit).rider.clothing);
+});
+
 test('partie : un parcours ou un coureur supprimé retombe sur le premier proposé', () => {
   reset();
   assert.equal(P.routeId(P.normalize({ route: 'disparu' })), 'demo:hc');

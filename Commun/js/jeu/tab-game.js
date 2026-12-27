@@ -24,6 +24,8 @@
   const Cl = PYR.classif, CV = PYR.classifView;
   const { h, $ } = D;
   const ME_COLOR = '#eb6834';
+  /** La couleur du maillot choisie sur l'écran de jeu (en équipe : celle de l'équipe). */
+  const myColor = () => store.state.game.jersey || ME_COLOR;
   /** Mode équipe (team-game.js) : le joueur gère une équipe du World Tour et pilote un coureur à la fois (page de choix, étape Équipe). */
   const teamCfg = () => store.state.game.team;
   const coach = () => (G.mode === 'solo' && PYR.coach && PYR.coach.asked() ? PYR.coach : null);   // séance d'entraînement en cours (coach.js)
@@ -617,7 +619,7 @@
         G.team = PYR.teamGame.populate(race, { cfg: teamCfg(), rider: store.state.rider, bike: store.state.bike, v0: inputs.v0 });
         G.me = G.team.controlled;
         G.cmd = Math.round(G.me.athlete.ftp * 0.75 / 10) * 10;
-      } else G.me = Race.addRider(race, { id: 'me', name: myName(), color: ME_COLOR, human: true, measured: src === 'trainer', driven: src === 'road', setup: inputs.setup, athlete: inputs.athlete, v0: inputs.v0, margin: inputs.margin, form, cmd: G.cmd, gut: Number(store.state.rider.gut) || 0, kit: Fu.normKit(store.state.game.kit), rider: riderIn });
+      } else G.me = Race.addRider(race, { id: 'me', name: myName(), color: myColor(), human: true, measured: src === 'trainer', driven: src === 'road', setup: inputs.setup, athlete: inputs.athlete, v0: inputs.v0, margin: inputs.margin, form, cmd: G.cmd, gut: Number(store.state.rider.gut) || 0, kit: Fu.normKit(store.state.game.kit), rider: riderIn });
       G.ctx = G.me.ctx; G.st = G.me.st;
       T.applyFollowLimits();
       const nBots = G.mode === 'solo' && !teamRun ? Math.max(coach() ? 12 : 0, Math.min(coach() ? 40 : Race.MAX_BOTS, Math.floor(Number(store.state.game.bots) || 0))) : 0; // une séance a besoin d'acteurs
@@ -1178,7 +1180,7 @@
         k: T.effScale(timeScale()),
         run: G.running && !G.finished && performance.now() >= G.holdUntil,
         me: {
-          id: meId(), name: myName(), color: G.team ? G.me.color : ME_COLOR, kind: source(), s, y, v: at && at.roll ? at.roll : me.incident ? 0 : me.st.v, P: G.lastP, w: me.st.wbal / G.ctx.w0,
+          id: meId(), name: myName(), color: G.team ? G.me.color : myColor(), bc: store.state.game.paint || undefined, kind: source(), s, y, v: at && at.roll ? at.roll : me.incident ? 0 : me.st.v, P: G.lastP, w: me.st.wbal / G.ctx.w0,
           hr: G.feel.hr, e: G.feel.e, own: !!G.team,
           dr: me.draft && me.draft.k > 0 && me.draft.k < 1 ? 1 - me.draft.k : 0, st: !!me.incident && !(at && at.roll), fin: !!me.finished, cp: G.ctx.cp,
           h: at ? at.h : undefined, b: at ? at.b : undefined, fl: at ? at.fl : undefined,

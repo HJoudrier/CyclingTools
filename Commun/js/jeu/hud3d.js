@@ -5,7 +5,7 @@
  *   - en bas à droite, le compteur d'effort : l'arc va de 0 à 150 % de la PC (trait blanc à 100 %, orange au-delà), − et + à ses deux bouts et,
  *     au milieu, Accélérer, à tapoter ; il devient Sprint à moins de 400 m d'une ligne ;
  *   - en bas à gauche, le compteur des réserves : aérobie (glycogène) en vert, anaérobie (W′) en rouge ; leurs valeurs en bas, dans l'ouverture ; au
- *     milieu, Freiner en trajectoire manuelle, l'action en cours en automatique (le pilote freine tout seul ; la touche F reste active) ;
+ *     milieu, Freiner en trajectoire manuelle, l'action en cours en automatique, qui ouvre la liste des actions (le pilote freine tout seul ; la touche F reste active) ;
  *   - en haut à gauche, ta place (elle ouvre le classement) et, en équipe, le coureur piloté : ◀ ▶ vers le coéquipier le plus proche, son nom
  *     ouvre l'équipe (piloter un autre coureur, lui donner un ordre) ;
  *   - en haut à droite, la radio (l'action en cours ; elle ouvre la liste des actions) et ☰, le menu déroulant (trajectoire, caméra, son…).
@@ -144,6 +144,7 @@
   const HALF = 128, MID = 78, RAY = 65, GAP = 1.4;                     // GAP : demi-écart (°) de part et d'autre du trait des 100 %
   const angleOf = (pct) => -HALF + U.clamp(pct / PCT_MAX, 0, 1) * 2 * HALF;
   const CP_AT = angleOf(100);
+  const SPLIT = -HALF + 2 * HALF * 2 / 3;                              // réserves : aérobie 2/3 de l'arc, anaérobie 1/3
   const at = (r, a) => { const t = (a - 90) * Math.PI / 180; return `${(MID + r * Math.cos(t)).toFixed(2)} ${(MID + r * Math.sin(t)).toFixed(2)}`; };
   /** Arc de l'angle a à l'angle b (0 : en haut, dans le sens des aiguilles). pathLength 100 : fillArc le remplit d'une part donnée. */
   const arc = (a, b, cls) => node('path', { d: `M${at(RAY, a)}A${RAY} ${RAY} 0 ${Math.abs(b - a) > 180 ? 1 : 0} ${b > a ? 1 : 0} ${at(RAY, b)}`, class: cls, pathLength: 100 });
@@ -167,8 +168,8 @@
     E.pct = h('b', { class: 'h3-pct' }, '–');
     E.dialR = h('div', { class: 'h3-dial h3-dial-r h3-w-dials' }, E.slider, E.accel,
       btn('h3-step h3-minus', 'Effort −5 %', [icon(ICON.minus)], () => nudge(G.me, -PCT_STEP)), btn('h3-step h3-plus', 'Effort +5 %', [icon(ICON.plus)], () => nudge(G.me, PCT_STEP)), E.pct);
-    // à gauche, les réserves : chaque moitié est pleine jusqu'en haut et se vide vers le bas
-    E.aer = arc(-HALF, -2, 'h3-a-aer'); E.ana = arc(HALF, 2, 'h3-a-ana'); E.aerOff = arc(-HALF, -2, 'h3-a-off');
+    // à gauche, les réserves : l'aérobie sur les deux tiers de l'arc, l'anaérobie sur le dernier ; chacune se vide vers son bout du bas
+    E.aer = arc(-HALF, SPLIT - 2, 'h3-a-aer'); E.ana = arc(HALF, SPLIT + 2, 'h3-a-ana'); E.aerOff = arc(-HALF, SPLIT - 2, 'h3-a-off');
     const defs = node('defs', {}), pat = node('pattern', { id: 'h3-over', width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' });
     pat.append(node('rect', { width: 6, height: 6, fill: '#e5484d' }), node('rect', { width: 3, height: 6, fill: '#ffb14d' }));
     defs.append(pat);
@@ -184,10 +185,10 @@
     E.aerPct = h('b'); E.anaPct = h('b');
     E.aerBox = h('div', { class: 'h3-res h3-res-aer', title: 'Aérobie : le glycogène (endurance). Il baisse avec l\'effort ; à vide, c\'est la fringale. Manger le recharge.' }, E.aerPct);
     E.anaBox = h('div', { class: 'h3-res h3-res-ana', title: 'Anaérobie : la réserve W′. Elle se vide au-dessus de 100 % de la puissance critique et se recharge en dessous.' }, E.anaPct);
-    // en trajectoire automatique, Freiner ne sert pas : sa place montre l'action en cours, et ce qu'il en reste
+    // en trajectoire automatique, Freiner ne sert pas : sa place montre l'action en cours, et ce qu'il en reste ; un toucher ouvre la liste des actions
     E.nowIco = h('span', { class: 'h3-core-ico' }); E.nowTxt = h('span', { class: 'h3-core-txt' }); E.nowX = h('small');
-    E.now = h('div', { class: 'h3-core h3-now' }, E.nowIco, E.nowTxt, E.nowX);
-    E.dialL = h('div', { class: 'h3-dial h3-dial-l h3-w-dials' }, ring(defs, arc(-HALF, HALF, 'h3-a-back'), E.aerOff, arc(HALF, 2, 'h3-a-off'), E.aer, E.ana), E.brake, E.now, h('div', { class: 'h3-ress' }, E.aerBox, E.anaBox));
+    E.now = h('button', { class: 'h3-core h3-now h3-opener', type: 'button', 'aria-expanded': 'false', title: 'Choisis ce que fait ton coureur', onclick: () => openActs(true) }, E.nowIco, E.nowTxt, E.nowX);
+    E.dialL = h('div', { class: 'h3-dial h3-dial-l h3-w-dials' }, ring(defs, arc(-HALF, HALF, 'h3-a-back'), E.aerOff, arc(HALF, SPLIT + 2, 'h3-a-off'), E.aer, E.ana), E.brake, E.now, h('div', { class: 'h3-ress' }, E.aerBox, E.anaBox));
   }
 
   /** L'arc d'effort : toucher ou glisser (crans de 5 %), molette, flèches au clavier quand il a le focus. */
@@ -245,7 +246,7 @@
     E.tl = h('div', { class: 'h3-tl' }, h('div', { class: 'h3-tlrow' }, E.posBtn, E.team), h('div', { class: 'h3-more' }, E.time, E.point, E.wx));
     // en haut à droite : la radio (l'action en cours) et le menu déroulant
     E.radioTxt = h('span'); E.radioX = h('span', { class: 'h3-radio-x' });
-    E.radio = btn('h3-tool h3-radio h3-opener', 'Radio : choisis ce que fait ton coureur', [icon(ICON.radio), E.radioTxt, E.radioX], () => { S.actsFor = null; togglePop('acts'); });
+    E.radio = btn('h3-tool h3-radio h3-opener', 'Radio : choisis ce que fait ton coureur', [icon(ICON.radio), E.radioTxt, E.radioX], () => openActs(false));
     E.menuBtn = btn('h3-tool h3-opener', 'Menu', [icon(ICON.menu)], () => togglePop('menu'));
     E.tools = h('div', { class: 'h3-tools' }, E.radio, E.menuBtn);
     // les listes (une seule ouverte à la fois)
@@ -311,10 +312,21 @@
       E.pops[id].hidden = S.pop !== id;
       E.openers[id].setAttribute('aria-expanded', String(S.pop === id));
     }
+    E.now.setAttribute('aria-expanded', String(S.pop === 'acts'));
     if (S.pop === 'acts') buildActs();
     else if (S.pop === 'team') buildTeam();
     else if (S.pop === 'menu') renderMenu();
     if (S.pop) { S.rankAt = 0; update(true); }
+  }
+
+  /** La liste des actions du coureur piloté ; near : ouverte par le compteur de gauche, juste au-dessus de lui (sinon sous la radio). */
+  function openActs(near) {
+    const same = S.pop === 'acts' && !S.actsFor && E.pops.acts.classList.contains('near') === near;
+    S.actsFor = null;
+    if (S.pop) togglePop(null);
+    if (same) return;
+    E.pops.acts.classList.toggle('near', near);
+    togglePop('acts');
   }
 
   /** Une ligne de liste : icône, nom, et à droite la touche ou l'état. */
@@ -374,7 +386,7 @@
       const m = { r, sub: h('small'), aer: h('i', { class: 'e' }), ana: h('i', { class: 'w' }) };
       m.el = h('button', { class: 'h3-rider', type: 'button', onclick: () => { T.switchRider(r.id); togglePop(null); update(true); } },
         ph, h('span', { class: 'h3-rn' }, h('strong', null, r.name), m.sub), h('span', { class: 'h3-minibars', title: 'Aérobie (vert) et anaérobie (rouge)' }, m.aer, m.ana));
-      m.order = btn('h3-order', `Donner un ordre à ${r.name}`, [icon(ICON.radio)], () => { togglePop(null); S.actsFor = r; togglePop('acts'); });
+      m.order = btn('h3-order', `Donner un ordre à ${r.name}`, [icon(ICON.radio)], () => { togglePop(null); S.actsFor = r; E.pops.acts.classList.remove('near'); togglePop('acts'); });
       box.append(h('div', { class: 'h3-mate' }, m.el, m.order));
       photo(ph, r.name);
       E.mates.push(m);

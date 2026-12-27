@@ -1,5 +1,5 @@
 /* author : Hugo Joudrier-Faure */
-/* Wattlas — l'écran de jeu (Jouer/index.html) : le parcours, le coureur, les adversaires, le style visuel, le casque VR et les pédales, puis « C'est parti ».
+/* Wattlas — l'écran de jeu (Jouer/index.html) : le parcours, le coureur, sa tenue et son vélo, les adversaires, le style visuel, le casque VR et les pédales, puis « C'est parti ».
  * Tout tient sur un écran, sans défilement de page ; le fond montre le monde du choix ouvert. La partie (Commun/js/jeu/partie.js) est toujours complète :
  * le départ est possible dès l'ouverture, avec la dernière partie jouée ou, la première fois, un parcours de démonstration.
  *
@@ -17,11 +17,12 @@
 
   const ICO = {
     route: ['M2 19 8 8l4 6 4-9 6 14z'], coureur: ['M1.4 17a3.6 3.6 0 1 0 7.2 0 3.6 3.6 0 1 0-7.2 0', 'M15.4 17a3.6 3.6 0 1 0 7.2 0 3.6 3.6 0 1 0-7.2 0', 'M5 17l4-7h6l4 7M9 10l4 7 2-7M8 8h3M14 7h3'],
+    materiel: ['M8 3 3 6l2 4 2-1v12h10V9l2 1 2-4-5-3a4 4 0 0 1-8 0z'],
     rivaux: ['M5 8a3 3 0 1 0 6 0 3 3 0 1 0-6 0', 'M14.6 9a2.4 2.4 0 1 0 4.8 0 2.4 2.4 0 1 0-4.8 0', 'M2 20c0-4 3-6 6-6s6 2 6 6M15 14c4 0 7 2 7 6'], style: ['M4 20c0-3 2-4 4-4 1 2 0 4-4 4z', 'M9 15 19 4l2 2L11 17z'],
     vr: ['M3 8h18v9h-6l-2-3h-2l-2 3H3z'], pedales: ['M4 20h16M7 20l2-6h6l2 6', 'M7 9a5 5 0 1 0 10 0A5 5 0 1 0 7 9'], retour: ['M14 5l-7 7 7 7'], meteo: ['M7 10a4 4 0 1 1 7-3', 'M7 19a4 4 0 0 1 0-8 5.5 5.5 0 0 1 10.6 1.5A3.3 3.3 0 0 1 17.5 19z', 'M10 1v1M3.5 3.5l.8.8M1 10h1'], reglage: ['M4 7h10M18 7h2M4 17h2M10 17h10', 'M14 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0', 'M6 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0'],
     direct: ['M10 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0', 'M7 7a7 7 0 0 0 0 10M17 7a7 7 0 0 1 0 10M4 4a11 11 0 0 0 0 16M20 4a11 11 0 0 1 0 16'],
   };
-  const TILES = ['route', 'coureur', 'rivaux', 'style', 'vr', 'pedales'];
+  const TILES = ['route', 'coureur', 'materiel', 'rivaux', 'style', 'vr', 'pedales'];
   const LEVEL = { weaker: 'moins forts que toi', equal: 'de ton niveau', stronger: 'plus forts que toi', mixed: 'de tous niveaux', worldtour: 'du World Tour', 'worldtour-top': 'les stars du World Tour' };
   const STYLE_INFO = {
     anime: { say: 'Le plus fluide au téléphone', img: 'campagne' }, realiste: { say: 'Lumière et matières physiques', img: 'realiste' },
@@ -216,6 +217,60 @@
     };
   }
 
+  /* ---------- tenue et vélo ---------- */
+
+  const Kit = PYR.gearKit, SHOWROOM = ROOT + 'VirtualRide3DRealiste/monde/vitrine.html?nu=1', STUDIO = '#4a5568';
+  const V3 = { frame: null, ready: false, sent: '' };
+  const setGear = (patch) => { set({ gear: Object.assign({}, S.p.gear, patch) }); };
+  /** Couleurs du maillot : en équipe, celles de l'équipe ; pour un professionnel, les siennes sont proposées en premier. */
+  function colors(kind) {
+    const g = S.p.gear, a = P.athlete(S.p), own = kind === 'jersey' && !team() && a && a.pro ? PYR.pros.TEAM_COLORS[a.pro.team] : null;
+    const list = kind === 'jersey' ? Kit.JERSEYS : Kit.PAINTS, now = (g[kind] || list[0][0]).toLowerCase();
+    return (own ? [[own.toLowerCase(), 'Son équipe']] : []).concat(list).map(([hex, name], i) => ({ id: `${kind}-${i}`, name, say: '', color: hex, on: hex === now, act: () => setGear({ [kind]: hex === list[0][0] ? '' : hex }) }));
+  }
+  /** Les vélos ou les tenues rangés dans Préparer. En choisir un repart de lui, sans les articles changés ici. */
+  function fromLibrary(kind) {
+    const g = S.p.gear, cur = g[kind] === 'none' ? 'none' : C.pickId(kind, g[kind]), clean = { items: Kit.without(g.items, kind) };
+    return C.items(kind).map((it) => { const s = L.summary(kind, it.data); return { id: it.id, name: cleanName(it), say: (s && s.title) || '', on: cur === it.id, act: () => setGear(Object.assign({ [kind]: it.id }, clean)) }; })
+      .concat([{ id: 'none', name: kind === 'bike' ? 'Vélo de base' : 'Tenue de base', say: 'Les réglages par défaut du jeu', on: cur === 'none', act: () => setGear(Object.assign({ [kind]: 'none' }, clean)) }]);
+  }
+  /** Les rubriques de « Tenue » ou de « Vélo » : la couleur, les parties du matériel, et la bibliothèque quand elle en a. */
+  function gearTabs(of) {
+    const kind = of === 'velo' ? 'bike' : 'outfit', parts = Kit.PARTS.filter((x) => x.of === of).map((x) => ({ id: x.id, label: x.id === 'clothing' ? 'Coupe' : x.label, part: x }));
+    if (of === 'tenue') parts.sort((a, b) => (a.id === 'clothing' ? -1 : b.id === 'clothing' ? 1 : a.id === 'position' ? 1 : b.id === 'position' ? -1 : 0));
+    return [{ id: 'couleur', label: 'Couleur' }].concat(parts, C.items(kind).length ? [{ id: 'biblio', label: of === 'velo' ? 'Mes vélos' : 'Mes tenues' }] : []);
+  }
+  const gearName = (st, id) => { const o = Kit.options(Kit.PARTS.find((x) => x.id === id)).find((x) => Kit.isOn(st, x)); return o ? o.name : 'Réglage à toi'; };
+  function panelMateriel() {
+    const of = S.sub === 'velo' ? 'velo' : 'tenue', tabs = gearTabs(of), tab = tabs.find((t) => t.id === S.part) || tabs[0], st = P.kit(S.p), t = team();
+    const locked = tab.id === 'couleur' && of === 'tenue' && t;
+    const opts = locked ? [] : tab.id === 'couleur' ? colors(of === 'velo' ? 'paint' : 'jersey') : tab.id === 'biblio' ? fromLibrary(of === 'velo' ? 'bike' : 'outfit')
+      : Kit.options(tab.part).map((o) => ({ id: `${o.cat}-${o.id}`, name: o.name, say: [o.desc, o.mass ? `${String(o.mass).replace('.', ',')} kg` : ''].filter(Boolean).join(' '), on: Kit.isOn(st, o), act: () => setGear({ items: Kit.withItem(S.p.gear.items, o) }) }));
+    return { title: 'Ta tenue et ton vélo', say: `${gearName(st, 'clothing')}, ${gearName(st, 'frame')}. Le matériel change ta masse, ton aérodynamisme et ton roulement.`, bg: 'heros', opts, kind: tab.id === 'couleur' ? 'teintes' : 'sobre',
+      empty: locked ? `En équipe, tes coureurs portent le maillot de ${t.name}. Tu peux choisir la coupe, le casque et le reste.` : '',
+      extra: () => h('div', { class: 'rangs' }, segments([['Tenue', of === 'tenue', () => open('materiel', 'tenue')], ['Vélo', of === 'velo', () => open('materiel', 'velo')]]),
+        h('div', { class: 'puces', role: 'group', 'aria-label': 'Partie à changer' }, tabs.map((x) => h('button', { type: 'button', 'aria-pressed': String(x === tab), onclick: () => { S.part = x.id; render(); } }, x.label)))) };
+  }
+
+  /** Le cycliste en 3D, équipé comme il roulera, derrière ce choix seulement : quitter ce choix ou partir libère la carte graphique. */
+  function showroom() {
+    const on = S.tab === 'materiel' && !S.frame;
+    document.body.classList.toggle('vitrine', on);
+    if (!on) { if (V3.frame) { V3.frame.remove(); V3.frame = null; V3.ready = false; V3.sent = ''; document.body.classList.remove('vitrine-prete'); } return; }
+    if (!V3.frame) { V3.frame = h('iframe', { src: `${SHOWROOM}&style=${S.p.style}`, title: 'Ton coureur et son vélo en 3D : glisse pour tourner autour', tabindex: '-1' }); $('#fond').append(V3.frame); }
+    if (!V3.ready) return;
+    const st = P.kit(S.p), t = team(), tall = innerWidth <= 700 && innerHeight > 520;
+    const msg = { pyr3d: 1, type: 'gear', gear: PYR.gearArt.gear3d({ rider: st.rider, bike: st.bike, picks: st.shop }), color: t ? t.color : S.p.gear.jersey || Kit.JERSEYS[0][0], bikeColor: S.p.gear.paint, bg: STUDIO, dark: true,
+      shift: tall ? [0, 0.05] : [0.2, 0.05], dist: tall ? 10 : 4.3 };
+    const key = JSON.stringify(msg);
+    if (key !== V3.sent) { V3.sent = key; V3.frame.contentWindow.postMessage(msg, '*'); }
+  }
+  function onShowroom(e) {
+    const m = e.data;
+    if (!m || m.pyr3d !== 1 || !V3.frame || e.source !== V3.frame.contentWindow) return;
+    if (m.type === 'hello') { V3.ready = true; V3.sent = ''; showroom(); } else if (m.type === 'status' && m.state === 'ready') document.body.classList.add('vitrine-prete');
+  }
+
   /* ---------- adversaires ---------- */
 
   const RIVALS = [
@@ -305,13 +360,13 @@
     render();
   }
 
-  const PANELS = { route: panelRoute, coureur: panelCoureur, rivaux: panelRivaux, style: panelStyle, vr: panelVr, pedales: panelPedales, reglages: panelReglages };
+  const PANELS = { route: panelRoute, coureur: panelCoureur, materiel: panelMateriel, rivaux: panelRivaux, style: panelStyle, vr: panelVr, pedales: panelPedales, reglages: panelReglages };
 
   /* ---------- affichage ---------- */
 
   function tileText(k) {
     const cur = P.route(S.p), t = team(), a = P.athlete(S.p);
-    return { route: seance() ? ['Séance', seance().w.name] : ['Parcours', cur.wt ? cur.name.replace(/ :.*?(, \d+ derniers km)?$/, '$1') : cleanName(cur)], coureur: ['Coureur', t ? t.name : riderName(a)], rivaux: ['Adversaires', rivals().name], style: ['Style', styleName()],
+    return { route: seance() ? ['Séance', seance().w.name] : ['Parcours', cur.wt ? cur.name.replace(/ :.*?(, \d+ derniers km)?$/, '$1') : cleanName(cur)], coureur: ['Coureur', t ? t.name : riderName(a)], materiel: ['Tenue, vélo', gearName(P.kit(S.p), 'frame')], rivaux: ['Adversaires', rivals().name], style: ['Style', styleName()],
       vr: ['Casque VR', S.p.vr ? 'Avec casque' : 'Sans casque'], pedales: ['Pédales', S.p.source === 'trainer' ? (power().state === 'on' ? 'Home trainer relié' : 'Home trainer') : 'Écran et boutons'] }[k];
   }
 
@@ -338,7 +393,7 @@
     if (o.img || o.photoSrc) im.style.backgroundImage = `url("${o.img || o.photoSrc}")`;
     if (o.color) im.style.backgroundColor = o.color;
     if (o.photo) watchPhoto(im, o.photo);
-    const text = h('span', null, h('b', null, o.name), h('small', null, o.say));
+    const text = h('span', null, h('b', null, o.name), o.say ? h('small', null, o.say) : null);
     if (o.href) return h('a', { href: o.href, 'data-o': o.id }, im, text);
     const b = h('button', { type: 'button', 'data-o': o.id, onclick: () => { if (!o.off) o.act(); } }, im, text);
     if (o.on !== undefined) b.setAttribute('aria-pressed', String(!!o.on));
@@ -354,8 +409,8 @@
     if (v.back) box.append(h('button', { type: 'button', class: 'retour', id: 'retour', onclick: back }, ico('retour'), v.back === true ? 'Coureur' : v.back[0]));
     box.append(h('h1', null, v.title), h('p', null, v.say));
     if (v.extra) box.append(v.extra());
-    const op = h('div', { class: 'op' });
-    const fill = () => { const q = plain(S.q); D.clear(op); const l = v.opts.filter((o) => (q ? !o.head && !o.links && plain(o.name + ' ' + o.say + ' ' + (o.find || '')).includes(q) : !o.hidden)); for (const o of l) op.append(option(o)); if (!l.length) op.append(h('p', null, 'Rien à ce nom.')); };
+    const op = h('div', { class: 'op' + (v.kind ? ' ' + v.kind : '') });
+    const fill = () => { const q = plain(S.q); D.clear(op); const l = v.opts.filter((o) => (q ? !o.head && !o.links && plain(o.name + ' ' + o.say + ' ' + (o.find || '')).includes(q) : !o.hidden)); for (const o of l) op.append(option(o)); if (!l.length) op.append(h('p', null, v.empty || 'Rien à ce nom.')); };
     if (v.search) box.append(h('input', { class: 'cherche', type: 'search', placeholder: v.search, 'aria-label': v.search, value: S.q, oninput: (e) => { S.q = e.target.value; fill(); } }));
     else S.q = '';
     fill();
@@ -363,6 +418,7 @@
     const on = $('[aria-pressed=true]', op);
     if (top >= 0) op.scrollTop = top; else if (on) op.scrollTop = Math.max(0, on.offsetTop - op.offsetTop - op.clientHeight / 2 + on.offsetHeight / 2);
     background(v.bg);
+    showroom();
 
     const tuiles = $('#tuiles');
     D.clear(tuiles);
@@ -397,6 +453,7 @@
     const f = S.frame = h('iframe', { title: 'La course', src: `${ROOT}${G.dir}/course.html?${q}`, allow: 'autoplay; fullscreen; bluetooth; xr-spatial-tracking; gamepad; gyroscope; accelerometer; screen-wake-lock; clipboard-write; vibrate' });
     const box = $('#course');
     D.clear(box); box.append(f, wait); box.hidden = false;
+    showroom();
     $('#ecran').inert = true;
     history.pushState({ course: 1 }, '');
     S.live = !!params;
@@ -480,6 +537,8 @@
     $('#go').addEventListener('click', () => go());
     $('#reglages').addEventListener('click', () => open(S.tab === 'reglages' ? 'route' : 'reglages'));
     document.addEventListener('keydown', onKey);
+    window.addEventListener('message', onShowroom);
+    window.addEventListener('resize', showroom);
     window.addEventListener('popstate', onBack);
     window.addEventListener('gamepadconnected', () => { if (!S.pad) S.pad = setInterval(pollPad, 60); });
     const reread = () => { if (S.frame) return; C.load(); S.p = P.read(); render(); };

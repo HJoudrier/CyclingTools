@@ -5,7 +5,7 @@
  *   pro       PaceYourRide/   tracé des parcours, athlètes, équipements, pacing optimal (la seule qui écrit la bibliothèque)
  *   jeu3dr    VirtualRide3DRealiste/  le jeu : réglages de la partie, puis la course dans un monde 3D animé ou réaliste (du téléphone au PC : VirtualRide3DRealiste/monde/)
  *   compteur  Compteur/       le compteur de la vraie sortie
- *   jouer     Jouer/          l'écran de jeu : parcours, coureur, adversaires, style, casque VR et pédales ; il ouvre la course du style choisi
+ *   jouer     Jouer/          l'écran de jeu : parcours, coureur, tenue et vélo, adversaires, style, casque VR et pédales ; il ouvre la course du style choisi
  *   biblio    PaceYourRide/bibliotheque.html  mes parcours et mes coureurs, pour toutes les applications
  *   portail   (racine)        la page d'accueil : les quatre portes (jouer, s'entraîner, préparer, rouler)
  * La page dit laquelle elle est avec l'attribut data-app de la balise qui charge ce fichier, en fin de corps :
@@ -21,7 +21,7 @@
     'Commun/js/core/util.js', 'Commun/js/engine/physio.js', 'Commun/js/engine/benchmarks.js', 'Commun/js/engine/physics.js', 'Commun/js/engine/weather.js', 'Commun/js/engine/course.js',
     'Commun/js/engine/sim.js', 'Commun/js/engine/optimizer.js', 'Commun/js/engine/gradient.js', 'Commun/js/engine/draft.js', 'Commun/js/engine/steer.js', 'Commun/js/engine/handling.js', 'Commun/js/engine/peloton.js', 'Commun/js/engine/tilt.js',
     'Commun/js/engine/metabo.js', 'Commun/js/engine/rider-radar.js', 'Commun/js/engine/fuel.js', 'Commun/js/engine/classif.js', 'Commun/js/engine/feed.js', 'Commun/js/engine/tactics.js', 'Commun/js/engine/strategy.js',
-    'Commun/js/engine/slowdown.js', 'Commun/js/engine/race.js', 'Commun/js/engine/catalog.js', 'Commun/js/engine/pros.js', 'Commun/js/engine/team-game.js', 'Commun/js/engine/plan-gpx.js', 'Commun/js/engine/plan-workout.js',
+    'Commun/js/engine/slowdown.js', 'Commun/js/engine/race.js', 'Commun/js/engine/catalog.js', 'Commun/js/engine/gear-kit.js', 'Commun/js/engine/pros.js', 'Commun/js/engine/team-game.js', 'Commun/js/engine/plan-gpx.js', 'Commun/js/engine/plan-workout.js',
     'Commun/js/engine/activity.js', 'Commun/js/engine/nutrition.js', 'Commun/js/engine/ride.js', 'Commun/js/engine/ride-mixed.js', 'Commun/js/engine/activity-export.js',
     'Commun/js/engine/replay.js', 'Commun/js/engine/history.js', 'Commun/js/engine/nav.js', 'Commun/js/engine/presence.js',
     // état, stockage, échanges
@@ -62,7 +62,7 @@
     },
     jeu3dr: { dir: 'VirtualRide3DRealiste', ns: 'paceyourride.jeu3dr', scripts: ENGINE.concat(SHARED_UI, GAME_UI) },
     // l'écran de jeu (Jouer/) : le choix de la partie, commun à tous les styles, et la course ouverte dedans
-    jouer: { dir: 'Jouer', ns: 'paceyourride.jouer', light: true, scripts: BASE.concat(['Commun/js/engine/team-game.js', 'Commun/js/engine/presence.js', 'Commun/js/ui/sensors.js', 'Commun/js/monde/demo-routes.js', ...TRAIN, 'Commun/donnees/world-tour/index.js', 'Commun/js/jeu/world-tour.js', 'Commun/js/jeu/partie.js', 'Jouer/jouer.js']) },
+    jouer: { dir: 'Jouer', ns: 'paceyourride.jouer', light: true, scripts: BASE.concat(['Commun/js/engine/gear-kit.js', 'Commun/js/ui/gear-art.js', 'Commun/js/engine/team-game.js', 'Commun/js/engine/presence.js', 'Commun/js/ui/sensors.js', 'Commun/js/monde/demo-routes.js', ...TRAIN, 'Commun/donnees/world-tour/index.js', 'Commun/js/jeu/world-tour.js', 'Commun/js/jeu/partie.js', 'Jouer/jouer.js']) },
     // la page S'entraîner (Entrainer/) : séances, éditeur, plan ; « C'est parti » ouvre l'écran de jeu avec la séance choisie
     entrainer: { dir: 'Entrainer', ns: 'paceyourride.jouer', light: true, scripts: BASE.concat(['Commun/js/engine/plan-workout.js', 'Commun/js/monde/demo-routes.js', ...TRAIN, 'Commun/js/engine/plan-entrainement.js', 'Commun/js/engine/seances-science.js', 'Commun/js/jeu/world-tour.js', 'Commun/js/jeu/partie.js', 'Entrainer/entrainer.js']) },
     compteur: { dir: 'Compteur', ns: 'paceyourride.compteur', scripts: ENGINE.concat(SHARED_UI, ['Commun/vendor/qrcode-generator/qrcode.js', 'Commun/js/jeu/challenges.js', 'Commun/js/jeu/qr.js', 'Commun/js/jeu/relay.js', 'Commun/js/jeu/live.js', 'Compteur/js/tab-ride.js']) },

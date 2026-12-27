@@ -176,6 +176,7 @@
     const r2 = (x) => Math.round(x * 100) / 100;
     const rider = (x) => {
       const e = { id: String(x.id), name: String(x.name || 'Cycliste'), color: x.color || '#6f6d66', kind: x.kind || 'bot', s: r2(Number(x.s) || 0), v: r2(Number(x.v) || 0) };
+      if (x.bc) e.bc = String(x.bc);      // peinture du cadre du joueur
       if (Number.isFinite(x.y)) e.y = r2(x.y);
       // physique des virages : cap par rapport à la route et inclinaison (rad, > 0 à droite), chute (côté), hors de la chaussée
       if (Number.isFinite(x.h)) e.h = Math.round(x.h * 1000) / 1000;

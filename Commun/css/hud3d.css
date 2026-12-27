@@ -167,9 +167,9 @@ body:not([data-seance]) .h3[data-more]:not([data-mode="phone"]) .h3-prof { top: 
 .h3 .h3-core:active { transform: translate(-50%, -50%) scale(0.95); }
 .h3 .h3-brake { display: none; border-color: rgba(255, 120, 124, 0.85); color: #ffd0d1; }
 .h3-dial.manual .h3-brake { display: flex; }
-/* l'action en cours, à la place de Freiner en trajectoire automatique : un affichage, pas un bouton */
-.h3 .h3-now { border-color: transparent; padding: 0 2px; color: #fff; text-align: center; line-height: 1.1; }
-.h3 .h3-now:active { transform: translate(-50%, -50%); }
+/* l'action en cours, à la place de Freiner en trajectoire automatique : elle ouvre la liste des actions */
+.h3 .h3-now { padding: 0 2px; color: #fff; text-align: center; line-height: 1.1; }
+.h3 .h3-now[aria-expanded="true"] { border-color: var(--h3-effort); }
 .h3 .h3-now .h3-core-txt { max-width: 86%; font-size: max(13px, var(--d) * 0.094); }
 .h3-now[data-act] .h3-ico { color: var(--h3-effort); }
 .h3-now[data-act="radio"] .h3-ico { color: #fff; }
@@ -241,6 +241,9 @@ body:not([data-seance]) .h3[data-more]:not([data-mode="phone"]) .h3-prof { top: 
 .h3-pop-menu { width: 264px; }
 /* téléphone : les actions en deux colonnes de quatre, au-dessus des compteurs */
 .h3[data-mode="phone"] .h3-pop-acts { width: auto; grid-template-columns: auto auto; white-space: nowrap; }
+/* ouverte par le compteur de gauche : juste au-dessus de lui */
+.h3 .h3-pop-acts.near { top: auto; right: auto; left: var(--ml); bottom: calc(var(--mb) + var(--d) + 6px); max-height: calc(100% - var(--mb) - var(--d) - 6px - var(--mt)); }
+@media (max-height: 350px) { .h3 .h3-pop-acts.near { bottom: calc(var(--mb) + var(--d) - 12px); max-height: calc(100% - var(--mb) - var(--d) + 12px - var(--mt)); } }
 .h3-pophead { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; padding: 5px 8px 6px; font-size: 13px; line-height: 1.3; color: var(--h3-ink-2); }
 .h3-pophead > span { flex: 1 1 auto; min-width: 0; }
 .h3-pophead > b { min-width: 46px; text-align: center; color: var(--h3-ink); }

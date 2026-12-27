@@ -5,6 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>Course 3D réaliste — vitrine</title>
+  <script>if (/[?&]style=/.test(location.search)) document.documentElement.dataset.styles = '';   // style de rendu demandé (js/style.js)</script>
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; background: #ebebea; font: 500 12px/1.3 system-ui, -apple-system, 'Segoe UI', sans-serif; color: #2b2a28; }
     body.dark { color: #e8e6e1; }
@@ -19,7 +20,7 @@
     .msg { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; font-size: 14px; line-height: 1.5; }
     .msg strong { font-size: 17px; }
     .msg p { margin: 0; max-width: 34em; }
-    .msg[hidden], .off3d .tools, .off3d .hint, .off3d #view { display: none; }
+    .msg[hidden], .nu .tools, .nu .hint, .off3d .tools, .off3d .hint, .off3d #view { display: none; }
   </style>
 </head>
 <body>

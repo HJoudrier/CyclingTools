@@ -4,31 +4,18 @@
  * modifier (cadre, roues, pneus, position, casque, lunettes, tenue, chaussettes, chaussures), puis les flèches gauche et droite
  * font défiler les articles ; la vitrine montre chaque choix aussitôt. Les articles sont ceux du catalogue du magasin (catalog.js) :
  * ils règlent les mêmes réglages du vélo et du cycliste que le magasin de PaceYourRide, donc la masse, l'aérodynamisme et le roulement
- * de la course. Les modifications sont gardées dans `game.gearEdit` (catégorie → article) et reprises après chaque nouveau choix de
+ * de la course. Les modifications sont gardées dans `game.gearEdit` (catégorie → article), les mêmes que sur l'écran de jeu (partie.js, gear-kit.js), et reprises après chaque nouveau choix de
  * parcours ou d'athlète ; choisir un autre vélo ou une autre tenue de la bibliothèque les remet à zéro. */
 (function (PYR) {
   'use strict';
 
-  const store = PYR.store, Cat = PYR.catalog, Ph = PYR.physics, D = PYR.dom;
+  const store = PYR.store, Kit = PYR.gearKit, D = PYR.dom;
   const { h, $, $$ } = D;
 
   // la vitrine du monde 3D, celle du magasin
   const SHOWROOM = (PYR.root || '') + 'VirtualRide3DRealiste/monde/vitrine.html';
   const ME_COLOR = '#eb6834';   // couleur du joueur (maillot et casque), comme dans la course
-  const BIKE_CATS = ['frame', 'wheels', 'tires', 'drivetrain'];
-
-  /** Les parties qu'on peut modifier. `cats` : catégories du catalogue qui y mènent (la tenue : maillot et cuissard, puis combinaisons). */
-  const PARTS = [
-    { id: 'frame', label: 'Cadre', cats: ['frame'] },
-    { id: 'wheels', label: 'Roues', cats: ['wheels'] },
-    { id: 'tires', label: 'Pneus', cats: ['tires'] },
-    { id: 'position', label: 'Position', position: true },
-    { id: 'helmet', label: 'Casque', cats: ['helmet'] },
-    { id: 'glasses', label: 'Lunettes', cats: ['glasses'] },
-    { id: 'clothing', label: 'Tenue', cats: ['kit', 'suit'] },
-    { id: 'socks', label: 'Chaussettes', cats: ['socks'] },
-    { id: 'shoes', label: 'Chaussures', cats: ['shoes'] },
-  ];
+  const { PARTS } = Kit;
 
   const S = { part: 'frame', ready: false, failed: false, sent: null, timer: null, frame: null, V: {}, init: false };
 
@@ -42,36 +29,8 @@
     return store.state.shop;
   };
 
-  /** Article monté dans une catégorie : celui choisi (s'il correspond encore aux réglages) ou le seul qui corresponde. */
-  function mounted(cat) {
-    const st = store.state, id = selection()[cat];
-    if (id && Cat.isMounted(cat, id, st.rider, st.bike)) return id;
-    const match = Cat.ITEMS[cat].filter((it) => Cat.isMounted(cat, it.id, st.rider, st.bike));
-    return match.length === 1 || (match.length && !id) ? match[0].id : null;
-  }
-
-  /** Articles proposés pour une partie, dans l'ordre : [{cat, id, name, desc, mass}]. */
-  function options(part) {
-    if (part.position) return Ph.POSITIONS.map((p) => ({ cat: 'position', id: p.id, name: p.label, desc: `Aérodynamisme : ×${String(p.factor).replace('.', ',')} (plus c'est bas, plus c'est rapide).` }));
-    const out = [];
-    for (const cat of part.cats) for (const it of Cat.ITEMS[cat]) out.push({ cat, id: it.id, name: it.name, desc: it.desc || '', mass: it.mass });
-    return out;
-  }
-
-  const isOn = (o) => (o.cat === 'position' ? store.state.rider.position === o.id : mounted(o.cat) === o.id);
+  const options = Kit.options, isOn = (o) => Kit.isOn(store.state, o), equip = (o) => Kit.equip(store.state, o);
   const currentIndex = (part) => options(part).findIndex(isOn);
-
-  /** Monte un article (comme l'achat du magasin) : réglages du vélo et du cycliste, masse des roues et pneus comprise. */
-  function equip(o) {
-    const st = store.state;
-    if (o.cat === 'position') { st.rider.position = o.id; return; }
-    const p = Cat.patchFor(o.cat, o.id, st.rider, st.bike, selection());
-    Object.assign(st.rider, p.rider);
-    Object.assign(st.bike, p.bike);
-    const sel = selection();
-    sel[o.cat] = o.id;
-    for (const c of Cat.CATEGORIES) if (Cat.rivals(o.cat, c.id)) delete sel[c.id];     // une combinaison remplace le maillot et le cuissard
-  }
 
   /* ---------- vitrine 3D ---------- */
 
@@ -88,7 +47,7 @@
 
   function send() {
     if (!S.ready) return;
-    const msg = Object.assign({ type: 'gear', gear: gear(), color: ME_COLOR }, background());
+    const msg = Object.assign({ type: 'gear', gear: gear(), color: store.state.game.jersey || ME_COLOR, bikeColor: store.state.game.paint || '' }, background());
     const key = JSON.stringify(msg);
     if (key === S.sent) return;
     S.sent = key;
@@ -118,9 +77,7 @@
     const part = PARTS.find((p) => p.id === S.part), opts = options(part), n = opts.length, i = currentIndex(part);
     const k = i < 0 ? (dir > 0 ? 0 : n - 1) : (i + dir + n) % n;
     equip(opts[k]);
-    edits()[opts[k].cat === 'position' ? 'position' : opts[k].cat] = opts[k].id;
-    // une combinaison vide la place du maillot, et inversement
-    for (const c of Cat.CATEGORIES) if (opts[k].cat !== 'position' && Cat.rivals(opts[k].cat, c.id)) delete edits()[c.id];
+    store.state.game.gearEdit = Kit.withItem(edits(), opts[k]);
     store.save();
     render();
     send();
@@ -132,25 +89,16 @@
   /* ---------- pour la page de choix ---------- */
 
   /** Reprend les modifications après un nouveau choix de parcours, d'athlète, de vélo ou de tenue (l'état vient d'être recomposé). */
-  function reapply() {
-    const e = edits();
-    for (const cat of Object.keys(e)) {
-      const o = cat === 'position' ? options(PARTS[3]).find((x) => x.id === e[cat]) : (Cat.get(cat, e[cat]) ? { cat, id: e[cat] } : null);
-      if (o) equip(o); else delete e[cat];
-    }
-  }
+  const reapply = () => { Kit.apply(store.state, edits()); };
 
   /** Oublie les modifications du vélo ('bike') ou de la tenue ('outfit') : on repart de ce que la bibliothèque propose. */
-  function clear(kind) {
-    const e = edits();
-    for (const cat of Object.keys(e)) if ((kind === 'bike') === BIKE_CATS.includes(cat)) delete e[cat];
-  }
+  function clear(kind) { store.state.game.gearEdit = Kit.without(edits(), kind); }
 
   function refresh() { if (S.init) { render(); send(); } }
 
   function build(root) {
     const V = S.V = { root };
-    S.frame = h('iframe', { src: SHOWROOM, title: 'Ton vélo et ta tenue en 3D : glisse pour tourner autour du cycliste, molette ou pincement pour zoomer', allow: 'fullscreen' });
+    S.frame = h('iframe', { src: SHOWROOM + (PYR.partie ? '?style=' + PYR.partie.read().style : ''), title: 'Ton vélo et ta tenue en 3D : glisse pour tourner autour du cycliste, molette ou pincement pour zoomer', allow: 'fullscreen' });
     V.name = h('b', { class: 'gs-g3-name' });
     V.desc = h('small', { class: 'gs-g3-desc' });
     V.count = h('span', { class: 'gs-g3-count' });

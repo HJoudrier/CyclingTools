@@ -5,7 +5,7 @@
  *
  * Deux styles, « Animé » et « Réaliste » : le même monde (VirtualRide3DRealiste) peint de deux façons, aussi dans un casque VR. Une partie enregistrée quand le
  * jeu avait encore un style cartoon et une carte 2D reprend en Animé. Les réglages avancés restent ceux du jeu (store.state.game) ; ceux que la partie
- * connaît aussi (adversaires, équipe, pédales) sont recopiés dans les deux sens : applyTo au départ, capture quand la page de réglages les change.
+ * connaît aussi (adversaires, équipe, pédales, tenue et vélo) sont recopiés dans les deux sens : applyTo au départ, capture quand la page de réglages les change.
  * Module sans DOM (tests/partie.test.js). */
 (function (PYR) {
   'use strict';
@@ -27,6 +27,8 @@
     team: { on: false, team: '', riders: [], plans: {}, opp: 9, size: 8 },
     bots: 40, level: 'equal', style: 'anime', vr: false, source: 'avatar',
     wx: 'course',                                    // épreuve World Tour : 'course' (la météo relevée ce jour-là) ou 'jeu' (celle des réglages du jeu)
+    // tenue et vélo : articles choisis (gear-kit.js ; catégorie → article), couleurs du maillot et du cadre ('' : celles d'origine), vélo et tenue de la bibliothèque
+    gear: { items: {}, jersey: '', paint: '', bike: '', outfit: '' },
     seance: null,                                    // séance d'entraînement jouée à la place d'un parcours : { w (engine/seance.js), seed, erg, plan (date dans le plan) }
   };
 
@@ -54,6 +56,11 @@
     const w = s && typeof s === 'object' && s.w && Array.isArray(s.w.blocks) ? (PYR.seance ? PYR.seance.normalize(s.w) : s.w) : null;
     return w ? { w, seed: (Number(s.seed) >>> 0) || 1, erg: s.erg !== false, plan: typeof s.plan === 'string' ? s.plan : '' } : null;
   }
+  const hexOf = (c) => (/^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : '');
+  function gearOf(g) {
+    const r = g && typeof g === 'object' ? g : {}, it = r.items && typeof r.items === 'object' && !Array.isArray(r.items) ? r.items : {}, s = (x) => (typeof x === 'string' ? x : '');
+    return { items: Object.fromEntries(Object.entries(it).filter(([, v]) => typeof v === 'string' && v)), jersey: hexOf(r.jersey), paint: hexOf(r.paint), bike: s(r.bike), outfit: s(r.outfit) };
+  }
   /** Partie vérifiée : toujours complète, le casque VR seulement avec un style qui l'accepte. */
   function normalize(raw) {
     const r = raw && typeof raw === 'object' ? raw : {}, D = DEFAULTS;
@@ -63,12 +70,19 @@
       bots: Math.max(0, Math.min(MAX_BOTS, Math.round(num(r.bots, D.bots)))),
       level: LEVELS.includes(r.level) ? r.level : D.level,
       style: Object.hasOwn(STYLES, r.style) ? r.style : D.style,
-      vr: !!r.vr, source: r.source === 'trainer' ? 'trainer' : 'avatar', wx: r.wx === 'jeu' ? 'jeu' : 'course', seance: seanceOf(r.seance),
+      vr: !!r.vr, source: r.source === 'trainer' ? 'trainer' : 'avatar', wx: r.wx === 'jeu' ? 'jeu' : 'course', gear: gearOf(r.gear), seance: seanceOf(r.seance),
     };
     if (p.seance) p.team.on = false;                 // une séance se roule seul, avec des adversaires mis en scène
     p.team.on = !!p.team.on && !!p.team.team;
     if (!STYLES[p.style].vr) p.vr = false;
     return p;
+  }
+  /** Partie enregistrée avant le choix de la tenue et du vélo : le matériel déjà modifié dans les réglages du jeu. */
+  function gearSeed() {
+    try {
+      const g = (JSON.parse(PYR.kv.getItem('paceyourride.jeu3dr.v1')) || {}).game, pick = g.pick || {};
+      return gearOf({ items: g.gearEdit, jersey: g.jersey, paint: g.paint, bike: pick.bike, outfit: pick.outfit });
+    } catch (e) { return gearOf(null); }
   }
   /** Première ouverture de l'écran de jeu chez quelqu'un qui jouait déjà : ses adversaires, son équipe et ses pédales d'avant, y compris dans les anciens
    *  jeux cartoon et 2D (null : rien de réglé). */
@@ -85,6 +99,7 @@
     let raw = null;
     try { raw = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* rien d'enregistré, ou illisible */ }
     const p = normalize(raw || seed());
+    if (!raw || !raw.gear) p.gear = gearSeed();
     // le style du monde a pu être changé dans son propre menu : c'est le dernier choix qui compte
     let st = null;
     try { st = localStorage.getItem(STYLE_KEY); } catch (e) { /* stockage indisponible */ }
@@ -126,16 +141,28 @@
   /** L'athlète choisi, ou null : le coureur par défaut du jeu. */
   const athlete = (p) => PYR.libCache.find('athlete', athleteId(p));
 
+  /** Le cycliste et le vélo de la partie, équipés : { rider, bike, shop }, comme la page de course les compose (game-setup.js, compose). */
+  function kit(p) {
+    const C = PYR.libCache, st = PYR.gearKit.base(), a = athlete(p), g = p.gear;
+    const lib = (kind, id) => (id === 'none' ? null : C.find(kind, C.pickId(kind, id)));
+    for (const [kind, it] of [['athlete', a], ['bike', lib('bike', g.bike)], ['outfit', lib('outfit', g.outfit)]]) if (it) PYR.library.apply(kind, st, it.data);
+    return PYR.gearKit.apply(st, Object.assign({}, g.items));
+  }
+
   /* ---------- lien avec les réglages d'un jeu (store.state.game) ---------- */
 
   function applyTo(game, p) {
     game.bots = p.bots; game.botLevel = p.level; game.source = p.source;
     game.team = Object.assign({}, game.team, JSON.parse(JSON.stringify(p.team)));
+    const g = p.gear;
+    game.gearEdit = Object.assign({}, g.items); game.jersey = g.jersey; game.paint = g.paint;
+    game.pick = Object.assign({}, game.pick, { bike: g.bike, outfit: g.outfit });
     return game;
   }
   /** Ce que la page de réglages d'un jeu a changé revient dans la partie. */
   function capture(p, game) {
-    return normalize(Object.assign({}, p, { bots: game.bots, level: game.botLevel, source: game.source, team: game.team ? JSON.parse(JSON.stringify(game.team)) : p.team }));
+    const pick = game.pick || {}, gear = { items: game.gearEdit, jersey: game.jersey, paint: game.paint, bike: pick.bike, outfit: pick.outfit };
+    return normalize(Object.assign({}, p, { gear, bots: game.bots, level: game.botLevel, source: game.source, team: game.team ? JSON.parse(JSON.stringify(game.team)) : p.team }));
   }
 
   /** Dossier et application du jeu qui joue cette partie. */
@@ -146,5 +173,5 @@
     try { return typeof window !== 'undefined' && window.parent !== window && window.parent.PYR && window.parent.PYR.jouer || null; } catch (e) { return null; }
   }
 
-  PYR.partie = { host, KEY, STYLE_KEY, STYLES, LEVELS, MAX_BOTS, DEFAULTS, normalize, read, write, known, choose, demo, demos, routeId, route, athleteId, athlete, applyTo, capture, game };
+  PYR.partie = { host, KEY, STYLE_KEY, STYLES, LEVELS, MAX_BOTS, DEFAULTS, normalize, read, write, known, choose, demo, demos, routeId, route, athleteId, athlete, kit, applyTo, capture, game };
 })(globalThis.PYR = globalThis.PYR || {});

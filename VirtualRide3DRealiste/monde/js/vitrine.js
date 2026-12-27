@@ -2,31 +2,36 @@
    pédalent sur place dans un studio photo (fond uni de la couleur de la page, éclairage doux de studio, ombre au sol). On tourne
    autour en glissant (souris ou doigt), on s'approche à la molette ou en pinçant, un double-clic revient à la vue de départ ; sans
    geste, la caméra tourne doucement. Protocole (magasin : PaceYourRide/js/tab-shop.js ; réglages : Commun/js/jeu/gear-edit.js) :
-     PaceYourRide → vitrine : gear {gear, color, bg, dark, rider} ; run {on}
+     PaceYourRide → vitrine : gear {gear, color, bikeColor, bg, dark, rider, shift, dist} ; run {on}
+       shift [x, y] : le cycliste décalé d'une part de l'image (vers la droite, vers le haut), à côté du texte de l'écran de jeu (Jouer/)
      vitrine → PaceYourRide : hello {view: 'showroom'} ; status {state: 'ready'}
+   Style : style=anime dans l'adresse la peint comme la course en Animé (coureur à facettes, couleurs franches) ; sans lui, elle est réaliste.
    Ouverte seule, elle lit l'équipement dans l'adresse : vitrine.html?frame=tt&wheels=disc&position=tt_pro&helmet=tt&sex=f…
    Pour contrôler les modèles : v (m/s ; 3,5 : on voit les rayons), P (W, 150 : bouche fermée), pose (standing, tuck, victoire, boire), avance (secondes de simulation avant l'image), pluie (0 à 1), et
    planche=lacet/tangage/distance/x/y/z;… : plusieurs vues côte à côte (angles en rad, point visé en m), figées. */
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Riders } from './riders.js';
-import { QUALITY } from './engine.js';
+import { settings } from './quality.js';
+import { ANIME } from './style.js';
+import { ANIME_GLSL, animeObject, animeU, animeExpose, setPalette } from './anime.js';
 
 const V = 1;
 const TARGET = new THREE.Vector3(0, 0.95, 0.02);
+let FAR = 6;      // recul le plus grand (m)
 const HOME = { yaw: -1.08, pitch: 0.18, dist: 3.1 };
 const $ = (id) => document.getElementById(id);
 
 const S = {
   running: true, yaw: HOME.yaw, pitch: HOME.pitch, dist: HOME.dist, idle: 0, got: false, announce: false,
-  color: '#eb6834', gear: { frame: 'alu', wheels: 'alu' }, rider: true,
+  color: '#eb6834', bikeColor: '', gear: { frame: 'alu', wheels: 'alu' }, rider: true, shift: [0, 0],
 };
 
 const canvas = $('view');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMapping = ANIME ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -37,7 +42,7 @@ scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environmentIntensity = 0.75;
 // lumière principale de studio (boîte à lumière au-dessus, de trois quarts) et contre-jour
 const key = new THREE.DirectionalLight('#fff6ea', 2.6);
-key.position.set(2.2, 4.2, 2.6);
+key.position.set(ANIME ? -1.5 : 2.2, 4.2, 2.6);      // en deux tons francs, le côté vu d'abord doit être éclairé
 key.castShadow = true;
 key.shadow.mapSize.set(2048, 2048);
 key.shadow.camera.left = -1.6; key.shadow.camera.right = 1.6; key.shadow.camera.top = 2.2; key.shadow.camera.bottom = -0.4;
@@ -62,8 +67,42 @@ const block = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.3), trainerMat)
 trainer.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
 scene.add(trainer);
 
+// style animé : l'éclairage peint de la course (anime.js, animeObject), en plein jour, avec l'ombre de la lumière du studio. Ici ni air, ni lampes
+// de rue, ni ombres en cascade : ce que ce code attend du moteur de la course est remplacé par son équivalent d'ici.
+const STUDIO_GLSL = /* glsl */`
+uniform vec3 uLightDir;
+const vec3 vAirT = vec3(1.0); const vec4 vAirL = vec4(0.0, 0.0, 0.0, 1.0); const float uLtN = 0.0;
+vec3 anLamps(vec3 P, vec3 N) { return vec3(0.0); }
+float csmShadow(vec3 P, vec3 N, vec3 fn, float k) {
+  #if NUM_DIR_LIGHT_SHADOWS > 0
+  DirectionalLightShadow d = directionalLightShadows[0];
+  return getShadow(directionalShadowMap[0], d.shadowMapSize, d.shadowIntensity, d.shadowBias, d.shadowRadius, vDirectionalShadowCoord[0]);
+  #else
+  return 1.0;
+  #endif
+}
+vec3 liteEnc(vec3 c) {      // fin de l'image, comme en course (ANIME_FINAL) : couleurs un peu soutenues, hautes lumières adoucies, sRGB
+  c = max(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.16), 0.0);
+  c = mix(c, 1.0 - 0.18 * exp(-(c - 0.82) / 0.18), step(0.82, c));
+  return mix(c * 12.92, 1.055 * pow(max(c, 1e-5), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
+}
+`;
+const uLightDir = { value: key.position.clone().normalize() };
+function paint(mat, opts = {}) {
+  const own = mat.onBeforeCompile, ownKey = mat.customProgramCacheKey;
+  mat.onBeforeCompile = (shader, r) => {
+    own.call(mat, shader, r);
+    Object.assign(shader.uniforms, animeU, { uLightDir });
+    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_fragment>', animeObject(opts.lit) + '\n#include <lights_physical_fragment>')
+      .replace(/void main\(\)\s*{/, ANIME_GLSL + STUDIO_GLSL + '$&');
+  };
+  mat.customProgramCacheKey = () => ownKey.call(mat) + '|peint' + JSON.stringify(opts.lit || '');
+  return mat;
+}
+if (ANIME) { setPalette({ el: 42 }); animeExpose(1); const mats = new Set(); scene.traverse((o) => { if (o.isMesh) mats.add(o.material); }); mats.forEach((m) => paint(m)); }
+
 // le cycliste, avec le rendu des coureurs (riders.js) sur une « route » immobile
-const engine = { renderer, scene, camera, Q: QUALITY.haute, prepare: (m) => m, csm: null };
+const engine = { renderer, scene, camera, Q: settings('haute'), prepare: ANIME ? paint : (m) => m, csm: null };
 const world = {
   engine, atmo: { u: { uWet: { value: 0 } } },
   path: { sample: (s, o) => Object.assign(o || {}, { x: 0, y: -0.04, z: 0, tx: 0, tz: 1, rx: 1, rz: 0, grade: 0, curv: 0 }) },
@@ -109,11 +148,11 @@ function bindInput() {
   });
   const end = () => { drag = null; canvas.classList.remove('drag'); };
   canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
-  canvas.addEventListener('wheel', (e) => { e.preventDefault(); S.dist = Math.max(1.3, Math.min(6, S.dist * (1 + Math.sign(e.deltaY) * 0.1))); S.idle = 0; }, { passive: false });
+  canvas.addEventListener('wheel', (e) => { e.preventDefault(); S.dist = Math.max(1.3, Math.min(FAR, S.dist * (1 + Math.sign(e.deltaY) * 0.1))); S.idle = 0; }, { passive: false });
   canvas.addEventListener('touchmove', (e) => {
     if (e.touches.length !== 2) { pinch = null; return; }
     const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-    if (pinch) S.dist = Math.max(1.3, Math.min(6, pinch.dist * pinch.d / d));
+    if (pinch) S.dist = Math.max(1.3, Math.min(FAR, pinch.dist * pinch.d / d));
     else pinch = { d, dist: S.dist };
     e.preventDefault();
   }, { passive: false });
@@ -127,6 +166,7 @@ function resize() {
   const w = canvas.clientWidth || window.innerWidth, h = canvas.clientHeight || window.innerHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
+  if (S.shift[0] || S.shift[1]) camera.setViewOffset(w, h, -S.shift[0] * w, S.shift[1] * h, w, h); else camera.clearViewOffset();
   camera.updateProjectionMatrix();
 }
 
@@ -141,6 +181,9 @@ window.addEventListener('message', (e) => {
   if (m.type === 'gear') {
     S.got = true;
     if (typeof m.color === 'string' && /^#[0-9a-f]{6}$/i.test(m.color)) S.color = m.color;
+    if (typeof m.bikeColor === 'string') S.bikeColor = /^#[0-9a-f]{6}$/i.test(m.bikeColor) ? m.bikeColor : '';
+    if (Array.isArray(m.shift) && m.shift.length === 2 && m.shift.every((x) => Math.abs(x) <= 0.5) && String(m.shift) !== String(S.shift)) { S.shift = m.shift; resize(); }
+    if (typeof m.dist === 'number' && !S.near) { S.near = true; HOME.dist = S.dist = Math.max(1.3, Math.min(14, m.dist)); FAR = Math.max(FAR, S.dist); }
     if (typeof m.bg === 'string' && /^#[0-9a-f]{6}$/i.test(m.bg)) setBg(m.bg, !!m.dark);
     if (typeof m.rider === 'boolean') setRider(m.rider);
     setGear(m.gear || {});
@@ -157,6 +200,7 @@ const q = new URLSearchParams(location.search);
 if (q.get('color')) S.color = q.get('color');
 setBg(q.get('bg') || '#ebebea', q.get('dark') === '1');
 if (q.get('rider') === '0') setRider(false);
+if (q.get('nu')) document.body.classList.add('nu');      // sans boutons ni aide, dans l'écran de jeu
 const fromUrl = {};
 for (const k of ['frame', 'wheels', 'tire', 'position', 'helmet', 'clothing', 'glasses', 'socks', 'shoes', 'sex']) if (q.get(k)) fromUrl[k] = q.get(k);
 setGear(Object.keys(fromUrl).length || !host ? Object.assign({ frame: 'alu', wheels: 'alu' }, fromUrl) : S.gear);
@@ -198,7 +242,7 @@ renderer.setAnimationLoop(() => {
   riders.set([ME], 'me');
   // instant choisi : la simulation avance d'un coup, puis se fige
   while (skip > 0) { riders.update(1 / 60, camera); skip -= 1 / 60; if (skip <= 0) frozen = SHEET.length > 0; }
-  ME.color = S.color;
+  ME.color = S.color; ME.bikeColor = S.bikeColor || undefined;
   riders.update(frozen ? 0 : dt, camera);
   // vélo seul : le corps (tous niveaux de détail) caché
   for (const M of riders.models.values()) for (const b of [M.fine, M.mid, M.coarse]) if (b) b.mesh.visible = S.rider;
