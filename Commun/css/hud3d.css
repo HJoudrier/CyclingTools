@@ -167,6 +167,15 @@ body:not([data-seance]) .h3[data-more]:not([data-mode="phone"]) .h3-prof { top: 
 .h3 .h3-core:active { transform: translate(-50%, -50%) scale(0.95); }
 .h3 .h3-brake { display: none; border-color: rgba(255, 120, 124, 0.85); color: #ffd0d1; }
 .h3-dial.manual .h3-brake { display: flex; }
+/* l'action en cours, à la place de Freiner en trajectoire automatique : un affichage, pas un bouton */
+.h3 .h3-now { border-color: transparent; padding: 0 2px; color: #fff; text-align: center; line-height: 1.1; }
+.h3 .h3-now:active { transform: translate(-50%, -50%); }
+.h3 .h3-now .h3-core-txt { max-width: 86%; font-size: max(13px, var(--d) * 0.094); }
+.h3-now[data-act] .h3-ico { color: var(--h3-effort); }
+.h3-now[data-act="radio"] .h3-ico { color: #fff; }
+.h3 .h3-now small { color: var(--h3-effort); }
+.h3-now small:empty { display: none; }
+.h3-dial.manual .h3-now { display: none; }
 .h3 .h3-brake.on { background: #a3262b; color: #fff; }
 /* − et + aux deux bouts de l'arc : 28 px à voir, 46 px à toucher */
 .h3 .h3-step { position: absolute; top: calc(50% + var(--d) * 0.346); width: 28px; height: 28px; transform: translate(-50%, -50%); padding: 0; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 50%; display: grid; place-items: center; background: rgba(14, 17, 22, 0.82); }
@@ -177,16 +186,13 @@ body:not([data-seance]) .h3[data-more]:not([data-mode="phone"]) .h3-prof { top: 
 .h3-plus { left: calc(50% + var(--d) * 0.263); }
 .h3-pct { position: absolute; left: 50%; top: calc(50% + var(--d) * 0.417); transform: translate(-50%, -50%); font-size: max(14px, var(--d) * 0.1); letter-spacing: -0.03em; white-space: nowrap; text-shadow: var(--h3-shadow); }
 .h3-pct.high { color: var(--h3-low); }
-/* les valeurs des réserves : au milieu en trajectoire automatique, sous Freiner en manuelle */
-.h3-ress { position: absolute; left: 17%; top: 17%; width: 66%; height: 66%; border-radius: 50%; background: rgba(14, 17, 22, 0.62); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--d) * 0.035); }
-.h3-res { display: flex; flex-direction: column; align-items: center; font-size: max(12px, var(--d) * 0.077); font-weight: 700; line-height: 1.1; pointer-events: auto; }
-.h3-res b { font-size: calc(var(--d) * 0.122); }
+/* les valeurs des réserves, dans l'ouverture du bas, chacune sous son arc */
+.h3-ress { position: absolute; left: 0; top: calc(50% + var(--d) * 0.36); width: 100%; display: flex; align-items: center; justify-content: center; gap: calc(var(--d) * 0.07); text-shadow: var(--h3-shadow); }
+.h3-res { font-weight: 700; line-height: 1.1; pointer-events: auto; }
+.h3-res b { font-size: max(14px, var(--d) * 0.092); }
 .h3-res-aer b { color: #8ff0a4; }
 .h3-res-ana b { color: #ffb3b5; }
 .h3-dial.low .h3-res-aer b, .h3-dial.over .h3-res-ana b { color: var(--h3-low); }
-.h3-dial.manual .h3-ress { left: 0; top: calc(50% + var(--d) * 0.36); width: 100%; height: auto; background: none; flex-direction: row; gap: calc(var(--d) * 0.07); text-shadow: var(--h3-shadow); }
-.h3-dial.manual .h3-res span { display: none; }
-.h3-dial.manual .h3-res b { font-size: max(14px, var(--d) * 0.092); }
 
 /* ---------- en haut : la place et l'équipe à gauche, la radio et le menu à droite ---------- */
 .h3-tl { position: absolute; left: calc(var(--ml) + 4px); top: var(--mt); display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-shadow: var(--h3-shadow); }
