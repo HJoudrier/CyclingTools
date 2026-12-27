@@ -44,7 +44,7 @@
 
 /* pendant une séance, ni place, ni actions, ni compteurs : la consigne les remplace ; les informations du bas passent au-dessus de la frise */
 body[data-seance] .h3-tl, body[data-seance] .h3-radio, body[data-seance] .h3-dial { display: none !important; }
-body[data-seance] .h3 { --il: var(--ml); --ir: var(--mr); --ib: calc(max(12px, env(safe-area-inset-bottom)) + 60px); --pg: 0px; }
+body[data-seance] .h3-infos { left: var(--ml); right: var(--mr); bottom: calc(max(12px, env(safe-area-inset-bottom)) + 60px); }
 body[data-seance] .h3-shade { height: 170px; }
 body[data-h3-hidden] .co, body[data-h3-monde] .co, body[data-h3-monde] .co-bar, body[data-h3-monde] .co-msg { display: none; }
 body:not([data-race]) .co, body:not([data-race]) .co-bar, body:not([data-race]) .co-msg { display: none; }
@@ -57,7 +57,7 @@ body:not([data-race]) .co, body:not([data-race]) .co-bar, body:not([data-race]) 
   .co-bias span::before { content: ""; } .co-bias button { width: 44px; height: 40px; }
   .co-bar { height: 42px; padding: 5px 66px 5px 8px; bottom: max(8px, env(safe-area-inset-bottom)); }
   .co-msg { padding: 8px 12px; border-radius: 12px; }
-  body[data-seance] .h3 { --il: calc(max(10px, env(safe-area-inset-left)) + 200px); --ib: calc(max(8px, env(safe-area-inset-bottom)) + 47px); --ph: 110px; }
+  body[data-seance] .h3-infos { left: calc(max(10px, env(safe-area-inset-left)) + 200px); bottom: calc(max(8px, env(safe-area-inset-bottom)) + 47px); }
   body[data-seance] .h3-shade { height: 120px; }
 }
 /* téléphone debout : l'écran demande de le tourner, rien ne passe par-dessus */

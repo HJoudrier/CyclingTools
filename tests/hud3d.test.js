@@ -103,10 +103,9 @@ test('une seule disposition, téléphone et ordinateur : informations en bas au 
   assert.match(CSS, /\.h3-w-power \.h3-val \{ font-size: calc\(42 \* var\(--u\)\)/);
   // un toucher sur la pente ouvre le profil, un toucher sur la distance passe de restante à parcourue, et le choix est gardé
   assert.match(HUD, /E\.gradeBtn = info\('grade'.*\(\) => toggleProfile\(\)\)/);
-  // profil ouvert : entre les deux compteurs, à leur hauteur, et les informations montent de sa hauteur
-  assert.match(CSS, /--ph: var\(--d\);/);
-  assert.match(CSS, /\.h3-prof \{ position: absolute; left: calc\(var\(--il\) \+ var\(--pg\)\); right: calc\(var\(--ir\) \+ var\(--pg\)\); bottom: var\(--ib\); height: var\(--ph\)/);
-  assert.match(CSS, /\.h3-prof-open \{ --lift: calc\(var\(--ph\) \+ 8px\); \}/);
+  // profil ouvert : en haut de l'écran ; les informations du bas ne bougent pas
+  assert.match(CSS, /\.h3-prof \{ --ps: \d+px; position: absolute; top: var\(--mt\);/);
+  assert.match(CSS, /\.h3-infos \{[^}]*bottom: var\(--mb\);/);
   assert.match(HUD, /store\.set\('ui\.hudDist', distDone\(\) \? 'rest' : 'done'\)/);
   assert.match(read('Commun/js/core/store.js'), /hudDist: 'rest'/);
   // effort : Accélérer se tapote, et devient Sprint près d'une ligne (même geste) ; − et + restent faciles à toucher (28 px à voir, 48 à toucher)

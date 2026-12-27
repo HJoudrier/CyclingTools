@@ -418,7 +418,7 @@
   /** Distance affichée en bas : parcourue ('done') ou restante (par défaut) ; le choix est gardé (ui.hudDist). */
   const distDone = () => store.state.ui.hudDist === 'done';
 
-  /* ---------- profil d'élévation, entre les deux compteurs ; les informations du bas passent au-dessus (la pente l'ouvre et le ferme) ---------- */
+  /* ---------- profil d'élévation, en haut de l'écran (la pente l'ouvre et le ferme) ---------- */
   const PROF_BARS = 90, PROF_BASE = 90, PROF_TOP = 8, PROF_SPAN = 80; // tranches colorées ; bas et haut de la courbe (sur 100) ; écart d'altitude minimal (m) : un parcours plat reste plat
   /** Dessin du profil : altitudes régulières ele (pas step, longueur L) → courbe en % du cadre, tranches de même pente, dénivelé positif cumulé. */
   function profileShape(ele, step, L) {
@@ -467,7 +467,7 @@
 
   function renderProfile(s) {
     const c = G.ctx && G.ctx.course, open = S.prof && !!c && c.length > 0;
-    if (E.prof.hidden !== !open) { E.prof.hidden = !open; E.root.classList.toggle('h3-prof-open', open); }
+    if (E.prof.hidden !== !open) E.prof.hidden = !open;
     if (E.gradeBtn.getAttribute('aria-expanded') !== String(open)) E.gradeBtn.setAttribute('aria-expanded', String(open));
     if (!open) return;
     if (S.profOf !== c.ele || S.profCps !== G.cps) { S.profOf = c.ele; S.profCps = G.cps; buildProfile(c); }
@@ -555,6 +555,7 @@
     E.posBtn.hidden = !(p && s.total > 1);
     if (!E.posBtn.hidden) { if (E.rankN.dataset.p !== String(p)) { E.rankN.dataset.p = String(p); D.clear(E.rankN); E.rankN.append(String(p), h('sup', null, p === 1 ? 'er' : 'e')); } txt(E.rankT, `/ ${s.total}`); }
     E.team.hidden = !team;
+    E.root.toggleAttribute('data-team', team);
     if (team) {
       txt(E.meName, String(me.name).split(/\s+/)[0]);
       for (const [b, dir, where] of [[E.prev, -1, 'derrière'], [E.next, 1, 'devant']]) {
@@ -605,7 +606,9 @@
     mirror(E.point, $('#hud-next'));
     mirror(E.wx, $('#hud-wx'));
     const pr = prefs();
-    E.side.classList.toggle('low', pr.time !== false || (pr.point !== false && !E.point.hidden) || (pr.wx !== false && !E.wx.hidden));
+    const more = pr.time !== false || (pr.point !== false && !E.point.hidden) || (pr.wx !== false && !E.wx.hidden);
+    E.side.classList.toggle('low', more);
+    E.root.toggleAttribute('data-more', more);
     renderSteer();
     if (!s) return;
     const key = riders().map((r) => r.id).join('|') + '#' + (G.race ? G.race.seed : '');

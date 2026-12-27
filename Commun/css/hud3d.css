@@ -60,13 +60,11 @@ body[data-seance] .h3-side { left: auto; right: max(10px, env(safe-area-inset-ri
   --h3-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 10px rgba(0, 0, 0, 0.65);
   --d: clamp(156px, 23.5vh, 190px); --z: 1.3px;
   --ml: max(14px, env(safe-area-inset-left)); --mr: max(14px, env(safe-area-inset-right)); --mb: max(14px, env(safe-area-inset-bottom)); --mt: max(12px, env(safe-area-inset-top));
-  /* bas et côtés des informations du bas ; profil d'élévation : hauteur, écart avec les compteurs ; --lift : ce qu'il fait monter les informations */
-  --ib: var(--mb); --il: calc(var(--ml) + var(--d)); --ir: calc(var(--mr) + var(--d)); --ph: var(--d); --pg: 24px; --lift: 0px;
   --beat: 1s;
   position: absolute; inset: 0; z-index: 1100; pointer-events: none; overflow: hidden;
   color: var(--h3-ink); font-variant-numeric: tabular-nums; line-height: 1.2;
 }
-.h3[data-mode="phone"] { --d: clamp(128px, 17.5vw, 148px); --z: 1px; --pg: 18px;
+.h3[data-mode="phone"] { --d: clamp(128px, 17.5vw, 148px); --z: 1px;
   --ml: max(6px, env(safe-area-inset-left)); --mr: max(6px, env(safe-area-inset-right)); --mb: max(6px, env(safe-area-inset-bottom)); --mt: max(8px, env(safe-area-inset-top)); }
 .h3[hidden], .h3 [hidden] { display: none !important; }
 .h3 button { font: inherit; color: inherit; margin: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; pointer-events: auto; }
@@ -80,7 +78,7 @@ body[data-h3-monde] .h3, body[data-h3-monde] .hud-banner { display: none !import
 /* ---------- en bas au centre : les informations, sans cadre, sur un dégradé discret ---------- */
 .h3-shade { position: absolute; left: 0; right: 0; bottom: 0; height: 130px; background: linear-gradient(0deg, rgba(8, 10, 14, 0.5), rgba(8, 10, 14, 0)); }
 .h3[data-mode="phone"] .h3-shade { height: 84px; }
-.h3-infos { position: absolute; left: var(--il); right: var(--ir); bottom: calc(var(--ib) + var(--lift)); container-type: inline-size; height: calc(70 * var(--z)); }
+.h3-infos { position: absolute; left: calc(var(--ml) + var(--d)); right: calc(var(--mr) + var(--d)); bottom: var(--mb); container-type: inline-size; height: calc(70 * var(--z)); }
 /* --u : une unité ; la rangée fait 476 unités de large et rétrécit d'elle-même quand la place manque */
 .h3-infos-row { --u: min(var(--z), 100cqw / 476); position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: flex-end; justify-content: center; gap: calc(8 * var(--u)); text-shadow: var(--h3-shadow); }
 .h3-info { display: flex; flex-direction: column; align-items: center; width: calc(82 * var(--u)); white-space: nowrap; pointer-events: auto; }
@@ -109,14 +107,21 @@ body[data-h3-monde] .h3, body[data-h3-monde] .hud-banner { display: none !import
 .h3-short { display: none; }
 @media (max-width: 760px) { .h3-long { display: none; } .h3-short { display: inline; } }
 
-/* profil d'élévation : entre les deux compteurs et à leur hauteur ; les informations montent au-dessus (--lift). Il laisse passer les touchers. */
-.h3-prof { position: absolute; left: calc(var(--il) + var(--pg)); right: calc(var(--ir) + var(--pg)); bottom: var(--ib); height: var(--ph); max-width: 1500px; margin: 0 auto; box-sizing: border-box; padding: 5px 10px 8px; border-radius: 12px;
-  display: flex; flex-direction: column; background: rgba(14, 17, 22, 0.55); pointer-events: none; }
-.h3-prof-open { --lift: calc(var(--ph) + 8px); }
-.h3-prof-open .h3-shade { height: calc(var(--ib) + var(--ph) + 100px) !important; }
+/* profil d'élévation : en haut au centre, entre la place (et la colonne des messages) et la radio ; les informations du bas ne bougent pas.
+   --ps : place laissée de chaque côté. Il laisse passer les touchers et voir le paysage. */
+.h3-prof { --ps: 320px; position: absolute; top: var(--mt); left: calc(var(--ml) + var(--ps)); right: calc(var(--mr) + var(--ps)); height: clamp(110px, 17vh, 170px); max-width: 1300px; margin: 0 auto; box-sizing: border-box; padding: 4px 10px 8px; border-radius: 12px;
+  display: flex; flex-direction: column; background: rgba(14, 17, 22, 0.45); text-shadow: var(--h3-shadow); pointer-events: none; }
+.h3[data-team] .h3-prof { --ps: 360px; }
+.h3[data-mode="phone"] .h3-prof { --ps: 226px; height: clamp(84px, 25vh, 104px); padding: 2px 8px 6px; }
 .h3-prof-head { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; font-weight: 600; line-height: 1.5; }
 .h3-prof-box { position: relative; flex: 1 1 auto; min-height: 0; }
 .h3[data-mode="phone"] .h3-prof-head { font-size: 12px; }
+/* téléphone, en équipe ou petit écran : la rangée du haut est pleine, le profil passe juste dessous, à côté des messages */
+.h3[data-mode="phone"][data-team] .h3-prof { top: calc(var(--mt) + 50px); }
+@media (max-width: 760px) { .h3[data-mode="phone"] .h3-prof { top: calc(var(--mt) + 50px); left: calc(var(--ml) + clamp(150px, 25vw, 220px) + 10px); right: var(--mr); } }
+/* la ligne facultative (temps, prochain point, météo) est affichée : le profil passe dessous */
+body:not([data-seance]) .h3[data-more] .h3-prof { top: calc(var(--mt) + 72px); }
+body:not([data-seance]) .h3[data-mode="phone"][data-more] .h3-prof { top: calc(var(--mt) + 66px); }
 .h3-prof svg { display: block; width: 100%; height: 100%; border-radius: 4px; }
 .h3-prof-line { fill: none; stroke: #fff; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .h3-prof-done { fill: rgba(14, 17, 22, 0.55); }
