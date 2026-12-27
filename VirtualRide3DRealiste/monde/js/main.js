@@ -86,7 +86,7 @@ const App = {
   },
 
   progress(f, text) {
-    $('ld-fill').style.width = Math.round(Math.max(0, Math.min(1, f)) * 100) + '%';
+    $('loading').style.setProperty('--f', Math.max(0, Math.min(1, f)).toFixed(3));
     if (text) $('ld-text').textContent = text;
   },
 
@@ -251,8 +251,9 @@ const App = {
   },
 
   bindUi() {
+    if (ANIME) $('ld-style').textContent = 'animée';
     $('b-cam').addEventListener('click', () => this.camera());
-    $('b-sound').addEventListener('click', () => this.setSound(!this.sound.on));
+    $('b-sound').addEventListener('click', () => { const on = !this.sound.on; if ('soundOn' in this.driver) this.driver.soundOn = on; this.setSound(on); });
     $('b-full').addEventListener('click', () => this.fullscreen());
     $('b-full').hidden = !document.documentElement.requestFullscreen;   // Safari sur iPhone n'a pas de plein écran pour une page
     // page cachée (appel, autre application) : le son se tait ; l'image s'arrête d'elle-même

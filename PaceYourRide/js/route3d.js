@@ -134,8 +134,9 @@
     return R.loading;
   }
 
-  function say(text) {
-    el.msg.textContent = text || '';
+  /** busy : on attend quelque chose, avec le petit vélo (Commun/js/ui/velo.js). */
+  function say(text, busy) {
+    el.msg.replaceChildren(...(busy && PYR.velo ? [PYR.velo()] : []), text || '');
     el.msg.hidden = !text;
   }
 
@@ -301,7 +302,7 @@
   /** Message d'état : chargements en cours, ou avertissement qui reste (fond ou relief indisponible). */
   function refreshMsg() {
     const loading = [R.status.tiles === 'loading' && 'du fond de carte', R.status.dem === 'loading' && 'du relief'].filter(Boolean);
-    say(loading.length ? `Chargement ${loading.join(' et ')}…` : R.warn);
+    say(loading.length ? `Chargement ${loading.join(' et ')}…` : R.warn, loading.length > 0);
   }
 
   /** Le sol : un plan, ou le terrain en relief ; il porte l'image du fond de carte (R.tex). */
@@ -664,7 +665,7 @@
     el.box.hidden = !on;
     syncSwitch();
     if (!on) { emitHover(null); return; }
-    say('Chargement de la vue 3D…');
+    say('Chargement de la vue 3D…', true);
     try {
       R.three = await loadThree();
       if (!R.renderer) setupRenderer();

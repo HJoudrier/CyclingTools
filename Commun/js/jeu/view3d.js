@@ -31,9 +31,16 @@
   let courseRef = null, courseMsg = null; // dernier parcours envoyé (et l'objet de simulation dont il vient)
   let last = null;         // dernière image, renvoyée à une vue qui vient de s'ouvrir
   let gearKey = null;      // équipement du joueur déjà envoyé
-  let sound = false;
+  // le son est allumé d'office ; seul le choix de le couper est retenu, sur cet appareil
+  const SOUND_KEY = 'pyr.view3d.muet';
+  let sound = readSound();
+  let winPlays = false;     // le son sort de la fenêtre à part : le cadre se tait, sinon tout s'entendrait en double
   const status = new Map(); // fenêtre → dernier état annoncé ('building', 'ready', 'error')
   let vrOk = false;         // la vue de la page a un casque de réalité virtuelle (WebXR)
+
+  function readSound() { try { return localStorage.getItem(SOUND_KEY) !== '1'; } catch (e) { return true; } }
+  function saveSound() { try { if (sound) localStorage.removeItem(SOUND_KEY); else localStorage.setItem(SOUND_KEY, '1'); } catch (e) { /* stockage indisponible */ } }
+  const sendSound = (w) => post(w, { type: 'cmd', cmd: 'sound', on: sound && !(winPlays && frameEl && w === frameEl.contentWindow) });
 
   /** Est-ce l'écran de course ? C'est la page qui le dit. */
   const on = () => typeof document !== 'undefined' && !!document.body && document.body.dataset.display === '3d';
@@ -232,12 +239,12 @@
         post(src, courseMsg);
         post(src, frameMessage(last));
       }
-      post(src, { type: 'cmd', cmd: 'sound', on: src === win ? true : sound });
+      sendSound(src);
     } else if (m.type === 'status') {
       status.set(src, String(m.state || ''));
       if (frameEl && src === frameEl.contentWindow) vrOk = !!m.vr;
       if (m.state === 'error' && m.text) D.toast(`Vue 3D : ${String(m.text).slice(0, 160)}`, 'error');
-      if (src !== win && typeof m.sound === 'boolean') sound = m.sound;
+      if (src === win && !!m.playing !== winPlays) { winPlays = !!m.playing; if (frameEl) sendSound(frameEl.contentWindow); }
       render();
     } else if (m.type === 'toast') {
       // message de la vue (caméra, secteur, arrivée) : dans la colonne des messages du jeu, sur le côté
@@ -287,21 +294,28 @@
     if (wrap) wrap.classList.toggle('v3d-on', visible);
   }
 
-  /** Fenêtre à part (second écran) : la vue avec son propre compteur, le son allumé. */
+  /** Fenêtre à part (second écran) : la vue avec son propre compteur. Dès que le son en sort, le cadre se tait ; il reprend quand on la ferme. */
   function openWindow() {
     if (win && !win.closed) { win.focus(); return; }
     win = window.open(urlOf(true), 'pyr3d', 'popup=yes,width=1280,height=720');
     if (!win) { D.toast('La fenêtre de la vue 3D a été bloquée par le navigateur : autorise les fenêtres surgissantes pour cette page.', 'error'); return; }
-    const watch = setInterval(() => { if (!win || win.closed) { clearInterval(watch); win = null; render(); } }, 1000);
+    const watch = setInterval(() => { if (!win || win.closed) { clearInterval(watch); win = null; winPlays = false; if (frameEl) sendSound(frameEl.contentWindow); render(); } }, 1000);
     render();
   }
 
   function command(cmd, extra) { broadcast(Object.assign({ type: 'cmd', cmd }, extra || {})); }
 
-  /** Son de la vue 3D (vent, roues, public, commentateurs…) : coupé ou remis, depuis le menu du HUD. */
+  /** Son de la vue 3D (vent, roues, public, commentateurs…) : coupé ou remis, depuis le menu du HUD. Le choix est retenu. */
   function toggleSound() {
     sound = !sound;
-    if (frameEl) post(frameEl.contentWindow, { type: 'cmd', cmd: 'sound', on: sound });
+    saveSound();
+    targets().forEach(sendSound);
+  }
+
+  /** Un geste sur la page (bouton du HUD, touche) : la vue en profite pour ouvrir le son, que le navigateur retient jusque-là. */
+  function wakeSound() {
+    if (!sound || winPlays || !frameEl) return;
+    try { const A = frameEl.contentWindow.VR3R; if (A && A.driver && A.driver.wakeSound) A.driver.wakeSound(); } catch (e) { /* vue d'un autre site : elle attend un geste chez elle */ }
   }
 
   /** La page de jeu s'affiche (vrai) ou se ferme : le cadre ne se montre que sur elle. */
@@ -311,7 +325,10 @@
     if (stage && on() && last) publish(last);
   }
 
-  if (typeof window !== 'undefined') window.addEventListener('message', onMessage);
+  if (typeof window !== 'undefined') {
+    window.addEventListener('message', onMessage);
+    for (const t of ['pointerdown', 'touchend', 'click', 'keydown']) window.addEventListener(t, wakeSound, true);
+  }
 
   /** La vue 3D de la page est-elle construite et prête ('ready') ? Faux tant qu'elle se construit ; vrai aussi si elle a échoué (rien à attendre). */
   function isReady() {

@@ -3,7 +3,7 @@
    battements de son cœur à haute intensité ; la pluie ; plus les sons brefs demandés par js/feel.js (event). Autour : js/audio-scape.js (peloton,
    public, nature, dans l'espace), js/commentary.js (commentateurs), js/audio-core.js (bus, boucles à la demande, réverbération, limiteur),
    js/audio-bank.js (sons calculés une fois, au démarrage, puis joués comme des enregistrements), js/audio-files.js (sons enregistrés), js/audio-dsp.js (réglages).
-   Le son ne démarre qu'après un geste (règle des navigateurs). */
+   Le son est allumé d'office dans une partie ; le navigateur ne le laisse sortir qu'après un geste (« C'est parti » compte, sauf sur Safari). */
 import * as BANK from './audio-bank.js';
 import { Mixer, Loop } from './audio-core.js';
 import { Scape } from './audio-scape.js';
@@ -40,6 +40,9 @@ export class Sound {
     this.voiceOn = c;
     if (!ctx) this._menu();
   }
+
+  /** S'entend-il vraiment ? Allumé, mais en attente d'un geste, il se tait. */
+  get playing() { return this.on && !!this.ctx && this.ctx.state === 'running'; }
 
   _menu() {
     const close = document.getElementById('m-close');
@@ -92,6 +95,7 @@ export class Sound {
     // « playback » : une réserve de son plus longue, qui couvre une image lente ; le retard ajouté (moins de 0,1 s) ne s'entend pas ici
     if (!C) { try { C = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' }); } catch (e) { return; } }
     this.ctx = C;
+    C.onstatechange = () => { if (this.onState) this.onState(); };
     const mx = this.mx = new Mixer(C), B = this.B = {};
     if (this.on) mx.master.gain.setTargetAtTime(0.9, C.currentTime, 0.1);
     const make = async (tasks) => {

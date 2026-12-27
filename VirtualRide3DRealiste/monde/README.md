@@ -47,6 +47,10 @@ Les touches et les boutons de la manette sont renvoyés au jeu exactement comme 
 
 Le menu ⚙️ règle le **style** (Réaliste ou Animé), la qualité, la résolution adaptative, l'affichage des mesures, les « Secousses et vibrations » et les **commentateurs** (allumés par défaut, avec le son). Il n'y a pas de musique.
 
+Le **son est allumé d'office** dans une partie. Le navigateur ne le laisse sortir qu'après un geste : « C'est parti » suffit, sauf sur Safari, où il démarre au premier toucher pendant la course (`wakeSound`, `js/bridge.js`). Le couper dans le menu ☰ est retenu sur l'appareil (`pyr.view3d.muet`). Si la vue est aussi ouverte dans une fenêtre à part, le son ne sort que d'un côté.
+
+Pendant la construction, un **petit vélo gris** (`Commun/js/ui/velo.js`) roule sur la barre d'avancement. Ses roues sont des couches à part, animées par des transformations CSS seules : elles tournent même quand la page est occupée.
+
 ## Ce qu'on voit
 
 - **Ciel et météo** : ciel physique calculé en tables (Rayleigh, Mie, ozone), soleil, lune et étoiles à leur place (lieu, jour, heure), nuages volumétriques et leurs ombres, brouillard de hauteur, brume volumétrique et rayons de lumière (haute, ultra), pluie, neige, orage, chaussée qui se mouille puis sèche. Avec PaceYourRide, le temps vient de la météo de la course.

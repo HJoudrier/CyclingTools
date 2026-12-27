@@ -83,7 +83,8 @@ export class Bridge {
     // un toucher bref sur la vue change de caméra ; le son ne démarre qu'après un geste
     let down = null;
     const canvas = this.app.engine.renderer.domElement;
-    window.addEventListener('pointerdown', (e) => { if (this.soundOn) this.app.setSound(true); down = e.target === canvas ? { x: e.clientX, y: e.clientY, t: performance.now() } : null; });
+    for (const t of ['touchend', 'click']) window.addEventListener(t, () => this.wakeSound(), true);
+    window.addEventListener('pointerdown', (e) => { this.wakeSound(); down = e.target === canvas ? { x: e.clientX, y: e.clientY, t: performance.now() } : null; });
     window.addEventListener('pointerup', (e) => {
       if (!down || !this.ready) return;
       const tap = performance.now() - down.t < 350 && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 12;
@@ -92,6 +93,7 @@ export class Bridge {
       if (tap) this.app.camera();
     });
     this.app.setSound(false);
+    this.app.sound.onState = () => this.status();
     $('hud').classList.toggle('hidden', true);
     if (!this.hostWin) {
       this.app.progress(0, 'Cette vue s\'ouvre depuis l\'écran de course de Course 3D réaliste (Wattlas).');
@@ -102,6 +104,10 @@ export class Bridge {
     hello();
   }
 
+  /** Dans un geste du joueur : le son démarre, si le navigateur l'attendait. Appelé aussi par la page qui accueille la vue (view3d.js), dont les
+   *  boutons sont par-dessus : Safari n'ouvre le son que pendant le geste lui-même. */
+  wakeSound() { if (this.soundOn && !this.app.sound.playing) this.app.setSound(true); }
+
   post(msg) {
     if (!this.hostWin) return;
     try { this.hostWin.postMessage(Object.assign({ pyr3d: V }, msg), '*'); } catch (e) { /* fenêtre fermée */ }
@@ -109,7 +115,7 @@ export class Bridge {
 
   status(extra) {
     const d = this.app.director;
-    this.post(Object.assign({ type: 'status', state: this.ready ? 'ready' : 'building', seed: this.seed, cam: d ? d.index : 0, sound: this.soundOn, vr: this.app.vr.supported }, extra || {}));
+    this.post(Object.assign({ type: 'status', state: this.ready ? 'ready' : 'building', seed: this.seed, cam: d ? d.index : 0, sound: this.soundOn, playing: this.app.sound.playing, vr: this.app.vr.supported }, extra || {}));
   }
 
   fail(text) { this.post({ type: 'status', state: 'error', text }); }

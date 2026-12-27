@@ -1034,6 +1034,7 @@ body[data-view3d="on"] #map, body[data-view3d="on"] .route-tools { visibility: h
 .r3-attr:empty { display: none; }
 .r3-tip { padding: 3px 8px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 6px; box-shadow: var(--shadow); font-weight: 600; white-space: nowrap; }
 .r3-msg { left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 80%; padding: 10px 16px; text-align: center; font-size: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); color: var(--ink-2); }
+.r3-msg .velo { font-size: 9px; margin: 2px auto 10px; }
 @media (max-width: 900px) { .r3-panel { right: 62px; } .r3-info { max-width: calc(100% - 140px); } }
 
 /* ---------- Mobile ---------- */

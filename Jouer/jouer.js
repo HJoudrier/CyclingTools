@@ -256,8 +256,8 @@
   function showroom() {
     const on = S.tab === 'materiel' && !S.frame;
     document.body.classList.toggle('vitrine', on);
-    if (!on) { if (V3.frame) { V3.frame.remove(); V3.frame = null; V3.ready = false; V3.sent = ''; document.body.classList.remove('vitrine-prete'); } return; }
-    if (!V3.frame) { V3.frame = h('iframe', { src: `${SHOWROOM}&style=${S.p.style}`, title: 'Ton coureur et son vélo en 3D : glisse pour tourner autour', tabindex: '-1' }); $('#fond').append(V3.frame); }
+    if (!on) { if (V3.frame) { V3.frame.remove(); V3.wait.remove(); V3.frame = null; V3.ready = false; V3.sent = ''; document.body.classList.remove('vitrine-prete'); } return; }
+    if (!V3.frame) { V3.frame = h('iframe', { src: `${SHOWROOM}&style=${S.p.style}`, title: 'Ton coureur et son vélo en 3D : glisse pour tourner autour', tabindex: '-1' }); $('#fond').append(V3.frame); V3.wait = h('div', { class: 'patience', role: 'status', 'aria-label': 'Ton coureur se prépare' }, PYR.velo()); $('#fond').after(V3.wait); }
     if (!V3.ready) return;
     const st = P.kit(S.p), t = team(), tall = innerWidth <= 700 && innerHeight > 520;
     // le visage du coureur choisi (ou du premier de l'équipe) : la vitrine le reconnaît à son nom
@@ -270,7 +270,7 @@
   function onShowroom(e) {
     const m = e.data;
     if (!m || m.pyr3d !== 1 || !V3.frame || e.source !== V3.frame.contentWindow) return;
-    if (m.type === 'hello') { V3.ready = true; V3.sent = ''; showroom(); } else if (m.type === 'status' && m.state === 'ready') document.body.classList.add('vitrine-prete');
+    if (m.type === 'hello') { V3.ready = true; V3.sent = ''; showroom(); } else if (m.type === 'status' && m.state === 'ready') { document.body.classList.add('vitrine-prete'); V3.wait.remove(); } else if (m.type === 'status' && m.state === 'error') V3.wait.remove();
   }
 
   /* ---------- adversaires ---------- */
@@ -450,7 +450,7 @@
     const G = P.game(S.p), q = new URLSearchParams(Object.assign({ partie: 1 }, params || { start: 1 }));
     await PYR.kv.flush().catch(() => {});
     fullscreen();
-    const cur = P.route(S.p), wait = h('div', { class: 'attente', role: 'status' }, h('h2', null, seance() ? seance().w.name : cleanName(cur)), h('p', null, 'Le monde se construit…'));
+    const cur = P.route(S.p), wait = h('div', { class: 'attente', role: 'status' }, h('h2', null, seance() ? seance().w.name : cleanName(cur)), h('p', null, 'Le monde se construit…'), PYR.velo());
     wait.style.backgroundImage = `url("${IMG(routeView(cur))}")`;
     const f = S.frame = h('iframe', { title: 'La course', src: `${ROOT}${G.dir}/course.html?${q}`, allow: 'autoplay; fullscreen; bluetooth; xr-spatial-tracking; gamepad; gyroscope; accelerometer; screen-wake-lock; clipboard-write; vibrate' });
     const box = $('#course');
