@@ -3,7 +3,7 @@
    (js/vfx.js) et aux sons (js/sound.js). update(dt, app, focus) est appelé à chaque image, avant les caméras.
    Discret, et réglable : « Secousses et vibrations » dans le menu ⚙️ (gardé dans le navigateur). Si le système demande moins
    d'animations (prefers-reduced-motion), la caméra ne tremble pas du tout et les vibrations sont réduites de moitié. */
-import { RaceEvents, HapticMix, ROUGH, spring } from './feel-core.js';
+import { RaceEvents, HapticMix, ROUGH, spring, speedLines } from './feel-core.js';
 
 const KEY = 'pyr.realiste.sensations';
 const PAD_MS = 80;          // la manette reçoit un nouvel ordre toutes les 80 ms, valable un peu plus longtemps
@@ -64,6 +64,9 @@ export class Feel {
     const r = ROUGH[R.surf] || ROUGH.asphalt, k = this.on && !this.calm ? 1 : 0;
     const sh = spring(this.shake, Math.max(r[0], focus.shake || 0) * k, 9, dt);
     if (dir) dir.shake = Math.max(0, sh);
+    // traits de vitesse (style animé) : seulement derrière ou à la place du coureur
+    const E = app.engine, near = dir && (dir.mode === 'chase' || dir.mode === 'rider'), fast = k && near ? speedLines(me.v, this.race.sprinting, this.race.effort) : 0;
+    if (E && E.fast !== undefined) E.fast += (fast - E.fast) * (1 - Math.exp(-dt * (fast > E.fast ? 4 : 2)));
     const f = Math.min(1, me.v / 11), bed = r[1] * f;
     this.hap.bed(bed * (0.55 + 0.45 * Math.sin(this.t * 31) * Math.sin(this.t * 13.7)), Math.min(1, bed * 0.8 + 0.12 * this.race.braking * f));
     for (const e of ev) this._event(e, me, W, q);

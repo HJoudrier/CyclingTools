@@ -102,6 +102,7 @@ export class Engine {
     this.scene.add(this.camera);
     this.surface = new SurfaceRegistry();
     this.frameHooks = [];      // fonctions (ctx) appelées avant la passe opaque : calculs GPU d'un système (sondes, froxels, simulations)
+    this.mirror = null;        // miroir des lacs, posé par js/water.js
     this.scale = 1;            // échelle de résolution (adaptative)
     this.autoScale = true;
     this.time = 0; this.frame = 0;
@@ -323,6 +324,7 @@ export class Engine {
     for (const [t, on] of [['tAO', 'uAOOn'], ['tGI', 'uGIOn'], ['tSSR', 'uSSROn'], ['tContact', 'uContactOn']]) { cu[t].value = ctx[t]; cu[on].value = ctx[t] ? 1 : 0; }
     this.draw(this.compositeMat, this.rtOpaque);
     this.draw(this.copyMat, this.rtHDR);
+    if (this.mirror) this.mirror.render(ctx);      // miroir d'un lac calme (js/mirror.js, Ultra)
     // passe transparente : lit tOpaque et tLinZ, teste la profondeur de la scène
     cam.layers.set(LAYER.TRANSPARENT);
     r.setRenderTarget(this.rtHDR);

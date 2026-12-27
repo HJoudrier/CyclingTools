@@ -39,6 +39,8 @@ const LIGHT = [
   { me: [0.027, 0.0108, 0.0088], bot: [0.036, 0.0165, 0.0155], near: 1, fine: 5, mid: 6.5, strands: 24, body: 0.039, full: [13000, 9000], half: 3000, tris: 1500, shade: 45, thin: true, parts: 1, far: 2, speck: [13, 1000, 2000], pace: [9, 22, 40, 70] },
   { me: [0.0165, 0.0062, 0.0068], bot: [0.022, 0.0092, 0.0112], near: 3, fine: 6, mid: 22, strands: 48, body: 0.026, tris: 3000, shade: 90, thin: false, parts: 0, far: 1 },
 ];
+// style animé, Haute et Ultra : plus de voisins détaillés, et plus loin ; un corps à facettes compte dix fois moins de triangles qu'en réaliste
+const PAINTED = [[8, 10, 45, 120], [14, 14, 60, 160]].map(([near, fine, mid, shade]) => Object.assign({}, LIGHT[1], { near, fine, mid, shade }));
 const BODY_ATTRS = [['aTint', 4], ['aWho', 3]], BIKE_ATTRS = [['aPaint', 4], ['aPaint2', 4]];
 
 /* ---------------------------------------------------------------- lots instanciés */
@@ -138,7 +140,7 @@ export function paceOf(d, pace) {
   return n;
 }
 
-const detailOf = (Q) => (Q && Q.level !== undefined ? tier(Q, DETAIL, LIGHT) : DETAIL[1]);
+const detailOf = (Q) => (Q && Q.level !== undefined ? tier(Q, DETAIL, LIGHT, PAINTED) : DETAIL[1]);
 const myGear = (gear) => normGear(Object.assign({ frame: 'aero', wheels: 'c45' }, gear || {}));
 const botGear = (sex, kind) => normGear({ frame: kind ? 'climber' : 'aero', wheels: kind ? 'c45' : 'c65', position: 'hoods', helmet: 'road', clothing: 'fitted', glasses: 'sport', socks: 'classic', shoes: kind ? 'road' : 'carbon', sex });
 

@@ -19,6 +19,8 @@ const LEVELS = [
   { max: 8192, riders: 24, far: 90, k: 1.4, jac: 18 },
 ];
 const LIGHT = [{ max: 640, riders: 3, far: 22, k: 0.35, jac: 4 }, { max: 1024, riders: 5, far: 32, k: 0.5, jac: 6 }];
+// style animé, Haute et Ultra : plus de particules, dessinées à grands traits (js/vfx-shader.js)
+const PAINTED = [{ max: 2048, riders: 8, far: 45, k: 0.7, jac: 10 }, { max: 3072, riders: 12, far: 60, k: 1, jac: 14 }];
 const STRIDE = 17;
 const SMOKES = [[0.62, 0.07, 0.04], [0.75, 0.32, 0.03], [0.62, 0.62, 0.64], [0.06, 0.20, 0.55]];
 
@@ -27,7 +29,7 @@ function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>>
 export class Vfx {
   constructor(world) {
     this.world = world; this.engine = world.engine;
-    const E = this.engine, cfg = this.cfg = tier(E.Q, LEVELS, LIGHT);
+    const E = this.engine, cfg = this.cfg = tier(E.Q, LEVELS, LIGHT, PAINTED);
     this.time = 0; this.head = 0; this.dirty0 = 0; this.dirtyN = 0; this.lastDeath = 0;
     this.rnd = Math.random;          // effets de passage, sans incidence sur le monde partagé
     this.planche = bakeSmoke(E, cfg.jac);

@@ -16,6 +16,7 @@ export { standing, LIGHT_BODY };
 
 export const CROWD_ROWS = 16;
 const REACH = [[9, 30, 260], [18, 48, 260], [18, 60, 260]], LIGHT = [[3, 10, 95], [7, 22, 200]];   // m, par qualité : corps détaillé, simplifié, puis silhouette (quelques pixels par membre)
+const PAINTED = REACH.slice(1);     // style animé, Haute et Ultra : aussi loin qu'en réaliste, les corps à facettes sont légers
 const ACTS = ['attend', 'applaudit', 'drapeau', 'leve', 'attend', 'crie', 'filme', 'applaudit', 'cloche', 'saute', 'attend', 'applaudit', 'drapeau', 'leve', 'filme', 'crie'];
 const UP = [3, 9, 13, 5, 2, 12, 15, 1], CALM = [0, 1, 4, 6, 7, 8, 10, 11, 14, 12];   // poses des plus et des moins démonstratifs
 export const FLAG_ROWS = ACTS.map((a, i) => (a === 'drapeau' ? i : -1)).filter((i) => i >= 0);
@@ -124,7 +125,7 @@ export class Crowd {
     const T = this.world.terrain;
     for (const M of this.models) for (const k in M) M[k].begin();
     this.flags.begin();
-    const [near2, mid2, far2] = tier(E.Q, REACH, LIGHT).map((d) => d * d), few2 = Math.max(far2, 130 * 130);      // un petit groupe isolé se voit de plus loin
+    const [near2, mid2, far2] = tier(E.Q, REACH, LIGHT, PAINTED).map((d) => d * d), few2 = Math.max(far2, 130 * 130);      // un petit groupe isolé se voit de plus loin
     const tel = E.Q.lite === 1, thin = tel ? 25 * 25 : Infinity;   // téléphone : un spectateur sur deux au-delà de 25 m dans la foule (tous, dans un petit groupe), et des ombres seulement près du sujet
     let near = 0, n = 0, wait = false;
     for (let i = 0; i < this.list.length; i++) {

@@ -304,9 +304,35 @@ export const ANIME_WATER = /* glsl */`
   c += uAnSun * sh * anStep(dot(normalize(eauV + uLightDir), eauN), 0.992) * 0.9;
   vec3 ice = mix(vec3(0.30, 0.42, 0.48), vec3(0.66, 0.72, 0.82), anStep(eauNeige, 0.5)) + 0.12 * eauMotif;
   c = mix(c, ice * (uAnAmb + uAnSun * 0.8 * sh), eauGel);
+  #ifdef EAU_TRAITS
+  if (eauDist < 200.0) {
+    // liserés d'écume : un trait collé à la berge, puis deux ou trois autres, interrompus, qui avancent vers elle en s'amincissant au large
+    vec2 q = vEauP.xz; float bord = max(vEau.x, 0.0), wob = vnoise(q * 0.42), x = bord + 1.3 * wob, f = x * 0.42 + uTempsE * 0.10, n = floor(f);
+    float w = 0.17 * exp(-0.36 * x) * smoothstep(0.30, 0.55, vnoise(q * 0.5 + n * 7.3)), px = max(fwidth(x) * 0.42, 1e-3);
+    float t = (1.0 - smoothstep(w - 0.5 * px, w + 0.5 * px, abs(f - n - 0.5))) * smoothstep(0.6 * px, 1.6 * px, w);      // plus mince qu'un pixel : effacé, jamais en pointillés
+    float pb = max(0.03, 0.7 * fwidth(bord)); t = max(t, 1.0 - smoothstep(-pb, pb, bord - 0.30 - 0.45 * wob - 0.10 * sin(uTempsE * 1.3 + q.x * 0.4)));
+    eauEcume = max(eauEcume, t * (1.0 - eauGel) * (1.0 - smoothstep(110.0, 200.0, eauDist)));
+  }
+  #endif
   c = mix(c, vec3(0.80, 0.84, 0.86) * (uAnAmb * 1.15 + uAnSun * 0.8 * sh), anStep(eauEcume, 0.42));
   float al = clamp(1.0 - 0.75 * exp(-eauD * 1.6) * (1.0 - fr) * (1.0 - max(eauEcume, eauGel)), 0.0, 1.0);
   gl_FragColor = vec4(liteEnc(applyFog(c, uCamPos, vEauP, vec2(0.0))), al); return;
+}
+`;
+
+/* ---- image finale */
+
+/** Traits de vitesse (sprint, descente rapide) : des coups de pinceau clairs qui rentrent du bord de l'image vers la route, redessinés douze fois
+ *  par seconde ; le milieu de l'image reste vide. uFast : leur force (js/feel-core.js, speedLines) ; à 0, une comparaison par pixel. */
+export const ANIME_FAST = /* glsl */`
+uniform float uFast, uAspect, uTimeE;
+vec3 fastLines(vec3 c, vec2 uv) {
+  vec2 p = (uv - vec2(0.5, 0.52)) * vec2(uAspect, 1.0); float r = length(p) / (0.5 * length(vec2(uAspect, 1.0)));
+  if (r < 0.56) return c;
+  float a = atan(p.y, p.x) * 24.8281, k = floor(a), h = fract(sin(dot(vec2(k, floor(uTimeE * 12.0)), vec2(12.9898, 78.233))) * 43758.5453), h2 = fract(h * 57.31), h3 = fract(h * 311.7);
+  float on = step(1.0 - 0.42 * uFast, h), r0 = mix(0.58, 0.88, h2), t = clamp((r - r0) / 0.42, 0.0, 1.0), w = mix(0.10, 0.34, h3) * t, d = abs(a - k - 0.5);
+  float px = 24.8281 * fwidth(length(p)) / max(length(p), 1e-3);
+  return mix(c, mix(c, vec3(1.0), 0.75), on * (1.0 - smoothstep(w - px, w + px, d)) * smoothstep(0.0, 0.25, t) * 0.55 * smoothstep(0.0, 0.4, uFast));
 }
 `;
 
@@ -315,4 +341,5 @@ export const ANIME_FINAL = /* glsl */`
   vec3 c = 0.96 * liteDec(e) + 0.05 * texture(tHalo, vUv).rgb + 1.5 * vWide;
   c = max(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.16), 0.0);
   c = mix(c, 1.0 - 0.18 * exp(-(c - 0.82) / 0.18), step(0.82, c)); c = mix(c * 12.92, 1.055 * pow(max(c, 1e-5), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
+  if (uFast > 0.01) c = fastLines(c, vUv);
 `;

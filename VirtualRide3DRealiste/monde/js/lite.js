@@ -18,7 +18,7 @@ import { PhotoCamera, NITS } from './post/photo.js';
 import { ScaleGovernor } from './post/dynres.js';
 import { settings } from './quality.js';
 import { ANIME } from './style.js';
-import { ANIME_FINAL, animeExpose } from './anime.js';
+import { ANIME_FAST, ANIME_FINAL, animeExpose } from './anime.js';
 import { ENV_LITE, LIGHT_LITE, objectLit } from './mat-lite.js';
 import { RELIEF_GLSL } from './shadow-relief.js';
 
@@ -93,7 +93,7 @@ void main() {
   vGain = uWhite * (textureLod(tEye, vec2(0.5), 0.0).r * 4.0 * (1.0 - uVig * smoothstep(0.35, 1.15, length((uv - 0.5) * vec2(uAspect, 1.0)))));
 }
 `;
-const FINAL_FRAG = GRADE_GLSL + /* glsl */`
+const FINAL_FRAG = GRADE_GLSL + (ANIME ? ANIME_FAST : '') + /* glsl */`
 uniform sampler2D tSrc, tHalo;
 uniform vec2 uTexel;
 uniform float uFrameN, uSharp;
@@ -164,6 +164,7 @@ function portableContext(canvas) {
 export class LiteEngine extends Engine {
   constructor(canvas, name) {
     super(portableContext(canvas), name);
+    this.fast = 0;                                                 // traits de vitesse du style animé, 0 à 1 (js/feel.js)
     this.stereo = null;                                            // casque : voir setStereo
     this.dynres.gov = new ScaleGovernor(1000 / this.Q.fps, 0.59);   // plus bas, feuillages et rayons scintillent trop
     // un processeur graphique de téléphone paie chaque changement de cible : l'atlas des ombres est posé d'emblée, la cible de la scène
@@ -197,7 +198,7 @@ export class LiteEngine extends Engine {
     this.eye = this.pass(EYE_FRAG, { tSrc: { value: this.rtHalo.texture }, uKey: { value: 0.18 }, uMix: { value: 1 } }, { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
     this.finalMat = this.pass(FINAL_FRAG, {
       tSrc: { value: this.rtScene.texture }, tHalo: { value: this.rtHalo.texture }, tGrade: { value: this.grade.texture }, tEye: { value: this.rtEye.texture },
-      uTexel: T(), uWhite: { value: this.white }, uAspect: { value: 1.78 }, uVig: { value: 0.28 }, uFrameN: { value: 0 }, uSharp: { value: 0.35 },
+      uTexel: T(), uWhite: { value: this.white }, uAspect: { value: 1.78 }, uVig: { value: 0.28 }, uFrameN: { value: 0 }, uSharp: { value: 0.35 }, uFast: { value: 0 },
     }, { vertexShader: FINAL_VERT });
     this.grid = new THREE.PlaneGeometry(2, 2, 24, 24).deleteAttribute('normal');   // mêmes attributs que le triangle de prepareShaders : un seul programme
   }
@@ -339,6 +340,7 @@ export class LiteEngine extends Engine {
       this.draw(this.eye, this.rtEye);
     }
     this.finalMat.uniforms.uFrameN.value = this.frame;
+    this.finalMat.uniforms.uFast.value = this.fast;
     const M = this._fsMesh, tri = M.geometry;
     M.geometry = this.grid; this.draw(this.finalMat, null); M.geometry = tri;
     this.dynres.end();
@@ -351,6 +353,7 @@ export class LiteEngine extends Engine {
   setStereo(s) {
     const was = this.stereo;
     this.stereo = s;
+    this.finalMat.uniforms.uFast.value = 0;                 // pas de traits de vitesse dans un casque : ils gêneraient le regard
     this.finalMat.uniforms.uVig.value = s ? 0 : 0.28;      // assombrir les coins de chaque œil se verrait au milieu de l'image
     if (s) {
       if (!was) { this._screen = this.dynres.gov; this.dynres.gov = new ScaleGovernor(1000 / s.rate, 0.5); this.scale = 1; }

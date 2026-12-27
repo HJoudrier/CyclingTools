@@ -26,6 +26,12 @@ export const ROUGH = {
   gravel_hard: [0.35, 0.16], gravel_loose: [0.6, 0.28], dirt: [0.5, 0.24], grass: [0.45, 0.20],
 };
 
+/** Traits de vitesse du style animé (0 à 1) : un sprint lancé, ou une descente au-delà de 50 km/h, à plein vers 80. v : m/s ; effort : part de la puissance critique. */
+export function speedLines(v, sprinting, effort) {
+  const down = clamp((v - 14) / 8, 0, 1);
+  return Math.max(down, sprinting ? clamp((effort - 1.0) / 0.8, 0.35, 1) * clamp((v - 5) / 6, 0, 1) : 0);
+}
+
 /**
  * Événements déduits de la course, une image après l'autre. update() remplit `events` (vidé à chaque appel) :
  *   sprint {force} · releve (fin du sprint) · frein {force} · depasse {sens : 1 je passe, −1 on me passe, cote} · sommet {montee (m)} ·

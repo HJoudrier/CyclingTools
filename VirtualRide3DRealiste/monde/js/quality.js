@@ -13,15 +13,17 @@ export const QUALITY = {
   ultra: { level: 2, label: 'Ultra', renderScale: 1, shadowFar: 1300, ao: true, maxDpr: 2, terrain: [520, 2200, 10000] },
 };
 
-/** Réglages d'une qualité dans le style choisi. Animé sur PC : le détail du palier Portable, et ce que la carte graphique peut faire de plus. */
+/** Réglages d'une qualité dans le style choisi. Animé sur PC : le moteur léger, avec ce que la carte graphique peut faire de plus. `paint` : 0 en Moyenne
+ *  (le détail du palier Portable), 1 en Haute, 2 en Ultra (leurs propres réglages, voir tier). */
 export function settings(name, anime = ANIME) {
   const q = QUALITY[name];
   if (!anime || !q || q.lite) return q;
-  return Object.assign({}, q, { level: 0, lite: 2, detail: 2, ao: false, renderScale: 1, fps: 60, msaa: 4, maxPx: [1.6e6, 2.6e6, 5e6][q.level], vrPx: [2.6e6, 3.4e6, 5e6][q.level], maxDpr: [1, 1.5, 2][q.level], shadowFar: [200, 260, 320][q.level], terrain: [[260, 1000, 4200], [320, 1300, 5500], [420, 1700, 7500]][q.level] });
+  return Object.assign({}, q, { level: 0, lite: 2, detail: 2, paint: q.level, ao: false, renderScale: 1, fps: 60, msaa: 4, maxPx: [1.6e6, 2.6e6, 5e6][q.level], vrPx: [2.6e6, 3.4e6, 5e6][q.level], maxDpr: [1, 1.5, 2][q.level], shadowFar: [200, 260, 320][q.level], terrain: [[260, 1000, 4200], [320, 1300, 5500], [420, 1700, 7500]][q.level] });
 }
 
-/** Réglages d'un système : `light` = [mobile, portable] pour les paliers légers, `normal` = [moyenne, haute, ultra] sinon. */
-export const tier = (Q, normal, light) => (Q.lite ? light[Q.lite - 1] : normal[Q.level]);
+/** Réglages d'un système : `light` = [mobile, portable] pour les paliers légers, `normal` = [moyenne, haute, ultra] sinon ; `painted` = [haute, ultra]
+ *  du style animé, pour les systèmes qui en ont (à défaut, ceux de Portable). */
+export const tier = (Q, normal, light, painted) => (Q.lite ? (painted && Q.paint ? painted[Q.paint - 1] : light[Q.lite - 1]) : normal[Q.level]);
 
 /** Puces graphiques des consoles portables (Steam Deck, ROG Ally, Legion Go…). */
 const HANDHELD = /van ?gogh|sephiroth|custom gpu (0405|0932)|radeon\s*(\(tm\))?\s*(740m|760m|780m|880m|890m)|ryzen z[12]/i;

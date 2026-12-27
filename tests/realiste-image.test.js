@@ -220,3 +220,32 @@ test('caméras : sans place dégagée au bord de la route, la moto TV prend le r
   assert.equal(r.mode, 'tv');
   assert.equal(r.cuts, 1);
 });
+
+test('miroir des lacs : lac calme et proche seulement, sans saut', async () => {
+  const { mirrorStrength } = await imp('mirror.js');
+  assert.equal(mirrorStrength(1, 0, 50), 1);
+  for (const x of [[8, 0, 50], [1, 1, 50], [1, 0, 1000]]) assert.equal(mirrorStrength(...x), 0);
+  let last = 1; for (let u = 0; u < 10; u += 0.1) { const k = mirrorStrength(u, 0, 50); assert.ok(k <= last && last - k < 0.1); last = k; }
+});
+
+test('miroir des lacs : la caméra symétrique voit le reflet d\'un point là où la caméra voit ce reflet dans l\'eau', async () => {
+  const { mirrorCamera } = await imp('mirror.js'), THREE = await import('three');
+  const cam = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 5000); cam.position.set(12, 208, -30); cam.lookAt(60, 201, 40); cam.updateMatrixWorld();
+  const y = 200, m = mirrorCamera(cam, y, 0.5, new THREE.PerspectiveCamera());
+  assert.ok(Math.abs(m.matrixWorld.determinant() - 1) < 1e-9, 'rotation propre : les faces gardent leur sens');
+  for (const P of [[70, 230, 60], [55, 212, 30], [90, 300, 120]]) {
+    const a = new THREE.Vector3(...P), e = cam.position, t = (e.y - y) / (e.y - y + a.y - y);
+    const w = new THREE.Vector3(e.x + (a.x - e.x) * t, y, e.z + (a.z - e.z) * t);          // point de l'eau où le rayon se réfléchit
+    const u = a.clone().project(m), v = w.clone().project(m), c = w.clone().project(cam);
+    assert.ok(Math.hypot(u.x - v.x, u.y - v.y) < 1e-9, 'le point et son reflet sont sur le même rayon');
+    assert.ok(Math.abs(v.x - c.x) < 1e-9 && Math.abs(v.y + c.y) < 1e-9, 'même champ, image retournée');
+  }
+});
+
+test('qualité moyenne : relief des pavés seulement, tout près ; ombre de contact courte', async () => {
+  const { matDefines } = await imp('mat-ground.js'), fs = require('fs');
+  const [m, h] = [matDefines(0), matDefines(1)];
+  assert.equal(m.POM_STONES, 1); assert.equal(h.POM_STONES, 0); assert.equal(m.POM_ROCK, '0.0');
+  assert.ok(+m.POM_FAR < +h.POM_FAR && +m.POM_FAR <= 6);
+  assert.match(fs.readFileSync(path.join(MONDE, 'post', 'screenlight.js'), 'utf8'), /full: 0,[^}]*contact: 6/);
+});

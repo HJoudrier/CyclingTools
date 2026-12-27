@@ -2,6 +2,7 @@
    la carte graphique calcule ensuite sa trajectoire exacte à tout instant (traînée linéaire, pesanteur, vent, rebonds au sol). Elles sont
    éclairées par le soleil et le ciel, prises dans le brouillard et les ombres (nuages, relief, décor), et se fondent doucement dans le décor. */
 import { SKY_LOOKUP, CLOUDS_GLSL, FOG_GLSL } from './atmosphere.js';
+import { ANIME } from './style.js';
 import { DEPTH_READ } from './gbuffer.js';
 import { SHADOW_GLSL } from './shadows.js';
 import { PLANCHE } from './vfx-fluid.js';
@@ -55,7 +56,7 @@ void main() {
     if (B.w > 4.5) p += 0.22 * vec3(sin(t * 7.0 + s), sin(t * 9.0 + s * 2.0), cos(t * 8.0 + s * 3.0));
     if (B.w > 0.5) p.y = max(p.y, aSol + 0.006);     // confettis et feuilles se posent
   }
-  float size = mix(aT.x, aT.y, 1.0 - pow(1.0 - a, 2.0));
+  float size = mix(aT.x, aT.y, 1.0 - pow(1.0 - a, 2.0))${ANIME ? ' * (B.w < 0.5 ? 1.15 : B.w < 1.5 || (B.w > 2.5 && B.w < 3.5) ? 2.0 : B.w < 2.5 ? 1.4 : 1.0)' : ''};     // style animé : de gros traits
   vec4 mv = viewMatrix * vec4(p, 1.0);
   float z = -mv.z, alpha = aT.z * smoothstep(0.0, max(B.x, 1e-3), a) * (1.0 - smoothstep(1.0 - B.y, 1.0, a));
   vec2 q = position.xy;
@@ -103,12 +104,34 @@ void main() {
   vec3 sun = uLightColor * cs;
   vLum = ciel + sun * max(uLightDir.y, 0.0) * 0.03;
   if (B.w > 1.5 && B.w < 2.5) vLum += sun * (max(dot(nW, uLightDir), 0.0) + 0.35 * max(-dot(nW, uLightDir), 0.0)) / 3.1416;
-  vSol = sun;
+  vSol = sun;${ANIME ? `
+  // style animé : la palette, deux tons francs
+  vLum = uAnAmb; vSol = uAnSun * anSh(cs);
+  if (B.w > 1.5 && B.w < 2.5) vLum += vSol * (dot(nW, uLightDir) > 0.0 ? 1.0 : 0.35);` : ''}
   vCol = aC.rgb;
   vec2 suv = gl_Position.xy / gl_Position.w * 0.5 + 0.5;
   vFogIn = applyFog(vec3(0.0), uCamPos, p, suv);
   vX.y = applyFog(vec3(1.0), uCamPos, p, suv).g - vFogIn.g;
 }
+`;
+
+/** Style animé : bouffées rondes au bord franc, à deux tons ; gouttes et grains d'un seul ton. */
+const PAINT = /* glsl */`
+  if (vForme < 1.5 || (vForme > 2.5 && vForme < 3.5)) {
+    if (vForme < 0.5) {
+      vec4 s = vignette(vQ * 0.5 + 0.5, (0.06 + 0.88 * vX.w) * 62.0); vec2 g = s.gb * 2.0 - 1.0;
+      float e = s.r * (1.0 - smoothstep(0.55, 0.95, length(vQ)));      // la fumée touche le bord de sa vignette : arrondie, sinon on voit le carré
+      a = min(a * 1.5, 0.92) * smoothstep(0.12, 0.12 + max(1.5 * fwidth(e), 0.05), e);
+      float t = dot(normalize(vec3(g, 0.75)), (uView * vec4(uLightDir, 0.0)).xyz) * 0.6 + 0.4 * s.a;
+      c = vCol * (vLum + vSol * mix(0.35, 0.95, smoothstep(0.34, 0.42, t)));
+    } else {
+      float r = vForme < 1.5 ? max(abs(vQ.x) / (0.35 + 0.65 * (0.5 - 0.5 * vQ.y)), abs(vQ.y)) : length(vQ);
+      a *= 1.0 - smoothstep(0.75, 1.0, r);
+      c = vCol * (vLum + vSol * 0.6);
+    }
+    if (a < 0.003) discard;
+    gl_FragColor = vec4((c * vX.y + vFogIn) * a, a);
+  } else {
 `;
 
 export const PART_FRAG = DEPTH_READ + /* glsl */`
@@ -129,7 +152,7 @@ vec4 vignette(vec2 uv, float f) {
 }
 void main() {
   float a = vX.x;
-  vec3 c;
+  vec3 c;${ANIME ? PAINT : ''}
   if (vForme < 0.5) {
     vec4 s = vignette(vQ * 0.5 + 0.5, (0.06 + 0.88 * vX.w) * 62.0);
     a *= s.r;
@@ -165,7 +188,7 @@ void main() {
     c = vCol * (vLum + vSol * (0.06 + 0.9 * pow(max(dot(vDirV, L), 0.0), 10.0)));   // ailes translucides à contre-jour
   }
   // couleur prémultipliée
-  gl_FragColor = vec4((c * vX.y + vFogIn) * a, a);
+  gl_FragColor = vec4((c * vX.y + vFogIn) * a, a);${ANIME ? ' }' : ''}
 }
 `;
 
