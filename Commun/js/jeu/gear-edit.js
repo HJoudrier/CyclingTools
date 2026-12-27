@@ -47,7 +47,7 @@
 
   function send() {
     if (!S.ready) return;
-    const msg = Object.assign({ type: 'gear', gear: gear(), color: store.state.game.jersey || ME_COLOR, bikeColor: store.state.game.paint || '' }, background());
+    const msg = Object.assign({ type: 'gear', gear: gear(), name: String(store.state.rider.name || ''), color: store.state.game.jersey || ME_COLOR, bikeColor: store.state.game.paint || '' }, background());
     const key = JSON.stringify(msg);
     if (key === S.sent) return;
     S.sent = key;

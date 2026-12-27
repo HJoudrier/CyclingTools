@@ -55,7 +55,7 @@ Le menu ⚙️ règle le **style** (Réaliste ou Animé), la qualité, la résol
 - **Végétation** : arbres et arbustes ramifiés aux couleurs de la saison, puis imposteurs et bosquets au loin, plantes, pierres et bois mort, herbe en vraie géométrie courbée par le vent et au passage des coureurs.
 - **Eau** : vagues, réfraction, reflets, écume, courant des rivières, caustiques (haute, ultra), lacs gelés l'hiver.
 - **Villages et bord de route** : maisons et église par style (montagne, Sud, Nord), mobilier, panneaux, glissières, ponts, arches et barrières de course, public.
-- **Coureurs** : corps d'une seule surface rattaché à un squelette, à la **posture d'un coureur professionnel**, mains et visage modelés, animation entièrement calculée (assis, danseuse, sprint, boisson, victoire), tissu et queue de cheval qui bougent ; **vélos** aux cotes de ceux de Bike3D ; dessin instancié et trois niveaux de détail.
+- **Coureurs** : corps d'une seule surface rattaché à un squelette, à la **posture d'un coureur professionnel**, mains et visage modelés (ceux du **World Tour** ont chacun leur visage : proportions, teint, cheveux, yeux et barbe), animation entièrement calculée (assis, danseuse, sprint, boisson, victoire), tissu et queue de cheval qui bougent ; **vélos** aux cotes de ceux de Bike3D ; dessin instancié et trois niveaux de détail.
 - **Sons et sensations** : sur ton vélo, le vent, la roue libre, les freins, les pavés et le gravier, et ton cœur qui bat à haute intensité (sous 40 % de réserve anaérobie, ou bien au-dessus de la puissance critique) ; peloton et météo calculés ; public et animaux **enregistrés** (banques libres, voir `sons/CREDITS.md`) ; le tout placé dans l'espace, avec réverbération selon le lieu ; secousses de caméra et vibrations de la manette. Une boucle ne tourne que quand on l'entend, et le son s'allège de lui-même si l'appareil ne suit pas.
 
 ## Commentateurs
@@ -192,6 +192,7 @@ Les fichiers sont dans `js/`, sauf mention contraire.
 | `riders.js`, `attitude.js`, `rider-anim.js`, `rider-crowd.js`, `rider-shading.js`, `rider-bike.js`, `simplify.js` | coureurs, animation, public, matières du corps et du vélo ; corps allégés par fusion d'arêtes |
 | `figures.js`, `figure-store.js`, `figure-worker.js`, `figure-version.js`, `geo-pack.js` | corps, public et arbres : recettes, fil de calcul, copies gardées dans le navigateur |
 | `body.js`, `rider-sdf.js`, `rider-head.js`, `rider-arm.js`, `rider-hands.js`, `bike.js`, `cloth.js`, `hair.js` | modelage du corps, de la tête et des mains ; vélos ; tissus ; cheveux |
+| `pro-faces.js` | visages des coureurs du World Tour : 16 traits, peau, cheveux, iris, barbe et sourcils par nom |
 | `water.js`, `water-shader.js`, `water-waves.js` | lacs, mares, rivières |
 | `vfx.js`, `vfx-presets.js`, `vfx-shader.js`, `vfx-fluid.js`, `vfx-debris.js`, `vfx-cover.js` | particules, fumée, bidons |
 | `feel.js`, `feel-core.js`, `input.js` | sensations (secousses, vibrations) ; manette |

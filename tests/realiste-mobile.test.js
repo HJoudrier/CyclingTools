@@ -5,6 +5,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');
+const fs = require('fs');
 const { register } = require('node:module');
 const { pathToFileURL } = require('url');
 register('./three-loader.mjs', pathToFileURL(__filename));
@@ -347,6 +348,21 @@ test('traits du visage : propres à chaque coureur, stables, et dans les bornes 
   for (let i = 0; i < 8; i++) { const v = all.map((t) => t[i]); assert.ok(Math.min(...v) < (i ? -0.8 : 0.1) && Math.max(...v) > (i ? 0.8 : 0.9), `trait ${i} : d'un extrême à l'autre`); }
   let near = 9; for (let a = 0; a < all.length; a++) for (let b = a + 1; b < all.length; b++) near = Math.min(near, Math.hypot(...all[a].map((v, i) => v - all[b][i])));
   assert.ok(near > 0.25, `deux coureurs trop semblables : ${near}`);
+});
+
+test('visages du World Tour : chaque ligne tient dans les bornes, chaque coureur connu est retrouvé à son nom', async () => {
+  const { proFace, proNames, faceKey } = await imp('pro-faces.js'), { FACE_N } = await imp('rider-shading.js');
+  const P = {}; for (const f of ['core/util.js', 'engine/pros.js']) new Function('globalThis', fs.readFileSync(path.join(__dirname, '..', 'Commun/js', f), 'utf8'))(P);
+  const names = proNames(), pros = new Set(P.PYR.pros.RIDERS.map((r) => r.name));
+  assert.ok(names.length >= 240, `${names.length} visages`); assert.equal(new Set(names.map(faceKey)).size, names.length, 'un seul visage par nom');
+  for (const n of names) {
+    assert.ok(pros.has(n), `${n} court au World Tour`);
+    const f = proFace(n); assert.equal(f.face.length, FACE_N, n);
+    f.face.forEach((v, i) => assert.ok(Number.isFinite(v) && v >= (i ? -1.3 : 0) && v <= 1.3, `${n}, trait ${i} : ${v}`));
+    assert.match(f.skin, /^#[0-9a-f]{6}$/, n); const [hair, beard, iris, brow] = f.look;
+    assert.ok(hair > 0 && hair < 2 ** 24 && iris > 0 && iris < 2 ** 24 && Math.abs(brow) <= 1, n); assert.ok(beard === -1 || (beard > 1 && beard < 4), `${n}, barbe ${beard}`);
+  }
+  assert.equal(proFace('tadej pogačar'), proFace('Tadej Pogacar')); assert.equal(proFace('Toi'), null); assert.equal(proFace(undefined), null);
 });
 
 test('mains sur le cintre : à plat en haut, tournées vers l\'intérieur sur les cocottes et au creux, le tube dans la main, deux doigts sur le levier', async () => {

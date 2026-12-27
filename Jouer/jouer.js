@@ -260,7 +260,9 @@
     if (!V3.frame) { V3.frame = h('iframe', { src: `${SHOWROOM}&style=${S.p.style}`, title: 'Ton coureur et son vélo en 3D : glisse pour tourner autour', tabindex: '-1' }); $('#fond').append(V3.frame); }
     if (!V3.ready) return;
     const st = P.kit(S.p), t = team(), tall = innerWidth <= 700 && innerHeight > 520;
-    const msg = { pyr3d: 1, type: 'gear', gear: PYR.gearArt.gear3d({ rider: st.rider, bike: st.bike, picks: st.shop }), color: t ? t.color : S.p.gear.jersey || Kit.JERSEYS[0][0], bikeColor: S.p.gear.paint, bg: STUDIO, dark: true,
+    // le visage du coureur choisi (ou du premier de l'équipe) : la vitrine le reconnaît à son nom
+    const first = t && C.find('athlete', S.p.team.riders[0] || TG.defaultSelection(t.id)[0]), who = first && first.name ? first.name : st.rider.name || '';
+    const msg = { pyr3d: 1, type: 'gear', name: String(who), gear: PYR.gearArt.gear3d({ rider: st.rider, bike: st.bike, picks: st.shop }), color: t ? t.color : S.p.gear.jersey || Kit.JERSEYS[0][0], bikeColor: S.p.gear.paint, bg: STUDIO, dark: true,
       shift: tall ? [0, 0.05] : [0.2, 0.05], dist: tall ? 10 : 4.3 };
     const key = JSON.stringify(msg);
     if (key !== V3.sent) { V3.sent = key; V3.frame.contentWindow.postMessage(msg, '*'); }
