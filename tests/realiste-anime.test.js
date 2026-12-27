@@ -39,7 +39,7 @@ test('animé : sur PC le moteur léger prend le relais avec plus de pixels ; Mob
   assert.equal(settings('inconnue', true), undefined);
 });
 
-const flat = (p) => [p.sun, p.amb, p.haze, p.glow, p.top, p.low, p.gap, ...p.cl].flat();
+const flat = (p) => [p.sun, p.rim, p.amb, p.haze, p.glow, p.top, p.low, p.gap, ...p.cl].flat();
 const lum = (c) => 0.3 * c[0] + 0.6 * c[1] + 0.1 * c[2];
 
 test('animé : la palette glisse sans à-coup de la nuit au plein jour, et du beau temps à l\'orage', async () => {
@@ -67,6 +67,19 @@ test('animé : la lumière s\'éteint quand la lune prend la place du soleil ; n
   assert.ok(lum(storm.haze) < lum(snow.haze) && lum(storm.sun) < 0.2 * lum(day.sun));
   assert.ok(night.amb[2] > night.amb[0], 'la nuit est bleue');
   assert.ok(lum(paletteFor({ el: 40, over: 0.7, storm: 1, flash: 1 }).amb) > 2 * lum(storm.amb));
+});
+
+test('animé : le contour lumineux est doré quand le soleil est bas, presque blanc à midi, bleu sous la lune, presque nul sous la pluie', async () => {
+  const { paletteFor, animeObject } = await imp('anime.js');
+  const low = paletteFor({ el: 4 }).rim, noon = paletteFor({ el: 50 }).rim, moon = paletteFor({ el: -20, moon: 1 }).rim;
+  assert.ok(low[0] > 1.4 * low[2], `doré : ${low}`);
+  assert.ok(noon[0] < 1.25 * noon[2] && lum(noon) > 0.9, `presque blanc : ${noon}`);
+  assert.ok(moon[2] > 1.5 * moon[0] && lum(moon) > 0.2, `bleu : ${moon}`);
+  assert.equal(lum(paletteFor({ el: -20, moon: 0 }).rim), 0, 'rien sans lune');
+  for (const s of [{ el: 40, over: 1, storm: 0.5 }, { el: 40, over: 1, storm: 1 }]) assert.ok(lum(paletteFor(s).rim) < 0.1 * lum(noon), 'ciel fermé');
+  assert.ok(lum(paletteFor({ el: -1.7, moon: 1 }).rim) < 1e-6, 'éteint quand la lune prend la place du soleil');
+  // chaque matière a sa force ; le décor, une force légère par défaut
+  assert.ok(animeObject({ rim: '1.0' }).includes('* (1.0))') && animeObject().includes('* (0.12))'));
 });
 
 test('animé : le ciel n\'est repeint que si le temps change ; les nappes viennent avec le ciel couvert', async () => {

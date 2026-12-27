@@ -610,6 +610,7 @@ const FACET_NORMAL = 'if (vLoc.w < 19.5) { vec3 ff = cross(dFdx(vViewPosition), 
 const SHORT = {
   ao: 'bAO', aoS: 'clamp(pow(nv + bAO, 1.0 + 6.0 * bAO) - 1.0 + bAO, 0.0, 1.0)', spec: 'bSpec', rough: 'mix(rg, clamp(bCoatR + 0.12 + gr, 0.0525, 1.0), 0.5 * bCoat)',
   at: 'L * 0.02 - vViewPosition', diffuse: 'skinWrap(nl)', amb: 'mix(vec3(1.0), vec3(1.05, 0.985, 0.96), bSss)', skip: 'bKind == 2', flat: 'vLoc.w < 19.5',
+  rim: '(vSkinTone.w > float(uCrowdRow) - 0.5 ? 0.3 : 1.0)',   // style animé : le public garde un contour léger
 };
 
 /** Matériau du corps et matériau d'ombre ; U : uniformes communs des coureurs ; crowdRow : première ligne du public. */

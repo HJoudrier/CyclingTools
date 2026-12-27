@@ -81,7 +81,7 @@ function materials(E, u) {
         if (vFc.a > 1.5) totalEmissiveRadiance += vFc.rgb * ${E.shared && E.shared.uExpoL ? (ANIME ? '1.5' : '1.7') + ' / uExpoL' : '700.0'};`);
   };
   m.customProgramCacheKey = () => 'animal';
-  E.prepare(m, { air: true, lit: ANIME ? { flat: 'true' } : {} });
+  E.prepare(m, { air: true, lit: ANIME ? { flat: 'true', rim: '0.3' } : {} });
   const depth = new THREE.MeshDepthMaterial();
   depth.onBeforeCompile = (s) => {
     s.uniforms.uTimeF = time;
