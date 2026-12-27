@@ -462,12 +462,12 @@
       marks.push(m);
     }
     D.clear(E.prof);
-    E.prof.append(h('div', { class: 'h3-prof-head' }, h('span', null, 'Altitude ', E.profAlt), h('span', null, 'D+ restant ', E.profUp)), h('div', { class: 'h3-prof-box' }, svg, ...marks, E.profDot));
+    E.prof.append(h('div', { class: 'h3-prof-head' }, h('span', null, h('span', { class: 'h3-long' }, 'Altitude '), h('span', { class: 'h3-short' }, 'Alt. '), E.profAlt), h('span', null, 'D+ ', h('span', { class: 'h3-long' }, 'restant '), E.profUp)), h('div', { class: 'h3-prof-box' }, svg, ...marks, E.profDot));
   }
 
   function renderProfile(s) {
     const c = G.ctx && G.ctx.course, open = S.prof && !!c && c.length > 0;
-    if (E.prof.hidden !== !open) E.prof.hidden = !open;
+    if (E.prof.hidden !== !open) { E.prof.hidden = !open; E.root.toggleAttribute('data-prof', open); }
     if (E.gradeBtn.getAttribute('aria-expanded') !== String(open)) E.gradeBtn.setAttribute('aria-expanded', String(open));
     if (!open) return;
     if (S.profOf !== c.ele || S.profCps !== G.cps) { S.profOf = c.ele; S.profCps = G.cps; buildProfile(c); }
@@ -556,6 +556,7 @@
     if (!E.posBtn.hidden) { if (E.rankN.dataset.p !== String(p)) { E.rankN.dataset.p = String(p); D.clear(E.rankN); E.rankN.append(String(p), h('sup', null, p === 1 ? 'er' : 'e')); } txt(E.rankT, `/ ${s.total}`); }
     E.team.hidden = !team;
     E.root.toggleAttribute('data-team', team);
+    E.side.classList.toggle('team', team);
     if (team) {
       txt(E.meName, String(me.name).split(/\s+/)[0]);
       for (const [b, dir, where] of [[E.prev, -1, 'derrière'], [E.next, 1, 'devant']]) {
@@ -566,6 +567,14 @@
     }
     // la radio : l'action en cours, avec le temps ou la distance qui restent
     const b = Tac.brief(me, G.rules || {});
+    // sur téléphone, le bouton ne montre que le dessin de l'action choisie (le casque quand il n'y en a pas)
+    const act = S.mode === 'phone' && !me.incident && !G.auto ? ACTIONS.find((a) => a.id === b.id) : null;
+    if (E.radio.dataset.act !== (act ? act.id : '')) {
+      E.radio.dataset.act = act ? act.id : '';
+      E.radio.replaceChild(icon(act ? act.d : ICON.radio), E.radio.firstChild);
+      E.radio.title = act ? `Radio, action en cours : ${act.label}` : 'Radio : choisis ce que fait ton coureur';
+      E.radio.setAttribute('aria-label', E.radio.title);
+    }
     txt(E.radioTxt, me.incident ? (me.incident.type === 'crash' ? 'Chute !' : 'Crevaison !') : G.auto ? 'Pilote auto' : SHORT[b.id] || 'Radio');
     txt(E.radioX, me.incident || G.auto ? '' : b.left);
   }

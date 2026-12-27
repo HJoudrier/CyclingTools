@@ -103,8 +103,8 @@ test('une seule disposition, téléphone et ordinateur : informations en bas au 
   assert.match(CSS, /\.h3-w-power \.h3-val \{ font-size: calc\(42 \* var\(--u\)\)/);
   // un toucher sur la pente ouvre le profil, un toucher sur la distance passe de restante à parcourue, et le choix est gardé
   assert.match(HUD, /E\.gradeBtn = info\('grade'.*\(\) => toggleProfile\(\)\)/);
-  // profil ouvert : en haut de l'écran ; les informations du bas ne bougent pas
-  assert.match(CSS, /\.h3-prof \{ --ps: \d+px; position: absolute; top: var\(--mt\);/);
+  // profil ouvert : en haut de l'écran, au milieu exactement ; les informations du bas ne bougent pas
+  assert.match(CSS, /\.h3-prof \{ --ps: \d+px; position: absolute; top: var\(--mt\); left: 50%; transform: translateX\(-50%\);/);
   assert.match(CSS, /\.h3-infos \{[^}]*bottom: var\(--mb\);/);
   assert.match(HUD, /store\.set\('ui\.hudDist', distDone\(\) \? 'rest' : 'done'\)/);
   assert.match(read('Commun/js/core/store.js'), /hudDist: 'rest'/);
@@ -122,6 +122,10 @@ test('une seule disposition, téléphone et ordinateur : informations en bas au 
   assert.match(HUD, /onclick: \(\) => \{ T\.switchRider\(r\.id\); togglePop\(null\);/);
   assert.match(HUD, /S\.actsFor = r; togglePop\('acts'\)/);
   assert.match(HUD, /T\.act\('auto', r\)/);
+  // téléphone : le coureur piloté au-dessus de sa place ; la radio n'est que le dessin de l'action en cours, sans texte
+  assert.match(CSS, /\.h3\[data-mode="phone"\]\[data-team\] \.h3-tlrow \{ flex-direction: column-reverse;/);
+  assert.match(CSS, /\.h3\[data-mode="phone"\] \.h3-radio > span \{ display: none; \}/);
+  assert.match(HUD, /const act = S\.mode === 'phone' && !me\.incident && !G\.auto \? ACTIONS\.find\(\(a\) => a\.id === b\.id\) : null;/);
   // un toucher ailleurs, Échap ou un geste dans la vue ferment la liste ouverte
   assert.match(HUD, /if \(k === 'Escape' && S\.pop\) \{ togglePop\(null\); return true; \}/);
   // paysage : plein écran et verrouillage au premier toucher, message en portrait
