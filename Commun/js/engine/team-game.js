@@ -6,7 +6,7 @@
  * lanceur, poisson pilote, gruppetto), modifiable en course.
  *
  * Configuration (store.state.game.team) : { on, team ('UAE'…), riders ([id 'pro:nom']), plans ({id: rôle}), opp (équipes adverses), size (coureurs
- * par équipe adverse) }. Tout est pur (aucun accès au DOM) ; la course est construite sur une course déjà créée (race.create) avec la règle `strategy`. */
+ * par équipe adverse), field (peloton : 'f' femmes, 'm' hommes, 'x' mixte ; '' : celui de l'équipe) }. Tout est pur (aucun accès au DOM) ; la course est construite sur une course déjà créée (race.create) avec la règle `strategy`. */
 (function (PYR) {
   'use strict';
 
@@ -14,7 +14,8 @@
 
   const MAX_OWN = 9;          // coureurs d'une équipe dans la course (la règle du Tour : 8 ; 9 pour les anciens grands tours)
   const MIN_SIZE = 4, MAX_SIZE = 9;
-  const MAX_FIELD = 110;      // coureurs au départ, au plus (la simulation reste fluide jusqu'à environ cent coureurs)
+  const MAX_TEAMS = 20;       // équipes au départ, au plus
+  const MAX_FIELD = MAX_TEAMS * MAX_SIZE;   // 180 coureurs : vingt équipes de neuf
 
   /** Plans qu'on peut donner à un coureur de son équipe : le rôle de la stratégie, avec ce qu'il implique. */
   const ROLE_CHOICES = [
@@ -52,6 +53,45 @@
   }
 
   const findTeam = (id) => teams().find((t) => t.id === id) || null;
+
+  /** Équipes d'un peloton ('f', 'm' ou 'x') sans celle du joueur, tirées au hasard ; mixte : une équipe de femmes, une d'hommes, à tour de rôle. */
+  function draw(field, own, rnd) {
+    const mix = (l) => { for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
+    if (field !== 'x') return mix(teams(field).filter((x) => x.id !== own));
+    const first = own && PYR.pros.teamSex(own) === 'f' ? 'm' : 'f';
+    const [a, b] = [first, first === 'f' ? 'm' : 'f'].map((s) => mix(teams(s).filter((x) => x.id !== own))), out = [];
+    for (let i = 0; i < Math.max(a.length, b.length); i++) { if (a[i]) out.push(a[i]); if (b[i]) out.push(b[i]); }
+    return out;
+  }
+
+  /** Équipes adverses possibles pour une équipe, dans ce peloton : vingt équipes au départ, au plus. */
+  function maxOpp(field, team) {
+    const all = teams(field === 'x' ? undefined : field);
+    return Math.min(MAX_TEAMS - 1, all.length - (all.some((x) => x.id === team) ? 1 : 0));
+  }
+
+  /**
+   * Équipes entières pour un joueur seul (race.addBots, « worldtour-teams ») : n coureurs au plus, neuf par équipe, leurs meilleurs. Si le joueur (me :
+   * son nom) est un coureur de ce peloton, son équipe est au départ, sans lui. Renvoie [{team, items}].
+   */
+  function squads(field, n, me, rnd) {
+    const id = PYR.pros.idOfName(me), own = id ? PYR.pros.find(id).pro.team : '', mine = own && (field === 'x' || PYR.pros.teamSex(own) === field) ? findTeam(own) : null, out = [];
+    for (const t of (mine ? [mine] : []).concat(draw(field, mine ? own : '', rnd)).slice(0, MAX_TEAMS)) {
+      const items = t.riders.filter((x) => x.name !== me).slice(0, Math.min(n, t === mine ? MAX_SIZE - 1 : MAX_SIZE));
+      if (items.length) out.push({ team: t, items });
+      n -= items.length;
+    }
+    return out;
+  }
+
+  /** Les partants d'une équipe portés à n : ceux déjà choisis, complétés (ou réduits) dans l'ordre de l'effectif. */
+  function lineup(cfg, n) {
+    const t = findTeam(cfg.team);
+    if (!t) return [];
+    const now = normalize(cfg).riders.slice(0, n), more = defaultSelection(t.id, MAX_OWN).filter((id) => !now.includes(id));
+    const keep = new Set(now.concat(more.slice(0, n - now.length)));
+    return t.riders.map((x) => x.id).filter((id) => keep.has(id));
+  }
 
   /** Coureurs retenus par défaut : un leader, un sprinteur, des grimpeurs et des équipiers (au mieux), n au plus. */
   function defaultSelection(teamId, n) {
@@ -113,10 +153,9 @@
   /** Configuration vérifiée : équipe connue, coureurs de cette équipe (dans l'ordre de la liste), plans valides, nombre d'équipes adverses. */
   function normalize(cfg) {
     cfg = cfg || {};
-    const all = teams(PYR.pros.teamSex(cfg.team));           // les adversaires d'une équipe féminine sont des équipes féminines
-    const t = all.find((x) => x.id === cfg.team) || null;
-    const out = { on: !!cfg.on && !!t, team: t ? t.id : '', riders: [], plans: {}, opp: clamp(Math.floor(Number(cfg.opp)), 0, all.length - 1), size: clamp(Math.floor(Number(cfg.size)), MIN_SIZE, MAX_SIZE) };
-    if (!Number.isFinite(Number(cfg.opp))) out.opp = Math.min(9, all.length - 1);
+    const t = findTeam(cfg.team), field = ['f', 'm', 'x'].includes(cfg.field) ? cfg.field : '', top = maxOpp(PYR.pros.fieldOf(field, PYR.pros.teamSex(cfg.team)), t && t.id);
+    const out = { on: !!cfg.on && !!t, team: t ? t.id : '', riders: [], plans: {}, field, opp: clamp(Math.floor(Number(cfg.opp)), 0, top), size: clamp(Math.floor(Number(cfg.size)), MIN_SIZE, MAX_SIZE) };
+    if (!Number.isFinite(Number(cfg.opp))) out.opp = Math.min(9, top);
     if (!Number.isFinite(Number(cfg.size))) out.size = 8;
     if (!t) return out;
     const valid = new Set(t.riders.map((x) => x.id));
@@ -142,13 +181,11 @@
   function populate(race, opts) {
     const Race = PYR.race, Strat = PYR.strategy, Pr = PYR.pros;
     const cfg = normalize(Object.assign({}, opts.cfg, { on: true }));
-    const all = teams(Pr.teamSex(cfg.team)), mine = all.find((x) => x.id === cfg.team);
+    const mine = findTeam(cfg.team);
     if (!mine) throw new Error('Équipe inconnue : ' + cfg.team);
     const rnd = PYR.util.mulberry32((race.seed ^ 0x6a09e667) >>> 0), phyRnd = PYR.util.mulberry32((race.seed ^ 0x51ed270b) >>> 0);
-    const draw = race.rnd;
-    // équipes adverses : tirage de la graine, puis leurs meilleurs coureurs
-    const others = all.filter((x) => x.id !== mine.id);
-    for (let i = others.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [others[i], others[j]] = [others[j], others[i]]; }
+    // équipes adverses : tirage de la graine dans le peloton choisi, puis leurs meilleurs coureurs
+    const others = draw(Pr.fieldOf(cfg.field, mine.sex), mine.id, rnd);
     const field = [{ team: mine, own: true, items: cfg.riders.map((id) => mine.riders.find((x) => x.id === id)), plans: cfg.plans }];
     for (const t of others.slice(0, cfg.opp)) {
       const items = t.riders.slice(0, cfg.size);
@@ -158,7 +195,7 @@
     field.forEach((f, index) => {
       const ids = [];
       for (const it of f.items) {
-        const r = Race.addPro(race, it, { rider: opts.rider, bike: opts.bike, v0: opts.v0, id: it.id, color: f.team.color, bot: { teamId: f.team.id } }, draw, phyRnd);
+        const r = Race.addPro(race, it, { rider: opts.rider, bike: opts.bike, v0: opts.v0, id: it.id, color: f.team.color, bot: { teamId: f.team.id } }, race.rnd, phyRnd);
         r.teamId = f.team.id; r.teamName = f.team.name; r.teamIndex = index; r.own = f.own;
         ids.push(it.id);
       }
@@ -230,7 +267,7 @@
   }
 
   PYR.teamGame = {
-    MAX_OWN, MIN_SIZE, MAX_SIZE, MAX_FIELD, ROLE_CHOICES, ROLE_IDS, LEADER_ROLES,
+    MAX_OWN, MIN_SIZE, MAX_SIZE, MAX_TEAMS, MAX_FIELD, maxOpp, squads, lineup, ROLE_CHOICES, ROLE_IDS, LEADER_ROLES,
     roleLabel, teams, findTeam, defaultSelection, defaultPlans, layoutFor, normalize, populate, switchTo, controlled, setPlan, planOf, teamStandings,
   };
 })(globalThis.PYR = globalThis.PYR || {});

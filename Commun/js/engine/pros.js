@@ -9,8 +9,8 @@
  *
  * Les coureuses (WOMEN) : les quinze équipes du Women's World Tour 2025 et EF Education-Oatly, invitée d'office à toutes les épreuves ; effectifs
  * et années de naissance d'après Wikipédia (juillet 2025), niveaux de 0 à 100 dans le peloton féminin. Leurs plages de puissance sont celles des
- * hommes multipliées par FEMALE : les rapports femmes / hommes des seuils publiés (benchmarks.js, « classe mondiale »). Femmes et hommes ont
- * chacun leur peloton : adversaires et équipes se tirent parmi les coureurs du même sexe que le joueur (all(sex), teamSex).
+ * hommes multipliées par FEMALE : les rapports femmes / hommes des seuils publiés (benchmarks.js, « classe mondiale »). Le
+ * joueur choisit son peloton (fieldOf) : femmes, hommes ou mixte ; sans choix, celui de son coureur ou de son équipe.
  *
  * Types de coureur (TYPES) : chaque type fixe des plages de PC (W/kg), de Pmax (W/kg), de W′ (kJ/kg), de VO₂max, de fibres lentes et de pouvoir
  * tampon ; le niveau place le coureur dans la plage. Les grimpeurs ont la meilleure PC par kilo et peu de masse ; les rouleurs et chronomen
@@ -292,6 +292,7 @@ TPP|Warren Barguil|1992|182|62|c|62
 TPP|Pavel Bittner|2003|188|78|v|56
 TPP|Timo Roosen|1992|182|75|v|52
 TPP|Niklas Märkl|1999|190|78|d|54
+TPP|John Degenkolb|1989|180|77|k|62
 TBV|Antonio Tiberi|2001|181|63|s|76
 TBV|Lenny Martinez|2003|172|58|c|74
 TBV|Santiago Buitrago|1999|178|60|c|68
@@ -319,6 +320,8 @@ LOT|Brent Van Moer|1998|181|71|k|66
 LOT|Jasper De Buyst|1993|182|74|v|58
 LOT|Milan Menten|2000|188|75|k|58
 LOT|Andreas Kron|1998|179|66|p|64
+LOT|Alec Segaert|2003|188|79|t|68
+LOT|Jenno Berckmoes|2001|177|61|p|66
 `;
 
   /** Coureuses, dans le même format. */
@@ -488,6 +491,7 @@ RLW|Morgane Coston|1990|167|54|c|54
 RLW|Mia Griffin|1998|173|65|v|54
 RLW|Antri Christoforou|1992|166|53|k|52
 RLW|Giorgia Vettorello|2000|168|56|d|50
+RLW|Kaja Rysz|1999|170|60|d|48
 EFW|Kristen Faulkner|1992|172|59|k|84
 EFW|Cédrine Kerbaol|2001|166|57|s|82
 EFW|Noemi Rüegg|2001|168|56|p|82
@@ -584,6 +588,9 @@ EFW|Babette van der Wolf|2004|172|62|v|56
   const womenTeams = new Set(RIDERS.filter((r) => r.sex === 'f').map((r) => r.team));
   const teamSex = (team) => (womenTeams.has(team) ? 'f' : 'm');
 
+  /** Peloton d'une course : 'f' (femmes), 'm' (hommes) ou 'x' (mixte) ; sans choix, celui du sexe donné. */
+  const fieldOf = (field, sex) => (field === 'f' || field === 'm' || field === 'x' ? field : sex === 'f' ? 'f' : 'm');
+
   const cache = new Map();
   let overrides = new Map();          // 'pro:nom' → élément de la bibliothèque qui remplace le profil d'origine (le coureur modifié et enregistré)
 
@@ -632,5 +639,5 @@ EFW|Babette van der Wolf|2004|172|62|v|56
     return round(r.ftp / cda, 0);
   }
 
-  PYR.pros = { TYPES, FEMALE, TEAMS, TEAM_COLORS, teamSex, RIDERS, build, item, all, find, has, idOfName, setOverrides, wattsPerCdA };
+  PYR.pros = { TYPES, FEMALE, TEAMS, TEAM_COLORS, teamSex, fieldOf, RIDERS, build, item, all, find, has, idOfName, setOverrides, wattsPerCdA };
 })(globalThis.PYR = globalThis.PYR || {});

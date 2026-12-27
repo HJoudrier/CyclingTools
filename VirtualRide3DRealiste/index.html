@@ -162,8 +162,8 @@
         </div>
         <h3 data-vue="course">Course</h3>
         <div class="grid2">
-          <div class="field"><label for="g-bots">Coureurs virtuels (0 à 89 : un peloton de 90 avec toi)</label>
-            <input type="number" id="g-bots" min="0" max="89" step="1" inputmode="numeric" data-bind="game.bots">
+          <div class="field"><label for="g-bots">Coureurs virtuels (0 à 179 : un peloton de 180 avec toi)</label>
+            <input type="number" id="g-bots" min="0" max="179" step="1" inputmode="numeric" data-bind="game.bots">
           </div>
           <div class="field"><label for="g-bot-level">Leur niveau</label>
             <select id="g-bot-level" data-bind="game.botLevel">
@@ -173,6 +173,15 @@
               <option value="mixed">Variés</option>
               <option value="worldtour">Coureurs du World Tour (tirés au hasard)</option>
               <option value="worldtour-top">Les stars du World Tour</option>
+              <option value="worldtour-teams">Des équipes du World Tour (neuf par équipe)</option>
+            </select>
+          </div>
+          <div class="field"><label for="g-field">Peloton du World Tour</label>
+            <select id="g-field" data-bind="game.field">
+              <option value="">Comme ton coureur</option>
+              <option value="f">Femmes</option>
+              <option value="m">Hommes</option>
+              <option value="x">Mixte</option>
             </select>
           </div>
         </div>

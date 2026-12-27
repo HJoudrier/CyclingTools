@@ -935,25 +935,25 @@ test('allure endurance : entre récupération et tempo, touche 2, puissance tenu
   assert.ok(Math.abs(sum / 270 / P('endurance') - 1) < 0.03, `${Math.round(sum / 270)} W pour ${Math.round(P('endurance'))} W`);
 });
 
-test('peloton de 90 : 89 coureurs virtuels aux noms et couleurs distincts, course menée à son terme', () => {
-  assert.equal(Race.MAX_BOTS, 89);
+test('peloton de 180 : 179 coureurs virtuels aux noms et couleurs distincts, course menée à son terme', () => {
+  assert.equal(Race.MAX_BOTS, 179);
   assert.equal(new Set(Race.BOT_NAMES).size, Race.BOT_NAMES.length, 'noms uniques');
-  const colors = Race.palette(['#1baf7a', '#4a3aa7'], 89);
-  assert.equal(colors.length, 89);
-  assert.equal(new Set(colors).size, 89, 'couleurs distinctes');
+  const colors = Race.palette(['#1baf7a', '#4a3aa7'], 179);
+  assert.equal(colors.length, 179);
+  assert.equal(new Set(colors).size, 179, 'couleurs distinctes');
   assert.deepEqual(colors.slice(0, 2), ['#1baf7a', '#4a3aa7']);
   const prof = makeProfile([{ len: 3000, grade: 0 }, { len: 2000, grade: 0.05 }, { len: 3000, grade: -0.04 }, { len: 4000, grade: 0 }]);
   const { race, setup, athlete } = newRace(prof, { events: true, form: true, fuel: true, sprints: 1, kom: true }, 3);
   const me = Race.addRider(race, { id: 'me', name: 'Moi', setup, athlete, v0: 5 });
   Tac.setMode(me, 'follow', 0);
   const bots = Race.addBots(race, { n: 500, level: 'mixed', rider: DEFAULT_RIDER, bike: DEFAULT_BIKE, v0: 5, colors });
-  assert.equal(bots.length, 89, 'plafonné à 89');
-  assert.equal(race.riders.length, 90);
-  assert.equal(new Set(race.riders.map((r) => r.id)).size, 90);
+  assert.equal(bots.length, 179, 'plafonné à 179');
+  assert.equal(race.riders.length, 180);
+  assert.equal(new Set(race.riders.map((r) => r.id)).size, 180);
   const t0 = Date.now();
   Race.runToEnd(race);
   const res = Race.results(race);
-  assert.equal(res.length, 90);
+  assert.equal(res.length, 180);
   for (const r of res) assert.ok(r.finished && Number.isFinite(r.time) && r.time > 600 && r.time < 3600, `${r.name} ${r.time}`);
   for (let i = 1; i < res.length; i++) assert.ok(res[i].time >= res[i - 1].time);
   // un peloton se forme : l'abri est bien plus fréquent qu'avec peu de coureurs

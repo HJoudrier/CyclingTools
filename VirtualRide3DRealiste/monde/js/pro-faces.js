@@ -236,6 +236,7 @@ Markus Hoelgaard|6 3 8 1 6 -10 -2 1 4 -9 -4 0 6 6 -7 4|dba383|5a4330|75593a|0|1
 Anders Halland Johannessen|5 0 0 0 0 0 0 -4 0 0 0 0 0 0 0 0|dba383|ab8c5a|5f86a6|0|-4
 Embret Svestad-Bårdseng|5 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0|e4b191|80633f|5f86a6|0|0
 @TPP
+John Degenkolb
 Oscar Onley|1 -3 2 -8 -8 0 2 0 -10 7 -11 0 -10 1 0 0|cf9571|5a4330|75593a|0|0
 Max Poole|7 -6 11 8 -11 -3 10 0 11 10 -8 0 9 2 -7 0|dba383|5a4330|66744c|0|0
 Frank van den Broek|4 -1 0 0 6 4 4 0 -8 -6 0 0 3 6 0 4|e4b191|5a4330|5f86a6|0|0
@@ -267,6 +268,8 @@ Davide Ballerini|4 -6 -5 1 -1 9 8 1 6 5 -7 0 1 0 5 0|cf9571|33241a|76878f|13|1
 Lorenzo Fortunato|5 0 0 0 0 0 0 2 0 0 0 0 0 0 0 0|dba383|33241a|4a2c18|0|2
 Yevgeniy Fedorov|8 9 5 -3 -2 -10 -9 0 11 10 9 0 -2 -10 -7 0|e4b191|5a4330|5f86a6|11|0
 @LOT
+Alec Segaert
+Jenno Berckmoes
 Arnaud De Lie|7 -4 -8 4 -6 -10 -1 2 4 7 -1 0 -2 1 -7 0|dba383|33241a|76878f|12|2
 Maxim Van Gils|1 -6 8 6 -10 1 -2 -4 12 12 -1 0 -6 -10 9 0|dba383|95502a|76878f|0|-4
 Lennert Van Eetvelt|7 11 0 0 12 10 -5 0 -12 -11 9 0 9 5 0 0|dba383|80633f|5f86a6|11|0
@@ -454,6 +457,7 @@ Morgane Coston|6 -4 1 -4 8 7 3 0 8 6 3 0 -2 -5 -4 0|dba383|5a4330|75593a|0|1
 Mia Griffin|8 11 -5 8 3 -9 -4 0 -10 -10 8 0 11 2 -5 0|e4b191|80633f|5f86a6|0|-1
 Antri Christoforou|8 8 -6 2 2 -5 2 0 4 2 -2 0 9 -6 -7 0|cf9571|33241a|4a2c18|0|4
 Giorgia Vettorello
+Kaja Rysz
 @EFW
 Kristen Faulkner|3 -3 0 4 -4 -3 -10 0 10 -2 9 0 10 -7 -10 0|cf9571|80633f|75593a|0|0
 Cédrine Kerbaol|9 5 7 11 2 4 4 0 10 7 -2 0 -2 -2 1 0|dba383|80633f|5f86a6|0|1

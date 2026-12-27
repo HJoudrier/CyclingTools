@@ -52,7 +52,7 @@
     game: {
       timeScale: 5, ghost: true, follow: true,
       countdown: 5,            // décompte avant le départ (s, temps réel ; 0 : aucun), affiché sur l'écran de course
-      bots: 3, botLevel: 'equal', events: true, form: true, fuel: true, pullSec: 30,
+      bots: 3, botLevel: 'equal', field: '', events: true, form: true, fuel: true, pullSec: 30,
       // niveau de réalisme : 'arcade' (effort, endurance = glycogène, effort court = W′ ; ni chaleur, ni hydratation ; dépasser la courbe record use le W′ plus vite)
       // ou 'simulation' (le modèle complet, selon les options ci-dessous)
       realism: 'simulation',
@@ -60,7 +60,7 @@
       // (le joueur la pilote : flèches, manette, gyroscope, contrôleurs VR ; il freine lui-même), voir engine/steer.js
       steer: 'auto',
       steerAid: '',            // aide au pilotage en trajectoire manuelle : 'none', 'light', 'full' (handling.AIDS) ; '' : selon l'appareil (légère sur téléphone, aucune sinon)
-      team: { on: false, team: '', riders: [], plans: {}, opp: 9, size: 8 }, // mode équipe : l'équipe du World Tour que le joueur gère, ses coureurs et leurs plans (team-game.js)
+      team: { on: false, team: '', riders: [], plans: {}, opp: 9, size: 8, field: '' }, // mode équipe : l'équipe du World Tour que le joueur gère, ses coureurs et leurs plans (team-game.js)
       strategy: true,         // stratégies des coureurs virtuels : rôles, objectifs, et équipes en mode équipe (strategy.js) ; sans elles, les coureurs d'avant
       source: 'avatar',        // présence dans la course (presence.js) : avatar ou home-trainer (watts mesurés)
       trainerSim: true,        // home-trainer FTMS : il reçoit la pente, le vent et l'abri du peloton

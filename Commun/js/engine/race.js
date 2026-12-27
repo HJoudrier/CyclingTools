@@ -22,7 +22,7 @@
   const PUNCTURE_KM = 250;  // une crevaison tous les 250 km en moyenne (asphalte, pneus route) ; revêtement et pneus la modulent
   const CORNER_ERR = 0.0015; // physique des virages : part des virages serrés abordés trop vite par un coureur virtuel (sec, seul), avant facteurs de risque
   const CRASH_KM = 600;     // une chute tous les 600 km en moyenne, avant facteurs de risque
-  // 89 coureurs virtuels au plus : avec le joueur, un peloton de 90
+  // 179 coureurs virtuels au plus : avec le joueur, un peloton de 180 (vingt équipes de neuf)
   const BOT_NAMES = [
     'Léa', 'Hugo', 'Inès', 'Tom', 'Jade', 'Noé', 'Lina',
     'Louis', 'Emma', 'Jules', 'Chloé', 'Adam', 'Manon', 'Gabriel', 'Camille', 'Raphaël', 'Zoé', 'Arthur', 'Sarah',
@@ -32,6 +32,14 @@
     'Valentin', 'Anaïs', 'Étienne', 'Pauline', 'Martin', 'Juliette', 'Kevin', 'Lou', 'Bastien', 'Mélanie', 'Florian', 'Capucine',
     'Dylan', 'Rose', 'Alexis', 'Éloïse', 'Thomas', 'Charlotte', 'Matteo', 'Apolline', 'Pierre', 'Maya', 'Benoît', 'Iris',
     'Sacha', 'Cécile', 'Damien', 'Noémie', 'Gaspard', 'Ambre', 'Léon', 'Violette', 'Marius', 'Sofia',
+    'Hélène', 'Bruno', 'Justine', 'Cyril', 'Solène', 'David', 'Élodie', 'Denis', 'Fanny', 'Émile', 'Gaëlle', 'Félix',
+    'Hortense', 'Franck', 'Ingrid', 'Gaël', 'Jeanne', 'Georges', 'Karine', 'Gilles', 'Laura', 'Guillaume', 'Lucie', 'Henri',
+    'Marion', 'Hervé', 'Morgane', 'Ivan', 'Nadia', 'Jérôme', 'Odile', 'Joël', 'Ophélie', 'Jonas', 'Perrine', 'Julien',
+    'Rachel', 'Karim', 'Sabrina', 'Laurent', 'Sandra', 'Loïc', 'Sonia', 'Ludovic', 'Stella', 'Malo', 'Suzanne', 'Marc',
+    'Sylvie', 'Mehdi', 'Tess', 'Michel', 'Thaïs', 'Milan', 'Valérie', 'Nicolas', 'Vanessa', 'Olivier', 'Victoire', 'Oscar',
+    'Yasmine', 'Pascal', 'Adèle', 'Patrick', 'Alix', 'Philippe', 'Barbara', 'Rémi', 'Béatrice', 'Renaud', 'Carla', 'Robin',
+    'Céline', 'Sébastien', 'Claire', 'Serge', 'Coralie', 'Stéphane', 'Daphné', 'Tanguy', 'Diane', 'Tristan', 'Elsa-Marie', 'Ulysse',
+    'Estelle', 'Vincent', 'Fatou', 'William', 'Flora', 'Yann',
   ];
   const MAX_BOTS = BOT_NAMES.length;
   const BOT_LEVELS = { weaker: 0.9, equal: 1, stronger: 1.07 };
@@ -161,8 +169,10 @@
 
   /**
    * Coureurs virtuels, construits à partir du profil du joueur.
-   * opts : {n, level ('weaker' | 'equal' | 'stronger' | 'mixed' | 'worldtour' | 'worldtour-top'), rider, bike, v0, colors}
-   * Niveau « worldtour » : de vrais coureurs du World Tour, du sexe du joueur, tirés au hasard (graine de la course), « worldtour-top » : les meilleurs de la liste ;
+   * opts : {n, level ('weaker' | 'equal' | 'stronger' | 'mixed' | 'worldtour' | 'worldtour-top' | 'worldtour-teams'), rider, bike, v0, colors,
+   *  field (peloton du World Tour : 'f' femmes, 'm' hommes, 'x' mixte ; sans lui, celui du joueur)}.
+   * Niveau « worldtour » : de vrais coureurs du World Tour tirés au hasard (graine de la course), « worldtour-top » : les meilleurs de la liste,
+   * « worldtour-teams » : des équipes entières de neuf, qui courent en équipe (la sienne d'abord quand le joueur est l'un de ces coureurs) ;
    * chacun avec son profil physiologique (pros.js) et son goût des sprints et des côtes d'après son type de coureur.
    */
   function addBots(race, opts) {
@@ -226,14 +236,34 @@
     const proRnd = PYR.util.mulberry32((race.seed ^ 0x3c6ef372) >>> 0);   // tirage à part, pour ne pas décaler les autres
     const phyRnd = PYR.util.mulberry32((race.seed ^ 0x51ed270b) >>> 0);
     const me = String(opts.rider && opts.rider.name || '').trim();
-    const sex = opts.rider && opts.rider.sex === 'f' ? 'f' : 'm';         // une coureuse court avec les femmes, un coureur avec les hommes
-    let pool = Pr.all(sex).filter((x) => x.name !== me);                  // pas deux fois le même coureur quand le joueur en est un
-    if (opts.level === 'worldtour-top') pool = pool.slice().sort((a, b) => b.pro.level - a.pro.level || b.pro.wkg - a.pro.wkg);
+    const field = Pr.fieldOf(opts.field, opts.rider && opts.rider.sex);   // femmes, hommes ou mixte ; sans choix, le peloton du joueur
+    let pool = Pr.all(field === 'x' ? undefined : field).filter((x) => x.name !== me);   // pas deux fois le même coureur quand le joueur en est un
+    const squads = opts.level === 'worldtour-teams' && PYR.teamGame ? PYR.teamGame.squads(field, Math.max(0, Math.min(MAX_BOTS, opts.n | 0)), me, proRnd) : null;
+    if (squads) pool = squads.flatMap((t) => t.items);
+    else if (field === 'x') pool = mixedPool(pool, opts.level === 'worldtour-top' ? null : proRnd);
+    else if (opts.level === 'worldtour-top') pool = pool.slice().sort((a, b) => b.pro.level - a.pro.level || b.pro.wkg - a.pro.wkg);
     else for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(proRnd() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
     const n = Math.max(0, Math.min(MAX_BOTS, pool.length, opts.n | 0));
     for (let i = 0; i < n; i++) {
-      out.push(addPro(race, pool[i], { rider: opts.rider, bike: opts.bike, v0: opts.v0, id: 'bot' + (i + 1), color: opts.colors ? opts.colors[i % opts.colors.length] : '#6f6d66' }, rnd, phyRnd));
+      const r = addPro(race, pool[i], { rider: opts.rider, bike: opts.bike, v0: opts.v0, id: 'bot' + (i + 1), color: squads ? Pr.TEAM_COLORS[pool[i].pro.team] : opts.colors ? opts.colors[i % opts.colors.length] : '#6f6d66' }, rnd, phyRnd);
+      if (squads) { r.teamId = pool[i].pro.team; r.teamName = Pr.TEAMS[r.teamId]; }
+      out.push(r);
     }
+    // des équipes entières courent en équipe : chacune choisit son ambition et ses rôles d'après le parcours
+    if (squads && race.rules.strategy) Strat.init(race, { teams: squads.map((t) => ({ auto: out.filter((r) => r.teamId === t.team.id).map((r) => r.id) })).filter((t) => t.auto.length), solo: [] });
+    return out;
+  }
+
+  /** Peloton mixte : autant de femmes que d'hommes, en alternance ; au hasard avec un tirage, sinon les meilleurs de chaque peloton. */
+  function mixedPool(list, rnd) {
+    const [f, m] = ['f', 'm'].map((s) => {
+      const l = list.filter((x) => PYR.pros.teamSex(x.pro.team) === s);
+      if (!rnd) return l.sort((a, b) => b.pro.level - a.pro.level || b.pro.wkg - a.pro.wkg);
+      for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; }
+      return l;
+    });
+    const out = [];
+    for (let i = 0; i < Math.max(f.length, m.length); i++) { if (f[i]) out.push(f[i]); if (m[i]) out.push(m[i]); }
     return out;
   }
 

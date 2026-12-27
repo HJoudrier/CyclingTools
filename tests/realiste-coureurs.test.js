@@ -155,7 +155,9 @@ test('coureurs : la vitrine (sans cascades d\'ombres, sans atmosphère) construi
 });
 
 test('coureurs : dans les paliers légers, le niveau de détail tient à l\'écran et ne bat jamais d\'une image à l\'autre', async () => {
-  const { pickLod } = await load('riders.js'), D = { fine: 5, mid: 6.5 };
+  const { pickLod, midOf } = await load('riders.js'), D = { fine: 5, mid: 6.5 };
+  // au-delà de 90 coureurs, le corps intermédiaire s'arrête plus près (sauf sur téléphone)
+  assert.equal(midOf({ mid: 60 }, 90), 60); assert.equal(midOf({ mid: 60 }, 180), 30); assert.equal(midOf(D, 180), 6.5);
   // un coureur dépasse et s'éloigne : au plus un changement par niveau, malgré une distance qui tremble
   let lod = pickLod(2, 3, D, true, true, true), n = 0;
   assert.equal(lod, 0);

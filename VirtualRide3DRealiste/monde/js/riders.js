@@ -23,7 +23,7 @@ import { Crowd, CROWD_ROWS } from './rider-crowd.js';
 import { tier } from './quality.js';
 import { simplify } from './simplify.js';
 
-const MAXR = 128;             // coureurs dessinés au plus ; les lignes suivantes de la texture sont celles du public
+const MAXR = 192;             // coureurs dessinés au plus ; les lignes suivantes de la texture sont celles du public
 const VIS_D = 900, FAR_ANIM = 140;
 const TAN_REF = Math.tan(25 * Math.PI / 180);
 // par qualité : maille du corps détaillé (corps, tête, mains : m) du joueur et de ses voisins, nombre de voisins détaillés, distances
@@ -116,6 +116,10 @@ function mulInto(r, src, s, out, o) {
   }
 }
 
+/** Distance du corps intermédiaire et du vélo complet quand le peloton dépasse 90 coureurs : elle raccourcit, et les coureurs détaillés restent à peu près
+ *  aussi nombreux (pas sur téléphone, où elle est déjà de quelques mètres). */
+export const midOf = (D, n) => (n > 90 && D.mid > 10 ? D.mid * (90 / n) : D.mid);
+
 /**
  * Niveau de détail voulu d'un coureur à d mètres : 0 fin, 1 moyen, 2 allégé. first : parmi les plus proches, room : place dans le lot fin.
  * hold (paliers légers, sans fondu possible) : le niveau se garde bien plus loin qu'il ne se prend, tant que le coureur est à l'écran ;
@@ -161,7 +165,7 @@ export class Riders {
     this.group = new THREE.Group();
     this.group.name = 'coureurs';
     E.scene.add(this.group);
-    this.detail = detailOf(E.Q);
+    this.detail = detailOf(E.Q); this._lodD = {};
     this.boneData = new Float32Array(ROW_W * 4 * (MAXR + CROWD_ROWS));
     this.boneTex = new THREE.DataTexture(this.boneData, ROW_W, MAXR + CROWD_ROWS, THREE.RGBAFormat, THREE.FloatType);
     this.boneTex.needsUpdate = true;
@@ -325,12 +329,13 @@ export class Riders {
   }
 
   update(dt, camera) {
-    const W = this.world, path = W.path, cam = camera.position, D = this.detail, C = this._ctx, stamp = this._stamp = (this._stamp || 0) + 1;
+    const W = this.world, path = W.path, cam = camera.position, D = Object.assign(this._lodD, this.detail), C = this._ctx, stamp = this._stamp = (this._stamp || 0) + 1;
     this.U.uTimeR.value += dt; this.U.uDtR.value = dt;
     if (!this.engine.shared) this.U.uFrameR.value++;
     for (const M of this.models.values()) for (const b of M.batches) b.begin();
     this.veil.begin();
-    const list = this.list || [], zoom = Math.tan(camera.fov * Math.PI / 360) / TAN_REF;
+    const list = this.list || []; D.mid = midOf(this.detail, list.length);
+    const zoom = Math.tan(camera.fov * Math.PI / 360) / TAN_REF;
     const wet = W.atmo.u.uWet.value, line = W.end && W.route ? W.route.sEnd : null, feeds = W.points && W.points.feeds;
     const meM = this.models.get('me|' + this.meKey);
     // rang des plus proches : seuls quelques-uns ont le corps détaillé

@@ -165,3 +165,16 @@ test('maillot : un coureur du World Tour porte celui de son équipe, sauf autre 
   assert.equal(P.capture(p, Object.assign(P.applyTo({}, p), { jersey: '' })).gear.jersey, '#eb6834', 'l\'orange choisi à la place');
   assert.equal(P.jersey(P.normalize({ athlete: it.id, gear: { jersey: '#2f9e58' } })), '#2f9e58');
 });
+
+test('partie : le peloton (femmes, hommes, mixte) passe aux réglages du jeu et en revient, en solo comme en équipe', () => {
+  reset();
+  let p = P.choose(P.read(), { bots: 179, level: 'worldtour-teams', field: 'x' });
+  assert.deepEqual([p.bots, p.level, p.field, p.team.field], [179, 'worldtour-teams', 'x', 'x']);
+  const g = P.applyTo({ team: {} }, p);
+  assert.equal(g.field, 'x'); assert.equal(g.team.field, 'x');
+  assert.equal(P.capture(p, Object.assign({}, g, { field: 'f' })).field, 'f', 'solo : le réglage du jeu');
+  p = P.choose(p, { team: Object.assign({}, p.team, { on: true, team: 'SDW' }) });
+  const t = P.applyTo({ team: {} }, p); t.team.field = 'm';
+  assert.equal(P.capture(p, t).field, 'm', 'équipe : le sien');
+  assert.equal(P.normalize({ field: 'z' }).field, '');
+});

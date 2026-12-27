@@ -260,7 +260,7 @@
       // le vent, la météo et les revêtements font partie du parcours simulé (et des manches à air affichées)
       ['winds', 'weather', 'surfaces', 'env', 'road', 'checkpoints', 'feedZones'].forEach((e) => store.on(e, () => { if (!G.running && !G.counting && !G.liveStart) T.reset(); }));
       store.on('game', (ev) => {
-        if (ev && /^game\.(bots|botLevel|events|form|fuel|physio|realism|pullSec|peloton|strategy|team|source)$/.test(ev.path) && !G.running && !G.counting && !G.liveStart) T.reset();
+        if (ev && /^game\.(bots|botLevel|field|events|form|fuel|physio|realism|pullSec|peloton|strategy|team|source)$/.test(ev.path) && !G.running && !G.counting && !G.liveStart) T.reset();
         // course en direct pas encore partie : on peut encore choisir avatar, home-trainer ou route (la partie est réarmée)
         else if (ev && ev.path === 'game.source' && G.liveStart && !G.running) T.armLive(G.liveStart);
       });
@@ -624,7 +624,7 @@
       T.applyFollowLimits();
       const nBots = G.mode === 'solo' && !teamRun ? Math.max(coach() ? 12 : 0, Math.min(coach() ? 40 : Race.MAX_BOTS, Math.floor(Number(store.state.game.bots) || 0))) : 0; // une séance a besoin d'acteurs
       if (nBots > 0) {
-        Race.addBots(race, { n: nBots, level: store.state.game.botLevel, rider: store.state.rider, bike: store.state.bike, v0: inputs.v0, colors: Race.palette(PYR.challenges.COLORS, nBots) });
+        Race.addBots(race, { n: nBots, level: store.state.game.botLevel, field: store.state.game.field, rider: store.state.rider, bike: store.state.bike, v0: inputs.v0, colors: Race.palette(PYR.challenges.COLORS, nBots) });
       }
       // peloton en deux dimensions : grille de départ (le joueur au premier rang, les autres derrière, côte à côte) ; en direct,
       // une voie tirée de l'identifiant (les autres joueurs envoient la leur)
@@ -820,7 +820,7 @@
       const scale = T.effScale(base);
       if (T.steerable()) T.steerFrame(dt, dt * scale); // Course 3D : frein, et trajectoire manuelle, à chaque image
       G.acc += dt * scale;
-      // la simulation ne prend jamais plus de STEP_BUDGET_MS par image : à 90 coureurs et ×50, mieux vaut ralentir un peu le temps de course que saccader l'affichage
+      // la simulation ne prend jamais plus de STEP_BUDGET_MS par image : à 180 coureurs et ×50, mieux vaut ralentir un peu le temps de course que saccader l'affichage
       const deadline = performance.now() + STEP_BUDGET_MS;
       let n = 0;
       while (G.acc >= 1 && !G.st.finished && n < 400) {

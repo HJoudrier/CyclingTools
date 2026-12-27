@@ -42,7 +42,7 @@ test('chargeur : les modules du mode équipe sont chargés, le moteur avant les 
 });
 
 test('état : la configuration d\'équipe par défaut (mode désactivé) et son rechargement quand elle change', () => {
-  assert.match(read('Commun/js/core/store.js'), /team: \{ on: false, team: '', riders: \[\], plans: \{\}, opp: 9, size: 8 \}/);
+  assert.match(read('Commun/js/core/store.js'), /team: \{ on: false, team: '', riders: \[\], plans: \{\}, opp: 9, size: 8, field: '' \}/);
   assert.match(read('Commun/js/jeu/tab-game.js'), /pullSec\|peloton\|strategy\|team\|source/);
   assert.match(read('Commun/js/app.js'), /#gs-team-sec/);
 });

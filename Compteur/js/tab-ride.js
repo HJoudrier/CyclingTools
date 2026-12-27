@@ -636,7 +636,7 @@
   }
 
   /* ---------- défi contre des coureurs virtuels : réglages ---------- */
-  const LEVEL_TXT = { weaker: 'plus faible que toi', equal: 'de ton niveau', stronger: 'plus forts que toi', mixed: 'de niveaux variés' };
+  const LEVEL_TXT = { weaker: 'plus faible que toi', equal: 'de ton niveau', stronger: 'plus forts que toi', mixed: 'de niveaux variés', worldtour: 'du World Tour', 'worldtour-top': 'stars du World Tour', 'worldtour-teams': 'du World Tour, en équipes' };
 
   /** Points de passage du défi : ceux de la page Parcours (sprints, côtes classées) et l'arrivée. */
   function mixCps() {

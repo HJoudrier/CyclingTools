@@ -38,7 +38,7 @@
     const c = TG.normalize(cfg());
     if (!c.on) return null;
     const t = TG.findTeam(c.team);
-    return `${t.name} (${c.riders.length} coureur${c.riders.length > 1 ? 's' : ''}), ${c.opp} équipe${c.opp > 1 ? 's' : ''} adverse${c.opp > 1 ? 's' : ''}`;
+    return `${t.name} (${c.riders.length} ${t.sex === 'f' ? 'coureuse' : 'coureur'}${c.riders.length > 1 ? 's' : ''}), ${c.opp} équipe${c.opp > 1 ? 's' : ''} adverse${c.opp > 1 ? 's' : ''}`;
   }
 
   function rider(it, c, color) {
@@ -69,10 +69,11 @@
     host.hidden = !on;
     $('#gs-team-note').hidden = !on;
     if (!on) { D.clear(host); return; }
-    const teams = TG.teams(PYR.pros.teamSex(c.team)), f = PYR.pros.teamSex(c.team) === 'f', mine = teams.find((t) => t.id === c.team);
+    const sex = PYR.pros.teamSex(c.team), teams = TG.teams(sex), f = sex === 'f', mine = teams.find((t) => t.id === c.team);
+    const field = PYR.pros.fieldOf(c.field, sex), top = TG.maxOpp(field, c.team);
     D.clear(host);
     host.appendChild(h('h3', null, 'Ton équipe'));
-    host.appendChild(h('div', { class: 'seg-control', role: 'group', 'aria-label': 'Peloton' }, [['f', 'Femmes'], ['m', 'Hommes']].map(([x, label]) => h('button', {
+    host.appendChild(h('div', { class: 'seg-control', role: 'group', 'aria-label': 'Femmes ou hommes' }, [['f', 'Femmes'], ['m', 'Hommes']].map(([x, label]) => h('button', {
       type: 'button', 'aria-pressed': String((x === 'f') === f), onclick: () => { if ((x === 'f') !== f) commit({ team: TG.teams(x)[0].id, riders: [], plans: {} }); } }, label))));
     host.appendChild(h('div', { class: 'tg-teams', role: 'listbox', 'aria-label': 'Équipes du World Tour' }, teams.map((t) => tint(h('button', {
       type: 'button', class: 'tg-team', role: 'option', 'aria-selected': String(t.id === c.team),
@@ -85,15 +86,17 @@
       h('span', { class: 'hint' }, f ? 'Tu pilotes une coureuse à la fois et tu bascules de l\'une à l\'autre en course ; les autres roulent selon leur plan.' : 'Tu pilotes un coureur à la fois et tu bascules de l\'un à l\'autre en course ; les autres roulent selon leur plan.')));
     host.appendChild(h('ul', { class: 'tg-roster' }, mine.riders.map((it) => rider(it, c, mine.color))));
     host.appendChild(h('h3', null, 'Équipes adverses'));
+    host.appendChild(h('div', { class: 'seg-control', role: 'group', 'aria-label': 'Peloton des adversaires' }, [['f', 'Femmes'], ['m', 'Hommes'], ['x', 'Mixte']].map(([x, label]) => h('button', {
+      type: 'button', 'aria-pressed': String(x === field), onclick: () => commit({ field: x === sex ? '' : x }) }, label))));
     host.appendChild(h('div', { class: 'grid2' },
-      h('div', { class: 'field' }, h('label', null, 'Nombre d\'équipes adverses (0 à ' + (teams.length - 1) + ')'),
+      h('div', { class: 'field' }, h('label', null, 'Nombre d\'équipes adverses (0 à ' + top + ')'),
         h('select', { 'aria-label': 'Nombre d\'équipes adverses', onchange: (e) => commit({ opp: Number(e.target.value) }) },
-          Array.from({ length: teams.length }, (_, i) => h('option', { value: i, selected: i === c.opp }, String(i))))),
-      h('div', { class: 'field' }, h('label', null, f ? 'Coureuses par équipe adverse (leurs meilleures)' : 'Coureurs par équipe adverse (leurs meilleurs)'),
+          Array.from({ length: top + 1 }, (_, i) => h('option', { value: i, selected: i === c.opp }, String(i))))),
+      h('div', { class: 'field' }, h('label', null, field === 'f' ? 'Coureuses par équipe adverse (leurs meilleures)' : 'Coureurs par équipe adverse (leurs meilleurs)'),
         h('select', { 'aria-label': 'Coureurs par équipe adverse', onchange: (e) => commit({ size: Number(e.target.value) }) },
           Array.from({ length: TG.MAX_SIZE - TG.MIN_SIZE + 1 }, (_, i) => TG.MIN_SIZE + i).map((i) => h('option', { value: i, selected: i === c.size }, String(i)))))));
     const total = c.riders.length + c.opp * c.size;
-    host.appendChild(h('p', { class: 'hint tg-total' }, `Peloton : ${total} ${f ? 'coureuses' : 'coureurs'}, ${c.opp + 1} équipes.` + (total >= TG.MAX_FIELD - c.size ? ' (limite du peloton atteinte)' : '')));
+    host.appendChild(h('p', { class: 'hint tg-total' }, `Peloton : ${total} ${f && (field === 'f' || !c.opp) ? 'coureuses' : 'coureurs'}, ${c.opp + 1} équipe${c.opp ? 's' : ''}.` + (c.opp === top ? ' C\'est le plus grand départ possible.' : '')));
   }
 
   function init() {

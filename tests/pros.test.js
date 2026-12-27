@@ -114,3 +114,34 @@ test('peloton du World Tour : une coureuse court contre des femmes, un coureur c
     for (const r of bots) { assert.equal(r.sex, sex, r.name); assert.equal(P.find(P.all().find((x) => x.name === r.name).id).data.rider.sex, sex, r.name); }
   }
 });
+
+test('peloton choisi : femmes, hommes ou mixte (autant des deux), quel que soit le coureur', () => {
+  const { PYR, makeProfile, setupFor, DEFAULT_RIDER, DEFAULT_BIKE } = require('./helpers.js'), Race = PYR.race;
+  const prof = makeProfile([{ len: 4000, grade: 0 }]);
+  const draw = (field, level, n, rider) => Race.addBots(Race.create({ course: setupFor(prof).course, rules: { peloton: true, strategy: true }, seed: 3, gustSeed: 1, cps: [] }), { n, level, field, rider: Object.assign({}, DEFAULT_RIDER, { name: 'Moi' }, rider), bike: DEFAULT_BIKE, v0: 0 });
+  const nb = (l, s) => l.filter((r) => r.sex === s).length;
+  for (const level of ['worldtour', 'worldtour-top']) for (const sex of ['f', 'm']) {
+    assert.equal(nb(draw('f', level, 30, { sex }), 'f'), 30); assert.equal(nb(draw('m', level, 30, { sex }), 'm'), 30);
+    const x = draw('x', level, 30, { sex }); assert.equal(nb(x, 'f'), 15); assert.equal(nb(x, 'm'), 15);
+  }
+  assert.ok(draw('x', 'worldtour-top', 4).some((r) => r.name === 'Tadej Pogačar'), 'les meilleurs des deux');
+  assert.equal(PYR.pros.fieldOf('', 'f'), 'f'); assert.equal(PYR.pros.fieldOf('x', 'f'), 'x'); assert.equal(PYR.pros.fieldOf('?', undefined), 'm');
+});
+
+test('grand départ en solo : des équipes entières de neuf, aux couleurs et aux tactiques d\'équipe ; un coureur du World Tour retrouve la sienne', () => {
+  const { PYR, makeProfile, setupFor, DEFAULT_RIDER, DEFAULT_BIKE } = require('./helpers.js'), Race = PYR.race;
+  const prof = makeProfile([{ len: 4000, grade: 0 }]);
+  const start = (field, rider) => { const race = Race.create({ course: setupFor(prof).course, rules: { peloton: true, strategy: true }, seed: 3, gustSeed: 1, cps: [] });
+    return { race, bots: Race.addBots(race, { n: 999, level: 'worldtour-teams', field, rider: Object.assign({}, DEFAULT_RIDER, rider), bike: DEFAULT_BIKE, v0: 0 }) }; };
+  const count = (bots) => { const n = {}; for (const r of bots) n[r.teamId] = (n[r.teamId] || 0) + 1; return n; };
+  for (const [field, teams, bots] of [['m', 20, 179], ['x', 20, 179], ['f', 16, 144]]) {
+    const s = start(field, { name: 'Moi', sex: 'm' }), n = count(s.bots);
+    assert.equal(s.bots.length, bots, field); assert.equal(Object.keys(n).length, teams, field); assert.equal(Object.values(n).filter((k) => k === 9).length, bots === 179 ? 19 : 16, field);
+    assert.equal(new Set(s.bots.map((r) => r.name)).size, bots, 'personne deux fois');
+    assert.equal(s.race.strat.teams.length, teams); assert.ok(s.bots.every((r) => r.strat && r.strat.team >= 0 && r.color === PYR.pros.TEAM_COLORS[r.teamId]));
+    if (field === 'x') assert.equal(Object.keys(n).filter((t) => PYR.pros.teamSex(t) === 'f').length, 10);
+  }
+  const { bots } = start('', { name: 'Tadej Pogačar', sex: 'm' });
+  assert.equal(bots.length, 179); assert.equal(count(bots).UAE, 8, 'huit équipiers : neuf avec lui'); assert.ok(bots.every((r) => r.name !== 'Tadej Pogačar'));
+  assert.equal(Object.values(count(bots)).filter((k) => k === 9).length, 19);
+});

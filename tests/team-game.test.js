@@ -215,3 +215,19 @@ test('équipe féminine : huit coureuses, contre des équipes féminines seuleme
   assert.equal(res.own.length, 8); assert.equal(res.teams.length, 10); assert.ok(res.teams.every((t) => t.sex === 'f'));
   assert.ok(race.riders.length > 50 && race.riders.every((r) => r.sex === 'f'));
 });
+
+test('vingt équipes de neuf : 180 au départ, contre des hommes, des femmes ou les deux', () => {
+  assert.equal(TG.MAX_FIELD, 180);
+  assert.ok(TG.teams().every((t) => t.riders.length >= 9), 'chaque équipe a neuf partants');
+  const start = (team, field) => { const riders = TG.lineup({ on: true, team, riders: [] }, 9);
+    return newRace({ on: true, team, field, riders, opp: 99, size: 9 }).res; };
+  for (const [team, field, women, n] of [['UAE', '', 0, 20], ['UAE', 'x', 10, 20], ['SDW', 'x', 10, 20], ['SDW', '', 16, 16], ['SDW', 'm', 1, 20], ['UAE', 'f', 16, 17]]) {
+    const { teams, own } = start(team, field);
+    assert.equal(teams.length, n, `${team} ${field}`); assert.ok(teams.every((t) => t.ids.length === 9)); assert.equal(own.length, 9);
+    assert.equal(teams.filter((t) => t.sex === 'f').length, women, `${team} ${field}`); assert.equal(new Set(teams.map((t) => t.id)).size, n);
+  }
+  // les partants choisis restent, l'équipe est complétée puis réduite dans l'ordre de l'effectif
+  const pick = TG.findTeam('UAE').riders.slice(-3).map((r) => r.id), nine = TG.lineup({ on: true, team: 'UAE', riders: pick }, 9);
+  assert.equal(nine.length, 9); assert.ok(pick.every((id) => nine.includes(id))); assert.equal(TG.lineup({ on: true, team: 'UAE', riders: nine }, 8).length, 8);
+  assert.equal(TG.normalize({ on: true, team: 'UAE', field: 'n\'importe' }).field, '');
+});

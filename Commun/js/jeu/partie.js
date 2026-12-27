@@ -13,8 +13,8 @@
   const KEY = 'paceyourride.partie.v1';
   const STYLE_KEY = 'pyr.realiste.style';            // style du monde réaliste (VirtualRide3DRealiste/monde/js/style.js)
   const PROJECT = '__project__';                     // le projet en cours de Plan (lib-cache.js)
-  const LEVELS = ['weaker', 'equal', 'stronger', 'mixed', 'worldtour', 'worldtour-top'];
-  const MAX_BOTS = 89;
+  const LEVELS = ['weaker', 'equal', 'stronger', 'mixed', 'worldtour', 'worldtour-top', 'worldtour-teams'];
+  const MAX_BOTS = 179;
 
   /** Styles du jeu : leur dossier, et s'ils acceptent un casque VR. */
   const STYLES = {
@@ -25,7 +25,9 @@
   const DEFAULTS = {
     route: '', athlete: '',                          // identifiants de la bibliothèque, '__project__', 'demo:…', 'pro:…' ; '' : le premier proposé
     team: { on: false, team: '', riders: [], plans: {}, opp: 9, size: 8 },
-    bots: 40, level: 'equal', style: 'anime', vr: false, source: 'avatar',
+    bots: 40, level: 'equal',
+    field: '',                                       // peloton du World Tour : 'f' femmes, 'm' hommes, 'x' mixte ; '' : celui du coureur ou de l'équipe choisis
+    style: 'anime', vr: false, source: 'avatar',
     wx: 'course',                                    // épreuve World Tour : 'course' (la météo relevée ce jour-là) ou 'jeu' (celle des réglages du jeu)
     // tenue et vélo : articles choisis (gear-kit.js ; catégorie → article), couleurs du maillot et du cadre ('' : celles d'origine), vélo et tenue de la bibliothèque
     gear: { items: {}, jersey: '', paint: '', bike: '', outfit: '' },
@@ -68,12 +70,12 @@
       route: typeof r.route === 'string' ? r.route : '', athlete: typeof r.athlete === 'string' ? r.athlete : '',
       team: Object.assign({}, D.team, r.team && typeof r.team === 'object' ? r.team : {}),
       bots: Math.max(0, Math.min(MAX_BOTS, Math.round(num(r.bots, D.bots)))),
-      level: LEVELS.includes(r.level) ? r.level : D.level,
+      level: LEVELS.includes(r.level) ? r.level : D.level, field: ['f', 'm', 'x'].includes(r.field) ? r.field : '',
       style: Object.hasOwn(STYLES, r.style) ? r.style : D.style,
       vr: !!r.vr, source: r.source === 'trainer' ? 'trainer' : 'avatar', wx: r.wx === 'jeu' ? 'jeu' : 'course', gear: gearOf(r.gear), seance: seanceOf(r.seance),
     };
     if (p.seance) p.team.on = false;                 // une séance se roule seul, avec des adversaires mis en scène
-    p.team.on = !!p.team.on && !!p.team.team;
+    p.team.on = !!p.team.on && !!p.team.team; p.team.field = p.field;
     if (!STYLES[p.style].vr) p.vr = false;
     return p;
   }
@@ -157,7 +159,7 @@
   const jersey = (p) => p.gear.jersey || teamColor(p);
 
   function applyTo(game, p) {
-    game.bots = p.bots; game.botLevel = p.level; game.source = p.source;
+    game.bots = p.bots; game.botLevel = p.level; game.field = p.field; game.source = p.source;
     game.team = Object.assign({}, game.team, JSON.parse(JSON.stringify(p.team)));
     const g = p.gear;
     game.gearEdit = Object.assign({}, g.items); game.jersey = jersey(p); game.paint = g.paint;
@@ -169,7 +171,7 @@
     // un maillot d'équipe laissé tel quel reste « Son équipe » ; l'orange, choisi à sa place, est écrit en toutes lettres
     const own = teamColor(p), worn = own && !p.gear.jersey && game.jersey === own ? '' : game.jersey || (own ? PYR.gearKit.JERSEYS[0][0] : '');
     const pick = game.pick || {}, gear = { items: game.gearEdit, jersey: worn, paint: game.paint, bike: pick.bike, outfit: pick.outfit };
-    return normalize(Object.assign({}, p, { gear, bots: game.bots, level: game.botLevel, source: game.source, team: game.team ? JSON.parse(JSON.stringify(game.team)) : p.team }));
+    return normalize(Object.assign({}, p, { gear, bots: game.bots, level: game.botLevel, field: (game.team && game.team.on ? game.team.field : game.field) || '', source: game.source, team: game.team ? JSON.parse(JSON.stringify(game.team)) : p.team }));
   }
 
   /** Dossier et application du jeu qui joue cette partie. */

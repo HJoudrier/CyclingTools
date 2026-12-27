@@ -23,7 +23,7 @@
     direct: ['M10 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0', 'M7 7a7 7 0 0 0 0 10M17 7a7 7 0 0 1 0 10M4 4a11 11 0 0 0 0 16M20 4a11 11 0 0 1 0 16'],
   };
   const TILES = ['route', 'coureur', 'materiel', 'rivaux', 'style', 'vr', 'pedales'];
-  const LEVEL = { weaker: 'moins forts que toi', equal: 'de ton niveau', stronger: 'plus forts que toi', mixed: 'de tous niveaux', worldtour: 'du World Tour', 'worldtour-top': 'les stars du World Tour' };
+  const LEVEL = { weaker: 'moins forts que toi', equal: 'de ton niveau', stronger: 'plus forts que toi', mixed: 'de tous niveaux', worldtour: 'du World Tour', 'worldtour-top': 'les stars du World Tour', 'worldtour-teams': 'du World Tour, en équipes' };
   const STYLE_INFO = {
     anime: { say: 'Le plus fluide au téléphone', img: 'campagne' }, realiste: { say: 'Lumière et matières physiques', img: 'realiste' },
   };
@@ -190,7 +190,7 @@
     return [w ? fmt(w, w % 1 ? 1 : 0) + ' kg' : '', f ? fmt(f) + ' W au seuil' : ''].filter(Boolean).join(', ') || 'Profil à compléter dans Préparer';
   }
   /** Femmes ou hommes, dans le choix d'une équipe ou d'une star : le peloton regardé, au départ celui du coureur ou de l'équipe choisis. */
-  const peloton = () => S.sexe || (team() ? team().sex : ((P.athlete(S.p) || { data: {} }).data.rider || {}).sex === 'f' ? 'f' : 'm');
+  const peloton = () => S.sexe || own();
   const pelotons = () => h('div', { class: 'rangs' }, segments([['Femmes', 'f'], ['Hommes', 'm']].map(([t, x]) => [t, peloton() === x, () => { S.sexe = x; render(); }])));
   const proSay = (it) => `${PYR.pros.TEAMS[it.pro.team] || ''}, ${it.pro.typeLabel.toLowerCase()}, ${fmt(it.pro.wkg, 1)} W par kilo`;
   const team = () => (S.p.team.on ? TG.findTeam(S.p.team.team) : null);
@@ -202,7 +202,7 @@
     if (S.sub === 'equipes') {
       return { title: 'Choisis ton équipe', say: peloton() === 'f' ? 'Tu mènes huit coureuses, et tu passes de l’une à l’autre en course.' : 'Tu mènes huit coureurs, et tu passes de l’un à l’autre en course.', bg: 'peloton', back: true, extra: pelotons, opts: TG.teams(peloton()).map((x) => ({
         id: x.id, name: x.name, say: x.riders.slice(0, 2).map((r) => r.name).join(', '), letters: x.id.slice(0, 3), color: x.color, on: !!t && t.id === x.id,
-        act: () => { S.sub = null; set({ team: TG.normalize(Object.assign({}, S.p.team, { on: true, team: x.id }, t && t.id === x.id ? {} : { riders: [], plans: {} })) }); } })) };
+        act: () => { S.sub = null; set({ team: crew(Object.assign({}, S.p.team, { on: true, team: x.id }, t && t.id === x.id ? {} : { riders: [], plans: {} }), !!t && isGrand()) }); } })) };
     }
     if (S.sub === 'stars') {
       const all = PYR.pros.all(peloton()).slice().sort((a, b) => b.pro.level - a.pro.level || b.pro.wkg - a.pro.wkg);
@@ -278,9 +278,26 @@
 
   /* ---------- adversaires ---------- */
 
+  /** Peloton couru : femmes, hommes ou mixte ; sans choix, celui du coureur ou de l'équipe. Hors World Tour, les adversaires ressemblent au coureur. */
+  const own = () => (team() ? team().sex : ((P.athlete(S.p) || { data: {} }).data.rider || {}).sex === 'f' ? 'f' : 'm');
+  const isPro = () => !!team() || (S.p.bots > 0 && /^worldtour/.test(S.p.level));
+  const versus = () => (isPro() ? PYR.pros.fieldOf(S.p.field, own()) : own());
+  const FIELDS = [['Femmes', 'f'], ['Hommes', 'm'], ['Mixte', 'x']];
+  /** Change de peloton ; celui du coureur redevient « sans choix », pour le suivre s'il change. */
+  const setField = (x) => { const f = x === own() ? '' : x; set(Object.assign({ field: f }, team() ? { team: crew(Object.assign({}, S.p.team, { field: f }), S.p.team.size === TG.MAX_SIZE) } : {})); };
+  /** Équipe et adversaires ; grand : autant d'équipes que le peloton en compte (vingt au plus), toutes à neuf, la sienne comprise ; sinon huit au plus. */
+  function crew(t, grand, opp) {
+    const field = PYR.pros.fieldOf(t.field, PYR.pros.teamSex(t.team)), n = TG.normalize(t).riders.length;
+    return TG.normalize(Object.assign({}, t, { size: grand ? TG.MAX_SIZE : 8, opp: grand ? TG.maxOpp(field, t.team) : opp === undefined ? t.opp : opp, riders: grand ? TG.lineup(t, TG.MAX_OWN) : n > 8 ? TG.lineup(t, 8) : t.riders }));
+  }
+  /** Le plus grand départ de ce peloton : « 20 équipes de 9, 180 au départ ». */
+  function grandSay() {
+    const f = versus(), n = team() ? TG.maxOpp(f, S.p.team.team) + 1 : Math.min(TG.MAX_TEAMS, TG.teams(f === 'x' ? undefined : f).length);
+    return `${n} équipes de ${TG.MAX_SIZE}, ${n * TG.MAX_SIZE} au départ`;
+  }
   const FEM = [[/coureurs/g, 'coureuses'], [/Seul avec/, 'Seule avec'], [/professionnels tirés/, 'professionnelles tirées'], [/les meilleurs\b/, 'les meilleures']];
   /** Une phrase, au féminin quand la partie se joue avec une coureuse. */
-  const fem = (t) => (peloton() === 'f' ? FEM.reduce((x, [a, b]) => x.replace(a, b), t) : t);
+  const fem = (t) => (versus() === 'f' ? FEM.reduce((x, [a, b]) => x.replace(a, b), t) : t);
   const RIVALS = [
     { bots: 0, level: null, name: 'Personne', say: 'Seul avec le paysage', img: 'heros' },
     { bots: 5, level: 'equal', name: 'Une échappée', say: '5 coureurs de ton niveau', img: 'marmottes' },
@@ -288,19 +305,23 @@
     { bots: 40, level: 'stronger', name: 'Un peloton costaud', say: '40 coureurs plus forts que toi', img: 'peloton' },
     { bots: 60, level: 'worldtour', name: 'Le peloton du World Tour', say: '60 professionnels tirés au hasard', img: 'peloton' },
     { bots: 89, level: 'worldtour-top', name: 'Les stars du World Tour', say: '89 coureurs, les meilleurs', img: 'col' },
+    { bots: P.MAX_BOTS, level: 'worldtour-teams', name: 'Le grand départ', say: '', img: 'peloton' },
   ];
   const TEAM_RIVALS = [[0, 'Aucune autre équipe', 'Ton équipe, seule sur la route', 'heros'], [3, 'Trois équipes', 'Une petite course', 'marmottes'], [9, 'Neuf équipes', 'Un vrai peloton', 'peloton'], [12, 'Douze équipes', 'La grande bagarre', 'col']];
+  const rivalSay = (r) => (r.level === 'worldtour-teams' ? grandSay() : fem(r.say));
+  const isGrand = () => S.p.team.size === TG.MAX_SIZE && S.p.team.opp === TG.maxOpp(versus(), S.p.team.team);
   function rivals() {
-    if (team()) { const o = S.p.team.opp, r = TEAM_RIVALS.find((x) => x[0] === o); return { name: r ? r[1] : `${o} équipes`, say: r ? r[2] : 'Réglé dans les détails' }; }
+    if (team()) { if (isGrand()) return { name: 'Le grand départ', say: grandSay() }; const o = S.p.team.opp, r = TEAM_RIVALS.find((x) => x[0] === o); return { name: r ? r[1] : `${o} équipes`, say: r ? r[2] : 'Réglé dans les détails' }; }
     const r = RIVALS.find((x) => x.bots === S.p.bots && (x.level === null || x.level === S.p.level));
-    return r || { custom: true, name: `${S.p.bots} ${peloton() === 'f' ? 'coureuse' : 'coureur'}${S.p.bots > 1 ? 's' : ''}`, say: LEVEL[S.p.level], img: 'peloton' };
+    return r || { custom: true, name: `${S.p.bots} ${versus() === 'f' ? 'coureuse' : 'coureur'}${S.p.bots > 1 ? 's' : ''}`, say: LEVEL[S.p.level], img: 'peloton' };
   }
   function panelRivaux() {
     const now = rivals(), t = team();
     const opts = t
-      ? TEAM_RIVALS.map(([n, name, say, img]) => ({ id: 't' + n, name, say, img: IMG(img), on: S.p.team.opp === n, act: () => set({ team: Object.assign({}, S.p.team, { opp: n }) }) }))
-      : (now.custom ? [now] : []).concat(RIVALS).map((r) => ({ id: `${r.bots}-${r.level}`, name: r.name, say: fem(r.say), img: IMG(r.img), on: r === now, act: () => set(r.custom ? {} : { bots: r.bots, level: r.level || S.p.level }) }));
-    return { title: 'Choisis tes adversaires', say: fem(`${now.name}. ${now.say.charAt(0).toUpperCase() + now.say.slice(1)}.`), bg: 'peloton', opts };
+      ? TEAM_RIVALS.map(([n, name, say, img]) => ({ id: 't' + n, name, say, img: IMG(img), on: S.p.team.opp === n && !isGrand(), act: () => set({ team: crew(S.p.team, false, n) }) })).concat({ id: 'grand', name: 'Le grand départ', say: grandSay(), img: IMG('peloton'), on: isGrand(), act: () => set({ team: crew(S.p.team, true) }) })
+      : (now.custom ? [now] : []).concat(RIVALS).map((r) => ({ id: `${r.bots}-${r.level}`, name: r.name, say: rivalSay(r), img: IMG(r.img), on: r === now, act: () => set(r.custom ? {} : { bots: r.bots, level: r.level || S.p.level }) }));
+    return { title: 'Choisis tes adversaires', say: `${now.name}. ${((s) => s.charAt(0).toUpperCase() + s.slice(1))(t ? now.say : rivalSay(now))}.`, bg: 'peloton', opts,
+      extra: isPro() ? () => h('div', { class: 'rangs' }, segments(FIELDS.map(([label, x]) => [label, versus() === x, () => setField(x)]))) : null };
   }
 
   /* ---------- style, casque, pédales ---------- */
