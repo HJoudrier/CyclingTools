@@ -56,6 +56,7 @@ Pendant la construction, un **petit vélo gris** (`Commun/js/ui/velo.js`) roule 
 - **Ciel et météo** : ciel physique calculé en tables (Rayleigh, Mie, ozone), soleil, lune et étoiles à leur place (lieu, jour, heure), nuages volumétriques et leurs ombres, brouillard de hauteur, brume volumétrique et rayons de lumière (haute, ultra), pluie, neige, orage, chaussée qui se mouille puis sèche. Avec PaceYourRide, le temps vient de la météo de la course.
 - **Lumière** : ombres en cascade, ombre longue du relief, illumination globale par sondes, lumières locales (lampadaires, fenêtres, phare, feux), occlusion ambiante, lumière indirecte et reflets en espace écran, exposition automatique, courbe de tons AgX, étalonnage selon l'heure et le temps.
 - **Terrain et route** : tuiles en trois niveaux de détail calculées dans des Web Workers, 9 sols mélangés selon la hauteur, chaussées aux **revêtements de PaceYourRide**, marquages, décalcomanies (reprises, fissures, inscriptions), flaques, neige. Toutes les textures sont calculées par la carte graphique (aucun fichier image).
+- **Circuits et carrefours** : les passages sur une même route (tours, aller-retour, rond-point pris dans plusieurs sens) sont réunis sur un seul axe et à la même altitude (`Commun/js/monde/route.js`), malgré la dérive du GPS et de l'altimètre ; les chaussées se rejoignent sans trou ni marche (`Junctions`, `js/road.js`), et le décor n'est posé ni sur la route d'un autre passage, ni une fois par tour. Un croisement à plus de 4 m de dénivelé reste sur deux niveaux.
 - **Végétation** : arbres et arbustes ramifiés aux couleurs de la saison, puis imposteurs et bosquets au loin, plantes, pierres et bois mort, herbe en vraie géométrie courbée par le vent et au passage des coureurs.
 - **Eau** : vagues, réfraction, reflets, écume, courant des rivières, caustiques (haute, ultra), lacs gelés l'hiver.
 - **Villages et bord de route** : maisons et église par style (montagne, Sud, Nord), mobilier, panneaux, glissières, ponts, arches et barrières de course, public.
@@ -236,7 +237,7 @@ Non publiés, dans `tools/`. Les captures passent par un rendu logiciel : leurs 
 
 ## Tests
 
-`npm test` lance, pour le monde réaliste : `tests/realiste.test.js` (application dans le site, soleil et lune, saisons, pont, cotes des vélos, corps et posture, route lissée), les tests par domaine `tests/realiste-*.test.js` (ciel, coureurs, décor, effets, image, lumière, matières, ombres, performances, végétation) et `tests/audit-rendu.test.js`.
+`npm test` lance, pour le monde réaliste : `tests/realiste.test.js` (application dans le site, soleil et lune, saisons, pont, cotes des vélos, corps et posture, route lissée), les tests par domaine `tests/realiste-*.test.js` (ciel, circuits et carrefours, coureurs, décor, effets, image, lumière, matières, ombres, performances, végétation) et `tests/audit-rendu.test.js`.
 
 ## Licences
 

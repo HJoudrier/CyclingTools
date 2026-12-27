@@ -26,6 +26,12 @@ export class Site {
   }
   ground(x, z) { return this.L.heightAt(x, z); }
 
+  /** Sur la chaussée, que ce soit celle de ce passage ou d'un autre (carrefour, circuit) ? */
+  onRoad(x, z, margin = 0.25) { const q = this.route.nearest(x, z, 6, this._n); return q.i >= 0 && q.d < this.halfAt(q.i * this.route.spacing) + margin; }
+
+  /** Route déjà parcourue plus tôt (tour suivant, retour) ? Son décor y est déjà. */
+  again(s) { const { dup, n, spacing } = this.route; return !!dup && !!dup[Math.max(0, Math.min(n - 1, Math.round(s / spacing)))]; }
+
   /** Rectangle orienté libre ? (route et ses autres passages, eau, bâtiments déjà posés) ; margin : distance au bord de la route. */
   free(b, margin = 0.4, gap = 0.3) {
     for (const o of this.boxes) if (Math.hypot(o.x - b.x, o.z - b.z) < o.r + b.r + gap && overlap(b, o, gap)) return false;

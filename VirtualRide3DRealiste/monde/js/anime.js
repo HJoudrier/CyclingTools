@@ -240,6 +240,9 @@ void roadShade() {
   float near = 1.0 - smoothstep(40.0, 110.0, dist);
   vec4 a = nz(vRUV / 28.9), c = nz(vec2(v * 0.55 / 26.0, u > 0.0 ? 0.31 : 0.77)), m0 = nz(vRP.xz / 488.0), m1 = nz(vRP.xz / 57.7);
   float edge = vHalf - 0.04 - (S == 2 ? 0.20 : 0.08) * smoothstep(0.52, 0.95, c.g) + (a.b - 0.5) * 0.16 * near;
+  edge += smoothstep(-0.2, 0.1, max(vJoin.x, vJoin.y));
+  // carrefour (vJoin : m à l'intérieur de la chaussée d'un passage prioritaire, d'un passage qui cède) : la chaussée qui cède s'arrête au bord de l'autre, dont le bas-côté s'ouvre
+  if (vJoin.x > 0.12 || (vJoin.x > -0.6 && au > vHalf) || (vJoin.y > 0.25 && au > vHalf)) discard;
   if (au > vHalf + 0.62 + 0.5 * c.b + 0.08 * a.b) discard;
   float verge = smoothstep(edge - 0.02 - px, edge + 0.03 + px, au), tone = anStep(a.r * 0.5 + m1.r * 0.5, 0.56);
   float tk = (abs(au - vHalf * 0.5) - 0.72) / 0.27, tracks = exp(-tk * tk) * step(2.2, vHalf);
@@ -289,7 +292,7 @@ void roadShade() {
       // lignes au pinceau : bord à peine ondulé, poils secs dans le sens du trait
       float aa = max(px * 0.6, 0.004), wb = 0.030 * (nz(vec2(v * 0.022, 0.2)).b - 0.5) + 0.016 * (nz(vec2(v * 0.085, 0.6)).g - 0.5);
       float dC = max(smoothstep(0.03, 0.0, abs(mod(v, 13.0) - 1.5) - 1.5 + 0.35 * (nz(vec2(u * 1.3, 0.4)).g - 0.5)), step(0.5, vCont));
-      float ln = max(smoothstep(0.080 + aa, 0.080 - aa, abs(au - vHalf + 0.36) + wb), smoothstep(0.068 + aa, 0.068 - aa, au + wb) * dC * step(2.6, vHalf));
+      float ln = max(smoothstep(0.080 + aa, 0.080 - aa, abs(au - vHalf + 0.36) + wb) * (1.0 - smoothstep(0.7, 0.9, vJoin.y)), smoothstep(0.068 + aa, 0.068 - aa, au + wb) * dC * step(2.6, vHalf));
       float hair = nz(vec2(u * 1.5, v * 0.045)).g, bare = nz(vec2(0.3, v * 0.020)).g;
       ln *= 1.0 - 0.85 * near * smoothstep(0.63, 0.68, hair * 0.55 + bare * 0.45 + (S == 2 ? 0.05 : 0.0));
       if (ln > pa) pc = vec3(0.55, 0.53, 0.50);

@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { Atmosphere } from './atmosphere.js';
 import { Terrain } from './terrain.js';
-import { RoadPath, buildRoad, roadRise, SURFACE_IDS, SURFACE_INFO } from './road.js';
+import { RoadPath, Junctions, buildRoad, roadRise, SURFACE_IDS, SURFACE_INFO } from './road.js';
 import { bakeAll } from './textures.js';
 import { GI } from './gi.js';
 import { Lights } from './lights.js';
@@ -49,6 +49,7 @@ export class World {
     this.kS = route.length / this.pyrLen;
     this._applySurfaces(c);
     this.path = new RoadPath(route);
+    this.junctions = new Junctions(route, (i) => (L.bridgeMask[i] ? L.roadHalf : L.surfHalf[i]));
     this.sectors = this._sectors();
     // saison : la date de la course si elle est connue, sinon celle de l'ambiance tirée par Bike3D
     this.doy = num(this.opts.doy, doyOfAmbiance(L.amb.id));
@@ -135,10 +136,14 @@ export class World {
     return L.bridgeMask[i] ? L.roadHalf : L.surfHalf[i];
   }
 
-  /** Hauteur (m) de la chaussée bombée au-dessus de son bord, à lat mètres de l'axe : interpolée d'un mètre à l'autre, comme le maillage. */
+  /** Hauteur (m) de la chaussée bombée au-dessus de son bord, à lat mètres de l'axe : interpolée d'un mètre à l'autre, comme le maillage ;
+   *  dans un carrefour, celle de la chaussée qui y est dessinée. */
   roadLift(s, lat) {
-    const a = Math.floor(s), y = roadRise(lat, this.halfAt(a));
-    return y + (roadRise(lat, this.halfAt(a + 1)) - y) * (s - a);
+    const a = Math.floor(s), y = roadRise(lat, this.halfAt(a)), rise = y + (roadRise(lat, this.halfAt(a + 1)) - y) * (s - a);
+    const i = clamp(Math.round(s / this.route.spacing), 0, this.route.n - 1);
+    if (!this.junctions.at(i)) return rise;
+    const q = this.path.sample(s, this._jq || (this._jq = {}));
+    return this.junctions.sample(i, q.x + q.rx * lat, q.z + q.rz * lat, q.y, rise, this._jo || (this._jo = {})).rise;
   }
 
   /** Revêtement (identifiant) à l'abscisse s. */

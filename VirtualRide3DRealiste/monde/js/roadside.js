@@ -62,9 +62,10 @@ export class Roadside {
   }
 
   // suites d'échantillons marqués, hors reprises du même tronçon
-  _runs(mask) {
-    const out = [], { n, dup } = this.route; let a = -1;
-    for (let i = 0; i <= n; i++) if (i < n && mask[i] && !dup[i]) { if (a < 0) a = i; } else if (a >= 0) { out.push([a, i - 1]); a = -1; }
+  _runs(mask, side) {
+    const out = [], { n, dup, ties, spacing } = this.route, S = this.decor.site; let a = -1;
+    const cut = (i) => { if (!ties.has(i)) return false; const p = S.at(i * spacing, side * (S.half + 0.75)); return S.onRoad(p.x, p.z); };      // une route débouche là
+    for (let i = 0; i <= n; i++) if (i < n && mask[i] && !dup[i] && !cut(i)) { if (a < 0) a = i; } else if (a >= 0) { out.push([a, i - 1]); a = -1; }
     return out;
   }
 
@@ -76,12 +77,12 @@ export class Roadside {
 
   _lines() {
     const { L, route } = this, sp = route.spacing, S = this.decor.site;
-    for (const [mask, side] of [[L.railL, -1], [L.railR, 1]]) for (const [a, b] of this._runs(mask)) if (b > a) this._split(a * sp, b * sp, 90, { near: 22, far: 420 }, (g, u, v) => rail(g, S, side, u, v));
-    for (const [a, b] of L.bridges || []) { const p = S.at((a + b) / 2 * sp, 0); this.decor.stream.add({ x: p.x, y: p.y - 4, z: p.z, r: (b - a) * sp / 2 + 5, parts: [(g) => bridge(g, S, a * sp, b * sp)], near: 60, far: 1800 }); }
+    for (const [mask, side] of [[L.railL, -1], [L.railR, 1]]) for (const [a, b] of this._runs(mask, side)) if (b > a) this._split(a * sp, b * sp, 90, { near: 22, far: 420 }, (g, u, v) => rail(g, S, side, u, v));
+    for (const [a, b] of L.bridges || []) if (!S.again((a + b) / 2 * sp)) { const p = S.at((a + b) / 2 * sp, 0); this.decor.stream.add({ x: p.x, y: p.y - 4, z: p.z, r: (b - a) * sp / 2 + 5, parts: [(g) => bridge(g, S, a * sp, b * sp)], near: 60, far: 1800 }); }
     // bornes kilométriques : pierre blanche à tête jaune, côté droit, distance restante
     const W = this.world, A = this.decor.signs;
     for (let d = 1000; d < W.pyrLen - 200; d += 1000) {
-      const s = W.toS(W.pyrLen - d), p = S.at(s, W.halfAt(s) + 1.1), cell = A.km(d / 1000);
+      const s = W.toS(W.pyrLen - d), p = S.at(s, W.halfAt(s) + 1.1), cell = A.km(d / 1000); if (S.onRoad(p.x, p.z)) continue;
       this.decor.stream.add({ x: p.x, y: p.y, z: p.z, r: 1, near: 45, far: 200, parts: [(g) => {
         stand(g, p, p.y - 0.1); g.turn(-0.5 * Math.PI * 0.5); g.color([0.60, 0.59, 0.55]).mat(0.7).masks(0.6, 0.2, 0.6, 0.3); g.box(0, -0.2, 0, 0.42, 0.72, 0.24, 0.03, 'bt');
         g.color([0.62, 0.42, 0.03]).mat(0.5).masks(0.2, 0, 0.6); const n = 8, pts = []; for (let k = 0; k <= n; k++) { const a = Math.PI * k / n; pts.push([Math.cos(a) * 0.21, 0.52 + Math.sin(a) * 0.21]); }
@@ -93,6 +94,7 @@ export class Roadside {
 
   // arche gonflable (deux jambes, traverse, haubans lestés) ou portique d'arrivée en treillis ; o : { cell, color }
   _arch(s, key) {
+    if (!this._fresh('arches', s, 12)) return;
     const S = this.decor.site, W = this.world, p = S.at(s, 0), half = W.halfAt(s) + 0.95, cell = this.decor.signs.arches[key], col = ARCH[key];
     this.decor.stream.add({ x: p.x, y: p.y + 3, z: p.z, r: half + 3, near: 70, far: 900, parts: [(g) => {
       g.push().place(p.x, p.y, p.z, -p.tx, -p.tz);          // face aux coureurs qui arrivent
@@ -127,19 +129,34 @@ export class Roadside {
     p.y = h; return true;
   }
 
+  /** Premier de sa sorte (key) à cet endroit ? Un circuit ramène à chaque tour le même sommet, le même sprint. */
+  _fresh(key, s, r) {
+    const p = this.decor.site.at(s, 0), all = this._seen || (this._seen = {}), l = all[key] || (all[key] = []);
+    if (l.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < r)) return false;
+    l.push(p); return true;
+  }
+
   _race() {
     const W = this.world, P = W.points, S = this.decor.site, end = W.toS(W.pyrLen), seed = W.seed;
-    this._arch(W.toS(0), 'depart'); this._arch(end, 'arrivee');
+    this._arch(end, 'arrivee'); this._arch(W.toS(0), 'depart');
     for (const s of P.sprints) this._arch(s, 'sprint');
     for (const k of P.koms) this._arch(k.s1, 'kom');
     for (const z of P.feeds) this._arch(z.s0, 'feed');
     if (W.pyrLen > 1500) this._arch(W.toS(W.pyrLen - 1000), 'flamme');
     // barrières : dernier kilomètre et 200 m autour des sprints ; bâches par séries près de la ligne, barreaux nus plus loin
+    // sur un circuit, une série en croise une autre, ou repasse sur elle-même : une seule file, ouverte là où une route débouche
+    const rows = new Map(), cell = (x, z) => Math.floor(x / 2) + ',' + Math.floor(z / 2); let nth = 0;
+    const taken = (p) => {
+      for (let a = -2; a <= 2; a += 2) for (let b = -2; b <= 2; b += 2) for (const q of rows.get(cell(p.x + a, p.z + b)) || []) if (nth - q.k > 3 && Math.hypot(q.x - p.x, q.z - p.z) < 1.7) return true;
+      const c = cell(p.x, p.z), l = rows.get(c), o = { x: p.x, z: p.z, k: nth }; if (l) l.push(o); else rows.set(c, [o]);
+      return false;
+    };
     const barriers = (a, b, line) => {
-      let k = 0;
-      for (let s = a; s < b; s += 2.32, k++) for (const side of [-1, 1]) {
+      let k = 0; nth += 10;
+      for (let s = a; s < b; s += 2.32, k++, nth++) for (const side of [-1, 1]) {
         const p = S.at(s + 1.16, side * (W.halfAt(s) + 0.62)), q = S.at(s + 2.16, side * (W.halfAt(s) + 0.62)), slope = Math.atan(q.y - p.y) * side, d = Math.abs(line - s), set = Math.floor(k / 6), t = d < 160 || hash2(set, seed + side) < 0.35 ? ['barrierTarp', 'barrierTarp2', 'barrierTarp3'][Math.floor(hash2(set + 7, seed + side) * 3)] : 'barrier';
-        this.decor.batch.add({ t, x: p.x, y: p.y - 0.01, z: p.z, yaw: Math.atan2(p.nx, p.nz), roll: -slope });
+        if (taken(p)) continue;
+        if (![-1.1, 0, 1.1].some((e) => S.onRoad(p.x + p.tx * e, p.z + p.tz * e))) this.decor.batch.add({ t, x: p.x, y: p.y - 0.01, z: p.z, yaw: Math.atan2(p.nx, p.nz), roll: -slope });
         if (this._open(s, side)) for (let j = 0; j < 2; j++) { const h = hash2(k * 4 + j * 2 + (side > 0 ? 1 : 0), seed + Math.round(line)); if (d > 300 && h > 0.7) continue; const c = S.at(s + 0.4 + 1.5 * hash2(k, j + seed), side * (W.halfAt(s) + 1.15 + j * 0.65)); if (this._stand(c)) this.crowd.push({ x: c.x, y: c.y, z: c.z, yaw: Math.atan2(c.nx, c.nz) + (h - 0.5) * 0.6, up: (h * 13) % 1 < 0.4 }); }
       }
     };
@@ -147,6 +164,7 @@ export class Roadside {
     for (const s of P.sprints) barriers(s - 200, s + 20, s);
     // public au sommet des côtes classées : par grappes, dense sur les deux derniers kilomètres des grands cols
     for (const k of P.koms) {
+      if (!this._fresh('sommets', k.s1, 25)) continue;
       const big = k.cat <= 1;
       for (let s = Math.max(k.s0, k.s1 - (big ? 2000 : 600)), j = 0; s < k.s1; s += big ? 1.1 : 2.6, j++) {
         const h = hash2(j, seed + 31), side = h < 0.5 ? -1 : 1, near = 1 - (k.s1 - s) / (big ? 2000 : 600);
@@ -155,6 +173,7 @@ export class Roadside {
       }
     }
     this._fans();
+    this.crowd = this.crowd.filter((c) => !S.onRoad(c.x, c.z));
   }
 
   // public de campagne : des groupes de deux à douze le long de tout le parcours, plus serrés dans les virages, les côtes et près des villages
@@ -163,6 +182,7 @@ export class Roadside {
     const y = (s) => R.y[Math.max(0, Math.min(R.n - 1, Math.round(s / sp)))], a0 = {}, a1 = {};
     for (let i = 0, s = W.toS(0) + 60; s < end; i++, s += 55) {
       W.path.sample(s - 22, a0); W.path.sample(s + 22, a1);
+      if (S.again(s)) continue;
       const v = L.villageW ? L.villageW[Math.min(R.n - 1, Math.round(s / sp))] : 0; if (v > 0.6) continue;      // le village a déjà le sien
       const bend = Math.acos(Math.max(-1, Math.min(1, a0.tx * a1.tx + a0.tz * a1.tz))), climb = Math.max(0, (y(s + 60) - y(s - 60)) / 120);
       const p = 0.30 + Math.min(0.42, bend * 0.38) + Math.min(0.28, climb * 3.5) + 0.3 * (v > 0 ? 1 : 0); if (h(i, 0) > p) continue;

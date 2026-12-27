@@ -114,8 +114,11 @@ export class Sources {
     const W = this.world, P = W.points || { sprints: [], koms: [], feeds: [] }, q = this._q, end = W.toS(W.pyrLen);
     const arches = [W.toS(0), end, ...P.sprints, ...P.koms.map((k) => k.s1), ...P.feeds.map((z) => z.s0)];
     if (W.pyrLen > 1500) arches.push(W.toS(W.pyrLen - 1000));
+    const lit = [];      // un circuit ramène le même sprint à chaque tour : une seule arche (js/roadside.js)
     for (const s of arches) {
       W.path.sample(s, q);
+      const { x, z } = q; if (lit.some((p) => Math.hypot(p.x - x, p.z - z) < 12)) continue;
+      lit.push({ x, z });
       const half = W.halfAt(s) + 0.8, f = V(q.tx, 0, q.tz).normalize(), r = V(q.rx, 0, q.rz);
       for (const side of [-1, 1]) {
         const l = this.lights.add({

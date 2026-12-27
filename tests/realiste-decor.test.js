@@ -125,7 +125,7 @@ test('décor : du public tout le long du parcours, le même pour tous, jamais su
       crowd: [{ x: 4.2, y: 0, z: 1000, yaw: 0 }], route: { n, spacing: sp, y: fill(() => 0) },
       L: { railL: fill((s) => (s < 3000 ? 1 : 0)), railR: fill(() => 0), bridgeMask: fill((s) => (s > 5000 && s < 5200 ? 1 : 0)), villageW: fill((s) => (s > 2000 && s < 2300 ? 1 : 0)) },
       world: { seed, path, pyrLen: 7800, toS: (s) => s, halfAt: () => 3 },
-      decor: { site: { at: (s, lat) => ({ x: lat, y: 0, z: s, nx: lat < 0 ? 1 : -1, nz: 0 }), ground: (x, z) => (z > 6000 && x > 0 ? -5 : 0) } },
+      decor: { site: { again: () => false, at: (s, lat) => ({ x: lat, y: 0, z: s, nx: lat < 0 ? 1 : -1, nz: 0 }), ground: (x, z) => (z > 6000 && x > 0 ? -5 : 0) } },
     });
     o._fans(); return o;
   };

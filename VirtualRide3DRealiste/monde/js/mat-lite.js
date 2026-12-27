@@ -96,6 +96,9 @@ void roadShade() {
   vec4 a = nz(vRUV / 28.9), b = nz(vec2(u * 0.55, v * 0.13) / 8.0), c = nz(vec2(v * 0.55 / 26.0, u > 0.0 ? 0.31 : 0.77));
   float n1 = b.r, n2 = a.g, eN = c.g, eF = a.b;
   float edge = vHalf - 0.04 - (S == 2 ? 0.26 : 0.12) * smoothstep(0.52, 0.95, eN) + (eF - 0.5) * 0.22 * near;
+  edge += smoothstep(-0.2, 0.1, max(vJoin.x, vJoin.y));
+  // carrefour (vJoin : m à l'intérieur de la chaussée d'un passage prioritaire, d'un passage qui cède) : la chaussée qui cède s'arrête au bord de l'autre, dont le bas-côté s'ouvre
+  if (vJoin.x > 0.12 || (vJoin.x > -0.6 && au > vHalf) || (vJoin.y > 0.25 && au > vHalf)) discard;
   if (au > vHalf + 0.62 + 0.5 * c.b + 0.08 * eF) discard;
   float verge = smoothstep(edge - 0.02 - px, edge + 0.03 + px, au);
   float lane = au - vHalf * 0.5, tk = (abs(lane) - 0.72) / 0.27, tracks = exp(-tk * tk) * step(2.2, vHalf);
@@ -144,7 +147,7 @@ void roadShade() {
     if (paved && vHalf > 2.3) {
       float aa = max(px * 0.6, 0.003), wob = 0.012 * (eF - 0.5);
       float dashE = max(smoothstep(0.03, 0.0, abs(mod(v, 6.5) - 1.5) - 1.5), step(0.5, vCont)), dashC = max(smoothstep(0.03, 0.0, abs(mod(v, 13.0) - 1.5) - 1.5), step(0.5, vCont));
-      float ln = smoothstep(0.075 + aa, 0.075 - aa, abs(au - vHalf + 0.36) + wob) * dashE;
+      float ln = smoothstep(0.075 + aa, 0.075 - aa, abs(au - vHalf + 0.36) + wob) * dashE * (1.0 - smoothstep(0.7, 0.9, vJoin.y));
       ln = max(ln, smoothstep(0.055 + aa, 0.055 - aa, au + wob) * dashC * step(2.6, vHalf));
       float worn = 0.35 * b.b + 0.65 * b.g + (S == 2 ? 0.30 : 0.0);
       ln *= mix(1.0, smoothstep(0.02, 0.35, 1.18 - h * 0.45 - worn), S == 1 ? 0.25 : 0.95);

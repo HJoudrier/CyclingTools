@@ -17,6 +17,8 @@ const arr = (a) => a.map((x) => x.toFixed(4)).join(', ');
 
 export const ROAD_VERT_PARS = /* glsl */`
 attribute vec4 aRoad;     // revêtement, demi-largeur (m), axe continu (0/1), abscisse / 8 m
+attribute vec2 aJoin;     // carrefour (js/road.js, Junctions) : over, under
+varying vec2 vJoin;
 varying vec3 vRP;
 varying vec3 vRL;
 varying vec2 vRUV;
@@ -31,7 +33,7 @@ vRP = (modelMatrix * vec4(transformed, 1.0)).xyz;
 vRL = vec3(transformed.x + mod(modelMatrix[3].x, 480.0), vRP.y, transformed.z + mod(modelMatrix[3].z, 480.0));
 vRN = normalize(mat3(modelMatrix) * objectNormal);
 vRUV = uv;
-vSurf = aRoad.x; vHalf = aRoad.y; vCont = aRoad.z; vCellF = aRoad.w;
+vSurf = aRoad.x; vHalf = aRoad.y; vCont = aRoad.z; vCellF = aRoad.w; vJoin = aJoin;
 `;
 
 /** Déclarations, partagées avec la route du moteur léger (js/mat-lite.js). */
@@ -46,6 +48,7 @@ varying float vHalf;
 varying float vCont;
 varying float vCellF;
 varying vec3 vRN;
+varying vec2 vJoin;
 const float RT[7] = float[7](${arr(ROAD_TILE)});
 const float RH[7] = float[7](${arr(ROAD_RELIEF)});
 vec3 rAlb; float rRough; vec3 rNorm; float rAO; float rMetal; float rSun;
@@ -97,6 +100,9 @@ void roadShade() {
   // bord de la chaussée : rongé par endroits
   float eN = vnoise(vec2(v * 0.55, u > 0.0 ? 3.0 : 9.0)), eF = near > 0.0 ? vnoise(vRUV * 7.0) : 0.5;
   float edge = vHalf - 0.04 - (S == 2 ? 0.26 : 0.12) * smoothstep(0.52, 0.95, eN) + ((eF - 0.5) * 0.17 + (vnoise(vRUV * 23.0) - 0.5) * 0.07) * near;
+  edge += smoothstep(-0.2, 0.1, max(vJoin.x, vJoin.y));
+  // carrefour (vJoin : m à l'intérieur de la chaussée d'un passage prioritaire, d'un passage qui cède) : la chaussée qui cède s'arrête au bord de l'autre, dont le bas-côté s'ouvre
+  if (vJoin.x > 0.12 || (vJoin.x > -0.6 && au > vHalf) || (vJoin.y > 0.25 && au > vHalf)) discard;
   // bord extérieur de l'accotement : déchiqueté, le terrain apparaît dessous
   if (au > vHalf + 0.62 + 0.5 * vnoise(vec2(v * 1.7, u > 0.0 ? 1.0 : 5.0)) + 0.08 * eF) discard;
   float verge = smoothstep(edge - 0.02 - px, edge + 0.03 + px, au);
@@ -180,7 +186,7 @@ void roadShade() {
     // marquages : rives (3 m de trait, 3,5 m de vide), axe discontinu (3 m, 10 m) ou continu dans les virages serrés
     if (paved && vHalf > 2.3) {
       float aa = max(px * 0.6, 0.003), wob = 0.012 * (vnoise(vec2(v * 9.0, u > 0.0 ? 2.0 : 6.0)) - 0.5);
-      float eu = vHalf - 0.36, dashE = max(smoothstep(0.03, 0.0, abs(mod(v, 6.5) - 1.5) - 1.5), step(0.5, vCont));
+      float eu = vHalf - 0.36, dashE = max(smoothstep(0.03, 0.0, abs(mod(v, 6.5) - 1.5) - 1.5), step(0.5, vCont)) * (1.0 - smoothstep(0.7, 0.9, vJoin.y));   // pas de rive en travers d'un carrefour
       float ln = smoothstep(0.075 + aa, 0.075 - aa, abs(au - eu) + wob) * dashE;
       float dashC = max(smoothstep(0.03, 0.0, abs(mod(v, 13.0) - 1.5) - 1.5), step(0.5, vCont));
       ln = max(ln, smoothstep(0.055 + aa, 0.055 - aa, abs(u) + wob) * dashC * step(2.6, vHalf));

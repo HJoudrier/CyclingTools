@@ -115,7 +115,7 @@
       });
 
       this.blocks = new Map();
-      this._br = { b: new Int32Array(8), d: new Float64Array(8), y: new Float64Array(8), i: new Int32Array(8) };
+      this._br = { b: new Int32Array(16), d: new Float64Array(16), y: new Float64Array(16), i: new Int32Array(16) };
       this._tmp = {};
       this._vor = {};
 
@@ -349,7 +349,7 @@
       o.roadD = 1e9; o.roadY = 0; o.roadI = -1; o.vill = 0;
       if (nb > 0) {
         // du plus loin au plus proche : la branche la plus proche a le dernier mot
-        const order = this._order || (this._order = new Int32Array(8));
+        const order = this._order || (this._order = new Int32Array(16));
         for (let q = 0; q < nb; q++) order[q] = q;
         for (let q = 1; q < nb; q++) {
           const v = order[q];

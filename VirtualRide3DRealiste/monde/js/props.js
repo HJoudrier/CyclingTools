@@ -60,7 +60,7 @@ export class Props {
   // panneau sur mât galvanisé, à droite de la chaussée du sens de la marche (rev : sens inverse) ; cells : de haut en bas
   sign(s, cells, w, h, o = {}) {
     const side = o.side || (o.rev ? -1 : 1), p = this.ground(s, side, o.off || 1.25), y0 = Math.max(p.y, p.road - 1.2), top = (o.top || 2.1) - (y0 - p.road) * 0.7, k = o.rev ? 1 : -1, A = this.A;
-    if (p.road - p.y > 1.2) return;
+    if (p.road - p.y > 1.2 || this.S.again(s) || this.S.onRoad(p.x, p.z)) return;
     this.part({ x: p.x, y: p.road, z: p.z }, 2, 40, o.far || 260, (g) => {
       g.push().place(p.x, p.y, p.z, k * p.tx, k * p.tz).turn((o.turn || 0) - 0.06 * side * k); let y = top;
       M.galva(g, 0.9); g.masks(0.25); for (const x of w > 1.3 ? [-w * 0.32, w * 0.32] : [0]) g.box(x, -0.4, -0.05, 0.05, top + h * cells.length + 0.3, 0.05, 0.006, ''); g.masks();
@@ -91,7 +91,7 @@ export class Props {
       if (s - last > 260 && s - 90 > S0 && !this.inVillage(s - 90)) this.sign(s - 90, [mk > 0 ? A.bendR : A.bendL], 1.0, 1.0, { cut: 't' });
       if (Math.abs(mk) > 0.045) {
         const out = mk > 0 ? -1 : 1, r = 1 / Math.abs(mk), n = r < 14 ? 4 : 3;
-        for (let j = 0; j < n; j++) { const u = m + (j - (n - 1) / 2) * 6.5, p = this.S.at(u, out * (this.S.half + 1.35)), cell = A.chevron, flip = mk < 0; p.g = this.S.ground(p.x, p.z);
+        for (let j = 0; j < n; j++) { const u = m + (j - (n - 1) / 2) * 6.5, p = this.S.at(u, out * (this.S.half + 1.35)), cell = A.chevron, flip = mk < 0; if (this.S.again(u) || this.S.onRoad(p.x, p.z, 0.6)) continue; p.g = this.S.ground(p.x, p.z);
           this.part(p, 1, 36, 240, (g) => { g.push().place(p.x, p.y, p.z, p.nx * 0.75 - p.tx * 0.66, p.nz * 0.75 - p.tz * 0.66); M.galva(g, 0.9); g.box(0, Math.max(-2, p.g - p.y) - 0.3, -0.05, 0.05, 1.5 - Math.max(-2, p.g - p.y), 0.05); const c = flip ? { u0: cell.u1, u1: cell.u0, v0: cell.v0, v1: cell.v1 } : cell; g.sign(c, [-0.36, 0.75, 0], [0.36, 0.75, 0], [-0.36, 1.47, 0], 0.4); g.sign(A.back, [0.36, 0.75, -0.012], [-0.36, 0.75, -0.012], [0.36, 1.47, -0.012], 0.5); g.pop(); }); }
       }
       last = m + 20; s = Math.max(s, m);
@@ -116,7 +116,7 @@ export class Props {
       const zone = Math.floor(s / 380), z = hash2(zone, this.seed + side * 5); if (z > 0.62) continue;       // un peu moins de deux tronçons sur trois ; le reste respire
       if (this.inVillage(s, LEN) || this.R.L.bridgeMask[this.idx(s)]) continue;
       const off = 4.2, [a, b] = holds((u) => {
-        const p = this.ground(u, side, off); if (this.rail(u, side) || Math.abs(p.dy) > 2.6 || !this.clear(p, 0.5, 0.5)) return null;
+        const p = this.ground(u, side, off); if (this.S.again(u) || this.rail(u, side) || Math.abs(p.dy) > 2.6 || !this.clear(p, 0.5, 0.5)) return null;
         const e = this.ground(u, side, off + 1), c = this.cover(p).cover; return Math.abs(e.y - p.y) < 0.9 && (c === C.MEADOW || c === C.ALPINE || c === C.ORCHARD || c === C.VINEYARD) ? p.dy : null;
       }, s, s + LEN * (this.h(s, 3) < 0.18 ? 0.86 : 1));
       if (b - a < 12) continue;
@@ -137,7 +137,7 @@ export class Props {
     };
     for (let s = R.iStart * this.sp + 40; s < end; s += SP) {
       const p = this.ground(s, side, off), alt = R.y[this.idx(s)], wild = hash2(Math.floor(s / 1900), this.seed + 71) > 0.6;
-      const c = wild || alt > 1500 || Math.abs(p.dy) > 5 || this.inVillage(s, 12) || !this.clear(p, 0.5, 0.5) ? -1 : this.cover(p).cover;
+      const c = wild || this.S.again(s) || alt > 1500 || Math.abs(p.dy) > 5 || this.inVillage(s, 12) || !this.clear(p, 0.5, 0.5) ? -1 : this.cover(p).cover;
       if (c < 0 || c === C.FOREST || c === C.ROCK || c === C.SAND || (pts.length && Math.abs(Math.hypot(p.x - pts[pts.length - 1].x, p.z - pts[pts.length - 1].z) - SP) > 9)) { flush(); if (this.h(s, 12) < 0.3) side = -side; continue; }
       pts.push(p);
     }
@@ -150,7 +150,7 @@ export class Props {
   _farms() {
     const R = this.route, C = this.C, S0 = R.iStart * this.sp, end = R.iEnd * this.sp;
     for (let s = S0 + 260, last = -1e9; s < end - 200; s += 55) {
-      if (this.inVillage(s, 160)) continue;
+      if (this.inVillage(s, 160) || this.S.again(s)) continue;
       const side = this.h(s, 21) < 0.5 ? -1 : 1, r = this.h(s, 22), alt = R.y[this.idx(s)];
       if (r < 0.30 && s - last > 1100 && alt < 1700) {
         const p = this.ground(s, side, 15), w = 11, d = 9; if (Math.abs(p.dy) > 2.2) continue;
@@ -176,7 +176,7 @@ export class Props {
     for (const k of this.route.climbs.map((c) => ({ s0: this.route.iStart * this.sp + c.d0, s1: this.route.iStart * this.sp + c.d1, cat: c.cat })).filter((c) => c.cat <= 3)) {
       const a = Math.max(k.s0, k.s1 - [2200, 2000, 1100, 500][k.cat]);
       for (let s = a; s < k.s1 - 8; s += 9 + 34 * (1 - (s - a) / (k.s1 - a)) * this.h(s, 51)) for (const side of [-1, 1]) {
-        const r = this.h(s, 52 + side); if (r > 0.78 || this.rail(s, side) || this.inVillage(s, 20)) continue;
+        const r = this.h(s, 52 + side); if (r > 0.78 || this.rail(s, side) || this.inVillage(s, 20) || this.S.again(s)) continue;
         const p = this.ground(s, side, 3.0), far = this.ground(s, side, 6.2); if (Math.abs(p.dy) > 0.8 || Math.abs(far.dy - p.dy) > 0.9) continue;
         const cv = this.cover(far).cover; if (cv === C.FOREST || cv === C.HEDGE || cv === C.ROCK) continue;
         // pente le long du véhicule (son avant est l'axe x de la façade, parallèle à la route)
@@ -185,7 +185,7 @@ export class Props {
           this.S.add(boxOf(p.x - p.nx * 1.2, p.z - p.nz * 1.2, p.nx, p.nz, 3.4, 2.4)); this.put('camper', p, { dyaw: Math.PI / 2, pitch, c }); if (this.h(s, 59) < 0.6) this.put('flagHand', { ...p, x: p.x + p.tx * 3.6, z: p.z + p.tz * 3.6 }, { c: c + 1, dyaw: 1 });
         } else if (r < 0.42 && this.clear(far, 1.6, 1.6)) { this.S.add(boxOf(far.x, far.z, far.nx, far.nz, 1.6, 1.6)); this.put('tent', far, { dyaw: (this.h(s, 60) - 0.5) * 1.6, c }); if (this.h(s, 61) < 0.5) this.put('campSet', p, { c }); }
         else if (r < 0.56 && this.clear(p, 1.2, 0.8, 0.8)) { this.S.add(boxOf(p.x, p.z, p.nx, p.nz, 1.4, 0.9)); this.put('campSet', p, { dyaw: (this.h(s, 62) - 0.5) * 0.5, c }); if (this.h(s, 63) < 0.5) this.put('bikeLean', { ...p, x: p.x - p.tx * 2, z: p.z - p.tz * 2 }, { dyaw: 1.4, c }); }
-        else if (r < 0.68) this.put('flagHand', this.ground(s, side, 1.9), { c, dyaw: this.h(s, 64) * 6 });
+        else if (r < 0.68) { const f = this.ground(s, side, 1.9); if (!this.S.onRoad(f.x, f.z)) this.put('flagHand', f, { c, dyaw: this.h(s, 64) * 6 }); }
         else if (this.clear(p, 2.2, 1, 0.9)) { this.S.add(boxOf(p.x, p.z, p.nx, p.nz, 2.3, 1.1)); this.put('car', p, { dyaw: Math.PI / 2, pitch, c }); }
       }
     }

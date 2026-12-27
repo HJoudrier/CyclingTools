@@ -115,6 +115,51 @@ export function roadRise(lat, h) {
   return P[P.length - 1][1];
 }
 
+/**
+ * Carrefours : là où le parcours croise, rejoint ou quitte une route qu'il emprunte ailleurs (route.ties), les chaussées n'en font qu'une.
+ * Le premier passage a la priorité : il reste entier ; les suivants s'arrêtent à son bord et s'y raccordent en hauteur.
+ */
+export class Junctions {
+  /** halfAt(i) : demi-largeur de la chaussée à l'échantillon i. */
+  constructor(route, halfAt) { this.r = route; this.halfAt = halfAt; this._p = {}; }
+
+  /** Un autre passage est-il lié à l'échantillon i ? */
+  at(i) { const t = this.r.ties; return !!t && t.has(i); }
+
+  /** Point le plus proche de (x, z) sur la chaussée dessinée du passage qui longe l'échantillon c : { d, y, h }, d infini s'il n'y en a pas. */
+  _near(c, x, z) {
+    const { x: X, y: Y, z: Z, n, dup } = this.r, o = this._p; o.d = Infinity;
+    for (let j = Math.max(0, c - 4), e = Math.min(n - 1, c + 4); j < e; j++) {
+      const bx = X[j + 1] - X[j], bz = Z[j + 1] - Z[j], t = clamp(((x - X[j]) * bx + (z - Z[j]) * bz) / (bx * bx + bz * bz || 1e-9), 0, 1), d = Math.hypot(X[j] + bx * t - x, Z[j] + bz * t - z);
+      const m = t > 0.5 ? j + 1 : j;
+      if (d < o.d && !dup[m]) { o.d = d; o.y = Y[j] + (Y[j + 1] - Y[j]) * t; o.h = this.halfAt(m); }
+    }
+    return o;
+  }
+
+  /**
+   * En (x, z), sur le passage de l'échantillon i, dont la chaussée est à y + rise (y : l'axe) :
+   * rise corrigé pour rejoindre les passages prioritaires ; over, under : mètres à l'intérieur de la chaussée d'un passage prioritaire,
+   * d'un passage qui cède (négatif : en dehors).
+   */
+  sample(i, x, z, y, rise, out = {}) {
+    out.rise = rise; out.over = out.under = -9;
+    const list = this.r.ties && this.r.ties.get(i);
+    if (!list) return out;
+    for (let k = list.length - 1; k >= 0; k--) {        // le premier passage a le dernier mot
+      const p = this._near(list[k], x, z), into = Math.max(-9, p.h - p.d);
+      if (p.d === Infinity) continue;
+      if (list[k] > i) { out.under = Math.max(out.under, into); continue; }
+      out.over = Math.max(out.over, into);
+      const w = 1 - clamp((-into - 0.3) / 3.7, 0, 1);
+      if (w > 0) out.rise += (p.y - y + Math.max(0, roadRise(p.d, p.h)) + Math.min(0, rise) - out.rise) * w * w * (3 - 2 * w);
+    }
+    return out;
+  }
+}
+
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+
 /** Construit la chaussée : un maillage par tronçon de 200 m (les tronçons hors de vue ne sont pas dessinés). */
 export function buildRoad(world) {
   const { engine, landscape: L, route, path } = world;
@@ -139,11 +184,12 @@ export function buildRoad(world) {
     for (let k = Math.max(0, i - reach); k <= Math.min(n - 1, i + reach); k++) c = Math.max(c, Math.abs(route.curv[k]));
     cont[i] = c > 1 / 180 ? 1 : 0;
   }
+  const J = world.junctions, jn = {};
   const NP = 9, far = [];      // paliers légers : tronçons lointains, aux sections plus espacées
   for (let s0 = 0; s0 < route.sEnd; s0 += CH) {
     const s1 = Math.min(route.sEnd, s0 + CH);
     const rows = Math.ceil((s1 - s0) / step) + 1;
-    const pos = [], nor = [], uv = [], road = [], idx = [], v0 = Math.floor(s0 / WRAP) * WRAP;   // abscisse repliée : précise en fin de long parcours
+    const pos = [], nor = [], uv = [], road = [], join = [], idx = [], v0 = Math.floor(s0 / WRAP) * WRAP;   // abscisse repliée : précise en fin de long parcours
     const rowsOK = new Uint8Array(rows);
     let ox = 0, oz = 0, oy = 0, first = true, vcount = 0, prevOK = false;
     for (let r = 0; r < rows; r++) {
@@ -153,10 +199,12 @@ export function buildRoad(world) {
       const dup = route.dup[i];
       if (first) { ox = q.x; oy = q.y; oz = q.z; first = false; }
       const h = halfAt(i), P = roadProfile(h);
-      const base = vcount;
+      const base = vcount, meet = J && J.at(i);
       for (let k = 0; k < NP; k++) {
-        const [lat, dy] = P[k];
-        pos.push(q.x + q.rx * lat - ox, q.y + 0.04 + dy - oy, q.z + q.rz * lat - oz);
+        const [lat, dy] = P[k], x = q.x + q.rx * lat, z = q.z + q.rz * lat;
+        if (meet) J.sample(i, x, z, q.y, dy, jn);
+        pos.push(x - ox, q.y + 0.04 + (meet ? jn.rise : dy) - oy, z - oz);
+        join.push(meet ? jn.over : -9, meet ? jn.under : -9);
         nor.push(0, 1, 0);
         uv.push(lat, s - v0);
         road.push(surfAt(i), h, cont[i], s / CELL);
@@ -178,6 +226,7 @@ export function buildRoad(world) {
     g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setAttribute('aRoad', new THREE.Float32BufferAttribute(road, 4));
+    g.setAttribute('aJoin', new THREE.Float32BufferAttribute(join, 2));
     g.setIndex(idx);
     g.computeVertexNormals();
     g.computeBoundingSphere();
