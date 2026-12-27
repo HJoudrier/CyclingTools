@@ -32,7 +32,7 @@
   /** Éléments du HUD qu'on peut masquer (onglet « Affichage » du menu), dans l'ordre de l'onglet. */
   const WIDGETS = [
     { id: 'hr', label: 'Fréquence cardiaque' }, { id: 'power', label: 'Puissance' }, { id: 'draft', label: 'Abri (watts économisés)' },
-    { id: 'speed', label: 'Vitesse' }, { id: 'grade', label: 'Pente' }, { id: 'togo', label: 'Distance restante' },
+    { id: 'speed', label: 'Vitesse' }, { id: 'grade', label: 'Pente' }, { id: 'togo', label: 'Distance (parcourue ou restante)' },
     { id: 'dials', label: 'Compteurs du bas (effort, réserves, Accélérer, Freiner)' }, { id: 'rank', label: 'Ta place dans la course' },
     { id: 'time', label: 'Temps de course' }, { id: 'point', label: 'Prochain point (sprint, sommet, arrivée)' }, { id: 'wx', label: 'Météo à ta position' },
     { id: 'banner', label: 'Alertes de course (fringale, chute, W′ épuisé…)' },
@@ -68,6 +68,9 @@
     left: ['M15 6l-6 6 6 6'], right: ['M9 6l6 6-6 6'],
     bolt: ['M13 2 4 14h7l-1 8 9-12h-7z'],
     grade: ['M3 19 21 19 21 7z'],
+    speed: ['M5.6 18.4a9 9 0 1 1 12.8 0', 'M12 13l4-4'],
+    route: ['M6 21a2.5 2.5 0 1 0 0-5 2.5 2.5 0 1 0 0 5', 'M18 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 1 0 0 5', 'M8.5 18.5H16a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7.5'],
+    up: ['M6 15l6-6 6 6'],
     flag: ['M5 21V4', 'M5 4h12l-3 4 3 4H5'],
     son: ['M4 9v6h4l5 4V5L8 9z', 'M16 9a4 4 0 0 1 0 6', 'M18.5 6.5a8 8 0 0 1 0 11'],
     muet: ['M4 9v6h4l5 4V5L8 9z', 'M17 10l4 4', 'M21 10l-4 4'],
@@ -89,7 +92,7 @@
   ];
 
   const H = {};
-  const S = { mode: null, key: '', me: null, at: 0, rankAt: 0, menu: null, pausedByMenu: false, parked: [], pos: new Map(), pop: null, actsFor: null, fsDone: false, steerWarn: '',
+  const S = { mode: null, key: '', me: null, at: 0, rankAt: 0, menu: null, pausedByMenu: false, parked: [], pos: new Map(), pop: null, prof: false, profOf: null, profCps: null, actsFor: null, fsDone: false, steerWarn: '',
     feel: { wf: 1, hr: 0, zone: 'road', v: 0, crash: false }, beatAt: 0, rumbleAt: 0, beat: 0, vibeTimer: null };
   const E = {};                                  // éléments construits par build()
   let T = null, G = null;
@@ -209,16 +212,20 @@
 
   /* ---------- construction ---------- */
   function build() {
-    // en bas au centre, sans cadre : FC, puissance, vitesse, pente, distance restante
-    const info = (id, title, ico, ...unit) => {
-      const v = E[id] = h('b', null, '–');
-      return h('div', { class: `h3-info h3-w-${id}`, title }, h('span', { class: 'h3-val' }, ico, v, id === 'grade' ? h('small', null, '%') : null), h('span', { class: 'h3-unit' }, ...unit));
+    // en bas au centre, sans cadre : pente, FC, puissance en grand, vitesse, distance ; la pente ouvre le profil, la distance change de sens
+    const info = (id, title, ico, unit, onclick) => {
+      const v = E[id] = h('b', null, '–'), cls = `h3-info h3-w-${id}`;
+      const kids = [h('span', { class: 'h3-val' }, ico, v, id === 'grade' ? h('small', null, '%') : null), h('span', { class: 'h3-unit' }, ...unit)];
+      return onclick ? btn(cls + ' h3-tap', title, kids, onclick) : h('div', { class: cls, title }, ...kids);
     };
     E.heart = icon([HEART], 'h3-heart');
     E.draft = h('span', { class: 'h3-draft h3-w-draft', title: 'Watts que tu n\'as pas à dépenser grâce à l\'abri des autres coureurs' });
-    E.infos = h('div', { class: 'h3-infos' }, h('div', { class: 'h3-infos-row' },
-      info('hr', 'Fréquence cardiaque', E.heart, 'bpm'), info('power', 'Puissance', icon(ICON.bolt, 'h3-bolt'), 'W', E.draft), info('speed', 'Vitesse', null, 'km/h'),
-      info('grade', 'Pente à ta position', icon(ICON.grade), 'pente'), info('togo', 'Distance jusqu\'à l\'arrivée', icon(ICON.flag), 'km', h('span', { class: 'h3-long' }, ' restants'))));
+    E.togoIco = h('span', { class: 'h3-togo-ico' }); E.togoUnit = h('span');
+    E.gradeBtn = info('grade', 'Pente à ta position : afficher ou masquer le profil d\'élévation', icon(ICON.grade), ['pente', icon(ICON.up, 'h3-more-ico')], () => toggleProfile());
+    E.togoBtn = info('togo', 'Distance', E.togoIco, [E.togoUnit], () => { store.set('ui.hudDist', distDone() ? 'rest' : 'done'); update(true); });
+    E.prof = h('div', { class: 'h3-prof h3-w-grade', hidden: true, role: 'img', 'aria-label': 'Profil d\'élévation du parcours' });
+    E.infos = h('div', { class: 'h3-infos' }, h('div', { class: 'h3-infos-row' }, E.gradeBtn, info('hr', 'Fréquence cardiaque', E.heart, ['bpm']),
+      info('power', 'Puissance', icon(ICON.bolt, 'h3-bolt'), ['W', E.draft]), info('speed', 'Vitesse', icon(ICON.speed), ['km/h']), E.togoBtn));
     buildDials();
     // en haut à gauche : la place ; en équipe, le coureur piloté ; en option, temps, prochain point, météo
     E.rankN = h('b'); E.rankT = h('span');
@@ -243,7 +250,7 @@
     E.openers = { rank: E.posBtn, team: E.teamBtn, acts: E.radio, menu: E.menuBtn };
     E.edge = h('div', { class: 'h3-edge', 'aria-hidden': 'true' });
     E.rotate = h('div', { class: 'h3-rotate' }, icon(ICON.rotate), h('p', null, 'Tourne ton téléphone : la course se joue en paysage.'));
-    E.root = h('div', { class: 'h3', hidden: true }, E.edge, h('div', { class: 'h3-shade', 'aria-hidden': 'true' }), E.infos, E.dialL, E.dialR, E.tl, ...Object.values(E.pops), E.tools, E.rotate);
+    E.root = h('div', { class: 'h3', hidden: true }, E.edge, h('div', { class: 'h3-shade', 'aria-hidden': 'true' }), E.prof, E.infos, E.dialL, E.dialR, E.tl, ...Object.values(E.pops), E.tools, E.rotate);
     // tous les messages (alerte, infobulles, demandes d'accès, consignes de séance) dans une colonne sur le côté : rien au milieu de la route
     E.warn = h('div', { class: 'h3-warn', role: 'alert', hidden: true });
     E.side = h('div', { class: 'h3-side' }, E.warn, $('#live-requests'), $('#hud-banner'), $('#toasts'));
@@ -408,13 +415,89 @@
   }
 
   /* ---------- affichage ---------- */
+  /** Distance affichée en bas : parcourue ('done') ou restante (par défaut) ; le choix est gardé (ui.hudDist). */
+  const distDone = () => store.state.ui.hudDist === 'done';
+
+  /* ---------- profil d'élévation, en haut de l'écran (la pente l'ouvre et le ferme) ---------- */
+  const PROF_BARS = 90, PROF_BASE = 90, PROF_TOP = 8, PROF_SPAN = 80; // tranches colorées ; bas et haut de la courbe (sur 100) ; écart d'altitude minimal (m) : un parcours plat reste plat
+  /** Dessin du profil : altitudes régulières ele (pas step, longueur L) → courbe en % du cadre, tranches de même pente, dénivelé positif cumulé. */
+  function profileShape(ele, step, L) {
+    const n = ele.length, up = new Float32Array(n);
+    let lo = Infinity, hi = -Infinity;
+    for (let i = 0; i < n; i++) { lo = Math.min(lo, ele[i]); hi = Math.max(hi, ele[i]); if (i) up[i] = up[i - 1] + Math.max(0, ele[i] - ele[i - 1]); }
+    const span = Math.max(PROF_SPAN, hi - lo);
+    const at = (a, s) => { const x = U.clamp(s / step, 0, n - 1), i = Math.min(n - 2, Math.floor(x)); return n < 2 ? a[0] : a[i] + (a[i + 1] - a[i]) * (x - i); };
+    const y = (e) => PROF_BASE - (PROF_BASE - PROF_TOP) * (e - lo) / span;
+    const eleAt = (s) => at(ele, s), p = (s) => `${(s / L * 100).toFixed(2)} ${y(eleAt(s)).toFixed(2)}`;
+    const bars = [], line = [p(0)];
+    for (let k = 0; k < PROF_BARS; k++) {
+      const a = L * k / PROF_BARS, m = L * (k + 0.5) / PROF_BARS, b = L * (k + 1) / PROF_BARS, color = PYR.charts.gradeColor((eleAt(b) - eleAt(a)) / (b - a));
+      const last = bars[bars.length - 1];
+      if (last && last.color === color) { last.pts.push(p(m), p(b)); last.b = b; } else bars.push({ a, b, color, pts: [p(a), p(m), p(b)] });
+      line.push(p(m), p(b));
+    }
+    return { L, eleAt, y: (s) => y(eleAt(s)), upLeft: (s) => Math.max(0, up[n - 1] - at(up, s)), line: 'M' + line.join('L'),
+      bars: bars.map((x) => ({ color: x.color, d: `M${(x.a / L * 100).toFixed(2)} 100L${x.pts.join('L')}L${(x.b / L * 100).toFixed(2)} 100Z` })) };
+  }
+  H.profileShape = profileShape;
+
+  function toggleProfile() { S.prof = !S.prof; update(true); }
+
+  function buildProfile(c) {
+    const P = E.profShape = profileShape(c.ele, c.step, c.length), svg = node('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' });
+    for (const x of P.bars) svg.append(node('path', { d: x.d, fill: x.color }));
+    // la partie déjà parcourue s'assombrit, sous la courbe seulement
+    const clip = node('clipPath', { id: 'h3-prof-clip' }); clip.append(node('path', { d: P.line + 'V100H0Z' }));
+    E.profDone = node('path', { d: '', class: 'h3-prof-done', 'clip-path': 'url(#h3-prof-clip)' });
+    svg.append(clip, E.profDone, node('path', { d: P.line, class: 'h3-prof-line' }));
+    E.profAlt = h('b'); E.profUp = h('b'); E.profDot = h('i', { class: 'h3-prof-dot' });
+    // sprints et sommets classés : un trait, et leur nom s'il y a la place
+    const marks = [];
+    let free = -1;
+    for (const cp of (G.cps || []).filter((x) => x.type !== 'finish')) {
+      const x = cp.s / P.L * 100, name = cp.type === 'sprint' ? 'S' : PYR.classif.catOf(cp.cat).short.replace(' cat.', '');
+      const m = h('span', { class: 'h3-prof-mark ' + cp.type }, x >= free && x < 97 ? h('em', null, name) : null);
+      m.style.left = x.toFixed(2) + '%';
+      if (x >= free) free = x + 7;
+      marks.push(m);
+    }
+    D.clear(E.prof);
+    E.prof.append(h('div', { class: 'h3-prof-head' }, h('span', null, h('span', { class: 'h3-long' }, 'Altitude '), h('span', { class: 'h3-short' }, 'Alt. '), E.profAlt), h('span', null, 'D+ ', h('span', { class: 'h3-long' }, 'restant '), E.profUp)), h('div', { class: 'h3-prof-box' }, svg, ...marks, E.profDot));
+  }
+
+  function renderProfile(s) {
+    const c = G.ctx && G.ctx.course, open = S.prof && !!c && c.length > 0;
+    if (E.prof.hidden !== !open) { E.prof.hidden = !open; E.root.toggleAttribute('data-prof', open); }
+    if (E.gradeBtn.getAttribute('aria-expanded') !== String(open)) E.gradeBtn.setAttribute('aria-expanded', String(open));
+    if (!open) return;
+    if (S.profOf !== c.ele || S.profCps !== G.cps) { S.profOf = c.ele; S.profCps = G.cps; buildProfile(c); }
+    const P = E.profShape, at = U.clamp(s.s, 0, P.L), x = (at / P.L * 100).toFixed(2);
+    txt(E.profAlt, `${fmt(P.eleAt(at), 0)} m`);
+    txt(E.profUp, `${fmt(P.upLeft(at), 0)} m`);
+    if (E.profX !== x || !E.profDot.style.left) {
+      E.profX = x;
+      E.profDone.setAttribute('d', `M0 0H${x}V100H0Z`);
+      E.profDot.style.left = x + '%'; E.profDot.style.top = P.y(at).toFixed(2) + '%';
+    }
+  }
+
   function renderInfos(s) {
     txt(E.hr, Number.isFinite(s.hrBpm) ? fmt(s.hrBpm, 0) : '–');
     txt(E.power, fmt(s.p, 0));
     E.power.classList.toggle('cap', !!s.capped);
+    E.power.classList.toggle('long', s.p >= 999.5);
     txt(E.speed, fmt(s.v, 1));
     txt(E.grade, fmt(s.grade, 1).replace('-', '−'));
-    txt(E.togo, fmt(s.rest / 1000, s.rest < 99950 ? 1 : 0));
+    const done = distDone(), dist = done ? s.s : s.rest;
+    txt(E.togo, fmt(dist / 1000, dist < 99950 ? 1 : 0));
+    if (E.togoBtn.dataset.done !== String(done)) {
+      E.togoBtn.dataset.done = String(done);
+      D.clear(E.togoIco); E.togoIco.append(icon(done ? ICON.route : ICON.flag));
+      D.clear(E.togoUnit); E.togoUnit.append('km ', h('span', { class: 'h3-long' }, done ? 'parcourus' : 'restants'), h('span', { class: 'h3-short' }, done ? 'faits' : 'rest.'));
+      E.togoBtn.title = done ? 'Distance parcourue : afficher la distance restante' : 'Distance restante : afficher la distance parcourue';
+      E.togoBtn.setAttribute('aria-label', E.togoBtn.title);
+    }
+    renderProfile(s);
     const dr = Number(s.draft) || 0;
     E.draft.hidden = dr < 3;
     if (dr >= 3) txt(E.draft, `abri −${fmt(dr, 0)}`);
@@ -472,6 +555,8 @@
     E.posBtn.hidden = !(p && s.total > 1);
     if (!E.posBtn.hidden) { if (E.rankN.dataset.p !== String(p)) { E.rankN.dataset.p = String(p); D.clear(E.rankN); E.rankN.append(String(p), h('sup', null, p === 1 ? 'er' : 'e')); } txt(E.rankT, `/ ${s.total}`); }
     E.team.hidden = !team;
+    E.root.toggleAttribute('data-team', team);
+    E.side.classList.toggle('team', team);
     if (team) {
       txt(E.meName, String(me.name).split(/\s+/)[0]);
       for (const [b, dir, where] of [[E.prev, -1, 'derrière'], [E.next, 1, 'devant']]) {
@@ -482,6 +567,14 @@
     }
     // la radio : l'action en cours, avec le temps ou la distance qui restent
     const b = Tac.brief(me, G.rules || {});
+    // sur téléphone, le bouton ne montre que le dessin de l'action choisie (le casque quand il n'y en a pas)
+    const act = S.mode === 'phone' && !me.incident && !G.auto ? ACTIONS.find((a) => a.id === b.id) : null;
+    if (E.radio.dataset.act !== (act ? act.id : '')) {
+      E.radio.dataset.act = act ? act.id : '';
+      E.radio.replaceChild(icon(act ? act.d : ICON.radio), E.radio.firstChild);
+      E.radio.title = act ? `Radio, action en cours : ${act.label}` : 'Radio : choisis ce que fait ton coureur';
+      E.radio.setAttribute('aria-label', E.radio.title);
+    }
     txt(E.radioTxt, me.incident ? (me.incident.type === 'crash' ? 'Chute !' : 'Crevaison !') : G.auto ? 'Pilote auto' : SHORT[b.id] || 'Radio');
     txt(E.radioX, me.incident || G.auto ? '' : b.left);
   }
@@ -522,7 +615,9 @@
     mirror(E.point, $('#hud-next'));
     mirror(E.wx, $('#hud-wx'));
     const pr = prefs();
-    E.side.classList.toggle('low', pr.time !== false || (pr.point !== false && !E.point.hidden) || (pr.wx !== false && !E.wx.hidden));
+    const more = pr.time !== false || (pr.point !== false && !E.point.hidden) || (pr.wx !== false && !E.wx.hidden);
+    E.side.classList.toggle('low', more);
+    E.root.toggleAttribute('data-more', more);
     renderSteer();
     if (!s) return;
     const key = riders().map((r) => r.id).join('|') + '#' + (G.race ? G.race.seed : '');

@@ -34,12 +34,18 @@ body[data-hud="overlay"] .side .keys, body[data-hud="overlay"] #game-side-charts
 .h3-side .live-requests { pointer-events: auto; }
 .h3-warn { padding: 7px 12px; border-radius: 10px; background: #c9353a; color: #fff; font-size: 13px; font-weight: 700; line-height: 1.3; }
 .h3-warn[hidden] { display: none; }
-/* téléphone : entre la place et le compteur de gauche */
-body[data-race="phone"] .h3-side { left: max(10px, env(safe-area-inset-left)); top: calc(max(8px, env(safe-area-inset-top)) + 50px); width: clamp(150px, 25vw, 220px); max-height: calc(100% - 218px); }
+/* téléphone : entre la place et le compteur de gauche ; --lc : largeur de cette colonne (messages, coureur piloté) */
+body[data-race="phone"] { --lc: clamp(168px, 25vw, 220px); }
+body[data-race="phone"] .h3-side { left: max(10px, env(safe-area-inset-left)); top: calc(max(8px, env(safe-area-inset-top)) + 50px); width: calc(var(--lc) - 4px); max-height: calc(100% - 218px); }
 body[data-race="phone"] .h3-side.low { top: calc(max(8px, env(safe-area-inset-top)) + 68px); }
+/* en équipe, la place est sous le coureur piloté : les messages commencent plus bas */
+body[data-race="phone"] .h3-side.team { top: calc(max(8px, env(safe-area-inset-top)) + 88px); max-height: calc(100% - 112px - clamp(128px, 17.5vw, 148px)); }
+body[data-race="phone"] .h3-side.team.low { top: calc(max(8px, env(safe-area-inset-top)) + 106px); max-height: calc(100% - 130px - clamp(128px, 17.5vw, 148px)); }
 body[data-race="phone"] .h3-side .hud-banner, body[data-race="phone"] .h3-side .toast, body[data-race="phone"] .h3-warn { padding: 6px 10px; font-size: 12px; line-height: 1.3; }
 body[data-race="phone"] .h3-side .toast:nth-last-child(n+3) { display: none; }
 @media (max-width: 700px) { body[data-race="phone"] .h3-side .toast:nth-last-child(n+2) { display: none; } }
+/* écran très bas, en équipe : la place d'un seul message ; l'alerte passe avant */
+@media (max-height: 350px) { body[data-race="phone"] .h3-side.team .hud-banner:not([hidden]) ~ .toasts, body[data-race="phone"] .h3-side.team .toast:nth-last-child(n+2) { display: none; } }
 /* séance : la consigne occupe la gauche, les messages passent à droite, sous le menu */
 body[data-seance] .h3-side { left: auto; right: max(10px, env(safe-area-inset-right)); top: calc(max(10px, env(safe-area-inset-top)) + 52px); }
 
@@ -85,14 +91,48 @@ body[data-h3-monde] .h3, body[data-h3-monde] .hud-banner { display: none !import
 .h3-val { display: flex; align-items: center; gap: calc(4 * var(--u)); font-size: calc(23 * var(--u)); line-height: 1.1; letter-spacing: -0.02em; }
 .h3-val .h3-ico { width: calc(19 * var(--u)); height: calc(19 * var(--u)); filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8)); }
 .h3-unit { font-size: max(12px, 12 * var(--u)); font-weight: 700; }
-.h3-w-speed { width: calc(116 * var(--u)); }
+.h3-w-power { width: calc(116 * var(--u)); }
+.h3-w-grade { width: calc(90 * var(--u)); }
+.h3-w-hr { width: calc(74 * var(--u)); }
 .h3-val small { font-size: max(12px, 0.62em); font-weight: 700; align-self: flex-end; line-height: 1.7; }
-.h3-w-speed .h3-val { font-size: calc(42 * var(--u)); line-height: 1; margin-bottom: calc(5 * var(--u)); }
+.h3-w-power .h3-val { font-size: calc(42 * var(--u)); line-height: 1; margin-bottom: calc(5 * var(--u)); }
 .h3-val .h3-heart { fill: #ff5a5f; stroke: none; transform-origin: 50% 55%; }
 .h3-val .h3-bolt { color: var(--h3-effort); fill: var(--h3-effort); stroke-width: 1.5; }
+.h3-w-power .h3-bolt { margin-left: calc(-23 * var(--u)); } /* hors du compte : le nombre reste centré */
+.h3-w-power .long { font-size: 0.83em; }
 .h3-val .cap { color: var(--h3-low); }
 .h3-draft { margin-left: 4px; color: #a6f5b6; }
-@media (max-width: 760px) { .h3-long { display: none; } }
+/* pente et distance se touchent : la zone à toucher déborde du texte (44 px de haut) */
+.h3 .h3-tap { position: relative; padding: 0; border: 0; background: none; text-shadow: inherit; line-height: inherit; min-height: 44px; justify-content: flex-end; }
+.h3-tap::after { content: ""; position: absolute; inset: -6px calc(-4 * var(--u)); }
+.h3-tap[aria-expanded="true"] { color: var(--h3-effort); }
+.h3-tap .h3-unit { display: flex; align-items: center; gap: 0.25em; white-space: pre; }
+.h3-togo-ico { display: flex; }
+.h3-unit .h3-more-ico { width: 13px; height: 13px; stroke-width: 3; transition: transform 0.15s; }
+.h3-tap[aria-expanded="true"] .h3-more-ico { transform: rotate(180deg); }
+.h3-short { display: none; }
+@media (max-width: 760px) { .h3-long { display: none; } .h3-short { display: inline; } }
+
+/* profil d'élévation : en haut au centre, entre la place (et la colonne des messages) et la radio ; les informations du bas ne bougent pas.
+   Toujours au milieu de l'écran, encoche ou non ; --ps : place laissée de chaque côté. Il laisse passer les touchers et voir le paysage. */
+.h3-prof { --ps: 320px; position: absolute; top: var(--mt); left: 50%; transform: translateX(-50%); width: min(1300px, 100% - 2 * (max(var(--ml), var(--mr)) + var(--ps))); height: clamp(110px, 17vh, 170px); box-sizing: border-box; padding: 4px 10px 8px; border-radius: 12px;
+  display: flex; flex-direction: column; background: rgba(14, 17, 22, 0.45); text-shadow: var(--h3-shadow); pointer-events: none; }
+.h3[data-team] .h3-prof { --ps: 360px; }
+.h3[data-mode="phone"] .h3-prof { --ps: calc(var(--lc) + 8px); height: clamp(84px, 25vh, 104px); padding: 2px 8px 6px; }
+.h3-prof-head { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; font-weight: 600; line-height: 1.5; white-space: nowrap; }
+.h3-prof-box { position: relative; flex: 1 1 auto; min-height: 0; }
+.h3[data-mode="phone"] .h3-prof-head { font-size: 12px; }
+/* ordinateur, ligne facultative affichée (temps, prochain point, météo) : le profil passe dessous. Téléphone : elle reste dans la colonne de gauche, sans le prochain point, que le profil montre */
+body:not([data-seance]) .h3[data-more]:not([data-mode="phone"]) .h3-prof { top: calc(var(--mt) + 72px); }
+.h3[data-mode="phone"][data-prof] .h3-more { max-width: var(--lc); overflow: hidden; white-space: nowrap; }
+.h3[data-mode="phone"][data-prof] .h3-w-point { display: none; }
+.h3-prof svg { display: block; width: 100%; height: 100%; border-radius: 4px; }
+.h3-prof-line { fill: none; stroke: #fff; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.h3-prof-done { fill: rgba(14, 17, 22, 0.55); }
+.h3-prof-dot { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; box-sizing: border-box; border-radius: 50%; background: var(--h3-effort); border: 2px solid #111; box-shadow: 0 0 0 1.5px #fff; }
+.h3-prof-mark { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1.5px dashed rgba(255, 255, 255, 0.85); }
+.h3-prof-mark:empty { top: 14px; } /* trop près du précédent pour porter son nom : il s'arrête dessous */
+.h3-prof-mark em { position: absolute; left: 3px; top: 0; font-size: 12px; font-style: normal; font-weight: 800; line-height: 1; }
 
 /* ---------- les deux compteurs ---------- */
 .h3-dial { position: absolute; bottom: var(--mb); width: var(--d); height: var(--d); }
@@ -164,6 +204,16 @@ body[data-h3-monde] .h3, body[data-h3-monde] .hud-banner { display: none !import
 .h3 .h3-team > button { height: 44px; min-width: 40px; padding: 0 6px; border: 0; border-radius: 12px; background: none; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; font-weight: 700; }
 .h3 .h3-nav:disabled { opacity: 0.35; cursor: default; }
 .h3-teambtn > span { max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* téléphone : le coureur piloté tout en haut à gauche, sa place dessous ; la radio n'est qu'un dessin, celui de l'action en cours */
+.h3[data-mode="phone"][data-team] .h3-tlrow { flex-direction: column-reverse; align-items: flex-start; gap: 0; }
+.h3[data-mode="phone"] .h3-tl { left: var(--ml); }
+.h3[data-mode="phone"] .h3-pos, .h3[data-mode="phone"] .h3-more { padding-left: 4px; }
+.h3[data-mode="phone"] .h3-team { max-width: var(--lc); box-sizing: border-box; }
+.h3[data-mode="phone"] .h3-teambtn { min-width: 0; }
+.h3[data-mode="phone"] .h3-radio > span { display: none; }
+.h3[data-mode="phone"] .h3-tool { width: 46px; padding: 0; }
+.h3[data-mode="phone"] .h3-radio .h3-ico { width: 24px; height: 24px; }
+.h3[data-mode="phone"] .h3-radio:not([data-act=""], [aria-expanded="true"]) { color: var(--h3-effort); border-color: var(--h3-effort); }
 .h3-tools { position: absolute; right: var(--mr); top: var(--mt); display: flex; gap: 8px; z-index: 6; }
 .h3 .h3-tool { height: 44px; min-width: 44px; padding: 0 11px; border: 1px solid var(--h3-line); border-radius: 12px; background: var(--h3-bg); display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 14px; font-weight: 700; white-space: nowrap; }
 .h3-radio-x { color: var(--h3-effort); }
@@ -178,6 +228,7 @@ body[data-h3-monde] .h3, body[data-h3-monde] .hud-banner { display: none !import
 .h3-pop-rank, .h3-pop-team { left: var(--ml); }
 .h3-pop-acts, .h3-pop-menu { right: var(--mr); }
 .h3-pop-rank { width: 260px; }
+.h3[data-mode="phone"][data-team] .h3-pop-rank { top: calc(var(--mt) + 90px); max-height: calc(100% - var(--mt) - 98px); }
 .h3-pop-team { width: 340px; }
 .h3-pop-acts { width: 260px; display: grid; }
 .h3-pop-acts.mate { width: 320px; }
