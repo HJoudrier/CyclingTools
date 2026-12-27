@@ -155,7 +155,7 @@ export function advance(a, o, dt, c) {
   a.look.step(yaw + 0.05 * drift(a.t * 0.8, a.h % 97), dt);
   // à bloc, la tête tombe entre les épaules, puis se relève pour regarder la route
   const drop = ease(0.75, 1.05, a.effort) * (Math.sin(a.t * 0.55 + a.h % 13) > 0.25 ? 1 : 0.25);
-  a.nod.step(0.3 * drop * S.head * (a.glanceEnd > 0 ? 0.2 : 1) + 0.1 * a.sprint.x - 0.2 * a.vic.x + (M === 'finished' ? 0.22 : 0), dt);
+  a.nod.step(0.3 * drop * S.head * (a.glanceEnd > 0 ? 0.2 : 1) * (1 - 0.7 * clamp(a.sprint.x, 0, 1)) + 0.02 * a.sprint.x - 0.2 * a.vic.x + (M === 'finished' ? 0.22 : 0), dt);
   a.blinkT -= dt;
   if (a.blinkT < 0) a.blinkT = 1.6 + a.rnd() * 3.6;
   a.blink = a.blinkT < 0.14 ? Math.sin(a.blinkT / 0.14 * Math.PI) : 0;
@@ -176,6 +176,8 @@ export function advance(a, o, dt, c) {
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _v = new THREE.Vector3(), _ax = new THREE.Vector3(), _one = new THREE.Vector3(1, 1, 1);
 const lerpP = (p, q, t) => p.clone().lerp(q, t);
 const DOWN = -0.3;
+/** Sprint : hauteur (m) des épaules au-dessus du cintre. */
+const SPRINT_H = 0.24;
 
 /** Fait passer une main (en place) de sa prise à une autre : k de 0 à 1. */
 export const mixGrip = (g, to, k) => { g.W.lerp(to.W, k); g.q.slerp(to.q, k); return g; };
@@ -224,11 +226,18 @@ export function poseRider(M, a, D, base, dt) {
     const x = clamp(s.x, 0, 1) * (1 - st1), to = ride[k]; if (x < 0.001) continue;
     P.pelvis.lerp(to.pelvis, x); P.shoulder.lerp(to.shoulder, x); P.grips.forEach((g, i) => mixGrip(g, to.grips[i], x));
   }
+  let low1 = 0;      // part du sprint ramassé
   if (tp > 0.001) { P.shoulder.lerp(M.plans.tops.shoulder, tp); P.grips.forEach((g, i) => mixGrip(g, M.plans.tops.grips[i], tp)); }
   if (sp > 0.001) {
-    // sprint : mains en bas du cintre, dos plat, épaules au-dessus des poignets
-    P.pelvis.y += 0.012 * sp; P.shoulder.y -= 0.115 * sp; P.shoulder.z += 0.035 * sp;
-    if (S.drops) P.grips.forEach((g, i) => mixGrip(g, S.drops[i], sp));
+    // sprint : ramassé, mains en bas du cintre, dos à plat, la poitrine juste au-dessus du cintre, coudes très pliés et ouverts ; sans creux
+    // au cintre, le buste s'abaisse seulement
+    P.pelvis.y += 0.012 * sp;
+    if (S.drops) {
+      const y = L.cockpit.by + SPRINT_H, dy = clamp(y - P.pelvis.y, -0.2, 0.3);
+      P.shoulder.lerp(V(0, P.pelvis.y + dy, P.pelvis.z + Math.sqrt(mo.torso * mo.torso - dy * dy)), sp);
+      P.grips.forEach((g, i) => mixGrip(g, S.drops[i], sp));
+      P.bends = [-1, 1].map((sx) => elbowPole().lerp(V(sx * 0.42, -0.45, -0.75), sp).normalize()); low1 = sp;
+    } else { P.shoulder.y -= 0.115 * sp; P.shoulder.z += 0.035 * sp; }
   }
   if (low > 0.001) { P.shoulder.y -= 0.05 * low; P.shoulder.z += 0.018 * low; }
   if (tk > 0.01) {
@@ -244,7 +253,7 @@ export function poseRider(M, a, D, base, dt) {
   // les cuisses), les épaules presque pas ; les bras se plient un peu quand le cintre s'éloigne
   const up = (a.sway || 0) * st1;
   for (const [p, k] of [[P.pelvis, 0.7], [P.shoulder, 0.9]]) { const { x, y } = p, cu = Math.cos(up * k), su = Math.sin(up * k); p.x = x * cu + y * su; p.y = y * cu - x * su; }
-  P.shoulder.y -= 0.34 * Math.abs(up); P.shoulder.x += a.shoulder.x * 0.12 * (1 - st1);
+  P.shoulder.y -= 0.34 * Math.abs(up) * (1 - 0.7 * low1); P.shoulder.x += a.shoulder.x * 0.12 * (1 - st1);
   // en virage, le buste se porte un peu vers l'intérieur
   P.shoulder.x += clamp(-a.roll, -0.5, 0.5) * 0.06 * (1 - st1);
   if (a.bar) { _q.setFromAxisAngle(_ax.copy(L.htTop).sub(L.htBot).normalize(), a.bar); for (const g of P.grips) { steerPoint(g.W, L, a.bar); g.q.premultiply(_q); } }
@@ -252,7 +261,7 @@ export function poseRider(M, a, D, base, dt) {
   const inner = a.roll < 0 ? 1 : 0, open = moving ? 0 : ss(0.16, 0.4, Math.abs(a.roll));
   const jo = {
     look: a.look.x * 0.35, roll: 0.03 * Math.cos(c) * moving * (1 - st1) + up, stand: st1, upright: up, shRoll: a.shoulder.x * (1 - 0.4 * tk) + up, shYaw: a.look.x * 0.05,
-    headDown: 0.5 * a.nod.x, kneeOut: [inner === 0 ? open : 0, inner === 1 ? open : 0],
+    headDown: 0.5 * a.nod.x + 1.6 * low1, kneeOut: [inner === 0 ? open : 0, inner === 1 ? open : 0],
   };
   /* --- victoire : buste redressé, bras levés en V (ou un poing) --- */
   if (vic > 0.001) {
@@ -295,7 +304,7 @@ export function poseRider(M, a, D, base, dt) {
     if (b === B.head) {
       // la tête tourne, s'incline et reste droite quand le vélo penche ; pivot à la base du crâne
       const tilt = clamp(-0.55 * (a.roll + (a.sway || 0) - up), -0.4, 0.4) - 0.25 * a.look.x * 0.3;
-      _q.setFromEuler(new THREE.Euler(1.1 * a.nod.x - a.headBack - 0.06 * tk, a.look.x * 0.75, tilt, 'YXZ'));
+      _q.setFromEuler(new THREE.Euler(1.1 * a.nod.x - a.headBack - 0.06 * tk - 0.36 * low1, a.look.x * 0.75, tilt, 'YXZ'));
       _v.copy(J.neck).lerp(J.head, 0.35);
       _m2.compose(_v, _q, _one).multiply(new THREE.Matrix4().makeTranslation(-_v.x, -_v.y, -_v.z));
       _m.premultiply(_m2);

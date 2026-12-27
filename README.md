@@ -246,7 +246,7 @@ Chaque coureur, joueur compris, change tout seul de position selon son effort (p
 | **Mains en bas du cintre** | descente, ou plus de 45 km/h bien au-dessus de la puissance critique | × 0,95 |
 | **Recroquevillé** | descente rapide sans pédaler | × 0,92 |
 | **Danseuse** | côte raide, à bloc | × 1,05 |
-| **Sprint** : hors selle, mains en bas | sprint | × 0,98 |
+| **Sprint** : hors selle, ramassé, mains en bas, dos à plat, poitrine et tête juste au-dessus du cintre | sprint | × 0,95 |
 
 - Le CdA de la tenue vaut pour « bras fléchis » ; les écarts sont **volontairement modestes** (quelques watts). Des prolongateurs gardent leur position ; un cintre plat n'a pas de mains en bas ; qui a choisi « mains en bas » dans sa tenue n'y gagne rien de plus.
 - Une position doit rester la bonne quelques secondes avant d'être prise (de 1 s pour les mains en bas à 7 s pour se relever), et chaque coureur a son temps de réaction : le peloton ne bouge pas d'un bloc.

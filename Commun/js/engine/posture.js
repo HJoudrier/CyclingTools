@@ -8,7 +8,7 @@
  *   drops   mains en bas du cintre : descente, ou très grande vitesse avec beaucoup de puissance ;
  *   tuck    recroquevillé, sans pédaler, dans une descente rapide ;
  *   stand   en danseuse, dans une côte raide à bloc ;
- *   sprint  hors selle, mains en bas du cintre.
+ *   sprint  hors selle, ramassé : mains en bas, dos à plat, poitrine et tête juste au-dessus du cintre.
  *
  * L'aérodynamisme suit : la position choisie dans la tenue vaut pour « bras fléchis » (facteur 1) ; se relever freine un peu plus, se coucher un
  * peu moins. Les écarts sont volontairement modestes (un tiers à la moitié de ceux d'une soufflerie) : un petit avantage, pas une autre course.
@@ -17,7 +17,7 @@
   'use strict';
 
   /** Facteur de CdA (vélo compris) de chaque position ; le même pour le joueur et les coureurs virtuels. */
-  const CDA = { relax: 1.05, hoods: 1.02, aero: 1, drops: 0.95, tuck: 0.92, stand: 1.05, sprint: 0.98 };
+  const CDA = { relax: 1.05, hoods: 1.02, aero: 1, drops: 0.95, tuck: 0.92, stand: 1.05, sprint: 0.95 };
   const IDS = Object.keys(CDA);
   /** Secondes pendant lesquelles une position doit rester la bonne avant qu'on la prenne : on ne se couche ni ne se relève à la moindre hésitation. */
   const WAIT = { relax: 7, hoods: 3, aero: 5, drops: 1, tuck: 1, stand: 1, sprint: 0 };

@@ -98,3 +98,18 @@ test('le coureur 3D prend la position : bras à angle droit, mains en bas, buste
     for (const x of [aero, drops, tuck]) assert.ok(x.knee > 0.06, `${n} : genou à ${x.knee.toFixed(2)} m du coude`);
   }
 });
+
+test('sprint ramassé : dos à plat, poitrine et tête juste au-dessus du cintre, coudes très pliés', async () => {
+  const K = await imp('bike.js'), B = await imp('body.js'), A = await imp('rider-anim.js');
+  for (const sex of ['m', 'f']) for (const frame of ['aero', 'endurance', 'gravel']) {
+    const L = K.frameLayout(frame), morph = B.morphology(sex), seat = K.plan(L, 'hoods', false, morph), ride = Object.fromEntries(['neutral', 'cruise', 'tops', 'aero', 'drops'].map((k) => [k, K.plan(L, k, false, morph)]));
+    const M = { plans: { seat, stand: K.plan(L, 'hoods', true, morph), tops: ride.tops, ride }, morph, layout: L, restInv: B.restInverse(B.restJoints(seat, L.BB, morph)), hair: null }, D = new Float32Array(16 * 64), a = A.newState(12345, 0, 0), n = `${sex} ${frame}`;
+    for (let i = 0; i < 300; i++) {
+      a.drinkT = 99; A.advance(a, { v: 17, P: 900, pos: 'sprint' }, 1 / 30, { cp: 280, grade: 0, kappa: 0, toLine: 1e9, win: 0 }); const J = A.poseRider(M, a, D, 0, 1 / 30); if (i < 120) continue;
+      const by = L.cockpit.by, back = Math.atan2(J.neck.y - J.pelvis.y, J.neck.z - J.pelvis.z) * 57.3; let sh = (J.shL.y + J.shR.y) / 2 - by;
+      assert.ok(Math.abs(back) < 10, `${n} : dos à ${back.toFixed(0)}°`); assert.ok(sh > 0.15 && sh < 0.27, `${n} : épaules à ${sh.toFixed(2)} m du cintre`);
+      assert.ok(J.head.y - by < 0.32 && J.head.y - by > 0.2, `${n} : tête à ${(J.head.y - by).toFixed(2)} m du cintre`);
+      for (const s of ['L', 'R']) { const e = J['sh' + s].clone().sub(J['el' + s]).angleTo(J['wr' + s].clone().sub(J['el' + s])) * 57.3; assert.ok(e > 40 && e < 95, `${n} : coude à ${e.toFixed(0)}°`); assert.ok(J['kn' + s].distanceTo(J['el' + s]) > 0.12, `${n} : genou contre le coude`); }
+    }
+  }
+});
