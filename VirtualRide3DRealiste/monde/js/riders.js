@@ -16,6 +16,7 @@ import { bodyMaterial, faceTraits, kitAtlas, packTint, COL, ST, ROW_W } from './
 import { bikeMaterial, veilGeometry, veilMaterial, PIECE } from './rider-bike.js';
 import { newState, advance, poseRider } from './rider-anim.js';
 import { attitude } from './attitude.js';
+import { proFace } from './pro-faces.js';
 import { ponytailInverse, ponytailRest, Ponytail } from './hair.js';
 import { Crowd, CROWD_ROWS } from './rider-crowd.js';
 import { tier } from './quality.js';
@@ -99,6 +100,7 @@ class Casters {
 
 const TEAM_PATTERNS = [1, 2, 3, 4, 5, 6, 0, 2];
 const hex = (c) => { const col = new THREE.Color(c); return [col.r, col.g, col.b]; };
+const NO_LOOK = [0, 0, 0, 0];      // cheveux, barbe, iris, sourcils au hasard
 const SKINS = ['#dba383', '#cf9571', '#b97f5c', '#9a6644', '#74462b', '#e2b091'].map((c) => hex(c));   // teints hâlés des coureurs
 
 /* ---------------------------------------------------------------- les coureurs */
@@ -270,11 +272,21 @@ export class Riders {
     Object.assign(a, {
       stand: 0, pony: new Ponytail(), v: 0, lod: 0, lodOld: 0, lodT: 1, far: false, seen: false, speck: false, col: null, colSrc: '',
       B: new Float32Array(COL.N * 16), M: new THREE.Matrix4(), parts: [0, 1, 2, 3].map(() => new THREE.Matrix4()), age: -1,
-      skin: SKINS[a.h % SKINS.length], number: 2 + (a.h >>> 7) % 217, face: faceTraits(a.h),
+      number: 2 + (a.h >>> 7) % 217,
       body: { aTint: [0, 0, 0, 0], aWho: [0, 1, 0] }, bike: { aPaint: [0, 0, 0, 1], aPaint2: [0, 0, 0, 0] },
     });
     this.state.set(o.id, a);
+    this._face(a, o.name);
     return a;
+  }
+
+  /** Le visage du coureur : le sien s'il court au World Tour (js/pro-faces.js), sinon celui tiré de son identité. */
+  _face(a, name) {
+    a.faceOf = name;
+    const p = proFace(name);
+    a.pro = !!p; a.hues = p ? p.look : NO_LOOK; a.skin = p ? hex(p.skin) : SKINS[a.h % SKINS.length];
+    a.face = p ? p.face : faceTraits(a.h);
+    a.colSrc = '';
   }
 
   // couleurs d'un coureur (recalculées si sa couleur change)
@@ -285,7 +297,7 @@ export class Riders {
     const col = hex(o.color || '#6f6d66'), acc = isMe ? hex('#1d1a2b') : accentOf(col, a.h), helmet = isMe ? col : a.h % 2 ? [0.8, 0.8, 0.8] : col, V = a.body;
     const paint = isMe ? hex(o.bikeColor || '#22252b') : col, paint2 = isMe ? col : acc;
     for (let k = 0; k < 3; k++) { a.bike.aPaint[k] = paint[k]; a.bike.aPaint2[k] = paint2[k]; }
-    V.aTint[0] = packTint(col); V.aTint[1] = packTint(acc); V.aTint[2] = packTint(helmet); V.aTint[3] = packTint(isMe ? SKINS[1] : a.skin);
+    V.aTint[0] = packTint(col); V.aTint[1] = packTint(acc); V.aTint[2] = packTint(helmet); V.aTint[3] = packTint(isMe && !a.pro ? SKINS[1] : a.skin);
     // motif du maillot ; + 10 : pas de barbe
     V.aWho[2] = (isMe ? 1 : TEAM_PATTERNS[a.h % TEAM_PATTERNS.length]) + (sex === 'f' ? 10 : 0);
   }
@@ -329,6 +341,7 @@ export class Riders {
       const a = this.state.get(o.id) || this._newState(o);
       const sex = o.sex === 'f' || (o.sex === undefined && this.meGear.sex === 'f') ? 'f' : 'm';
       const M = isMe && meM ? meM : this._botModel(sex, a.h % 3 === 0 ? 1 : 0);
+      if (o.name !== a.faceOf) this._face(a, o.name);
       this._paint(a, o, isMe, M.G.sex);
       // cap, inclinaison dans les virages, pente
       const yaw0 = Math.atan2(tx, tz), turn = (s) => { const p = path.sample(s, this._pq2), d = Math.atan2(p.tx, p.tz) - yaw0; return d > Math.PI ? d - 2 * Math.PI : d < -Math.PI ? d + 2 * Math.PI : d; };
@@ -357,7 +370,7 @@ export class Riders {
       a.M.copy(this._m); a.age = stamp;
       const S = a.out, o4 = base + COL.STATE * 4, L = M.layout, hide = !isMe ? 0 : this.cameraMode === 'rider' ? 1 : this.cameraMode === 'headset' ? 2 : 0;
       if (hide === 2) this.U.uNeck.value.copy(M.neck);
-      T[o4 + ST.speed] = v; T[o4 + ST.effort] = Math.min(1, a.effort); T[o4 + ST.sweat] = a.sweat; T[o4 + ST.seed] = (a.h % 9973) / 9973; T.set(a.face, o4 + ST.face);
+      T[o4 + ST.speed] = v; T[o4 + ST.effort] = Math.min(1, a.effort); T[o4 + ST.sweat] = a.sweat; T[o4 + ST.seed] = (a.h % 9973) / 9973; T.set(a.face, o4 + ST.face); T.set(a.hues, o4 + ST.look);
       T[o4 + ST.stand] = a.stand; T[o4 + ST.hipL] = S.hipL; T[o4 + ST.hipR] = S.hipR; T[o4 + ST.breath] = a.breath;
       T[o4 + ST.jaw] = S.jaw; T[o4 + ST.lid] = S.lid; T[o4 + ST.steer] = a.bar; T[o4 + ST.chain] = a.chain;
       T[o4 + ST.dirt] = a.dirt; T[o4 + ST.hide] = hide; T[o4 + ST.spin] = v; T[o4 + ST.number] = isMe ? 1 : a.number;

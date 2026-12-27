@@ -2,7 +2,7 @@
    pédalent sur place dans un studio photo (fond uni de la couleur de la page, éclairage doux de studio, ombre au sol). On tourne
    autour en glissant (souris ou doigt), on s'approche à la molette ou en pinçant, un double-clic revient à la vue de départ ; sans
    geste, la caméra tourne doucement. Protocole (magasin : PaceYourRide/js/tab-shop.js ; réglages : Commun/js/jeu/gear-edit.js) :
-     PaceYourRide → vitrine : gear {gear, color, bikeColor, bg, dark, rider, shift, dist} ; run {on}
+     PaceYourRide → vitrine : gear {gear, color, bikeColor, name, bg, dark, rider, shift, dist} ; run {on}
        shift [x, y] : le cycliste décalé d'une part de l'image (vers la droite, vers le haut), à côté du texte de l'écran de jeu (Jouer/)
      vitrine → PaceYourRide : hello {view: 'showroom'} ; status {state: 'ready'}
    Style : style=anime dans l'adresse la peint comme la course en Animé (coureur à facettes, couleurs franches) ; sans lui, elle est réaliste.
@@ -185,6 +185,7 @@ window.addEventListener('message', (e) => {
     if (Array.isArray(m.shift) && m.shift.length === 2 && m.shift.every((x) => Math.abs(x) <= 0.5) && String(m.shift) !== String(S.shift)) { S.shift = m.shift; resize(); }
     if (typeof m.dist === 'number' && !S.near) { S.near = true; HOME.dist = S.dist = Math.max(1.3, Math.min(14, m.dist)); FAR = Math.max(FAR, S.dist); }
     if (typeof m.bg === 'string' && /^#[0-9a-f]{6}$/i.test(m.bg)) setBg(m.bg, !!m.dark);
+    if (typeof m.name === 'string') S.name = m.name;
     if (typeof m.rider === 'boolean') setRider(m.rider);
     setGear(m.gear || {});
     S.announce = true;
@@ -209,7 +210,7 @@ window.addEventListener('resize', resize);
 resize();
 if (host) { const hello = () => { if (!S.got) { post({ type: 'hello', view: 'showroom' }); setTimeout(hello, 1000); } }; hello(); }
 
-const ME = { id: q.get('id') || 'me', name: 'Toi', color: S.color, kind: 'avatar', s: 0, lat: 0, v: +(q.get('v') || 3.5), P: +(q.get('P') || 150), cp: 280, standing: q.get('pose') === 'standing', tuck: q.get('pose') === 'tuck' };
+const ME = { id: q.get('id') || 'me', name: q.get('nom') || 'Toi', color: S.color, kind: 'avatar', s: 0, lat: 0, v: +(q.get('v') || 3.5), P: +(q.get('P') || 150), cp: 280, standing: q.get('pose') === 'standing', tuck: q.get('pose') === 'tuck' };
 const SHEET = (q.get('planche') || '').split(';').filter(Boolean).map((t) => t.split('/').map(Number));
 let skip = +(q.get('avance') || 0), frozen = false;
 world.atmo.u.uWet.value = +(q.get('pluie') || 0);
@@ -231,6 +232,7 @@ function sheet() {
   renderer.setScissorTest(false);
 }
 
+window.VITRINE = { ME, S, camera, renderer, scene, get riders() { return riders; } };      // outils de contrôle des modèles (tools/)
 let lastT = performance.now();
 renderer.setAnimationLoop(() => {
   const now = performance.now(), dt = Math.min(0.05, (now - lastT) / 1000);
@@ -242,6 +244,7 @@ renderer.setAnimationLoop(() => {
   riders.set([ME], 'me');
   // instant choisi : la simulation avance d'un coup, puis se fige
   while (skip > 0) { riders.update(1 / 60, camera); skip -= 1 / 60; if (skip <= 0) frozen = SHEET.length > 0; }
+  if (S.name) ME.name = S.name;
   ME.color = S.color; ME.bikeColor = S.bikeColor || undefined;
   riders.update(frozen ? 0 : dt, camera);
   // vélo seul : le corps (tous niveaux de détail) caché
