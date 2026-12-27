@@ -9,19 +9,19 @@ import * as THREE from 'three';
 
 /* ---- palette */
 
-// une heure par ligne : hauteur du soleil (°), lumière, ambiance, brume, lueur du soleil, zénith, horizon, quatre tons de nuage, portée de la brume (m)
+// une heure par ligne : hauteur du soleil (°), lumière, ambiance, brume, lueur du soleil, zénith, horizon, quatre tons de nuage, portée de la brume (m), contour lumineux à contre-jour
 const HOURS = [
-  { e: -13, sun: [0.13, 0.18, 0.30], amb: [0.075, 0.100, 0.185], haze: [0.035, 0.052, 0.105], glow: [0.055, 0.070, 0.125], top: [0.008, 0.015, 0.045], low: [0.036, 0.058, 0.125], cl: [[0.020, 0.030, 0.062], [0.034, 0.048, 0.092], [0.052, 0.068, 0.120], [0.078, 0.098, 0.160]], far: 2900 },
-  { e: -5, sun: [0.16, 0.12, 0.13], amb: [0.200, 0.210, 0.335], haze: [0.215, 0.195, 0.330], glow: [0.72, 0.34, 0.26], top: [0.050, 0.075, 0.205], low: [0.46, 0.28, 0.32], cl: [[0.085, 0.090, 0.180], [0.19, 0.145, 0.25], [0.46, 0.25, 0.29], [0.82, 0.46, 0.36]], far: 2500 },
-  { e: 1, sun: [1.02, 0.52, 0.25], amb: [0.365, 0.355, 0.480], haze: [0.52, 0.43, 0.49], glow: [1.0, 0.58, 0.32], top: [0.150, 0.240, 0.480], low: [0.82, 0.57, 0.43], cl: [[0.27, 0.27, 0.42], [0.50, 0.39, 0.48], [0.90, 0.56, 0.45], [1.0, 0.80, 0.58]], far: 2350 },
-  { e: 13, sun: [1.21, 0.97, 0.60], amb: [0.336, 0.403, 0.554], haze: [0.40, 0.58, 0.76], glow: [1.0, 0.86, 0.60], top: [0.235, 0.405, 0.690], low: [0.60, 0.74, 0.79], cl: [[0.33, 0.41, 0.56], [0.60, 0.58, 0.66], [0.86, 0.72, 0.66], [1.0, 0.92, 0.82]], far: 2470 },
-  { e: 42, sun: [1.22, 1.08, 0.80], amb: [0.345, 0.430, 0.575], haze: [0.42, 0.62, 0.80], glow: [1.0, 0.94, 0.78], top: [0.170, 0.375, 0.735], low: [0.55, 0.755, 0.86], cl: [[0.38, 0.48, 0.64], [0.64, 0.67, 0.77], [0.90, 0.85, 0.82], [1.0, 0.97, 0.91]], far: 2650 },
+  { e: -13, sun: [0.13, 0.18, 0.30], amb: [0.075, 0.100, 0.185], haze: [0.035, 0.052, 0.105], glow: [0.055, 0.070, 0.125], top: [0.008, 0.015, 0.045], low: [0.036, 0.058, 0.125], cl: [[0.020, 0.030, 0.062], [0.034, 0.048, 0.092], [0.052, 0.068, 0.120], [0.078, 0.098, 0.160]], far: 2900, rim: [0.42, 0.60, 1.05] },
+  { e: -5, sun: [0.16, 0.12, 0.13], amb: [0.200, 0.210, 0.335], haze: [0.215, 0.195, 0.330], glow: [0.72, 0.34, 0.26], top: [0.050, 0.075, 0.205], low: [0.46, 0.28, 0.32], cl: [[0.085, 0.090, 0.180], [0.19, 0.145, 0.25], [0.46, 0.25, 0.29], [0.82, 0.46, 0.36]], far: 2500, rim: [0.62, 0.62, 0.95] },
+  { e: 1, sun: [1.02, 0.52, 0.25], amb: [0.365, 0.355, 0.480], haze: [0.52, 0.43, 0.49], glow: [1.0, 0.58, 0.32], top: [0.150, 0.240, 0.480], low: [0.82, 0.57, 0.43], cl: [[0.27, 0.27, 0.42], [0.50, 0.39, 0.48], [0.90, 0.56, 0.45], [1.0, 0.80, 0.58]], far: 2350, rim: [1.22, 0.74, 0.36] },
+  { e: 13, sun: [1.21, 0.97, 0.60], amb: [0.336, 0.403, 0.554], haze: [0.40, 0.58, 0.76], glow: [1.0, 0.86, 0.60], top: [0.235, 0.405, 0.690], low: [0.60, 0.74, 0.79], cl: [[0.33, 0.41, 0.56], [0.60, 0.58, 0.66], [0.86, 0.72, 0.66], [1.0, 0.92, 0.82]], far: 2470, rim: [1.24, 1.02, 0.66] },
+  { e: 42, sun: [1.22, 1.08, 0.80], amb: [0.345, 0.430, 0.575], haze: [0.42, 0.62, 0.80], glow: [1.0, 0.94, 0.78], top: [0.170, 0.375, 0.735], low: [0.55, 0.755, 0.86], cl: [[0.38, 0.48, 0.64], [0.64, 0.67, 0.77], [0.90, 0.85, 0.82], [1.0, 0.97, 0.91]], far: 2650, rim: [1.12, 1.08, 0.96] },
 ];
 // ciels fermés, en plein jour
-const GREY = { sun: [0.20, 0.18, 0.165], amb: [0.545, 0.610, 0.700], haze: [0.470, 0.540, 0.615], glow: [0.60, 0.585, 0.58], top: [0.40, 0.45, 0.54], low: [0.56, 0.61, 0.66], cl: [[0.310, 0.360, 0.450], [0.400, 0.455, 0.540], [0.490, 0.545, 0.620], [0.610, 0.650, 0.705]], gap: [0.84, 0.78, 0.72], far: 1900 };
-const RAIN = { sun: [0.13, 0.115, 0.115], amb: [0.440, 0.530, 0.660], haze: [0.270, 0.330, 0.430], glow: [0.50, 0.38, 0.37], top: [0.20, 0.23, 0.31], low: [0.29, 0.31, 0.39], cl: [[0.110, 0.130, 0.190], [0.165, 0.190, 0.262], [0.235, 0.262, 0.345], [0.330, 0.360, 0.440]], gap: [0.72, 0.52, 0.47], far: 1550 };
-const STORM = { sun: [0.15, 0.125, 0.125], amb: [0.370, 0.462, 0.590], haze: [0.150, 0.195, 0.290], glow: [0.42, 0.24, 0.23], top: [0.090, 0.100, 0.155], low: [0.150, 0.140, 0.200], cl: [[0.036, 0.042, 0.072], [0.062, 0.070, 0.112], [0.105, 0.120, 0.175], [0.145, 0.160, 0.225]], gap: [0.74, 0.46, 0.37], far: 1530 };
-const SNOW = { sun: [0.20, 0.19, 0.18], amb: [0.600, 0.665, 0.770], haze: [0.620, 0.675, 0.755], glow: [0.70, 0.70, 0.71], top: [0.50, 0.555, 0.64], low: [0.66, 0.71, 0.77], cl: [[0.430, 0.480, 0.565], [0.505, 0.555, 0.635], [0.580, 0.625, 0.695], [0.680, 0.715, 0.765]], gap: [0.82, 0.80, 0.78], far: 900 };
+const GREY = { sun: [0.20, 0.18, 0.165], amb: [0.545, 0.610, 0.700], haze: [0.470, 0.540, 0.615], glow: [0.60, 0.585, 0.58], top: [0.40, 0.45, 0.54], low: [0.56, 0.61, 0.66], cl: [[0.310, 0.360, 0.450], [0.400, 0.455, 0.540], [0.490, 0.545, 0.620], [0.610, 0.650, 0.705]], gap: [0.84, 0.78, 0.72], far: 1900, rim: [0.14, 0.15, 0.16] };
+const RAIN = { sun: [0.13, 0.115, 0.115], amb: [0.440, 0.530, 0.660], haze: [0.270, 0.330, 0.430], glow: [0.50, 0.38, 0.37], top: [0.20, 0.23, 0.31], low: [0.29, 0.31, 0.39], cl: [[0.110, 0.130, 0.190], [0.165, 0.190, 0.262], [0.235, 0.262, 0.345], [0.330, 0.360, 0.440]], gap: [0.72, 0.52, 0.47], far: 1550, rim: [0.05, 0.06, 0.08] };
+const STORM = { sun: [0.15, 0.125, 0.125], amb: [0.370, 0.462, 0.590], haze: [0.150, 0.195, 0.290], glow: [0.42, 0.24, 0.23], top: [0.090, 0.100, 0.155], low: [0.150, 0.140, 0.200], cl: [[0.036, 0.042, 0.072], [0.062, 0.070, 0.112], [0.105, 0.120, 0.175], [0.145, 0.160, 0.225]], gap: [0.74, 0.46, 0.37], far: 1530, rim: [0.04, 0.05, 0.07] };
+const SNOW = { sun: [0.20, 0.19, 0.18], amb: [0.600, 0.665, 0.770], haze: [0.620, 0.675, 0.755], glow: [0.70, 0.70, 0.71], top: [0.50, 0.555, 0.64], low: [0.66, 0.71, 0.77], cl: [[0.430, 0.480, 0.565], [0.505, 0.555, 0.635], [0.580, 0.625, 0.695], [0.680, 0.715, 0.765]], gap: [0.82, 0.80, 0.78], far: 900, rim: [0.16, 0.17, 0.19] };
 
 const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const lerp = (a, b, t) => (Array.isArray(a) ? a.map((v, i) => lerp(v, b[i], t)) : a + (b - a) * t);
@@ -29,7 +29,7 @@ const blend = (A, B, t) => { if (t <= 0) return A; const o = {}; for (const k in
 
 /**
  * Palette du moment. s : { el (hauteur du soleil, °), over (couche continue, 0–1), storm (0–1), snow (il neige, 0–1), moon (clarté de la
- * lune, 0–1), mist (brume du matin, 0–1), flash (éclair, 0–1) }. Rend { sun, amb, haze, glow, top, low, cl, gap, k (1/m), night }.
+ * lune, 0–1), mist (brume du matin, 0–1), flash (éclair, 0–1) }. Rend { sun, rim, amb, haze, glow, top, low, cl, gap, k (1/m), night }.
  */
 export function paletteFor({ el = 40, over = 0, storm = 0, snow = 0, moon = 0, mist = 0, flash = 0 } = {}) {
   let i = 0; while (i < HOURS.length - 2 && el > HOURS[i + 1].e) i++;
@@ -37,22 +37,22 @@ export function paletteFor({ el = 40, over = 0, storm = 0, snow = 0, moon = 0, m
   let p = Object.assign({ gap: [0.8, 0.6, 0.5] }, blend(A, B, Math.max(0, Math.min(1, (el - A.e) / (B.e - A.e)))));
   // à −1,7°, la lumière passe du soleil à la lune (js/atmosphere.js) : elle s'éteint d'abord, aucune ombre ne saute
   const night = 1 - ss(-12, -3, el), lit = el > -1.7 ? ss(-1.7, 2.5, el) : moon * ss(1.7, 5.5, -el);
-  p.sun = p.sun.map((v) => v * lit);
+  p.sun = p.sun.map((v) => v * lit); p.rim = p.rim.map((v) => v * lit);
   const shut = Math.max(over, storm * storm);
   if (shut > 0) {
     let g = blend(blend(GREY, RAIN, ss(0.2, 0.5, storm)), STORM, ss(0.5, 1, storm)); g = blend(g, SNOW, snow);
     // le soir et la nuit, la même couche s'éteint en bleuissant
     const day = 0.115 + 0.885 * ss(-9, 9, el), cool = [Math.pow(day, 1.12), Math.pow(day, 1.03), Math.pow(day, 0.88)], dim = (c) => c.map((v, k) => v * cool[k]);
-    g = { sun: dim(g.sun), amb: dim(g.amb), haze: dim(g.haze), glow: dim(g.glow), top: dim(g.top), low: dim(g.low), cl: g.cl.map(dim), gap: dim(g.gap), far: g.far };
+    g = { sun: dim(g.sun), amb: dim(g.amb), haze: dim(g.haze), glow: dim(g.glow), top: dim(g.top), low: dim(g.low), cl: g.cl.map(dim), gap: dim(g.gap), far: g.far, rim: dim(g.rim) };
     p = blend(p, g, shut);
   }
   const f = 1 + 2.4 * flash;
-  return { sun: p.sun, amb: p.amb.map((v) => v * f), haze: p.haze.map((v) => v * (1 + 1.4 * flash)), glow: p.glow, top: p.top, low: p.low.map((v) => v * (1 + 1.2 * flash)), cl: p.cl.map((c) => c.map((v) => v * (1 + 1.6 * flash))), gap: p.gap, k: (1 + 0.7 * mist) / p.far, night: night * (1 - shut) };
+  return { sun: p.sun, rim: p.rim, amb: p.amb.map((v) => v * f), haze: p.haze.map((v) => v * (1 + 1.4 * flash)), glow: p.glow, top: p.top, low: p.low.map((v) => v * (1 + 1.2 * flash)), cl: p.cl.map((c) => c.map((v) => v * (1 + 1.6 * flash))), gap: p.gap, k: (1 + 0.7 * mist) / p.far, night: night * (1 - shut) };
 }
 
 const V3 = () => ({ value: new THREE.Vector3(1, 1, 1) });
-/** Uniformes communs du style, en unités de la scène. Les matériaux lisent les cinq premiers (avec le brouillard, js/atmosphere.js), le ciel tous. */
-export const animeU = { uAnSun: V3(), uAnAmb: V3(), uAnHaz: V3(), uAnGlow: V3(), uAnK: { value: 1 / 2500 } };
+/** Uniformes communs du style, en unités de la scène. Les matériaux lisent les six premiers (avec le brouillard, js/atmosphere.js), le ciel tous. */
+export const animeU = { uAnSun: V3(), uAnAmb: V3(), uAnHaz: V3(), uAnGlow: V3(), uAnRim: V3(), uAnK: { value: 1 / 2500 } };
 export const skyU = { uAnTop: V3(), uAnLow: V3(), uAnGap: V3(), uAnCl: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, uAnNight: { value: 0 }, uAnE: { value: 1 } };
 let pal = paletteFor();
 
@@ -62,7 +62,7 @@ export function setPalette(s) { pal = paletteFor(s); return pal; }
 /** Range la palette dans les uniformes, divisée par l'exposition k de l'image. */
 export function animeExpose(k) {
   const s = 1 / Math.max(k, 1e-6), put = (u, c) => u.value.set(c[0] * s, c[1] * s, c[2] * s);
-  put(animeU.uAnSun, pal.sun); put(animeU.uAnAmb, pal.amb); put(animeU.uAnHaz, pal.haze); put(animeU.uAnGlow, pal.glow); animeU.uAnK.value = pal.k;
+  put(animeU.uAnSun, pal.sun); put(animeU.uAnAmb, pal.amb); put(animeU.uAnHaz, pal.haze); put(animeU.uAnGlow, pal.glow); put(animeU.uAnRim, pal.rim); animeU.uAnK.value = pal.k;
   put(skyU.uAnTop, pal.top); put(skyU.uAnLow, pal.low); put(skyU.uAnGap, pal.gap); pal.cl.forEach((c, i) => skyU.uAnCl.value[i].set(c[0] * s, c[1] * s, c[2] * s));
   skyU.uAnNight.value = pal.night; skyU.uAnE.value = s;
 }
@@ -73,10 +73,18 @@ export function animeExpose(k) {
 export const ANIME_GLSL = /* glsl */`
 #ifndef VR_ANIME
 #define VR_ANIME
-uniform vec3 uAnSun, uAnAmb, uAnHaz, uAnGlow; uniform float uAnK;
+uniform vec3 uAnSun, uAnAmb, uAnHaz, uAnGlow, uAnRim; uniform float uAnK;
 float anStep(float x, float a) { return smoothstep(a - 0.025, a + 0.025, x); }
 float anRamp(float x) { return smoothstep(0.065, 0.135, x); }
 float anSh(float s) { return smoothstep(0.30, 0.70, s); }
+// contour lumineux : N : normale lisse, nv : |N·V|, px : sa variation sur un pixel, m : taille d'un pixel (m), sh : ombre au point. Fort quand le
+// soleil est derrière le sujet, presque nul quand il est dans le dos de la caméra ; du côté du soleil seulement. Sur une forme ronde, nv / 2 px est
+// la distance (en pixels) au bord de la silhouette : le trait garde sa largeur, 2 cm (1,4 pixel au moins, au loin), sur un bras comme sur un dos.
+// À l'ombre (d'un arbre, de la montagne), il en reste un tiers : le ciel clair derrière le sujet
+float anRim(float nv, float px, float m, vec3 N, vec3 V, vec3 L, float sh) {
+  float back = smoothstep(-0.35, 0.80, -dot(V, L)), w = max(0.020 / max(m, 1e-5), 1.4), d = 0.5 * nv / max(px, 1e-4);
+  return (1.0 - smoothstep(0.65 * w, 1.25 * w, d)) * (1.0 - smoothstep(0.50, 0.65, nv)) * back * smoothstep(-0.30, 0.30, dot(N, L)) * mix(0.35, 1.0, anSh(sh));
+}
 vec3 anLit(vec3 alb, float nl, float sh, float ao) { return alb * (uAnAmb * ao + uAnSun * (anRamp(nl) * anSh(sh))); }
 // prés : trois verts, les mêmes sur le terrain et au bord de la route ; na, nb : bruits du sol aux mailles de 61 et 7 m
 vec3 anGrass(vec4 na, vec4 nb, float dist) {
@@ -142,12 +150,13 @@ export const animeSolid = (alb, norm, wet = '') => /* glsl */`
 }
 `;
 
-/** Objets : ombre franche, éclat net, liseré clair à contre-jour. at : point où lire l'ombre ; flat : normale de la facette (coureurs), un ton par facette. */
-export const animeObject = ({ ao = '1.0', at = '-vViewPosition', flat = '' } = {}) => /* glsl */`
+/** Objets : ombre franche, éclat net, contour lumineux à contre-jour. at : point où lire l'ombre ; flat : normale de la facette (coureurs), un ton par
+ *  facette ; rim : force du contour (1 : le coureur, qui se détache ainsi du décor). */
+export const animeObject = ({ ao = '1.0', at = '-vViewPosition', flat = '', rim = '0.12' } = {}) => /* glsl */`
 {
   vec3 V = normalize(vViewPosition), L = (viewMatrix * vec4(uLightDir, 0.0)).xyz, fn = cross(dFdx(vViewPosition), dFdy(vViewPosition)); float fl = length(fn);
   fn = fl > 1e-12 ? fn / fl : normal; fn *= dot(fn, V) < 0.0 ? -1.0 : 1.0;
-  float nl = dot(normal, L), sh = vAirL.a, nv = max(dot(normal, V), 0.0);
+  float nl = dot(normal, L), sh = vAirL.a;
   #ifndef VR_NOSH
   if (sh > 0.002 && receiveShadow) sh *= csmShadow(${at}, nonPerturbedNormal, fn, 0.3);
   #endif
@@ -155,7 +164,7 @@ export const animeObject = ({ ao = '1.0', at = '-vViewPosition', flat = '' } = {
   vec3 a0 = mix(diffuseColor.rgb, diffuseColor.rgb * 0.8 + 0.06, metalnessFactor), c;
   ${flat ? `if (${flat}) { vec3 wn = inverseTransformDirection(normal, viewMatrix); c = a0 * (uAnAmb * (1.02 + 0.42 * wn.y + 0.18 * wn.x) + uAnSun * (1.12 * pow(clamp(nl, 0.0, 1.0), 1.15) * anSh(sh))); } else ` : ''}c = anLit(a0, nl, sh, mix(0.75, 1.0, ${ao}));
   c += uAnSun * lt * 0.30 * anStep(sp * (1.0 - 0.10 * roughnessFactor), 0.965) * (1.0 - roughnessFactor);
-  c += (a0 * 0.5 + 0.05) * (uAnGlow * 0.55) * smoothstep(0.62, 0.68, 1.0 - nv) * (0.35 + 0.65 * lt);
+  float nv = abs(dot(nonPerturbedNormal, V)); c += uAnRim * (a0 * 0.5 + 0.62) * (anRim(nv, length(vec2(dFdx(nv), dFdy(nv))), length(vec2(dFdx(vViewPosition.x), dFdy(vViewPosition.x))), nonPerturbedNormal, V, L, sh) * (${rim}));
   if (uLtN > 0.5) c += a0 * anLamps(-vViewPosition, normal);
   gl_FragColor = vec4(liteEnc((c + totalEmissiveRadiance) * vAirT + vAirL.rgb), diffuseColor.a); return;
 }
