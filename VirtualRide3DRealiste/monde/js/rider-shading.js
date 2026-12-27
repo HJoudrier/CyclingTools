@@ -14,6 +14,7 @@ import { REGION as R, BONES, EDGE } from './body.js';
 import { KIND } from './gbuffer.js';
 import { NOISE } from './glsl.js';
 import { FLUTTER } from './cloth.js';
+import { KIT } from './team-kits.js';
 
 /* Une ligne de la texture des os, par coureur : os (15 du corps, 2 de la queue de cheval, le bidon), les mêmes à l'image précédente (dans
    le repère actuel du coureur), les quatre pièces du vélo à l'image précédente (cadre, roues, pédalier), puis l'état. */
@@ -86,7 +87,7 @@ attribute vec4 aSkinW;
 attribute vec4 aRegW;       // poids des zones (maillot, cuissard, peau, chaussette ou gant)
 attribute vec4 aRef;        // position de référence ; w : zone
 attribute vec4 aLoc;        // coordonnées de matière (body.js : matter)
-attribute vec4 aFx;         // occlusion précalculée, courbure, mâchoire, ampleur du tissu
+attribute vec4 aFx;         // occlusion précalculée, courbure, mâchoire (maillot : m au-delà de l'emmanchure), ampleur du tissu
 // par coureur, en deux attributs (WebGL garantit 16 emplacements : 8 pour le corps, 4 pour la matrice, 1 pour l'uv de three.js)
 attribute vec4 aTint;       // couleurs sur 24 bits (racine carrée) : maillot, accent, casque, teint
 attribute vec3 aWho;        // ligne de la texture des os ; fondu entre niveaux de détail ; motif du maillot
@@ -184,8 +185,34 @@ vec3 bumpN(vec3 N, vec3 P, float h, float jump) {
 export const flatNoise = (glsl) => '#define vnoise(p) 0.5\n#define vnoise3(p) 0.5\n' + glsl + '\n#undef vnoise\n#undef vnoise3\n';
 
 const JERSEY = /* glsl */`
+float seam(float d, float r) { return exp(-d * d / (r * r)); }
+// équipe du World Tour : sa planche (team-kits.js), lue au niveau de détail du pixel ; q, en part de planche
+uniform mediump sampler2DArray uTeam;
+bool teamKit() { return vLook.w > 19.5; }
+vec3 kitAt(vec2 q, float px) { return textureLod(uTeam, vec3(q, floor(vLook.w / 20.0) - 1.0), max(0.0, log2(px * float(textureSize(uTeam, 0).x) * ${(1 / KIT.SPAN).toFixed(4)}) - 0.4)).rgb; }
+// tour d'un membre, 0 à 1, le milieu à l'extérieur ; les lettres se lisent des deux côtés
+float around() { return fract(1.0 + (atan(vLoc.z, vLoc.y) * (vRef.x < 0.0 ? 1.0 : -1.0)) * 0.1591549 + 0.5); }
+vec3 kitTorso(float x, float v, float px) {      // x : part de planche depuis son bord gauche
+  return kitAt(vec2(x, clamp(${KIT.TOP.toFixed(2)} - v, 0.004, ${(KIT.SPAN * KIT.LOW - 0.008).toFixed(4)}) * ${(1 / KIT.SPAN).toFixed(4)}), px);
+}
+vec3 kitJersey(int code, bool ok, float px) {
+  if (ok && code == 2) return kitAt(vec2(0.004 + 0.492 * around(), ${KIT.LOW.toFixed(2)} + (0.27 + clamp(vLoc.x, -0.255, -0.002)) * ${(1 / KIT.SPAN).toFixed(4)}), px);
+  float fx = 0.25 + clamp(vRef.x, -0.212, 0.212) * ${(1 / KIT.SPAN).toFixed(4)};
+  // le haut du buste, et sa couture avec la manche ; au cou, la planche est lue tout en haut
+  vec3 c = ok && code == 0 ? kitTorso(vLoc.z > 0.0 ? 0.75 - clamp(vLoc.y, -0.212, 0.212) * ${(1 / KIT.SPAN).toFixed(4)} : fx, vLoc.x, px) : kitTorso(fx, code < 2 && abs(vRef.x) < 0.1 ? 0.49 : 0.4, px);
+  if (code == 1 && abs(vRef.x) < 0.1) return c;
+  float w = max(px, 0.0006);
+  return mix(kitAt(vec2(0.25, ${(KIT.LOW + 0.03 / KIT.SPAN).toFixed(4)}), px), c, smoothstep(-w, w, vFx.z)) * (1.0 - 0.14 * seam(vFx.z, 0.0012 + 0.6 * w));
+}
+vec3 shortsColor(vec3 base, int code, bool ok, float px) {
+  if (!teamKit()) return base;
+  if (ok && code == 5) return kitAt(vec2(0.504 + 0.492 * around(), 1.0 + clamp(vLoc.x, -0.31, -0.004) * ${(1 / KIT.SPAN).toFixed(4)}), px);
+  return kitAt(vec2(0.37, 0.985), 0.0001);
+}
 // motif d'équipe : rel, hauteur par rapport au buste ; a, abscisse autour du buste
-vec3 jerseyColor(vec3 p, float a, bool trunk) {
+vec3 jerseyColor(vec3 p, float a, int code, bool ok, float px) {
+  if (teamKit()) return kitJersey(code, ok, px);
+  bool trunk = code == 0 && ok;
   int pat = int(mod(vLook.w, 10.0) + 0.5);
   float k = 0.0, w = max(fwidth(p.y), 0.0006);
   float rel = p.y - 1.25;
@@ -206,14 +233,13 @@ uniform sampler2D uKit;       // planche des dossards et des inscriptions (kitAt
 // surface au pixel
 float bRough, bMetal, bCoat, bCoatR, bAO, bH, bSss, bSpec; vec3 bSheen, bHairT, bHairC; int bKind; bool bSuit;
 float band(float x, float a, float b, float w) { return smoothstep(a - w, a + w, x) * (1.0 - smoothstep(b - w, b + w, x)); }
-float seam(float d, float r) { return exp(-d * d / (r * r)); }
 bool darkSkin() { return dot(vSkinTone.rgb, vec3(0.2126, 0.7152, 0.0722)) < 0.3; }      // cheveux et yeux foncés
 vec3 rgb24(float c) { vec3 v = vec3(floor(c / 65536.0), floor(mod(c, 65536.0) / 256.0), mod(c, 256.0)) / 255.0; return v * v; }
 vec4 ownLook() { return rowState(11, int(vSkinTone.w + 0.5)); }      // vrai coureur (pro-faces.js) : cheveux, barbe, iris, sourcils ; 0 : au hasard
 vec3 hairColor(float seed) { float k = fract(seed * 7.31) * (darkSkin() ? 0.34 : 1.0); return k < 0.35 ? vec3(0.022, 0.013, 0.008) : k < 0.65 ? vec3(0.05, 0.026, 0.013) : k < 0.85 ? vec3(0.14, 0.078, 0.034) : vec3(0.25, 0.145, 0.07); }
 // inscription ou chiffre de la planche : case i d'une grille 8 × 8
 float kit(vec2 uv, float i) { uv = clamp(uv, 0.0, 1.0); vec2 c = vec2(mod(i, 8.0), floor(i / 8.0)); return texture(uKit, (c + vec2(uv.x, 1.0 - uv.y)) / 8.0).r; }
-float word(vec2 uv, float line) { if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0; return texture(uKit, vec2(uv.x, (line + 1.0 - uv.y) / 8.0)).r; }
+float word(vec2 uv, float line) { if (teamKit() || uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0; return texture(uKit, vec2(uv.x, (line + 1.0 - uv.y) / 8.0)).r; }
 
 vec3 skinSurface(vec3 tone, float px, vec4 s0, vec4 s3, int code, bool ok) {
   bKind = 1; bSss = 1.0; bRough = 0.52; bSpec = 0.75;
@@ -236,7 +262,7 @@ vec3 skinSurface(vec3 tone, float px, vec4 s0, vec4 s3, int code, bool ok) {
     vec4 own = ownLook(); float beard = fract(s0.w * 13.7), dense = own.y > 0.5 ? fract(own.y) : 0.0;
     float zone = max(smoothstep(-0.046, -0.082, u - 0.55 * max(0.0, ax - 0.03) + 0.012 * smoothstep(0.05, 0.03, ax)) * smoothstep(-0.02, 0.03, f), 0.7 * exp(-pow2(ax / 0.022) - pow2((u + 0.0565) / 0.005)) * smoothstep(0.07, 0.085, f));
     zone *= 1.0 - smoothstep(0.02, 0.008, length(vec2(ax * 0.55, u + 0.0715))) * 0.9;
-    if (own.y == 0.0) hair = max(hair, zone * step(vLook.w, 9.5) * smoothstep(0.35, 0.95, beard) * (0.34 + 0.24 * n) * 0.75);
+    if (own.y == 0.0) hair = max(hair, zone * step(mod(vLook.w, 20.0), 9.5) * smoothstep(0.35, 0.95, beard) * (0.34 + 0.24 * n) * 0.75);
     else if (own.y > 0.5) {
       float lipUp = smoothstep(0.031, 0.021, ax) * exp(-pow2((u + 0.0585 + 0.22 * max(0.0, ax - 0.01)) / 0.0062)) * smoothstep(0.066, 0.08, f), chin = exp(-pow2(ax / 0.022)) * smoothstep(-0.078, -0.086, u) * smoothstep(0.03, 0.06, f);
       zone = own.y < 2.0 ? max(zone, 0.9 * lipUp) : own.y < 3.0 ? lipUp : max(lipUp, chin);
@@ -341,7 +367,7 @@ vec3 clothSurface(int reg, vec3 col, float px, vec4 s0, vec4 s1, vec4 s3, int co
     // flancs d'une maille plus sombre, coutures
     float sd = 0.052 - abs(aa - 0.202 - 0.02 * v), under = bSuit ? 1.0 : 1.0 - smoothstep(0.24, 0.32, v);   // jusque sous l'aisselle
     if (bSuit) sd = min(sd, 0.19 - v - 0.5 * abs(aa - 0.2));          // combinaison : la pointe du panneau s'arrête sous l'aisselle
-    if (bSuit) c = mix(c, uShorts + 0.004, smoothstep(-w, w, sd) * under); else c *= 1.0 - 0.18 * smoothstep(-w, w, sd) * under;
+    if (bSuit) c = mix(c, shortsColor(uShorts, 0, true, px) + 0.004, smoothstep(-w, w, sd) * under); else c *= 1.0 - 0.18 * smoothstep(-w, w, sd) * under;
     float st = seam(sd, 0.0012 + w * 0.6) * under; h -= 0.0009 * fs * st; c *= 1.0 - 0.22 * st;
     if (dorsal > 0.5) {
       // trois poches : ouvertures élastiques, coutures verticales
@@ -394,7 +420,7 @@ vec3 clothSurface(int reg, vec3 col, float px, vec4 s0, vec4 s1, vec4 s3, int co
     // combinaison de chrono : avant-bras en tissu côtelé (il tient l'air au plus près de la peau), poignet sombre
     float w = max(px, 0.0005), ang = atan(vLoc.y, vLoc.z), cuff = smoothstep(0.15 - w, 0.15 + w, v);
     h += 0.0004 * sin(ang * 38.0) * (1.0 - smoothstep(0.0009, 0.0022, px)) * smoothstep(0.03, 0.036, v) - 0.0006 * fs * seam(v - 0.033, 0.001);
-    c = mix(c, uShorts + 0.004, cuff); c *= 1.0 - 0.25 * seam(v - 0.033, 0.0012 + w * 0.6);
+    c = mix(c, shortsColor(uShorts, 0, true, px) + 0.004, cuff); c *= 1.0 - 0.25 * seam(v - 0.033, 0.0012 + w * 0.6);
   } else if (reg == ${R.SHORTS}) {
     float w = max(px, 0.0005);
     if (code == 5 && ok) {
@@ -562,8 +588,8 @@ vec3 bodyAlbedo() {
   float e = ${EDGE} * (m - n), w = clamp(px * 1.2, 0.0002, 0.006);
   vec3 c;
   if (RG == ${R.SKIN}) c = skinSurface(vSkinTone.rgb, px, s0, s3, code, ok);
-  else if (RG == ${R.JERSEY}) c = clothSurface(RG, crowd > 0.5 ? vJersey.rgb : jerseyColor(vRef.xyz, vLoc.y, code == 0 && ok), px, s0, s1, s3, crowd > 0.5 && code == 0 ? 9 : code, ok);
-  else if (RG == ${R.SHORTS}) c = clothSurface(RG, crowd > 0.5 ? vAccent.rgb : uShorts, px, s0, s1, s3, crowd > 0.5 ? 9 : code, ok);
+  else if (RG == ${R.JERSEY}) c = clothSurface(RG, crowd > 0.5 ? vJersey.rgb : teamKit() && OT == ${R.SKIN} && e < 0.021 && !(ok && code > 1) ? kitAt(vec2(0.12, 0.985), 0.0001) : jerseyColor(vRef.xyz, vLoc.y, code, ok, px), px, s0, s1, s3, crowd > 0.5 && code == 0 ? 9 : code, ok);
+  else if (RG == ${R.SHORTS}) c = clothSurface(RG, crowd > 0.5 ? vAccent.rgb : shortsColor(uShorts, code, ok, px), px, s0, s1, s3, crowd > 0.5 ? 9 : code, ok);
   else c = partSurface(RG, code, ok, px, crowd, s0, s2, s3, s4);
   // le relief de chaque matière s'éteint au bord, puis le tissu du dessus y monte de son épaisseur, en arrondi
   bH *= smoothstep(0.3 * w, 2.0 * w + 0.001, e);
@@ -583,7 +609,7 @@ vec3 bodyAlbedo() {
   // le bord lui-même : les deux matières mêlées selon la part du pixel que chacune couvre
   float cov = 0.5 * clamp(1.0 - e / w, 0.0, 1.0);
   if (cov > 0.0) {
-    vec3 o = OT == ${R.JERSEY} ? (crowd > 0.5 ? vJersey.rgb : jerseyColor(vRef.xyz, vLoc.y, code == 0)) * 0.72 : OT == ${R.SHORTS} ? (crowd > 0.5 ? vAccent.rgb : uShorts) * 0.8
+    vec3 o = OT == ${R.JERSEY} ? (crowd > 0.5 ? vJersey.rgb : jerseyColor(vRef.xyz, vLoc.y, code, ok, px)) * 0.72 : OT == ${R.SHORTS} ? (crowd > 0.5 ? vAccent.rgb : shortsColor(uShorts, 0, true, px)) * 0.8
       : OT == ${R.SKIN} ? min(vSkinTone.rgb * 1.1 + 0.03, vec3(0.9)) * 0.75 : (crowd > 0.5 ? vec3(0.08) : OT == ${R.SOCK} ? uSock : uGlove) * 0.8;
     c = mix(c, o, cov);
   }

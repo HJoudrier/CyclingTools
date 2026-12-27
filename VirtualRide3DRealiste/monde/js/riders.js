@@ -16,7 +16,8 @@ import { bodyMaterial, faceTraits, kitAtlas, packTint, COL, ST, ROW_W } from './
 import { bikeMaterial, veilGeometry, veilMaterial, PIECE } from './rider-bike.js';
 import { newState, advance, poseRider } from './rider-anim.js';
 import { attitude } from './attitude.js';
-import { proFace } from './pro-faces.js';
+import { proFace, proTeam } from './pro-faces.js';
+import { KITS, KitSheets } from './team-kits.js';
 import { ponytailInverse, ponytailRest, Ponytail } from './hair.js';
 import { Crowd, CROWD_ROWS } from './rider-crowd.js';
 import { tier } from './quality.js';
@@ -165,6 +166,7 @@ export class Riders {
     this.boneTex = new THREE.DataTexture(this.boneData, ROW_W, MAXR + CROWD_ROWS, THREE.RGBAFormat, THREE.FloatType);
     this.boneTex.needsUpdate = true;
     this.U = { uBones: { value: this.boneTex }, uWetB: world.atmo.u.uWet, uTimeR: { value: 0 }, uDtR: { value: 1 / 60 }, uNeck: { value: new THREE.Vector3() }, uFrameR: E.shared ? E.shared.uFrame : { value: 0 }, uKit: { value: kitAtlas() } };
+    this.kits = new KitSheets(E.Q && E.Q.lite === 1 ? 256 : 512); this.U.uTeam = this.kits.u;
     this.colors = { shorts: new THREE.Color(0.014, 0.014, 0.016), sock: new THREE.Color(0.72, 0.72, 0.7), shoe: new THREE.Color(0.68, 0.68, 0.67), glove: new THREE.Color(0.02, 0.02, 0.022) };
     const bm = bodyMaterial(E, this.U, this.colors, MAXR), km = bikeMaterial(E, this.U);
     this.bodyMat = bm.material; this.bodyDepth = bm.depth;
@@ -286,20 +288,32 @@ export class Riders {
     const p = proFace(name);
     a.pro = !!p; a.hues = p ? p.look : NO_LOOK; a.skin = p ? hex(p.skin) : SKINS[a.h % SKINS.length];
     a.face = p ? p.face : faceTraits(a.h);
+    const code = proTeam(name); a.team = KITS[code] ? code : '';
     a.colSrc = '';
   }
 
   // couleurs d'un coureur (recalculées si sa couleur change)
   _paint(a, o, isMe, sex) {
-    const src = o.color + '|' + o.bikeColor + sex + isMe;
+    const src = o.color + '|' + o.bikeColor + sex + isMe + o.kind;
     if (a.colSrc === src) return;
     a.colSrc = src;
     const col = hex(o.color || '#6f6d66'), acc = isMe ? hex('#1d1a2b') : accentOf(col, a.h), helmet = isMe ? col : a.h % 2 ? [0.8, 0.8, 0.8] : col, V = a.body;
+    // coureur du World Tour : la tenue de son équipe ; un joueur garde la couleur qu'il a choisie, sauf si c'est celle de cette équipe
+    const kit = a.team && (o.kind === 'bot' || String(o.color).toLowerCase() === KITS[a.team].color) ? KITS[a.team] : null;
     const paint = isMe ? hex(o.bikeColor || '#22252b') : col, paint2 = isMe ? col : acc;
+    if (kit) { this._kitPaint(a, kit, isMe && o.bikeColor, sex); return; }
     for (let k = 0; k < 3; k++) { a.bike.aPaint[k] = paint[k]; a.bike.aPaint2[k] = paint2[k]; }
     V.aTint[0] = packTint(col); V.aTint[1] = packTint(acc); V.aTint[2] = packTint(helmet); V.aTint[3] = packTint(isMe && !a.pro ? SKINS[1] : a.skin);
     // motif du maillot ; + 10 : pas de barbe
     V.aWho[2] = (isMe ? 1 : TEAM_PATTERNS[a.h % TEAM_PATTERNS.length]) + (sex === 'f' ? 10 : 0);
+  }
+
+  /** Tenue d'équipe : la couche de sa planche, les couleurs unies (casque, détails, vélo). bikeColor : le cadre que le joueur a choisi. */
+  _kitPaint(a, kit, bikeColor, sex) {
+    const V = a.body, p1 = hex(bikeColor || kit.bike[0]), p2 = hex(kit.bike[1]);
+    for (let k = 0; k < 3; k++) { a.bike.aPaint[k] = p1[k]; a.bike.aPaint2[k] = p2[k]; }
+    V.aTint[0] = packTint(hex(kit.main)); V.aTint[1] = packTint(hex(kit.accent)); V.aTint[2] = packTint(hex(kit.helmet)); V.aTint[3] = packTint(a.skin);
+    V.aWho[2] = 20 * (this.kits.layer(a.team) + 1) + (sex === 'f' ? 10 : 0);
   }
 
   _state(row, st) {
@@ -437,6 +451,7 @@ export class Riders {
       row++;
     }
     for (const M of this.models.values()) for (const b of M.batches) b.end();
+    this.kits.build();       // nouvelles équipes : leurs planches, avant l'image
     this.veil.end();
     if (this.crowd) { this.crowd.update(dt, cam); this.crowdNear = this.crowd.near; }
     this.boneTex.needsUpdate = true;
@@ -461,7 +476,7 @@ export class Riders {
     for (const M of this.models.values()) for (const b of M.batches) b.dispose();
     this.veil.dispose();
     if (this.crowd) this.crowd.dispose();
-    this.boneTex.dispose(); this.U.uKit.value.dispose();
+    this.boneTex.dispose(); this.U.uKit.value.dispose(); this.kits.dispose();
     for (const m of [this.bodyMat, this.bodyDepth, this.bikeMat, this.bikeDepth]) m.dispose();
     this.group.removeFromParent();
   }

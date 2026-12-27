@@ -156,3 +156,12 @@ test('défis des anciens jeux (carte 2D, cartoon) : repris une seule fois, sans 
   assert.equal(store.get('paceyourride.jeu2d.v1'), old);
   PYR.appId = was;
 });
+
+test('maillot : un coureur du World Tour porte celui de son équipe, sauf autre choix', () => {
+  const P = PYR.partie, it = PYR.pros.all().find((x) => x.name === 'Tadej Pogačar'), red = PYR.pros.TEAM_COLORS.UAE.toLowerCase();
+  const p = P.normalize({ athlete: it.id });
+  assert.equal(P.jersey(p), red); assert.equal(P.applyTo({}, p).jersey, red);
+  assert.equal(P.capture(p, P.applyTo({}, p)).gear.jersey, '', 'laissé tel quel, il reste celui de l\'équipe');
+  assert.equal(P.capture(p, Object.assign(P.applyTo({}, p), { jersey: '' })).gear.jersey, '#eb6834', 'l\'orange choisi à la place');
+  assert.equal(P.jersey(P.normalize({ athlete: it.id, gear: { jersey: '#2f9e58' } })), '#2f9e58');
+});

@@ -222,11 +222,11 @@
   const Kit = PYR.gearKit, SHOWROOM = ROOT + 'VirtualRide3DRealiste/monde/vitrine.html?nu=1', STUDIO = '#4a5568';
   const V3 = { frame: null, ready: false, sent: '' };
   const setGear = (patch) => { set({ gear: Object.assign({}, S.p.gear, patch) }); };
-  /** Couleurs du maillot : en équipe, celles de l'équipe ; pour un professionnel, les siennes sont proposées en premier. */
+  /** Couleurs du maillot : en équipe, celles de l'équipe ; un coureur du World Tour porte le maillot de la sienne, sauf autre choix. */
   function colors(kind) {
-    const g = S.p.gear, a = P.athlete(S.p), own = kind === 'jersey' && !team() && a && a.pro ? PYR.pros.TEAM_COLORS[a.pro.team] : null;
-    const list = kind === 'jersey' ? Kit.JERSEYS : Kit.PAINTS, now = (g[kind] || list[0][0]).toLowerCase();
-    return (own ? [[own.toLowerCase(), 'Son équipe']] : []).concat(list).map(([hex, name], i) => ({ id: `${kind}-${i}`, name, say: '', color: hex, on: hex === now, act: () => setGear({ [kind]: hex === list[0][0] ? '' : hex }) }));
+    const g = S.p.gear, own = kind === 'jersey' && !team() ? P.teamColor(S.p) : '';
+    const list = kind === 'jersey' ? Kit.JERSEYS : Kit.PAINTS, now = (g[kind] || own || list[0][0]).toLowerCase(), first = own || list[0][0];
+    return (own ? [[own, 'Son équipe']] : []).concat(list).map(([hex, name], i) => ({ id: `${kind}-${i}`, name, say: '', color: hex, on: hex === now, act: () => setGear({ [kind]: hex === first ? '' : hex }) }));
   }
   /** Les vélos ou les tenues rangés dans Préparer. En choisir un repart de lui, sans les articles changés ici. */
   function fromLibrary(kind) {
@@ -262,7 +262,7 @@
     const st = P.kit(S.p), t = team(), tall = innerWidth <= 700 && innerHeight > 520;
     // le visage du coureur choisi (ou du premier de l'équipe) : la vitrine le reconnaît à son nom
     const first = t && C.find('athlete', S.p.team.riders[0] || TG.defaultSelection(t.id)[0]), who = first && first.name ? first.name : st.rider.name || '';
-    const msg = { pyr3d: 1, type: 'gear', name: String(who), gear: PYR.gearArt.gear3d({ rider: st.rider, bike: st.bike, picks: st.shop }), color: t ? t.color : S.p.gear.jersey || Kit.JERSEYS[0][0], bikeColor: S.p.gear.paint, bg: STUDIO, dark: true,
+    const msg = { pyr3d: 1, type: 'gear', name: String(who), gear: PYR.gearArt.gear3d({ rider: st.rider, bike: st.bike, picks: st.shop }), color: t ? t.color : P.jersey(S.p) || Kit.JERSEYS[0][0], bikeColor: S.p.gear.paint, bg: STUDIO, dark: true,
       shift: tall ? [0, 0.05] : [0.2, 0.05], dist: tall ? 10 : 4.3 };
     const key = JSON.stringify(msg);
     if (key !== V3.sent) { V3.sent = key; V3.frame.contentWindow.postMessage(msg, '*'); }

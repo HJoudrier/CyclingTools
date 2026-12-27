@@ -1,9 +1,11 @@
 /* Virtual Ride 3D Réaliste — visages des coureurs du World Tour. Chaque ligne décrit un coureur par des proportions et des couleurs, relevées
    sur sa photo libre de Wikimedia Commons (aucune photo n'est gardée ici) ; le modèle de visage (rider-shading.js, faceMove) s'y déforme.
      nom | 16 traits (dixièmes, dans l'ordre de faceTraits) | peau | cheveux | iris | barbe | sourcils
+   Les coureurs sont rangés par équipe (@code, celui de Commun/js/engine/pros.js), qui donne leur maillot (team-kits.js).
    Barbe : 0 rasé, 1 joues et menton, 2 moustache, 3 bouc et moustache, suivi de sa densité (15 : barbe de densité 0,5). Sourcils : épaisseur,
-   en dixièmes. Un coureur absent de la liste garde un visage tiré de son identité. */
+   en dixièmes. Un nom seul, ou absent de la liste, garde un visage tiré de son identité. */
 const LIST = `
+@UAE
 Tadej Pogačar|5 -6 2 10 -10 -6 -10 -2 5 10 -1 0 -8 -10 5 0|e4b191|80633f|5f86a6|0|-2
 João Almeida|6 2 -9 -6 10 -6 -7 6 -7 -9 2 0 6 -3 1 0|dba383|1c1613|4a2c18|13|6
 Adam Yates|4 -5 3 -1 -8 3 -9 0 4 3 -4 0 -7 -3 7 0|dba383|33241a|4a2c18|16|0
@@ -26,6 +28,7 @@ Rui Oliveira|0 -6 -5 5 -9 1 -2 6 -8 -3 -6 0 -7 5 11 0|cf9571|5a4330|4a2c18|0|6
 Vegard Stake Laengen|4 -4 -9 -9 0 -12 -8 3 -6 -10 8 0 11 6 -4 0|e4b191|33241a|75593a|12|3
 Sebastian Molano|4 -3 -7 -3 -12 9 3 8 0 6 -11 0 -4 8 5 0|b97f5c|1c1613|4a2c18|12|8
 Matteo Trentin|3 -5 -7 -6 0 -10 -12 -2 4 -1 10 0 -8 -2 -6 0|dba383|80633f|5f86a6|33|-2
+@TVL
 Jonas Vingegaard|3 -6 -5 -1 -6 -6 -3 -4 0 5 1 0 -4 -4 3 0|dba383|ab8c5a|5f86a6|0|-4
 Wout van Aert|0 -6 -9 -3 -12 -5 -12 4 -8 -11 -10 0 -9 11 11 0|dba383|33241a|4a2c18|12|4
 Sepp Kuss|2 -6 5 -2 -9 -6 6 2 -4 7 -8 0 -5 2 -1 0|dba383|5a4330|4a2c18|12|2
@@ -42,6 +45,7 @@ Wilco Kelderman|10 9 2 10 11 -6 3 -8 3 5 8 0 6 -7 -6 0|dba383|ab8c5a|66744c|0|-8
 Edoardo Affini|3 -1 -7 -7 9 2 -8 5 -7 -5 2 4 -4 -5 3 0|cf9571|1c1613|76878f|12|5
 Timo Kielich|5 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0|dba383|80633f|5f86a6|0|0
 Bart Lemmen|1 -2 0 0 -12 -10 -6 0 -2 9 -6 0 -9 2 0 0|cf9571|80633f|5f86a6|12|0
+@SOQ
 Remco Evenepoel|2 7 1 -5 -3 5 9 2 -4 1 -9 0 -3 10 2 0|dba383|80633f|75593a|12|2
 Tim Merlier|2 -4 -5 0 -5 -2 -3 -2 -3 0 2 0 -2 1 2 0|e4b191|80633f|76878f|0|-2
 Mikel Landa|3 -1 7 10 0 0 5 10 11 4 10 6 6 10 -11 0|cf9571|1c1613|4a2c18|13|10
@@ -57,6 +61,7 @@ Tim Declercq|1 -6 -6 -3 -7 -2 -10 0 -7 -11 -1 0 -3 12 0 0|dba383|95502a|5f86a6|1
 Mattia Cattaneo|8 2 3 12 2 5 0 4 11 4 -2 0 2 -3 11 0|dba383|1c1613|4a2c18|12|4
 James Knox|6 -4 -6 6 -9 -3 -1 1 -1 4 3 0 5 5 6 0|dba383|5a4330|75593a|12|1
 Casper Pedersen|1 -6 -10 0 -5 2 -11 -3 -6 -6 10 0 -5 5 6 0|dba383|ab8c5a|5f86a6|12|-3
+@RBH
 Primož Roglič|3 -3 -10 -2 -1 2 -8 3 -9 -7 2 4 -2 -4 11 0|dba383|1c1613|75593a|11|3
 Florian Lipowitz|8 -1 11 11 -3 7 2 2 10 11 1 0 -6 -9 8 8|dba383|33241a|66744c|0|2
 Jai Hindley|10 11 0 0 8 0 7 2 -10 -3 6 0 11 -6 0 0|cf9571|5a4330|75593a|12|2
@@ -74,6 +79,7 @@ Lennard Kämna|3 4 -3 1 -6 -11 -3 -2 -1 -6 0 0 5 2 6 0|e4b191|ab8c5a|5f86a6|0|-2
 Giovanni Aleotti|6 6 3 -2 -4 3 1 8 -3 -7 -5 0 7 1 -7 0|dba383|5a4330|66744c|12|8
 Bob Jungels|0 -6 -6 -9 -8 -5 -9 3 -5 -5 1 0 -3 -4 5 4|cf9571|33241a|4a2c18|0|3
 Marco Haller|8 8 0 0 -2 4 10 2 8 7 -3 0 3 0 0 0|cf9571|5a4330|4a2c18|13|2
+@IGD
 Egan Bernal|9 6 10 12 -7 10 8 3 12 12 -7 0 -3 -3 2 0|b97f5c|1c1613|4a2c18|0|3
 Thymen Arensman|2 -6 5 9 -4 0 0 0 4 0 4 0 5 -5 6 5|dba383|5a4330|76878f|0|0
 Carlos Rodríguez|1 7 0 -6 3 -12 1 5 2 -8 -7 0 0 10 -5 3|dba383|33241a|4a2c18|12|5
@@ -87,6 +93,7 @@ Magnus Sheffield|3 -4 -10 -7 -1 -5 -9 4 -9 -6 6 0 -4 1 7 0|dba383|33241a|4a2c18|
 Ben Turner|6 3 3 2 7 8 -7 0 0 0 9 0 -6 5 3 6|dba383|5a4330|76878f|0|0
 Laurens De Plus|7 -3 2 -4 0 6 0 0 10 5 -6 0 -1 1 4 0|dba383|80633f|75593a|0|0
 Connor Swift|5 -4 -3 6 -2 0 -3 -4 -3 2 2 0 0 -3 1 5|dba383|95502a|66744c|0|-4
+@LTK
 Mads Pedersen|4 0 -5 2 -7 0 2 1 -5 -3 -9 0 -2 6 2 5|dba383|33241a|5f86a6|0|1
 Jonathan Milan|7 -2 6 1 -1 8 6 0 9 9 4 0 4 -1 -4 0|dba383|5a4330|76878f|12|0
 Juan Ayuso|2 9 -9 -6 -12 -12 -11 10 -2 -10 -4 0 8 3 -3 0|cf9571|1c1613|4a2c18|11|10
@@ -101,6 +108,7 @@ Mathias Vacek|0 -4 -11 -10 -8 5 -7 5 -10 -7 -6 0 -4 -3 11 0|dba383|33241a|5f86a6
 Carlos Verona|7 4 -8 -11 9 -8 -7 4 -4 -9 3 0 5 -4 -3 0|cf9571|33241a|4a2c18|12|4
 Jacopo Mosca|0 -6 3 5 -1 -10 3 1 -7 -3 -8 0 -4 -1 8 0|dba383|80633f|75593a|12|1
 Simone Consonni|3 6 -6 -4 8 7 4 2 -11 -4 2 0 -7 10 11 0|cf9571|1c1613|4a2c18|14|2
+@ADC
 Mathieu van der Poel|1 -6 0 0 -11 -11 1 2 -12 -10 -11 0 -2 -11 0 0|cf9571|5a4330|5f86a6|12|2
 Jasper Philipsen|6 -6 4 9 6 -11 5 3 10 8 3 0 5 -9 1 3|dba383|33241a|76878f|11|3
 Kaden Groves|3 -6 -2 0 6 -6 -10 0 8 4 8 0 -8 -9 6 0|dba383|5a4330|5f86a6|12|0
@@ -115,6 +123,7 @@ Michael Gogl|8 -6 11 12 7 5 5 3 11 2 6 0 11 -5 0 0|dba383|33241a|75593a|0|3
 Timothy Dupont|10 11 4 -11 7 12 5 0 0 8 -11 0 -8 -1 -2 0|dba383|77716a|5f86a6|14|0
 Oscar Riesebeek|2 -5 -11 -7 -3 -5 -11 -5 -11 -11 5 0 1 11 6 0|dba383|80633f|5f86a6|0|-5
 Robert Stannard|6 -6 1 3 7 -3 -8 5 -7 1 8 0 -6 -5 9 0|dba383|33241a|76878f|33|5
+@DAT
 Paul Seixas|2 9 -4 -12 9 3 6 5 3 3 -8 0 -3 1 -2 0|cf9571|5a4330|75593a|0|5
 Felix Gall|8 7 9 6 -2 8 6 -3 4 11 -4 0 -6 -1 -7 0|dba383|80633f|76878f|12|-3
 Ben O'Connor|8 -2 8 6 -2 10 1 4 9 9 -3 0 -2 -6 5 0|dba383|33241a|75593a|12|4
@@ -127,6 +136,7 @@ Clément Berthet|2 -6 -5 10 -11 3 -6 3 -5 7 -8 0 -11 -3 8 0|dba383|33241a|76878f
 Callum Scotson|10 10 -8 -12 7 6 -2 -2 -8 -8 3 0 10 -4 -7 0|dba383|95502a|5f86a6|0|-2
 Nicolas Prodhomme|1 -6 5 1 -8 -5 -2 2 6 9 -10 0 -10 -8 2 0|cf9571|5a4330|5f86a6|12|2
 Jaakko Hänninen|7 0 3 6 -3 -8 -2 -7 6 10 3 0 -1 -7 -5 0|e4b191|ab8c5a|5f86a6|0|-7
+@GFC
 Romain Grégoire|0 -6 -9 7 -9 0 -5 5 -11 -1 -4 0 -4 -6 11 0|cf9571|33241a|75593a|0|5
 Stefan Küng|1 3 -7 -11 11 9 -5 -3 6 -4 7 0 -6 8 3 0|dba383|5a4330|76878f|0|-3
 David Gaudu|2 -6 -2 9 0 -4 0 4 -3 -1 2 0 6 -7 7 0|dba383|1c1613|4a2c18|12|4
@@ -138,6 +148,7 @@ Lewis Askey|9 8 -11 -4 9 4 -8 -7 -7 -6 6 0 7 -7 -6 0|e4b191|cbb27e|5f86a6|0|-7
 Rudy Molard|5 5 -7 -2 9 -9 2 5 -7 -7 9 0 9 1 -5 0|cf9571|33241a|4a2c18|0|5
 Jake Stewart|3 -5 -4 -6 8 3 -2 -3 -10 -5 -2 0 -2 2 10 0|e4b191|cbb27e|5f86a6|0|-3
 Laurent Pichon|1 6 9 -2 -9 3 9 -2 6 -1 -9 0 6 9 -5 0|cf9571|33241a|4a2c18|12|-2
+@EFE
 Richard Carapaz|8 3 8 3 10 2 5 4 8 4 9 0 6 -7 -8 0|9a6644|1c1613|4a2c18|0|4
 Ben Healy|8 3 -1 8 2 -8 -11 8 7 0 10 0 0 -9 5 0|dba383|1c1613|4a2c18|14|8
 Neilson Powless|2 -6 -1 6 4 2 -8 2 -1 3 3 0 -7 -9 11 0|dba383|5a4330|5f86a6|0|2
@@ -149,6 +160,9 @@ Mikkel Honoré|6 1 0 6 3 -6 -4 1 2 -6 1 0 -1 8 -3 0|e4b191|80633f|76878f|0|1
 Archie Ryan|2 -4 -2 -4 -5 4 1 1 -6 3 -2 0 -1 -3 4 0|e4b191|5a4330|5f86a6|0|1
 Marijn van den Berg|7 -6 -9 -5 9 -10 -6 7 -11 -7 -2 0 -4 -2 3 0|dba383|33241a|4a2c18|11|7
 Andrea Piccolo|2 9 -6 -12 -6 2 -2 2 -6 -4 -10 0 -2 5 6 0|cf9571|33241a|75593a|0|2
+Jefferson Cepeda
+Rúben Guerreiro
+@MOV
 Enric Mas|11 5 5 -9 9 -6 -9 5 -6 7 9 0 6 -4 -10 0|dba383|33241a|75593a|0|5
 Iván Romeo|5 7 5 9 -2 -3 9 3 -2 0 7 0 6 12 -6 0|dba383|33241a|76878f|0|3
 Pablo Castrillo|7 -2 -4 -6 7 4 -1 5 -1 2 2 0 2 -2 -1 0|dba383|33241a|4a2c18|12|5
@@ -162,6 +176,7 @@ Jon Barrenetxea|1 -2 -7 -7 -8 8 -3 6 -8 -3 -9 0 -8 -4 11 0|cf9571|1c1613|4a2c18|
 Lorenzo Milesi|2 -6 -1 8 -1 -2 4 2 -6 5 -3 0 -2 -7 9 0|cf9571|33241a|5f86a6|13|2
 Davide Formolo|1 -6 -7 -5 3 -10 -9 3 -6 -10 5 4 4 -9 11 0|cf9571|1c1613|75593a|13|3
 Sebastián Mora|6 4 -6 -2 0 -7 6 8 -4 -2 -6 0 1 12 -6 0|dba383|1c1613|4a2c18|13|8
+@JAY
 Michael Matthews|10 8 4 0 2 1 4 4 5 6 -3 0 8 -11 -5 0|cf9571|1c1613|4a2c18|16|4
 Eddie Dunbar|9 -2 0 0 12 12 -3 0 -12 0 1 0 -5 1 0 0|e4b191|5a4330|5f86a6|0|0
 Luke Plapp|8 6 -8 -8 6 -4 2 1 -3 -2 3 0 8 2 -11 0|dba383|ab8c5a|66744c|0|1
@@ -174,6 +189,7 @@ Luka Mezgec|7 -2 5 -5 9 0 2 1 -4 -4 -4 0 -2 9 -8 0|dba383|77716a|4a2c18|14|1
 Elmar Reinders|4 -6 9 4 0 -1 3 -1 4 1 -5 0 -4 9 3 0|dba383|5a4330|5f86a6|12|-1
 Christopher Juul-Jensen|3 -4 -11 -10 0 9 -7 -1 -2 6 -9 0 -9 -4 11 0|dba383|80633f|5f86a6|12|-1
 Kelland O'Brien|6 -6 2 -7 3 8 2 -1 7 8 0 0 0 0 1 0|dba383|80633f|5f86a6|0|-1
+@ICW
 Biniam Girmay|6 -6 -6 3 0 0 -10 1 -2 -1 4 0 2 -10 4 0|74462b|1c1613|4a2c18|14|1
 Louis Meintjes|7 -6 9 -1 7 2 7 -1 11 10 -7 0 -6 4 2 0|dba383|5a4330|76878f|0|-1
 Georg Zimmermann|10 6 0 0 -5 -1 0 0 8 11 7 0 -2 -9 0 5|dba383|33241a|5f86a6|0|0
@@ -186,6 +202,7 @@ Taco van der Hoorn|5 -6 6 5 0 8 6 -4 10 10 -3 0 3 -8 -2 0|dba383|80633f|5f86a6|1
 Andrea Pasqualon|1 -5 6 -4 3 1 10 3 3 -2 -7 0 2 10 4 0|cf9571|33241a|66744c|12|3
 Dries De Bondt|3 -6 -5 4 1 0 -9 5 7 -5 6 0 0 -1 -1 0|dba383|33241a|76878f|12|5
 Simone Velasco|5 0 0 0 0 0 0 3 0 0 0 0 0 0 0 0|cf9571|1c1613|4a2c18|12|3
+@COF
 Guillaume Martin|7 -4 -2 4 6 -5 -6 5 -3 -8 4 0 8 -4 -9 0|dba383|33241a|4a2c18|12|5
 Emanuel Buchmann|10 4 -5 11 -3 5 -5 2 -4 5 3 0 1 -8 -6 0|dba383|33241a|4a2c18|12|2
 Ion Izagirre|6 -1 8 6 -1 6 3 6 11 11 -5 0 -5 -6 -2 0|dba383|1c1613|4a2c18|33|6
@@ -197,6 +214,7 @@ Alexandre Delettre|1 -6 -1 2 3 -4 -11 4 -7 -7 12 0 -5 -5 -1 0|dba383|1c1613|7687
 Jesús Herrada|0 -6 -11 1 -11 -11 -12 4 -2 -12 0 0 -3 11 6 0|cf9571|1c1613|4a2c18|17|4
 Victor Lafay|4 8 3 0 5 5 3 6 -9 -6 3 0 4 7 2 0|dba383|33241a|76878f|12|6
 Max Walscheid|5 -6 6 -9 5 -7 -7 4 6 -3 5 0 -4 10 2 0|dba383|33241a|75593a|12|4
+@IPT
 Derek Gee|8 1 -11 0 4 -1 -11 1 -6 -5 11 0 3 1 -10 0|dba383|5a4330|75593a|12|1
 Michael Woods|5 9 -3 -10 6 12 4 0 1 6 -8 0 -7 3 1 0|dba383|95502a|75593a|13|0
 Krists Neilands|9 6 3 7 -9 -6 -9 1 10 11 4 0 -9 -10 5 5|e4b191|5a4330|76878f|0|1
@@ -207,6 +225,7 @@ Joseph Blackmore|4 -4 -8 1 4 -8 -9 3 -3 -5 10 0 3 -10 2 0|e4b191|33241a|76878f|0
 Jonas Rutsch|8 -5 -2 -4 11 -4 -11 3 -5 -8 11 0 0 -6 7 0|dba383|5a4330|5f86a6|13|3
 Guillaume Boivin|6 -4 -2 6 9 -9 2 1 1 -6 1 0 7 0 -10 0|cf9571|5a4330|5f86a6|14|1
 Hugo Houle|0 -6 -3 -4 -9 -3 0 2 2 3 -8 0 -6 -6 9 0|dba383|5a4330|75593a|15|2
+@UXM
 Jonas Abrahamsen|0 -1 -7 6 -6 2 -5 0 -5 -3 2 0 1 0 8 0|e4b191|33241a|5f86a6|0|0
 Tobias Halland Johannessen|1 -4 -7 -4 5 7 -5 -4 0 -1 6 0 -9 6 8 0|dba383|ab8c5a|5f86a6|0|-4
 Søren Wærenskjold|9 9 0 0 8 11 9 -2 1 7 -3 0 6 -10 0 0|dba383|80633f|5f86a6|0|-2
@@ -216,6 +235,7 @@ Rasmus Tiller|0 -4 -5 -9 3 2 0 1 -5 1 -8 0 -7 7 8 0|e4b191|5a4330|76878f|13|1
 Markus Hoelgaard|6 3 8 1 6 -10 -2 1 4 -9 -4 0 6 6 -7 4|dba383|5a4330|75593a|0|1
 Anders Halland Johannessen|5 0 0 0 0 0 0 -4 0 0 0 0 0 0 0 0|dba383|ab8c5a|5f86a6|0|-4
 Embret Svestad-Bårdseng|5 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0|e4b191|80633f|5f86a6|0|0
+@TPP
 Oscar Onley|1 -3 2 -8 -8 0 2 0 -10 7 -11 0 -10 1 0 0|cf9571|5a4330|75593a|0|0
 Max Poole|7 -6 11 8 -11 -3 10 0 11 10 -8 0 9 2 -7 0|dba383|5a4330|66744c|0|0
 Frank van den Broek|4 -1 0 0 6 4 4 0 -8 -6 0 0 3 6 0 4|e4b191|5a4330|5f86a6|0|0
@@ -224,6 +244,7 @@ Warren Barguil|2 -6 10 3 -11 -7 7 1 11 12 -1 0 -5 -8 -8 0|b97f5c|33241a|75593a|1
 Pavel Bittner|0 -6 -7 -6 -7 3 -8 5 -6 1 -9 0 -10 -1 12 0|dba383|33241a|76878f|11|5
 Timo Roosen|7 -6 9 -4 6 6 3 4 11 9 -9 0 -4 -4 0 0|cf9571|33241a|76878f|23|4
 Niklas Märkl|2 5 -1 -1 4 0 -8 4 1 -5 1 0 1 -5 -4 0|dba383|33241a|5f86a6|11|4
+@TBV
 Antonio Tiberi|7 -6 -4 12 -6 -10 -3 4 7 0 1 0 9 -1 -6 0|dba383|33241a|66744c|11|4
 Lenny Martinez|8 7 -10 5 10 1 -4 7 -11 -6 11 0 9 2 6 0|dba383|33241a|76878f|0|7
 Santiago Buitrago|8 -4 2 3 -3 -2 -2 4 1 7 0 0 -1 -7 4 0|cf9571|1c1613|4a2c18|22|4
@@ -235,6 +256,7 @@ Pello Bilbao|8 12 7 -3 -5 -5 -3 3 0 -3 -4 0 0 5 -11 0|dba383|1c1613|75593a|12|3
 Fred Wright|4 -6 2 -8 10 8 4 -1 7 5 -9 0 -8 0 9 0|e4b191|80633f|5f86a6|14|-1
 Sergio Higuita|5 -6 8 12 -11 -6 8 6 3 11 -11 0 -5 -4 2 0|b97f5c|1c1613|4a2c18|0|6
 Edoardo Zambanini|9 9 8 9 11 -4 1 9 11 -2 6 0 8 -2 -10 0|dba383|1c1613|4a2c18|0|9
+@XDS
 Harold Tejada|2 -6 5 11 -8 -1 4 7 4 3 -7 0 0 8 4 0|b97f5c|1c1613|4a2c18|0|7
 Christian Scaroni|6 6 3 -4 3 -6 7 5 1 -1 -5 0 8 -1 -9 0|cf9571|33241a|4a2c18|0|5
 Clément Champoussin|6 -2 0 0 6 4 1 2 -9 -3 0 0 4 -6 0 0|dba383|5a4330|76878f|14|2
@@ -244,6 +266,7 @@ Cees Bol|0 -6 -8 -9 -6 5 -4 -3 -10 -3 -9 0 -6 0 10 0|dba383|ab8c5a|5f86a6|11|-3
 Davide Ballerini|4 -6 -5 1 -1 9 8 1 6 5 -7 0 1 0 5 0|cf9571|33241a|76878f|13|1
 Lorenzo Fortunato|5 0 0 0 0 0 0 2 0 0 0 0 0 0 0 0|dba383|33241a|4a2c18|0|2
 Yevgeniy Fedorov|8 9 5 -3 -2 -10 -9 0 11 10 9 0 -2 -10 -7 0|e4b191|5a4330|5f86a6|11|0
+@LOT
 Arnaud De Lie|7 -4 -8 4 -6 -10 -1 2 4 7 -1 0 -2 1 -7 0|dba383|33241a|76878f|12|2
 Maxim Van Gils|1 -6 8 6 -10 1 -2 -4 12 12 -1 0 -6 -10 9 0|dba383|95502a|76878f|0|-4
 Lennert Van Eetvelt|7 11 0 0 12 10 -5 0 -12 -11 9 0 9 5 0 0|dba383|80633f|5f86a6|11|0
@@ -257,12 +280,16 @@ Andreas Kron|4 4 8 -11 -6 -3 6 -3 -1 4 -9 0 0 8 -11 0|cf9571|ab8c5a|5f86a6|0|-3
 export const faceKey = (name) => String(name || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ø/gi, 'o').replace(/ł/gi, 'l').replace(/æ/gi, 'ae').replace(/ß/g, 'ss').toLowerCase().replace(/[^a-z]+/g, ' ').trim();
 
 const pack = (hex) => parseInt(hex, 16);
-let map = null;
+let map = null, teams = null;
 function table() {
   if (map) return map;
-  map = new Map();
+  map = new Map(); teams = new Map();
+  let team = '';
   for (const line of LIST.trim().split('\n').filter(Boolean)) {
+    if (line[0] === '@') { team = line.slice(1); continue; }
     const [name, traits, skin, hair, iris, beard, brow] = line.split('|');
+    teams.set(faceKey(name), team);
+    if (!traits) continue;
     const t = traits.trim().split(/\s+/).map((v) => v / 10), b = +beard;
     map.set(faceKey(name), { name, face: t, skin: '#' + skin, look: [pack(hair), b ? Math.floor(b / 10) + Math.min(0.95, (b % 10) / 10) : -1, pack(iris), brow / 10] });
   }
@@ -270,4 +297,6 @@ function table() {
 }
 /** Visage d'un coureur du World Tour d'après son nom : { face (16 traits), skin (#rrggbb), look [cheveux, barbe, iris, sourcils] }, ou null. */
 export const proFace = (name) => table().get(faceKey(name)) || null;
+/** Équipe d'un coureur du World Tour d'après son nom (code de pros.js), ou ''. */
+export const proTeam = (name) => (table(), teams.get(faceKey(name)) || '');
 export const proNames = () => [...table().values()].map((x) => x.name);

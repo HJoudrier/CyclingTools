@@ -151,17 +151,24 @@
 
   /* ---------- lien avec les réglages d'un jeu (store.state.game) ---------- */
 
+  /** Couleur de l'équipe du coureur choisi s'il court au World Tour, sinon ''. En 3D, cette couleur lui donne le vrai maillot de son équipe. */
+  function teamColor(p) { const a = athlete(p); return (a && a.pro && PYR.pros && PYR.pros.TEAM_COLORS[a.pro.team] || '').toLowerCase(); }
+  /** Couleur du maillot : celle choisie, sinon celle de son équipe ('' : l'orange du joueur). */
+  const jersey = (p) => p.gear.jersey || teamColor(p);
+
   function applyTo(game, p) {
     game.bots = p.bots; game.botLevel = p.level; game.source = p.source;
     game.team = Object.assign({}, game.team, JSON.parse(JSON.stringify(p.team)));
     const g = p.gear;
-    game.gearEdit = Object.assign({}, g.items); game.jersey = g.jersey; game.paint = g.paint;
+    game.gearEdit = Object.assign({}, g.items); game.jersey = jersey(p); game.paint = g.paint;
     game.pick = Object.assign({}, game.pick, { bike: g.bike, outfit: g.outfit });
     return game;
   }
   /** Ce que la page de réglages d'un jeu a changé revient dans la partie. */
   function capture(p, game) {
-    const pick = game.pick || {}, gear = { items: game.gearEdit, jersey: game.jersey, paint: game.paint, bike: pick.bike, outfit: pick.outfit };
+    // un maillot d'équipe laissé tel quel reste « Son équipe » ; l'orange, choisi à sa place, est écrit en toutes lettres
+    const own = teamColor(p), worn = own && !p.gear.jersey && game.jersey === own ? '' : game.jersey || (own ? PYR.gearKit.JERSEYS[0][0] : '');
+    const pick = game.pick || {}, gear = { items: game.gearEdit, jersey: worn, paint: game.paint, bike: pick.bike, outfit: pick.outfit };
     return normalize(Object.assign({}, p, { gear, bots: game.bots, level: game.botLevel, source: game.source, team: game.team ? JSON.parse(JSON.stringify(game.team)) : p.team }));
   }
 
@@ -173,5 +180,5 @@
     try { return typeof window !== 'undefined' && window.parent !== window && window.parent.PYR && window.parent.PYR.jouer || null; } catch (e) { return null; }
   }
 
-  PYR.partie = { host, KEY, STYLE_KEY, STYLES, LEVELS, MAX_BOTS, DEFAULTS, normalize, read, write, known, choose, demo, demos, routeId, route, athleteId, athlete, kit, applyTo, capture, game };
+  PYR.partie = { host, KEY, STYLE_KEY, STYLES, LEVELS, MAX_BOTS, DEFAULTS, normalize, read, write, known, choose, demo, demos, routeId, route, athleteId, athlete, kit, applyTo, jersey, teamColor, capture, game };
 })(globalThis.PYR = globalThis.PYR || {});

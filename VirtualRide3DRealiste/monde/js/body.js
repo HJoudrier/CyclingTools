@@ -495,6 +495,8 @@ function bodyModel(J, M, gear, detail, fingers) {
     const p = past ? G.kn : G.hip, d = past ? G.dS : G.dT, a = past ? G.aS : G.aT, t = (x - p.x) * d.x + (y - p.y) * d.y + (z - p.z) * d.z;
     o[0] = past ? t - (G.LS - sockH) : t - hemT * G.LT; o[1] = (x - p.x - d.x * t) * G.sx; o[2] = (y - p.y) * a.y + (z - p.z) * a.z; o[3] = past ? (t > G.LS + 0.02 ? 7 : 6) : 5;
   }
+  /** m au-delà de l'emmanchure : une ligne à 88 mm de l'axe du bras, lisse d'une maille à l'autre (la couture des manches d'équipe). */
+  const armhole = (x, y, z) => { let m = 1; for (const A of arms) m = Math.min(m, distSeg(x, y, z, A.sh, A.el)); return m - 0.088; };
   /** Ampleur du tissu (0 : collé à la peau, 1 : libre, il frémit au vent) : bas du dos entre les épaules et les poches, flancs, manches. */
   function ease(g, x, y, z) {
     const k = suit || cl === 'aero' ? 0.12 : loose ? 1.6 : 0.6;
@@ -584,7 +586,7 @@ function bodyModel(J, M, gear, detail, fingers) {
     const G = legs[g - 3], fw = G.path[3].clone().sub(G.an).normalize();
     return (y - G.an.y) * fw.z - (z - G.an.z) * fw.y < -0.018 && (y - G.an.y) * fw.y + (z - G.an.z) * fw.z > -0.03;
   };
-  return { sdf, region, groupOf, boneOf, blend, matter, ease, zones, hidden, HF };
+  return { sdf, region, groupOf, boneOf, blend, matter, armhole, ease, zones, hidden, HF };
 }
 
 /* ---------------------------------------------------------------- extraction du maillage (surface nets) */
@@ -742,7 +744,7 @@ function extract(sdf, box, h, drop, bandK) {
 /**
  * Corps + accessoires dans la pose de référence : BufferGeometry avec position, normal, skinIndex (4 os), skinWeight, aRegW (poids
  * des zones de la tenue : maillot, cuissard, peau, chaussette ou gant), aRef (position de référence, pour les motifs du maillot, et
- * zone en w), aLoc (coordonnées de matière, voir matter), aFx (occlusion ambiante précalculée, courbure, mâchoire, ampleur du tissu).
+ * zone en w), aLoc (coordonnées de matière, voir matter), aFx (occlusion ambiante précalculée, courbure, mâchoire — sur le buste et la manche, distance à l'emmanchure —, ampleur du tissu).
  * h : pas de la grille (m) ; 0,036 pour le modèle lointain. fine : {head, hand} (pas des zones affinées, m) pour le modèle vu de près :
  * visage, doigts et casque détaillés, surfaces cachées retirées.
  */
@@ -848,7 +850,7 @@ export function buildBody(J, gear, h, fine) {
         if (lo[3] === 1) {
           // mâchoire : ce qui descend quand la bouche s'ouvre (sous la ligne des lèvres, en avant de l'oreille)
           fx[q + 2] = ss(-0.0698, -0.0726, lo[1]) * ss(-0.035, 0.03, lo[2]);
-        }
+        } else if (g <= 2 && lo[3] !== 3 && lo[3] !== 4) fx[q + 2] = body.armhole(x, y, z);
         fx[q + 3] = body.ease(g, x, y, z);
       } else {
         si[q] = p.boneFixed; sw[q] = 1;
