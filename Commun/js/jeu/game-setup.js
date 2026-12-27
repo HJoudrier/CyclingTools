@@ -215,10 +215,14 @@
     $$('#gs-realism [data-realism]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.realism === r)));
     for (const id of ['g-fuel', 'g-physio']) { const el = $('#' + id); if (el && el.closest('label')) el.closest('label').hidden = r === 'arcade'; }
     $('#gs-realism-note').textContent = REALISM_NOTE[r];
+    const slow = $('#g-slow'); // ralentis et pauses automatiques : un interrupteur par niveau (slowdown.js)
+    if (slow) slow.checked = PYR.slowdown.enabled(store.state.game, r === 'arcade');
   }
 
   function initRealism() {
     $$('#gs-realism [data-realism]').forEach((b) => b.addEventListener('click', () => { store.set('game.realism', b.dataset.realism); renderRealism(); }));
+    const slow = $('#g-slow');
+    if (slow) slow.addEventListener('change', () => store.set(store.state.game.realism === 'arcade' ? 'game.slowArcade' : 'game.slowSim', slow.checked));
     renderRealism();
   }
 

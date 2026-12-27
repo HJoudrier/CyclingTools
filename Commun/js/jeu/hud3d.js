@@ -8,7 +8,8 @@
  *     milieu, Freiner en trajectoire manuelle, l'action en cours en automatique, qui ouvre la liste des actions (le pilote freine tout seul ; la touche F reste active) ;
  *   - en haut à gauche, ta place (elle ouvre le classement) et, en équipe, le coureur piloté : ◀ ▶ vers le coéquipier le plus proche, son nom
  *     ouvre l'équipe (piloter un autre coureur, lui donner un ordre) ;
- *   - en haut à droite, la radio (l'action en cours ; elle ouvre la liste des actions) et ☰, le menu déroulant (trajectoire, caméra, son…).
+ *   - en haut à droite, la vitesse du temps (×1 à ×50 ; pendant un ralenti ou une pause automatique, un toucher reprend la vitesse choisie, sinon il
+ *     ouvre la liste des vitesses et des évènements qui ralentissent), la radio (l'action en cours ; elle ouvre la liste des actions) et ☰, le menu déroulant (trajectoire, caméra, son…).
  * Alertes et messages dans une colonne à gauche, jamais au milieu. Chaque élément se masque (menu, onglet « Affichage » ; réglage ui.hud3d).
  * Échap ouvre le menu complet : reprendre, profil de l'étape, classements, affichage, recommencer, quitter.
  * game-mobile.js garde la machine d'états de l'écran de course (enter, leave, sync, téléphone ou grand écran) et délègue ici le montage et
@@ -22,7 +23,7 @@
   'use strict';
 
   const D = PYR.dom, U = PYR.util, store = PYR.store, { $, h } = D;
-  const Fu = PYR.fuel, Sim = PYR.sim, Tac = PYR.tactics, Steer = PYR.steer;
+  const Fu = PYR.fuel, Sim = PYR.sim, Tac = PYR.tactics, Steer = PYR.steer, Sd = PYR.slowdown;
 
   const PCT_MAX = 150, PCT_STEP = 5;            // effort : de 0 à 150 % de la PC, par crans de 5 %
   const PRESETS = [55, 75, 90, 100, 120];        // touches 1 à 5 : récupération, endurance, tempo, seuil, au-dessus
@@ -61,6 +62,7 @@
     menu: ['M4 6h16', 'M4 12h16', 'M4 18h16'],
     auto: ['M5 20 12 4l7 16', 'M8 14h8'],
     cam: ['M4 7h3l2-3h6l2 3h3v12H4z', 'M12 10a3 3 0 1 0 0 6 3 3 0 1 0 0-6'],
+    fast: ['M4 6l7 6-7 6z', 'M13 6l7 6-7 6z'], pause: ['M8 5v14', 'M16 5v14'],
     minus: ['M5 12h14'], plus: ['M5 12h14', 'M12 5v14'],
     brake: ['M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18', 'M8 12h8'],
     tilt: ['M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z', 'M3 9l2 3-2 3', 'M21 9l-2 3 2 3'],
@@ -248,11 +250,16 @@
     E.radioTxt = h('span'); E.radioX = h('span', { class: 'h3-radio-x' });
     E.radio = btn('h3-tool h3-radio h3-opener', 'Radio : choisis ce que fait ton coureur', [icon(ICON.radio), E.radioTxt, E.radioX], () => openActs(false));
     E.menuBtn = btn('h3-tool h3-opener', 'Menu', [icon(ICON.menu)], () => togglePop('menu'));
-    E.tools = h('div', { class: 'h3-tools' }, E.radio, E.menuBtn);
+    E.speedIco = h('span', { class: 'h3-spd-ico' }); E.speedN = h('b'); E.speedWhy = h('span', { class: 'h3-spd-why' });
+    E.spd = btn('h3-tool h3-spd h3-opener', 'Vitesse du temps', [E.speedIco, E.speedN, E.speedWhy], () => {
+      const s = T.speedState();
+      if (!s.paused && (s.slowed || s.hold > 0)) { togglePop(null); T.resumeSpeed(); } else togglePop('time');
+    });
+    E.tools = h('div', { class: 'h3-tools' }, E.spd, E.radio, E.menuBtn);
     // les listes (une seule ouverte à la fois)
     const pop = (id, label) => h('div', { class: `h3-pop h3-pop-${id}`, hidden: true, role: 'dialog', 'aria-label': label });
-    E.pops = { rank: pop('rank', 'Classement de l\'étape'), team: pop('team', 'Ton équipe'), acts: pop('acts', 'Actions'), menu: pop('menu', 'Menu') };
-    E.openers = { rank: E.posBtn, team: E.teamBtn, acts: E.radio, menu: E.menuBtn };
+    E.pops = { rank: pop('rank', 'Classement de l\'étape'), team: pop('team', 'Ton équipe'), acts: pop('acts', 'Actions'), menu: pop('menu', 'Menu'), time: pop('time', 'Vitesse du temps') };
+    E.openers = { rank: E.posBtn, team: E.teamBtn, acts: E.radio, menu: E.menuBtn, time: E.spd };
     E.edge = h('div', { class: 'h3-edge', 'aria-hidden': 'true' });
     E.rotate = h('div', { class: 'h3-rotate' }, icon(ICON.rotate), h('p', null, 'Tourne ton téléphone : la course se joue en paysage.'));
     E.root = h('div', { class: 'h3', hidden: true }, E.edge, h('div', { class: 'h3-shade', 'aria-hidden': 'true' }), E.prof, E.infos, E.dialL, E.dialR, E.tl, ...Object.values(E.pops), E.tools, E.rotate);
@@ -297,7 +304,7 @@
   }
 
   /* ---------- les listes : classement, équipe, actions, menu ---------- */
-  /** Ouvre une liste ('rank', 'team', 'acts', 'menu') ; null ou celle qui est ouverte : ferme. */
+  /** Ouvre une liste ('rank', 'team', 'acts', 'menu', 'time') ; null ou celle qui est ouverte : ferme. */
   function togglePop(which) {
     S.pop = which && S.pop !== which ? which : null;
     if (S.pop !== 'acts') S.actsFor = null;
@@ -309,6 +316,7 @@
     if (S.pop === 'acts') buildActs();
     else if (S.pop === 'team') buildTeam();
     else if (S.pop === 'menu') renderMenu();
+    else if (S.pop === 'time') buildTime();
     if (S.pop) { S.rankAt = 0; update(true); }
   }
 
@@ -421,6 +429,43 @@
     if (phone) { const f = row(fsOn() ? ICON.unfull : ICON.full, fsOn() ? 'Quitter le plein écran' : 'Plein écran', null, go(toggleFullscreen)); f.classList.add('h3-fsrow'); box.append(f); }
     box.append(row(ICON.ranks, 'Profil et classements', kbd('P'), go(() => H.menu('profile'))));
     box.append(row(ICON.reg, 'Pause et réglages', kbd('Échap'), go(() => H.menu())));
+  }
+
+  /* ---------- vitesse du temps ---------- */
+  /** La liste du bouton de vitesse : pause et vitesses, puis ce que fait chaque évènement (rien, ×1, pause). */
+  function buildTime() {
+    const box = E.pops.time, s = T.speedState(), g = store.state.game, key = G.rules && G.rules.arcade ? 'slowArcade' : 'slowSim', on = !!g[key];
+    const top = box.scrollTop;
+    D.clear(box);
+    const pick = (label, pressed, title, fn) => h('button', { class: 'h3-tag', type: 'button', title, 'aria-label': title, 'aria-pressed': String(pressed), onclick: fn }, label);
+    box.append(h('div', { class: 'h3-speeds' },
+      pick(s.paused ? 'Reprendre' : 'Pause', s.paused, s.paused ? 'Reprendre la course' : 'Mettre la course en pause (Espace)', () => { togglePop(null); T.togglePause(); update(true); }),
+      ...Sd.SPEEDS.map((n) => pick(`×${n}`, !s.paused && s.base === n, n === 1 ? 'Temps réel' : `Temps accéléré ${n} fois`, () => { togglePop(null); T.setSpeed(n); update(true); }))));
+    if (document.body.hasAttribute('data-seance')) return;       // une séance ne ralentit pas toute seule
+    const tag = (label, lit) => h('span', { class: 'h3-tag' + (lit ? ' on' : '') }, label);
+    box.append(row(ICON.fast, 'Ralentir aux évènements', tag(on ? 'Oui' : 'Non', on), () => { store.set('game.' + key, !on, true); buildTime(); update(true); },
+      'Quand le temps est accéléré : retour à ×1 ou pause quand il se passe quelque chose'));
+    if (on) for (const c of Sd.CASES) {
+      const i = Sd.ACTS.findIndex((a) => a.id === Sd.setting(g, c.id).act), next = Sd.ACTS[(i + 1) % Sd.ACTS.length];
+      const r = h('button', { class: 'h3-row', type: 'button', title: `${c.label} : passer à « ${next.label} »`, onclick: () => { store.set(`game.${c.key}Mode`, next.id, true); buildTime(); } },
+        h('span', null, c.label), tag(Sd.ACTS[i].label, i > 0));
+      box.append(r);
+    }
+    box.scrollTop = top;
+  }
+
+  /** Le bouton de vitesse : la vitesse choisie ; pendant un ralenti « ×1 · attaque », pendant une pause minutée les secondes qui restent. */
+  function renderSpeed() {
+    const s = T.speedState(), hold = s.hold > 0, auto = !s.paused && (hold || s.slowed);
+    E.spd.hidden = s.fixed;
+    if (s.fixed) { if (S.pop === 'time') togglePop(null); return; }
+    const ico = hold || s.paused ? 'pause' : 'fast';
+    if (E.spd.dataset.ico !== ico) { E.spd.dataset.ico = ico; D.clear(E.speedIco); E.speedIco.append(icon(ICON[ico])); }
+    txt(E.speedN, hold ? `${Math.ceil(s.hold)} s` : s.paused ? 'Pause' : `×${s.eff}`);
+    txt(E.speedWhy, auto ? s.why : '');
+    E.spd.classList.toggle('auto', auto);
+    const t = auto ? `${s.why} : reprendre à ×${s.base}` : s.paused ? 'Course en pause : reprendre ou changer la vitesse du temps' : `Vitesse du temps ×${s.base} : la changer${S.mode === 'phone' ? '' : ' (touches + et −)'}`;
+    if (E.spd.title !== t) { E.spd.title = t; E.spd.setAttribute('aria-label', t); }
   }
 
   /* ---------- affichage ---------- */
@@ -637,6 +682,7 @@
     E.side.classList.toggle('low', more);
     E.root.toggleAttribute('data-more', more);
     renderSteer();
+    renderSpeed();
     if (!s) return;
     const key = riders().map((r) => r.id).join('|') + '#' + (G.race ? G.race.seed : '');
     if (key !== S.key) { S.key = key; S.pos.clear(); S.actsFor = null; if (S.pop) togglePop(null); }   // nouvelle course, autre équipe
@@ -783,7 +829,7 @@
       k(['T'], 'rouler en tête'), k(['9'], 'relais'), k(['8'], 'dans les roues'), k(['M'], 'manger'),
       G.team ? k(['N'], 'coureur suivant') : null, k(['C'], 'caméra'), k(['H'], 'masquer le HUD'), k(['P'], 'profil'),
       k(['V'], 'trajectoire auto ↔ manuelle'), k(['←', '→'], 'piloter (manuelle) ou changer de rang'), k(['F'], 'freiner'),
-      k(['Espace'], 'pause'), k(['Échap'], 'menu')));
+      k(['+', '−'], 'vitesse du temps'), k(['Espace'], 'pause'), k(['Échap'], 'menu')));
     if (S.mode !== 'phone') lines.push(h('div', { class: 'h3-padkeys' }, h('h4', null, 'Manette'), h('p', { class: 'hint' }, 'Stick gauche : trajectoire (manuelle) · gâchette gauche : frein · stick droit ↑ ↓ : effort · ' + PYR.steerInput.PAD_ACTIONS.map((a) => a.label).join(' · '))));
     return h('div', { class: 'h3-pane' }, ...lines);
   }
@@ -857,6 +903,7 @@
     if (kl === 'p') { H.menu('profile'); return true; }
     if (kl === 'c') { if (PYR.view3d) PYR.view3d.command('camera'); return true; }
     if (!me) return false;
+    if (k === '+' || k === '=' || k === '-') { T.stepSpeed(k === '-' ? -1 : 1); if (S.pop === 'time') buildTime(); update(true); return true; }
     // trajectoire : V bascule automatique ↔ manuelle ; en manuelle, ← → et F se tiennent enfoncées (le relâchement : steer-input.js)
     if (T.steerable()) {
       if (kl === 'v') { T.toggleSteer(); update(true); return true; }

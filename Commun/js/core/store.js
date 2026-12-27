@@ -83,10 +83,8 @@
       kit: { slots: ['iso', 'iso', '', ''], items: { gel: 3, gelglu: 0, gelplus: 0, bar: 2, barmini: 0 } },
       // mêmes limites pour mener un relais : on laisse le relais dès qu'elles sont atteintes
       relayW: 0, relayPpr: 100,
-      // retour à ×1 aux évènements : durées en secondes de course, distances avant la ligne en mètres, pauses de réaction en secondes
-      slowOn: false,
-      slowAttack: 60, slowAttackPause: 0, slowCrash: 60, slowCrashPause: 0, slowPuncture: 60, slowPuncturePause: 0,
-      slowSprint: 1000, slowSprintPause: 0, slowKom: 1000, slowKomPause: 0, slowFinish: 1000, slowFinishPause: 0,
+      // vitesse du temps : retour à ×1 ou pause aux évènements (slowdown.js : slowArcade et slowSim, puis un choix, une durée et une pause par cas)
+      ...(PYR.slowdown ? PYR.slowdown.defaults() : {}),
     },
     // compteur (Compteur/index.html) : plan de puissance suivi (compact, voir ride.js ; il voyage avec le projet exporté vers le téléphone), matériel emporté,
     // réglages des alertes et du recalcul automatique, mode démo
@@ -241,10 +239,11 @@
     }
   }
 
-  /** Sauvegarde d'avant la « forme » : l'ancienne marge de sécurité (%) devient une forme de 100 − marge. */
+  /** Sauvegarde d'avant la « forme » : l'ancienne marge de sécurité (%) devient une forme de 100 − marge. Et le retour à ×1 d'avant le choix par évènement. */
   function upgrade(obj) {
     const p = obj && obj.perf;
     if (p && typeof p === 'object' && p.formPct === undefined && p.marginPct !== undefined) p.formPct = 100 - (Number(p.marginPct) || 0);
+    if (obj && obj.game && PYR.slowdown) PYR.slowdown.upgrade(obj.game);
     return obj;
   }
 

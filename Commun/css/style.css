@@ -876,7 +876,8 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 5px; border: 1px soli
 .slow-table thead th { text-align: left; font-size: 11px; font-weight: 600; color: var(--ink-2); padding: 0 6px 2px 0; }
 .slow-table td { padding: 3px 6px 3px 0; }
 .slow-in { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-.slow-table input[type="number"] { width: 64px; padding: 3px 6px; }
+.slow-table input[type="number"] { width: 78px; padding: 3px 6px; }
+.slow-table select { width: auto; min-width: 78px; padding: 3px 6px; }
 .slow-box:not(:has(#g-slow:checked)) .slow-table { opacity: 0.55; }
 
 /* ---------- Défis & course en direct ---------- */

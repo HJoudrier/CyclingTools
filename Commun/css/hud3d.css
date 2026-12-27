@@ -228,17 +228,29 @@ body:not([data-seance]) .h3[data-more]:not([data-mode="phone"]) .h3-prof { top: 
 .h3 .h3-opener.h3-tool[aria-expanded="true"], .h3 .h3-teambtn[aria-expanded="true"] { background: var(--h3-effort); color: #111; }
 [aria-expanded="true"] > .h3-radio-x { color: inherit; }
 
+/* vitesse du temps : le bouton s'élargit pendant un ralenti (raison) ; en jaune, un toucher reprend la vitesse choisie */
+.h3 .h3-spd, .h3[data-mode="phone"] .h3-spd { width: auto; padding: 0 11px; font-variant-numeric: tabular-nums; }
+.h3-spd[hidden] { display: none; }
+.h3-spd-ico { display: flex; }
+.h3-spd .h3-ico { width: 18px; height: 18px; }
+.h3-spd-why:empty { display: none; }
+.h3-spd-why::before { content: '· '; }
+.h3 .h3-spd.auto, .h3 .h3-spd.auto:hover { background: var(--h3-effort); border-color: transparent; color: #111; }
+
 /* ---------- les listes : classement, équipe, actions, menu ---------- */
 .h3-pop { position: absolute; z-index: 8; top: calc(var(--mt) + 50px); padding: 4px; border-radius: 12px; border: 1px solid var(--h3-line); background: rgba(14, 17, 22, 0.97); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
   max-height: calc(100% - var(--mt) - 58px); overflow-y: auto; overscroll-behavior: contain; pointer-events: auto; box-sizing: border-box; }
 .h3-pop-rank, .h3-pop-team { left: var(--ml); }
-.h3-pop-acts, .h3-pop-menu { right: var(--mr); }
+.h3-pop-acts, .h3-pop-menu, .h3-pop-time { right: var(--mr); }
 .h3-pop-rank { width: 260px; }
 .h3[data-mode="phone"][data-team] .h3-pop-rank { top: calc(var(--mt) + 90px); max-height: calc(100% - var(--mt) - 98px); }
 .h3-pop-team { width: 340px; }
 .h3-pop-acts { width: 260px; display: grid; }
 .h3-pop-acts.mate { width: 320px; }
 .h3-pop-menu { width: 264px; }
+.h3-pop-time { width: 300px; }
+.h3-speeds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 6px; }
+.h3-speeds > :first-child { grid-column: 1 / -1; }
 /* téléphone : les actions en deux colonnes de quatre, au-dessus des compteurs */
 .h3[data-mode="phone"] .h3-pop-acts { width: auto; grid-template-columns: auto auto; white-space: nowrap; }
 /* ouverte par le compteur de gauche : juste au-dessus de lui */

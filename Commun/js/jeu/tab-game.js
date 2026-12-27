@@ -21,7 +21,7 @@
   const TTE_HELP_ARCADE = 'Durée pendant laquelle tu peux encore tenir ta puissance actuelle, avant épuisement de W′. Au-dessus de ta courbe de puissance record, W′ se vide de plus en plus vite.';
   const tteHelp = () => (G.ctx && G.ctx.softRec ? TTE_HELP_ARCADE : TTE_HELP);
   const U = PYR.util, D = PYR.dom, store = PYR.store, R = PYR.raceData, Race = PYR.race, Tac = PYR.tactics, Fu = PYR.fuel, Pel = PYR.peloton;
-  const Cl = PYR.classif, CV = PYR.classifView;
+  const Cl = PYR.classif, CV = PYR.classifView, Sd = PYR.slowdown;
   const { h, $ } = D;
   const ME_COLOR = '#eb6834';
   /** La couleur du maillot choisie sur l'écran de jeu (en équipe : celle de l'équipe). */
@@ -49,7 +49,7 @@
     lastBoard: 0, boardAll: false, boardDirty: true, // classement de l'étape en direct
     ctab: 'stage', classif: null,                   // onglet des classements ; données des classements points, montagne, passages
     pHist: [], savedHist: [],
-    slowUntil: 0, holdUntil: 0, holdWhy: '', zoneSeen: new Set(), zoneNow: null, slowed: false, slowWhy: '', // retour à ×1 aux évènements
+    slow: PYR.slowdown.create(), slowed: false, // retour à ×1 et pauses aux évènements (slowdown.js)
     chart: null,
     // page de jeu (écran de course), affichée du décompte jusqu'à « Quitter » ; décompte avant le départ en cours, et son minuteur
     inGame: false, counting: false, cdTimer: null,
@@ -634,7 +634,7 @@
       T.applySteer();
       G.acc = 0; G.renderS = 0; G.pHist = []; G.savedHist = []; G.tteKey = null; G.surfKey = undefined;
       G.boostT = 0;
-      G.slowUntil = 0; G.holdUntil = 0; G.zoneSeen = new Set(); G.zoneNow = null; G.slowed = false;
+      G.slow = PYR.slowdown.create(); G.slowed = false;
       G.usedAuto = G.auto;
       G.gaugeMax = PYR.sim.powerTop(G.me.athlete);
       G.lastP = 0; G.lastPcmd = 0;
@@ -776,11 +776,14 @@
         G.running = false;
         PYR.map.followSettle();
         T.render(Math.min(1, G.acc)); // la vue 3D s'arrête aussi
+        T.renderHud(true);            // le bouton de vitesse et l'alerte ne gardent pas le compte à rebours d'une pause minutée
         $('#g-pause').textContent = 'Reprendre';
         setStatus('Pause.');
         mobile('refresh');
+        if (PYR.hud3d) PYR.hud3d.refresh();
       } else {
         G.running = true;
+        G.slow.holdUntil = 0;              // reprise voulue : la pause minutée qui restait est finie
         T.calibrateTilt();
         G.last = performance.now();
         $('#g-pause').textContent = 'Pause';
@@ -810,7 +813,7 @@
       G.last = now;
       G.lastFrameAt = now;
       const next = noLoop ? () => {} : (cb) => requestAnimationFrame(cb);
-      if (now < G.holdUntil) { // pause de réaction : la course est figée, les commandes restent actives
+      if (now < G.slow.holdUntil) { // pause de réaction : la course est figée, les commandes restent actives
         T.paint(now, Math.min(1, G.acc));
         next((t) => T.frame(t));
         return;
@@ -827,7 +830,7 @@
         T.stepOnce(); G.acc -= 1; n++;
         if (G.team && G.st.finished) T.teamAdvance();   // le coureur piloté est arrivé : on prend la main sur un équipier encore en course
         if (performance.now() > deadline) break;
-        if (performance.now() < G.holdUntil) { G.acc = Math.min(G.acc, 0.99); break; } // une pause vient de commencer
+        if (performance.now() < G.slow.holdUntil) { G.acc = Math.min(G.acc, 0.99); break; } // une pause vient de commencer
         if (T.effScale(base) < scale) { G.acc = Math.min(G.acc, 0.99); break; }       // retour à ×1 : on ne rattrape pas le temps accéléré
       }
       if (G.acc > 2 * scale + 1) G.acc = scale; // retard accumulé : on le laisse tomber plutôt que de le rattraper
@@ -985,52 +988,72 @@
       D.toast(`${surface.label} : risque de crevaison ×${U.fmt(k, 1)} avec tes pneus (${tire.label.toLowerCase()}), une tous les ${every} km en moyenne${me.setup.sealant ? ', dont 60 % colmatées par le liquide' : ''}.`);
     },
 
-    /* ---------- retour à ×1 aux évènements ---------- */
-    slowOn() { return !!store.state.game.slowOn && G.mode !== 'live'; },
+    /* ---------- vitesse du temps : choisie par le joueur, retour à ×1 et pauses aux évènements (slowdown.js) ---------- */
+    /** Retour à ×1 et pauses actifs : réglés pour ce niveau de réalisme ; jamais en direct, ni pendant une séance (la consigne mène). */
+    slowOn() { return G.mode !== 'live' && !coach() && Sd.enabled(store.state.game, !!(G.rules && G.rules.arcade)); },
 
     /** Vitesse du temps réellement appliquée : ×1 pendant un évènement ou avant un point de passage, sinon celle choisie. */
-    effScale(base) {
-      return base > 1 && T.slowOn() && (G.st.t < G.slowUntil || G.zoneNow) ? 1 : base;
+    effScale(base) { return base > 1 && T.slowOn() && Sd.slowed(G.slow, G.st.t) ? 1 : base; },
+
+    /** Ce que montre le bouton de vitesse : { base (choisie), eff (appliquée), fixed (temps réel imposé), slowed, why, hold (s), paused }. */
+    speedState() {
+      const base = timeScale(), eff = G.st ? T.effScale(base) : base, hold = G.running ? Sd.holdLeft(G.slow, performance.now()) : 0;
+      return { base, eff, fixed: G.mode === 'live' || source() !== 'avatar', slowed: eff < base, why: G.st ? Sd.why(G.slow, G.st.t) || (hold > 0 ? G.slow.why : '') : '',
+        hold, paused: G.ready && !G.running && !G.finished && !G.counting };
     },
 
-    /** Annonce le passage à ×1 (et le retour à la vitesse choisie). */
+    /** Le joueur choisit la vitesse du temps : elle s'applique tout de suite, même pendant un ralenti ou une pause. */
+    setSpeed(n) {
+      if (T.speedState().fixed || !Sd.SPEEDS.includes(n)) return;
+      G.scaleBeforeSteer = 0;
+      store.set('game.timeScale', n, true);
+      PYR.app.refreshBindings();
+      T.resumeSpeed();
+      if (T.speedState().paused && G.st && G.st.t > 0) T.togglePause();
+    },
+
+    /** Fin du ralenti et de la pause minutée : la vitesse choisie reprend. */
+    resumeSpeed() {
+      Sd.resume(G.slow);
+      G.slowed = false;
+      if (PYR.hud3d) PYR.hud3d.refresh();
+    },
+
+    /** Un cran plus vite (dir 1) ou moins vite (−1). Pendant un ralenti : plus vite le termine, moins vite reste à ×1. */
+    stepSpeed(dir) {
+      const s = T.speedState();
+      if (s.fixed) return;
+      if (s.slowed || s.hold > 0) { if (dir > 0) T.resumeSpeed(); else T.setSpeed(1); } else T.setSpeed(Sd.nextSpeed(s.base, dir));
+    },
+
+    /** Annonce le passage à ×1 (sauf pendant une pause : l'alerte le dit déjà) et le retour à la vitesse choisie. */
     watchSlow() {
-      const base = timeScale();
-      const slow = T.effScale(base) < base;
-      if (slow === G.slowed) return;
-      G.slowed = slow;
-      if (G.running) D.toast(slow ? `Vitesse ×1 : ${G.slowWhy}` : `Vitesse ×${base} rétablie`);
+      const s = T.speedState();
+      if (s.slowed === G.slowed) return;
+      G.slowed = s.slowed;
+      if (G.running && !(s.hold > 0)) D.toast(s.slowed ? `Vitesse ×1 : ${s.why}` : `Vitesse ×${s.base} rétablie`);
     },
 
-    /** Fige la course quelques secondes (temps réel) pour laisser le temps de réagir. */
-    hold(sec, why) {
-      if (!(sec > 0)) return;
-      G.holdUntil = Math.max(G.holdUntil, performance.now() + sec * 1000);
-      G.holdWhy = why;
-    },
+    /** Un cas de slowdown.js vient d'arriver : ×1 et pause éventuelle, si le temps est accéléré. */
+    slowBy(id) { if (id && timeScale() > 1 && T.slowOn()) Sd.fire(G.slow, store.state.game, id, G.st.t, performance.now()); },
 
-    /** Évènement de course (attaque, chute, crevaison) : ×1 pendant la durée réglée, et pause éventuelle. */
+    /** Évènement de course (attaque, chute, crevaison) : le tien, ou celui d'un coureur proche. */
     onSlowEvent(ev) {
-      if (!T.slowOn()) return;
-      const spec = PYR.slowdown.eventSpec(store.state.game, ev.type);
-      if (!spec) return;
-      const why = { attack: 'attaque', crash: 'chute', puncture: 'crevaison' }[ev.type];
-      if (spec.dur > 0) { G.slowUntil = Math.max(G.slowUntil, G.st.t + spec.dur); G.slowWhy = why; }
-      T.hold(spec.pause, why);
+      const mine = ev.id === meId();
+      if (!mine) {
+        const r = G.race && G.race.riders.find((x) => x.id === ev.id);
+        if (!r || !G.me || Math.abs(r.st.s - G.me.st.s) > Sd.NEAR) return;
+      }
+      T.slowBy(Sd.caseOf(ev.type, mine));
     },
 
-    /** Entrée dans la zone d'un point de passage : ×1 jusqu'à la ligne, pause éventuelle à l'entrée. */
+    /** À chaque seconde : l'approche d'une ligne, puis les réserves (jamais près d'une ligne : on ne fige pas un sprint). */
     updateSlow() {
       const me = G.me;
-      if (!T.slowOn() || !me || G.finished || !G.cps) { G.zoneNow = null; return; }
-      const z = PYR.slowdown.zoneFor(G.cps, me.nextCp, me.st.s, store.state.game);
-      if (z && !G.zoneSeen.has(z.k)) {
-        G.zoneSeen.add(z.k);
-        const why = { sprint: 'sprint intermédiaire', kom: 'côte classée', finish: 'arrivée' }[z.kind];
-        G.slowWhy = why;
-        T.hold(z.pause, why);
-      }
-      G.zoneNow = z;
+      if (!T.slowOn() || !me || G.finished || !G.cps) { G.slow.zone = null; return; }
+      Sd.enter(G.slow, store.state.game, G.cps, me.nextCp, me.st.s, performance.now(), timeScale() > 1);
+      if (G.slow.zone) return;
+      for (const id of Sd.low(G.slow, me.id, me.st.wbal / PYR.sim.w0Of(me.ctx, me.st), me.fuel ? me.fuel.G / me.fuel.G0 : null)) T.slowBy(id);
     },
 
     /**
@@ -1051,8 +1074,8 @@
     /** Évènements de course : incidents, attaques des coureurs virtuels. */
     onRaceEvent(ev) {
       const me = ev.id === meId();
-      if (!me && !T.worthAnnouncing(ev)) return;
       T.onSlowEvent(ev);
+      if (!me && !T.worthAnnouncing(ev)) return;
       if (ev.type === 'puncture') D.toast(me ? `Crevaison ! Dépannage pendant ${ev.dur} s.` : `${ev.name} a crevé.`, me ? 'error' : undefined);
       else if (ev.type === 'crash') {
         const why = { slide: 'Tu as perdu l\'adhérence : chute !', verge: 'Chute sur le bas-côté !', offroad: 'Sortie de route : chute !', pileup: 'Tu roules sur un coureur tombé : chute !' }[ev.cause] || 'Chute !';
@@ -1178,7 +1201,7 @@
       PYR.view3d.publish({
         course: G.ctx.course, cps: G.cps, feed: G.feed, t,
         k: T.effScale(timeScale()),
-        run: G.running && !G.finished && performance.now() >= G.holdUntil,
+        run: G.running && !G.finished && performance.now() >= G.slow.holdUntil,
         me: {
           id: meId(), name: myName(), color: G.team ? G.me.color : myColor(), sex, bc: store.state.game.paint || undefined, kind: source(), s, y, v: at && at.roll ? at.roll : me.incident ? 0 : me.st.v, P: G.lastP, w: me.st.wbal / G.ctx.w0,
           hr: G.feel.hr, e: G.feel.e, own: !!G.team,
@@ -1359,8 +1382,8 @@
       if (!(G.mode === 'live' && Date.now() < G.liveStart) && !G.finished) {
         let banner = '', info = false;
         const fs = me.fuel ? Fu.status(me.fuel) : null;
-        const holdLeft = G.holdUntil - performance.now();
-        if (holdLeft > 0 && G.running) { banner = `Pause (${G.holdWhy}) : ${Math.ceil(holdLeft / 1000)} s pour réagir`; info = true; }
+        const holdLeft = Sd.holdLeft(G.slow, performance.now());
+        if (holdLeft > 0 && G.running) { banner = `${G.slow.tip}. Reprise dans ${Math.ceil(holdLeft)} s`; info = true; }
         else if (me.incident) banner = `${me.incident.type === 'crash' ? 'Chute ! Tu repars' : 'Crevaison ! Dépannage'} dans ${U.fmtClock(me.incident.until - st.t)}`;
         else if (G.auto) { banner = 'Pilote automatique : le cycliste suit la stratégie optimale'; info = true; }
         else if (st.wbal < 1 && (G.lastPcmd || 0) > ctx.cp * st.capK + 1) banner = 'W′ épuisé : impossible de dépasser la puissance critique !';

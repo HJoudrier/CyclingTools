@@ -260,3 +260,17 @@ test('vue 3D par-dessus la carte : trente envois et six rafraîchissements du HU
   assert.ok(over.render >= 28 && over.render <= 36 && over.hud >= 5 && over.hud <= 8 && over.limits === 0, JSON.stringify(over));
   assert.ok(map.render === 120 && map.hud >= 9 && map.limits + map.hud === 120, JSON.stringify(map));
 });
+
+test('vitesse du temps : bouton, liste, touches + et −, et un choix par évènement dans les réglages', () => {
+  assert.match(HUD, /E\.tools = h\('div', \{ class: 'h3-tools' \}, E\.spd, E\.radio, E\.menuBtn\)/);
+  assert.match(HUD, /k === '\+' \|\| k === '=' \|\| k === '-'/);
+  assert.match(HUD, /if \(!s\.paused && \(s\.slowed \|\| s\.hold > 0\)\) \{ togglePop\(null\); T\.resumeSpeed\(\); \} else togglePop\('time'\);/);
+  assert.match(HUD, /renderSpeed\(\);/);
+  require(path.join(ROOT, 'Commun/js/engine/slowdown.js'));
+  const page = read('VirtualRide3DRealiste/index.html'), sel = page.slice(page.indexOf('id="g-slow-table"'));
+  for (const c of PYR.slowdown.CASES) for (const k of ['Mode', '', 'Pause']) assert.ok(sel.includes(`data-bind="game.${c.key}${k}"`), c.key + k);
+  for (const f of ['VirtualRide3DRealiste/index.html', 'VirtualRide3DRealiste/course.html']) {
+    const html = read(f), s = html.slice(html.indexOf('data-bind="game.timeScale"'));
+    assert.deepEqual([...s.slice(0, s.indexOf('</select>')).matchAll(/value="(\d+)"/g)].map((m) => +m[1]), PYR.slowdown.SPEEDS, f);
+  }
+});
