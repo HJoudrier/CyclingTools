@@ -14,16 +14,19 @@ import { SSR_TRACE_GLSL } from './post/sl-trace.js';
 import { rng, clapotWaves, clapotSlope, longWaves, planRiver, riverPoint, bakeFlux, fetchSea, FLUX } from './water-waves.js';
 import { CLAPOT_L, ECUME_FRAG, clapotFrag, EAU_VERT_PARS, EAU_VERT, eauPars, EAU_NORMAL, EAU_REFLET, EAU_FINAL, EAU_FOND, RIVE_VERT, RIVE_FRAG } from './water-shader.js';
 import { tier } from './quality.js';
+import { LakeMirror } from './mirror.js';
 
 const LEVELS = [
   { waves: 24, tile: 256, ssr: 0, detail: false, ring: 6, shore: false, rocks: 0.6 },
   { waves: 40, tile: 256, ssr: 24, detail: true, ring: 3.5, shore: true, rocks: 1 },
-  { waves: 56, tile: 512, ssr: 40, detail: true, ring: 2.5, shore: true, rocks: 1 },
+  { waves: 56, tile: 512, ssr: 40, detail: true, ring: 2.5, shore: true, rocks: 1, mirror: true },
 ];
 const LIGHT = [
   { waves: 16, tile: 128, ssr: 0, detail: false, ring: 9, shore: false, rocks: 0.35, every: 2, flux: 2048 },
   { waves: 24, tile: 256, ssr: 0, detail: false, ring: 6, shore: false, rocks: 0.6 },
 ];
+// style animé, Haute et Ultra : l'eau n'a que deux tons, plus d'ondes n'y changeraient rien ; des liserés d'écume dessinés longent les rives
+const PAINTED = [{ ring: 4, rocks: 0.8 }, { ring: 3.5, rocks: 1 }].map((o) => Object.assign({}, LIGHT[1], o, { foam: true }));
 const VISIBLE = 2500;      // m : au-delà, le clapot n'est plus recalculé
 
 function waterMaterial(engine, u, cfg) {
@@ -34,12 +37,12 @@ function waterMaterial(engine, u, cfg) {
       .replace('#include <common>', '#include <common>\n' + EAU_VERT_PARS)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + EAU_VERT);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + (cfg.ssr ? SSR_TRACE_GLSL : '') + eauPars(cfg.ssr, cfg.detail))
+      .replace('#include <common>', '#include <common>\n' + (cfg.ssr ? SSR_TRACE_GLSL : '') + eauPars(cfg.ssr, cfg.detail, cfg.mirror) + (cfg.foam ? '#define EAU_TRAITS\n' : ''))
       .replace('#include <normal_fragment_maps>', EAU_NORMAL + (ANIME ? ANIME_WATER : ''))
       .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n' + EAU_REFLET)
       .replace('#include <opaque_fragment>', EAU_FINAL + '#include <opaque_fragment>\n' + EAU_FOND);
   };
-  m.customProgramCacheKey = () => 'eau-v3|' + cfg.ssr + cfg.detail;
+  m.customProgramCacheKey = () => 'eau-v3|' + cfg.ssr + cfg.detail + !!cfg.foam + !!cfg.mirror;
   engine.prepare(m, { transparent: true });
   return m;
 }
@@ -116,7 +119,7 @@ class Nappe {
 export class Water {
   constructor(world) {
     this.world = world;
-    const L = world.landscape, E = this.engine = world.engine, cfg = this.cfg = tier(E.Q, LEVELS, LIGHT);
+    const W = world, L = world.landscape, E = this.engine = world.engine, cfg = this.cfg = tier(E.Q, LEVELS, LIGHT, PAINTED);
     this.group = new THREE.Group(); this.group.name = 'eau';
     this.bodies = [];           // { x, z, r } : pour savoir si l'eau est assez proche
     this.sources = [];          // points de rivière qui bruissent (sons) : { x, y, z, force }
@@ -130,7 +133,12 @@ export class Water {
       uRessac: { value: 0.02 }, uLong: { value: [v4(), v4(), v4()] },
     };
     this._buildClapot(cfg);
-    this.material = waterMaterial(E, this.u, cfg);
+    if (cfg.mirror && lakes.length) {
+      const small = () => [W.grass && W.grass.group, W.veg && W.veg.scatter && W.veg.scatter.group];
+      E.mirror = this.mirror = new LakeMirror(E, lakes, small);
+      Object.assign(this.u, this.mirror.uniforms);
+    }
+    this.material = waterMaterial(E, this.u, this.mirror ? cfg : Object.assign({}, cfg, { mirror: false }));
     for (const lk of lakes) this.group.add(this._lake(lk, L, 0));
     if (ponds.length) { const N = new Nappe(); for (const lk of ponds) this._disc(N, lk, L, 1); this.group.add(N.mesh(this.material, 'mares')); }
     if (rivers.length) this._rivers(rivers, L);
@@ -304,6 +312,7 @@ export class Water {
     u.uPente.value = clapotSlope(this.U) * calme;
     u.uMoutons.value = Math.max(0, Math.min(1, (this.U - 7.5) / 6)) * calme;
     u.uPluieE.value = A.u.uRain.value;
+    if (this.mirror) { this.mirror.wind = this.U + 5 * A.u.uRain.value; this.mirror.ice = u.uGelE.value; }
     u.uRessac.value = 0.35 * fetchSea(this.U, 200).Hs * calme;
     u.uCaustique.value = Math.min(1, A.lightIntensity / 7) * Math.max(0, Math.min(1, A.lightDir.y * 2.2)) * 0.8;
     const L = this.long && Math.abs(this.long.U - this.U) < 0.3 && this.long.d.dot(u.uVentE.value) > 0.995 ? this.long : (this.long = { U: this.U, d: u.uVentE.value.clone(), w: longWaves(this.U, u.uVentE.value.x, u.uVentE.value.y) });
@@ -324,6 +333,7 @@ export class Water {
 
   dispose() {
     if (this.empty) return;
+    if (this.mirror) { this.engine.mirror = null; this.mirror.dispose(); }
     this.rtClapot.dispose(); this.rtEcume.dispose(); this.clapotMat.dispose(); this.material.dispose();
     if (this.flux) this.flux.dispose();
     this.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); });

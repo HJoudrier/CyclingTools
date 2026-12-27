@@ -20,7 +20,7 @@ import { Air } from './sky-air.js';
 import { tier } from './quality.js';
 
 const BOX = new THREE.Vector3(30, 16, 30);
-const COUNT = [9000, 22000, 42000], LIGHT = [3500, 7000];
+const COUNT = [9000, 22000, 42000], LIGHT = [3500, 7000], PAINTED = [[2200, 4200], [5000, 6500]];   // PAINTED : style animé (Mobile et Portable, puis Haute et Ultra), moins de gouttes, plus longues
 
 const LAMP = /* glsl */`
 uniform vec3 uLampP, uLampD, uLampC;
@@ -54,7 +54,7 @@ void main() {
   vec3 streak = (viewMatrix * vec4(uVelRel * (0.8 + 0.4 * rnd) * uShutter, 0.0)).xyz;
   float w;
   if (uSnowMode > 0.5) {
-    w = mix(0.0045, 0.012, rnd * rnd);
+    w = mix(0.0045, 0.012, rnd * rnd)${ANIME ? ' * 1.7' : ''};
     float seen = max(w, 0.8 * uPx * z);
     vA = min(1.0, w / seen * 1.2);
     streak += vec3(0.0, 1.0, 0.0) * 1e-5;
@@ -62,8 +62,8 @@ void main() {
     mv.xy += side * position.x * 2.0 * seen + dir * position.y * (2.0 * seen + length(streak.xy));
   } else {
     // goutte de 1 à 2 mm : jamais plus fine qu'un tiers de pixel, mais d'autant plus transparente
-    w = mix(0.0007, 0.0014, rnd);
-    float seen = max(w, 0.34 * uPx * z);
+    w = ${ANIME ? 'mix(0.0016, 0.0036, rnd)' : 'mix(0.0007, 0.0014, rnd)'};
+    float seen = max(w, ${ANIME ? '0.55' : '0.34'} * uPx * z);
     vA = pow(w / seen, 0.7);
     vec2 side = normalize(vec2(-streak.y, streak.x) + 1e-6);
     mv.xyz += vec3(side * position.x * 2.0 * seen, 0.0) + streak * position.y;
@@ -87,10 +87,10 @@ varying vec3 vLamp;
 void main() {
   if (uSnowMode > 0.5) {
     vec2 q = vQ * 2.0;
-    float r = length(q), a = smoothstep(1.0, 0.35, r + 0.18 * sin(atan(q.y, q.x) * 6.0 + vRnd * 20.0));
+    float r = length(q), a = ${ANIME ? 'smoothstep(1.0, 0.72, r)' : 'smoothstep(1.0, 0.35, r + 0.18 * sin(atan(q.y, q.x) * 6.0 + vRnd * 20.0))'};
     gl_FragColor = vec4(uColP + uSunP * 0.4 + vLamp * 0.8, a * vA * uOpacity);
   } else {
-    float x = vQ.x * 2.0, a = (1.0 - x * x) * smoothstep(0.5, 0.15, abs(vQ.y));
+    ${ANIME ? '// coup de pinceau : fin en haut, plein en bas, d\'un seul ton\n    float x = vQ.x * 2.0, a = smoothstep(1.0, 0.7, abs(x) / (0.25 + 0.75 * (vQ.y + 0.5))) * smoothstep(0.5, 0.46, abs(vQ.y));' : 'float x = vQ.x * 2.0, a = (1.0 - x * x) * smoothstep(0.5, 0.15, abs(vQ.y));'}
     // une goutte est une petite lentille : elle montre, retourné, le paysage derrière elle, surtout le ciel
     vec2 uv = clamp(gl_FragCoord.xy / uRes + vec2(-x * 0.05, 0.10 + 0.10 * vRnd), vec2(0.002), vec2(0.998));
     #ifdef VR_LITE
@@ -162,7 +162,7 @@ export class Weather {
   constructor(world) {
     this.world = world;
     const E = this.engine = world.engine, A = world.atmo;
-    this.count = tier(world.Q, COUNT, LIGHT);
+    this.count = tier(world.Q, COUNT, ANIME ? PAINTED[0] : LIGHT, PAINTED[1]);
     this.u = A.u;
     this.wet = 0; this.snow = this.u.uSnow.value; this.rain = 0;
     this.env = null;
@@ -256,13 +256,13 @@ export class Weather {
     U.uVelRel.value.set(w.x * gust - v.x, -fall - v.y, w.y * gust - v.z);
     U.uSnowMode.value = snowing ? 1 : 0;
     U.uAmount.value = Math.min(1, amount * 1.1);
-    U.uShutter.value = snowing ? 1 / 120 : 1 / 42;
+    U.uShutter.value = snowing ? 1 / 120 : ANIME ? 1 / 24 : 1 / 42;
     U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / this.engine.H;
     // les gouttes renvoient la lumière du ciel (gris), les flocons en renvoient plus
     U.uColP.value.copy(u.uCloudAmb.value).multiplyScalar(snowing ? 1.5 : 1.15).addScalar(u.uFlash.value * 1.5);
-    if (ANIME) U.uColP.value.setFromVector3(animeU.uAnHaz.value).multiplyScalar(snowing ? 1.5 : 1.3);      // style animé : la couleur de la brume
+    if (ANIME) U.uColP.value.setFromVector3(animeU.uAnHaz.value).multiplyScalar(snowing ? 1.6 : 2.1);      // style animé : la couleur de la brume, plus claire qu'elle
     U.uSunP.value.copy(u.uLightColor.value).multiplyScalar(0.3);
-    U.uOpacity.value = snowing ? 0.95 : 0.36 + 0.14 * amount;
+    U.uOpacity.value = snowing ? 0.95 : (0.36 + 0.14 * amount) * (ANIME ? 1.7 : 1);
     const on = lamp && lamp.intensity > 0.5;
     U.uLampC.value.setScalar(on ? lamp.intensity * 0.05 : 0);
     if (on) { lamp.getWorldPosition(U.uLampP.value); lamp.target.getWorldPosition(U.uLampD.value).sub(U.uLampP.value).normalize(); }

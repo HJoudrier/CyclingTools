@@ -34,9 +34,12 @@ test('animé : sur PC le moteur léger prend le relais avec plus de pixels ; Mob
     const S = settings(q, true);
     assert.ok(S.lite === 2 && S.msaa === 4 && S.fps === 60 && S.maxPx > px, q); px = S.maxPx;
     assert.equal(tier(S, ['m', 'h', 'u'], ['tel', 'por']), 'por');
+    assert.equal(tier(S, ['m', 'h', 'u'], ['tel', 'por'], ['H', 'U']), { moyenne: 'por', haute: 'H', ultra: 'U' }[q], 'Haute et Ultra ont leurs réglages');
     assert.ok(!QUALITY[q].lite, 'la qualité d\'origine n\'est pas modifiée');
   }
   assert.equal(settings('inconnue', true), undefined);
+  assert.equal(tier(QUALITY.haute, ['m', 'h', 'u'], ['tel', 'por'], ['H', 'U']), 'h', 'le réaliste ne lit pas les réglages peints');
+  assert.equal(tier(QUALITY.portable, ['m', 'h', 'u'], ['tel', 'por'], ['H', 'U']), 'por');
 });
 
 const flat = (p) => [p.sun, p.rim, p.amb, p.haze, p.glow, p.top, p.low, p.gap, ...p.cl].flat();
@@ -129,7 +132,7 @@ test('animé : le ciel ne suit que la rotation de la caméra', async () => {
 
 test('animé : arbres détaillés plus loin à chaque palier, imposteurs plus nets', async () => {
   const { PAINTED } = await imp('vegetation.js');
-  assert.equal(PAINTED.length, 3);
+  assert.equal(PAINTED.length, 4, 'mobile, portable, PC, PC en Ultra');
   PAINTED.forEach((p, i) => {
     assert.ok(p.lod[0] < p.lod[1] && p.lod[1] < p.lod[2] && p.imp >= 128 && p.impN <= p.imp);
     if (i) assert.ok(p.lod.every((d, k) => d > PAINTED[i - 1].lod[k]) && p.imp > PAINTED[i - 1].imp);
@@ -145,4 +148,24 @@ test('animé : dans un bois très dense, la portée des arbres détaillés se ra
   for (let i = 0; i < 200; i++) k = reach(k, 20000 * k * k, 95000);
   assert.equal(k, 1); assert.ok(low < 1);
   assert.equal(reach(0.7, 1e9, undefined), 1, 'sans budget : la portée du palier');
+});
+
+test('animé : chaque système lourd a ses réglages Haute et Ultra', async () => {
+  const fs = require('fs'), read = (f) => fs.readFileSync(path.join(MONDE, f), 'utf8');
+  for (const f of ['grass', 'scatter', 'props-batch', 'build-stream', 'rider-crowd', 'lights', 'riders', 'shadows', 'vfx', 'water', 'weather']) assert.match(read(f + '.js'), /tier\([^;]*PAINTED/, f);
+});
+
+test('animé : traits de vitesse au sprint et en descente seulement, sans saut', async () => {
+  const { speedLines } = await imp('feel-core.js');
+  assert.equal(speedLines(0, false, 0), 0);
+  assert.equal(speedLines(11, false, 0.6), 0, 'à 40 km/h sur le plat, rien');
+  assert.ok(speedLines(15, true, 1) > 0.3, 'sprint');
+  let last = 0;
+  for (let v = 10; v <= 30; v += 0.25) { const k = speedLines(v, false, 0); assert.ok(k >= last && k <= 1 && k - last < 0.12); last = k; }
+  assert.equal(last, 1);
+});
+
+test('animé : les traits de vitesse laissent le milieu de l\'image libre', async () => {
+  const { ANIME_FAST, ANIME_FINAL } = await imp('anime.js');
+  assert.match(ANIME_FAST, /fastLines/); assert.match(ANIME_FINAL, /if \(uFast > 0\.01\)/);
 });

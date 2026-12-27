@@ -25,7 +25,7 @@ export const TEXTURING = SAMPLE + NOISE + RIPPLES + /* glsl */`
 #define HEX_MIN 0.05
 #define HEX_FAR 260.0
 #define MAX_LAYERS 3
-#define POM 0.0
+#define POM_ROCK 0.0
 #endif
 mat2 rotM(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
 // les trois sommets du triangle qui contient st (maille hexagonale) et leurs poids
@@ -79,9 +79,11 @@ float pomShadow(sampler2DArray ta, float L, vec2 uv, vec2 dx, vec2 dy, vec3 Ld, 
 #endif
 `;
 
-/** Réglages par niveau de qualité (moyenne, haute, ultra) : poids minimal d'une cellule et portée du pavage hexagonal (m), couches lues, parallaxe. */
+/** Réglages par niveau de qualité (moyenne, haute, ultra) : poids minimal d'une cellule et portée du pavage hexagonal (m), couches lues, parallaxe de la roche,
+ *  portée de celle des chaussées (m) ; en moyenne, les pavés seulement, au plus près. */
 export const matDefines = (level) => ({
-  HEX_MIN: ['0.22', '0.05', '0.03'][level], HEX_FAR: ['70.0', '260.0', '400.0'][level], MAX_LAYERS: [2, 3, 3][level], POM: ['0.0', '1.0', '1.0'][level],
+  HEX_MIN: ['0.22', '0.05', '0.03'][level], HEX_FAR: ['70.0', '260.0', '400.0'][level], MAX_LAYERS: [2, 3, 3][level], POM_ROCK: ['0.0', '1.0', '1.0'][level],
+  POM_FAR: ['6.0', '16.0', '16.0'][level], POM_STONES: [1, 0, 0][level],
 });
 
 /** Couches du sol : lecture d'une couche, roche biplanaire. */
@@ -134,7 +136,7 @@ Lay layerRock(int i, vec3 Q, vec3 dpx, vec3 dpy, vec3 N, float d, vec3 V, inout 
   vec3 q = Q; q.y = Q.y * 0.6;
   float big = vnoise3(q / 9.0 + 3.0) - 0.5, f = clamp(log(max(d, 1.0) / 30.0) / 1.609 + 0.9 * big, 0.0, 2.0), fl = floor(f), t = smoothstep(0.35, 0.65, f - fl);
   float s0 = pow(5.0, fl); Q.y += s0 * (1.8 * big + 0.7 * (vnoise3(q / (3.1 * s0)) - 0.5));
-  float  pk = i == 4 ? POM * (1.0 - smoothstep(7.0, 14.0, d)) : 0.0;
+  float  pk = i == 4 ? POM_ROCK * (1.0 - smoothstep(7.0, 14.0, d)) : 0.0;
   if (t < 0.01) return layerBiplanar(i, Q, dpx, dpy, N, s0, true, pk, V, sun);
   if (t > 0.99) return layerBiplanar(i, Q, dpx, dpy, N, s0 * 5.0, true, 0.0, V, sun);
   return layMix(layerBiplanar(i, Q, dpx, dpy, N, s0, true, 0.0, V, sun), layerBiplanar(i, Q, dpx, dpy, N, s0 * 5.0, true, 0.0, V, sun), t);

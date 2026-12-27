@@ -21,6 +21,8 @@ export const GQ = [
   { dens: 250, R: 170, d0: 13, seg: [4, 2, 1, 1], px: 768 },
 ];
 const LIGHT = [{ dens: 58, R: 46, d0: 6, seg: [1, 1], px: 256 }, { dens: 80, R: 58, d0: 7, seg: [2, 1, 1], px: 256 }];
+// style animé, Haute et Ultra : les brins peints sont deux fois plus larges, il en faut deux fois moins qu'en réaliste pour couvrir aussi loin
+const PAINTED = [{ dens: 90, R: 100, d0: 8, seg: [2, 1, 1, 1], px: 512 }, { dens: 115, R: 135, d0: 10, seg: [3, 2, 1, 1], px: 512 }];
 /** Part des brins dessinés à la distance d. */
 export function density(d, d0) { return Math.min(1, Math.pow(d0 / Math.max(d, 0.1), 1.55)); }
 
@@ -105,7 +107,7 @@ const PAINT = ANIME ? /* glsl */`
 export class Grass {
   constructor(world) {
     this.world = world;
-    const E = this.engine = world.engine, Q = this.Q = tier(world.Q, GQ, LIGHT), u = world.atmo.u;
+    const E = this.engine = world.engine, Q = this.Q = tier(world.Q, GQ, LIGHT, PAINTED), u = world.atmo.u;
     this.ground = new VegGround(world, Math.ceil((Q.R * 2 + 24) / 8) * 8, Q.px);
     this.uGO = new THREE.Vector3(); this.uCam = new THREE.Vector3(); this.uQ = new THREE.Vector4(Q.R, Q.d0, 1, 0);
     this.uniforms = Object.assign({ uTimeV: u.uTime, uWindV: u.uWind, uCamG: { value: this.uCam }, uGO: { value: this.uGO }, uGQ: { value: this.uQ }, uGreen: { value: world.season.green } }, this.ground.uniforms);

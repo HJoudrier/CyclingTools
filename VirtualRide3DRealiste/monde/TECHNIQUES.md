@@ -80,7 +80,7 @@ Fichiers dans `VirtualRide3DRealiste/monde/js/`. « Impossible » : WebGL 2 n'ex
 | Cartes d'ombres virtuelles | équivalent partiel (première cascade à 0,7 cm par texel autour du sujet) ; pas de pages virtuelles | shadows.js |
 | PCF | fait (disque de Vogel fixe de 6, 16 ou 22 prises, sans grain) | shadows.js |
 | PCSS | fait en haute et ultra | shadows.js |
-| Ombres de contact | fait en haute et ultra (rayon court dans la profondeur) | post/sl-resolve.js |
+| Ombres de contact | fait (rayon court dans la profondeur) ; en moyenne, 6 pas, jusqu'à 45 m, dans la même sortie que l'occlusion | post/sl-resolve.js |
 | Ombres en espace écran | fait (même passe que les ombres de contact) | post/sl-resolve.js |
 | Ombres par champs de distance | non fait (pas de champ de distance du décor) ; au loin : ombre du relief jusqu'à 8 km | shadow-relief.js |
 | Ombres de capsule | non fait (les coureurs ont leur vraie ombre et l'occlusion) | — |
@@ -106,7 +106,7 @@ Fichiers dans `VirtualRide3DRealiste/monde/js/`. « Impossible » : WebGL 2 n'ex
 | Sondes de réflexion | ciel seulement (carte d'environnement filtrée) ; pas de sondes locales | atmosphere.js |
 | Captures de réflexion | ciel seulement, recalculé selon l'heure et le temps | atmosphere.js |
 | Cubemaps corrigées par parallaxe | non fait (pas de sonde locale) | — |
-| Reflets planaires | non fait (la scène serait dessinée deux fois ; la SSR couvre route et eau) | — |
+| Reflets planaires | fait en ultra, sur les lacs calmes : le lac visible le plus proche, à moins de 900 m, vent sous 6,5 m/s, sans glace ; image à demi-résolution, floutée selon les rides de l'eau. Ailleurs, et pour la route, la SSR | mirror.js, water-shader.js (EAU_MIROIR) |
 | Reflets RT, ombres RT | impossible en matériel | — |
 | Fresnel | fait (matériaux et SSR) | post/sl-common.js |
 | Reflets spéculaires | fait (GGX de three.js, vernis pris en compte par la SSR) | post/screenlight.js |
@@ -124,7 +124,9 @@ Fichiers dans `VirtualRide3DRealiste/monde/js/`. « Impossible » : WebGL 2 n'ex
 | Lectures d'ombre par pixel et cascade (recherche + filtre) | 6 | 8 + 16 | 14 + 22 |
 | Occlusion (demi-résolution) | 1 tranche × 4 pas, 2 m | 1 × 7, 4 m | 2 × 9, 5 m |
 | Passes à trous | 2 | 3 | 3 |
-| SSGI, SSR, ombres de contact | non | oui | oui |
+| SSGI, SSR | non | oui | oui |
+| Ombres de contact | 6 pas, moins de 45 m | oui | oui |
+| Miroir des lacs calmes | non | non | oui |
 | Dessin des ombres, mesuré par image (vue de poursuite) | 184 appels, 2,3 M triangles | 312 appels, 5,4 M | 400 appels, 10,0 M |
 
 Non mesuré : le temps sur une vraie carte graphique (les captures passent par un rendu logiciel, dont les durées ne veulent rien dire).
@@ -139,7 +141,7 @@ Fichiers dans `VirtualRide3DRealiste/monde/js/`. « Impossible » : WebGL 2 n'ex
 | Albédo, normales, rugosité, hauteur, occlusion | fait (9 sols, 7 chaussées, 8 écorces et murs, calculés au chargement) | textures.js |
 | Normales de détail, textures de détail | fait (deux échelles sur la roche, carte de relief par tuile au loin) | mat-ground.js, terrain-worker.js |
 | Compensation énergétique, BRDF GGX | fait par three.js (table DFG) | — |
-| POM avec auto-ombrage | fait en haute et ultra : pavés, chemins, enrobé dégradé, roche proche ; coupé en moyenne. Rangs de lavande : relief calculé dans les trois niveaux. L'enrobé sain n'en a pas (relief < 5 mm) | mat-road.js, mat-ground.js |
+| POM avec auto-ombrage | fait en haute et ultra : pavés, chemins, enrobé dégradé, roche proche ; en moyenne, les pavés seulement, à moins de 6 m. Rangs de lavande : relief calculé dans les trois niveaux. L'enrobé sain n'en a pas (relief < 5 mm) | mat-road.js, mat-ground.js |
 | Tesselation | impossible (pas d'étage de tesselation) ; équivalent : maille du terrain en 3 niveaux | terrain.js |
 | Déplacement, micro-déplacement | équivalent : relief calculé dans les sommets du terrain (maille de 2 m), POM en dessous | terrain-worker.js |
 | Triplanaire | équivalent : biplanaire (2 plans au lieu de 3, moins de lectures) sur roche et éboulis | mat-ground.js |
@@ -177,7 +179,7 @@ Fichiers dans `VirtualRide3DRealiste/monde/js/`. « Impossible » : WebGL 2 n'ex
 | Échantillonneurs actifs, terrain (dont 3 pour la matière) | non compté | 11 sur 16 | 11 sur 16 |
 | Couches de sol lues par pixel, au plus | 2 | 3 | 3 |
 | Portée du pavage hexagonal | 70 m | 260 m | 400 m |
-| Parallaxe | non | moins de 16 m | moins de 16 m |
+| Parallaxe | pavés, moins de 6 m | moins de 16 m | moins de 16 m |
 | Côté des textures de sol et de route | 1024 | 1024 | 1024 |
 | Mémoire des textures de sol et de route (calculée : 2 tableaux RGBA8 avec mips) | 180 Mo environ | 180 Mo environ | 180 Mo environ |
 
@@ -726,9 +728,23 @@ Une option de rendu (menu ⚙️, ou `style=anime` dans l'adresse) qui garde le 
 - **Contour lumineux** (`anRim`, `js/anime.js`) : un trait de 2 cm au bord de la silhouette, du côté du soleil, fort quand le soleil est derrière le sujet et absent quand il est dans le dos de la caméra ; un tiers de sa force à l'ombre. Sa couleur suit l'heure et le temps (`rim` dans la palette : doré quand le soleil est bas, presque blanc en plein jour, bleu sous la lune, presque rien sous un ciel fermé). Plein sur les coureurs, 0,55 sur les vélos, 0,3 sur le public et les animaux, 0,12 sur le décor. La largeur vient de la normale lisse et de sa variation sur un pixel : aucune passe ni lecture de texture en plus.
 - **Sol et route** : aucune texture de matière. Des plaques de deux ou trois tons découpées dans la carte des bruits ; lignes blanches au pinceau (bord ondulé, poils secs), pavés d'un ton par pierre. Sous la pluie, la route renvoie le ciel de l'horizon en longues nappes, avec des ronds de gouttes. L'eau a deux tons, un reflet du ciel et les traits clairs du vent.
 - **Végétation** : trois tons par feuillage, un écart par rameau ; les verts se rapprochent, les fleurs, l'automne et la neige gardent leur couleur.
-- **Arbres** (`PAINTED`, `js/vegetation.js`) : modèles détaillés plus loin qu'en réaliste (66, 110 ou 160 m selon le palier), puis des images de 128 à 176 pixels par arbre, dont le contour est redécoupé en pointes quand on les agrandit (`js/impostor.js`). Sur téléphone, la distance des modèles se raccourcit en douceur quand les arbres visibles dépassent 95 000 triangles (`reach`). La mémoire vient des textures de sol et de route, moitié moins grandes : ce style n'en montre pas le grain.
-- **Ciel** (`js/anime-sky.js`) : 46 cumulus de 38 boules, ou des nappes trouées à l'horizon, peints dans un panorama qui ne contient que des tons ; le dôme les colore, si bien que l'aube ou l'orage ne demandent pas de le refaire. Le dôme ne prend que la rotation de la caméra (sa position a une image de retard : elle ferait sauter le ciel). Il est repeint par tranches, une par image, quand le temps change ou que le soleil a tourné, puis fondu en 14 s. Les nuages volumétriques, la carte d'environnement et la mesure de l'image ne sont plus calculés (l'ombre des nuages au sol, si).
+- **Arbres** (`PAINTED`, `js/vegetation.js`) : modèles détaillés plus loin qu'en réaliste (66 m en Mobile, 110 en Portable, 160 sur PC, 210 en Ultra), puis des images de 128 à 192 pixels par arbre, dont le contour est redécoupé en pointes quand on les agrandit (`js/impostor.js`). Sur téléphone, la distance des modèles se raccourcit en douceur quand les arbres visibles dépassent 95 000 triangles (`reach`). La mémoire vient des textures de sol et de route, moitié moins grandes : ce style n'en montre pas le grain.
+- **Ciel** (`js/anime-sky.js`) : 46 cumulus de 38 boules, ou des nappes trouées à l'horizon, peints dans un panorama qui ne contient que des tons ; le dôme les colore, si bien que l'aube ou l'orage ne demandent pas de le refaire. Le dôme ne prend que la rotation de la caméra (sa position a une image de retard : elle ferait sauter le ciel). Il est repeint par tranches, une par image, quand le temps change ou que le soleil a tourné, puis fondu en 14 s. Les nuages volumétriques, la carte d'environnement et la mesure de l'image ne sont plus calculés (l'ombre des nuages au sol, si : des taches à bord net, lues dans la carte du temps, sans le volume de bruit).
 - **Coureurs à facettes** (`js/rider-facets.js`) : le corps est simplifié par fusion d'arêtes (quadriques) à moins de 4 500 triangles, un ton par facette ; bords ouverts et limites entre peau et tenue conservés, devant du visage dessiné sur sa propre grille.
+- **Paliers du PC** (`tier(…, PAINTED)`, `js/quality.js`) : Moyenne garde les réglages de Portable, avec plus de pixels et des arbres plus loin ; Haute et Ultra ont les leurs, système par système.
+
+| | Moyenne | Haute | Ultra |
+|---|---|---|---|
+| Herbe | comme Portable | 100 m, brins larges et peu nombreux | 135 m |
+| Voisins détaillés | comme Portable | 8 | 14 |
+| Ombres : carte, cascades | comme Portable | 2048, 3 | 2560, 4 |
+| Lampes, au plus | comme Portable | 96 | 200 |
+| Particules, au plus | comme Portable | 2 048 | 3 072 |
+| Gouttes ou flocons, au plus (Mobile : 2 200) | 4 200 | 5 000 | 6 500 |
+| Traits d'écume au bord de l'eau | non | oui | oui |
+
+- **Traits de vitesse** (`fastLines`, `js/anime.js` ; `speedLines`, `js/feel-core.js`) : au sprint, ou en descente à partir de 50 km/h, à plein vers 80 ; sur les bords de l'image seulement, caméras poursuite et vue du coureur. Coupés dans le casque, sans « Secousses et vibrations » ou si l'appareil demande moins de mouvement.
+- **Pluie, neige, particules** : moins de gouttes, plus longues et tracées ; flocons plus gros ; bouffées en deux tons à bord net.
 
 **Mesuré** (rendu logiciel, `tools/audit-rendu.js --style anime`) : dans les budgets du téléphone. Scintillement en mouvement (dérivée seconde de la luminance, 560 × 260, caméras poursuite et moto TV, à 100 % et 70 % de résolution) : 16 à 29 % de moins qu'en réaliste. Sur un vrai téléphone (Adreno 643, 1425 × 646) : 22,2 ms par image, avant les arbres plus détaillés et les animaux ; pas remesuré depuis.
 

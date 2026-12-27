@@ -30,11 +30,12 @@ const LIGHT = [
   { lod: [5, 16, 38], rock: 19, atlas: 256, imp: 96, impN: 56, fill: 0.36, fine: 190, far: [760, 920], clump: 46, blend: 0, shrubs: 0.4, motion: false },
   { lod: [11, 36, 82], rock: 40, atlas: 256, imp: 96, fill: 0.44, fine: 230, far: [950, 1150], clump: 40, blend: 0, shrubs: 0.6, motion: false },
 ];
-/** Style animé : l'éclairage peint coûte moins, les vrais modèles vont plus loin et les photos sont plus fines. Téléphone, console portable, PC. */
+/** Style animé : l'éclairage peint coûte moins, les vrais modèles vont plus loin et les photos sont plus fines. Téléphone, console portable, PC, PC en Ultra. */
 export const PAINTED = [
   { lod: [6, 20, 54], imp: 128, impN: 64, tris: 70000 },
   { lod: [13, 44, 110], imp: 144, impN: 80 },
   { lod: [22, 70, 160], imp: 176, impN: 96, far: [1350, 1620], fine: 390 },
+  { lod: [32, 100, 210], imp: 192, impN: 112, far: [1750, 2100], fine: 490, shrubs: 1 },
 ];
 /** Portée des modèles (1 : celle du palier) après une image à `tris` triangles d'arbres pour `max` permis : elle rentre vite, ressort doucement. */
 export const reach = (k, tris, max) => (!max ? 1 : tris > max ? Math.max(0.45, k * 0.95) : tris < 0.78 * max ? Math.min(1, k * 1.015) : k);
@@ -64,7 +65,7 @@ export class TileReader {
 export class Vegetation {
   constructor(world) {
     this.world = world;
-    const E = this.engine = world.engine, Q = this.Q = ANIME ? Object.assign({}, tier(world.Q, VQ, LIGHT), PAINTED[world.Q.detail > 1 ? 2 : world.Q.lite - 1]) : tier(world.Q, VQ, LIGHT), u = this.u = world.atmo.u, L = this.landscape = world.landscape;
+    const E = this.engine = world.engine, Q = this.Q = ANIME ? Object.assign({}, tier(world.Q, VQ, LIGHT), PAINTED[world.Q.paint > 1 ? 3 : world.Q.detail > 1 ? 2 : world.Q.lite - 1]) : tier(world.Q, VQ, LIGHT), u = this.u = world.atmo.u, L = this.landscape = world.landscape;
     // saison : feuilles colorées, arbres nus
     u.uAutumn = u.uAutumn || { value: world.season.autumn };
     u.uBare = u.uBare || { value: world.season.bare * 0.95 };

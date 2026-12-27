@@ -7,7 +7,7 @@ import { Geo } from './build-kit.js';
 import { PIECES } from './props-kit.js';
 import { tier } from './quality.js';
 
-const K = [0.7, 1.2, 1.6], LIGHT = [0.42, 0.6];             // portée selon la qualité
+const K = [0.7, 1.2, 1.6], LIGHT = [0.42, 0.6], PAINTED = [1, 1.4];   // portée selon la qualité (PAINTED : style animé, Haute et Ultra)
 const MOVE = 12;                       // m : déplacement de la caméra avant de refaire la liste des objets proches
 
 const PAINT = {
@@ -27,7 +27,7 @@ const WHITE = [1, 1, 1];
 
 export class PropBatch {
   constructor(engine, mat, signs) {
-    this.engine = engine; this.mat = mat; this.signs = signs; this.items = []; this.k = tier(engine.Q, K, LIGHT); this.mesh = null;
+    this.engine = engine; this.mat = mat; this.signs = signs; this.items = []; this.k = tier(engine.Q, K, LIGHT, PAINTED); this.mesh = null;
   }
 
   /** Objet : { t (nom de pièce), x, y, z, yaw, pitch (rad, le nez monte), roll, c (rang de couleur) }. */

@@ -121,7 +121,7 @@ const App = {
     this.roadside = world.roadside = world.add(new Roadside(world));
     this.props = world.props = world.add(new Props(world));
     this.veg = world.veg = world.add(new Vegetation(world));
-    this.grass = world.add(new Grass(world));
+    this.grass = world.grass = world.add(new Grass(world));
     this.weather = world.weather = world.add(new Weather(world));
     this.vfx = world.vfx = world.add(new Vfx(world));
     this.fauna = world.fauna = world.add(new Fauna(world));

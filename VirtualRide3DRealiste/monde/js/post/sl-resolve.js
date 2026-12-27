@@ -122,8 +122,11 @@ void main() {
   if (!(dot(oGI.rgb, oGI.rgb) < 1e8)) oGI = vec4(0.0);
   if (!(dot(oSSR.rgb, oSSR.rgb) < 1e8)) oSSR = vec4(0.0);
   #else
-  float fd = kind == 2 ? 0.5 : clamp(col.a, 0.0, 1.0);
-  gl_FragColor = vec4(mix(lum(mb), 1.0, fd));
+  float fd = kind == 2 ? 0.5 : clamp(col.a, 0.0, 1.0), K = 1.0;
+  // qualité moyenne : l'ombre de contact est plus courte en pas et s'arrête à 45 m ; elle va dans la même sortie que l'occlusion
+  if (fd > 0.05 && z < 45.0 && dot(uSunV, uSunV) > 0.5 && dot(N, uSunV) > 0.0) K = mix(contact(P, N, z, kind == 3 ? 1.0 : 0.0), 1.0, smoothstep(25.0, 45.0, z));
+  if (kind == 2) K = mix(1.0, K, 0.4 * (1.0 - smoothstep(15.0, 45.0, z)));
+  gl_FragColor = vec4(mix(lum(mb), K, fd));
   #endif
 }
 `;

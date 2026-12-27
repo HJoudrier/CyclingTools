@@ -173,6 +173,7 @@ Les fichiers sont dans `js/`, sauf mention contraire.
 | `main.js`, `world.js` | démarrage et boucle ; le monde d'un parcours (tracé et paysage de Bike3D) et ses systèmes |
 | `engine.js`, `gbuffer.js`, `surface.js` | passes et qualités ; G-buffer ; extensions communes aux matériaux éclairés |
 | `style.js`, `anime.js`, `anime-sky.js`, `rider-facets.js` | style « animé » : choix du style ; palette et éclairages peints ; ciel peint ; coureurs à facettes |
+| `mirror.js` | miroir des lacs calmes (Ultra, réaliste) |
 | `quality.js`, `lite.js` | qualités, choix d'après l'appareil et réglages par palier ; moteur léger (Mobile, Portable) |
 | `shadows.js`, `shadow-relief.js` | ombres en cascade ; ombre longue du relief |
 | `gi.js`, `gi-glsl.js`, `heightfield.js` | illumination globale par sondes et le monde simplifié qu'elle parcourt |

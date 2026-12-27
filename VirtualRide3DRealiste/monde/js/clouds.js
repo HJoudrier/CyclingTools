@@ -161,6 +161,21 @@ void main() {
 }
 `;
 
+/** Style animé : la même carte d'ombre, dessinée à plat. Des taches aux bords francs, tirées de la seule carte du temps : une lecture ou deux par
+ *  point au lieu de quatorze tranches de nuage en volume, et aucun bruit 3D à calculer au chargement. */
+const SHADOW_ANIME = /* glsl */`
+uniform sampler2D tWeather;
+uniform vec4 uCl; uniform float uCloudCover;
+uniform vec2 uCenter; uniform vec3 uCloudSun;
+varying vec2 vUv;
+void main() {
+  vec2 q = uCenter + (vUv - 0.5) * ${SHADOW_SIZE}.0 + uCloudSun.xz * (0.4 * uCl.y / max(uCloudSun.y, 0.12));
+  float t = 1.0 - uCloudCover, big = textureLod(tWeather, q / ${WEATHER_TILE}.0, 0.0).r, puff = textureLod(tWeather, q / ${WEATHER_TILE / 5}.0 + 0.37, 0.0).r;
+  float d = max(smoothstep(0.02, 0.10, big + 0.34 * (puff - 0.5) - t - 0.045), uCl.w);
+  gl_FragColor = vec4(1.0 - 0.92 * d, 0.0, 0.0, 1.0);
+}
+`;
+
 /** Panorama du ciel : u = azimut, v = racine de l'élévation (depuis −1°). */
 const PANO_MAP = /* glsl */`
 #ifndef VR_PANOMAP
@@ -285,8 +300,8 @@ export class Clouds {
     this.engine = engine; this.u = u;
     const S = this.S = tier(engine.Q, SETTINGS, LIGHT);
     // bruits, calculés une fois
-    this.shape = this._bake3(SHAPE_FRAG, S.noise);
-    this.detail = this._bake3(DETAIL_FRAG, 32);
+    this.shape = ANIME ? { texture: null, dispose() {} } : this._bake3(SHAPE_FRAG, S.noise);
+    this.detail = ANIME ? { texture: null, dispose() {} } : this._bake3(DETAIL_FRAG, 32);
     const rep = { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping };
     this.weather = engine.target(512, 512, Object.assign({ type: THREE.UnsignedByteType }, rep));
     const wm = engine.pass(WMAP_FRAG, {});
@@ -297,7 +312,7 @@ export class Clouds {
       uCloudSun: { value: new THREE.Vector3(0, 1, 0) },
     };
     this.rtShadow = engine.target(S.shadow, S.shadow, { type: THREE.UnsignedByteType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
-    this.shadowMat = engine.pass(SHADOW_FRAG, Object.assign({ uCenter: { value: new THREE.Vector2() } }, this.density));
+    this.shadowMat = engine.pass(ANIME ? SHADOW_ANIME : SHADOW_FRAG, Object.assign({ uCenter: { value: new THREE.Vector2() } }, this.density));
     u.tCloudSh.value = this.rtShadow.texture;
     this.rt = [0, 1, 2].map(() => engine.target(S.w, S.h, { wrapS: THREE.RepeatWrapping }));
     const V3 = () => ({ value: new THREE.Vector3() }), V2 = () => ({ value: new THREE.Vector2() });

@@ -70,7 +70,7 @@ if (aEau.z < 1.5) {
 vEauP = transformed;
 `;
 
-export const eauPars = (ssrSteps, detail) => NOISE + /* glsl */`
+export const eauPars = (ssrSteps, detail, mirror) => NOISE + /* glsl */`
 uniform sampler2D tClapot, tFlux;
 #ifndef VR_LITE
 uniform sampler2D tOpaque;
@@ -171,6 +171,10 @@ float eauCaustique(vec2 p, float d) {
 }
 ${ssrSteps ? '#define EAU_SSR ' + ssrSteps : ''}
 ${detail ? '#define EAU_CAUSTIQUES' : ''}
+${mirror ? `#define EAU_MIROIR
+uniform sampler2D tMiroir;     // le paysage vu depuis la caméra symétrique (js/mirror.js)
+uniform mat4 uMiroirVP;
+uniform vec2 uMiroir;          // altitude du lac reflété (m), force` : ''}
 `;
 
 export const EAU_NORMAL = /* glsl */`
@@ -222,8 +226,20 @@ float eauFilm = smoothstep(0.0, 0.035, eauD0);
 `;
 
 export const EAU_REFLET = /* glsl */`
+float eauMir = 0.0;
+#ifdef EAU_MIROIR
+if (uMiroir.y > 0.01 && vEau.z < 0.5 && abs(vEauP.y - uMiroir.x) < 0.5) {
+  // lac calme : le rayon réfléchi, suivi sur 60 m puis projeté dans l'image du miroir ; plus l'eau est ridée, plus l'image est floue
+  vec3 nM = normalize(vec3(eauN.x, 1.6, eauN.z)), rM = reflect(-eauV, nM);
+  rM.y = abs(rM.y) + 0.004;
+  vec4 mc = uMiroirVP * vec4(vec3(vEauP.x, uMiroir.x, vEauP.z) + rM * 60.0, 1.0);
+  vec2 mu = mc.xy / max(mc.w, 1e-3) * 0.5 + 0.5, me = smoothstep(vec2(0.0), vec2(0.03), min(mu, 1.0 - mu));
+  eauMir = uMiroir.y * me.x * me.y * step(1e-3, mc.w);
+  if (eauMir > 0.0) radiance = mix(radiance, min(textureLod(tMiroir, mu, clamp(14.0 * sqrt(max(eauVar, 0.0)), 0.0, 3.5)).rgb, vec3(12.0)), eauMir);
+}
+#endif
 #ifdef EAU_SSR
-if (eauGel * eauNeige < 0.9) {
+if (eauMir < 0.99 && eauGel * eauNeige < 0.9) {
   // le reflet du paysage : rayon lancé dans l'image ; la rugosité perdue au loin l'étire verticalement (décalage aléatoire, moyenné dans le temps)
   float br = ign(gl_FragCoord.xy), ec = sqrt(max(eauVar, 0.0));
   vec3 nR = normalize(eauN + eauV * vec3(1.0, 0.0, 1.0) * (br - 0.35) * ec * 0.9);
@@ -231,7 +247,7 @@ if (eauGel * eauNeige < 0.9) {
   rW.y = abs(rW.y) + 0.004;
   vec3 rV = normalize((viewMatrix * vec4(rW, 0.0)).xyz), hitE;
   if (ssrTrace(-vViewPosition + normal * (0.03 + 0.0015 * eauDist), rV, 900.0, EAU_SSR, fract(br * 7.13), 1.2, hitE))
-    radiance = mix(radiance, min(textureLod(tOpaque, hitE.xy, 0.0).rgb, vec3(12.0)), ssrEdge(hitE.xy));
+    radiance = mix(radiance, min(textureLod(tOpaque, hitE.xy, 0.0).rgb, vec3(12.0)), ssrEdge(hitE.xy) * (1.0 - eauMir));
 }
 #endif
 `;

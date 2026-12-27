@@ -108,7 +108,7 @@ void roadShade() {
     float tile = RT[li]; vec2 uv = vRUV / tile, dx = g1 / tile, dy = g2 / tile;
     vec4 Ac, Bc;
     // relief vrai de près : pavés, chemins, enrobé dégradé
-    float pk = li == 0 ? 0.0 : POM * (1.0 - smoothstep(9.0, 16.0, dist));
+    float pk = li == 0 || (POM_STONES == 1 && !stones) ? 0.0 : 1.0 - smoothstep(0.5625 * POM_FAR, POM_FAR, dist);
     if (stones) {
       if (pk > 0.01) {
         float hz, rel = RH[li] / tile * pk; uv = pomTrace(uRA, layer, uv, dx, dy, Vt, rel, int(mix(18.0, 9.0, Vt.z)), hz);

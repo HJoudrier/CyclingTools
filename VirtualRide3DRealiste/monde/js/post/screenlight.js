@@ -17,9 +17,10 @@ import { SSR_FRAG } from './sl-ssr.js';
 import { RESOLVE_FRAG } from './sl-resolve.js';
 import { blueNoiseTexture } from './sl-noise.js';
 
-/** slices, steps : tranches et pas par côté de la recherche d'horizon ; radius (m) ; atrous : passes du filtre ; ssr : pas Hi-Z ; contact : pas. */
+/** full : tout l'éclairage en espace écran (0 : occlusion, et ombre de contact courte, dans une seule sortie).
+ *  slices, steps : tranches et pas par côté de la recherche d'horizon ; radius (m) ; atrous : passes du filtre ; ssr : pas Hi-Z ; contact : pas. */
 const TABLE = [
-  { full: 0, slices: 1, steps: 4, radius: 2.0, atrous: 2, maxN: 16 },
+  { full: 0, slices: 1, steps: 4, radius: 2.0, atrous: 2, maxN: 16, contact: 6 },
   { full: 1, slices: 1, steps: 7, radius: 4.0, atrous: 3, maxN: 24, ssr: 40, ssrN: 14, contact: 10 },
   { full: 1, slices: 2, steps: 9, radius: 5.0, atrous: 3, maxN: 32, ssr: 64, ssrN: 20, contact: 16 },
 ];

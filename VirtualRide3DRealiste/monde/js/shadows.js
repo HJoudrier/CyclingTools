@@ -30,6 +30,11 @@ const LIGHT = [
   { tile: 1024, n: 2, pcf: 4, search: 0, every: [1, 3] },
   { tile: 1536, n: 3, pcf: 6, search: 0, every: [1, 2, 4] },
 ];
+// style animé, Haute et Ultra : des ombres plus fines, pas plus douces ; le bord d'une ombre peinte est net
+const PAINTED = [
+  { tile: 2048, n: 3, pcf: 4, search: 0, every: [1, 2, 4] },
+  { tile: 2560, n: 4, pcf: 4, search: 0, every: [1, 2, 3, 4] },
+];
 const MARGIN = 500;        // recul vers le soleil (m) : portée des objets qui font de l'ombre hors de la vue
 const REACH = 600;         // longueur d'ombre considérée pour l'élimination hors champ (m)
 
@@ -226,7 +231,7 @@ export function cascadeSpheres(n, focus, k, far) {
 class SunShadows {
   constructor(engine) {
     this.engine = engine;
-    const T = this.T = tier(engine.Q, TABLE, LIGHT), n = this.cascades = T.n;
+    const T = this.T = tier(engine.Q, TABLE, LIGHT, PAINTED), n = this.cascades = T.n;
     this.maxFar = engine.Q.shadowFar;
     this.lightDirection = new THREE.Vector3(-1, -1, -1).normalize();   // sens de la lumière (world.js la fait suivre le soleil)
     this._dir = new THREE.Vector3();
