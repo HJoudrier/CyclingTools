@@ -109,7 +109,9 @@
       // magasin : le vélo en 3D (vitrine du monde 3D) ou en photos
       shopView: '3d',
       // éléments du HUD superposé à la vue 3D (Commun/js/jeu/hud3d.js), chacun désactivable dans le menu (Échap)
-      hud3d: { redEdge: true, vibe: true, hr: true, power: true, draft: true, speed: true, grade: true, togo: true, dials: true, rank: true, time: false, point: false, wx: false, banner: true } },
+      hud3d: { redEdge: true, vibe: true, hr: true, power: true, draft: true, speed: true, grade: true, togo: true, dials: true, rank: true, time: false, point: false, wx: false, banner: true },
+      // distance affichée en bas du HUD : restante ('rest') ou parcourue ('done') ; un toucher dessus passe de l'une à l'autre
+      hudDist: 'rest' },
   });
 
   const listeners = Object.create(null);

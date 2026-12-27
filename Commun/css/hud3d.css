@@ -85,14 +85,41 @@ body[data-h3-monde] .h3, body[data-h3-monde] .hud-banner { display: none !import
 .h3-val { display: flex; align-items: center; gap: calc(4 * var(--u)); font-size: calc(23 * var(--u)); line-height: 1.1; letter-spacing: -0.02em; }
 .h3-val .h3-ico { width: calc(19 * var(--u)); height: calc(19 * var(--u)); filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8)); }
 .h3-unit { font-size: max(12px, 12 * var(--u)); font-weight: 700; }
-.h3-w-speed { width: calc(116 * var(--u)); }
+.h3-w-power { width: calc(116 * var(--u)); }
+.h3-w-grade { width: calc(90 * var(--u)); }
+.h3-w-hr { width: calc(74 * var(--u)); }
 .h3-val small { font-size: max(12px, 0.62em); font-weight: 700; align-self: flex-end; line-height: 1.7; }
-.h3-w-speed .h3-val { font-size: calc(42 * var(--u)); line-height: 1; margin-bottom: calc(5 * var(--u)); }
+.h3-w-power .h3-val { font-size: calc(42 * var(--u)); line-height: 1; margin-bottom: calc(5 * var(--u)); }
 .h3-val .h3-heart { fill: #ff5a5f; stroke: none; transform-origin: 50% 55%; }
 .h3-val .h3-bolt { color: var(--h3-effort); fill: var(--h3-effort); stroke-width: 1.5; }
+.h3-w-power .h3-bolt { margin-left: calc(-23 * var(--u)); } /* hors du compte : le nombre reste centré */
+.h3-w-power .long { font-size: 0.83em; }
 .h3-val .cap { color: var(--h3-low); }
 .h3-draft { margin-left: 4px; color: #a6f5b6; }
-@media (max-width: 760px) { .h3-long { display: none; } }
+/* pente et distance se touchent : la zone à toucher déborde du texte (44 px de haut) */
+.h3 .h3-tap { position: relative; padding: 0; border: 0; background: none; text-shadow: inherit; line-height: inherit; min-height: 44px; justify-content: flex-end; }
+.h3-tap::after { content: ""; position: absolute; inset: -6px calc(-4 * var(--u)); }
+.h3-tap[aria-expanded="true"] { color: var(--h3-effort); }
+.h3-tap .h3-unit { display: flex; align-items: center; gap: 0.25em; white-space: pre; }
+.h3-togo-ico { display: flex; }
+.h3-unit .h3-more-ico { width: 13px; height: 13px; stroke-width: 3; transition: transform 0.15s; }
+.h3-tap[aria-expanded="true"] .h3-more-ico { transform: rotate(180deg); }
+.h3-short { display: none; }
+@media (max-width: 760px) { .h3-long { display: none; } .h3-short { display: inline; } }
+
+/* profil d'élévation, juste au-dessus : il laisse passer les touchers et voir la route */
+.h3-prof { position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); width: min(100%, 640px); box-sizing: border-box; padding: 4px 8px 6px; border-radius: 10px; background: rgba(14, 17, 22, 0.5); pointer-events: none; }
+.h3-prof-head { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; font-weight: 600; line-height: 1.4; }
+.h3-prof-box { position: relative; height: 84px; }
+.h3[data-mode="phone"] .h3-prof-head { font-size: 12px; }
+.h3[data-mode="phone"] .h3-prof-box { height: 56px; }
+.h3-prof svg { display: block; width: 100%; height: 100%; border-radius: 4px; }
+.h3-prof-line { fill: none; stroke: #fff; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.h3-prof-done { fill: rgba(14, 17, 22, 0.55); }
+.h3-prof-dot { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; box-sizing: border-box; border-radius: 50%; background: var(--h3-effort); border: 2px solid #111; box-shadow: 0 0 0 1.5px #fff; }
+.h3-prof-mark { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1.5px dashed rgba(255, 255, 255, 0.85); }
+.h3-prof-mark:empty { top: 14px; } /* trop près du précédent pour porter son nom : il s'arrête dessous */
+.h3-prof-mark em { position: absolute; left: 3px; top: 0; font-size: 12px; font-style: normal; font-weight: 800; line-height: 1; }
 
 /* ---------- les deux compteurs ---------- */
 .h3-dial { position: absolute; bottom: var(--mb); width: var(--d); height: var(--d); }

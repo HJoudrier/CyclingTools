@@ -97,8 +97,14 @@ test('feuille de style : les classes h3-* que dessine le module existent', () =>
 
 test('une seule disposition, téléphone et ordinateur : informations en bas au centre, deux compteurs, place, radio et menu en haut', () => {
   for (const cls of ['h3-infos', 'h3-dial-l', 'h3-dial-r', 'h3-tl', 'h3-tools', 'h3-pop-rank', 'h3-pop-team', 'h3-pop-acts', 'h3-pop-menu', 'h3-rotate']) assert.ok(CSS.includes('.' + cls), cls);
-  // l'ordre des informations : la vitesse au milieu
-  assert.deepEqual([...HUD.slice(HUD.indexOf("class: 'h3-infos-row'"), HUD.indexOf('buildDials();')).matchAll(/info\('(\w+)'/g)].map((m) => m[1]), ['hr', 'power', 'speed', 'grade', 'togo']);
+  // l'ordre des informations : pente, FC, puissance (en grand) au milieu, vitesse, distance
+  const line = HUD.slice(HUD.indexOf("class: 'h3-infos-row'"), HUD.indexOf('buildDials();\n'));
+  assert.deepEqual([...line.matchAll(/E\.gradeBtn|E\.togoBtn|info\('(\w+)'/g)].map((m) => m[1] || m[0]), ['E.gradeBtn', 'hr', 'power', 'speed', 'E.togoBtn']);
+  assert.match(CSS, /\.h3-w-power \.h3-val \{ font-size: calc\(42 \* var\(--u\)\)/);
+  // un toucher sur la pente ouvre le profil, un toucher sur la distance passe de restante à parcourue, et le choix est gardé
+  assert.match(HUD, /E\.gradeBtn = info\('grade'.*\(\) => toggleProfile\(\)\)/);
+  assert.match(HUD, /store\.set\('ui\.hudDist', distDone\(\) \? 'rest' : 'done'\)/);
+  assert.match(read('Commun/js/core/store.js'), /hudDist: 'rest'/);
   // effort : Accélérer se tapote, et devient Sprint près d'une ligne (même geste) ; − et + restent faciles à toucher (28 px à voir, 48 à toucher)
   assert.match(HUD, /E\.accel\.addEventListener\('pointerdown', \(e\) => \{ if \(e\.cancelable\) e\.preventDefault\(\); tap\(\); \}\)/);
   assert.match(HUD, /const tap = \(\) => \{ T\.sprintTap\(\);/);
@@ -118,6 +124,23 @@ test('une seule disposition, téléphone et ordinateur : informations en bas au 
   // paysage : plein écran et verrouillage au premier toucher, message en portrait
   assert.match(HUD, /o\.lock\('landscape'\)/);
   assert.match(CSS, /@media \(orientation: portrait\) \{\n\s+\.h3\[data-mode="phone"\] \.h3-rotate/);
+});
+
+test('profil d\'élévation : courbe dans le cadre, tranches de même pente, dénivelé restant, parcours plat laissé plat', () => {
+  assert.match(HUD, /H\.profileShape = profileShape;/);
+  const src = HUD.slice(HUD.indexOf('  const PROF_BARS'), HUD.indexOf('  H.profileShape = profileShape;'));
+  const shape = new Function('U', 'PYR', src + '\nreturn profileShape;')(PYR.U || PYR.util, { charts: { gradeColor: (g) => (g > 0.015 ? 'haut' : g < -0.015 ? 'bas' : 'plat') } });
+  // 10 km : 5 km à 5 %, puis 5 km à −3 %
+  const col = Float32Array.from({ length: 1001 }, (_, i) => (i <= 500 ? 200 + i * 0.5 : 450 - (i - 500) * 0.3)), P = shape(col, 10, 10000);
+  assert.deepEqual(P.bars.map((b) => b.color), ['haut', 'bas']);
+  assert.ok(Math.abs(P.eleAt(5000) - 450) < 0.1 && Math.abs(P.eleAt(2505) - 325.25) < 0.1);
+  assert.ok(Math.abs(P.upLeft(0) - 250) < 0.5 && Math.abs(P.upLeft(4000) - 50) < 0.5 && P.upLeft(10000) === 0);
+  assert.ok(P.y(5000) < P.y(10000) && P.y(10000) < P.y(0));
+  for (let s = 0; s <= 10000; s += 500) assert.ok(P.y(s) >= 0 && P.y(s) <= 100, String(s));
+  // bosses de 4 m : la courbe ne remplit pas le cadre
+  const plat = shape(Float32Array.from({ length: 1001 }, (_, i) => 50 + 2 * Math.sin(i / 30)), 10, 10000);
+  assert.ok(Math.abs(plat.y(470) - plat.y(1410)) < 6);
+  assert.doesNotMatch(plat.line, /NaN/);
 });
 
 test('radio : l\'action en cours en deux mots, avec le temps ou la distance qui restent', () => {
