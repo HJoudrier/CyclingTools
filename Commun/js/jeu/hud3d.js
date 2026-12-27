@@ -225,7 +225,7 @@
     E.togoBtn = info('togo', 'Distance', E.togoIco, [E.togoUnit], () => { store.set('ui.hudDist', distDone() ? 'rest' : 'done'); update(true); });
     E.prof = h('div', { class: 'h3-prof h3-w-grade', hidden: true, role: 'img', 'aria-label': 'Profil d\'élévation du parcours' });
     E.infos = h('div', { class: 'h3-infos' }, h('div', { class: 'h3-infos-row' }, E.gradeBtn, info('hr', 'Fréquence cardiaque', E.heart, ['bpm']),
-      info('power', 'Puissance', icon(ICON.bolt, 'h3-bolt'), ['W', E.draft]), info('speed', 'Vitesse', icon(ICON.speed), ['km/h']), E.togoBtn, E.prof));
+      info('power', 'Puissance', icon(ICON.bolt, 'h3-bolt'), ['W', E.draft]), info('speed', 'Vitesse', icon(ICON.speed), ['km/h']), E.togoBtn));
     buildDials();
     // en haut à gauche : la place ; en équipe, le coureur piloté ; en option, temps, prochain point, météo
     E.rankN = h('b'); E.rankT = h('span');
@@ -250,7 +250,7 @@
     E.openers = { rank: E.posBtn, team: E.teamBtn, acts: E.radio, menu: E.menuBtn };
     E.edge = h('div', { class: 'h3-edge', 'aria-hidden': 'true' });
     E.rotate = h('div', { class: 'h3-rotate' }, icon(ICON.rotate), h('p', null, 'Tourne ton téléphone : la course se joue en paysage.'));
-    E.root = h('div', { class: 'h3', hidden: true }, E.edge, h('div', { class: 'h3-shade', 'aria-hidden': 'true' }), E.infos, E.dialL, E.dialR, E.tl, ...Object.values(E.pops), E.tools, E.rotate);
+    E.root = h('div', { class: 'h3', hidden: true }, E.edge, h('div', { class: 'h3-shade', 'aria-hidden': 'true' }), E.prof, E.infos, E.dialL, E.dialR, E.tl, ...Object.values(E.pops), E.tools, E.rotate);
     // tous les messages (alerte, infobulles, demandes d'accès, consignes de séance) dans une colonne sur le côté : rien au milieu de la route
     E.warn = h('div', { class: 'h3-warn', role: 'alert', hidden: true });
     E.side = h('div', { class: 'h3-side' }, E.warn, $('#live-requests'), $('#hud-banner'), $('#toasts'));
@@ -418,7 +418,7 @@
   /** Distance affichée en bas : parcourue ('done') ou restante (par défaut) ; le choix est gardé (ui.hudDist). */
   const distDone = () => store.state.ui.hudDist === 'done';
 
-  /* ---------- profil d'élévation, au-dessus des informations du bas (la pente l'ouvre et le ferme) ---------- */
+  /* ---------- profil d'élévation, entre les deux compteurs ; les informations du bas passent au-dessus (la pente l'ouvre et le ferme) ---------- */
   const PROF_BARS = 90, PROF_BASE = 90, PROF_TOP = 8, PROF_SPAN = 80; // tranches colorées ; bas et haut de la courbe (sur 100) ; écart d'altitude minimal (m) : un parcours plat reste plat
   /** Dessin du profil : altitudes régulières ele (pas step, longueur L) → courbe en % du cadre, tranches de même pente, dénivelé positif cumulé. */
   function profileShape(ele, step, L) {
@@ -467,7 +467,7 @@
 
   function renderProfile(s) {
     const c = G.ctx && G.ctx.course, open = S.prof && !!c && c.length > 0;
-    if (E.prof.hidden !== !open) E.prof.hidden = !open;
+    if (E.prof.hidden !== !open) { E.prof.hidden = !open; E.root.classList.toggle('h3-prof-open', open); }
     if (E.gradeBtn.getAttribute('aria-expanded') !== String(open)) E.gradeBtn.setAttribute('aria-expanded', String(open));
     if (!open) return;
     if (S.profOf !== c.ele || S.profCps !== G.cps) { S.profOf = c.ele; S.profCps = G.cps; buildProfile(c); }
