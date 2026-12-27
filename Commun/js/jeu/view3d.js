@@ -32,7 +32,6 @@
   let last = null;         // dernière image, renvoyée à une vue qui vient de s'ouvrir
   let gearKey = null;      // équipement du joueur déjà envoyé
   let sound = false;
-  const btn = {};
   const status = new Map(); // fenêtre → dernier état annoncé ('building', 'ready', 'error')
   let vrOk = false;         // la vue de la page a un casque de réalité virtuelle (WebXR)
 
@@ -285,14 +284,6 @@
     if (frameEl) frameEl.hidden = !visible;
     const wrap = $('.map-wrap');
     if (wrap) wrap.classList.toggle('v3d-on', visible);
-    const any = visible || !!(win && !win.closed);
-    if (btn.cam) {
-      btn.cam.hidden = !any;
-      btn.sound.hidden = !visible;
-      btn.sound.textContent = sound ? '🔊' : '🔇';
-      btn.sound.setAttribute('aria-pressed', String(sound));
-      btn.win.setAttribute('aria-pressed', String(!!(win && !win.closed)));
-    }
   }
 
   /** Fenêtre à part (second écran) : la vue avec son propre compteur, le son allumé. */
@@ -306,21 +297,10 @@
 
   function command(cmd, extra) { broadcast(Object.assign({ type: 'cmd', cmd }, extra || {})); }
 
-  /** Boutons de la colonne de l'écran de course (game-mobile.js les place) : caméra, son, fenêtre à part. */
-  function buttons() {
-    if (btn.cam) return [btn.cam, btn.sound, btn.win];
-    // sur téléphone, toucher la vue change de caméra : le bouton n'est que sur grand écran
-    btn.cam = h('button', { class: 'rm-sq rm-card wide-only', type: 'button', hidden: true, 'aria-label': 'Changer de caméra (vue 3D)', title: 'Changer de caméra : poursuite, large, TV, vue cycliste, drone (touche C ou clic dans la vue)', onclick: () => command('camera') }, '🎥');
-    btn.sound = h('button', {
-      class: 'rm-sq rm-card', type: 'button', hidden: true, 'aria-pressed': 'false', 'aria-label': 'Son de la vue 3D', title: 'Son de la vue 3D (vent, roues, public, commentateurs…)',
-      onclick: () => { sound = !sound; if (frameEl) post(frameEl.contentWindow, { type: 'cmd', cmd: 'sound', on: sound }); render(); },
-    }, '🔇');
-    btn.win = h('button', {
-      class: 'rm-sq rm-card wide-only', type: 'button', 'aria-pressed': 'false', 'aria-label': 'Vue 3D dans une autre fenêtre',
-      title: 'Vue 3D dans une autre fenêtre (second écran, téléviseur devant le home-trainer)', onclick: openWindow,
-    }, '⧉');
-    render();
-    return [btn.cam, btn.sound, btn.win];
+  /** Son de la vue 3D (vent, roues, public, commentateurs…) : coupé ou remis, depuis le menu du HUD. */
+  function toggleSound() {
+    sound = !sound;
+    if (frameEl) post(frameEl.contentWindow, { type: 'cmd', cmd: 'sound', on: sound });
   }
 
   /** La page de jeu s'affiche (vrai) ou se ferme : le cadre ne se montre que sur elle. */
@@ -346,5 +326,5 @@
   const vrSupported = () => vrOk && on() && stage;
   function enterVR() { if (frameEl && frameEl.contentWindow) post(frameEl.contentWindow, { type: 'cmd', cmd: 'vr' }); }
 
-  PYR.view3d = { isReady, covers, vrSupported, enterVR, V, urlOf, courseKey, courseMessage, ambianceOf, surfaceKind, surfacesOf, frameMessage, envAt, publish, buttons, setStage, openWindow, command, get on() { return on(); } };
+  PYR.view3d = { isReady, covers, vrSupported, enterVR, V, urlOf, courseKey, courseMessage, ambianceOf, surfaceKind, surfacesOf, frameMessage, envAt, publish, toggleSound, setStage, openWindow, command, get sound() { return sound; }, get on() { return on(); } };
 })(globalThis.PYR = globalThis.PYR || {});

@@ -109,7 +109,7 @@
       // magasin : le vélo en 3D (vitrine du monde 3D) ou en photos
       shopView: '3d',
       // éléments du HUD superposé à la vue 3D (Commun/js/jeu/hud3d.js), chacun désactivable dans le menu (Échap)
-      hud3d: { redEdge: true, vibe: true, power: true, speed: true, hr: true, draft: true, grade: true, togo: true, time: false, banner: true, next: true, wx: false, rank: true, riders: true } },
+      hud3d: { redEdge: true, vibe: true, hr: true, power: true, draft: true, speed: true, grade: true, togo: true, dials: true, rank: true, time: false, point: false, wx: false, banner: true } },
   });
 
   const listeners = Object.create(null);
