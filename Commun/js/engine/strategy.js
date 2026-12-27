@@ -1,7 +1,7 @@
 /* author : Hugo Joudrier-Faure */
 /* PaceYourRide — stratégies des coureurs virtuels (règle de course `strategy`).
  *
- * Chaque coureur virtuel a un rôle dans une équipe (ou court pour lui seul) et, selon ce rôle, des objectifs :
+ * Chaque coureur virtuel a un rôle dans une équipe (mode équipe) ou court pour lui seul et, selon ce rôle, des objectifs :
  *   win        gagner la course (ou l'étape) : s'économiser jusqu'au moment clé, puis attaquer ou sprinter ;
  *   kom        marquer des points au classement de la montagne : se placer avant la côte, attaquer au pied ou plus près du sommet ;
  *   points     marquer des points aux sprints (intermédiaires et arrivée) : se placer, partir à sa distance de lancement ;
@@ -14,7 +14,11 @@
  *   control    contrôler les échappées : relayer en tête du peloton à l'allure qui garde l'écart voulu ;
  *   protect    protéger un coureur : l'abriter du vent, rester dans ses roues ou devant lui, l'attendre s'il a crevé ou chuté ;
  *   pilot      poisson pilote : guider le sprinteur vers l'avant du groupe, de roue en roue, dans les derniers kilomètres ;
- *   train      préparer le sprint (faire le train) : mener à fond chacun son tour, du plus loin au plus près, puis s'écarter.
+ *   train      préparer le sprint (faire le train) : mener à fond chacun son tour, du plus loin au plus près, puis s'écarter ;
+ *   pace       faire le train dans un col : les équipiers mènent l'un après l'autre à l'allure du leader, qui attaque ensuite.
+ *
+ * Sans mode équipe, chacun court pour lui-même : pas d'équipe, un rôle qui dit comment il compte gagner (soloRole), et une poursuite d'intérêt
+ * commun (soloChaseTick). En mode équipe (team-game.js), chaque équipe a un chef de file et une ambition choisie d'après le parcours.
  *
  * Une seconde de course (race.step) : `tick` (équipes, analyse de la situation commune, combativité, maillots), puis pour chaque coureur
  * virtuel `think` (toutes les 2 à 4 s : choisit un objectif et le traduit en tactique), puis `command` (consigne de puissance de la
@@ -33,7 +37,7 @@
     win: 'Gagner la course', kom: 'Points de la montagne', points: 'Points des sprints', combat: 'Dossard de combativité',
     show: 'Montrer le maillot', work: 'Rouler pour un leader', save: "S'économiser", safe: 'Rester à l\'avant (chutes, cassures)',
     echelon: 'Faire les bordures', control: 'Contrôler les échappées', protect: 'Protéger un coureur', pilot: 'Poisson pilote',
-    train: 'Faire le train',
+    train: 'Faire le train', pace: 'Faire le train dans un col',
   };
 
   /** Rôles : libellé et poids (0 à 1) de chaque objectif ; chaque coureur reçoit ceux de son rôle, à quelques points près. */
@@ -42,11 +46,14 @@
     sprinter: { label: 'Sprinteur', goals: { win: 0.8, points: 1, safe: 1, save: 0.8, control: 0.3 } },
     climber: { label: 'Grimpeur', goals: { win: 0.7, kom: 1, safe: 0.6, save: 0.7, combat: 0.3, show: 0.3 } },
     baroudeur: { label: 'Baroudeur', goals: { win: 0.3, combat: 1, show: 0.8, kom: 0.5, points: 0.3, safe: 0.2, echelon: 0.4 } },
-    domestique: { label: 'Équipier', goals: { work: 1, protect: 0.8, control: 0.9, echelon: 0.8, safe: 0.5, save: 0.5 } },
+    domestique: { label: 'Équipier', goals: { work: 1, protect: 0.8, control: 0.9, echelon: 0.8, pace: 0.9, safe: 0.5, save: 0.5 } },
     leadout: { label: 'Poisson de tête (train)', goals: { train: 1, work: 0.6, safe: 0.8, control: 0.5, protect: 0.5 } },
     pilot: { label: 'Poisson pilote', goals: { pilot: 1, safe: 0.9, protect: 0.6, work: 0.3 } },
-    rouleur: { label: 'Rouleur', goals: { echelon: 0.8, control: 0.5, show: 0.3, combat: 0.4, win: 0.2, safe: 0.5 } },
+    rouleur: { label: 'Rouleur', goals: { echelon: 0.8, control: 0.5, pace: 0.6, show: 0.3, combat: 0.4, win: 0.2, safe: 0.5 } },
     gruppetto: { label: 'Gruppetto', goals: { save: 1, safe: 0.5 } },
+    // coureurs sans équipe
+    favorite: { label: 'Favori', goals: { win: 1, safe: 0.9, save: 0.8, kom: 0.2, points: 0.1 } },
+    opportunist: { label: 'Opportuniste', goals: { win: 0.8, save: 1, safe: 0.7 } },
   };
 
   /** Ambitions d'une équipe : le rôle de son leader. */
@@ -61,6 +68,8 @@
   const THINK_MIN = 2, THINK_SPAN = 3;
   const FOLLOW_CHASE = 45;    // m : portée de poursuite d'un coureur sans mission (la règle d'avant : 150 m)
   const PACK_GAP_S = 6;       // s : deux groupes séparés de moins de 6 s ne forment qu'un paquet pour la stratégie (ce n'est pas une échappée)
+  const PACE_FORM = 1200;     // m : le train d'un col se met en place à cette distance du pied
+  const PACE_MAX = 4;         // équipiers au plus dans le train d'un col
   const ATTACK_COOLDOWN = 150; // s : entre deux attaques de lancement d'échappée (tout le peloton confondu)
 
   /* ---------- profil du parcours ---------- */
@@ -94,7 +103,10 @@
       if (c.gain < 60) continue;
       for (let s = Math.max(0, c.start - 900); s < c.start; s += cell) danger[Math.min(nc - 1, Math.floor(s / cell))] = Math.max(danger[Math.min(nc - 1, Math.floor(s / cell))], 0.5);
     }
-    return { L, climbs, summit, finishGrade: fg, hilly: L > 0 && gain / L > 0.012, flatFinish: !summit && fg < 0.02, danger, cell };
+    // cols qui font la course : le dernier qui compte, et les plus durs (1re catégorie, hors catégorie) de la deuxième moitié
+    const big = climbs.filter((c) => c.gain >= 100 && c.len >= 1500), lastBig = big[big.length - 1];
+    const keys = big.filter((c) => c === lastBig || ((c.cat === 'hc' || c.cat === '1' || c.cat === 1) && c.end > 0.4 * L));
+    return { L, climbs, keys, summit, finishGrade: fg, hilly: L > 0 && gain / L > 0.012, flatFinish: !summit && fg < 0.02, danger, cell };
   }
 
   /** Risque de la route entre s et s + look (0 à 1). */
@@ -113,7 +125,7 @@
   function goalsFor(role, rnd) {
     const out = {};
     for (const k of Object.keys(GOALS)) out[k] = 0;
-    for (const [k, v] of Object.entries(ROLES[role].goals)) out[k] = clamp(v + 0.2 * (rnd() - 0.5), 0.05, 1);
+    for (const [k, v] of Object.entries(ROLES[role].goals)) out[k] = k === 'pace' ? v : clamp(v + 0.2 * (rnd() - 0.5), 0.05, 1);
     return out;
   }
 
@@ -128,39 +140,56 @@
       launch: 270 + 90 * rnd(),                 // m : distance de l'arrivée à laquelle il lance son sprint (la règle d'avant : 250 m + 6 × vitesse)
       finalAttack: 800 + 2700 * rnd(),          // m : distance de l'arrivée à laquelle il peut attaquer en solitaire
       showUntil: 0.4 + 0.4 * rnd(),             // part du parcours pendant laquelle il montre son maillot
-      lastAttack: -1e9, attacked: false, komSeen: -1, spSeen: -1, noPlanUntil: -1,
+      lastAttack: -1e9, attacked: false, komSeen: -1, spSeen: -1, climbSeen: null, noPlanUntil: -1,
     }, extra || {});
+    r.strat.climbAttack = 700 + 2300 * (r.strat.launch - 270) / 90;   // m : distance du sommet à laquelle il attaque dans un col qui fait la course
+    if (team < 0 && role !== 'gruppetto') r.strat.goals.win = Math.max(r.strat.goals.win, 0.58); // sans équipe, tout le monde court pour gagner
   }
 
-  /** Équipes, rôles et objectifs des coureurs virtuels ; layout (facultatif, tests) : {teams: [{ambition, leader, riders: [{id, role}]}], solo: [{id, role}]}. */
+  /** Équipes, rôles et objectifs des coureurs virtuels ; layout (mode équipe, tests) :
+   *  {teams: [{ambition, leader, riders: [{id, role}]} ou {auto: [ids]} (ambition et rôles d'après le parcours)], solo: [{id, role}]}. Sans lui, chacun pour soi. */
   function init(race, layout) {
     const rnd = hashRnd(race, 0x3c6ef372);
     const bots = race.riders.filter((r) => r.bot);
     const S = race.strat = {
       rnd, nBots: bots.length, teams: [], prof: profileOf(race), sit: null, by: new Map(race.riders.map((r) => [r.id, r])),
-      lastBreakAttack: -1e9, combat: new Map(), jersey: { points: null, kom: null, lead: null, t: -1e9 }, awarded: false, layout: !!layout,
+      lastBreakAttack: -1e9, chase: null, longShot: false, combat: new Map(), jersey: { points: null, kom: null, lead: null, t: -1e9 }, awarded: false, layout: !!layout,
     };
     for (const r of bots) { r.strat = null; r.tac.plan = null; r.tac.nextThink = 0; }
     if (layout) applyLayout(race, S, layout);
-    else autoLayout(race, S, bots, rnd);
-    for (const r of bots) if (!r.strat) setRole(r, soloRole(r, bots), -1, rnd);
+    for (const r of bots) if (!r.strat) setRole(r, soloRole(S, r, bots), -1, rnd);
+    S.longShot = !S.teams.length && hashRnd(race, 0x5be0cd19)() < 0.4;
     return S;
   }
 
-  /** Rôle d'un coureur qui court pour lui seul, d'après ses goûts relatifs au peloton. */
-  function soloRole(r, bots) {
-    const b = r.bot, n = bots.length || 1;
+  /** Puissance au seuil par kilo : ce qui départage deux coureurs quand la route monte (forme du jour comprise). */
+  const powerOf = (r) => Tac.levels(r).ftp / Math.max(30, r.setup.mass);
+
+  /**
+   * Comment un coureur sans équipe compte gagner, d'après ses points forts par rapport au peloton : le favori et le grimpeur dans le col ou le
+   * final, le sprinteur au sprint, le baroudeur en échappée, le rouleur en partant de loin, les moins forts en restant à l'abri jusqu'au sprint.
+   */
+  function soloRole(S, r, bots) {
+    const b = r.bot, n = bots.length || 1, pw = powerOf(r);
     const rank = (k) => bots.filter((o) => (o.bot[k] || 0) > (b[k] || 0)).length / n; // 0 = le plus fort du peloton
+    const str = bots.filter((o) => powerOf(o) > pw * (1 + 1e-9)).length / n;
+    if (n >= 5 && str < 0.08) return 'favorite';
     if (rank('sprint') < 0.2) return 'sprinter';
-    if (rank('climb') < 0.2) return 'climber';
+    if (rank('climb') < 0.2 && S.prof.climbs.length) return 'climber';
     if (rank('aggr') < 0.3) return 'baroudeur';
-    if (b.level < 0.97 && b.aggr < 0.25) return 'gruppetto';
-    return 'rouleur';
+    return str > 0.65 ? 'opportunist' : 'rouleur';
   }
 
   function applyLayout(race, S, layout) {
-    const rnd = S.rnd, byId = S.by;
-    (layout.teams || []).forEach((t, i) => { if (t.riders) S.teams.push(teamFromSpec(S, i, t)); });
+    const rnd = S.rnd, byId = S.by, taken = { sprint: 0, win: 0, kom: 0, break: 0 };
+    for (const t of layout.teams || []) if (t.riders && taken[t.ambition] !== undefined) taken[t.ambition]++;
+    (layout.teams || []).forEach((t, i) => {
+      if (t.auto) {
+        const members = t.auto.map((id) => byId.get(id)).filter((r) => r && r.bot), amb = pickAmbition(race, S, members, taken);
+        taken[amb]++;
+        buildTeam(race, S, i, amb, members, rnd);
+      } else if (t.riders) S.teams.push(teamFromSpec(S, i, t));
+    });
     for (const x of layout.solo || []) { const r = byId.get(x.id); if (r && (r.bot || r.botProfile)) setRole(r, x.role, -1, rnd); }
   }
 
@@ -193,6 +222,7 @@
     if (!S || !S.teams[i]) return null;
     const old = S.teams[i], tm = teamFromSpec(S, i, spec);
     tm.control = old.control;
+    if (old.leader === tm.leader) tm.pace = old.pace;
     if (old.train && old.leadouts.join() === tm.leadouts.join() && old.sprinter === tm.sprinter) tm.train = old.train;
     S.teams[i] = tm;
     return tm;
@@ -200,7 +230,7 @@
 
   const newTeam = (i, ambition) => ({
     i, ambition, ids: [], leader: null, sprinter: null, pilot: null, protector: null, leadouts: [],
-    lead: null, inBreak: false, control: null, echelon: false, train: null, mate: null,
+    lead: null, inBreak: false, control: null, echelon: false, train: null, pace: null, mate: null,
   });
 
   /** Liens d'un équipier : son leader, le sprinteur qu'il guide ou qu'il lance, le coureur qu'il protège. */
@@ -211,29 +241,19 @@
     my.protectee = r.id === tm.leader ? null : tm.sprinter || tm.leader;
   }
 
-  function autoLayout(race, S, bots, rnd) {
-    const n = bots.length, P = S.prof;
-    if (n < 10) return; // trop peu de coureurs pour des équipes : chacun court pour lui seul
-    const nTeams = Math.max(2, Math.round(n / 6)), k = clamp(Math.round(n / nTeams), 4, 9), count = Math.min(nTeams, Math.floor(n / k));
-    const pool = bots.slice();
-    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-    const taken = { sprint: 0, win: 0, kom: 0, break: 0 };
-    const hasKom = race.cps.some((c) => c.type === 'kom');
-    for (let i = 0; i < count; i++) {
-      const members = pool.splice(0, k);
-      // ambition selon le parcours, en variant d'une équipe à l'autre
-      const w = {
-        sprint: (P.flatFinish ? 3 : P.hilly ? 0.5 : 1.5) / (1 + taken.sprint),
-        win: (P.summit || P.hilly ? 3 : 1.5) / (1 + taken.win),
-        kom: (hasKom || P.climbs.length ? 1.2 : 0) / (1 + taken.kom),
-        break: 1.2 / (1 + taken.break),
-      };
-      const tot = w.sprint + w.win + w.kom + w.break;
-      let u = rnd() * tot, amb = 'break';
-      for (const key of ['sprint', 'win', 'kom', 'break']) { if (u < w[key]) { amb = key; break; } u -= w[key]; }
-      taken[amb]++;
-      buildTeam(race, S, i, amb, members, rnd);
-    }
+  /** Ambition d'une équipe : ce que le parcours permet, ce que valent ses coureurs, et ce que visent déjà les autres équipes. */
+  function pickAmbition(race, S, members, taken) {
+    const P = S.prof, best = (k) => members.reduce((m, r) => Math.max(m, r.bot[k] || 0), 0);
+    const w = {
+      sprint: (P.flatFinish ? 3 : P.hilly ? 0.5 : 1.5) * Math.pow(0.2 + best('sprint'), 2) / (1 + taken.sprint),
+      win: (P.summit || P.hilly ? 3 : 1.5) / (1 + taken.win),
+      kom: (P.climbs.length || race.cps.some((c) => c.type === 'kom') ? 1.2 : 0) * Math.pow(0.2 + best('climb'), 2) / (1 + taken.kom),
+      break: 1 / (1 + taken.break),
+    };
+    if (P.summit) w.sprint = 0;                       // arrivée au sommet : rien à préparer pour un sprinteur
+    let u = S.rnd() * (w.sprint + w.win + w.kom + w.break);
+    for (const key of ['sprint', 'win', 'kom']) { if (u < w[key]) return key; u -= w[key]; }
+    return 'break';
   }
 
   /** Rôles d'une équipe : le leader (le mieux adapté à l'ambition), puis selon elle des poissons pilotes, des lanceurs, des équipiers. */
@@ -241,8 +261,8 @@
     const tm = newTeam(i, amb);
     const score = {
       sprint: (r) => (r.bot.sprint || 0) + 0.2 * r.bot.level,
-      win: (r) => r.bot.level * (0.6 + 0.4 * Math.max(r.bot.sprint || 0, r.bot.climb || 0)),
-      kom: (r) => (r.bot.climb || 0) + 0.2 * r.bot.level,
+      win: (r) => powerOf(r) * (0.8 + 0.2 * ((S.prof.keys.length ? r.bot.climb : Math.max(r.bot.sprint || 0, r.bot.climb || 0)) || 0)),
+      kom: (r) => powerOf(r) * (0.6 + 0.4 * (r.bot.climb || 0)),
       break: (r) => (r.bot.aggr || 0) + 0.2 * r.bot.level,
     }[amb];
     const left = members.slice().sort((a, b) => score(b) - score(a));
@@ -257,7 +277,7 @@
       const nLo = clamp(Math.floor((left.length + 1) / 2), 1, 3);
       for (let j = 0; j < nLo && left.length > 1; j++) { const x = left.shift(); tm.leadouts.push(x.id); give(x, 'leadout'); }
     } else if (amb === 'win') {
-      left.sort((a, b) => b.bot.level - a.bot.level);
+      left.sort((a, b) => powerOf(b) - powerOf(a));
       const p = left.shift();
       if (p) { tm.protector = p.id; give(p, 'domestique', { protector: true }); }
     } else if (amb === 'break' && left.length > 1) {
@@ -278,7 +298,7 @@
     let best = null;
     for (const id of tm.ids) {
       const r = S.by.get(id);
-      if (r.strat.role === 'domestique' && (!best || r.bot.level > best.bot.level)) best = r;
+      if (r.strat.role === 'domestique' && (!best || powerOf(r) > powerOf(best))) best = r;
     }
     if (best) { tm.protector = best.id; best.strat.protector = true; }
   }
@@ -347,9 +367,6 @@
   /* ---------- équipes : contrôle, bordures, train (une fois par seconde) ---------- */
 
   const rider = (S, id) => S.by.get(id);
-  /** Niveau d'un coureur virtuel (1 pour celui que le joueur pilote, dont les préférences sont mises de côté). */
-  const levelOf = (r) => { const b = r && (r.bot || r.botProfile); return b && b.level > 0 ? b.level : 1; };
-
   function teamTick(race, S, sit) {
     const L = sit.L;
     for (const tm of S.teams) {
@@ -360,23 +377,30 @@
       echelonTick(S, sit, tm, ld);
       trainTick(race, S, sit, tm, L);
     }
+    paceTick(race, S, sit);
   }
 
-  /** Une équipe qui veut ramener l'échappée : écart voulu (7 s par kilomètre restant, 5 s pour une équipe de leader) et équipiers au travail. */
+  /**
+   * Une équipe qui veut revenir sur le groupe de devant fait rouler ses équipiers, là où est son leader :
+   *   - leader dans le peloton : l'écart voulu avec l'échappée est de 7 s par kilomètre restant (5 s pour une équipe de leader) ;
+   *   - leader distancé derrière le peloton, ou dans un groupe intermédiaire : on veut revenir tout de suite.
+   * Une équipe qui a déjà un coureur devant ne chasse pas.
+   */
   function controlTick(race, S, sit, tm, ld, L) {
-    const pel = sit.pel;
-    let want = false, brk = null;
-    if (ld && ld.g === pel && !tm.inBreak && sit.breaks.length && (tm.ambition === 'sprint' || tm.ambition === 'win')) {
-      brk = sit.breaks[sit.breaks.length - 1]; // la plus proche du peloton : la première à ramener
+    const base = ld && ld.g;
+    let want = false, brk = null, gapT = 0;
+    const late = !!base && base !== sit.pel;
+    if (base && base.i > 0 && !tm.ids.some((id) => { const x = sit.by.get(id); return !!x && x.g.i < base.i; })) {
+      brk = sit.groups[base.i - 1]; // le groupe juste devant : le premier à ramener
+      gapT = late ? (brk.tail - base.head - BIKE) / Math.max(3, base.v) : brk.gapT;
       const toGo = L - ld.e.s;
-      if (toGo > CONTROL_END && brk.gapT > 4) {
-        if (tm.ambition === 'sprint') want = true;
-        else { // une équipe de leader n'y va que si l'échappée est dangereuse
-          const lv = levelOf(rider(S, tm.leader));
-          let best = 0;
-          for (const id of brk.ids) best = Math.max(best, levelOf(rider(S, id)));
-          want = best >= lv * 0.97 || brk.gapT > 150;
-        }
+      if (toGo > CONTROL_END && gapT > 4) {
+        const lv = powerOf(rider(S, tm.leader)) * 0.97;
+        const danger = brk.ids.some((id) => powerOf(rider(S, id)) >= lv);
+        if (late) want = gapT < 180;                                                      // trop loin : on n'y croit plus
+        else if (tm.ambition === 'sprint') want = true;
+        else if (tm.ambition === 'win') want = danger || gapT > 150;                      // une équipe de leader n'y va que si l'échappée est dangereuse
+        else want = danger && brk.n >= 3 && toGo < 0.7 * L;                               // les autres : elles ont manqué le bon coup
       }
     }
     if (!want) {
@@ -386,22 +410,100 @@
       tm.control = null;
       return;
     }
-    const toGo = L - ld.e.s, target = clamp(toGo / 1000 * (tm.ambition === 'sprint' ? 7 : 5), 0, 200);
-    const err = brk.gapT - target;
+    const toGo = L - ld.e.s, target = late ? 0 : clamp(toGo / 1000 * (tm.ambition === 'sprint' ? 7 : 5), 0, 200);
+    const err = gapT - target;
     const was = tm.control ? tm.control.workers : new Set();
     const cand = [];
     for (const id of tm.ids) {
       const r = rider(S, id), x = sit.by.get(id);
-      if (!x || !r.bot || x.g !== pel || id === tm.leader || id === tm.sprinter || id === tm.pilot) continue; // (pas celui que pilote le joueur)
-      if (r.strat.role !== 'domestique' && r.strat.role !== 'rouleur' && !(r.strat.role === 'leadout' && !tm.train)) continue;
+      if (!x || !r.bot || x.g !== base || id === tm.leader || id === tm.sprinter || id === tm.pilot) continue; // (pas celui que pilote le joueur)
+      const role = r.strat.role;
+      if (role !== 'domestique' && role !== 'rouleur' && !(role === 'leadout' && !tm.train) && !(role === 'baroudeur' && tm.ambition === 'break')) continue;
       if (Tac.wFrac(r) < (was.has(id) ? 0.3 : 0.5)) continue;
       cand.push({ id, k: (was.has(id) ? 0 : 100) + x.rank });
     }
     cand.sort((a, b) => a.k - b.k);
     const nMax = clamp(Math.ceil(tm.ids.length / 2), 1, 4);
     const workers = new Set(cand.slice(0, nMax).map((c) => c.id));
-    if (!tm.control && race.onEvent) logTeam(race, tm, 'control-start', { gap: Math.round(brk.gapT) });
-    tm.control = { gapT: brk.gapT, target, err, frac: clamp(0.9 + 0.004 * err, 0.75, 1.12), workers, last: race.t };
+    if (!tm.control && race.onEvent) logTeam(race, tm, 'control-start', { gap: Math.round(gapT) });
+    tm.control = { gapT, target, err, late, frac: late ? 1.03 : clamp(0.9 + 0.004 * err, 0.75, 1.12), workers, last: race.t };
+  }
+
+  /** Le col qui fait la course où se trouve (ou qu'aborde) un coureur à la distance s, sinon null. */
+  function keyClimb(S, s, before) {
+    for (const c of S.prof.keys) if (s >= c.start - (before || 0) && s < c.end) return c;
+    return null;
+  }
+
+  /** Équipiers capables de faire le train du leader dans un col, du moins fort au plus fort (le lieutenant finit). */
+  function pacers(S, sit, tm, ld, spent) {
+    return tm.ids.filter((id) => {
+      const r = rider(S, id), x = sit.by.get(id);
+      return id !== tm.leader && x && r.bot && x.g === ld.g && !spent.has(id) && (r.strat.role === 'domestique' || r.strat.role === 'rouleur') && Tac.wFrac(r) > 0.4;
+    }).sort((a, b) => powerOf(rider(S, a)) - powerOf(rider(S, b))).slice(-PACE_MAX);
+  }
+
+  /**
+   * Le train d'un col : une équipe de leader ou de grimpeur y met ses équipiers, l'un après l'autre, pour lâcher les adversaires de son chef de
+   * file avant qu'il attaque. Une seule équipe à la fois dans un même groupe : celle du leader le plus fort ; quand elle n'a plus personne, une autre
+   * peut prendre la suite. Chacun mène sa portion du col, moins longtemps s'il est vidé ou décroché ; le dernier continue tant qu'il peut.
+   */
+  function paceTick(race, S, sit) {
+    const busy = new Set();
+    for (const tm of S.teams) {
+      const pc = tm.pace, ld = tm.lead;
+      if (!pc) continue;
+      if (!ld || ld.e.s >= pc.climb.end) { tm.pace = null; continue; }
+      const x = pc.cur && sit.by.get(pc.cur), run = ld.e.s >= pc.climb.start - 100;
+      pc.phase = run ? 'run' : 'form';
+      const turn = run && x && pc.order.length > 1 && x.e.s - pc.from > pc.len;   // sa portion du col est faite
+      if (!x || x.g !== ld.g || turn || Tac.wFrac(rider(S, pc.cur)) < 0.15 || (run && ld.e.s - x.e.s > 15)) {
+        if (pc.cur) pc.spent.add(pc.cur);
+        pc.order = pacers(S, sit, tm, ld, pc.spent);
+        pc.cur = pc.order[0] || null;
+        pc.from = Math.max(pc.climb.start, ld.e.s);
+      }
+      if (pc.cur) busy.add(ld.g);
+    }
+    const claims = [];
+    for (const tm of S.teams) {
+      const ld = tm.lead;
+      if (tm.pace || !ld || (tm.ambition !== 'win' && tm.ambition !== 'kom') || busy.has(ld.g) || ld.g.n < 3) continue;
+      const climb = keyClimb(S, ld.e.s, PACE_FORM);
+      // pas avec un coéquipier déjà devant, ni si le sommet est tout proche
+      if (!climb || climb.end - ld.e.s < 500 || tm.ids.some((id) => { const x = sit.by.get(id); return !!x && x.g.i < ld.g.i; })) continue;
+      const order = pacers(S, sit, tm, ld, new Set());
+      if (order.length) claims.push({ tm, ld, climb, order, k: powerOf(rider(S, tm.leader)) });
+    }
+    claims.sort((a, b) => b.k - a.k);
+    for (const c of claims) {
+      if (busy.has(c.ld.g)) continue;
+      busy.add(c.ld.g);
+      c.tm.pace = { climb: c.climb, order: c.order, cur: c.order[0], phase: 'form', spent: new Set(), from: c.climb.start, len: Math.max(400, (c.climb.end - Math.max(c.climb.start, c.ld.e.s) - 1000) / c.order.length) };
+      for (const id of c.order) rider(S, id).strat.peeledAt = undefined;
+      if (race.onEvent) logTeam(race, c.tm, 'climb-train', { n: c.order.length });
+    }
+  }
+
+  /**
+   * Sans équipes, personne ne roule pour les autres, mais ceux qui n'ont aucune chance si l'échappée va au bout ont intérêt à la reprendre : quelques
+   * coureurs du peloton (ni les baroudeurs, ni les grimpeurs) prennent des relais, d'autant plus fort que l'avance dépasse 6 s par kilomètre restant.
+   */
+  function soloChaseTick(race, S, sit) {
+    const pel = sit.pel, brk = sit.breaks[sit.breaks.length - 1];
+    const toGo = brk ? sit.L - pel.head : 0;
+    if (S.teams.length || !brk || toGo < CONTROL_END || pel.n < 4) { S.chase = null; return; }
+    const target = clamp(toGo / 1000 * 6, 0, 180), err = brk.gapT - target;
+    if (err < (S.chase ? -15 : -4)) { S.chase = null; return; }
+    const was = S.chase ? S.chase.workers : new Set(), cand = [];
+    for (const id of pel.ids) {
+      const r = rider(S, id), x = sit.by.get(id);
+      if (!r || !r.bot || !r.strat || !['rouleur', 'sprinter', 'opportunist', 'favorite'].includes(r.strat.role)) continue;
+      if (Tac.wFrac(r) < (was.has(id) ? 0.4 : 0.6)) continue;
+      cand.push({ id, k: (was.has(id) ? 0 : 30) + x.rank + (r.strat.role === 'rouleur' ? 0 : 15) });
+    }
+    cand.sort((a, b) => a.k - b.k);
+    S.chase = { gapT: brk.gapT, target, frac: clamp(0.92 + 0.004 * err, 0.85, 1.08), workers: new Set(cand.slice(0, clamp(Math.round(0.15 * pel.n), 2, 6)).map((x) => x.id)) };
   }
 
   /** Bordures : vent de côté fort, sur du plat, en groupe assez gros ; l'équipe dont le leader est bien placé y met ses rouleurs. */
@@ -531,6 +633,7 @@
       if (r.tac.mode === 'strat' && r.tac.phase === 'move') x.g.movers++; // ceux qui sont déjà en train de remonter
     }
     teamTick(race, S, S.sit);
+    soloChaseTick(race, S, S.sit);
     combatTick(race, S, S.sit);
     jerseys(race);
     awardTick(race, S);
@@ -634,6 +737,49 @@
     return true;
   }
 
+  /**
+   * Un col qui fait la course : le train de l'équipe (chacun son tour, puis on s'écarte), le leader dans la roue de celui qui mène ; leader, grimpeur
+   * et favori attaquent à leur distance du sommet, ou dès que leur dernier équipier s'est écarté.
+   */
+  function climbRace(c) {
+    const { r, my, team, S, sit, me, wf, t, race, toGo } = c;
+    const climb = keyClimb(S, r.st.s, PACE_FORM);
+    if (!climb) return false;
+    const pc = team && team.pace && team.pace.climb === climb ? team.pace : null, d = climb.end - r.st.s;
+    const cur = pc && pc.cur && sit.by.get(pc.cur);
+    if (pc && r.id !== team.leader) {
+      if (pc.spent.has(r.id)) { peelOnce(c, 'pace', 'Train du col : a fini son travail'); return true; }
+      const k = pc.order.indexOf(r.id);
+      if (k < 0 || !cur || cur.g !== me.g) return false;
+      if (r.id === pc.cur && pc.phase === 'run') {
+        // l'allure qui fait mal aux adversaires sans lâcher le leader : 6 % au-dessus de son seuil (il est abrité), au plus 15 % au-dessus de celui de l'équipier
+        const ftp = Tac.levels(r).ftp, pow = clamp(1.06 * powerOf(rider(S, team.leader)) * r.setup.mass, 0.95 * ftp, 1.15 * ftp);
+        usePlan(r, 'drive', { pow, front: 0, mate: team.leader }, 'pace', `Train du col : mène pour son leader (${pc.spent.size + 1}/${pc.spent.size + pc.order.length})`);
+        return true;
+      }
+      if (r.id === pc.cur || pc.phase === 'form' || cur.e.s < r.st.s) place(c, k, 'pace', 'Train du col : se place en tête', true, { cap: 1.15, chase: 60 });
+      else usePlan(r, 'escort', { target: k > 0 ? pc.order[k - 1] : pc.cur, mode: 'behind', cap: 1.2 }, 'pace', 'Train du col : attend son tour');
+      return true;
+    }
+    const leads = team ? r.id === team.leader && (my.role === 'captain' || my.role === 'climber') : my.role === 'favorite' || my.role === 'climber';
+    if (!leads || r.st.s < climb.start - (pc ? PACE_FORM : 0)) return false;
+    const alone = pc && !cur && pc.spent.size > 0;       // plus d'équipier pour mener : c'est à lui
+    const near = sit.L - climb.end < 25000 || my.role === 'climber';
+    if (near && my.climbSeen !== climb && r.st.s > climb.start && d > 250 && wf > 0.5 && d < Math.max(my.climbAttack, alone ? 4000 : 0) && d < 0.75 * climb.len && c.rnd() < (alone ? 0.8 : 0.35)) {
+      my.climbSeen = climb; my.lastAttack = t; my.attacked = true; noteAttack(S, r.id);
+      Tac.setMode(r, 'attack', t, climb.end);
+      note(r, 'win', cur ? 'Attaque dans le col, lancé par son équipe' : 'Attaque dans le col');
+      if (race.onEvent) race.onEvent({ t, id: r.id, name: r.name, type: 'attack' });
+      return true;
+    }
+    if (cur && cur.g === me.g && cur.e.s > r.st.s - BIKE && toGo > 400) {
+      if (cur.e.s - r.st.s < 12) usePlan(r, 'escort', { target: cur.e.id, mode: 'behind', cap: 1.2 }, 'win', 'Leader : dans la roue de son équipier');
+      else place(c, cur.rank + 1, 'win', 'Leader : rejoint le train de son équipe', true, { cap: 1.2 });
+      return true;
+    }
+    return false;
+  }
+
   /** Les rôles de la finale : position, train, poisson pilote, sprint. */
   function finale(c) {
     const { r, my, team, sit, me, toGo, wf, t, race } = c;
@@ -697,9 +843,12 @@
       case 'gruppetto': return false;
       default: { // leader, grimpeur, baroudeur, rouleur : position, attaque de loin, sprint
         if (toGo <= launchStd && wf > 0.1 && (me.g.n > 1 || Tac.nearestAhead(sit.act, r, 60))) { Tac.setMode(r, 'sprint', t); note(r, 'win', 'Sprint'); return true; }
-        const strong = my.role === 'captain' || my.role === 'climber' || my.role === 'baroudeur';
-        if (strong && !my.attacked && toGo < my.finalAttack && toGo > 700 && wf > 0.6 && t - my.lastAttack > 120 && c.rnd() < 0.25 * (0.5 + my.goals.win)) {
+        const strong = my.role !== 'rouleur' && my.role !== 'opportunist';
+        // course sans équipes, une fois sur deux ou trois : un rouleur tente sa chance de loin (un seul ; à plusieurs, il n'y aurait plus jamais de sprint)
+        const go = strong || (my.role === 'rouleur' && c.S.longShot && toGo > 1500 && wf > 0.75);
+        if (go && !my.attacked && toGo < my.finalAttack && toGo > 700 && wf > 0.6 && t - my.lastAttack > 120 && c.rnd() < 0.25 * (0.5 + my.goals.win)) {
           my.attacked = true; my.lastAttack = t; noteAttack(c.S, r.id);
+          if (!strong) c.S.longShot = false;
           Tac.setMode(r, 'attack', t);
           note(r, 'win', 'Attaque dans le final');
           if (race.onEvent) race.onEvent({ t, id: r.id, name: r.name, type: 'attack' });
@@ -774,6 +923,7 @@
       if (my.protector || r.id === team.protector) { usePlan(r, 'escort', { target: pid, mode: 'ahead', gap: 3, cap: 1, until: t + 90 }, 'protect', 'Protège : va chercher son leader'); return true; }
       return false;
     }
+    if (team.control && team.control.late && team.control.workers.has(r.id)) return false; // il est désigné pour rouler (control)
     if (me.g.i > sit.pel.i && pe.g === me.g && c.wf > 0.3) { relay(r, 1.0 * Tac.levels(r).ftp, 'protect', 'Protège : ramène son leader'); return true; }
     return false;
   }
@@ -800,6 +950,7 @@
   function escapes(c) {
     const { r, my, team, sit, me, wf, toGo, t } = c;
     const ftp = Tac.levels(r).ftp;
+    if (team && team.control && team.control.late && team.control.workers.has(r.id)) return false; // il roule pour ramener son leader (control)
     if (c.inBreak) {
       if (wf < 0.3) { usePlan(r, 'sit', { cap: 0.9, chase: 60 }, 'save', 'Échappée : sur la réserve'); return true; }
       const brk = me.g, gap = brk.gapT;
@@ -819,12 +970,15 @@
     return false;
   }
 
-  /** Contrôle des échappées : les équipiers de l'équipe qui veut ramener l'échappée relaient en tête du peloton, à l'allure qui garde l'écart voulu. */
+  /** Poursuite : les équipiers de l'équipe qui veut revenir (ou, sans équipes, les volontaires du peloton) relaient en tête du groupe. */
   function control(c) {
-    const { r, team, me } = c;
-    if (!team || !team.control || !team.control.workers.has(r.id) || !c.inPel) return false;
-    if (me.rank > FRONT_RELAY) { place(c, FRONT_RELAY - 2, 'control', 'Contrôle : remonte en tête', true, { cap: 1.2, chase: 60 }); return true; }
-    relay(r, team.control.frac * Tac.levels(r).ftp, 'control', `Contrôle : l'échappée est à ${Math.round(team.control.gapT)} s (voulu : ${Math.round(team.control.target)} s)`);
+    const { r, team, me, S } = c, solo = !team && c.inPel && S.chase && S.chase.workers.has(r.id) ? S.chase : null;
+    const k = solo || (team && team.control && team.control.workers.has(r.id) && team.lead && team.lead.g === me.g ? team.control : null);
+    if (!k) return false;
+    const gap = Math.round(k.gapT);
+    if (me.rank > FRONT_RELAY) { place(c, FRONT_RELAY - 2, 'control', solo ? 'Poursuite : remonte en tête' : 'Contrôle : remonte en tête', true, { cap: 1.2, chase: 60 }); return true; }
+    relay(r, k.frac * Tac.levels(r).ftp, 'control', solo ? `Poursuite : revient sur l'échappée (${gap} s)`
+      : k.late ? `Poursuite : ramène son leader sur le groupe de devant (${gap} s)` : `Contrôle : l'échappée est à ${gap} s (voulu : ${Math.round(k.target)} s)`);
     return true;
   }
 
@@ -898,14 +1052,14 @@
   function saveEnergy(c) {
     const { r, my, me, toGo, sit } = c;
     if (my.role === 'gruppetto') { usePlan(r, 'sit', { cap: r.cond.grade > 0.03 ? 0.92 : 0.85, chase: 40 }, 'save', 'Gruppetto : roule à son rythme'); return true; }
-    if ((my.role === 'captain' || my.role === 'sprinter' || my.role === 'climber') && my.goals.save >= 0.5 && me.g.n > 1) {
+    if ((my.role === 'captain' || my.role === 'sprinter' || my.role === 'climber' || my.role === 'favorite' || my.role === 'opportunist') && my.goals.save >= 0.5 && me.g.n > 1) {
       place(c, Math.round(0.4 * me.g.n), 'save', 'S\'économise, abrité, pour le moment clé'); // abrité dans le ventre du peloton, pas à l'arrière
       return true;
     }
     return false;
   }
 
-  const STEPS = [exhausted, finale, lines, rescue, echelon, escapes, control, breakaway, escort, showJersey, staySafe, saveEnergy];
+  const STEPS = [exhausted, climbRace, finale, lines, rescue, echelon, escapes, control, breakaway, escort, showJersey, staySafe, saveEnergy];
 
   /* ---------- consignes des plans ---------- */
 
@@ -985,7 +1139,12 @@
       if (P !== null) return Math.max(P, 1.0 * L.ftp);
     }
     tac.phase = 'pull'; tac.wheel = null;
-    return p.pow || (p.frac || 1) * L.ftp;
+    let P = p.pow || (p.frac || 1) * L.ftp;
+    if (p.mate) { // on lève le pied quand celui pour qui l'on roule décroche (plus de 20 m : au-delà de quelques places dans le groupe)
+      const o = view.field.find((x) => x.id === p.mate), gap = o ? r.st.s - o.s - BIKE : 0;
+      if (gap > 20) P *= clamp(1 - 0.012 * (gap - 20), 0.6, 1);
+    }
+    return P;
   }
 
   /** Poisson pilote : monte vers l'avant du groupe à la vitesse que le sprinteur peut suivre, de roue en roue. */
@@ -1049,7 +1208,7 @@
   }
 
   PYR.strategy = {
-    GOALS, ROLES, LEADER_ROLE, TRAIN_START, TRAIN_FORM, PILOT_START, FINALE_KM,
+    GOALS, ROLES, LEADER_ROLE, PACE_FORM, TRAIN_START, TRAIN_FORM, PILOT_START, FINALE_KM,
     init, setTeamRoles, tick, think, command, describe, riderInfo, depthRisk, rankWanted, combativity, jerseys, situation, profileOf, dangerAhead,
   };
 })(globalThis.PYR = globalThis.PYR || {});

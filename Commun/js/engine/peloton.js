@@ -547,6 +547,24 @@
     return null;
   }
 
+  /**
+   * Un coureur qui a l'ordre de rouler en tête est dans notre roue : enfermé entre ses voisins, il ne peut pas nous doubler. On s'écarte d'une
+   * place pour le laisser passer (vers le côté opposé au sien, sinon vers celui où il y a de la route). null si personne ne demande le passage.
+   */
+  function askPass(ctx, i, y, hw) {
+    const { ents, race } = ctx, local = race.pelLocal, s = ents[i].s;
+    if (!local) return null;
+    for (let j = i + 1; j < ents.length && s - ents[j].s < BIKE + 1; j++) {
+      const o = local.get(ents[j].id);
+      if (!o || !o.lat || s - ents[j].s < BIKE - 0.5 || o.tac.mode !== 'front' || o.tac.phase !== 'move') continue;
+      const d = y - o.lat.y;
+      if (Math.abs(d) >= MIN_DY + 0.05) continue;
+      const to = (side) => o.lat.y + side * (MIN_DY + 0.15), side = d >= 0 ? 1 : -1;
+      return clamp(Math.abs(to(side)) <= hw ? to(side) : to(-side), -hw, hw);
+    }
+    return null;
+  }
+
   function steerRider(ctx, i, r) {
     const { race, view, ents, byId, rnd, C } = ctx;
     const L = r.lat, e = ents[i], s = e.s, v = e.v || 0, t = r.st.t, tac = r.tac;
@@ -626,6 +644,8 @@
     const band = hwA - LANE;
     if (!free && calm && auto && band >= LANE && !(L.nudge && t < L.nudge.until) && tac.phase !== 'swing') ty = clamp(ty, -band, band);
     if (free) ty = freeLane(ctx, i, L, L.y, hwA, rm, tac.phase === 'slip' ? 'in' : rush ? 'out' : null); else L.freeTy = null;
+    const pass = !free && r.bot && !r.human ? askPass(ctx, i, L.y, hwA) : null;
+    if (pass !== null) ty = pass;
     // virage : on descend à la corde, côté intérieur, dès qu'il approche (le joueur en allure libre garde sa voie, ← → pour la prendre)
     // (trajectoire automatique de Course 3D, L.linePref : le coureur piloté prend aussi la corde, ou l'extérieur, quelle que soit sa tactique)
     L.line = 0; L.lineV = 0;

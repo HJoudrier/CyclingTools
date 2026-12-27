@@ -58,11 +58,14 @@ test('règle : les stratégies ne sont actives que demandées, sans elle rien ne
   assert.equal(final({ strategy: undefined }), final({ strategy: false }), 'course identique sans la règle');
 });
 
+/** Équipes de `size` coureurs dont l'ambition et les rôles sont choisis d'après le parcours (comme les équipes adverses du mode équipe). */
+const autoTeams = (size) => (ids) => ({ teams: Array.from({ length: Math.floor(ids.length / size) }, (_, i) => ({ auto: ids.slice(i * size, (i + 1) * size) })) });
+
 test('équipes : chefs de file, sprinteurs avec poisson pilote et lanceurs, équipiers, protecteur ; tous ont leurs objectifs', () => {
-  const { race, S } = mk({ n: 40, level: 'mixed' });
+  const { race, S } = mk({ n: 40, level: 'mixed', layout: autoTeams(6) });
   assert.equal(S.teams.length, 6, 'six équipes de six, quatre coureurs seuls');
   const goals = Object.keys(Strat.GOALS);
-  assert.equal(goals.length, 13, 'les treize objectifs');
+  assert.equal(goals.length, 14, 'les quatorze objectifs');
   for (const r of race.riders) {
     assert.ok(r.strat && Strat.ROLES[r.strat.role], `rôle de ${r.name}`);
     assert.deepEqual(Object.keys(r.strat.goals).sort(), goals.slice().sort());
@@ -83,14 +86,30 @@ test('équipes : chefs de file, sprinteurs avec poisson pilote et lanceurs, équ
   }
   const info = Strat.riderInfo(race.riders[0]);
   assert.ok(info.roleLabel && info.text);
-  // peu de coureurs : pas d'équipes, chacun court pour lui
-  const few = mk({ n: 6 });
-  assert.equal(few.S.teams.length, 0);
-  assert.ok(few.race.riders.every((r) => r.strat && r.strat.team === -1));
+});
+
+test('équipes : l\'ambition suit le parcours', () => {
+  const count = (segs) => { const c = { sprint: 0, win: 0, kom: 0, break: 0 }; for (const seed of [1, 2, 3, 4]) for (const tm of mk({ n: 48, segs, seed, layout: autoTeams(6) }).S.teams) c[tm.ambition]++; return c; };
+  const plat = count([{ len: 30000, grade: 0 }]), sommet = count([{ len: 15000, grade: 0.002 }, { len: 9000, grade: 0.07 }]);
+  assert.ok(plat.sprint >= 10 && plat.sprint > plat.win && plat.kom === 0, `sur le plat : ${JSON.stringify(plat)}`);
+  assert.ok(sommet.sprint === 0 && sommet.win + sommet.kom >= 20, `arrivée au sommet : ${JSON.stringify(sommet)}`);
+});
+
+test('sans mode équipe : chacun court pour lui-même, avec sa façon de gagner', () => {
+  const { race, S } = mk({ n: 40, level: 'mixed', segs: [{ len: 12000, grade: 0 }, { len: 4000, grade: 0.06 }, { len: 4000, grade: -0.05 }] });
+  assert.equal(S.teams.length, 0, 'pas d\'équipe cachée');
+  const roles = new Set(race.riders.map((r) => r.strat.role));
+  for (const k of ['favorite', 'sprinter', 'climber', 'baroudeur', 'opportunist']) assert.ok(roles.has(k), k);
+  for (const k of ['domestique', 'leadout', 'pilot', 'gruppetto', 'captain']) assert.ok(!roles.has(k), `${k} : personne ne roule pour un autre`);
+  assert.ok(race.riders.every((r) => r.strat.team === -1 && r.strat.goals.win > 0.5), 'tous veulent gagner');
+  const w = (r) => r.athlete.ftp / r.setup.mass, best = Math.max(...race.riders.map(w));
+  assert.ok(race.riders.filter((r) => r.strat.role === 'favorite').some((r) => w(r) > 0.97 * best), 'les favoris sont les plus forts');
+  Race.runToEnd(race, 7200);
+  assert.ok(race.riders.every((r) => r.finished && !['work', 'protect', 'train', 'pace', 'pilot'].includes(r.strat.goal)));
 });
 
 test('équipes : reproductibles avec la graine, sans toucher aux tirages de la course', () => {
-  const roles = (seed) => mk({ n: 30, seed }).race.riders.map((r) => r.strat.role + r.strat.team).join();
+  const roles = (seed) => mk({ n: 30, seed, layout: autoTeams(6) }).race.riders.map((r) => r.strat.role + r.strat.team).join();
   assert.equal(roles(11), roles(11));
   assert.notEqual(roles(11), roles(12));
   // les tirages de la course (incidents) ne dépendent pas des stratégies : mêmes crevaisons avec et sans
@@ -283,6 +302,73 @@ test('contrôle : l\'équipe du sprinteur ramène l\'échappée, à une allure q
   const c2 = m2.S.teams[0].control;
   assert.ok(c2 && c2.frac > far, `plus fort quand l'échappée est loin : ${c2 && c2.frac.toFixed(2)} contre ${far.toFixed(2)}`);
   assert.ok(c2.frac <= 1.12 + 1e-9 && far >= 0.75 - 1e-9);
+});
+
+test('poursuite : les équipiers ramènent leur leader distancé sur le groupe de devant', () => {
+  const lay = (ids) => ({ teams: [{ ambition: 'win', leader: ids[0], riders: ids.slice(0, 5).map((id, i) => ({ id, role: i === 0 ? 'captain' : 'domestique' })) }], solo: ids.slice(5).map((id) => ({ id, role: 'gruppetto' })) });
+  const { race, ids, S } = mk({ n: 22, segs: [{ len: 40000, grade: 0 }], layout: lay });
+  withBreak(race, ids, 350, ids.slice(6)); // le gros du peloton est parti ; le leader est derrière avec les siens
+  run(race, 25);
+  const tm = S.teams[0], c0 = tm.control;
+  assert.ok(c0 && c0.late, 'l\'équipe roule pour revenir');
+  const g0 = c0.gapT, roll = [...c0.workers].map((id) => byName(race, id));
+  assert.ok(roll.length >= 1 && !c0.workers.has(tm.leader), 'les équipiers, pas le leader');
+  assert.ok(roll.some((r) => r.strat.goal === 'control' && /ramène son leader/.test(r.strat.label)), roll.map((r) => r.strat.label).join());
+  run(race, 240);
+  const a = S.sit.by.get(tm.leader), gap = a.g === S.sit.pel ? 0 : a.g.gapT;
+  assert.ok(gap < 0.8 * g0, `l'écart se réduit : ${g0.toFixed(0)} s → ${gap.toFixed(0)} s`);
+});
+
+test('poursuite sans équipes : des coureurs du peloton se relaient pour reprendre une échappée trop loin', () => {
+  const lay = (ids) => ({ solo: ids.map((id, i) => ({ id, role: i < 12 ? 'rouleur' : 'climber' })) });
+  const { race, ids, S } = mk({ n: 26, segs: [{ len: 12000, grade: 0 }], layout: lay });
+  withBreak(race, ids, 900, [ids[24], ids[25]]);
+  run(race, 20);
+  assert.ok(S.chase && S.chase.workers.size >= 2, 'le peloton se met en chasse');
+  assert.ok([...S.chase.workers].every((id) => byName(race, id).strat.role === 'rouleur'), 'pas les grimpeurs');
+  assert.ok([...S.chase.workers].some((id) => byName(race, id).strat.goal === 'control'));
+});
+
+/** Course de montagne : une équipe (leader et quatre équipiers) et des grimpeurs seuls ; human : le leader est piloté par le joueur. */
+function climbRace(seed, human) {
+  const segs = [{ len: 4000, grade: 0 }, { len: 7000, grade: 0.07 }];
+  // l'équipe : les cinq plus forts en côte, le leader en tête
+  const best = (ids, race) => { const w = (id) => { const q = byName(race, id); return q.athlete.ftp / q.setup.mass; }; return ids.slice().sort((a, b) => w(b) - w(a)); };
+  const { race, S } = mk({ n: 24, seed, segs, level: 'mixed', layout: (all, rc) => { const x = best(all, rc); return { teams: [{ ambition: 'win', leader: x[0], riders: x.slice(0, 5).map((id, i) => ({ id, role: i === 0 ? 'captain' : i === 1 ? 'protector' : 'domestique' })) }], solo: x.slice(5).map((id) => ({ id, role: 'opportunist' })) }; } });
+  const lead = byName(race, S.teams[0].leader);
+  if (human) { Race.takeControl(race, lead); Tac.setMode(lead, 'follow', 0); }
+  const m = { events: [], led: [], wheel: 0, n: 0, attack: null, start: S.prof.keys[0].start, sizes: [] };
+  race.onEvent = (e) => { if (e.type === 'strategy') m.events.push(e.what); if (e.type === 'attack' && e.id === lead.id && m.attack === null) m.attack = lead.st.s; };
+  while (!lead.finished && race.t < 4000) {
+    if (human && lead.st.s > m.start && lead.tac.mode !== 'manual') { Tac.setMode(lead, 'manual', race.t); lead.tac.cmd = 1.03 * Tac.levels(lead).ftp; } // le joueur tient son seuil
+    Race.step(race);
+    const pc = S.teams[0].pace;
+    if (!pc || !pc.cur || pc.phase !== 'run') continue;
+    const cur = byName(race, pc.cur);
+    if (cur.tac.phase === 'pull') { if (!m.led.includes(pc.cur)) m.led.push(pc.cur); m.n++; if (Math.abs(cur.st.s - lead.st.s) < 25) m.wheel++; m.sizes.push(S.sit.by.get(lead.id).g.n); }
+  }
+  return Object.assign(m, { race, S, lead });
+}
+
+test('train du col : les équipiers mènent chacun leur tour, le leader dans leur roue, puis il attaque', () => {
+  let attacks = 0, multi = 0;
+  for (const seed of [3, 5, 7]) {
+    const m = climbRace(seed);
+    assert.ok(m.events.includes('climb-train'), 'le train se met en place');
+    assert.ok(m.n > 60, `un équipier mène pendant ${m.n} s`);
+    assert.ok(!m.led.includes(m.lead.id), 'le leader ne mène pas son propre train');
+    assert.ok(m.wheel > 0.6 * m.n, `le leader suit : ${m.wheel}/${m.n} s`);
+    assert.ok(m.sizes[m.sizes.length - 1] < m.sizes[0], `le groupe se réduit : ${m.sizes[0]} → ${m.sizes[m.sizes.length - 1]}`);
+    if (m.led.length >= 2) multi++;
+    if (m.attack !== null) { attacks++; assert.ok(m.attack > m.start, 'il attaque dans le col'); }
+  }
+  assert.ok(multi >= 2, 'plusieurs équipiers se relaient');
+  assert.ok(attacks >= 2, `le leader attaque : ${attacks}/3`);
+});
+
+test('train du col : les équipiers roulent aussi pour un leader piloté par le joueur', () => {
+  const m = climbRace(5, true);
+  assert.ok(m.events.includes('climb-train') && m.n > 60 && m.wheel > 0.5 * m.n, `${m.n} s de train, ${m.wheel} s à portée`);
 });
 
 test('contrôle : une équipe qui a un coureur dans l\'échappée ne la chasse pas (elle la bloque)', () => {
