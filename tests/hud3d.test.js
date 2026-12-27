@@ -121,12 +121,19 @@ test('une seule disposition, téléphone et ordinateur : informations en bas au 
   assert.match(HUD, /E\.brake, E\.now, h\('div', \{ class: 'h3-ress' \}/);
   assert.match(HUD, /txt\(E\.nowTxt, name \|\| 'Allure libre'\);\s+txt\(E\.nowX, left\);/);
   assert.match(CSS, /\.h3-dial\.manual \.h3-now \{ display: none; \}/);
+  // la toucher ouvre la liste des actions, au-dessus du compteur ; la radio ouvre la même, sous elle
+  assert.match(HUD, /E\.now = h\('button', \{ class: 'h3-core h3-now h3-opener'[^}]*onclick: \(\) => openActs\(true\)/);
+  assert.match(HUD, /\(\) => openActs\(false\)\);/);
+  assert.match(CSS, /\.h3-pop-acts\.near \{ top: auto; right: auto; left: var\(--ml\); bottom:/);
+  // l'aérobie prend les deux tiers de l'arc, l'anaérobie le dernier tiers
+  assert.match(HUD, /const SPLIT = -HALF \+ 2 \* HALF \* 2 \/ 3;/);
+  assert.match(HUD, /E\.aer = arc\(-HALF, SPLIT - 2, 'h3-a-aer'\); E\.ana = arc\(HALF, SPLIT \+ 2, 'h3-a-ana'\)/);
   assert.match(CSS, /\.h3-ress \{ position: absolute; left: 0; top: calc\(50% \+ var\(--d\) \* 0\.36\);/);
   assert.doesNotMatch(CSS, /\.h3-dial\.manual \.h3-res/);
   // équipe : ◀ ▶, un toucher pilote le coureur, le casque lui donne un ordre (et « Auto » le rend à sa stratégie)
   assert.match(HUD, /T\.nearRider\(dir\)/);
   assert.match(HUD, /onclick: \(\) => \{ T\.switchRider\(r\.id\); togglePop\(null\);/);
-  assert.match(HUD, /S\.actsFor = r; togglePop\('acts'\)/);
+  assert.match(HUD, /S\.actsFor = r; E\.pops\.acts\.classList\.remove\('near'\); togglePop\('acts'\)/);
   assert.match(HUD, /T\.act\('auto', r\)/);
   // téléphone : le coureur piloté au-dessus de sa place ; la radio n'est que le dessin de l'action en cours, sans texte
   assert.match(CSS, /\.h3\[data-mode="phone"\]\[data-team\] \.h3-tlrow \{ flex-direction: column-reverse;/);

@@ -125,10 +125,13 @@
     store.emit('weather', { path: 'weather' });
   }
 
+  /** Ce que cette page change et que la partie connaît aussi (adversaires, équipe, pédales, matériel) lui revient. */
+  function capture() { S.partie = PYR.partie.write(PYR.partie.capture(PYR.partie.read(), store.state.game)); }
+
   function setPick(kind, id) {
     store.state.game.pick[kind] = id;
     store.save();
-    if ((kind === 'bike' || kind === 'outfit') && PYR.gearEdit) PYR.gearEdit.clear(kind);     // un autre vélo ou une autre tenue : on repart de la bibliothèque
+    if ((kind === 'bike' || kind === 'outfit') && PYR.gearEdit) { PYR.gearEdit.clear(kind); capture(); }     // un autre vélo ou une autre tenue : on repart de la bibliothèque
     compose();
     renderSummary();
     if (PYR.gearEdit) PYR.gearEdit.refresh();
@@ -277,7 +280,7 @@
       begin(PYR.partie.read());
       PYR.app.refreshBindings();
       // adversaires, équipe et pédales changés ici : la partie les reprend (dans les deux sens, un seul réglage)
-      store.on('game', () => { S.partie = PYR.partie.write(PYR.partie.capture(PYR.partie.read(), st.game)); });
+      store.on('game', capture);
       renderWeatherPanel();
       initRealism();
       $('#g-go').addEventListener('click', () => start());
@@ -285,7 +288,7 @@
       $('#g-live-join').addEventListener('click', () => start({ do: 'live-join' }));
       renderAll();
       // matériel modifié sur la vue 3D (gear-edit.js) ; les changements sont enregistrés tout de suite
-      if ($('#gs-gear3d')) PYR.gearEdit.init($('#gs-gear3d'), () => { PYR.app.refreshBindings(); });
+      if ($('#gs-gear3d')) PYR.gearEdit.init($('#gs-gear3d'), () => { capture(); PYR.app.refreshBindings(); });
       setMode(S.mode, true);
       // le choix se fait sur l'écran de jeu : on le relit au retour sur cette page et quand une autre page le change
       const reread = () => { S.partie = PYR.partie.read(); C.load(); renderAll(); };

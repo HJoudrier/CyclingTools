@@ -1,5 +1,5 @@
 /* author : Hugo Joudrier-Faure */
-/* Wattlas, écran de jeu : le monde en plein cadre, le choix ouvert à gauche, les six réglages et le départ en bas. */
+/* Wattlas, écran de jeu : le monde en plein cadre, le choix ouvert à gauche, les sept réglages et le départ en bas. */
 body { overflow: hidden; }
 .fond { position: fixed; inset: 0; background: #23303a center / cover; }
 .fond i { position: absolute; inset: 0; background: center / cover; opacity: 0; transition: opacity .45s ease; }
@@ -40,7 +40,7 @@ body { overflow: hidden; }
 .relier button { min-height: 48px; padding: 0 18px; border-radius: 12px; font-weight: 800; background: #fff; color: var(--encre); }
 .relier button.second { background: transparent; color: #fff; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .6); }
 
-.bas { display: grid; grid-template-columns: repeat(6, 1fr) minmax(170px, 1.5fr); gap: 10px; align-items: stretch; }
+.bas { display: grid; grid-template-columns: repeat(7, 1fr) minmax(170px, 1.5fr); gap: 10px; align-items: stretch; }
 .t { padding: 10px 14px; background: var(--carte); border-radius: 14px; display: grid; gap: 2px; align-content: center; min-height: 78px; }
 .t:hover { background: rgba(50, 42, 84, .9); }
 .t span { display: flex; gap: 8px; align-items: center; font-size: clamp(13px, 1vw, 15px); }
@@ -69,7 +69,7 @@ body { overflow: hidden; }
   .op { gap: 6px; }
   .op > button, .op > a { padding: 4px; min-height: 48px; grid-template-columns: 68px 1fr; gap: 10px; border-radius: 11px; }
   .op b { font-size: 15px; } .op small { font-size: 13px; }
-  .bas { gap: 6px; grid-template-columns: repeat(6, 1fr) minmax(118px, 1.3fr); }
+  .bas { gap: 6px; grid-template-columns: repeat(7, 1fr) minmax(112px, 1.25fr); }
   .t { min-height: 58px; padding: 4px 8px; border-radius: 11px; gap: 1px; }
   .t span { font-size: 12px; gap: 5px; } .t .ico { width: 15px; height: 15px; }
   .t b { font-size: 13px; line-height: 1.05; }
@@ -82,7 +82,8 @@ body { overflow: hidden; }
   .fond::after { background: linear-gradient(0deg, rgba(var(--nuit), .94) 30%, rgba(var(--nuit), .35) 82%, rgba(var(--nuit), .6)); }
   .ecran { grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 10px; }
   .bas { display: contents; }
-  .tuiles { order: 0; grid-row: 2; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .tuiles { order: 0; grid-row: 2; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .t:first-child { grid-column: span 2; }
   .t { min-height: 66px; padding: 7px 10px; }
   .t span { font-size: 13px; gap: 6px; } .t .ico { width: 17px; height: 17px; }
   .t b { font-size: 14px; line-height: 1.05; }
@@ -95,6 +96,7 @@ body { overflow: hidden; }
 @media not all and (max-width: 700px) and (min-height: 521px) { .tuiles { display: contents; } }
 @media (max-width: 700px) and (max-height: 520px) { .tuiles { display: contents; } }
 /* petit téléphone couché : les noms des choix sans leur dessin */
+@media (max-width: 960px) and (max-height: 520px) { .t .ico { display: none; } .t span { white-space: nowrap; } }
 @media (max-width: 780px) and (max-height: 520px) { .t .ico { display: none; } .t { padding: 4px 7px; } .t span { font-size: 11.5px; } }
 
 /* parcours : « Mes parcours » ou « World Tour », et la saison */
@@ -106,3 +108,20 @@ body { overflow: hidden; }
 @media (max-height: 520px) { .choix[data-vue="route/wt"] h1 { display: none; } }
 .op .source { font-size: 14px; margin: 10px 4px; text-shadow: 0 1px 6px rgba(0, 0, 0, .7); }
 .op .source a { text-decoration: underline; }
+
+/* tenue et vélo : le cycliste en 3D derrière le choix ; on tourne autour en glissant */
+.fond iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; transition: opacity .4s ease; }
+.vitrine-prete .fond iframe { opacity: 1; }
+.vitrine .fond::after { pointer-events: none; background: linear-gradient(90deg, rgba(var(--nuit), .74), rgba(var(--nuit), 0) 50%), linear-gradient(0deg, rgba(var(--nuit), .82), rgba(var(--nuit), 0) 30%); }
+.vitrine .ecran { pointer-events: none; }
+.vitrine .ecran :is(a, button, .op, .rangs) { pointer-events: auto; }
+.puces { display: flex; flex-wrap: wrap; gap: 6px; }
+.puces button { min-height: 44px; padding: 0 14px; border-radius: 12px; background: var(--carte); font-weight: 800; font-size: clamp(14px, 1.1vw, 17px); }
+.puces [aria-pressed=true] { background: #fff; color: var(--encre); }
+.op.sobre > button { grid-template-columns: 1fr; padding: 8px 14px; } .op.sobre .im { display: none; }
+.op.teintes { grid-template-columns: 1fr 1fr; } .op.teintes > p { grid-column: 1 / -1; }
+.op.teintes > button { grid-template-columns: 44px 1fr; } .op.teintes .im { aspect-ratio: 1; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .55); }
+@media (max-height: 520px) { .vitrine .choix h1 { display: none; } .puces { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .puces button { padding: 0 11px; font-size: 13.5px; white-space: nowrap; flex: none; }
+  .op.sobre > button, .op.teintes > button { grid-template-columns: 1fr; padding: 5px 12px; } .op.teintes > button { grid-template-columns: 36px 1fr; padding: 4px 6px; } }
+@media (max-width: 700px) and (min-height: 521px) { .vitrine .choix { padding-top: 34vh; } .t { padding: 8px 10px; } .t .ico { display: none; } .t span { white-space: nowrap; } .vitrine .choix h1, .vitrine .choix > p { display: none; } .puces { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .puces button { flex: none; white-space: nowrap; }
+  .vitrine .fond::after { background: linear-gradient(0deg, rgba(var(--nuit), .94) 30%, rgba(var(--nuit), 0) 62%); } }

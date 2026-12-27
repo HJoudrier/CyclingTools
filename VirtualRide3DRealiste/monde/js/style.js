@@ -1,6 +1,7 @@
 /* Virtual Ride 3D Réaliste — style du rendu : « realiste » (d'origine) ou « anime » (js/anime.js : couleurs peintes, ombres en deux tons,
    ciel au pinceau, coureurs à facettes). Lu une fois, au chargement : les shaders sont écrits pour l'un ou pour l'autre, et en changer
-   recharge le monde, comme la qualité. Seule une page qui l'annonce (<html data-styles>) propose les styles : la vitrine reste réaliste.
+   recharge le monde, comme la qualité. Seule une page qui l'annonce (<html data-styles>) propose les styles ; la vitrine
+   ne l'annonce que si son adresse demande un style.
    Module sans dépendance. */
 export const STYLES = { realiste: 'Réaliste', anime: 'Animé' };
 export const STYLE_KEY = 'pyr.realiste.style';
