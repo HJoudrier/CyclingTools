@@ -169,3 +169,15 @@ test('animé : les traits de vitesse laissent le milieu de l\'image libre', asyn
   const { ANIME_FAST, ANIME_FINAL } = await imp('anime.js');
   assert.match(ANIME_FAST, /fastLines/); assert.match(ANIME_FINAL, /if \(uFast > 0\.01\)/);
 });
+
+test('animé : pavés bombés par formule, sans texture ; vrai relief en Haute et Ultra seulement', async () => {
+  const { paveDefines, ANIME_ROAD, ANIME_PAVE } = await imp('anime.js');
+  assert.equal(paveDefines(undefined).PAVE_STEPS, 0, 'Mobile et Portable');
+  assert.equal(paveDefines(0).PAVE_STEPS, 0, 'Moyenne');
+  const [h, u] = [paveDefines(1), paveDefines(2)];
+  assert.ok(h.PAVE_STEPS > 0 && u.PAVE_STEPS > h.PAVE_STEPS && +u.PAVE_FAR > +h.PAVE_FAR && +u.PAVE_FAR <= 16);
+  const from = ANIME_ROAD.indexOf('if (stones) {'), to = ANIME_ROAD.indexOf('else if (!paved', from), pave = ANIME_ROAD.slice(from, to);
+  assert.ok(from > 0 && to > from);
+  assert.doesNotMatch(pave, /texture|\bnz\(|vnoise/, 'aucune lecture de texture');
+  assert.match(ANIME_PAVE, /rBomb/);
+});
