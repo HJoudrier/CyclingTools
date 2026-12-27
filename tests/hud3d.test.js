@@ -142,7 +142,8 @@ test('une seule disposition, téléphone et ordinateur : informations en bas au 
   // un toucher ailleurs, Échap ou un geste dans la vue ferment la liste ouverte
   assert.match(HUD, /if \(k === 'Escape' && S\.pop\) \{ togglePop\(null\); return true; \}/);
   // paysage : plein écran et verrouillage au premier toucher, message en portrait
-  assert.match(HUD, /o\.lock\('landscape'\)/);
+  assert.match(HUD, /Pl\.lock\(\)/);
+  assert.match(read('Commun/js/core/plein.js'), /o\.lock\('landscape'\)/);
   assert.match(CSS, /@media \(orientation: portrait\) \{\n\s+\.h3\[data-mode="phone"\] \.h3-rotate/);
 });
 

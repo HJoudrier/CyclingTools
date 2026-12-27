@@ -251,7 +251,7 @@
       : Kit.options(tab.part).map((o) => ({ id: `${o.cat}-${o.id}`, name: o.name, say: [o.desc, o.mass ? `${String(o.mass).replace('.', ',')} kg` : ''].filter(Boolean).join(' '), on: Kit.isOn(st, o), act: () => setGear({ items: Kit.withItem(S.p.gear.items, o) }) }));
     return { title: 'Ta tenue et ton vélo', say: `${gearName(st, 'clothing')}, ${gearName(st, 'frame')}. Le matériel change ta masse, ton aérodynamisme et ton roulement.`, bg: 'heros', opts, kind: tab.id === 'couleur' ? 'teintes' : 'sobre',
       empty: locked ? `En équipe, tes coureurs portent le maillot de ${t.name}. Tu peux choisir la coupe, le casque et le reste.` : '',
-      extra: () => h('div', { class: 'rangs' }, segments([['Tenue', of === 'tenue', () => open('materiel', 'tenue')], ['Vélo', of === 'velo', () => open('materiel', 'velo')]]),
+      extra: () => h('div', { class: 'rangs' }, h('button', { type: 'button', class: 'retour fin', 'aria-label': 'Retour aux réglages de la partie', onclick: () => open(S.avant || 'route') }, ico('retour'), 'Retour'), segments([['Tenue', of === 'tenue', () => open('materiel', 'tenue')], ['Vélo', of === 'velo', () => open('materiel', 'velo')]]),
         h('div', { class: 'puces', role: 'group', 'aria-label': 'Partie à changer' }, tabs.map((x) => h('button', { type: 'button', 'aria-pressed': String(x === tab), onclick: () => { S.part = x.id; render(); } }, x.label)))) };
   }
 
@@ -266,7 +266,7 @@
     // le visage du coureur choisi (ou du premier de l'équipe) : la vitrine le reconnaît à son nom
     const first = t && C.find('athlete', S.p.team.riders[0] || TG.defaultSelection(t.id)[0]), who = first && first.name ? first.name : st.rider.name || '';
     const msg = { pyr3d: 1, type: 'gear', name: String(who), gear: PYR.gearArt.gear3d({ rider: Object.assign({}, st.rider, t ? { sex: t.sex } : {}), bike: st.bike, picks: st.shop }), color: t ? t.color : P.jersey(S.p) || Kit.JERSEYS[0][0], bikeColor: S.p.gear.paint, bg: STUDIO, dark: true,
-      shift: tall ? [0, 0.05] : [0.2, 0.05], dist: tall ? 10 : 4.3 };
+      shift: tall ? [0, 0.32] : innerHeight <= 520 ? [0.22, 0.09] : [0.2, 0.05], dist: tall ? 10 : 4.3 };
     const key = JSON.stringify(msg);
     if (key !== V3.sent) { V3.sent = key; V3.frame.contentWindow.postMessage(msg, '*'); }
   }
@@ -431,7 +431,7 @@
   }
 
   function render() {
-    const v = PANELS[S.tab](), box = $('#choix'), act = document.activeElement, keep = act && act.dataset ? { o: act.dataset.o, k: act.dataset.k } : {}, list = $('.op', box), top = list && box.dataset.vue === S.tab + '/' + S.sub ? list.scrollTop : -1;
+    const v = PANELS[S.tab](), box = $('#choix'), act = document.activeElement, keep = act && act.dataset ? { o: act.dataset.o, k: act.dataset.k } : {}, list = $('.op', box), rail = $('.puces', box), railX = rail ? rail.scrollLeft : 0, top = list && box.dataset.vue === S.tab + '/' + S.sub ? list.scrollTop : -1;
     D.clear(box);
     box.dataset.vue = S.tab + '/' + S.sub;
     box.classList.toggle('aide', !!v.help);
@@ -446,6 +446,9 @@
     box.append(op);
     const on = $('[aria-pressed=true]', op);
     if (top >= 0) op.scrollTop = top; else if (on) op.scrollTop = Math.max(0, on.offsetTop - op.offsetTop - op.clientHeight / 2 + on.offsetHeight / 2);
+    // la rangée des parties reste où elle était, l'onglet choisi toujours en vue
+    const strip = $('.puces', box), tab = strip && $('[aria-pressed=true]', strip);
+    if (tab) { const a = tab.offsetLeft - strip.offsetLeft, max = a - 24, min = a + tab.offsetWidth + 40 - strip.clientWidth; strip.scrollLeft = U.clamp(railX, Math.min(min, max), max); }
     background(v.bg);
     showroom();
 
@@ -457,14 +460,12 @@
     const again = keep.o !== undefined ? $$('.op [data-o]', box).find((x) => x.dataset.o === keep.o) || on : keep.k ? $(`#tuiles [data-k="${keep.k}"]`) : null;
     if (again) again.focus({ preventScroll: true });
   }
-  function open(tab, sub) { S.tab = tab; S.sub = sub || null; S.q = ''; S.sexe = ''; S.help = ''; render(); }
+  function open(tab, sub) { if (tab === 'materiel' && S.tab !== tab) S.avant = S.tab; S.tab = tab; S.sub = sub || null; S.q = ''; S.sexe = ''; S.help = ''; render(); }
 
   /* ---------- la course ---------- */
 
   function fullscreen() {
-    const el = document.documentElement;
-    if (document.fullscreenElement || !el.requestFullscreen) return;
-    el.requestFullscreen({ navigationUI: 'hide' }).then(() => { const o = screen.orientation; if (o && o.lock && matchMedia('(pointer: coarse)').matches) o.lock('landscape').catch(() => {}); }, () => {});
+    PYR.plein.enter().then((ok) => { if (ok && matchMedia('(pointer: coarse)').matches) PYR.plein.lock(); });
   }
 
   async function go(params) {
@@ -512,8 +513,8 @@
     $('#ecran').inert = false;
     power().listen(onPower, onPowerState);
     if (PYR.sensors.trainer) PYR.sensors.trainer.detach();
-    if (where === 'accueil') { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); location.href = ROOT + 'index.html'; return; }
-    try { screen.orientation.unlock(); } catch (e) { /* non verrouillée */ }
+    if (where === 'accueil') { PYR.plein.exit(); const A = PYR.plein.top().PYR.accueil; if (A) A.fermer(); else location.href = ROOT + 'index.html'; return; }
+    PYR.plein.unlock();
     if (history.state && history.state.course) history.back();
     S.p = P.read();
     render();
@@ -566,6 +567,10 @@
     $('#go').addEventListener('click', () => go());
     $('#reglages').addEventListener('click', () => open(S.tab === 'reglages' ? 'route' : 'reglages'));
     document.addEventListener('keydown', onKey);
+    const full = $('#plein'), sync = () => { full.setAttribute('aria-pressed', String(PYR.plein.on())); full.title = PYR.plein.on() ? 'Quitter le plein écran' : 'Plein écran'; };
+    full.hidden = !PYR.plein.ok();
+    full.addEventListener('click', () => (PYR.plein.on() ? PYR.plein.exit() : PYR.plein.enter()));
+    PYR.plein.listen(sync); sync();
     window.addEventListener('message', onShowroom);
     window.addEventListener('resize', showroom);
     window.addEventListener('popstate', onBack);

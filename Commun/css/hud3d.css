@@ -65,13 +65,13 @@ body[data-seance] .h3-side { left: auto; right: max(10px, env(safe-area-inset-ri
   --h3-low: #ffb14d;           /* réserve presque vide */
   --h3-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 10px rgba(0, 0, 0, 0.65);
   --d: clamp(156px, 23.5vh, 190px); --z: 1.3px;
-  --ml: max(14px, env(safe-area-inset-left)); --mr: max(14px, env(safe-area-inset-right)); --mb: max(14px, env(safe-area-inset-bottom)); --mt: max(12px, env(safe-area-inset-top));
+  --ml: max(14px, env(safe-area-inset-left), var(--sal, 0px)); --mr: max(14px, env(safe-area-inset-right), var(--sar, 0px)); --mb: max(14px, env(safe-area-inset-bottom), var(--sab, 0px)); --mt: max(12px, env(safe-area-inset-top), var(--sat, 0px));
   --beat: 1s;
   position: absolute; inset: 0; z-index: 1100; pointer-events: none; overflow: hidden;
   color: var(--h3-ink); font-variant-numeric: tabular-nums; line-height: 1.2;
 }
 .h3[data-mode="phone"] { --d: clamp(128px, 17.5vw, 148px); --z: 1px;
-  --ml: max(6px, env(safe-area-inset-left)); --mr: max(6px, env(safe-area-inset-right)); --mb: max(6px, env(safe-area-inset-bottom)); --mt: max(8px, env(safe-area-inset-top)); }
+  --ml: max(6px, env(safe-area-inset-left), var(--sal, 0px)); --mr: max(6px, env(safe-area-inset-right), var(--sar, 0px)); --mb: max(6px, env(safe-area-inset-bottom), var(--sab, 0px)); --mt: max(8px, env(safe-area-inset-top), var(--sat, 0px)); }
 .h3[hidden], .h3 [hidden] { display: none !important; }
 .h3 button { font: inherit; color: inherit; margin: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; pointer-events: auto; }
 .h3 button:focus-visible, .h3-slider:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }

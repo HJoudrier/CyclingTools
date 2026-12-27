@@ -25,7 +25,7 @@
     'Commun/js/engine/activity.js', 'Commun/js/engine/nutrition.js', 'Commun/js/engine/ride.js', 'Commun/js/engine/ride-mixed.js', 'Commun/js/engine/activity-export.js',
     'Commun/js/engine/replay.js', 'Commun/js/engine/history.js', 'Commun/js/engine/nav.js', 'Commun/js/engine/presence.js',
     // état, stockage, échanges
-    'Commun/js/core/dom.js', 'Commun/js/core/avatar.js', 'Commun/js/core/codec.js', 'Commun/js/core/zip.js', 'Commun/js/core/race-data.js', 'Commun/js/core/store.js',
+    'Commun/js/core/dom.js', 'Commun/js/core/plein.js', 'Commun/js/core/avatar.js', 'Commun/js/core/codec.js', 'Commun/js/core/zip.js', 'Commun/js/core/race-data.js', 'Commun/js/core/store.js',
     'Commun/js/core/library.js', 'Commun/js/core/cloud.js', 'Commun/js/core/lib-cache.js', 'Commun/js/core/route-file.js', 'Commun/js/core/surface-osm.js',
   ];
 
@@ -48,7 +48,7 @@
 
   // pages légères : la bibliothèque, les coureurs du World Tour, les vignettes et Dropbox, sans le moteur de course
   const BASE = ['Commun/vendor/leaflet/leaflet.js', 'Commun/js/core/util.js', 'Commun/js/engine/physics.js', 'Commun/js/engine/classif.js', 'Commun/js/engine/physio.js', 'Commun/js/engine/benchmarks.js',
-    'Commun/js/engine/catalog.js', 'Commun/js/engine/metabo.js', 'Commun/js/engine/pros.js', 'Commun/js/engine/rider-radar.js', 'Commun/js/core/dom.js', 'Commun/js/core/avatar.js', 'Commun/js/core/library.js', 'Commun/js/core/cloud.js', 'Commun/js/core/lib-cache.js', 'Commun/js/core/route-file.js',
+    'Commun/js/engine/catalog.js', 'Commun/js/engine/metabo.js', 'Commun/js/engine/pros.js', 'Commun/js/engine/rider-radar.js', 'Commun/js/core/dom.js', 'Commun/js/core/plein.js', 'Commun/js/core/avatar.js', 'Commun/js/core/library.js', 'Commun/js/core/cloud.js', 'Commun/js/core/lib-cache.js', 'Commun/js/core/route-file.js',
     'Commun/js/ui/services.js', 'Commun/js/ui/map-tile.js', 'Commun/js/ui/route-thumb.js', 'Commun/js/ui/pro-photo.js', 'Commun/js/ui/lib-pick.js'];
   // scripts de l'accueil (sélecteur de parcours, d'athlète, de vélo et de tenue ; projet en cours ; Dropbox)
   const HOME = BASE.concat(['Commun/js/monde/demo-routes.js', 'Commun/js/jeu/partie.js', 'PaceYourRide/js/route-preview.js', 'PaceYourRide/js/home.js']);

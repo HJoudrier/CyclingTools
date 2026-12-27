@@ -144,6 +144,8 @@ Une seule page, en plein écran, sans défilement : sept choix en bas (Parcours,
 
 - **La partie** (`Commun/js/jeu/partie.js`, sans DOM, testée dans `tests/partie.test.js`) est un seul enregistrement, commun à tous les styles (`paceyourride.partie.v1`) ; les réglages déjà faits dans une course sont repris la première fois. Le casque VR se joue dans les deux styles. Une partie enregistrée avec l'ancien style cartoon ou l'ancienne carte 2D reprend en Animé.
 - **Tenue et vélo** : couleur du maillot et du cadre, coupe, casque, lunettes, chaussettes, chaussures, position ; cadre, roues, pneus ; ou un vélo et une tenue rangés dans Préparer. Le coureur équipé s'affiche en 3D à côté (`VirtualRide3DRealiste/monde/vitrine.html`), **dans le style choisi** : à facettes et couleurs franches en Animé, photo de studio en Réaliste. Cette vue n'existe que tant que ce choix est ouvert. Les articles sont ceux du catalogue (`engine/catalog.js`) et comptent dans la course (masse, aérodynamisme, roulement) ; ils vont dans `partie.gear`, partagé avec la page de réglages (`engine/gear-kit.js`, tests `tests/gear-kit.test.js`). En équipe, le maillot reste celui de l'équipe.
+- **Petits écrans** (téléphone, debout ou couché) : « Tenue, vélo » devient un atelier : les sept choix et l'en-tête s'effacent, la liste prend la place et le cycliste reste visible à côté (couché) ou au-dessus (debout) ; « Retour » ramène aux réglages de la partie.
+- **Le plein écran commence dès « Jouer », sur l'accueil** (`Commun/js/core/plein.js`) : un navigateur le retire quand on change de page, l'accueil ouvre donc le jeu dans un cadre de la même page (`Commun/js/portail.js`). « Quitter le jeu » ou le bouton Précédent referment le cadre et le plein écran ; un bouton de l'en-tête le quitte ou le reprend. Sans plein écran (Safari sur iPhone), « Jouer » reste un lien ordinaire.
 - **La course s'ouvre dans la même page** (`course.html?partie=1&start=1`, dans un cadre plein écran) : le plein écran et la connexion Bluetooth du home trainer restent acquis d'une partie à l'autre. Le décompte attend que le monde soit construit. Le menu de course (Échap ou ☰) a « Changer la partie », qui ramène à l'écran de jeu. La carte 2D, elle, garde sa page.
 - **Clavier et manette** : flèches et croix pour choisir, Entrée ou A pour valider, Échap ou B pour revenir ; sur téléphone, le bouton retour ouvre le menu de course.
 - Les réglages détaillés (alimentation, décompte, météo, effectif de l'équipe, direct, défis) restent sur les pages `VirtualRide*/index.html`, ouvertes par « Réglages ». Une météo tirée au hasard se joue toujours de jour ; pour rouler la nuit, choisir une date.
@@ -610,7 +612,7 @@ Les tests (Node ≥ 18, aucune dépendance) vérifient le moteur — dont le mod
 ## Structure
 
 ```
-index.html                 accueil : quatre portes (Jouer, S'entraîner, Préparer, Rouler), retour de la connexion Dropbox (Commun/js/portail.js)
+index.html                 accueil : quatre portes (Jouer, S'entraîner, Préparer, Rouler), jeu ouvert en plein écran, retour de la connexion Dropbox (Commun/js/portail.js)
 Jouer/                     écran de jeu en plein écran (jouer.js, jouer.css ; la partie : Commun/js/jeu/partie.js ; couleurs et polices : Commun/css/plein.css, Commun/polices/)
 Entrainer/                 s'entraîner : bibliothèque de séances, plan, éditeur (entrainer.js, entrainer.css)
 documentation.html          documentation de l'application ; DocModelePhysioCycliste.html : rapport du modèle physiologique ; doc/ : sa spécification en PDF
@@ -640,7 +642,7 @@ Commun/                    code partagé par les applications
                            aux vignettes et aux vues 3D des parcours ; données : donnees/parcours-demo/ (GPX de démonstration)
   js/ui/                   interface commune : lib-pick (choix d'un parcours ou d'un athlète), route-thumb (vignettes de parcours : carte 2D ou vue 3D), services web, modèle du tracé, carte, graphiques, météo, classif-view (maillots, classements), sensors (GPS, Bluetooth,
                            écran allumé), gear-art (images du magasin, équipement du vélo 3D), sim-inputs (entrées de simulation), plan-link (plan enregistré avec le projet)
-  js/core/                 utilitaires, état + persistance, DOM, codec.js (compression, codes WebRTC), race-data.js (parcours figé), route-file.js (parcours complet en GPX enrichi)
+  js/core/                 utilitaires, état + persistance, DOM, plein.js (plein écran commun à l'accueil, au jeu et à la course), codec.js (compression, codes WebRTC), race-data.js (parcours figé), route-file.js (parcours complet en GPX enrichi)
   js/engine/               moteur sans DOM : physio.js, weather.js (météo : champ position × heure, effets), benchmarks.js (niveaux de référence, zones), physics.js, course.js, sim.js, optimizer.js,
                         draft.js (aspiration), peloton.js (peloton en 2D : aspiration selon la position latérale, placement, éventails),
                         fuel.js (énergie, hydratation : poches, bidons, digestion), metabo.js (modèle physiologique et

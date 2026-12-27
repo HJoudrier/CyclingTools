@@ -64,7 +64,8 @@
     const verifier = randomString(48), state = randomString(16);
     const challenge = b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
     localStorage.setItem(PKCE_KEY, JSON.stringify({ verifier, state, redirect: redirectUri(), returnTo: location.href.split('#')[0] }));
-    location.href = AUTH_URL + '?' + new URLSearchParams({ client_id: key, response_type: 'code', code_challenge: challenge, code_challenge_method: 'S256',
+    // dans un cadre (le jeu ouvert depuis l'accueil), Dropbox refuse de s'afficher : c'est la page entière qui y va
+    (PYR.plein ? PYR.plein.top() : globalThis).location.href = AUTH_URL + '?' + new URLSearchParams({ client_id: key, response_type: 'code', code_challenge: challenge, code_challenge_method: 'S256',
       token_access_type: 'offline', redirect_uri: redirectUri(), state }).toString();
   }
 

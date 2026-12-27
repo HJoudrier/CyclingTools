@@ -49,3 +49,20 @@ test('vues : chaque vue annoncée a un contenu, chaque contenu une vue annoncée
     assert.deepEqual([...used].sort(), [...ids].sort(), f);
   }
 });
+
+test('« Jouer » : plein écran dès l\'accueil, le jeu dans un cadre de la même page, avec les droits dont la course a besoin', () => {
+  const boot = read('Commun/js/boot.js'), por = read('Commun/js/portail.js'), jeu = read('Jouer/jouer.js');
+  assert.equal(boot.split("'Commun/js/core/plein.js'").length, 3, 'chargé avec le moteur et avec les pages légères');
+  assert.match(por, /e\.preventDefault\(\);\n\s*PYR\.plein\.enter\(\);/, 'demandé pendant le geste');
+  const allow = (src) => /allow: '([^']+)'/.exec(src)[1];
+  assert.equal(allow(por), allow(jeu), 'le cadre du jeu transmet les mêmes droits que celui de la course');
+  assert.match(por, /!PYR\.plein\.ok\(\)\) return;/, 'sans plein écran (iPhone), le lien ordinaire');
+  assert.match(read('index.html'), /id="po-jouer" href="Jouer\/index\.html"/);
+  for (const f of ['Jouer/jouer.js', 'Commun/js/jeu/hud3d.js']) assert.doesNotMatch(read(f), /requestFullscreen|document\.fullscreenElement/, f + ' passe par plein.js');
+});
+
+test('« Tenue, vélo » sur un petit écran : les réglages de la partie s\'effacent, « Retour » les rend', () => {
+  const css = read('Jouer/jouer.css');
+  assert.match(css, /@media \(max-height: 520px\), \(max-width: 700px\) \{\s*\.vitrine \.haut, \.vitrine \.tuiles \{ display: none; \}\s*\.retour\.fin \{ display: inline-flex;/);
+  assert.match(read('Jouer/jouer.js'), /class: 'retour fin'/);
+});

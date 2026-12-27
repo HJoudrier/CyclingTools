@@ -260,7 +260,7 @@
     E.warn = h('div', { class: 'h3-warn', role: 'alert', hidden: true });
     E.side = h('div', { class: 'h3-side' }, E.warn, $('#live-requests'), $('#hud-banner'), $('#toasts'));
     $('.map-wrap').append(E.side, E.root);
-    document.addEventListener('fullscreenchange', renderFull);
+    PYR.plein.listen(renderFull);
     // un toucher ailleurs ferme la liste ouverte ; sur téléphone, le premier toucher demande le plein écran et le paysage
     document.addEventListener('pointerdown', (e) => {
       if (!S.mode) return;
@@ -273,17 +273,10 @@
    * Le navigateur ne l'accorde que pendant un geste : on le demande à chaque toucher (HUD, vue 3D : message « touch » de la vue, Démarrer)
    * tant qu'il n'a jamais réussi ; ensuite, si le joueur en sort, il y revient par le menu ☰. Sur iPhone, Safari n'a pas de plein écran
    * pour une page : on l'obtient en ajoutant Course 3D à l'écran d'accueil (manifeste, display: fullscreen). */
-  const fsOk = () => typeof document !== 'undefined' && !!(document.fullscreenEnabled && document.documentElement.requestFullscreen);
-  /** Le plein écran déjà pris par l'écran de jeu qui contient la course compte aussi. */
-  const outer = () => (PYR.partie && PYR.partie.host() ? window.parent.document : null);
-  const fsOn = () => !!(document.fullscreenElement || (outer() && outer().fullscreenElement));
+  const Pl = PYR.plein, fsOk = () => Pl.ok(), fsOn = () => Pl.on();   // celui de l'accueil ou de l'écran de jeu qui contient la course (plein.js)
   function enterFullscreen() {
-    const lock = () => { try { const o = screen.orientation; if (o && o.lock) o.lock('landscape').catch(() => {}); } catch (e) { /* refusé */ } };
-    if (fsOn()) { lock(); return; }
-    if (!fsOk()) return;
-    try {
-      document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => { S.fsDone = true; lock(); renderFull(); }, () => {});
-    } catch (e) { /* refusé */ }
+    if (fsOn()) { Pl.lock(); return; }
+    Pl.enter().then((ok) => { if (ok) { S.fsDone = true; Pl.lock(); renderFull(); } });
   }
   /** Plein écran demandé tout seul : à chaque geste sur téléphone, jusqu'au premier succès. */
   function autoFullscreen() {
@@ -295,7 +288,7 @@
       D.toast('Sur iPhone, le plein écran passe par l\'écran d\'accueil : Partager → « Sur l\'écran d\'accueil », puis ouvre Course 3D depuis son icône.', undefined, 8000);
       return;
     }
-    if (fsOn()) { try { (document.fullscreenElement ? document : outer()).exitFullscreen().catch(() => {}); } catch (e) { /* déjà sorti */ } } else enterFullscreen();
+    if (fsOn()) Pl.exit(); else enterFullscreen();
   }
   function renderFull() {
     const on = fsOn();
