@@ -216,6 +216,7 @@ float rPud = 0.0, rDry = 0.0, rBomb = 0.0;      // rBomb : clarté due au bombé
 #define PAVE_STEPS 0
 #define PAVE_FAR 1.0
 #endif
+#define PAVE_VIEW 160.0      // portée du dessin des pavés (m)
 // pavés en quinconce, sans texture : q en pierres ; rend l'écart au centre de la pierre (−0,5 à 0,5) et son numéro (0 à 1)
 vec2 paveCell(vec2 q, out float id) {
   float rw = floor(q.y); q.x += 0.5 * mod(rw, 2.0); id = fract(sin(dot(vec2(floor(q.x), rw), vec2(12.9898, 78.233))) * 43758.5453);
@@ -223,6 +224,14 @@ vec2 paveCell(vec2 q, out float id) {
 }
 // dessus bombé : 1 au milieu, 0 au joint ; les pierres ne sont pas toutes à la même hauteur
 float paveTop(vec2 q) { float id; vec2 a = min(abs(paveCell(q, id)) * 2.16, 1.0); a *= a * a; return (1.0 - a.x) * (1.0 - a.y) * (0.80 + 0.20 * id); }
+// une pierre peinte : sa clarté et celle de son bombé ; n : taille du pixel en pierres, L : le soleil (à droite, devant, au-dessus)
+vec3 paveLook(vec2 q, float n, vec3 L) {
+  float id; vec2 f = paveCell(q, id), e = min(abs(f) * 2.16, 1.0), e3 = e * e * e; f = sign(f) * e * e * (1.0 - e3.yx);      // f : pente de la pierre
+  float jt = 1.0 - smoothstep(0.04, 0.34, (1.0 - e3.x) * (1.0 - e3.y)), k = 1.0 - smoothstep(0.34, 0.70, n);
+  // trois tons francs : le côté du soleil, le dessus, le côté opposé ; le soleil rasant les creuse
+  float ts = dot(f, L.xy / max(length(L.xy), 1e-3)), tw = 0.05 + 0.65 * n;
+  return vec3(mix(0.92, (0.80 + 0.36 * step(0.5, id) + 0.12 * id) * mix(1.0, 0.55, jt), k), (0.26 * smoothstep(0.24 - tw, 0.24 + tw, ts) - 0.34 * smoothstep(0.22 - tw, 0.22 + tw, -ts)) * (1.0 - smoothstep(0.11, 0.50, n)), 0.0);
+}
 void roadShade() {
   float u = vRUV.x, v = vRUV.y, au = abs(u), dist = length(cameraPosition - vRP);
   vec3 N0 = normalize(vRN); vec2 g1 = dFdx(vRUV), g2 = dFdy(vRUV); float px = max(max(length(g1), length(g2)), 1e-5);
@@ -238,7 +247,7 @@ void roadShade() {
   vec3 G = anGrass(m0, m1, dist);
   alb = S == 9 ? G * 0.92 : alb * mix(0.93, 1.07, tone);
   if (stones) {
-    // pavés : un ton par pierre, joints sombres ; au loin, leur moyenne
+    // pavés : un ton par pierre, joints sombres
     vec2 cs = S == 3 ? vec2(0.17, 0.13) : vec2(0.12), q = vRUV / cs;
     // bombé : le soleil dans le repère de la route (à droite, devant, au-dessus)
     dp1 = (vec4(dp1, 0.0) * viewMatrix).xyz; dp2 = (vec4(dp2, 0.0) * viewMatrix).xyz;
@@ -259,13 +268,15 @@ void roadShade() {
       }
     }
     #endif
-    float id; vec2 f = paveCell(q, id), e = min(abs(f) * 2.16, 1.0), e3 = e * e * e; f = sign(f) * e * e * (1.0 - e3.yx);      // f : pente de la pierre
-    float jt = 1.0 - smoothstep(0.04, 0.34, (1.0 - e3.x) * (1.0 - e3.y)), k = 1.0 - smoothstep(0.025, 0.07, px);
-    // trois tons francs : le côté du soleil, le dessus, le côté opposé ; le soleil rasant les creuse, et ils s'effacent quand la pierre devient petite à l'écran
-    float ts = dot(f, Lt.xy / max(length(Lt.xy), 1e-3)), tw = 0.05 + 5.0 * px;
-    rBomb = 0.26 * smoothstep(0.24 - tw, 0.24 + tw, ts) - 0.34 * smoothstep(0.22 - tw, 0.22 + tw, -ts);
-    rBomb = min(rBomb, mix(rBomb, -0.45, occ)) * mix(1.0, 0.55, clamp(Lt.z, 0.0, 1.0)) * (1.0 - smoothstep(0.014, 0.045, px)) * (1.0 - 0.8 * uSnow) * (1.0 - verge);
-    alb *= mix(0.92, (0.80 + 0.36 * step(0.5, id) + 0.12 * id) * mix(1.0, 0.55, jt), k);
+    // au loin, une pierre passerait sous la taille d'un pixel : elle en couvre alors deux, quatre, huit…, en long et en large séparément, et garde sa taille à l'écran
+    q *= cs; vec2 fp = vec2(length(vec2(g1.x, g2.x)), length(vec2(g1.y, g2.y))) / cs, lv = clamp(log2(max(fp / 0.17, 1.0)), 0.0, 9.0), l0 = floor(lv), lf = smoothstep(0.45, 1.0, lv - l0); vec3 pv = vec3(0.0);
+    for (int i = 0; i < 4; i++) {
+      vec2 o = vec2(float(i & 1), float(i >> 1)), wo = mix(1.0 - lf, lf, o); float w = wo.x * wo.y;
+      if (w > 0.004) { vec2 m = exp2(l0 + o); pv += w * paveLook(q / (cs * m), max(fp.x / m.x, fp.y / m.y), Lt); }
+    }
+    float far = 1.0 - smoothstep(0.35 * PAVE_VIEW, PAVE_VIEW, dist);
+    rBomb = min(pv.y, mix(pv.y, -0.45, occ)) * mix(1.0, 0.55, clamp(Lt.z, 0.0, 1.0)) * far * (1.0 - 0.8 * uSnow) * (1.0 - verge);
+    alb *= mix(0.92, pv.x, far);
   } else if (!paved && S != 9) {
     // chemins : ornières plus sombres, herbe au milieu
     alb *= 1.0 - 0.14 * anStep(exp(-pow((au - 0.85) / 0.32, 2.0)), 0.5);

@@ -170,6 +170,20 @@ test('animé : les traits de vitesse laissent le milieu de l\'image libre', asyn
   assert.match(ANIME_FAST, /fastLines/); assert.match(ANIME_FINAL, /if \(uFast > 0\.01\)/);
 });
 
+test('animé : les pavés se voient loin devant, à toutes les qualités', async () => {
+  const { ANIME_ROAD } = await imp('anime.js');
+  const view = +/#define PAVE_VIEW ([\d.]+)/.exec(ANIME_ROAD)[1];
+  assert.ok(view >= 120, 'portée du dessin : ' + view + ' m');
+  assert.ok(ANIME_ROAD.indexOf('#define PAVE_VIEW') > ANIME_ROAD.indexOf('#endif'), 'portée hors des réglages par qualité');
+  // la règle du shader : à toute distance, la pierre dessinée couvre au moins deux pixels
+  const src = /clamp\(log2\(max\(fp \/ ([\d.]+), 1\.0\)\), 0\.0, ([\d.]+)\)/.exec(ANIME_ROAD), n0 = +src[1], top = +src[2];
+  const f = 554 / (2 * Math.tan(27.5 * Math.PI / 180)), h = 2.4;      // image d'un téléphone, caméra de poursuite
+  for (let d = 4; d <= view; d += 4) {
+    const fp = d * d / (h * f) / 0.12, lv = Math.min(top, Math.max(0, Math.log2(Math.max(fp / n0, 1))));
+    assert.ok(fp / 2 ** Math.floor(lv) <= 0.5, `à ${d} m : ${(fp / 2 ** Math.floor(lv)).toFixed(2)} pierre par pixel`);
+  }
+});
+
 test('animé : pavés bombés par formule, sans texture ; vrai relief en Haute et Ultra seulement', async () => {
   const { paveDefines, ANIME_ROAD, ANIME_PAVE } = await imp('anime.js');
   assert.equal(paveDefines(undefined).PAVE_STEPS, 0, 'Mobile et Portable');
