@@ -1,6 +1,7 @@
 /* Virtual Ride 3D Réaliste — démonstration (la vue ouverte seule, sans PaceYourRide) : un parcours d'exemple de Bike3D et un petit
    peloton qui roule tout seul (puissance constante, vitesse d'après la pente, aspiration dans les roues). Le joueur est le coureur
    orange ; ↑ ↓ changent sa puissance, ← → sa place sur la route. Sert aussi aux captures d'écran et aux essais de performance. */
+import { posOf } from './rider-anim.js';
 const SAMPLES = {
   marmottes: 'col-des-marmottes.gpx',
   hc: 'col-hors-categorie.gpx',
@@ -137,8 +138,7 @@ export class Demo {
       const half = W.halfAt(r.s) - 0.4;
       r.laneT = Math.max(-half, Math.min(half, r.laneT));
       r.lat += (r.laneT - r.lat) * (1 - Math.exp(-dt * 1.5));
-      r.standing = r.grade > 0.07 && r.P > r.cp * 0.9;
-      r.tuck = r.grade < -0.04 && r.v > 13;
+      r.pos = posOf(r, r.cp, r.grade); r.standing = r.pos === 'stand'; r.tuck = r.pos === 'tuck';
     }
     if (W.end && this.me.s > W.route.sEnd - 50) this._spawn(this.riders.length - 1, 300);
     if (this.app.riders && this.app.riders.set) this.app.riders.set(this.riders, 'me', dt);

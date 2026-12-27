@@ -44,6 +44,7 @@ export function newState(h, s, lat) {
     h, rnd, t: r() * 50, lastS: s, latPrev: lat, crank: r() * TAU, wheel: 0, steer: 0, bar: 0, roll: 0, chain: 0,
     style: { cad: 84 + 14 * r(), sway: 0.8 + 0.35 * r(), head: 0.6 + 0.8 * r(), rock: 0.6 + 0.8 * r(), tops: r() < 0.35, duty: 0.35 + 0.3 * r(), period: 24 + 26 * r(), glance: 7 + 13 * r() },
     st: new Spring(0, 7.2, 0.62), sprint: new Spring(0, 6, 0.8), tuck: new Spring(0, 3.6, 0.9), tops: new Spring(0, 2.6, 1), vic: new Spring(0, 5.4, 0.66), low: new Spring(0, 2.2, 1),
+    relax: new Spring(0, 1.9, 1), aero: new Spring(0, 2.4, 1), drops: new Spring(0, 3.4, 0.95), posed: 0,
     look: new Spring(0, 7, 0.85), nod: new Spring(0, 4.5, 0.9), shoulder: new Spring(0, 6, 0.8),
     mode: 'seated', modeT: 9, standClock: r() * 20, effort: 0.4, fatigue: 0.3, sweat: 0.05 + 0.12 * r(), dirt: 0, breathPh: r() * TAU, breath: 0,
     glanceT: 2 + r() * 9, glanceEnd: 0, glanceYaw: 0, blinkT: 1 + r() * 3, blink: 0, drinkT: 25 + r() * 110, drink: -1, vicT: -1, wasFin: false,
@@ -51,8 +52,19 @@ export function newState(h, s, lat) {
   };
 }
 
+/** Position d'après l'allure seule, pour qui n'en a pas de la course (fantôme, joueur en direct, démonstration) : mêmes noms que posture.js. */
+export function posOf(o, cp, grade) {
+  const v = o.v || 0, rel = (o.P || 0) / (cp || 280), dr = o.dr || 0;
+  if (rel < 0.15 && v > 13.5 && grade < -0.02) return 'tuck';
+  if (rel > 1.9 && o.P > 480 && v > 7) return 'sprint';
+  if ((grade < -0.025 && v > 11) || (v > 12.5 && rel > 1.12)) return 'drops';
+  if (grade > 0.06 && v < 8.5 && rel > 0.95) return 'stand';
+  if (v > 8.9 && rel > (dr < 0.12 ? 0.62 : 0.85)) return 'aero';
+  return rel < 0.6 && (dr > 0.1 || v < 6.9) ? 'relax' : 'hoods';
+}
+
 /**
- * Avance l'état d'un coureur de dt secondes. o : {v, P, standing, tuck, fin, st} (le pilote) ; c : {cp (W), grade, kappa (1/m, + vers x > 0),
+ * Avance l'état d'un coureur de dt secondes. o : {v, P, standing, tuck, pos (position en course : posture.js), fin, st} (le pilote) ; c : {cp (W), grade, kappa (1/m, + vers x > 0),
  * ahead (cap de la route devant, rad), wet, feed (ravitaillement), win (0 non, 1 gagne, 2 sur le podium), toLine (m avant l'arrivée)}.
  */
 export function advance(a, o, dt, c) {
@@ -71,7 +83,7 @@ export function advance(a, o, dt, c) {
   let mode = 'seated';
   if (a.vicT >= 0 && a.vicT < VICTORY_T) mode = 'victory';
   else if (o.fin) mode = 'finished';
-  else if (pedaling && rel > 1.9 && P > 480 && v > 7) mode = 'sprint';
+  else if (pedaling && (o.pos ? o.pos === 'sprint' : rel > 1.9 && P > 480 && v > 7)) mode = 'sprint';
   else if (stands && pedaling) mode = 'standing';
   else if (o.tuck) mode = 'tuck';
   else if (!pedaling) mode = 'coasting';
@@ -86,8 +98,14 @@ export function advance(a, o, dt, c) {
   }
   const M = a.mode, stand = M === 'standing' || M === 'sprint' ? 1 : 0;
   a.st.step(stand, dt); a.sprint.step(M === 'sprint' ? 1 : 0, dt); a.tuck.step(M === 'tuck' ? 1 : 0, dt);
-  a.tops.step(M === 'finished' || (M === 'seated' && S.tops && c.grade > 0.035 && v < 8) ? 1 : 0, dt);
-  a.low.step(M === 'seated' && (rel > 1.02 || (v > 11.5 && P > 120)) ? 1 : 0, dt);          // à bloc : coudes fléchis, dos plus bas
+  a.low.step(M === 'seated' && (o.pos ? o.pos === 'aero' : rel > 1.02 || (v > 11.5 && P > 120)) ? 1 : 0, dt);          // à bloc : coudes fléchis, dos plus bas
+  // position de la course : tranquille, il se relève (mains en haut du cintre, ou bras tendus sur les cocottes : il en change de temps en temps) ;
+  // vite et longtemps, bras à angle droit ; en descente ou à très grande vitesse, mains en bas. Pour boire, il revient aux cocottes
+  a.posed = o.pos ? 1 : 0;
+  const sits = M !== 'finished' && M !== 'victory' && M !== 'tuck' && a.drink < 0 ? o.pos : '';
+  a.relax.step(sits === 'relax' ? 1 : 0, dt); a.aero.step(sits === 'aero' ? 1 : 0, dt); a.drops.step(sits === 'drops' ? 1 : 0, dt);
+  const upTops = sits === 'relax' && Math.sin(a.t * TAU / (S.period * 4) + a.h % 89) > 0;
+  a.tops.step(M === 'finished' || upTops || (M === 'seated' && S.tops && c.grade > 0.035 && v < 8 && sits !== 'aero') ? 1 : 0, dt);
   /* --- victoire : le premier lève les bras, un poing serré pour les suivants --- */
   if (c.win && a.vicT < 0 && c.toLine < 26 + v * 1.4 && c.toLine > -5) { a.vicT = 0; a.vicKind = c.win; }
   if (a.vicT >= 0) a.vicT += dt;
@@ -193,14 +211,19 @@ export function drinkPath(u, L, mouth, face, sx) {
  * puis la queue de cheval si le modèle en a une, puis le bidon). M : modèle {plans, morph, layout, restInv, hair}.
  */
 export function poseRider(M, a, D, base, dt) {
-  const S = M.plans.seat, T = M.plans.stand, L = M.layout, mo = M.morph;
+  // en course, sur un cintre de route : position de base aux cocottes, puis celles que l'allure demande ; sinon, celle de la tenue
+  const ride = a.posed ? M.plans.ride : null, S = ride ? ride.neutral : M.plans.seat, T = M.plans.stand, L = M.layout, mo = M.morph;
   const st = a.st.x, st1 = clamp(st, 0, 1), sp = clamp(a.sprint.x, 0, 1), vic = clamp(a.vic.x, 0, 1.1), one = a.vicKind === 2;
-  const tk = clamp(a.tuck.x, 0, 1) * (1 - st1) * (S.tuckK || 1), tp = M.plans.tops ? clamp(a.tops.x, 0, 1) * (1 - st1) : 0, low = clamp(a.low.x, 0, 1) * (1 - st1) * (1 - tk) * (1 - tp) * (S.elbows ? 0 : 1);
+  const tk = clamp(a.tuck.x, 0, 1) * (1 - st1) * (S.tuckK || 1), tp = M.plans.tops ? clamp(a.tops.x, 0, 1) * (1 - st1) : 0, low = clamp(a.low.x, 0, 1) * (1 - st1) * (1 - tk) * (1 - tp) * (S.elbows || ride ? 0 : 1);
   const P = {
     pelvis: lerpP(S.pelvis, T.pelvis, st), shoulder: lerpP(S.shoulder, T.shoulder, st),
     hands: null, grips: [0, 1].map((i) => mixGrip({ W: S.grips[i].W.clone(), q: S.grips[i].q.clone(), k: S.grips[i].k }, T.grips[i], st1)), free: [0, 0],
     elbows: S.elbows && st1 < 0.5 ? S.elbows : null, bends: null,
   };
+  if (ride) for (const [k, s] of [['cruise', a.relax], ['aero', a.aero], ['drops', a.drops]]) {
+    const x = clamp(s.x, 0, 1) * (1 - st1), to = ride[k]; if (x < 0.001) continue;
+    P.pelvis.lerp(to.pelvis, x); P.shoulder.lerp(to.shoulder, x); P.grips.forEach((g, i) => mixGrip(g, to.grips[i], x));
+  }
   if (tp > 0.001) { P.shoulder.lerp(M.plans.tops.shoulder, tp); P.grips.forEach((g, i) => mixGrip(g, M.plans.tops.grips[i], tp)); }
   if (sp > 0.001) {
     // sprint : mains en bas du cintre, dos plat, épaules au-dessus des poignets
@@ -210,7 +233,7 @@ export function poseRider(M, a, D, base, dt) {
   if (low > 0.001) { P.shoulder.y -= 0.05 * low; P.shoulder.z += 0.018 * low; }
   if (tk > 0.01) {
     // recroquevillé : le bassin bascule en avant sur la selle (il ne descend presque pas), les épaules descendent sur le cintre
-    P.pelvis.y -= 0.012 * tk; P.pelvis.z += 0.025 * tk; P.shoulder.y -= 0.15 * tk; P.shoulder.z += 0.075 * tk;
+    P.pelvis.y -= 0.012 * tk; P.pelvis.z += 0.025 * tk; if (ride) P.shoulder.lerp(ride.drops.shoulder.clone().add(V(0, -0.07, 0.03)), tk); else { P.shoulder.y -= 0.15 * tk; P.shoulder.z += 0.075 * tk; }
     if (S.drops) P.grips.forEach((g, i) => mixGrip(g, S.drops[i], tk));
   }
   // le haut du corps d'un coureur reste presque immobile assis ; en danseuse, il monte et descend à chaque coup de pédale

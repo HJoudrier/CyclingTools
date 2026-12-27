@@ -11,12 +11,14 @@
      status : {state: 'building' | 'ready' | 'error', seed, text, cam, sound}
      key    : {key, code, shift, ctrl, alt, meta} (touches renvoyées au jeu ; C change de caméra ici) */
 import { glide } from './attitude.js';
+import { posOf } from './rider-anim.js';
 
 const V = 1;
 const MAX_AGE = 0.3;     // s réelles : au-delà, on ne prolonge plus le mouvement depuis la dernière image reçue
 const SNAP = 40;         // m : saut plus grand (reprise, nouveau départ) : on se place directement
 const LANES = [0, 0.75, -0.75, 1.5, -1.5, 2.2, -2.2];
 const KIND_ICON = { avatar: '🎮 ', trainer: '🏠 ', road: '🚴 ', bot: '', ghost: '👻 ' };
+const POSES = ['relax', 'hoods', 'aero', 'drops', 'tuck', 'stand', 'sprint'];      // positions en course : Commun/js/engine/posture.js
 const num = (x, d) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const $ = (id) => document.getElementById(id);
@@ -221,6 +223,7 @@ export class Bridge {
       c.v = o.st || o.fin ? 0 : num(o.v, 0);
       c.P = Number.isFinite(o.P) ? o.P : c.v > 1 ? 180 : 0;
       c.dr = num(o.dr, 0); c.w = o.w; c.hr = o.hr;        // réserve anaérobie et FC : battements de cœur (js/sound.js)
+      c.po = POSES.includes(o.po) ? o.po : '';
       c.name = (KIND_ICON[o.kind] || '') + String(o.name || 'Cycliste').slice(0, 30);
       c.color = /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '#6f6d66';
       c.bikeColor = /^#[0-9a-f]{6}$/i.test(o.bc) ? o.bc : undefined;      // peinture du cadre du joueur (choisie sur l'écran de jeu)
@@ -232,12 +235,12 @@ export class Bridge {
     }
     if (lanes.length) assignLanes(lanes);
     list.forEach((c, i) => glide(c, F.riders[i], dt, dtRace));
-    // allure : danseuse dans les côtes raides, position aéro dans les descentes rapides
+    // position : celle de la course (Commun/js/engine/posture.js) ; pour un fantôme ou un joueur en direct, d'après son allure
     const cp = num(this.course && this.course.cp, 280), q = {};
     for (const c of list) {
       W.path.sample(c.s, q);
-      c.standing = c.P > cp * 0.95 && q.grade > 0.06 && c.v < 8.5;
-      c.tuck = c.P < 40 && c.v > 14 && q.grade < -0.02;
+      c.pos = c.po || posOf(c, cp, q.grade);
+      c.standing = c.pos === 'stand'; c.tuck = c.pos === 'tuck';
     }
     // le joueur en premier ; les fantômes à part (même rendu)
     const meId = String(F.me);

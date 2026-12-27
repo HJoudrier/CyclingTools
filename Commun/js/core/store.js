@@ -67,6 +67,7 @@
       northUp: false,          // carte : nord en haut (boussole) ; sinon elle suit l'orientation du cycliste, comme le compteur
       peloton: true,           // peloton en deux dimensions : coureurs côte à côte sur la largeur de la route, éventails (peloton.js) ; toujours vrai
       grip: true,              // physique des virages : inclinaison, adhérence des pneus, glissades (handling.js) ; toujours vraie, les défis et directs déjà créés gardent leur règle
+      posture: true,           // position en course : relevé, bras fléchis, mains en bas… et son effet sur l'air (posture.js) ; toujours vraie, même remarque
       physio: true,            // modèle physiologique (avec l'alimentation) : glycogène par fibres, glycémie, chaleur, eau, fatigue, caféine
       fx: true,                // animations météo sur la carte (pluie, battement des manches à air)
       pick: { route: '', athlete: '', bike: '', outfit: '' },   // jeux : éléments de la bibliothèque choisis (identifiants ; '' : réglages par défaut, ou le premier proposé)
@@ -322,6 +323,7 @@
     // le mode jeu roule toujours en peloton 2D : deux coureurs ne s'y chevauchent jamais (l'ancienne option « en file » les superposait)
     state.game.peloton = true;
     state.game.grip = true;
+    state.game.posture = true;
     if (!['', 'none', 'light', 'full'].includes(state.game.steerAid)) state.game.steerAid = '';
     if (state.game.source === 'road') state.game.source = 'avatar';
     if (state.game.steer === 'wide') state.game.steer = 'auto';            // Course 3D : la trajectoire « large » n'est plus proposée      // le GPS n'est plus proposé dans les jeux : le Compteur rejoint la partie

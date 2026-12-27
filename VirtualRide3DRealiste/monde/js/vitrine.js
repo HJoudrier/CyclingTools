@@ -210,7 +210,7 @@ window.addEventListener('resize', resize);
 resize();
 if (host) { const hello = () => { if (!S.got) { post({ type: 'hello', view: 'showroom' }); setTimeout(hello, 1000); } }; hello(); }
 
-const ME = { id: q.get('id') || 'me', name: q.get('nom') || 'Toi', color: S.color, kind: 'avatar', s: 0, lat: 0, v: +(q.get('v') || 3.5), P: +(q.get('P') || 150), cp: 280, standing: q.get('pose') === 'standing', tuck: q.get('pose') === 'tuck' };
+const ME = { id: q.get('id') || 'me', name: q.get('nom') || 'Toi', color: S.color, kind: 'avatar', s: 0, lat: 0, v: +(q.get('v') || 3.5), P: +(q.get('P') || 150), cp: 280, standing: q.get('pose') === 'standing', tuck: q.get('pose') === 'tuck', pos: q.get('pos') || undefined };
 const SHEET = (q.get('planche') || '').split(';').filter(Boolean).map((t) => t.split('/').map(Number));
 let skip = +(q.get('avance') || 0), frozen = false;
 world.atmo.u.uWet.value = +(q.get('pluie') || 0);

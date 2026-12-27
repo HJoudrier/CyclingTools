@@ -235,6 +235,25 @@ Dans toutes les nouvelles parties, chaque coureur (joueur, équipiers, virtuels)
 - Défis et courses en direct **déjà créés** : sans `rules.grip`, ils gardent exactement l'ancien moteur. L'allure optimale (Plan) ne change pas.
 - Tests : `tests/handling.test.js`, `tests/handling-course.test.js`, `tests/handling-vues.test.js`.
 
+#### Position en course (`Commun/js/engine/posture.js`, règle `rules.posture`)
+Chaque coureur, joueur compris, change tout seul de position selon son effort (part de sa puissance critique, lissée sur 6 s), sa vitesse, la pente et l'abri :
+
+| Position | Quand | CdA |
+| --- | --- | --- |
+| **Relevé** : mains en haut du cintre, ou sur les cocottes bras tendus | tranquille dans le peloton, ou à petite allure | × 1,05 |
+| **Cocottes** | position de base, montées | × 1,02 |
+| **Cocottes, bras fléchis à 90°** | plus de 32 km/h et effort qui dure : solitaire, échappée, relais, peloton lancé à vive allure | × 1 |
+| **Mains en bas du cintre** | descente, ou plus de 45 km/h bien au-dessus de la puissance critique | × 0,95 |
+| **Recroquevillé** | descente rapide sans pédaler | × 0,92 |
+| **Danseuse** | côte raide, à bloc | × 1,05 |
+| **Sprint** : hors selle, mains en bas | sprint | × 0,98 |
+
+- Le CdA de la tenue vaut pour « bras fléchis » ; les écarts sont **volontairement modestes** (quelques watts). Des prolongateurs gardent leur position ; un cintre plat n'a pas de mains en bas ; qui a choisi « mains en bas » dans sa tenue n'y gagne rien de plus.
+- Une position doit rester la bonne quelques secondes avant d'être prise (de 1 s pour les mains en bas à 7 s pour se relever), et chaque coureur a son temps de réaction : le peloton ne bouge pas d'un bloc.
+- La règle est **figée dans les défis et les courses en direct** déjà créés : les anciens n'ont que l'animation, pas l'effet sur l'air. Le plan optimal, lui, est calculé sans ces écarts.
+- La vue 3D reçoit la position de chaque coureur (champ `po` de l'image) ; pour un fantôme ou un joueur en direct, elle la déduit de l'allure (`posOf`, `rider-anim.js`).
+- Tests : `tests/posture.test.js`.
+
 #### Niveaux de réalisme : Arcade et Simulation
 La vue Pilotage des réglages de Course 3D propose un **niveau de réalisme** (`game.realism`, Simulation par défaut ; règle `arcade` de `race.normRules`, qui voyage avec les défis et les courses en direct) :
 - **Arcade** : seuls comptent l'**intensité de l'effort**, le **glycogène** (la réserve aérobie, en vert) et le **W′** (la réserve anaérobie, en rouge). L'alimentation est imposée, sans modèle physiologique ; la **courbe de puissance record ne limite pas** l'effort (`sim.createContext` avec `softRec` ; il ne reste que le W′ et le haut de la barre de puissance), mais tant qu'une puissance moyenne la dépasse, le W′ se vide plus vite au-dessus de la PC et se recharge moins vite en dessous, d'un même coefficient exponentiel : 1 au record, doublé tous les 5 % de dépassement (×2 à 105 %, ×4 à 110 %), 5 au plus (`sim.js`, `overCoef` et `overRecord`), **pas de chaleur**, **pas d'hydratation** (ni sueur ni boisson, `fuel.js`). Ce qu'on mange passe dans le sang en quelques dizaines de secondes (1 g/s), au lieu de la digestion réaliste. Les coureurs virtuels jouent avec les mêmes règles.

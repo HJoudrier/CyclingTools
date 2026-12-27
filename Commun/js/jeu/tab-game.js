@@ -534,7 +534,7 @@
       const r = G.mode === 'solo' ? null : currentRules();
       note.hidden = !r;
       if (!r) return;
-      const on = [r.arcade && 'niveau Arcade', r.events && 'incidents', r.form && 'forme du jour', r.fuel && !r.arcade && 'alimentation', r.physio && 'modèle physiologique', r.peloton && 'peloton en 2D', r.grip && 'adhérence en virage', r.strategy && 'stratégies des coureurs virtuels'].filter(Boolean);
+      const on = [r.arcade && 'niveau Arcade', r.events && 'incidents', r.form && 'forme du jour', r.fuel && !r.arcade && 'alimentation', r.physio && 'modèle physiologique', r.peloton && 'peloton en 2D', r.grip && 'adhérence en virage', r.posture && 'position en course', r.strategy && 'stratégies des coureurs virtuels'].filter(Boolean);
       const cl = CV.cpsText(G.cps);
       // défi ou course d'une ancienne version, sans peloton en 2D : ses règles sont figées, les coureurs y roulent en file
       const file = r.peloton ? '' : ' Coureurs en file (règle d\'une ancienne version) : ils peuvent s\'y chevaucher.';
@@ -1114,7 +1114,7 @@
           const s = r.finished ? L : Math.min(L, ext === undefined ? r.prevS + (r.st.s - r.prevS) * f : r.st.s + r.st.v * ext);
           const at = T.pose(r, f, ext);
           const y = at ? at.y : r.lat ? (ext === undefined ? r.lat.prevY + (r.lat.y - r.lat.prevY) * f : r.lat.y) : undefined;
-          out.push({ id: r.id, name: r.name, color: r.color, s, y, at, v: r.st.v, P: r.lastP, time: r.finished ? r.time : null, bot: true, stopped: !!r.incident, strat: r.strat || undefined, own: !!r.own });
+          out.push({ id: r.id, name: r.name, color: r.color, s, y, at, v: r.st.v, P: r.lastP, po: r.posture.id, time: r.finished ? r.time : null, bot: true, stopped: !!r.incident, strat: r.strat || undefined, own: !!r.own });
         }
       }
       if (G.mode === 'live' && PYR.live) {
@@ -1182,7 +1182,7 @@
         me: {
           id: meId(), name: myName(), color: G.team ? G.me.color : myColor(), bc: store.state.game.paint || undefined, kind: source(), s, y, v: at && at.roll ? at.roll : me.incident ? 0 : me.st.v, P: G.lastP, w: me.st.wbal / G.ctx.w0,
           hr: G.feel.hr, e: G.feel.e, own: !!G.team,
-          dr: me.draft && me.draft.k > 0 && me.draft.k < 1 ? 1 - me.draft.k : 0, st: !!me.incident && !(at && at.roll), fin: !!me.finished, cp: G.ctx.cp,
+          dr: me.draft && me.draft.k > 0 && me.draft.k < 1 ? 1 - me.draft.k : 0, po: me.posture ? me.posture.id : undefined, st: !!me.incident && !(at && at.roll), fin: !!me.finished, cp: G.ctx.cp,
           h: at ? at.h : undefined, b: at ? at.b : undefined, fl: at ? at.fl : undefined,
           free: (me.lat && me.lat.manual) || (at && at.out) ? 1 : 0, // trajectoire manuelle : la vue le laisse aller sur le bas-côté
           // ton vélo et ta tenue en 3D, ceux de la vitrine du magasin
@@ -1192,7 +1192,7 @@
           // fantôme (plan optimal, défi) : sa vitesse d'après sa trace ; il est arrivé quand son temps est passé
           const ghost = !o.bot && !o.live;
           return {
-            id: o.id, name: o.name, color: o.color, kind: o.bot ? 'bot' : o.live ? o.kind || 'avatar' : 'ghost', s: o.s, y: o.y, P: o.P,
+            id: o.id, name: o.name, color: o.color, kind: o.bot ? 'bot' : o.live ? o.kind || 'avatar' : 'ghost', s: o.s, y: o.y, P: o.P, po: o.po,
             v: ghost ? Math.max(0, R.tracePosAt(o.trace, t + 1) - o.s) : o.at && o.at.roll ? o.at.roll : o.v, st: o.stopped && !(o.at && o.at.roll), h: o.at ? o.at.h : undefined, b: o.at ? o.at.b : undefined, fl: o.at ? o.at.fl : undefined, free: o.at && o.at.out ? 1 : 0,
             fin: ghost ? t >= o.time : o.time !== null && o.time !== undefined,
             own: o.own && mate(o.id) ? true : undefined, e: o.own && mate(o.id) ? mate(o.id).e : undefined, w: o.own && mate(o.id) ? mate(o.id).w : undefined,

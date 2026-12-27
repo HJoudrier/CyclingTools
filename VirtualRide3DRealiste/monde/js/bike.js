@@ -30,6 +30,9 @@ export const POSITIONS = {
   upright: { grip: 'tops', e: 1.0 }, tops: { grip: 'tops', e: 0.975 }, hoods: { grip: 'hoods', e: 0.98 }, hoods_bent: { grip: 'hoods', e: 0.81 },
   drops: { grip: 'drops', e: 0.86 }, forearms: { grip: 'forearms', tuckK: 0.4 }, tt: { grip: 'pads', tuckK: 0.25 }, tt_pro: { grip: 'pads', tuckK: 0.25, pro: true },
 };
+/** Positions prises en roulant, sur un cintre de route (posture.js) : e règle le coude ; flat : buste jamais plus bas que cet angle (rad).
+ *  neutral : mains aux cocottes ; cruise : les mêmes, bras tendus, buste relevé ; aero : bras fléchis à 90°, avant-bras à l'horizontale. */
+const RIDING = { neutral: { grip: 'hoods', e: 0.91 }, cruise: { grip: 'hoods', e: 0.985 }, aero: { grip: 'hoods', e: 0.72, flat: 0.23 } };
 const has = (t, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(t, k);
 export function normGear(g) {
   g = g || {};
@@ -164,7 +167,7 @@ export function hipHeight(L, morph) {
  *  est cherché pour que l'épaule soit à e × longueur du bras des mains ; sur les manchettes, pour que les coudes y reposent.
  *  stand : en danseuse (mains sur les cocottes, hanches au-dessus du boîtier de pédalier, épaules au-dessus du cintre). */
 export function plan(L, posId, stand, morph) {
-  const P = POSITIONS[posId] || POSITIONS.hoods, ck = L.cockpit, M = morph || MORPH;
+  const P = POSITIONS[posId] || RIDING[posId] || POSITIONS.hoods, ck = L.cockpit, M = morph || MORPH;
   const side = (p) => [V(-p[0], p[1], p[2]), V(p[0], p[1], p[2])];
   const pelvis = V(0, hipHeight(L, M), L.saddle.z + 0.02);
   const TORSO = M.torso || MORPH.torso;
@@ -177,7 +180,7 @@ export function plan(L, posId, stand, morph) {
   if (elbows) a = Math.asin(Math.max(0.05, Math.min(0.95, (elbows[1].y + M.upperArm * 0.9 - pelvis.y) / TORSO)));
   else {
     const h = grips[1].W, reach = (M.upperArm + M.foreArm - WRIST) * e;
-    let lo = 0.08, hi = 1.3;
+    let lo = P.flat || 0.08, hi = 1.3;
     for (let k = 0; k < 22; k++) {
       a = (lo + hi) / 2;
       const d = Math.hypot(Math.abs(h.x) - M.shoulderX, h.y - (pelvis.y + TORSO * Math.sin(a)), h.z - (pelvis.z + TORSO * Math.cos(a)));

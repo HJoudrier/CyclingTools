@@ -224,8 +224,10 @@ export class Riders {
       let hair = null;
       if (G.sex === 'f' && G.helmet !== 'none' && G.helmet !== 'tt') { const rest = ponytailRest(J, morph); hair = { rest, inv: ponytailInverse(rest) }; }
       const speckGeo = D.speck && !me ? simplify(coarseGeo, D.speck[1]) : null;
-      const racing = G.position === 'hoods' || G.position === 'drops' || G.position === 'tops';
-      BD = { morph, P, fineGeo, midGeo, coarseGeo, speckGeo, hair, restInv: restInverse(J), neck: J.neck, stand: plan(bike.layout, 'hoods', true, morph), tops: racing && bike.layout.F.bar !== 'flat' ? plan(bike.layout, 'tops', false, morph) : null };
+      const racing = ['tops', 'hoods', 'hoods_bent', 'drops'].includes(G.position), drop = racing && !!bike.layout.cockpit.dropBar;
+      BD = { morph, P, fineGeo, midGeo, coarseGeo, speckGeo, hair, restInv: restInverse(J), neck: J.neck, stand: plan(bike.layout, 'hoods', true, morph), tops: racing && bike.layout.F.bar !== 'flat' ? plan(bike.layout, 'tops', false, morph) : null,
+        // sur un cintre de route, la position change en roulant (rider-anim.js) ; sinon elle reste celle de la tenue
+        ride: drop ? Object.fromEntries(['neutral', 'cruise', 'tops', 'aero', 'drops'].map((k) => [k, plan(bike.layout, k, false, morph)])) : null };
       this.bodies.set(bodyKey, BD);
     }
     const { morph, neck, fineGeo, midGeo, coarseGeo, speckGeo } = BD;
@@ -234,7 +236,7 @@ export class Riders {
     const bodyLot = (geo, n) => new Batch(this.group, geo, this.bodyMat, this.bodyDepth, n, BODY_ATTRS), bikeLot = (geo, n) => new Batch(this.group, geo, this.bikeMat, this.bikeDepth, n, BIKE_ATTRS);
     const M = {
       key, G, layout: bike.layout, morph, neck, restInv: BD.restInv, hair: BD.hair, spokes: bike.spokes,
-      plans: { seat: BD.P, stand: BD.stand, tops: BD.tops },
+      plans: { seat: BD.P, stand: BD.stand, tops: BD.tops, ride: BD.ride },
       fine: bodyLot(fineGeo, me ? 1 : D.near * 2),
       mid: midGeo ? bodyLot(midGeo, cap) : null,
       coarse: bodyLot(coarseGeo, cap),

@@ -13,10 +13,10 @@
   'use strict';
 
   const Steer = PYR.steer, Hd = PYR.handling;
-  const Sim = PYR.sim, Feed = PYR.feed, Dr = PYR.draft, Pel = PYR.peloton, Tac = PYR.tactics, Strat = PYR.strategy, Fu = PYR.fuel, Ph = PYR.physio, Cl = PYR.classif;
+  const Sim = PYR.sim, Feed = PYR.feed, Dr = PYR.draft, Pel = PYR.peloton, Pos = PYR.posture, Tac = PYR.tactics, Strat = PYR.strategy, Fu = PYR.fuel, Ph = PYR.physio, Cl = PYR.classif;
 
   // peloton : positions latérales et aspiration en deux dimensions (peloton.js) ; sans elle, tout le monde roule dans l'axe (une file)
-  const RULES = { arcade: false, events: false, form: false, fuel: false, physio: false, pullSec: 30, sprints: 0, kom: false, draft: true, peloton: false, strategy: false, grip: false };
+  const RULES = { arcade: false, events: false, form: false, fuel: false, physio: false, pullSec: 30, sprints: 0, kom: false, draft: true, peloton: false, strategy: false, grip: false, posture: false };
   // modèle physiologique : la courbe record ne limite que les efforts de 20 min au plus, la durabilité vient de la couche lente
   const PHYSIO_REC_MAX = 1200;
   const PUNCTURE_KM = 250;  // une crevaison tous les 250 km en moyenne (asphalte, pneus route) ; revêtement et pneus la modulent
@@ -78,6 +78,8 @@
       strategy: x.strategy === true,
       // physique des virages (handling.js) : inclinaison, adhérence, glissades ; explicite aussi, avec le peloton en 2D
       grip: x.grip === true && x.peloton === true && x.draft !== false,
+      // position en course (posture.js) : se coucher freine un peu moins, se relever un peu plus ; explicite aussi, les anciens défis gardent leurs temps
+      posture: x.posture === true,
     };
   }
 
@@ -144,7 +146,7 @@
       fuel: race.rules.fuel ? Fu.create(o.setup.mRider, Object.assign({}, o.kit, { gutTraining: o.gut, physio: card, physioOpts: o.physioOpts, arcade }, hrOf(o.rider))) : null,
       penv: phy ? {} : null,  // environnement du modèle physiologique (réutilisé chaque seconde)
       tac: { mode: o.bot ? 'follow' : 'manual', cmd: o.cmd || 0, pull: 0, phase: null, since: 0, phaseT: 0, pulls: 0, target: null },
-      draft: SOLO, savedW: 0, injuryK: 1, incident: null,
+      posture: Pos.create(o.id), draft: SOLO, savedW: 0, injuryK: 1, incident: null,
       stats: { sumP: 0, pMax: 0, wMin: ctx.w0, np4: 0, npCnt: 0, p30: [], savedJ: 0, shelteredS: 0, incidents: [] },
       trace: { s: [0], P: [] },
       splits: race.cps.map(() => null), nextCp: 0, // temps de passage à chaque point, prochain point à franchir
@@ -385,7 +387,9 @@
       r.lat.fall = false; r.lat.slip = 0;
     }
     r.draft = r.incident || r.driven ? SOLO : d;
-    c.cdaK = r.draft.k;
+    // position sur le vélo, d'après l'effort de la seconde écoulée ; elle se voit toujours, et compte dans l'air si la règle le dit
+    if (!r.incident) Pos.step(r.posture, { P: r.lastP, cp: ctx.cp * (st.capK > 0 ? st.capK : 1), v: st.v, grade: c.grade, dr: 1 - r.draft.k, sprint: r.tac.mode === 'sprint' }, 1);
+    c.cdaK = r.draft.k * (race.rules.posture ? Pos.cda(r.posture.id, r.setup) : 1);
     c.stopped = !!r.incident;
     // trajectoire : manuelle (le frein du joueur, pas de freinage automatique ; roulement ×3 hors de la chaussée), ou large (Course 3D)
     const man = !!(r.lat && r.lat.manual && !r.incident && !r.driven);

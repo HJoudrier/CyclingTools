@@ -277,6 +277,7 @@
     return {
       mRider, mBike, mass: mass + shoes.mass, massEff: massEff + shoes.mass, wheelMass,
       aRef, cda, cdaEstimated, cdaOverride, cdaParts: parts,
+      pos: pos.id, drops: !['mtb', 'city', 'tt'].includes(frame.id), // position choisie, cintre à creux (posture.js)
       crr, eta, tire: tire.id, puncture: tire.puncture, punctT: tire.pt.slice(), sealant: !!tire.sealant,
       fMax: Math.max(200, 0.45 * mRider * G), // force max à la roue au démarrage (couple limité)
       vSpin: (Number(bike.spinMaxKmh) > 0 ? Number(bike.spinMaxKmh) : 65) / 3.6,

@@ -193,6 +193,7 @@
       if (Number.isFinite(x.P)) e.P = Math.round(x.P);
       if (Number.isFinite(x.w)) e.w = r2(x.w);
       if (Number.isFinite(x.dr)) e.dr = r2(x.dr);
+      if (x.po) e.po = String(x.po);        // position en course (posture.js) ; sans elle, la vue la déduit de l'allure
       if (x.st) e.st = true;
       if (x.fin) e.fin = true;
       if (x.own) e.own = 1;
