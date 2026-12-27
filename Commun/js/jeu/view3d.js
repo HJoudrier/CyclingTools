@@ -175,7 +175,7 @@
 
   /**
    * Image de la course pour la vue. o : {course, cps, feed, t (temps de course), k (secondes de course par seconde réelle), run,
-   * me : {id, name, color, kind, s, y, v, P, w, dr, st, fin, cp, hr, e, own, h, b, fl, free}, others : [{id, name, color, kind, s, y, v, P, st, fin, own, e, w, h, b, fl, free}]}. own : coureur de ton équipe ; e : aérobie
+   * me : {id, name, color, kind, s, y, v, P, w, dr, st, fin, cp, hr, e, own, h, b, fl, free}, others : [{id, name, color, kind, sex, s, y, v, P, st, fin, own, e, w, h, b, fl, free}]}. own : coureur de ton équipe ; e : aérobie
    * (glycogène, 0 à 1) ; w : anaérobie (W′, 0 à 1) ; hr : FC (bpm).
    * Fonction pure (testée) : rien n'est envoyé.
    */
@@ -193,6 +193,7 @@
       if (Number.isFinite(x.P)) e.P = Math.round(x.P);
       if (Number.isFinite(x.w)) e.w = r2(x.w);
       if (Number.isFinite(x.dr)) e.dr = r2(x.dr);
+      if (x.sex) e.sex = x.sex === 'f' ? 'f' : 'm';
       if (x.po) e.po = String(x.po);        // position en course (posture.js) ; sans elle, la vue la déduit de l'allure
       if (x.st) e.st = true;
       if (x.fin) e.fin = true;

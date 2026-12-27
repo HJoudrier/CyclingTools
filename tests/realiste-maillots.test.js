@@ -64,3 +64,9 @@ test('maillots : la couture des manches est lisse, au-delà des triangles à che
     assert.ok(n > 40 && chest > 40); assert.ok(bad / n < 0.05, `${bad} triangles sur ${n} dépassent la couture`);
   }
 });
+
+test('visages : ceux des coureuses partent du visage moyen des femmes, sans barbe', async () => {
+  const { proFace } = await imp('pro-faces.js'), { FACE_F, FACE_N } = await imp('rider-shading.js'); assert.equal(FACE_F.length, FACE_N);
+  const W = PYR.pros.RIDERS.filter((r) => r.sex === 'f'), own = W.map((r) => proFace(r.name)).filter(Boolean); assert.ok(own.length >= 150, own.length + ' visages');
+  for (const f of own) { assert.equal(f.face.length, FACE_N); assert.ok(f.face.every((v) => Math.abs(v) <= 1.3), f.name); assert.equal(f.look[1], -1, f.name + ' : barbe'); }
+});

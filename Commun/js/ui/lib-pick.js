@@ -229,7 +229,11 @@
    * l'identité, la morphologie, FTP, W/kg, PC, W′, Pmax (et W/CdA pour un pro), le niveau, et les actions de actions(it).
    * o : { mine: [éléments], pick, onPick(id), actions(it), onAdd, pros (bool), emptyText }. Renvoie { destroy, setPick(id) }.
    */
-  const ATH = { tab: 'mine', team: '', type: '', sort: 'team', q: '' };       // l'état des filtres survit aux redessins
+  /** Choix d'une équipe, femmes et hommes à part ; sex : une seule liste. Et choix du peloton. */
+  const teamOptions = (Pr, sex, now) => [h('option', { value: '' }, 'Toutes les équipes')].concat([['f', 'Équipes féminines'], ['m', 'Équipes masculines']].filter(([x]) => !sex || x === sex)
+    .map(([x, label]) => h('optgroup', { label }, Object.keys(Pr.TEAMS).filter((k) => Pr.teamSex(k) === x).map((k) => h('option', { value: k, selected: now === k }, Pr.TEAMS[k])))));
+  const SEXES = [['', 'Femmes et hommes'], ['f', 'Femmes'], ['m', 'Hommes']];
+  const ATH = { tab: 'mine', sex: '', team: '', type: '', sort: 'team', q: '' };       // l'état des filtres survit aux redessins
 
   function athleteCarousel(host, o) {
     D.clear(host);
@@ -239,7 +243,8 @@
     const norm = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const initials = (name) => String(name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
     const tabBtn = (id, label) => h('button', { type: 'button', role: 'radio', 'aria-pressed': String(ATH.tab === id), onclick: () => { ATH.tab = id; SCROLL.delete(host); redraw(); } }, label);
-    const teamSel = Pr ? h('select', { 'aria-label': 'Équipe', onchange: (e) => { ATH.team = e.target.value; drawTrack(true); } }, h('option', { value: '' }, 'Toutes les équipes'), Object.keys(Pr.TEAMS).map((k) => h('option', { value: k, selected: ATH.team === k }, Pr.TEAMS[k]))) : null;
+    const teamSel = Pr ? h('select', { 'aria-label': 'Équipe', onchange: (e) => { ATH.team = e.target.value; drawTrack(true); } }, teamOptions(Pr, ATH.sex, ATH.team)) : null;
+    const sexSel = Pr ? h('select', { 'aria-label': 'Femmes ou hommes', onchange: (e) => { ATH.sex = e.target.value; if (ATH.sex && ATH.team && Pr.teamSex(ATH.team) !== ATH.sex) ATH.team = ''; SCROLL.delete(host); redraw(); } }, SEXES.map(([v, t]) => h('option', { value: v, selected: ATH.sex === v }, t))) : null;
     const typeSel = Pr ? h('select', { 'aria-label': 'Type de coureur', onchange: (e) => { ATH.type = e.target.value; drawTrack(true); } }, h('option', { value: '' }, 'Tous les types'), Object.keys(Pr.TYPES).map((k) => h('option', { value: k, selected: ATH.type === k }, Pr.TYPES[k].label))) : null;
     const sorts = [['team', 'Par équipe'], ['wkg', 'Par W/kg'], ['watts', 'Par puissance (W)'], ['cda', 'Par W/CdA'], ['pmax', 'Par Pmax'], ['name', 'Par nom']];
     const sortSel = Pr ? h('select', { 'aria-label': 'Tri', onchange: (e) => { ATH.sort = e.target.value; drawTrack(true); } }, sorts.map(([v, t]) => h('option', { value: v, selected: ATH.sort === v }, t))) : null;
@@ -248,7 +253,7 @@
     const bar = h('div', { class: 'gs-add gs-ath-bar' },
       o.onAdd ? h('button', { class: 'btn', type: 'button', onclick: o.onAdd }, '＋ Nouvel athlète') : null,
       Pr ? h('div', { class: 'seg-control', role: 'radiogroup', 'aria-label': 'Athlètes' }, tabBtn('mine', `Mes athlètes (${o.mine.length})`), tabBtn('pro', `Coureurs World Tour (${nPro})`)) : null,
-      Pr && ATH.tab === 'pro' ? h('div', { class: 'gs-ath-filters' }, teamSel, typeSel, sortSel, search) : null);
+      Pr && ATH.tab === 'pro' ? h('div', { class: 'gs-ath-filters' }, sexSel, teamSel, typeSel, sortSel, search) : null);
     const track = h('div', { class: 'gs-track gs-ath-track', tabindex: '0', role: 'listbox', 'aria-label': 'Athlètes' });
     const prev = h('button', { class: 'gs-arrow', type: 'button', 'aria-label': 'Athlète précédent', onclick: () => track.scrollBy({ left: -track.clientWidth * 0.8 }) }, '‹');
     const next = h('button', { class: 'gs-arrow', type: 'button', 'aria-label': 'Athlète suivant', onclick: () => track.scrollBy({ left: track.clientWidth * 0.8 }) }, '›');
@@ -298,7 +303,7 @@
     function items() {
       if (ATH.tab !== 'pro' || !Pr) return o.mine;
       const q = norm(ATH.q.trim());
-      let rows = Pr.all().filter((it) => (!ATH.team || it.pro.team === ATH.team) && (!ATH.type || it.pro.type === ATH.type) && (!q || norm(it.name).includes(q)));
+      let rows = Pr.all(ATH.sex).filter((it) => (!ATH.team || it.pro.team === ATH.team) && (!ATH.type || it.pro.type === ATH.type) && (!q || norm(it.name).includes(q)));
       const key = { wkg: (it) => it.pro.wkg, watts: (it) => it.data.rider.cp, cda: (it) => Pr.wattsPerCdA(it), pmax: (it) => it.data.rider.pmax }[ATH.sort];
       if (ATH.sort === 'name') rows = rows.slice().sort((x, y) => x.name.localeCompare(y.name, 'fr'));
       else if (key) rows = rows.slice().sort((x, y) => key(y) - key(x));
@@ -369,7 +374,8 @@
   function prosBlock(o) {
     const Pr = PYR.pros, all = Pr.all();
     const selected = String(o.pick || '').startsWith('pro:');
-    const teamSel = h('select', { 'aria-label': 'Équipe' }, h('option', { value: '' }, 'Toutes les équipes'), Object.keys(Pr.TEAMS).map((k) => h('option', { value: k }, Pr.TEAMS[k])));
+    const teamSel = h('select', { 'aria-label': 'Équipe' }, teamOptions(Pr));
+    const sexSel = h('select', { 'aria-label': 'Femmes ou hommes' }, SEXES.map(([v, t]) => h('option', { value: v }, t)));
     const typeSel = h('select', { 'aria-label': 'Type de coureur' }, h('option', { value: '' }, 'Tous les types'), Object.keys(Pr.TYPES).map((k) => h('option', { value: k }, Pr.TYPES[k].label)));
     const sortSel = h('select', { 'aria-label': 'Tri' }, h('option', { value: 'team' }, 'Par équipe'), h('option', { value: 'wkg' }, 'Par W/kg'), h('option', { value: 'watts' }, 'Par puissance (W)'),
       h('option', { value: 'cda' }, 'Par W/CdA'), h('option', { value: 'pmax' }, 'Par Pmax'), h('option', { value: 'name' }, 'Par nom'));
@@ -386,7 +392,7 @@
 
     function render() {
       const q = norm(search.value.trim());
-      let rows = all.filter((it) => (!teamSel.value || it.pro.team === teamSel.value) && (!typeSel.value || it.pro.type === typeSel.value) && (!q || norm(it.name).includes(q)));
+      let rows = all.filter((it) => (!sexSel.value || it.pro.sex === sexSel.value) && (!teamSel.value || it.pro.team === teamSel.value) && (!typeSel.value || it.pro.type === typeSel.value) && (!q || norm(it.name).includes(q)));
       if (sortSel.value === 'name') rows = rows.slice().sort((a, b) => a.name.localeCompare(b.name, 'fr'));
       else if (KEY[sortSel.value]) rows = rows.slice().sort((a, b) => KEY[sortSel.value](b) - KEY[sortSel.value](a));
       D.clear(list);
@@ -404,14 +410,15 @@
       }
       if (!rows.length) list.appendChild(h('p', { class: 'hint gs-empty' }, 'Aucun coureur ne correspond.'));
     }
-    for (const el of [teamSel, typeSel, sortSel]) el.addEventListener('change', render);
+    sexSel.addEventListener('change', () => { const t = teamSel.value; D.clear(teamSel); teamSel.append(...teamOptions(Pr, sexSel.value, t)); });
+    for (const el of [sexSel, teamSel, typeSel, sortSel]) el.addEventListener('change', render);
     search.addEventListener('input', render);
     render();
 
     const typeNote = h('p', { class: 'hint gs-pros-note' }, 'Profils estimés d\'après la taille, le poids, le type de coureur et le palmarès (ce ne sont pas des mesures). ',
       Object.keys(Pr.TYPES).map((k) => h('span', { class: 'gs-pros-ty' }, h('b', null, Pr.TYPES[k].label), ' : ' + Pr.TYPES[k].info + ' ')));
     const box = h('details', { class: 'gs-pros' }, h('summary', null, 'Coureurs World Tour (' + all.length + ') ', count),
-      typeNote, h('div', { class: 'gs-pros-bar' }, teamSel, typeSel, sortSel, search), list);
+      typeNote, h('div', { class: 'gs-pros-bar' }, sexSel, teamSel, typeSel, sortSel, search), list);
     if (selected) box.open = true;
     return box;
   }

@@ -11,6 +11,7 @@ Tout ce que disent les commentateurs de la Course 3D est ici, et le jeu lit ces 
 | [`lieux-grands-tours.md`](lieux-grands-tours.md) | cols et côtes du Tour, du Giro et de la Vuelta |
 | [`lieux-courses-par-etapes.md`](lieux-courses-par-etapes.md) | cols et côtes des courses par étapes d'une semaine |
 | [`lieux-recits.md`](lieux-recits.md) | ce que l'on raconte des lieux célèbres |
+| [`feminin.md`](feminin.md) | les répliques à dire autrement quand ce sont des femmes qui courent |
 
 ## Écrire une réplique
 
@@ -24,6 +25,17 @@ Tout ce que disent les commentateurs de la Course 3D est ici, et le jeu lit ces 
 - Le titre `##` dit quand la phrase sert. Le jeu choisit un des échanges de la section, celui qui a été entendu il y a le plus longtemps : **en ajouter suffit pour varier**.
 - `M` le meneur, `C` la consultante, `R` le reporter à moto. Un `!` après la lettre : ton de l'action, débit plus rapide.
 - Une phrase finit par un point, et ses nombres sont écrits en toutes lettres. Pas de nom de coureur : les phrases sont enregistrées d'avance.
+
+## Au féminin
+
+Dans une course de femmes, une réplique qui parle « des coureurs » est remplacée par celle de `feminin.md`. Chaque paire donne la phrase d'origine, **mot pour mot**, puis sa version au féminin sur une ligne décalée :
+
+```
+- M! Le drapeau s'abaisse, c'est parti ! Les coureurs s'élancent !
+  M! Le drapeau s'abaisse, c'est parti ! Les coureuses s'élancent !
+```
+
+Une phrase sans paire est la même pour tous. `npm test` signale celles qui parlent encore des coureurs au masculin.
 
 ## Phrases à nombres
 

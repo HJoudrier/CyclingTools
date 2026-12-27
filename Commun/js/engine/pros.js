@@ -7,6 +7,11 @@
  * WorldTour ; Pmax de 1 500 à 2 000 W chez les sprinteurs ; VO₂max de 75 à 88 mL/min/kg chez les grimpeurs et leaders de grands tours).
  * Effectifs : saisons 2025–2026, de mémoire, partiels (les leaders, les équipiers connus) ; la liste est facile à compléter (PROS ci-dessous).
  *
+ * Les coureuses (WOMEN) : les quinze équipes du Women's World Tour 2025 et EF Education-Oatly, invitée d'office à toutes les épreuves ; effectifs
+ * et années de naissance d'après Wikipédia (juillet 2025), niveaux de 0 à 100 dans le peloton féminin. Leurs plages de puissance sont celles des
+ * hommes multipliées par FEMALE : les rapports femmes / hommes des seuils publiés (benchmarks.js, « classe mondiale »). Femmes et hommes ont
+ * chacun leur peloton : adversaires et équipes se tirent parmi les coureurs du même sexe que le joueur (all(sex), teamSex).
+ *
  * Types de coureur (TYPES) : chaque type fixe des plages de PC (W/kg), de Pmax (W/kg), de W′ (kJ/kg), de VO₂max, de fibres lentes et de pouvoir
  * tampon ; le niveau place le coureur dans la plage. Les grimpeurs ont la meilleure PC par kilo et peu de masse ; les rouleurs et chronomen
  * sont lourds, grands et puissants en valeur absolue (bon rapport W/CdA) ; les sprinteurs et coureurs de classiques ont une grosse Pmax et
@@ -36,19 +41,29 @@
       cp: [5.0, 6.0], pm: [15.0, 18.0], wp: [0.240, 0.300], vo2: [72, 80], fI: [55, 62], buf: [0.95, 1.05], cp1: 0.78, hr: [40, 50], ftp: 0.96 },
   };
 
-  /** Équipes (nom court → nom complet). */
+  /** Rapport femmes / hommes de chaque plage de TYPES : PC, Pmax, W′, VO₂max, pouvoir tampon ; hr : battements de plus au repos. */
+  const FEMALE = { cp: 0.887, pm: 0.773, wp: 0.75, vo2: 0.87, buf: 0.95, hr: 3 };
+
+  /** Équipes (nom court → nom complet) ; celles des femmes finissent par W, sauf Canyon et Ceratizit, qui n'ont pas d'équipe masculine. */
   const TEAMS = {
     UAE: 'UAE Team Emirates XRG', TVL: 'Visma | Lease a Bike', SOQ: 'Soudal Quick-Step', RBH: 'Red Bull - BORA - hansgrohe', IGD: 'INEOS Grenadiers',
     LTK: 'Lidl-Trek', ADC: 'Alpecin-Deceuninck', DAT: 'Decathlon AG2R La Mondiale', GFC: 'Groupama-FDJ', EFE: 'EF Education-EasyPost',
     MOV: 'Movistar Team', JAY: 'Team Jayco AlUla', ICW: 'Intermarché-Wanty', COF: 'Cofidis', IPT: 'Israel-Premier Tech', UXM: 'Uno-X Mobility',
     TPP: 'Picnic PostNL', TBV: 'Bahrain Victorious', XDS: 'XDS Astana', LOT: 'Lotto',
+    SDW: 'SD Worx-Protime', FDW: 'FDJ-Suez', LTW: 'Lidl-Trek (femmes)', UAW: 'UAE Team ADQ', CSR: 'Canyon//SRAM zondacrypto', TVW: 'Visma | Lease a Bike (femmes)',
+    MOW: 'Movistar Team (femmes)', AGW: 'AG Insurance-Soudal', EFW: 'EF Education-Oatly', FEW: 'Fenix-Deceuninck', PPW: 'Picnic PostNL (femmes)', LAW: 'Liv AlUla Jayco',
+    HPW: 'Human Powered Health', UXW: 'Uno-X Mobility (femmes)', CTC: 'Ceratizit Pro Cycling', RLW: 'Roland Le Dévoluy',
   };
 
   /** Couleur de chaque équipe, tirée de son maillot (en 3D : VirtualRide3DRealiste/monde/js/team-kits.js) : anneau des cartes de coureur et fond sans photo. */
   const TEAM_COLORS = {
     UAE: '#c8102e', TVL: '#e8b900', SOQ: '#1b4fa0', RBH: '#1d2d50', IGD: '#f0502a', LTK: '#c8102e', ADC: '#1e5aa8', DAT: '#4fb8a8', GFC: '#0b57a4', EFE: '#e0509a',
     MOV: '#2a5db0', JAY: '#00968f', ICW: '#b8bf00', COF: '#c8102e', IPT: '#1f8fc6', UXM: '#ffd21a', TPP: '#ff7a1c', TBV: '#d81e2a', XDS: '#4aaed8', LOT: '#d6001c',
+    SDW: '#d8232f', FDW: '#2b4fc0', LTW: '#c8102e', UAW: '#ef7d2f', CSR: '#ff5a86', TVW: '#e8b900', MOW: '#2a5db0', AGW: '#1b6fd0', EFW: '#e0509a', FEW: '#e8432a',
+    PPW: '#ff7a1c', LAW: '#7a2fb0', HPW: '#a8305e', UXW: '#ffd21a', CTC: '#1f62b8', RLW: '#a81c2a',
   };
+
+  const LABEL_F = { climber: 'Grimpeuse', tt: 'Rouleuse / chrono', puncher: 'Puncheuse', sprinter: 'Sprinteuse', domestique: 'Équipière / rouleuse' };
 
   const T = { c: 'climber', s: 'stage', t: 'tt', k: 'classic', p: 'puncher', v: 'sprinter', d: 'domestique' };
 
@@ -306,6 +321,186 @@ LOT|Milan Menten|2000|188|75|k|58
 LOT|Andreas Kron|1998|179|66|p|64
 `;
 
+  /** Coureuses, dans le même format. */
+  const WOMEN = `
+SDW|Lotte Kopecky|1995|171|66|k|95
+SDW|Lorena Wiebes|1999|171|60|v|100
+SDW|Anna van der Breggen|1990|168|56|s|90
+SDW|Mischa Bredewold|2000|181|59|p|78
+SDW|Blanka Vas|2001|163|56|p|77
+SDW|Femke Gerritse|2001|172|59|k|70
+SDW|Marta Lach|1997|166|57|k|68
+SDW|Femke Markus|1996|176|66|t|64
+SDW|Mikayla Harvey|1998|171|55|c|62
+SDW|Barbara Guarischi|1990|165|58|v|62
+SDW|Elena Cecchini|1992|166|56|d|60
+SDW|Marie Schreiber|2003|165|54|k|58
+FDW|Demi Vollering|1996|172|57|s|100
+FDW|Juliette Labous|1998|165|54|s|82
+FDW|Elise Chabbey|1993|166|55|p|77
+FDW|Évita Muzic|1999|162|50|c|80
+FDW|Ally Wollaston|2001|170|61|v|82
+FDW|Amber Kraak|1994|163|52|t|72
+FDW|Vittoria Guazzini|2000|170|64|t|74
+FDW|Célia Gery|2006|168|55|p|64
+FDW|Loes Adegeest|1996|172|60|t|66
+FDW|Léa Curinier|2001|170|53|p|62
+FDW|Marie Le Net|2000|170|62|k|62
+FDW|Jade Wiel|2000|163|56|k|62
+LTW|Elisa Balsamo|1998|170|58|v|88
+LTW|Niamh Fisher-Black|2000|160|51|c|82
+LTW|Gaia Realini|2001|150|42|c|80
+LTW|Riejanne Markus|1994|181|61|s|80
+LTW|Anna Henderson|1998|170|60|t|78
+LTW|Shirin van Anrooij|2002|172|57|k|78
+LTW|Isabella Holmgren|2005|165|51|c|74
+LTW|Ellen van Dijk|1987|182|74|t|74
+LTW|Emma Norsgaard|1999|172|66|v|70
+LTW|Lucinda Brand|1989|168|58|k|68
+LTW|Lizzie Deignan|1988|168|57|k|64
+LTW|Amanda Spratt|1987|161|55|c|64
+UAW|Elisa Longo Borghini|1991|170|59|s|95
+UAW|Silvia Persico|1997|164|53|k|76
+UAW|Maëva Squiban|2002|166|54|p|77
+UAW|Lara Gillespie|2001|170|63|v|76
+UAW|Karlijn Swinkels|1998|170|60|p|74
+UAW|Brodie Chapman|1991|172|58|t|72
+UAW|Dominika Włodarczyk|2001|172|52|c|72
+UAW|Eleonora Camilla Gasparrini|2002|166|57|v|70
+UAW|Erica Magnaldi|1992|161|45|c|68
+UAW|Greta Marturano|1998|165|51|c|60
+UAW|Elynor Bäckstedt|2001|175|66|d|58
+CSR|Katarzyna Niewiadoma|1994|169|49|s|93
+CSR|Chloé Dygert|1997|178|66|t|84
+CSR|Antonia Niedermaier|2003|163|52|s|78
+CSR|Neve Bradbury|2002|165|50|c|77
+CSR|Chiara Consonni|1999|165|59|v|76
+CSR|Zoe Bäckstedt|2004|176|68|t|76
+CSR|Cecilie Uttrup Ludwig|1995|168|54|c|72
+CSR|Ricarda Bauernfeind|2000|166|52|c|66
+CSR|Soraya Paladin|1993|166|59|p|64
+CSR|Agnieszka Skalniak-Sójka|1997|170|61|t|62
+CSR|Maike van der Duin|2001|174|66|v|60
+CSR|Tiffany Cromwell|1988|166|50|d|54
+TVW|Pauline Ferrand-Prévot|1992|165|51|c|98
+TVW|Marianne Vos|1987|168|58|k|90
+TVW|Marion Bunel|2004|166|50|c|74
+TVW|Fem van Empel|2002|173|58|k|76
+TVW|Femke de Vries|1994|170|55|c|68
+TVW|Viktória Chladoňová|2006|168|54|c|66
+TVW|Linda Riedmann|2003|170|58|p|64
+TVW|Martina Fidanza|1999|170|60|v|68
+TVW|Nienke Veenhoven|2004|175|65|v|64
+TVW|Imogen Wolff|2006|170|60|k|60
+TVW|Eva van Agt|1997|178|65|d|58
+TVW|Margaux Vigie|1995|171|58|d|54
+MOW|Marlen Reusser|1991|180|66|s|94
+MOW|Liane Lippert|1998|168|56|p|80
+MOW|Cat Ferguson|2006|166|55|k|78
+MOW|Mareille Meijering|1995|163|54|c|70
+MOW|Arlenis Sierra|1992|163|57|v|62
+MOW|Floortje Mackaij|1995|170|59|k|60
+MOW|Olivia Baril|1997|165|53|p|62
+MOW|Claire Steels|1986|163|51|c|60
+MOW|Paula Patiño|1997|158|48|c|60
+MOW|Carys Lloyd|2006|168|59|v|60
+MOW|Aude Biannic|1991|168|59|d|54
+AGW|Kimberley Le Court|1996|168|56|p|86
+AGW|Sarah Gigante|2000|163|50|c|86
+AGW|Justine Ghekiere|1996|163|52|c|74
+AGW|Urška Žigart|1996|164|50|c|70
+AGW|Ashleigh Moolman-Pasio|1985|162|52|c|70
+AGW|Lore De Schepper|2005|168|53|c|58
+AGW|Ilse Pluimers|2002|173|63|k|62
+AGW|Gladys Verhulst-Wild|1997|164|58|v|62
+AGW|Mireia Benito|1996|170|58|t|60
+AGW|Alexandra Manly|1996|163|53|k|58
+AGW|Julie Van de Velde|1993|170|58|t|58
+LAW|Mavi García|1984|173|53|c|78
+LAW|Monica Trinca Colonel|1999|167|53|s|76
+LAW|Letizia Paternoster|1999|164|53|v|72
+LAW|Ruby Roseman-Gannon|1998|167|57|p|72
+LAW|Silke Smulders|2001|163|51|c|68
+LAW|Georgia Baker|1994|179|66|v|64
+LAW|Amber Pate|1995|172|62|t|64
+LAW|Ella Wyllie|2002|168|54|c|62
+LAW|Jeanne Korevaar|1996|178|59|d|58
+LAW|Quinty Ton|1998|172|61|d|54
+FEW|Puck Pieterse|2002|168|58|p|88
+FEW|Pauliena Rooijakkers|1993|171|58|c|78
+FEW|Yara Kastelijn|1997|164|52|c|74
+FEW|Christina Schweinberger|1996|170|60|t|68
+FEW|Julie De Wilde|2002|180|62|v|66
+FEW|Ceylin del Carmen Alvarado|1998|167|56|k|64
+FEW|Sara Casasola|1999|163|53|k|60
+FEW|Carina Schrempf|1994|170|61|k|60
+FEW|Flora Perkins|2003|161|58|p|58
+FEW|Millie Couzens|2003|172|58|v|56
+FEW|Evy Kuijpers|1995|168|59|d|54
+PPW|Charlotte Kool|1999|175|66|v|86
+PPW|Pfeiffer Georgi|2000|173|60|k|80
+PPW|Franziska Koch|2000|174|62|k|76
+PPW|Megan Jastrab|2002|165|58|v|68
+PPW|Marta Cavalli|1998|167|53|c|66
+PPW|Nienke Vinke|2004|170|55|c|66
+PPW|Eleonora Ciabocco|2004|165|53|p|66
+PPW|Rachele Barbieri|1997|167|55|v|66
+PPW|Juliana Londoño|2005|160|49|s|60
+PPW|Francesca Barale|2003|165|53|c|62
+PPW|Josie Nelson|2002|168|58|k|60
+UXW|Linda Zanetti|2002|160|60|v|68
+UXW|Anniina Ahtosalo|2003|166|60|v|68
+UXW|Rebecca Koerner|2000|176|66|t|66
+UXW|Mie Bjørndal Ottestad|1997|172|58|s|66
+UXW|Katrine Aalerud|1994|168|54|c|66
+UXW|Maria Giulia Confalonieri|1993|168|55|v|64
+UXW|Susanne Andersen|1998|170|60|v|60
+UXW|Anouska Koster|1993|165|56|k|58
+UXW|Teuntje Beekhuis|1995|178|66|d|56
+UXW|Elinor Barker|1994|163|56|d|54
+UXW|Simone Boilard|2000|165|55|p|56
+HPW|Ruth Edwards|1993|175|60|t|70
+HPW|Thalita de Jong|1993|167|56|k|70
+HPW|Barbara Malcotti|2000|165|52|c|66
+HPW|Mona Mitterwallner|2002|158|51|c|62
+HPW|Kathrin Schweinberger|1996|166|58|v|62
+HPW|Daria Pikulik|1997|165|54|v|64
+HPW|Maggie Coles-Lyster|1999|170|63|v|60
+HPW|Katia Ragusa|1997|165|54|k|60
+HPW|Marit Raaijmakers|1999|172|60|d|56
+HPW|Silvia Zanardi|2000|165|56|k|56
+HPW|Lily Williams|1994|173|61|d|54
+CTC|Franziska Brauße|1998|167|60|t|68
+CTC|Sarah Van Dam|2001|162|58|k|68
+CTC|Marta Jaskulska|2000|173|62|t|60
+CTC|Sandra Alonso|1998|163|55|v|60
+CTC|Sara Fiorin|2003|165|59|v|60
+CTC|Elena Hartmann|1990|172|60|t|58
+CTC|Dilyxine Miermont|2000|165|54|p|56
+CTC|Daniek Hengeveld|2002|176|66|v|56
+CTC|Kristýna Burlová|2002|168|58|k|54
+CTC|Fariba Hashimi|2003|162|52|c|52
+RLW|Tamara Dronova-Balabolina|1993|165|55|t|60
+RLW|Petra Stiasny|2001|160|43|c|62
+RLW|Elena Pirrone|1999|163|54|t|56
+RLW|Sylvie Swinkels|2000|174|62|v|54
+RLW|Morgane Coston|1990|167|54|c|54
+RLW|Mia Griffin|1998|173|65|v|54
+RLW|Antri Christoforou|1992|166|53|k|52
+RLW|Giorgia Vettorello|2000|168|56|d|50
+EFW|Kristen Faulkner|1992|172|59|k|84
+EFW|Cédrine Kerbaol|2001|166|57|s|82
+EFW|Noemi Rüegg|2001|168|56|p|82
+EFW|Magdeleine Vallieres|2001|165|52|c|80
+EFW|Kim Cadzow|2001|174|57|s|74
+EFW|Letizia Borghesi|1998|168|57|k|72
+EFW|Alison Jackson|1988|168|59|k|66
+EFW|Veronica Ewers|1994|163|48|c|66
+EFW|Sarah Roy|1986|172|64|v|60
+EFW|Nina Berton|2001|165|52|c|58
+EFW|Babette van der Wolf|2004|172|62|v|56
+`;
+
   const DURATIONS = [1, 5, 10, 15, 30, 45, 60, 120, 180, 240, 300, 600, 900, 1200, 1800, 2700, 3600, 5400, 7200, 9000, 10800, 14400, 18000];
   const PHYSIO_KEYS = ['cp1', 'vo2max', 'hrRest', 'hrMax', 'fI', 'mfo', 'fatmax', 'glyMuscle', 'glyLiver', 'glyFill', 'sweatMax', 'sweatNa', 'tcrit', 'heatAcc', 'altAcc', 'buffer', 'cafHalf'];
 
@@ -335,9 +530,17 @@ LOT|Andreas Kron|1998|179|66|p|64
     };
   }
 
+  /** Un type de coureur aux plages des femmes. */
+  function womenType(type) {
+    const ty = TYPES[type], out = Object.assign({}, ty, { label: LABEL_F[type] || ty.label });
+    for (const k of ['cp', 'pm', 'wp', 'vo2', 'buf']) out[k] = ty[k].map((v) => v * FEMALE[k]);
+    out.hr = ty.hr.map((v) => v + FEMALE.hr);
+    return out;
+  }
+
   /** Profil physiologique d'un coureur { name, team, born, height, weight, type, level } → { rider, pro } (format de la bibliothèque, library.js). */
   function build(r, now) {
-    const ty = TYPES[r.type], t = Math.max(0, Math.min(1, r.level / 100)), w = r.weight;
+    const f0 = r.sex === 'f', ty = f0 ? womenType(r.type) : TYPES[r.type], t = Math.max(0, Math.min(1, r.level / 100)), w = r.weight;
     const nz = (s) => noise(r.name, s);
     const cpKg = lerp(ty.cp, t) * (1 + 0.012 * nz(1));
     const cp = Math.round(cpKg * w);
@@ -362,19 +565,24 @@ LOT|Andreas Kron|1998|179|66|p|64
     });
     return {
       rider: {
-        name: r.name, avatar: '', sex: 'm', birthDate: '', age, weight: w, height: r.height,
+        name: r.name, avatar: '', sex: f0 ? 'f' : 'm', birthDate: '', age, weight: w, height: r.height,
         gut: 1,                       // les professionnels s'entraînent à absorber 90 à 120 g de glucides par heure
         ftp, cp, wPrime, pmax, records, physio,
       },
-      pro: { team: r.team, teamName: TEAMS[r.team], type: r.type, typeLabel: ty.label, level: r.level, p5: Math.round(p5), wkg: round(cp / w, 2) },
+      pro: { team: r.team, teamName: TEAMS[r.team], sex: f0 ? 'f' : 'm', type: r.type, typeLabel: ty.label, level: r.level, p5: Math.round(p5), wkg: round(cp / w, 2) },
     };
   }
 
-  /** Coureurs bruts, dans l'ordre des équipes. */
-  const RIDERS = PROS.trim().split('\n').map((line) => {
+  /** Coureurs bruts, dans l'ordre des équipes : les hommes, puis les femmes. */
+  const read = (text, sex) => text.trim().split('\n').map((line) => {
     const [team, name, born, height, weight, type, level] = line.split('|');
-    return { team, name, born: +born, height: +height, weight: +weight, type: T[type], level: +level, id: 'pro:' + slug(name) };
+    return { team, name, sex, born: +born, height: +height, weight: +weight, type: T[type], level: +level, id: 'pro:' + slug(name) };
   });
+  const RIDERS = read(PROS, 'm').concat(read(WOMEN, 'f'));
+
+  /** Sexe d'une équipe ('m' ou 'f') ; les hommes pour une équipe inconnue. */
+  const womenTeams = new Set(RIDERS.filter((r) => r.sex === 'f').map((r) => r.team));
+  const teamSex = (team) => (womenTeams.has(team) ? 'f' : 'm');
 
   const cache = new Map();
   let overrides = new Map();          // 'pro:nom' → élément de la bibliothèque qui remplace le profil d'origine (le coureur modifié et enregistré)
@@ -410,8 +618,8 @@ LOT|Andreas Kron|1998|179|66|p|64
     return cache.get(r.id);
   }
 
-  /** Tous les coureurs (éléments de bibliothèque), triés par équipe puis par niveau décroissant. */
-  const all = () => RIDERS.map(item);
+  /** Les coureurs (éléments de bibliothèque), triés par équipe puis par niveau décroissant ; sex : 'm' ou 'f', tous sans lui. */
+  const all = (sex) => (sex ? RIDERS.filter((r) => r.sex === sex) : RIDERS).map(item);
   const find = (id) => { const r = RIDERS.find((x) => x.id === id); return r ? item(r) : null; };
   const has = (id) => RIDERS.some((x) => x.id === id);
   /** Identifiant « pro:nom » du coureur du World Tour qui porte ce nom, ou '' (insensible aux accents et à la casse). */
@@ -424,5 +632,5 @@ LOT|Andreas Kron|1998|179|66|p|64
     return round(r.ftp / cda, 0);
   }
 
-  PYR.pros = { TYPES, TEAMS, TEAM_COLORS, RIDERS, build, item, all, find, has, idOfName, setOverrides, wattsPerCdA };
+  PYR.pros = { TYPES, FEMALE, TEAMS, TEAM_COLORS, teamSex, RIDERS, build, item, all, find, has, idOfName, setOverrides, wattsPerCdA };
 })(globalThis.PYR = globalThis.PYR || {});

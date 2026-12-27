@@ -197,7 +197,7 @@ Les fichiers sont dans `js/`, sauf mention contraire.
 | `figures.js`, `figure-store.js`, `figure-worker.js`, `figure-version.js`, `geo-pack.js` | corps, public et arbres : recettes, fil de calcul, copies gardées dans le navigateur |
 | `body.js`, `rider-sdf.js`, `rider-head.js`, `rider-arm.js`, `rider-hands.js`, `bike.js`, `cloth.js`, `hair.js` | modelage du corps, de la tête et des mains ; vélos ; tissus ; cheveux |
 | `pro-faces.js` | visages des coureurs du World Tour, rangés par équipe : 16 traits, peau, cheveux, iris, barbe et sourcils par nom |
-| `team-kits.js` | tenues des 20 équipes du World Tour : couleurs et motifs, planches dessinées dans une texture en couches |
+| `team-kits.js` | tenues des 36 équipes du World Tour (20 d'hommes, 16 de femmes) : couleurs et motifs, planches dessinées dans une texture en couches |
 | `water.js`, `water-shader.js`, `water-waves.js` | lacs, mares, rivières |
 | `vfx.js`, `vfx-presets.js`, `vfx-shader.js`, `vfx-fluid.js`, `vfx-debris.js`, `vfx-cover.js` | particules, fumée, bidons |
 | `feel.js`, `feel-core.js`, `input.js` | sensations (secousses, vibrations) ; manette |

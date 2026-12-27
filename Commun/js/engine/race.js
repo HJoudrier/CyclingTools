@@ -140,7 +140,7 @@
       card = PYR.metabo.scaleCard(base, ctx.cp / base.CP2, ctx.w0 / 1000 / base.Wp);
     }
     const r = {
-      id: o.id, name: o.name, color: o.color, human: !!o.human, bot: o.bot || null,
+      id: o.id, name: o.name, color: o.color, sex: o.rider && o.rider.sex === 'f' ? 'f' : 'm', human: !!o.human, bot: o.bot || null,
       measured: !!o.measured, driven: !!o.driven, drive: null,
       setup: o.setup, athlete, form: o.form || null, ctx, st, cond: {},
       fuel: race.rules.fuel ? Fu.create(o.setup.mRider, Object.assign({}, o.kit, { gutTraining: o.gut, physio: card, physioOpts: o.physioOpts, arcade }, hrOf(o.rider))) : null,
@@ -162,7 +162,7 @@
   /**
    * Coureurs virtuels, construits à partir du profil du joueur.
    * opts : {n, level ('weaker' | 'equal' | 'stronger' | 'mixed' | 'worldtour' | 'worldtour-top'), rider, bike, v0, colors}
-   * Niveau « worldtour » : de vrais coureurs du World Tour tirés au hasard (graine de la course), « worldtour-top » : les meilleurs de la liste ;
+   * Niveau « worldtour » : de vrais coureurs du World Tour, du sexe du joueur, tirés au hasard (graine de la course), « worldtour-top » : les meilleurs de la liste ;
    * chacun avec son profil physiologique (pros.js) et son goût des sprints et des côtes d'après son type de coureur.
    */
   function addBots(race, opts) {
@@ -226,7 +226,8 @@
     const proRnd = PYR.util.mulberry32((race.seed ^ 0x3c6ef372) >>> 0);   // tirage à part, pour ne pas décaler les autres
     const phyRnd = PYR.util.mulberry32((race.seed ^ 0x51ed270b) >>> 0);
     const me = String(opts.rider && opts.rider.name || '').trim();
-    let pool = Pr.all().filter((x) => x.name !== me);                     // pas deux fois le même coureur quand le joueur en est un
+    const sex = opts.rider && opts.rider.sex === 'f' ? 'f' : 'm';         // une coureuse court avec les femmes, un coureur avec les hommes
+    let pool = Pr.all(sex).filter((x) => x.name !== me);                  // pas deux fois le même coureur quand le joueur en est un
     if (opts.level === 'worldtour-top') pool = pool.slice().sort((a, b) => b.pro.level - a.pro.level || b.pro.wkg - a.pro.wkg);
     else for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(proRnd() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
     const n = Math.max(0, Math.min(MAX_BOTS, pool.length, opts.n | 0));

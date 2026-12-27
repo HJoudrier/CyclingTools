@@ -114,6 +114,45 @@ export const KITS = {
     sleeve(b) { b.grad([[-0.13, '#e0101f'], [-0.05, '#6d0a12'], [0, '#17181b']]); b.band(-0.03, -0.018, WHITE); b.text('LOTTO', -0.1, 0.022, WHITE, { max: 0.1 }); } },
 };
 
+/** Équipes féminines. Quand les femmes courent dans le maillot des hommes de la même maison, c'est le même dessin. */
+Object.assign(KITS, {
+  LTW: KITS.LTK, TVW: KITS.TVL, PPW: KITS.TPP, UXW: KITS.UXM,
+  EFW: { ...KITS.EFE, name: names('EF', 'OATLY', WHITE) },
+  SDW: { color: '#d8232f', main: '#e2252f', accent: WHITE, helmet: WHITE, bike: ['#e9ebee', '#e2252f'], shorts: '#1c2138', collar: '#1c2138', legText: ['SD WORX', WHITE], name: names('SD WORX', 'PROTIME', WHITE),
+    torso(b) { b.grad([[0, '#8d1230'], [0.14, '#d01f2c'], [0.4, '#ee2f35'], [0.55, '#f0453c']]); b.waves(0.01, 0.2, 0.017, 0.0012, '#ff7d6b66', 0.004, 0.24, 0.2); b.side(0.135, '#1c2138', -1, 0.24); },
+    sleeve(b) { b.fill('#ea2b33'); b.band(-0.03, 0.02, '#1c2138'); b.text('SD WORX', -0.1, 0.021, WHITE, { max: 0.11 }); } },
+  FDW: { color: '#2b4fc0', main: '#1d2f8c', accent: '#e8324a', helmet: BLACK, bike: ['#17181b', '#3b63e6'], shorts: BLACK, collar: '#12142c', legText: ['SUEZ', WHITE], name: names('FDJ', 'SUEZ', WHITE),
+    torso(b) { b.grad([[0, '#e8324a'], [0.06, '#8a2f9e'], [0.14, '#2f55de'], [0.24, '#1d2f8c'], [0.34, '#12142c'], [0.55, '#12142c']]); for (let i = 0; i < 6; i++) b.pair([[0.3, 0.05 + i * 0.045], [0.06 + i * 0.012, 0.1 + i * 0.03], [0.3, 0.075 + i * 0.045]], i % 2 ? '#3f6cf255' : '#c43a8a55'); },
+    sleeve(b) { b.grad([[-0.24, '#12142c'], [-0.12, '#1d2f8c'], [-0.05, '#2f55de'], [0, '#e8324a']]); b.text('SUEZ', -0.12, 0.022, WHITE, { max: 0.09 }); } },
+  UAW: { color: '#ef7d2f', main: WHITE, accent: '#ef7d2f', helmet: WHITE, bike: ['#e9ebee', '#4a3f8c'], shorts: '#14162a', collar: WHITE, legText: ['ADQ', WHITE], name: { front(b) { b.text('UAE', 0.322, 0.034, BLACK, { max: 0.13 }); b.text('ADQ', 0.268, 0.034, BLACK, { max: 0.13 }); }, back(b) { b.text('UAE', 0.312, 0.034, BLACK, { max: 0.13 }); b.text('ADQ', 0.26, 0.034, BLACK, { max: 0.13 }); } },
+    torso(b) { b.grad([[0, '#1d2050'], [0.08, '#3a3a8c'], [0.17, '#a9a6d2'], [0.215, WHITE], [0.55, WHITE]]); b.pair([[0, 0.236], [0.3, 0.25], [0.3, 0.33], [0, 0.306]], '#f58a3c'); b.box(-0.075, 0.236, 0.075, 0.345, WHITE); b.pair([[0.075, 0.24], [0.3, 0.25], [0.3, 0.262], [0.075, 0.252]], '#d9482f'); },
+    sleeve(b) { b.grad([[-0.24, WHITE], [-0.1, WHITE], [-0.03, '#a9a6d2'], [0, '#3a3a8c']]); b.band(-0.075, -0.06, '#f58a3c'); b.text('UAE', -0.13, 0.024, BLACK, { max: 0.08 }); } },
+  CSR: { color: '#ff5a86', main: '#ee4a6c', accent: '#46b8f0', helmet: '#5b3fb8', bike: ['#17275c', '#ee4a6c'], shorts: '#18243f', collar: '#ee4a6c', legText: ['CANYON', WHITE], name: names('CANYON', 'SRAM', WHITE, WHITE, 'ZONDACRYPTO'),
+    torso(b) { b.grad([[0, '#2b57c8'], [0.1, '#7a4fc0'], [0.2, '#ee4a6c'], [0.55, '#f0526a']]); const C = ['#46b8f0', '#7de8c0', '#2f55de', '#b8f07a', '#ff9ab0']; for (let i = 0; i < 26; i++) { const a = i / 26 * 6.2832, r0 = 0.035 + (i * 7 % 5) * 0.012, r1 = 0.12 + (i * 11 % 7) * 0.018, x = 0.075, v = 0.16; const at = (r, e) => [x + r * Math.cos(a + e), v + r * Math.sin(a + e)]; b.poly([at(r0, 0), at(r1, 0.035), at(r1 * 1.08, 0), at(r1, -0.035)], C[i % 5]); } b.box(-0.1, 0.236, 0.1, 0.362, '#e9446a'); },
+    sleeve(b) { b.grad([[-0.24, '#f0526a'], [-0.1, '#ee4a6c'], [-0.04, '#5b57d0'], [0, '#2b57c8']]); b.specks(60, 0.004, '#46b8f0', -0.09, 0, 5); b.text('CANYON', -0.12, 0.019, WHITE, { max: 0.11 }); } },
+  MOW: { color: '#2a5db0', main: WHITE, accent: '#58b7ea', helmet: WHITE, bike: ['#e9ebee', '#0c2350'], shorts: '#111a2e', collar: WHITE, legText: ['MOVISTAR', WHITE], name: names('MOVISTAR', 'TEAM', '#0b2a66', '#1583dc'),
+    torso(b) { b.fill(WHITE); b.poly([[-0.3, 0.19], [0, 0.222], [0.3, 0.19], [0.3, -1], [-0.3, -1]], '#0f1f45'); b.pair([[0, 0.23], [0.3, 0.198], [0.3, 0.182], [0, 0.214]], '#58b7ea'); for (let i = 0; i < 4; i++) b.pair([[0, 0.06 + i * 0.03], [0.3, 0.03 + i * 0.03], [0.3, 0.027 + i * 0.03], [0, 0.057 + i * 0.03]], '#1583dc'); },
+    sleeve(b) { b.fill(WHITE); b.band(-0.062, 0.02, '#58b7ea'); b.band(-0.02, 0.02, '#0f1f45'); b.text('MOVISTAR', -0.12, 0.018, '#0b2a66', { max: 0.11 }); } },
+  AGW: { color: '#1b6fd0', main: '#2a78dc', accent: WHITE, helmet: WHITE, bike: ['#12204c', '#5fc0f0'], shorts: '#131c40', collar: '#131c40', legText: ['SOUDAL', WHITE], name: { front(b) { b.text('AG', 0.322, 0.04, WHITE, { max: 0.09 }); b.text('INSURANCE', 0.279, 0.018, WHITE, { max: 0.15 }); b.box(-0.07, 0.212, 0.07, 0.246, '#d3122a'); b.text('SOUDAL', 0.229, 0.022, WHITE, { max: 0.12 }); }, back(b) { b.text('AG', 0.318, 0.04, WHITE, { max: 0.09 }); b.text('INSURANCE', 0.276, 0.018, WHITE, { max: 0.15 }); b.box(-0.07, 0.21, 0.07, 0.244, '#d3122a'); b.text('SOUDAL', 0.227, 0.022, WHITE, { max: 0.12 }); } },
+    torso(b) { b.grad([[0, '#8fd8f4'], [0.09, '#4aa4ec'], [0.22, '#2a66d2'], [0.36, '#1d2f7c'], [0.55, '#131c40']]); b.waves(0.01, 0.17, 0.02, 0.0016, '#ffffff77', 0.007, 0.2, 0.25); },
+    sleeve(b) { b.grad([[-0.24, '#131c40'], [-0.12, '#2a66d2'], [0, '#8fd8f4']]); b.text('SOUDAL', -0.11, 0.021, WHITE, { max: 0.11 }); } },
+  FEW: { color: '#e8432a', main: '#ec4a2c', accent: BLACK, helmet: WHITE, bike: ['#17181b', '#ec4a2c'], shorts: BLACK, collar: '#ec4a2c', legText: ['FENIX', WHITE], name: names('FENIX', 'DECEUNINCK', WHITE),
+    torso(b) { b.grad([[0, '#c8321c'], [0.2, '#ec4a2c'], [0.55, '#f2603a']]); b.pair([[0.3, 0.27], [0.135, 0.12], [0.1, -0.1], [0.3, -0.1]], '#17181b'); b.pair([[0.3, 0.284], [0.128, 0.126], [0.135, 0.12], [0.3, 0.27]], WHITE); },
+    sleeve(b) { b.fill('#ec4a2c'); b.band(-0.035, 0.02, '#17181b'); b.band(-0.043, -0.035, WHITE); b.text('FENIX', -0.11, 0.023, WHITE, { max: 0.1 }); } },
+  LAW: { color: '#7a2fb0', main: '#6b2a9c', accent: '#d9a6f5', helmet: '#22232a', bike: ['#2a1a40', '#b45ae0'], shorts: '#6d6a68', collar: '#1b1424', legText: ['ALULA', WHITE], name: names('LIV', 'ALULA', WHITE, WHITE, 'JAYCO'),
+    torso(b) { b.grad([[0, '#1b1424'], [0.14, '#4a1c70'], [0.3, '#7a30b2'], [0.44, '#4a1c70'], [0.55, '#1b1424']]); for (let i = 0; i < 13; i++) { const x = 0.012 + i * 0.022, k = (i * 5 % 4) * 0.03; b.pair([[x, 0.02 + k], [x + 0.008, 0.02 + k], [x + 0.008, 0.17 + k], [x, 0.17 + k]], i % 2 ? '#b45ae066' : '#1b142488'); } },
+    sleeve(b) { b.grad([[-0.24, '#1b1424'], [-0.12, '#7a30b2'], [0, '#2a1638']]); b.text('JAYCO', -0.115, 0.022, WHITE, { max: 0.1 }); } },
+  HPW: { color: '#a8305e', main: '#e2553c', accent: '#4a2a7c', helmet: WHITE, bike: ['#e9ebee', '#a8305e'], shorts: '#1d2036', collar: '#3a2468', legText: ['HEALTH', WHITE], name: names('HUMAN', 'POWERED', WHITE, WHITE),
+    torso(b) { b.grad([[0, '#3a2468'], [0.12, '#8a2c74'], [0.24, '#e2433e'], [0.4, '#f0643c'], [0.55, '#4a2a7c']]); for (let j = 0; j < 7; j++) for (let i = 0; i < 9; i++) { const x = -0.29 + i * 0.066 + (j % 2) * 0.033, v = 0.03 + j * 0.03; b.poly([[x, v], [x + 0.024, v + 0.012], [x + 0.036, v + 0.004], [x + 0.014, v - 0.004]], j % 3 ? '#ffffffaa' : '#ffb0a088'); } },
+    sleeve(b) { b.grad([[-0.24, '#4a2a7c'], [-0.12, '#e2433e'], [0, '#3a2468']]); b.text('HEALTH', -0.11, 0.021, WHITE, { max: 0.1 }); } },
+  CTC: { color: '#1f62b8', main: '#1d62c4', accent: '#d4202c', helmet: '#d4202c', bike: ['#d4202c', '#1d62c4'], shorts: '#131c38', collar: '#d4202c', legText: ['CERATIZIT', WHITE], name: names('CERATIZIT', 'PRO CYCLING', WHITE),
+    torso(b) { b.fill('#1d62c4'); for (let i = 0; i < 12; i++) b.pair([[0, 0.0 + i * 0.04], [0.3, 0.12 + i * 0.04], [0.3, 0.124 + i * 0.04], [0, 0.004 + i * 0.04]], '#174f9f'); b.pair([[0.3, 0.6], [0.1, 0.6], [0.12, 0.42], [0.152, 0.3], [0.3, 0.26]], '#d4202c'); },
+    sleeve(b) { b.fill('#d4202c'); b.band(-0.03, 0.02, '#1d62c4'); b.text('CERATIZIT', -0.11, 0.019, WHITE, { max: 0.12 }); } },
+  RLW: { color: '#a81c2a', main: '#b01e2c', accent: '#2450b4', helmet: WHITE, bike: ['#17181b', '#b01e2c'], shorts: '#161c38', collar: '#8a1420', legText: ['ROLAND', WHITE], name: { front(b) { b.poly([[-0.1, 0.27], [0.1, 0.284], [0.1, 0.33], [-0.1, 0.316]], '#2450b4'); b.text('ROLAND', 0.3, 0.028, WHITE, { max: 0.17 }); b.text('LE DÉVOLUY', 0.246, 0.017, WHITE, { max: 0.15 }); }, back(b) { b.poly([[-0.1, 0.266], [0.1, 0.266], [0.1, 0.316], [-0.1, 0.316]], '#2450b4'); b.text('ROLAND', 0.291, 0.028, WHITE, { max: 0.17 }); b.text('LE DÉVOLUY', 0.242, 0.017, WHITE, { max: 0.15 }); } },
+    torso(b) { b.grad([[0, '#7a121d'], [0.25, '#b01e2c'], [0.55, '#b8232f']]); b.waves(0, 0.5, 0.022, 0.0016, '#8a142088', 0.01, 0.14); b.side(0.14, '#161c38', -1, 0.26); },
+    sleeve(b) { b.fill('#b01e2c'); b.band(-0.035, 0.02, '#161c38'); b.text('ROLAND', -0.11, 0.021, WHITE, { max: 0.11 }); } },
+});
+
 /** Planche d'une équipe dans g (canevas carré de n points). */
 export function drawKit(g, n, code) {
   const K = KITS[code], px = n / KIT.SPAN, H = n / 2;

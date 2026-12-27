@@ -16,9 +16,10 @@ function newRace(cfg, o) {
   return { race, res };
 }
 
-test('effectifs : vingt équipes du World Tour, leurs coureurs du meilleur au moins bon, couleur de maillot', () => {
+test('effectifs : vingt équipes d\'hommes et seize de femmes du World Tour, leurs coureurs du meilleur au moins bon, couleur de maillot', () => {
   const ts = TG.teams();
-  assert.equal(ts.length, 20);
+  assert.equal(TG.teams('m').length, 20); assert.equal(TG.teams('f').length, 16); assert.equal(ts.length, 36);
+  assert.equal(TG.findTeam('SDW').sex, 'f'); assert.equal(TG.findTeam('UAE').sex, 'm');
   for (const t of ts) {
     assert.ok(t.name && /^#/.test(t.color), t.id);
     assert.ok(t.riders.length >= 5, `${t.id} : ${t.riders.length} coureurs`);
@@ -206,4 +207,11 @@ test('peloton d\'équipes : 20 équipes de 5, aussi rapide que le peloton de 90'
   assert.equal(race.riders.length, 8 + 19 * 5);
   for (let i = 0; i < 300; i++) Race.step(race);
   assert.ok(Date.now() - t0 < 15000, `${Date.now() - t0} ms`);
+});
+
+test('équipe féminine : huit coureuses, contre des équipes féminines seulement', () => {
+  const race = Race.create({ course: setupFor(makeProfile([{ len: 5000, grade: 0 }])).course, rules: {}, seed: 2, gustSeed: 1, cps: [] });
+  const res = TG.populate(race, { cfg: { on: true, team: 'SDW', size: 8, opp: 9 }, rider: DEFAULT_RIDER, bike: DEFAULT_BIKE, v0: 0 });
+  assert.equal(res.own.length, 8); assert.equal(res.teams.length, 10); assert.ok(res.teams.every((t) => t.sex === 'f'));
+  assert.ok(race.riders.length > 50 && race.riders.every((r) => r.sex === 'f'));
 });

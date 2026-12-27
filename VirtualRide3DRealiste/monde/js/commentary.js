@@ -2,7 +2,7 @@
    moment de les dire et les joue l'une après l'autre sur le bus « voix » ; le reste du mixage s'efface pendant qu'ils parlent (speaking). */
 import { RaceReader, Booth } from './commentary-core.js';
 import { fetchBuffer } from './audio-files.js';
-import { ready } from './commentary-lines.js';
+import { FEMININE, ready } from './commentary-lines.js';
 import { roadbook } from './commentary-course.js';
 
 const HEARD = 'pyr.realiste.commentaires.dits', MEMORY = 1500;   // phrases déjà entendues, gardées d'une course à l'autre pour varier
@@ -37,7 +37,7 @@ export class Commentary {
 
   _read(app, scape) {
     const W = app.world, D = app.driver, o = this.o, P = W.points || {}, F = D.fr, A = W.atmo;
-    o.riders = D.list || D.riders || []; o.me = D.me ? D.me.id : null; o.k = D.timeK === undefined ? 1 : D.timeK; o.run = o.k > 0; o.t = F ? Number(F.t) || 0 : D.t || 0;
+    o.riders = D.list || D.riders || []; o.me = D.me ? D.me.id : null; o.women = o.riders.length > 0 && o.riders.every((r) => r.kind === 'ghost' || r.sex === 'f'); o.k = D.timeK === undefined ? 1 : D.timeK; o.run = o.k > 0; o.t = F ? Number(F.t) || 0 : D.t || 0;
     o.end = W.toS(W.pyrLen); o.s0 = W.toS(0); o.koms = P.koms; o.sprints = P.sprints; o.feeds = P.feeds; o.sectors = W.sectors; o.book = this._book(W); o.sky = A.state; o.wind = A.wind.length();
     let lead = o.s0; for (const r of o.riders) if (!r.fin && r.kind !== 'ghost' && r.s > lead) lead = r.s;
     o.grade = W.path.sample(lead, this.q).grade;
@@ -52,7 +52,7 @@ export class Commentary {
     this.booth.push(R.read(dt, o), now);
     if (!R.sit) return;
     const sc = this.booth.next(now, this.busy, R.sit, this.place);
-    if (sc) { this._say(sc); try { localStorage.setItem(HEARD, JSON.stringify(this.booth.heard().slice(-MEMORY))); } catch (e) { /* stockage indisponible */ } }
+    if (sc) { sc.women = o.women; this._say(sc); try { localStorage.setItem(HEARD, JSON.stringify(this.booth.heard().slice(-MEMORY))); } catch (e) { /* stockage indisponible */ } }
   }
 
   _load(id) {
@@ -63,10 +63,11 @@ export class Commentary {
     return b;
   }
 
+  /** sc : {lines, women (une course de femmes : la version au féminin des répliques qui en ont une)}. */
   async _say(sc) {
     const C = this.mx.ctx, turn = ++this.turn, asked = C.currentTime;
     this.loading = true;
-    const bufs = await Promise.all(sc.lines.map((l) => this._load(l.id)));
+    const bufs = await Promise.all(sc.lines.map((l) => this._load((sc.women && FEMININE.get(l.id) || l).id)));
     if (turn !== this.turn) return;
     this.loading = false;
     if (C.currentTime - asked > LATE || !bufs.some(Boolean)) return;

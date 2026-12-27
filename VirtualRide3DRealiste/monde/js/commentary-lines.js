@@ -5,10 +5,10 @@
 
 const VOICES = { M: 'meneur', C: 'consultante', R: 'moto' };
 const DIR = '../commentaires/';
-const TEXTS = ['course.md', 'parcours.md'], TALES = 'lieux-recits.md';
+const TEXTS = ['course.md', 'parcours.md'], TALES = 'lieux-recits.md', WOMEN = 'feminin.md';
 const TABLES = ['lieux-paves-et-monts.md', 'lieux-classiques.md', 'lieux-grands-tours.md', 'lieux-courses-par-etapes.md'];
 /** Fichiers dont dépendent les répliques (dans commentaires/). */
-export const FILES = [...TEXTS, TALES, ...TABLES];
+export const FILES = [...TEXTS, TALES, WOMEN, ...TABLES];
 
 /* ---------- nombres en toutes lettres ---------- */
 const ONES = ['zéro', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze', 'douze', 'treize', 'quatorze', 'quinze', 'seize', 'dix-sept', 'dix-huit', 'dix-neuf'];
@@ -76,15 +76,22 @@ export function readPlaces(md) {
 const notable = (p) => p.told || p.stars >= 4 || (p.kind === 'montee' && p.len * (p.avg || 0) >= 30000);
 const major = (p) => p.stars >= 5 || (p.kind === 'montee' && p.len * (p.avg || 0) >= (p.told ? 50000 : 80000)) || (p.told && (p.paved || (p.avg || 0) > 8 || p.kind === 'chemin'));
 
-/** Remplit scenes et places à partir des fichiers {nom: texte}. */
-export function build(files, scenes, places) {
-  const add = (key, ex) => { (scenes[key] || (scenes[key] = [])).push(ex.map(parse)); };
+/** Remplit scenes, places et women (identifiant d'une réplique → la même, dite dans une course de femmes) à partir des fichiers {nom: texte}. */
+export function build(files, scenes, places, women) {
+  const pairs = new Map(sections(files[WOMEN]).flatMap(([, list]) => list));
+  const add = (key, ex, n, place) => {
+    (scenes[key] || (scenes[key] = [])).push(ex.map((raw) => {
+      const say = (x) => parse(fill(x, n, place)), r = say(raw);
+      if (pairs.has(raw)) women.set(r.id, say(pairs.get(raw)));
+      return r;
+    }));
+  };
   const forms = {};
   for (const f of TEXTS) for (const [title, list] of sections(files[f])) {
     const [key, vals] = title.split(' — n = ');
     if (key.startsWith('lieu.')) { forms[key.slice(5)] = list; continue; }
     if (!vals) { for (const ex of list) add(key, ex); continue; }
-    for (const v of vals.trim().split(/\s+/)) for (const ex of list) add(key.replace('{n}', v), ex.map((raw) => fill(raw, +v)));
+    for (const v of vals.trim().split(/\s+/)) for (const ex of list) add(key.replace('{n}', v), ex, +v);
   }
   const tales = new Map(sections(files[TALES]));
   for (const [name, list] of tales) for (const ex of list) add('recit|' + name, ex);
@@ -92,7 +99,7 @@ export function build(files, scenes, places) {
     p.told = tales.has(p.name); p.notable = notable(p); p.major = major(p);
     places.push(p);
     // une formule par lieu, toujours la même : une seule phrase à enregistrer
-    const say = (what) => { const key = `${what}|${p.name}`; if (scenes[key]) return; const L = forms[`${what}.${p.kind === 'montee' ? 'montee' : 'secteur'}`]; add(key, L[hash(p.name) % L.length].map((raw) => fill(raw, 0, p.name))); };
+    const say = (what) => { const key = `${what}|${p.name}`; if (scenes[key]) return; const L = forms[`${what}.${p.kind === 'montee' ? 'montee' : 'secteur'}`]; add(key, L[hash(p.name) % L.length], 0, p.name); };
     say('annonce'); if (p.notable) say('pied'); if (p.major) say('phare');
   }
 }
@@ -101,6 +108,8 @@ export function build(files, scenes, places) {
 export const SCENES = {};
 /** Lieux connus (cols, côtes, secteurs). */
 export const PLACES = [];
+/** Répliques au féminin : identifiant de la réplique ordinaire → celle d'une course de femmes. */
+export const FEMININE = new Map();
 
 /** Valeurs n pour lesquelles il existe une clé « prefix.n », dans l'ordre croissant. */
 const known = new Map();
@@ -121,10 +130,10 @@ async function load() {
     : async (f) => { const r = await fetch(new URL(DIR + f, import.meta.url)); if (!r.ok) throw new Error(`${f} : ${r.status}`); return r.text(); };
   const files = {};
   await Promise.all(FILES.map(async (f) => { files[f] = await read(f); }));
-  build(files, SCENES, PLACES);
+  build(files, SCENES, PLACES, FEMININE);
 }
 /** Tenue quand les textes sont lus (true) ou introuvables (false). */
 export const ready = load().then(() => true, (e) => { if (node) throw e; console.warn('Commentaires indisponibles :', e.message); return false; });
 
 /** Toutes les répliques, une fois chacune (enregistrement, essais). */
-export function allLines() { const o = new Map(); for (const l of Object.values(SCENES)) for (const ex of l) for (const r of ex) o.set(r.id, r); return [...o.values()]; }
+export function allLines() { const o = new Map(); for (const l of Object.values(SCENES)) for (const ex of l) for (const r of ex) o.set(r.id, r); for (const r of FEMININE.values()) o.set(r.id, r); return [...o.values()]; }

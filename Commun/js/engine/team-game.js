@@ -37,15 +37,16 @@
 
   /* ---------- effectifs ---------- */
 
-  /** Équipes du World Tour : [{id, name, color, riders (éléments de pros.js, du meilleur au moins bon)}], dans l'ordre de la liste. */
-  function teams() {
+  /** Équipes du World Tour : [{id, name, color, sex, riders (éléments de pros.js, du meilleur au moins bon)}], dans l'ordre de la liste ; sex ('m' ou 'f') :
+   *  celles d'un seul peloton. */
+  function teams(sex) {
     const Pr = PYR.pros, byTeam = new Map();
-    for (const it of Pr.all()) {
+    for (const it of Pr.all(sex)) {
       if (!byTeam.has(it.pro.team)) byTeam.set(it.pro.team, []);
       byTeam.get(it.pro.team).push(it);
     }
     return Object.keys(Pr.TEAMS).filter((k) => byTeam.has(k)).map((k) => ({
-      id: k, name: Pr.TEAMS[k], color: Pr.TEAM_COLORS[k] || '#6f6d66',
+      id: k, name: Pr.TEAMS[k], color: Pr.TEAM_COLORS[k] || '#6f6d66', sex: Pr.teamSex(k),
       riders: byTeam.get(k).slice().sort((a, b) => b.pro.level - a.pro.level || b.pro.wkg - a.pro.wkg),
     }));
   }
@@ -112,7 +113,7 @@
   /** Configuration vérifiée : équipe connue, coureurs de cette équipe (dans l'ordre de la liste), plans valides, nombre d'équipes adverses. */
   function normalize(cfg) {
     cfg = cfg || {};
-    const all = teams();
+    const all = teams(PYR.pros.teamSex(cfg.team));           // les adversaires d'une équipe féminine sont des équipes féminines
     const t = all.find((x) => x.id === cfg.team) || null;
     const out = { on: !!cfg.on && !!t, team: t ? t.id : '', riders: [], plans: {}, opp: clamp(Math.floor(Number(cfg.opp)), 0, all.length - 1), size: clamp(Math.floor(Number(cfg.size)), MIN_SIZE, MAX_SIZE) };
     if (!Number.isFinite(Number(cfg.opp))) out.opp = Math.min(9, all.length - 1);
@@ -136,12 +137,12 @@
    * Remplit une course (race.create) : l'équipe du joueur, puis les équipes adverses tirées au hasard (graine de la course), chacune avec ses
    * meilleurs coureurs et une ambition adaptée au parcours. opts : {cfg (voir normalize), rider (kit : position, casque…), bike, v0, controlled (id du coureur piloté)}.
    * Les coureurs sont des coureurs virtuels (stratégies) ; celui qui est piloté passe sous le contrôle du joueur. Renvoie
-   * {teams: [{index, id, name, color, own, ids}], own: [coureurs], controlled}.
+   * {teams: [{index, id, name, color, sex, own, ids}], own: [coureurs], controlled}.
    */
   function populate(race, opts) {
     const Race = PYR.race, Strat = PYR.strategy, Pr = PYR.pros;
     const cfg = normalize(Object.assign({}, opts.cfg, { on: true }));
-    const all = teams(), mine = all.find((x) => x.id === cfg.team);
+    const all = teams(Pr.teamSex(cfg.team)), mine = all.find((x) => x.id === cfg.team);
     if (!mine) throw new Error('Équipe inconnue : ' + cfg.team);
     const rnd = PYR.util.mulberry32((race.seed ^ 0x6a09e667) >>> 0), phyRnd = PYR.util.mulberry32((race.seed ^ 0x51ed270b) >>> 0);
     const draw = race.rnd;
@@ -161,7 +162,7 @@
         r.teamId = f.team.id; r.teamName = f.team.name; r.teamIndex = index; r.own = f.own;
         ids.push(it.id);
       }
-      info.push({ index, id: f.team.id, name: f.team.name, color: f.team.color, own: f.own, ids });
+      info.push({ index, id: f.team.id, name: f.team.name, color: f.team.color, sex: f.team.sex, own: f.own, ids });
       // l'équipe du joueur suit les plans qu'il a choisis ; les autres choisissent le leur d'après le parcours et leurs coureurs (strategy.js)
       layout.teams.push(f.own ? layoutFor(ids, f.plans) : { auto: ids });
     });

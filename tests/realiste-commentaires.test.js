@@ -210,3 +210,12 @@ test('commentaires : une voix coupée parle jusqu\'à ce que la suivante soit pr
   T._say(scene(true)); assert.equal(first.end, undefined); assert.equal(T.speaking, true); await arrive(); assert.ok(first.end > 0); assert.equal(T.playing.length, 1);
   ctx.currentTime += 10; T._say(scene(false)); ctx.currentTime += 9; await arrive(); assert.equal(T.speaking, false); assert.equal(T.busy, false);
 });
+
+test('commentaires d\'une course de femmes : chaque réplique qui parle des coureurs a sa version au féminin, dite par la même voix', async () => {
+  const { SCENES, FEMININE } = await imp('commentary-lines.js'), said = Object.values(SCENES).flat(2), byId = new Map(said.map((r) => [r.id, r]));
+  assert.ok(FEMININE.size > 300);
+  for (const [id, r] of FEMININE) { const o = byId.get(id); assert.ok(o, 'réplique ordinaire absente : ' + r.text); assert.equal(r.voice, o.voice, r.text); assert.notEqual(r.text, o.text); assert.doesNotMatch(r.text, /\b(coureurs?|équipiers?|sprinteurs|grimpeurs|hommes de tête)\b/i, r.text); }
+  // restent au masculin : l'histoire de la course et ses champions
+  const free = /19|dix-neuf cent|Une coureuse ou un coureur|Tom Simpson|en passant/;
+  for (const r of said) if (/\b(coureurs?|équipiers?|sprinteurs|grimpeurs|hommes de tête)\b/i.test(r.text) && !free.test(r.text)) assert.ok(FEMININE.has(r.id), 'sans version au féminin (commentaires/feminin.md) : ' + r.text);
+});

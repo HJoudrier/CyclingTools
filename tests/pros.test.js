@@ -12,15 +12,16 @@ test('coureurs World Tour : identifiants uniques, équipes et types connus, vale
   assert.ok(all.length >= 200, 'un peloton complet');
   assert.equal(new Set(all.map((x) => x.id)).size, all.length);
   for (const it of all) {
-    const r = it.data.rider;
+    const r = it.data.rider, f = r.sex === 'f', in_ = (v, a, b) => v >= a && v <= b;
+    assert.equal(r.sex, P.teamSex(it.pro.team), it.name + ' : sexe'); assert.equal(it.pro.sex, r.sex);
     assert.ok(P.TEAMS[it.pro.team], it.name + ' : équipe');
     assert.ok(P.TYPES[it.pro.type], it.name + ' : type');
-    assert.ok(r.weight >= 55 && r.weight <= 90 && r.height >= 160 && r.height <= 200, it.name + ' : morphologie');
-    assert.ok(r.cp / r.weight >= 4.8 && r.cp / r.weight <= 7.1, it.name + ' : PC en W/kg');
-    assert.ok(r.pmax / r.weight >= 13 && r.pmax / r.weight <= 26, it.name + ' : Pmax en W/kg');
-    assert.ok(r.wPrime >= 12 && r.wPrime <= 40, it.name + ' : W′');
+    assert.ok(f ? in_(r.weight, 40, 76) && in_(r.height, 150, 186) : in_(r.weight, 55, 90) && in_(r.height, 160, 200), it.name + ' : morphologie');
+    assert.ok(f ? in_(r.cp / r.weight, 4.2, 6.3) : in_(r.cp / r.weight, 4.8, 7.1), it.name + ' : PC en W/kg');
+    assert.ok(f ? in_(r.pmax / r.weight, 10, 20.5) : in_(r.pmax / r.weight, 13, 26), it.name + ' : Pmax en W/kg');
+    assert.ok(f ? in_(r.wPrime, 8, 25) : in_(r.wPrime, 12, 40), it.name + ' : W′');
     assert.ok(r.ftp < r.cp && r.ftp > 0.9 * r.cp, it.name + ' : FTP sous la PC');
-    assert.ok(r.physio.vo2max >= 65 && r.physio.vo2max <= 92 && r.physio.fI >= 38 && r.physio.fI <= 75, it.name + ' : carte physiologique');
+    assert.ok(in_(r.physio.vo2max, f ? 56 : 65, f ? 80 : 92) && r.physio.fI >= 38 && r.physio.fI <= 75, it.name + ' : carte physiologique');
     let last = Infinity;
     for (const d of Object.keys(r.records).map(Number).sort((a, b) => a - b)) { assert.ok(r.records[d] <= last, it.name + ' : courbe décroissante à ' + d); last = r.records[d]; }
   }
@@ -33,6 +34,16 @@ test('coureurs World Tour : les types se distinguent (grimpeur W/kg, rouleur W/C
   assert.ok(byName('Filippo Ganna').data.rider.cp > byName('Jonas Vingegaard').data.rider.cp, 'le rouleur est plus puissant en valeur absolue');
   assert.ok(P.wattsPerCdA(byName('Filippo Ganna')) > P.wattsPerCdA(byName('Sepp Kuss')), 'bon rapport W/CdA pour le rouleur');
   assert.ok(kg('Tadej Pogačar') > kg('Marco Haller'), 'le niveau compte dans un même type');
+});
+
+test('coureuses du World Tour : seize équipes de 2025, types au féminin, et les rapports entre elles se tiennent', () => {
+  const f = P.all('f'), m = P.all('m'); assert.equal(f.length + m.length, P.all().length); assert.ok(f.length >= 170, f.length + ' coureuses');
+  assert.equal(new Set(f.map((x) => x.pro.team)).size, 16);
+  for (const it of f) assert.ok(!m.some((x) => x.pro.team === it.pro.team), it.name);
+  const kg = (n) => byName(n).pro.wkg, pm = (n) => byName(n).data.rider.pmax;
+  assert.ok(kg('Demi Vollering') > kg('Lorena Wiebes') && pm('Lorena Wiebes') > pm('Demi Vollering'));
+  assert.ok(kg('Demi Vollering') < kg('Tadej Pogačar') && kg('Demi Vollering') > 5.5);
+  const said = f.map((x) => x.sub + ' ' + JSON.stringify(x.pro)).join(' '); assert.doesNotMatch(said, /Grimpeur\b|Puncheur\b|Sprinteur\b|Équipier\b/);
 });
 
 test('coureurs World Tour : un profil est exploitable par le moteur et retrouvé par son identifiant', () => {
@@ -91,4 +102,15 @@ test('coureurs World Tour : la version modifiée enregistrée dans la bibliothè
   P.setOverrides([]);
   assert.equal(P.find('pro:primoz-roglic').data.rider.cp, base);
   assert.ok(!P.find('pro:primoz-roglic').edited);
+});
+
+test('peloton du World Tour : une coureuse court contre des femmes, un coureur contre des hommes', () => {
+  const { PYR, makeProfile, setupFor, DEFAULT_RIDER, DEFAULT_BIKE } = require('./helpers.js'), Race = PYR.race;
+  const prof = makeProfile([{ len: 4000, grade: 0 }, { len: 3000, grade: 0.05 }]);
+  for (const sex of ['f', 'm']) for (const level of ['worldtour', 'worldtour-top']) {
+    const race = Race.create({ course: setupFor(prof).course, rules: {}, seed: 3, gustSeed: 1, cps: [] });
+    const bots = Race.addBots(race, { n: 20, level, rider: Object.assign({}, DEFAULT_RIDER, { name: 'Moi', sex }), bike: DEFAULT_BIKE, v0: 0 });
+    assert.equal(bots.length, 20);
+    for (const r of bots) { assert.equal(r.sex, sex, r.name); assert.equal(P.find(P.all().find((x) => x.name === r.name).id).data.rider.sex, sex, r.name); }
+  }
 });

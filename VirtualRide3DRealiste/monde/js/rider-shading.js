@@ -48,6 +48,13 @@ export function faceTraits(h, out = [], o = 0) {
   return out;
 }
 
+/**
+ * Du visage moyen des coureurs à celui des coureuses, trait par trait : joues plus pleines, yeux plus grands et moins écartés, mâchoire, menton et nez
+ * plus fins, bas du visage plus court, pommettes et sourcils plus hauts. Mesuré sur les photos des deux pelotons (sourire retiré), un peu accentué ;
+ * les arcades, la bosse du nez et les lèvres, que la mesure ne voit pas, sont réglées à l'œil.
+ */
+export const FACE_F = [-0.25, 0, -0.2, 0.5, -0.4, -0.5, -0.55, -0.6, -0.6, -0.1, 0.4, -0.2, 0.5, 0, 0.9, 0];
+
 /** Déplacement (côté, haut, avant, m) d'un point q du visage selon les traits a, b, c, e du coureur (textels 7 à 10 de son état). */
 const FACE_MOVE = /* glsl */`
 const float EYE_IN = -0.95;      // écart des yeux de la tête modelée, ramené à la moyenne (la peau et le globe ensemble)
@@ -269,9 +276,10 @@ vec3 skinSurface(vec3 tone, float px, vec4 s0, vec4 s3, int code, bool ok) {
       zone *= smoothstep(0.75, 1.15, length(vec2(ax / 0.0245, (u + 0.0716) / 0.0098)));                                     // les lèvres restent nues
       hair = max(hair, zone * min(1.0, 0.12 + 1.3 * dense) * mix(0.55 + 0.45 * n, 1.0, dense)); h += 0.0013 * zone * dense * dense;
     }
+    float fem = step(9.5, mod(vLook.w, 20.0));
     // sourcils : une courbe douce, épaisse vers le nez, qui s'affine et redescend vers la tempe
     float bx = clamp((ax - 0.0145) / 0.0335, 0.0, 1.0), by = u - 0.0212 - 0.0016 * rowState(10, int(vSkinTone.w + 0.5)).z - 0.0008 - 0.0034 * sin(2.15 * bx + 0.42);
-    float brow = (1.0 - smoothstep(0.35, 1.0, abs(by) / (0.0043 * (1.0 + 0.38 * own.w) * mix(1.0, 0.42, bx * bx)))) * smoothstep(0.0125, 0.0175, ax) * smoothstep(0.049, 0.043, ax) * step(0.05, f) * (0.72 + 0.28 * n);
+    float brow = (1.0 - smoothstep(0.35, 1.0, abs(by) / (0.0043 * (1.0 - 0.2 * fem) * (1.0 + 0.38 * own.w) * mix(1.0, 0.42, bx * bx)))) * smoothstep(0.0125, 0.0175, ax) * smoothstep(0.049, 0.043, ax) * step(0.05, f) * (0.72 + 0.28 * n);
     hair = max(hair, brow * 0.92); c *= 1.0 - 0.4 * brow;
     // lèvres et intérieur de la bouche : la bande étroite de la commissure s'étire quand la mâchoire descend
     float thin = 0.5 - 0.5 * rowState(10, int(vSkinTone.w + 0.5)).x;
@@ -279,7 +287,7 @@ vec3 skinSurface(vec3 tone, float px, vec4 s0, vec4 s3, int code, bool ok) {
     float mx = clamp(ax / 0.0238, 0.0, 1.0), lv = u + 0.0716 - 0.0017 * mx * mx, full = 1.06 * mix(1.14, 0.76, thin);
     float upper = 0.0086 * full * (1.0 - pow2(mx)) * (0.9 + 0.22 * exp(-pow2((ax - 0.005) / 0.004))), lower = 0.0096 * full * (1.0 - mx * mx * mx);
     float lip = (1.0 - smoothstep(0.72, 1.12, lv > 0.0 ? lv / max(upper, 0.0004) : -lv / max(lower, 0.0004))) * smoothstep(0.0245, 0.0215, ax) * smoothstep(0.075, 0.084, f);
-    c = mix(c, c * (lv > 0.0 ? vec3(0.82, 0.53, 0.52) : vec3(0.93, 0.61, 0.59)), lip * 0.8);
+    c = mix(c, c * (lv > 0.0 ? vec3(0.82, 0.53, 0.52) : vec3(0.93, 0.61, 0.59)) * mix(vec3(1.0), vec3(1.04, 0.86, 0.88), fem), lip * (0.8 + 0.12 * fem));
     // bouche fermée : un simple trait d'ombre entre les lèvres ; il devient l'intérieur sombre de la bouche quand la mâchoire descend
     float open = smoothstep(0.012, 0.05, rowState(2, int(vSkinTone.w + 0.5)).x);
     float mo = smoothstep(0.0214, 0.0188, ax) * (1.0 - smoothstep(0.0003 + 0.0002 * open, 0.0011 + 0.0002 * open, abs(lv - 0.0004 * (1.0 - open) * (1.0 - exp(-pow2(ax / 0.004)))))) * step(0.06, f) * (0.55 + 0.45 * open);

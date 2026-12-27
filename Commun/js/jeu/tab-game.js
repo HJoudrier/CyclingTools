@@ -523,7 +523,7 @@
       el.appendChild(key(G.team ? G.me.color : th.s2, G.team ? `${G.me.name} (piloté)` : 'Toi'));
       for (const g of G.ghosts) el.appendChild(key(g.color, g.name));
       const bots = G.race ? G.race.riders.filter((r) => r !== G.me) : [];
-      if (bots.length > MAX_LEGEND) el.appendChild(h('span', { class: 'key' }, G.team ? `${bots.length} autres coureurs` : `${bots.length} coureurs virtuels`)); // trop pour les nommer tous
+      if (bots.length > MAX_LEGEND) el.appendChild(h('span', { class: 'key' }, G.team ? `${bots.length} autres ${T.word(2)}` : `${bots.length} ${T.word(2)} ${T.fem() ? 'virtuelles' : 'virtuels'}`)); // trop pour les nommer tous
       else for (const r of bots) el.appendChild(key(r.color, r.name));
       if (G.mode === 'live' && PYR.live) for (const o of PYR.live.opponents()) el.appendChild(key(o.color, o.name));
     },
@@ -657,8 +657,8 @@
       const formText = form ? ` Forme du jour : ${form.label} (PC −${U.fmt((1 - form.cpK) * 100, 1)} %, HIE −${U.fmt((1 - form.wK) * 100, 1)} %).` : '';
       if (isLive) setStatus('Course en direct : le départ est donné automatiquement à l\'heure prévue.' + formText);
       else if (G.mode === 'challenge') setStatus((G.ghosts.length ? `Défi : ${G.ghosts.length} fantôme${G.ghosts.length > 1 ? 's' : ''} à battre. Ton arrivée sera ajoutée au classement.` : 'Défi : sois le premier à poser un temps !') + formText);
-      else if (G.team) setStatus(`Prêt ! ${G.team.teams[0].name} : ${G.team.own.length} coureur${G.team.own.length > 1 ? 's' : ''} dans un peloton de ${race.riders.length} ; tu pilotes ${G.me.name}. Bascule sur un autre coureur en cliquant sa vignette ou avec N (Maj+N : le précédent).` + formText);
-      else if (nBots) setStatus(`Prêt ! ${nBots} coureur${nBots > 1 ? 's' : ''} virtuel${nBots > 1 ? 's' : ''} au départ (${nBots + 1} avec toi) : reste dans les roues, prends des relais, attaque… (touches 1 à 9 et S${rules.peloton ? ' ; ← → pour changer de rang, Z pour le zoom peloton' : ''}).` + formText);
+      else if (G.team) setStatus(`Prêt ! ${G.team.teams[0].name} : ${G.team.own.length} ${T.word(G.team.own.length)} dans un peloton de ${race.riders.length} ; tu pilotes ${G.me.name}. Bascule sur ${T.fem() ? 'une autre' : 'un autre'} ${T.word()} en cliquant sa vignette ou avec N (Maj+N : ${T.fem() ? 'la précédente' : 'le précédent'}).` + formText);
+      else if (nBots) setStatus(`Prêt ! ${nBots} ${T.word(nBots)} ${T.fem() ? 'virtuelle' : 'virtuel'}${nBots > 1 ? 's' : ''} au départ (${nBots + 1} avec toi) : reste dans les roues, prends des relais, attaque… (touches 1 à 9 et S${rules.peloton ? ' ; ← → pour changer de rang, Z pour le zoom peloton' : ''}).` + formText);
       else setStatus((p ? 'Prêt ! Bats le fantôme de la stratégie optimale.' : 'Prêt ! (Calcule la stratégie dans l\'page Pacing optimal pour affronter un fantôme.)') + formText);
       if (store.state.ui.tab === 'game') {
         T.focus(true);
@@ -1114,7 +1114,7 @@
           const s = r.finished ? L : Math.min(L, ext === undefined ? r.prevS + (r.st.s - r.prevS) * f : r.st.s + r.st.v * ext);
           const at = T.pose(r, f, ext);
           const y = at ? at.y : r.lat ? (ext === undefined ? r.lat.prevY + (r.lat.y - r.lat.prevY) * f : r.lat.y) : undefined;
-          out.push({ id: r.id, name: r.name, color: r.color, s, y, at, v: r.st.v, P: r.lastP, po: r.posture.id, time: r.finished ? r.time : null, bot: true, stopped: !!r.incident, strat: r.strat || undefined, own: !!r.own });
+          out.push({ id: r.id, name: r.name, color: r.color, sex: r.sex, s, y, at, v: r.st.v, P: r.lastP, po: r.posture.id, time: r.finished ? r.time : null, bot: true, stopped: !!r.incident, strat: r.strat || undefined, own: !!r.own });
         }
       }
       if (G.mode === 'live' && PYR.live) {
@@ -1174,25 +1174,25 @@
         if (G.team) for (const r of G.team.own) mates.set(r.id, { e: r.fuel ? Fu.status(r.fuel).energy : undefined, w: r.st.wbal / Math.max(1, PYR.sim.w0Of(r.ctx, r.st)) });
         G.feel = { at: nowMs, hr: fs && Number.isFinite(fs.hr) ? fs.hr : undefined, e: fs ? fs.energy : undefined, mates };
       }
-      const mate = (id) => G.feel.mates.get(id);
+      const mate = (id) => G.feel.mates.get(id), sex = G.team ? me.sex : store.state.rider.sex === 'f' ? 'f' : 'm';   // en équipe, celui du coureur piloté
       PYR.view3d.publish({
         course: G.ctx.course, cps: G.cps, feed: G.feed, t,
         k: T.effScale(timeScale()),
         run: G.running && !G.finished && performance.now() >= G.holdUntil,
         me: {
-          id: meId(), name: myName(), color: G.team ? G.me.color : myColor(), bc: store.state.game.paint || undefined, kind: source(), s, y, v: at && at.roll ? at.roll : me.incident ? 0 : me.st.v, P: G.lastP, w: me.st.wbal / G.ctx.w0,
+          id: meId(), name: myName(), color: G.team ? G.me.color : myColor(), sex, bc: store.state.game.paint || undefined, kind: source(), s, y, v: at && at.roll ? at.roll : me.incident ? 0 : me.st.v, P: G.lastP, w: me.st.wbal / G.ctx.w0,
           hr: G.feel.hr, e: G.feel.e, own: !!G.team,
           dr: me.draft && me.draft.k > 0 && me.draft.k < 1 ? 1 - me.draft.k : 0, po: me.posture ? me.posture.id : undefined, st: !!me.incident && !(at && at.roll), fin: !!me.finished, cp: G.ctx.cp,
           h: at ? at.h : undefined, b: at ? at.b : undefined, fl: at ? at.fl : undefined,
           free: (me.lat && me.lat.manual) || (at && at.out) ? 1 : 0, // trajectoire manuelle : la vue le laisse aller sur le bas-côté
           // ton vélo et ta tenue en 3D, ceux de la vitrine du magasin
-          gear: PYR.gearArt ? PYR.gearArt.gear3d({ rider: store.state.rider, bike: store.state.bike, picks: store.state.shop || {} }) : undefined,
+          gear: PYR.gearArt ? PYR.gearArt.gear3d({ rider: Object.assign({}, store.state.rider, { sex }), bike: store.state.bike, picks: store.state.shop || {} }) : undefined,
         },
         others: others.map((o) => {
           // fantôme (plan optimal, défi) : sa vitesse d'après sa trace ; il est arrivé quand son temps est passé
           const ghost = !o.bot && !o.live;
           return {
-            id: o.id, name: o.name, color: o.color, kind: o.bot ? 'bot' : o.live ? o.kind || 'avatar' : 'ghost', s: o.s, y: o.y, P: o.P, po: o.po,
+            id: o.id, name: o.name, color: o.color, sex: o.sex, kind: o.bot ? 'bot' : o.live ? o.kind || 'avatar' : 'ghost', s: o.s, y: o.y, P: o.P, po: o.po,
             v: ghost ? Math.max(0, R.tracePosAt(o.trace, t + 1) - o.s) : o.at && o.at.roll ? o.at.roll : o.v, st: o.stopped && !(o.at && o.at.roll), h: o.at ? o.at.h : undefined, b: o.at ? o.at.b : undefined, fl: o.at ? o.at.fl : undefined, free: o.at && o.at.out ? 1 : 0,
             fin: ghost ? t >= o.time : o.time !== null && o.time !== undefined,
             own: o.own && mate(o.id) ? true : undefined, e: o.own && mate(o.id) ? mate(o.id).e : undefined, w: o.own && mate(o.id) ? mate(o.id).w : undefined,
@@ -1288,12 +1288,12 @@
       G.boardToggled = false;
       D.clear(table);
       table.appendChild(h('thead', null, h('tr', null,
-        h('th', null, '#'), h('th', null, 'Coureur'), h('th', { class: 'r', title: 'Écart avec toi en temps' }, 'Temps'), h('th', { class: 'r', title: 'Écart avec toi en distance' }, 'Distance'), h('th', { class: 'r' }, 'km/h'))));
+        h('th', null, '#'), h('th', null, T.fem() ? 'Coureuse' : 'Coureur'), h('th', { class: 'r', title: 'Écart avec toi en temps' }, 'Temps'), h('th', { class: 'r', title: 'Écart avec toi en distance' }, 'Distance'), h('th', { class: 'r' }, 'km/h'))));
       const body = h('tbody');
       let prev = -1;
       rows.forEach((r, i) => {
         if (!keep.has(i)) return;
-        if (prev >= 0 && i > prev + 1) body.appendChild(h('tr', { class: 'skip' }, h('td', { colspan: '5' }, `… ${i - prev - 1} autre${i - prev - 1 > 1 ? 's' : ''} coureur${i - prev - 1 > 1 ? 's' : ''}`)));
+        if (prev >= 0 && i > prev + 1) body.appendChild(h('tr', { class: 'skip' }, h('td', { colspan: '5' }, `… ${i - prev - 1} autre${i - prev - 1 > 1 ? 's' : ''} ${T.word(i - prev - 1)}`)));
         prev = i;
         let tCell, dCell;
         if (r.me) { tCell = '—'; dCell = r.fin ? `arrivé ${U.fmtClock(r.time)}` : `km ${U.fmt(r.s / 1000, 2)}`; }
@@ -2263,13 +2263,18 @@
       T.renderStats();
     },
 
+    /** Course de femmes : tous les coureurs de la partie en sont. */
+    fem() { return !!G.race && G.race.riders.length > 0 && G.race.riders.every((r) => r.sex === 'f'); },
+    /** « coureur » ou « coureuse », au pluriel à partir de deux. */
+    word(n) { return (T.fem() ? 'coureuse' : 'coureur') + (n > 1 ? 's' : ''); },
+
     /** Classement final contre les coureurs virtuels (on les laisse finir leur course), avec points et montagne. */
     renderRaceResults(box) {
       Race.runToEnd(G.race);
       const res = Race.results(G.race);
       const rank = res.indexOf(G.me) + 1;
       const best = res[0].finished ? res[0].time : NaN;
-      if (!G.team) box.appendChild(h('div', { style: { marginTop: '6px', fontWeight: '650' } }, rank === 1 ? `Victoire ! Tu gagnes devant ${res.length - 1} coureur${res.length > 2 ? 's' : ''} virtuel${res.length > 2 ? 's' : ''}.` : `Tu termines ${rank}ᵉ sur ${res.length}.`));
+      if (!G.team) box.appendChild(h('div', { style: { marginTop: '6px', fontWeight: '650' } }, rank === 1 ? `Victoire ! Tu gagnes devant ${res.length - 1} ${T.word(res.length - 1)} ${T.fem() ? 'virtuelle' : 'virtuel'}${res.length > 2 ? 's' : ''}.` : `Tu termines ${rank}ᵉ sur ${res.length}.`));
       const cps = G.cps, act = Cl.active(cps), hasKom = act && cps.some((c) => c.type === 'kom');
       const sd = act ? Race.standings(G.race) : null;
       const worn = sd ? CV.holders(sd, true) : new Map();

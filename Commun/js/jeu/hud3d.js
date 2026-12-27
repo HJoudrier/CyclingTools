@@ -380,7 +380,7 @@
     const box = E.pops.team;
     D.clear(box);
     E.mates = [];
-    box.append(h('div', { class: 'h3-pophead' }, 'Touche un coureur pour le piloter, le casque pour lui donner un ordre'));
+    box.append(h('div', { class: 'h3-pophead' }, T.fem() ? 'Touche une coureuse pour la piloter, le casque pour lui donner un ordre' : 'Touche un coureur pour le piloter, le casque pour lui donner un ordre'));
     for (const r of G.team ? G.team.own : []) {
       const ph = tint(h('span', { class: 'tg-photo h3-photo' }, initials(r.name)), r.color || G.team.teams[0].color);
       const m = { r, sub: h('small'), aer: h('i', { class: 'e' }), ana: h('i', { class: 'w' }) };
@@ -569,7 +569,7 @@
   function renderTop(s) {
     const team = !!G.team, me = G.me, p = S.pos.get(me.id) || s.rank;
     E.posBtn.hidden = !(p && s.total > 1);
-    if (!E.posBtn.hidden) { if (E.rankN.dataset.p !== String(p)) { E.rankN.dataset.p = String(p); D.clear(E.rankN); E.rankN.append(String(p), h('sup', null, p === 1 ? 'er' : 'e')); } txt(E.rankT, `/ ${s.total}`); }
+    if (!E.posBtn.hidden) { if (E.rankN.dataset.p !== String(p)) { E.rankN.dataset.p = String(p); D.clear(E.rankN); E.rankN.append(String(p), h('sup', null, p === 1 ? (T.fem() ? 're' : 'er') : 'e')); } txt(E.rankT, `/ ${s.total}`); }
     E.team.hidden = !team;
     E.root.toggleAttribute('data-team', team);
     E.side.classList.toggle('team', team);
@@ -684,7 +684,7 @@
     if (S.pop !== 'rank') return;
     const box = E.pops.rank, list = h('ol', { class: 'h3-rank-list' });
     D.clear(box);
-    box.append(h('div', { class: 'h3-pophead' }, `Étape · ${rows.length} coureurs`), list);
+    box.append(h('div', { class: 'h3-pophead' }, `Étape · ${rows.length} ${T.word(rows.length)}`), list);
     if (!rows.length) return;
     const lead = rows[0], mine = new Set(riders().map((r) => r.id)), isMine = (x) => x.me || mine.has(x.id);
     const gapOf = (x) => {

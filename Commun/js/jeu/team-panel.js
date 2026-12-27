@@ -33,19 +33,19 @@
     D.clear(box);
     box.hidden = !team;
     if (!team) return;
-    const info = team.teams[0];
+    const info = team.teams[0], f = info.sex === 'f';
     box.appendChild(h('header', null,
       h('h3', null, tint(h('i', { class: 'tg-dot' }), info.color), info.name),
-      h('span', { class: 'hint' }, 'Clique un coureur ou touche N (Maj+N : le précédent) pour le piloter.')));
-    const list = h('div', { class: 'tp-list', role: 'list', 'aria-label': 'Coureurs de ton équipe' });
+      h('span', { class: 'hint' }, f ? 'Clique une coureuse ou touche N (Maj+N : la précédente) pour la piloter.' : 'Clique un coureur ou touche N (Maj+N : le précédent) pour le piloter.')));
+    const list = h('div', { class: 'tp-list', role: 'list', 'aria-label': f ? 'Coureuses de ton équipe' : 'Coureurs de ton équipe' });
     team.own.forEach((r, i) => {
       const ph = tint(h('span', { class: 'tg-photo' }, initials(r.name)), info.color);
       photo(ph, r.name);
       const c = {
         r,
         speed: h('b', null, '–'), power: h('b', null, '–'), rank: h('b', null, '–'), gap: h('b', null, '–'),
-        wbal: h('i'), energy: h('i'), state: h('span'), goal: h('small'), badge: h('span', { class: 'tp-badge' }, 'piloté'),
-        sel: h('select', { 'aria-label': `Plan de ${r.name}`, title: 'Le plan du coureur quand tu ne le pilotes pas',
+        wbal: h('i'), energy: h('i'), state: h('span'), goal: h('small'), badge: h('span', { class: 'tp-badge' }, f ? 'pilotée' : 'piloté'),
+        sel: h('select', { 'aria-label': `Plan de ${r.name}`, title: f ? 'Le plan de la coureuse quand tu ne la pilotes pas' : 'Le plan du coureur quand tu ne le pilotes pas',
           onclick: (e) => e.stopPropagation(), onkeydown: (e) => e.stopPropagation(),
           onchange: (e) => { TG().setPlan(game().race, r.id, e.target.value); update(true); } },
           TG().ROLE_CHOICES.map((x) => h('option', { value: x.id, title: x.info }, x.label))),

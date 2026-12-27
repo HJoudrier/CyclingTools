@@ -189,6 +189,9 @@
     if (it && it.pro) return proSay(it);
     return [w ? fmt(w, w % 1 ? 1 : 0) + ' kg' : '', f ? fmt(f) + ' W au seuil' : ''].filter(Boolean).join(', ') || 'Profil à compléter dans Préparer';
   }
+  /** Femmes ou hommes, dans le choix d'une équipe ou d'une star : le peloton regardé, au départ celui du coureur ou de l'équipe choisis. */
+  const peloton = () => S.sexe || (team() ? team().sex : ((P.athlete(S.p) || { data: {} }).data.rider || {}).sex === 'f' ? 'f' : 'm');
+  const pelotons = () => h('div', { class: 'rangs' }, segments([['Femmes', 'f'], ['Hommes', 'm']].map(([t, x]) => [t, peloton() === x, () => { S.sexe = x; render(); }])));
   const proSay = (it) => `${PYR.pros.TEAMS[it.pro.team] || ''}, ${it.pro.typeLabel.toLowerCase()}, ${fmt(it.pro.wkg, 1)} W par kilo`;
   const team = () => (S.p.team.on ? TG.findTeam(S.p.team.team) : null);
   const riderName = (it) => (it ? cleanName(it) || 'Toi' : 'Toi');
@@ -197,22 +200,22 @@
   function panelCoureur() {
     const t = team(), cur = P.athlete(S.p), curId = P.athleteId(S.p);
     if (S.sub === 'equipes') {
-      return { title: 'Choisis ton équipe', say: 'Tu mènes huit coureurs, et tu passes de l’un à l’autre en course.', bg: 'peloton', back: true, opts: TG.teams().map((x) => ({
+      return { title: 'Choisis ton équipe', say: peloton() === 'f' ? 'Tu mènes huit coureuses, et tu passes de l’une à l’autre en course.' : 'Tu mènes huit coureurs, et tu passes de l’un à l’autre en course.', bg: 'peloton', back: true, extra: pelotons, opts: TG.teams(peloton()).map((x) => ({
         id: x.id, name: x.name, say: x.riders.slice(0, 2).map((r) => r.name).join(', '), letters: x.id.slice(0, 3), color: x.color, on: !!t && t.id === x.id,
         act: () => { S.sub = null; set({ team: TG.normalize(Object.assign({}, S.p.team, { on: true, team: x.id }, t && t.id === x.id ? {} : { riders: [], plans: {} })) }); } })) };
     }
     if (S.sub === 'stars') {
-      const all = PYR.pros.all().slice().sort((a, b) => b.pro.level - a.pro.level || b.pro.wkg - a.pro.wkg);
-      return { title: 'Choisis une star', say: `${all.length} coureurs du World Tour, avec leur puissance estimée.`, bg: 'peloton', back: true, search: 'Chercher un nom ou une équipe', opts: all.map((it) => proRow(it, !t && it.id === curId)) };
+      const all = PYR.pros.all(peloton()).slice().sort((a, b) => b.pro.level - a.pro.level || b.pro.wkg - a.pro.wkg);
+      return { title: 'Choisis une star', say: `${all.length} ${peloton() === 'f' ? 'coureuses' : 'coureurs'} du World Tour, avec leur puissance estimée.`, bg: 'peloton', back: true, extra: pelotons, search: 'Chercher un nom ou une équipe', opts: all.map((it) => proRow(it, !t && it.id === curId)) };
     }
     const mine = C.items('athlete').map((it) => ({ id: it.id, name: riderName(it), say: riderSay(it), photoSrc: it.data.rider && it.data.rider.avatar, letters: initials(riderName(it)), on: !t && it.id === curId, act: () => set({ athlete: it.id, team: Object.assign({}, S.p.team, { on: false }) }) }));
     if (!mine.length) mine.push({ id: '', name: 'Toi', say: '72 kg, 250 W au seuil : à régler dans Préparer', img: IMG('heros'), on: !t && !cur, act: () => set({ athlete: '', team: Object.assign({}, S.p.team, { on: false }) }) });
     if (!t && cur && cur.pro && !mine.some((o) => o.id === cur.id)) mine.unshift(proRow(cur, true));
     return {
-      title: 'Choisis ton coureur', say: t ? `${t.name} : tu mènes ${S.p.team.riders.length || 8} coureurs.` : `${riderName(cur)}. ${cur ? riderSay(cur) : '72 kg, 250 W au seuil'}.`, bg: t ? 'peloton' : 'heros',
+      title: 'Choisis ton coureur', say: t ? `${t.name} : tu mènes ${S.p.team.riders.length || 8} ${t.sex === 'f' ? 'coureuses' : 'coureurs'}.` : `${riderName(cur)}. ${cur ? riderSay(cur) : '72 kg, 250 W au seuil'}.`, bg: t ? 'peloton' : 'heros',
       opts: mine.concat([
         { id: 'equipes', name: t ? t.name : 'Une équipe entière', say: t ? 'Changer d’équipe' : 'Tu passes d’un coureur à l’autre', img: IMG('peloton'), on: !!t, act: () => open('coureur', 'equipes') },
-        { id: 'stars', name: 'Une star du World Tour', say: `${PYR.pros.RIDERS.length} profils`, img: IMG('marmottes'), act: () => open('coureur', 'stars') },
+        { id: 'stars', name: 'Une star du World Tour', say: `${PYR.pros.RIDERS.length} profils, femmes et hommes`, img: IMG('marmottes'), act: () => open('coureur', 'stars') },
         { id: 'new', name: 'Ajouter un coureur', say: 'Ton poids, ta puissance, ta courbe record', icon: 'coureur', href: ROOT + 'PaceYourRide/bibliotheque.html' }]),
     };
   }
@@ -262,7 +265,7 @@
     const st = P.kit(S.p), t = team(), tall = innerWidth <= 700 && innerHeight > 520;
     // le visage du coureur choisi (ou du premier de l'équipe) : la vitrine le reconnaît à son nom
     const first = t && C.find('athlete', S.p.team.riders[0] || TG.defaultSelection(t.id)[0]), who = first && first.name ? first.name : st.rider.name || '';
-    const msg = { pyr3d: 1, type: 'gear', name: String(who), gear: PYR.gearArt.gear3d({ rider: st.rider, bike: st.bike, picks: st.shop }), color: t ? t.color : P.jersey(S.p) || Kit.JERSEYS[0][0], bikeColor: S.p.gear.paint, bg: STUDIO, dark: true,
+    const msg = { pyr3d: 1, type: 'gear', name: String(who), gear: PYR.gearArt.gear3d({ rider: Object.assign({}, st.rider, t ? { sex: t.sex } : {}), bike: st.bike, picks: st.shop }), color: t ? t.color : P.jersey(S.p) || Kit.JERSEYS[0][0], bikeColor: S.p.gear.paint, bg: STUDIO, dark: true,
       shift: tall ? [0, 0.05] : [0.2, 0.05], dist: tall ? 10 : 4.3 };
     const key = JSON.stringify(msg);
     if (key !== V3.sent) { V3.sent = key; V3.frame.contentWindow.postMessage(msg, '*'); }
@@ -275,6 +278,9 @@
 
   /* ---------- adversaires ---------- */
 
+  const FEM = [[/coureurs/g, 'coureuses'], [/Seul avec/, 'Seule avec'], [/professionnels tirés/, 'professionnelles tirées'], [/les meilleurs\b/, 'les meilleures']];
+  /** Une phrase, au féminin quand la partie se joue avec une coureuse. */
+  const fem = (t) => (peloton() === 'f' ? FEM.reduce((x, [a, b]) => x.replace(a, b), t) : t);
   const RIVALS = [
     { bots: 0, level: null, name: 'Personne', say: 'Seul avec le paysage', img: 'heros' },
     { bots: 5, level: 'equal', name: 'Une échappée', say: '5 coureurs de ton niveau', img: 'marmottes' },
@@ -287,14 +293,14 @@
   function rivals() {
     if (team()) { const o = S.p.team.opp, r = TEAM_RIVALS.find((x) => x[0] === o); return { name: r ? r[1] : `${o} équipes`, say: r ? r[2] : 'Réglé dans les détails' }; }
     const r = RIVALS.find((x) => x.bots === S.p.bots && (x.level === null || x.level === S.p.level));
-    return r || { custom: true, name: `${S.p.bots} coureur${S.p.bots > 1 ? 's' : ''}`, say: LEVEL[S.p.level], img: 'peloton' };
+    return r || { custom: true, name: `${S.p.bots} ${peloton() === 'f' ? 'coureuse' : 'coureur'}${S.p.bots > 1 ? 's' : ''}`, say: LEVEL[S.p.level], img: 'peloton' };
   }
   function panelRivaux() {
     const now = rivals(), t = team();
     const opts = t
       ? TEAM_RIVALS.map(([n, name, say, img]) => ({ id: 't' + n, name, say, img: IMG(img), on: S.p.team.opp === n, act: () => set({ team: Object.assign({}, S.p.team, { opp: n }) }) }))
-      : (now.custom ? [now] : []).concat(RIVALS).map((r) => ({ id: `${r.bots}-${r.level}`, name: r.name, say: r.say, img: IMG(r.img), on: r === now, act: () => set(r.custom ? {} : { bots: r.bots, level: r.level || S.p.level }) }));
-    return { title: 'Choisis tes adversaires', say: `${now.name}. ${now.say.charAt(0).toUpperCase() + now.say.slice(1)}.`, bg: 'peloton', opts };
+      : (now.custom ? [now] : []).concat(RIVALS).map((r) => ({ id: `${r.bots}-${r.level}`, name: r.name, say: fem(r.say), img: IMG(r.img), on: r === now, act: () => set(r.custom ? {} : { bots: r.bots, level: r.level || S.p.level }) }));
+    return { title: 'Choisis tes adversaires', say: fem(`${now.name}. ${now.say.charAt(0).toUpperCase() + now.say.slice(1)}.`), bg: 'peloton', opts };
   }
 
   /* ---------- style, casque, pédales ---------- */
@@ -430,7 +436,7 @@
     const again = keep.o !== undefined ? $$('.op [data-o]', box).find((x) => x.dataset.o === keep.o) || on : keep.k ? $(`#tuiles [data-k="${keep.k}"]`) : null;
     if (again) again.focus({ preventScroll: true });
   }
-  function open(tab, sub) { S.tab = tab; S.sub = sub || null; S.q = ''; S.help = ''; render(); }
+  function open(tab, sub) { S.tab = tab; S.sub = sub || null; S.q = ''; S.sexe = ''; S.help = ''; render(); }
 
   /* ---------- la course ---------- */
 

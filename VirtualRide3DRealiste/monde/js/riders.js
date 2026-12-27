@@ -12,7 +12,7 @@ import { take } from './figure-store.js';
 import { packGeometry } from './geo-pack.js';
 import { restJoints, restInverse, morphology } from './body.js';
 import { buildBike, plan, normGear } from './bike.js';
-import { bodyMaterial, faceTraits, kitAtlas, packTint, COL, ST, ROW_W } from './rider-shading.js';
+import { bodyMaterial, faceTraits, FACE_F, kitAtlas, packTint, COL, ST, ROW_W } from './rider-shading.js';
 import { bikeMaterial, veilGeometry, veilMaterial, PIECE } from './rider-bike.js';
 import { newState, advance, poseRider } from './rider-anim.js';
 import { attitude } from './attitude.js';
@@ -284,12 +284,13 @@ export class Riders {
     return a;
   }
 
-  /** Le visage du coureur : le sien s'il court au World Tour (js/pro-faces.js), sinon celui tiré de son identité. */
-  _face(a, name) {
-    a.faceOf = name;
+  /** Le visage du coureur : le sien s'il court au World Tour (js/pro-faces.js), sinon celui tiré de son identité ; les traits d'une coureuse partent du visage moyen des femmes. */
+  _face(a, name, sex) {
+    a.faceOf = name; a.sex = sex;
     const p = proFace(name);
     a.pro = !!p; a.hues = p ? p.look : NO_LOOK; a.skin = p ? hex(p.skin) : SKINS[a.h % SKINS.length];
     a.face = p ? p.face : faceTraits(a.h);
+    if (sex === 'f') a.face = a.face.map((v, i) => v + FACE_F[i]);
     const code = proTeam(name); a.team = KITS[code] ? code : '';
     a.colSrc = '';
   }
@@ -357,7 +358,7 @@ export class Riders {
       const a = this.state.get(o.id) || this._newState(o);
       const sex = o.sex === 'f' || (o.sex === undefined && this.meGear.sex === 'f') ? 'f' : 'm';
       const M = isMe && meM ? meM : this._botModel(sex, a.h % 3 === 0 ? 1 : 0);
-      if (o.name !== a.faceOf) this._face(a, o.name);
+      if (o.name !== a.faceOf || a.sex !== M.G.sex) this._face(a, o.name, M.G.sex);
       this._paint(a, o, isMe, M.G.sex);
       // cap, inclinaison dans les virages, pente
       const yaw0 = Math.atan2(tx, tz), turn = (s) => { const p = path.sample(s, this._pq2), d = Math.atan2(p.tx, p.tz) - yaw0; return d > Math.PI ? d - 2 * Math.PI : d < -Math.PI ? d + 2 * Math.PI : d; };
