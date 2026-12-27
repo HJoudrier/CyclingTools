@@ -1,11 +1,11 @@
 /* author : Hugo Joudrier-Faure */
 /* Wattlas — Course 3D : l'écran de course en plein écran. La vue 3D remplit la fenêtre, sans entête ni panneau latéral ; le HUD posé dessus
  * laisse libres la route et l'horizon. La même disposition sur téléphone (en paysage) et sur ordinateur :
- *   - en bas au centre, sans cadre : FC, puissance (et watts d'abri), vitesse en grand, pente, distance restante ;
+ *   - en bas au centre, sans cadre : pente, FC, puissance en grand (et watts d'abri), vitesse, distance ;
  *   - en bas à droite, le compteur d'effort : l'arc va de 0 à 150 % de la PC (trait blanc à 100 %, orange au-delà), − et + à ses deux bouts et,
  *     au milieu, Accélérer, à tapoter ; il devient Sprint à moins de 400 m d'une ligne ;
- *   - en bas à gauche, le compteur des réserves : aérobie (glycogène) en vert, anaérobie (W′) en rouge ; au milieu, Freiner en trajectoire
- *     manuelle, leurs valeurs en automatique (le pilote freine tout seul ; la touche F reste active) ;
+ *   - en bas à gauche, le compteur des réserves : aérobie (glycogène) en vert, anaérobie (W′) en rouge ; leurs valeurs en bas, dans l'ouverture ; au
+ *     milieu, Freiner en trajectoire manuelle, l'action en cours en automatique (le pilote freine tout seul ; la touche F reste active) ;
  *   - en haut à gauche, ta place (elle ouvre le classement) et, en équipe, le coureur piloté : ◀ ▶ vers le coéquipier le plus proche, son nom
  *     ouvre l'équipe (piloter un autre coureur, lui donner un ordre) ;
  *   - en haut à droite, la radio (l'action en cours ; elle ouvre la liste des actions) et ☰, le menu déroulant (trajectoire, caméra, son…).
@@ -82,6 +82,7 @@
     radio: ['M4 14v-2a8 8 0 0 1 16 0v2', 'M4 14a2 2 0 0 0 2 2h1v-5H6a2 2 0 0 0-2 2', 'M20 14a2 2 0 0 1-2 2h-1v-5h1a2 2 0 0 1 2 2', 'M18 16v1a4 4 0 0 1-4 4h-2'],
     full: ['M4 9V4h5', 'M20 9V4h-5', 'M4 15v5h5', 'M20 15v5h-5'],
     unfull: ['M9 4v5H4', 'M15 4v5h5', 'M9 20v-5H4', 'M15 20v-5h5'],
+    alert: ['M12 3 2 20h20z', 'M12 10v4', 'M12 17v.5'],
     rotate: ['M4 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z', 'M16 3a5 5 0 0 1 5 5', 'M19 8l2 0 0-2'],
   };
   const HEART = 'M12 21s-7.5-4.6-9.5-9.3C1 8 3.4 4.5 7 4.5c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.6 0 6 3.5 4.5 7.2C19.5 16.4 12 21 12 21z';
@@ -181,9 +182,12 @@
     E.brake.addEventListener('pointerdown', brake(true));
     for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) E.brake.addEventListener(ev, brake(false));
     E.aerPct = h('b'); E.anaPct = h('b');
-    E.aerBox = h('div', { class: 'h3-res h3-res-aer', title: 'Aérobie : le glycogène (endurance). Il baisse avec l\'effort ; à vide, c\'est la fringale. Manger le recharge.' }, E.aerPct, h('span', null, 'Aérobie'));
-    E.anaBox = h('div', { class: 'h3-res h3-res-ana', title: 'Anaérobie : la réserve W′. Elle se vide au-dessus de 100 % de la puissance critique et se recharge en dessous.' }, E.anaPct, h('span', null, 'Anaérobie'));
-    E.dialL = h('div', { class: 'h3-dial h3-dial-l h3-w-dials' }, ring(defs, arc(-HALF, HALF, 'h3-a-back'), E.aerOff, arc(HALF, 2, 'h3-a-off'), E.aer, E.ana), E.brake, h('div', { class: 'h3-ress' }, E.aerBox, E.anaBox));
+    E.aerBox = h('div', { class: 'h3-res h3-res-aer', title: 'Aérobie : le glycogène (endurance). Il baisse avec l\'effort ; à vide, c\'est la fringale. Manger le recharge.' }, E.aerPct);
+    E.anaBox = h('div', { class: 'h3-res h3-res-ana', title: 'Anaérobie : la réserve W′. Elle se vide au-dessus de 100 % de la puissance critique et se recharge en dessous.' }, E.anaPct);
+    // en trajectoire automatique, Freiner ne sert pas : sa place montre l'action en cours, et ce qu'il en reste
+    E.nowIco = h('span', { class: 'h3-core-ico' }); E.nowTxt = h('span', { class: 'h3-core-txt' }); E.nowX = h('small');
+    E.now = h('div', { class: 'h3-core h3-now' }, E.nowIco, E.nowTxt, E.nowX);
+    E.dialL = h('div', { class: 'h3-dial h3-dial-l h3-w-dials' }, ring(defs, arc(-HALF, HALF, 'h3-a-back'), E.aerOff, arc(HALF, 2, 'h3-a-off'), E.aer, E.ana), E.brake, E.now, h('div', { class: 'h3-ress' }, E.aerBox, E.anaBox));
   }
 
   /** L'arc d'effort : toucher ou glisser (crans de 5 %), molette, flèches au clavier quand il a le focus. */
@@ -544,7 +548,7 @@
     txt(E.anaPct, `${fmt(U.clamp(s.wf, 0, 1) * 100, 0)} %`);
     E.dialL.classList.toggle('low', aer !== null && aer < 0.2);
     E.dialL.classList.toggle('over', !!s.over);
-    // Freiner n'est utile que quand tu pilotes ; en automatique, le bouton laisse la place aux valeurs
+    // Freiner n'est utile que quand tu pilotes ; en automatique, le bouton laisse la place à l'action en cours (renderTop)
     const manual = T.steerable() && T.steerMode() === 'manual';
     if (!manual && E.brake.classList.contains('on')) { E.brake.classList.remove('on'); PYR.steerInput.setBrakeButton(false); }
     E.dialL.classList.toggle('manual', manual);
@@ -568,15 +572,24 @@
     // la radio : l'action en cours, avec le temps ou la distance qui restent
     const b = Tac.brief(me, G.rules || {});
     // sur téléphone, le bouton ne montre que le dessin de l'action choisie (le casque quand il n'y en a pas)
-    const act = S.mode === 'phone' && !me.incident && !G.auto ? ACTIONS.find((a) => a.id === b.id) : null;
+    const doingNow = !me.incident && !G.auto ? ACTIONS.find((a) => a.id === b.id) : null, act = S.mode === 'phone' ? doingNow : null;
     if (E.radio.dataset.act !== (act ? act.id : '')) {
       E.radio.dataset.act = act ? act.id : '';
       E.radio.replaceChild(icon(act ? act.d : ICON.radio), E.radio.firstChild);
       E.radio.title = act ? `Radio, action en cours : ${act.label}` : 'Radio : choisis ce que fait ton coureur';
       E.radio.setAttribute('aria-label', E.radio.title);
     }
-    txt(E.radioTxt, me.incident ? (me.incident.type === 'crash' ? 'Chute !' : 'Crevaison !') : G.auto ? 'Pilote auto' : SHORT[b.id] || 'Radio');
-    txt(E.radioX, me.incident || G.auto ? '' : b.left);
+    const name = me.incident ? (me.incident.type === 'crash' ? 'Chute !' : 'Crevaison !') : G.auto ? 'Pilote auto' : SHORT[b.id], left = me.incident || G.auto ? '' : b.left;
+    txt(E.radioTxt, name || 'Radio');
+    txt(E.radioX, left);
+    // la même au milieu du compteur des réserves, en trajectoire automatique
+    const ico = doingNow ? doingNow.id : me.incident ? 'incident' : 'radio';
+    if (E.now.dataset.act !== ico) {
+      E.now.dataset.act = ico;
+      D.clear(E.nowIco); E.nowIco.append(icon(doingNow ? doingNow.d : me.incident ? ICON.alert : ICON.radio));
+    }
+    txt(E.nowTxt, name || 'Allure libre');
+    txt(E.nowX, left);
   }
 
   /* ---------- sensations : vibrations (navigator.vibrate : Android ; rien sur iPhone) ---------- */

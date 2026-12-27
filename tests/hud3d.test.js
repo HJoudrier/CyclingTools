@@ -117,6 +117,12 @@ test('une seule disposition, téléphone et ordinateur : informations en bas au 
   assert.match(CSS, /\.h3 \.h3-brake \{ display: none;/);
   assert.match(CSS, /\.h3-dial\.manual \.h3-brake \{ display: flex; \}/);
   assert.match(HUD, /if \(!manual && E\.brake\.classList\.contains\('on'\)\) \{[^}]*setBrakeButton\(false\)/);
+  // en automatique, la même place montre l'action en cours ; les deux pourcentages restent dans l'ouverture du bas, dans les deux cas
+  assert.match(HUD, /E\.brake, E\.now, h\('div', \{ class: 'h3-ress' \}/);
+  assert.match(HUD, /txt\(E\.nowTxt, name \|\| 'Allure libre'\);\s+txt\(E\.nowX, left\);/);
+  assert.match(CSS, /\.h3-dial\.manual \.h3-now \{ display: none; \}/);
+  assert.match(CSS, /\.h3-ress \{ position: absolute; left: 0; top: calc\(50% \+ var\(--d\) \* 0\.36\);/);
+  assert.doesNotMatch(CSS, /\.h3-dial\.manual \.h3-res/);
   // équipe : ◀ ▶, un toucher pilote le coureur, le casque lui donne un ordre (et « Auto » le rend à sa stratégie)
   assert.match(HUD, /T\.nearRider\(dir\)/);
   assert.match(HUD, /onclick: \(\) => \{ T\.switchRider\(r\.id\); togglePop\(null\);/);
@@ -125,7 +131,7 @@ test('une seule disposition, téléphone et ordinateur : informations en bas au 
   // téléphone : le coureur piloté au-dessus de sa place ; la radio n'est que le dessin de l'action en cours, sans texte
   assert.match(CSS, /\.h3\[data-mode="phone"\]\[data-team\] \.h3-tlrow \{ flex-direction: column-reverse;/);
   assert.match(CSS, /\.h3\[data-mode="phone"\] \.h3-radio > span \{ display: none; \}/);
-  assert.match(HUD, /const act = S\.mode === 'phone' && !me\.incident && !G\.auto \? ACTIONS\.find\(\(a\) => a\.id === b\.id\) : null;/);
+  assert.match(HUD, /const doingNow = !me\.incident && !G\.auto \? ACTIONS\.find\(\(a\) => a\.id === b\.id\) : null, act = S\.mode === 'phone' \? doingNow : null;/);
   // un toucher ailleurs, Échap ou un geste dans la vue ferment la liste ouverte
   assert.match(HUD, /if \(k === 'Escape' && S\.pop\) \{ togglePop\(null\); return true; \}/);
   // paysage : plein écran et verrouillage au premier toucher, message en portrait
