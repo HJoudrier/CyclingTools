@@ -136,14 +136,14 @@ vec3 anLamps(vec3 P, vec3 N) {
 }
 `;
 
-/** Sol et route : alb (teinte), norm (normale du monde), wet : retouche de la couleur c (pluie). */
-export const animeSolid = (alb, norm, wet = '') => /* glsl */`
+/** Sol et route : alb (teinte), norm (normale du monde), wet : retouche de la couleur c (pluie) ; lit : de la lumière reçue (sh : part du soleil). */
+export const animeSolid = (alb, norm, wet = '', lit = '') => /* glsl */`
 {
   vec3 ng = normalize(vNormal); float nl = dot(${norm}, uLightDir), sh = vAirL.a;
   #ifndef VR_NOSH
   if (nl > -0.1 && sh > 0.002) sh *= csmShadow(-vViewPosition, ng, ng, 0.0);
   #endif
-  vec3 c = anLit(${alb}, nl, sh, 1.0);
+  vec3 c = anLit(${alb}, nl, sh, 1.0);${lit}
   if (uLtN > 0.5) c += mix(${alb}, vec3(dot(${alb}, vec3(0.3, 0.6, 0.1))), 0.6) * 1.2 * anLamps(-vViewPosition, ng);
   ${wet}
   gl_FragColor = vec4(liteEnc(c * vAirT + vAirL.rgb), 1.0); return;
@@ -211,11 +211,23 @@ export const ANIME_GROUND = /* glsl */`
 
 /** roadShade (js/mat-lite.js) : revêtement d'un ou deux tons, lignes au pinceau, peintures et réparations. À placer après ROAD_PARS, DECALS_GLSL et nz(). */
 export const ANIME_ROAD = /* glsl */`
-float rPud = 0.0, rDry = 0.0;
+float rPud = 0.0, rDry = 0.0, rBomb = 0.0;      // rBomb : clarté due au bombé d'un pavé (négative du côté opposé au soleil)
+#ifndef PAVE_STEPS
+#define PAVE_STEPS 0
+#define PAVE_FAR 1.0
+#endif
+// pavés en quinconce, sans texture : q en pierres ; rend l'écart au centre de la pierre (−0,5 à 0,5) et son numéro (0 à 1)
+vec2 paveCell(vec2 q, out float id) {
+  float rw = floor(q.y); q.x += 0.5 * mod(rw, 2.0); id = fract(sin(dot(vec2(floor(q.x), rw), vec2(12.9898, 78.233))) * 43758.5453);
+  return fract(q) - 0.5;
+}
+// dessus bombé : 1 au milieu, 0 au joint ; les pierres ne sont pas toutes à la même hauteur
+float paveTop(vec2 q) { float id; vec2 a = min(abs(paveCell(q, id)) * 2.16, 1.0); a *= a * a; return (1.0 - a.x) * (1.0 - a.y) * (0.80 + 0.20 * id); }
 void roadShade() {
   float u = vRUV.x, v = vRUV.y, au = abs(u), dist = length(cameraPosition - vRP);
   vec3 N0 = normalize(vRN); vec2 g1 = dFdx(vRUV), g2 = dFdy(vRUV); float px = max(max(length(g1), length(g2)), 1e-5);
   int S = int(vSurf + 0.5); bool paved = S <= 2 || S == 8, stones = S == 3 || S == 4;
+  vec3 dp1 = dFdx(-vViewPosition), dp2 = dFdy(-vViewPosition);      // depuis la caméra : à des kilomètres de l'origine, vRP n'a plus la précision d'un pixel
   float near = 1.0 - smoothstep(40.0, 110.0, dist);
   vec4 a = nz(vRUV / 28.9), c = nz(vec2(v * 0.55 / 26.0, u > 0.0 ? 0.31 : 0.77)), m0 = nz(vRP.xz / 488.0), m1 = nz(vRP.xz / 57.7);
   float edge = vHalf - 0.04 - (S == 2 ? 0.20 : 0.08) * smoothstep(0.52, 0.95, c.g) + (a.b - 0.5) * 0.16 * near;
@@ -227,8 +239,32 @@ void roadShade() {
   alb = S == 9 ? G * 0.92 : alb * mix(0.93, 1.07, tone);
   if (stones) {
     // pavés : un ton par pierre, joints sombres ; au loin, leur moyenne
-    vec2 q = vec2(u / (S == 3 ? 0.17 : 0.12), v / (S == 3 ? 0.13 : 0.12)); float rw = floor(q.y); q.x += 0.5 * mod(rw, 2.0); vec2 f = abs(fract(q) - 0.5);
-    float id = fract(sin(dot(vec2(floor(q.x), rw), vec2(12.9898, 78.233))) * 43758.5453), jt = smoothstep(0.38, 0.46, max(f.x, f.y)), k = 1.0 - smoothstep(0.025, 0.07, px);
+    vec2 cs = S == 3 ? vec2(0.17, 0.13) : vec2(0.12), q = vRUV / cs;
+    // bombé : le soleil dans le repère de la route (à droite, devant, au-dessus)
+    dp1 = (vec4(dp1, 0.0) * viewMatrix).xyz; dp2 = (vec4(dp2, 0.0) * viewMatrix).xyz;
+    vec3 Tw = normalize(cross(dp2, N0) * g1.x + cross(N0, dp1) * g2.x + 1e-9), Bw = cross(N0, Tw);
+    vec3 Lt = vec3(dot(uLightDir, Tw), dot(uLightDir, Bw), dot(uLightDir, N0)); float occ = 0.0;
+    #if PAVE_STEPS > 0
+    // vrai relief de près (Haute, Ultra) : le point de la pierre que le regard touche, puis l'ombre qu'une pierre fait sur le joint
+    float pk = 1.0 - smoothstep(0.5 * PAVE_FAR, PAVE_FAR, dist);
+    if (pk > 0.01) {
+      vec3 V = normalize((vec4(vViewPosition, 0.0) * viewMatrix).xyz); float rel = (S == 3 ? 0.024 : 0.030) * pk, st = 1.0 / float(PAVE_STEPS), z = 1.0, h = paveTop(q), pz = 1.0;
+      vec2 dir = -vec2(dot(V, Tw), dot(V, Bw)) / max(dot(V, N0), 0.22) * rel / cs, pq = q;
+      for (int i = 0; i < PAVE_STEPS; i++) { if (h >= z) break; pz = z; pq = q; z -= st; q += dir * st; h = paveTop(q); }
+      if (h >= z) for (int i = 0; i < 4; i++) { vec2 mq = 0.5 * (pq + q); float mz = 0.5 * (pz + z); if (paveTop(mq) >= mz) { q = mq; z = mz; } else { pq = mq; pz = mz; } }      // bord net
+      if (Lt.z > 0.05) {
+        vec2 ld = Lt.xy / max(Lt.z, 0.25) * rel / cs * (1.0 - z);
+        for (int i = 1; i <= 4; i++) { float t = float(i) * 0.25; occ = max(occ, paveTop(q + ld * t) - mix(z, 1.0, t)); }
+        occ = smoothstep(0.02, 0.10, occ) * pk;
+      }
+    }
+    #endif
+    float id; vec2 f = paveCell(q, id), e = min(abs(f) * 2.16, 1.0), e3 = e * e * e; f = sign(f) * e * e * (1.0 - e3.yx);      // f : pente de la pierre
+    float jt = 1.0 - smoothstep(0.04, 0.34, (1.0 - e3.x) * (1.0 - e3.y)), k = 1.0 - smoothstep(0.025, 0.07, px);
+    // trois tons francs : le côté du soleil, le dessus, le côté opposé ; le soleil rasant les creuse, et ils s'effacent quand la pierre devient petite à l'écran
+    float ts = dot(f, Lt.xy / max(length(Lt.xy), 1e-3)), tw = 0.05 + 5.0 * px;
+    rBomb = 0.26 * smoothstep(0.24 - tw, 0.24 + tw, ts) - 0.34 * smoothstep(0.22 - tw, 0.22 + tw, -ts);
+    rBomb = min(rBomb, mix(rBomb, -0.45, occ)) * mix(1.0, 0.55, clamp(Lt.z, 0.0, 1.0)) * (1.0 - smoothstep(0.014, 0.045, px)) * (1.0 - 0.8 * uSnow) * (1.0 - verge);
     alb *= mix(0.92, (0.80 + 0.36 * step(0.5, id) + 0.12 * id) * mix(1.0, 0.55, jt), k);
   } else if (!paved && S != 9) {
     // chemins : ornières plus sombres, herbe au milieu
@@ -274,6 +310,12 @@ float anRings(vec2 p, float t) {
   return r;
 }
 `;
+
+/** Bombé des pavés : net au soleil, à peine marqué à l'ombre. */
+export const ANIME_PAVE = ' c *= 1.0 + rBomb * mix(0.45, 1.0, anSh(sh));';
+
+/** Réglages des pavés, selon `paint` (js/quality.js) : pas du relief (0 : l'arrondi par la lumière seulement) et sa portée (m). */
+export const paveDefines = (paint = 0) => ({ PAVE_STEPS: [0, 9, 12][paint || 0], PAVE_FAR: ['1.0', '8.0', '12.0'][paint || 0] });
 
 /** Route mouillée : plus sombre, elle renvoie le ciel de l'horizon, en nappes ; des ronds sous la pluie. */
 export const ANIME_WET = /* glsl */`
