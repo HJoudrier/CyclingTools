@@ -258,7 +258,7 @@
     E.tools = h('div', { class: 'h3-tools' }, E.spd, E.radio, E.cam, E.menuBtn);
     // après ton arrivée : les arrivés, le prochain, la vitesse du temps, et le résultat sans attendre
     E.afterTxt = h('span', { role: 'status' });
-    E.after = h('div', { class: 'h3-after', hidden: true }, E.afterTxt, btn('h3-after-go', 'Finir la course tout de suite et ouvrir le résultat', ['Voir le résultat'], () => T.settle()));
+    E.after = h('div', { class: 'h3-after', hidden: true }, E.afterTxt, E.afterGo = btn('h3-after-go', '', ['Voir le résultat'], () => (T.filming() ? T.skipFilm() : T.settle())));
     // les listes (une seule ouverte à la fois)
     const pop = (id, label) => h('div', { class: `h3-pop h3-pop-${id}`, hidden: true, role: 'dialog', 'aria-label': label });
     E.pops = { rank: pop('rank', 'Classement de l\'étape'), team: pop('team', 'Ton équipe'), acts: pop('acts', 'Actions'), cam: pop('cam', 'Caméra'), menu: pop('menu', 'Menu'), time: pop('time', 'Vitesse du temps') };
@@ -470,8 +470,12 @@
     const on = !!G.after;
     E.after.hidden = !on;
     E.root.toggleAttribute('data-after', on);
+    const film = on && T.filming(), go = film ? 'Passer le film' : 'Voir le résultat';
+    E.root.toggleAttribute('data-film', film);
     if (!on) return;
-    if (S.pop === 'acts') togglePop(null);
+    if (S.pop === 'acts' || (film && S.pop)) togglePop(null);
+    if (E.afterGo.textContent !== go) { E.afterGo.textContent = go; E.afterGo.title = film ? 'Couper le film de l’arrivée' : 'Finir la course tout de suite et ouvrir le résultat'; E.afterGo.setAttribute('aria-label', go); }
+    E.afterTxt.hidden = film;
     const x = T.afterInfo(), k = Math.round(x.k), left = x.total - x.in;
     txt(E.afterTxt, x.total < 2 ? 'Arrivée !' : [`${x.in} ${x.in > 1 ? 'arrivés' : 'arrivé'} sur ${x.total}`, left && x.next < 3600 ? `prochain dans ${U.fmtClock(Math.max(0, Math.round(x.next)))}` : '', k > 1 ? `temps ×${k}` : ''].filter(Boolean).join(' · '));
   }
@@ -919,6 +923,7 @@
     if (!S.mode) return false;
     const k = e.key, kl = k.length === 1 ? k.toLowerCase() : k;
     const me = G.me;
+    if (k === 'Escape' && T.filming()) { T.skipFilm(); return true; }
     if (k === 'Escape' && S.pop) { togglePop(null); return true; }
     if (k === 'Escape') { if (document.body.hasAttribute('data-h3-monde')) H.worldSettings(false); else H.menu(); return true; }
     if (kl === 'h') { document.body.toggleAttribute('data-h3-hidden'); return true; }

@@ -175,7 +175,7 @@
   /* ---------- images ---------- */
 
   /**
-   * Image de la course pour la vue. o : {course, cps, feed, t (temps de course), k (secondes de course par seconde réelle), run,
+   * Image de la course pour la vue. o : {course, cps, feed, t (temps du joueur), rt (horloge de la course), k (secondes de course par seconde réelle), run,
    * me : {id, name, color, kind, s, y, v, P, w, dr, st, fin, cp, hr, e, own, h, b, fl, free}, others : [{id, name, color, kind, sex, s, y, v, P, st, fin, own, e, w, h, b, fl, free}]}. own : coureur de ton équipe ; e : aérobie
    * (glycogène, 0 à 1) ; w : anaérobie (W′, 0 à 1) ; hr : FC (bpm).
    * Fonction pure (testée) : rien n'est envoyé.
@@ -198,6 +198,7 @@
       if (x.po) e.po = String(x.po);        // position en course (posture.js) ; sans elle, la vue la déduit de l'allure
       if (x.st) e.st = true;
       if (x.fin) e.fin = true;
+      if (x.fin && Number.isFinite(x.ft)) e.ft = Math.round(x.ft * 1000) / 1000;      // heure de passage sur la ligne : le film de l'arrivée la respecte
       if (x.pl > 0) e.pl = x.pl;            // place des trois premiers : ils célèbrent (monde/js/celebrations.js)
       if (x.own) e.own = 1;
       if (Number.isFinite(x.e)) e.e = r2(x.e);
@@ -207,6 +208,7 @@
     const riders = [rider(o.me)].concat((o.others || []).map(rider));
     const msg = { type: 'frame', t: r2(o.t || 0), k: o.k || 1, run: !!o.run, me: String(o.me.id), riders, env: o.course ? envAt(o.course, o.me.s || 0, o.t || 0) : {} };
     if (Number.isInteger(o.cel)) msg.cel = o.cel;
+    if (Number.isFinite(o.rt)) msg.rt = Math.round(o.rt * 1000) / 1000;      // horloge de la course : t s'arrête avec le joueur
     return msg;
   }
 
@@ -248,12 +250,15 @@
     } else if (m.type === 'status') {
       status.set(src, String(m.state || ''));
       if (frameEl && src === frameEl.contentWindow) { vrOk = !!m.vr; cam = PYR.camMenu ? PYR.camMenu.read(m) : null; if (PYR.hud3d && PYR.hud3d.cam) PYR.hud3d.cam(); }
+      if (m.state === 'error' && film) film.message({ on: false });
       if (m.state === 'error' && m.text) D.toast(`Vue 3D : ${String(m.text).slice(0, 160)}`, 'error');
       if (src === win && !!m.playing !== winPlays) { winPlays = !!m.playing; if (frameEl) sendSound(frameEl.contentWindow); }
       render();
     } else if (m.type === 'toast') {
       // message de la vue (caméra, secteur, arrivée) : dans la colonne des messages du jeu, sur le côté
       if (typeof m.text === 'string') D.toast(m.sub ? `${m.text.slice(0, 120)} · ${String(m.sub).slice(0, 160)}` : m.text.slice(0, 120), null, U.clamp(Number(m.ms) || 2000, 800, 8000));
+    } else if (m.type === 'film') {
+      if (frameEl && src === frameEl.contentWindow && film) film.message(m);
     } else if (m.type === 'settings') {
       if (!m.open && PYR.hud3d) PYR.hud3d.worldSettings(false);
     } else if (m.type === 'key') {
@@ -308,6 +313,9 @@
     render();
   }
 
+  /** Le film de l'arrivée (film.js), dans toutes les vues ouvertes ; c'est celle de la page qui dit quand il finit. */
+  const film = PYR.arrivalFilm ? PYR.arrivalFilm((on) => command('film', { on })) : null;
+
   function command(cmd, extra) { broadcast(Object.assign({ type: 'cmd', cmd }, extra || {})); }
 
   /** Son de la vue 3D (vent, roues, public, commentateurs…) : coupé ou remis, depuis le menu du HUD. Le choix est retenu. */
@@ -349,5 +357,5 @@
   const vrSupported = () => vrOk && on() && stage;
   function enterVR() { if (frameEl && frameEl.contentWindow) post(frameEl.contentWindow, { type: 'cmd', cmd: 'vr' }); }
 
-  PYR.view3d = { isReady, covers, vrSupported, enterVR, V, urlOf, courseKey, courseMessage, ambianceOf, surfaceKind, surfacesOf, frameMessage, envAt, publish, toggleSound, setStage, openWindow, command, get cam() { return cam; }, get sound() { return sound; }, get on() { return on(); } };
+  PYR.view3d = { isReady, covers, vrSupported, enterVR, V, urlOf, courseKey, courseMessage, ambianceOf, surfaceKind, surfacesOf, frameMessage, envAt, publish, toggleSound, setStage, openWindow, command, film, get cam() { return cam; }, get sound() { return sound; }, get on() { return on(); } };
 })(globalThis.PYR = globalThis.PYR || {});

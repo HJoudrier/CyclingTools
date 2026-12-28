@@ -71,7 +71,7 @@ export function posOf(o, cp, grade) {
 /**
  * Avance l'état d'un coureur de dt secondes. o : {v, P, standing, tuck, pos (position en course : posture.js), fin, st} (le pilote) ; c : {cp (W), grade, kappa (1/m, + vers x > 0),
  * ahead (cap de la route devant, rad), wet, feed (ravitaillement), win (0 non, 1 gagne, 2 sur le podium), toLine (m avant l'arrivée), cel (célébration du
- * gagnant : celebrations.js), again (vrai : il la refait), flat (vrai : pas de roue arrière, la vue est dans ses yeux)}.
+ * gagnant : celebrations.js), flat (vrai : pas de roue arrière, la vue est dans ses yeux)}.
  */
 export function advance(a, o, dt, c) {
   const S = a.style, v = Math.max(0, o.v || 0), P = o.P === undefined ? (v > 1 ? 180 : 0) : o.P, rel = P / (c.cp || 280);
@@ -113,7 +113,7 @@ export function advance(a, o, dt, c) {
   const upTops = sits === 'relax' && Math.sin(a.t * TAU / (S.period * 4) + a.h % 89) > 0;
   a.tops.step(M === 'finished' || sits === 'tops' || upTops || (M === 'seated' && S.tops && c.grade > 0.035 && v < 8 && sits !== 'aero') ? 1 : 0, dt);
   /* --- victoire : la célébration du premier, un geste sobre pour les deux suivants --- */
-  if (c.win && ((a.vicT < 0 && c.toLine < 26 + v * 1.4 && c.toLine > -60) || (c.again && (a.vicT < 0 || a.vicT >= VICTORY_T)))) {
+  if (c.win && a.vicT < 0 && c.toLine < 26 + v * 1.4 && c.toLine > -60) {
     a.vicT = 0; a.cel = c.win === 2 ? SOBER[a.h % SOBER.length] : Number.isInteger(c.cel) ? c.cel : a.h % CELEBRATIONS.length;
   }
   if (a.vicT >= 0) a.vicT += dt;

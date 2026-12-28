@@ -56,29 +56,29 @@ test('célébrations : bras à portée, mains hors de la tête et du buste, sans
   }
 });
 
-test('gagnant : sa célébration après la ligne, une fois ; il la refait à la demande ; les autres roulent sans célébrer', async () => {
+test('gagnant : sa célébration après la ligne, une seule fois ; les autres roulent sans célébrer', async () => {
   const A = await load('rider-anim.js'), ctx = { cp: 280, grade: 0, kappa: 0, ahead: 0, wet: 0, feed: false, bottle: true, win: 0, toLine: 1e9 };
   const run = (a, o, c, T) => { for (let t = 0; t < T; t += 1 / 60) A.advance(a, o, 1 / 60, { ...ctx, ...c }); };
   const a = A.newState(5, 0, 0); a.drink = 0.3;
   run(a, { v: 15, P: 900, pos: 'sprint', fin: false }, { toLine: 5 }, 1); assert.equal(a.vicT, -1, 'pas avant la ligne dans un sprint serré');
   run(a, { v: 14, P: 0, fin: true }, { toLine: -4, win: 1, cel: 42 }, 2); assert.equal(a.mode, 'victory'); assert.equal(a.cel, 42); assert.equal(a.drink, -1, 'il ne boit pas en même temps');
   run(a, { v: 0, P: 0, fin: true }, { toLine: -50, win: 1, cel: 42 }, 12); assert.equal(a.mode, 'finished'); assert.ok(a.vic.x < 0.05, 'mains reposées');
-  run(a, { v: 0, P: 0, fin: true }, { toLine: -110, win: 1, cel: 42, again: true }, 0.01); run(a, { v: 0, P: 0, fin: true }, { toLine: -110, win: 1, cel: 42 }, 1); assert.equal(a.mode, 'victory');
+  run(a, { v: 0, P: 0, fin: true }, { toLine: -110, win: 1, cel: 42 }, 12); assert.equal(a.mode, 'finished', 'garé parmi les autres, il ne recommence pas');
   const b = A.newState(6, 0, 0); run(b, { v: 12, P: 0, fin: true }, { toLine: -9 }, 3); assert.equal(b.mode, 'finished'); assert.equal(b.out.cadence, 0, 'il ne pédale plus');
 });
 
-test('caméra de l\'arrivée : sur le gagnant, puis la ligne ; changer de caméra rend la main ; rien dans un casque', async () => {
-  const src = fs.readFileSync(path.join(JS, 'bridge.js'), 'utf8'), i = src.indexOf('  finale(dt) {'), j = src.indexOf('  focus() {'), cam = fs.readFileSync(path.join(JS, 'cameras.js'), 'utf8');
+test('caméra de l\'arrivée : sur le joueur, puis la ligne ; changer de caméra rend la main ; rien dans un casque', async () => {
+  const src = fs.readFileSync(path.join(JS, 'bridge.js'), 'utf8'), i = src.indexOf('  finale(dt) {'), j = src.indexOf('  /* ---------- le film de l'), cam = fs.readFileSync(path.join(JS, 'cameras.js'), 'utf8');
   const D = new Function(`return { index: 0, scene: null, star: null, refused: false, _cut() {}, ${cam.slice(cam.indexOf('  play(scene, star) {'), cam.indexOf('  next() {')).trim().replace(/}$/, '},')}
     ${cam.slice(cam.indexOf('  next() {'), cam.indexOf('  set(id)')).trim()} };`.replace('CAMERAS.length', '7'))();
   const me = { id: 'me', pl: 0, fin: false, v: 12 }, win = { id: 'a', pl: 1, fin: true, v: 0 }, last = { id: 'z', pl: 0, fin: false, v: 9 };
   const B = Object.assign(new Function(`return { ${src.slice(i, j).trim()} };`)(), { app: { director: D, vr: { on: false } }, me, list: [me, win, last] });
-  const go = (T) => { for (let t = 0; t < T; t += 0.05) { win.again = false; B.finale(0.05); } };
+  const go = (T) => { for (let t = 0; t < T; t += 0.05) B.finale(0.05); };
   go(1); assert.equal(D.scene, null, 'en course : la caméra du joueur');
-  me.fin = true; go(6); assert.equal(D.scene, null, 'arrivé sans gagner : on reste sur lui tant qu\'il roule'); assert.ok(!B.end.again);
-  me.v = 0; let asked = 0; for (let t = 0; t < 2; t += 0.05) { win.again = false; B.finale(0.05); if (win.again) asked++; }
-  assert.equal(D.scene, 'face'); assert.equal(D.star, win); assert.equal(asked, 1, 'une fois arrêté : le gagnant refait sa célébration, une fois');
-  go(9); assert.equal(D.scene, 'line'); last.fin = true; go(1); assert.equal(D.scene, 'face', 'plus personne à attendre : retour sur le gagnant');
+  me.fin = true; go(6); assert.equal(D.scene, null, 'arrivé sans gagner : on reste sur lui tant qu\'il roule');
+  me.v = 0; go(0.3); assert.equal(D.scene, null, 'juste arrêté : le jeu va demander le film');
+  go(3); assert.equal(D.scene, 'line', 'ensuite, la ligne pour ceux qui arrivent'); last.fin = true; go(1); assert.equal(D.scene, null, 'plus personne à attendre : on revient au joueur, pas au gagnant garé');
+  last.fin = false; go(0.1); assert.equal(D.scene, 'line');
   D.next(); go(3); assert.equal(D.scene, null, 'le joueur garde sa caméra');
   me.fin = false; go(0.2); me.fin = true; B.app.vr.on = true; go(5); assert.equal(D.scene, null);
   B.app.vr.on = false; me.pl = 1; win.pl = 2; me.v = 12; go(0.1); assert.equal(D.star, me, 'il a gagné : la caméra est sur lui dès la ligne');

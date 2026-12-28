@@ -37,9 +37,10 @@ const RIG = {
   rider: { mm: 14, f: 8, t: 1 / 240, hand: 0.003, distort: 0.06 },
   roadside: { mm: 85, f: 3.2, t: 1 / 160, hand: 0.0011, distort: 0 },
   drone: { mm: 32, f: 4, t: 1 / 100, hand: 0.0012, distort: 0 },
-  // plans de l'arrivée, choisis par la course (play) : de face, et tournée vers la ligne
+  // plans de l'arrivée, choisis par la course (play) : de face, tournée vers la ligne, et la photo finish, dans l'axe de la ligne
   face: { mm: 50, f: 3.2, t: 1 / 240, hand: 0.0016, distort: 0 },
   line: { mm: 70, f: 4, t: 1 / 240, hand: 0.0011, distort: 0 },
+  photo: { mm: 50, f: 11, t: 1 / 1000, hand: 0, distort: 0 },
 };
 
 /** Places de la moto TV : avance (m), distance au bord de la chaussée (m, négative : dessus). */
@@ -78,6 +79,7 @@ export class Director {
     for (const k of ['back', 'lat', 'up', 'yaw', 'ahead', 'mm', 'focus', 'acc', 'v', 'lx', 'ly', 'lz', 'roll']) this.S[k] = new Spring();
     this._v = 0;
     this._los = 0; this._lift = 0;
+    this.wide = 3; this.from = -1;
     this.scene = null; this.star = null; this.refused = false;  // plan de l'arrivée (play)
     this.tv = [15, 2.5]; this._spot = 0;                        // moto TV : avance et place en travers
   }
@@ -89,7 +91,7 @@ export class Director {
   get list() { return CAMERAS; }
 
   /**
-   * Plan de l'arrivée : 'face' (star : le coureur filmé), 'line' (la ligne, vue de l'après) ou null (la caméra du joueur). Le joueur qui change de caméra
+   * Plan de l'arrivée : 'face' (star : le coureur filmé), 'line' (la ligne, vue de l'après), 'photo' (la ligne, vue de côté : this.wide, m à montrer de part et d'autre) ou null (la caméra du joueur). Le joueur qui change de caméra
    * reprend la main jusqu'à la course suivante.
    */
   play(scene, star) {
@@ -306,7 +308,7 @@ export class Director {
     const fresh = this.cut, T = this.time;
     if (fresh) this._frame(mode, f, q);
     const go = (k, x, w) => (fresh ? S[k].set(x) : S[k].step(x, w, dt));
-    let mm = R.mm, roll = 0, focusY = 1.0, sharp = 0;
+    let mm = R.mm, roll = 0, focusY = 1.0, sharp = 0, clip = 0;
     const curv = P.sample(f.s + 8 + v * 0.7, _b).curv;
 
     if (mode === 'chase') {
@@ -374,6 +376,15 @@ export class Director {
       look.set(b.x, b.y + 1.5, b.z);
       sharp = Math.hypot(look.x - tgt.x, look.z - tgt.z);
       mm = clamp(focalOf(2 * Math.atan(3.6 / sharp) * 180 / Math.PI), 20, 85) + 2 * sway(T * 0.07, 6);
+    } else if (mode === 'photo') {
+      // photo finish : l'objectif est dans le plan de la ligne, elle est donc au milieu de l'image ; ce qui est au bord de la route (barrières, public, arche) est coupé (clip)
+      const W = this.world, end = W.toS(W.pyrLen), a = P.sample(end, _b), half = W.halfAt(end), out = half + 7;
+      const up = (sd) => this.ground(a.x + a.rx * sd * out, a.z + a.rz * sd * out) - a.y, sd = up(this.side) > up(-this.side) + 1.5 ? -this.side : this.side;
+      this.from = sd;                                          // à droite de la route, ils arrivent par la gauche de l'image
+      tgt.set(a.x + a.rx * sd * out, a.y + 3.1, a.z + a.rz * sd * out);
+      look.set(a.x, a.y + 0.85, a.z);
+      const d = tgt.distanceTo(look); clip = d * (1 - (half + 0.2) / out);
+      mm = focalOf(2 * Math.atan(Math.max(1.35, this.wide / (this.cam.aspect || 1.6)) / d) * 180 / Math.PI);
     } else {
       // drone : au-dessus et devant, le regarde arriver
       const a = P.sample(f.s + go('ahead', 19 + 3 * sway(T * 0.06, 9), 1.2), _b);
@@ -383,16 +394,16 @@ export class Director {
     }
 
     // l'angle et la distance choisis par le joueur
-    const mine = this.hand.step(this.scene ? 'scene' : this.id === 'auto' ? 'auto' : mode, mode, fresh, dt);
-    mm = this.hand.apply(tgt, look, _s.set(px, py + 1, pz), mm);
+    const mine = !clip && this.hand.step(this.scene ? 'scene' : this.id === 'auto' ? 'auto' : mode, mode, fresh, dt);
+    if (!clip) mm = this.hand.apply(tgt, look, _s.set(px, py + 1, pz), mm);
     if (mine && sharp) sharp = Math.hypot(look.x - tgt.x, look.z - tgt.z);
 
     // ni sous le terrain ni sous la route ; le relief ne cache pas le coureur (vérifié quatre fois par seconde)
     const gy = this.ground(tgt.x, tgt.z);
     const clear = mode === 'heli' && !mine ? 45 : 0.55;
-    if (tgt.y < gy + clear) tgt.y = gy + clear;
+    if (tgt.y < gy + clear && !clip) tgt.y = gy + clear;
     this._los -= dt;
-    if (fresh || this._los <= 0) { this._los = 0.25; this._lift = mode === 'rider' || mode === 'roadside' || mode === 'line' ? 0 : Math.min(90, this.blocked(tgt.x, tgt.y, tgt.z, px, py + 1.2, pz, mode === 'heli' ? 18 : 0)); }
+    if (fresh || this._los <= 0) { this._los = 0.25; this._lift = mode === 'rider' || mode === 'roadside' || mode === 'line' || clip ? 0 : Math.min(90, this.blocked(tgt.x, tgt.y, tgt.z, px, py + 1.2, pz, mode === 'heli' ? 18 : 0)); }
     tgt.y += fresh ? this.lift.set(this._lift) : this.lift.step(this._lift, 2, dt);
 
     const cam = this.cam, ph = this.photo;
@@ -413,7 +424,7 @@ export class Director {
     ph.focal = go('mm', mm, mode === 'roadside' ? 6 : 1.8);
     ph.aperture = R.f; ph.shutter = R.t; ph.distort = R.distort;
     ph.focus = Math.max(0.5, mode === 'rider' ? 12 : go('focus', sharp || Math.hypot(px - tgt.x, py + focusY - tgt.y, pz - tgt.z), 6));
-    const fov = fovOf(ph.focal), near = mode === 'rider' ? 0.34 : 0.25;   // vue cycliste : rien des manches ni du buste, tout près de l'objectif
+    const fov = fovOf(ph.focal), near = clip || (mode === 'rider' ? 0.34 : 0.25);   // vue cycliste : rien des manches ni du buste, tout près de l'objectif
     if (Math.abs(cam.fov - fov) > 0.002 || cam.near !== near) { cam.fov = fov; cam.near = near; cam.updateProjectionMatrix(); }
     if (fresh) { this.cut = false; this.engine.cut = true; }
     return mode;
@@ -423,7 +434,7 @@ export class Director {
   _frame(mode, f, q) {
     const A = this.world.atmo, L = A ? A.lightDir : null;
     const sun = L ? L.x * q.rx + L.z * q.rz : 0;
-    this.side = mode === 'tv' || mode === 'drone' || mode === 'face' ? (Math.abs(sun) > 0.15 ? Math.sign(sun) : f.lat > 0 ? -1 : 1) : this.side;
+    this.side = mode === 'tv' || mode === 'drone' || mode === 'face' || mode === 'photo' ? (Math.abs(sun) > 0.15 ? Math.sign(sun) : f.lat > 0 ? -1 : 1) : this.side;
     // hélicoptère : du côté du soleil, à 50° de lui, pour garder du relief dans les ombres
     this.orbit = (L ? Math.atan2(L.z, L.x) + 0.9 : 0) - this.time * 0.045;
   }

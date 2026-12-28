@@ -3,17 +3,21 @@
 
    PaceYourRide → vue (messages pyr3d: 1)
      course : {key, name, seed, lat[], lng[], ele[], length, cps, feed, surfaces, roadW, me: {name, color, gear}, cp}
-     frame  : {t, k, run, me, riders: [{id, name, color, sex, kind, s, y, v, P, w, dr, st, fin, pl (place des trois premiers)}],
+     frame  : {t, k, run, me, riders: [{id, name, color, sex, kind, s, y, v, P, w, dr, st, fin, ft (heure de passage sur la ligne), pl (place des trois premiers)}],
+              rt (horloge de la course : t s'arrête avec le joueur),
               cel (célébration du gagnant : celebrations.js), env: {hour, doy, T, rain, ws, wd, gust, rh, wet}}
      gear   : {gear}           (équipement du joueur : vélo, roues, position, tenue)
      cmd    : {cmd: 'camera' (id : cette caméra, sinon la suivante) | 'camlock' | 'camreset' | 'sound' | 'reroll' | 'hud', on}
+              {cmd: 'film', on} : rejouer l'arrivée (js/arrival-film.js), ou couper le film
    vue → PaceYourRide
      hello  : prête à recevoir le parcours (chaque seconde tant qu'il n'est pas arrivé)
      status : {state: 'building' | 'ready' | 'error', seed, text, cam (rang), cams (caméras offertes), camId, camLock (angle verrouillé), camMoved (réglée à la main), sound}
+     film   : {on} (le film de l'arrivée commence ; il est fini, ou il n'y a rien à montrer)
      key    : {key, code, shift, ctrl, alt, meta} (touches renvoyées au jeu ; C change de caméra ici) */
 import { glide } from './attitude.js';
 import { posOf } from './rider-anim.js';
 import { nameOf } from './celebrations.js';
+import { Arrival, WHEEL } from './arrival-film.js';
 
 const V = 1;
 const MAX_AGE = 0.3;     // s réelles : au-delà, on ne prolonge plus le mouvement depuis la dernière image reçue
@@ -78,6 +82,8 @@ export class Bridge {
     this.hudOn = /[?&]hud=1/.test(location.search) || !this.embedded;
     this.soundOn = !this.embedded;
     this.list = [];
+    this.film = null;                                          // le film de l'arrivée, quand il passe
+    this.arrival = new Arrival(this.filmRules());
   }
 
   start() {
@@ -140,6 +146,7 @@ export class Bridge {
     else if (m.cmd === 'sound') { this.soundOn = m.on === undefined ? !this.soundOn : !!m.on; this.app.setSound(this.soundOn); }
     else if (m.cmd === 'reroll') { if (this.course && !this.building) this.build(this.course, (this.seed + 7919) % 1000000); }
     else if (m.cmd === 'hud') { this.hudOn = m.on === undefined ? !this.hudOn : !!m.on; $('hud').classList.toggle('hidden', !this.hudOn || !this.ready); }
+    else if (m.cmd === 'film') { if (m.on) this.startFilm(); else this.endFilm(); return; }
     else if (m.cmd === 'settings') $('menu').classList.toggle('hidden', m.on === false);
     this.status();
   }
@@ -185,6 +192,7 @@ export class Bridge {
       return;
     }
     this.world = this.app.world;
+    this.film = null; this.arrival.reset(); this.legend();
     this.cast.clear();
     this.envSet = false;
     this.finished = false;
@@ -230,13 +238,17 @@ export class Bridge {
       c.color = /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '#6f6d66';
       c.bikeColor = /^#[0-9a-f]{6}$/i.test(o.bc) ? o.bc : undefined;      // peinture du cadre du joueur (choisie sur l'écran de jeu)
       c.kind = o.kind; c.sex = o.sex; c.fin = !!o.fin; c.st = !!o.st;
-      c.pl = o.fin ? num(o.pl, 0) : 0; c.again = false;       // place des trois premiers ; il refait sa célébration (finale)
+      c.pl = o.fin ? num(o.pl, 0) : 0;       // place des trois premiers
       c.half = W.halfAt(sT);
       if (Number.isFinite(o.y)) { const m = o.free ? c.half + 1.5 : c.half - 0.35; c.laneT = clamp(o.y, -m, m); }
       else lanes.push(c);
       list.push(c);
     }
     if (lanes.length) assignLanes(lanes);
+    if (F !== this.kept) {
+      this.kept = F;
+      if (!this.film) this.arrival.add(num(F.rt, num(F.t, 0)), F.riders.map((o, i) => ({ id: list[i].id, fin: !!o.fin, ft: o.ft, pl: o.pl, ghost: o.kind === 'ghost', x: { s: W.toRide(num(o.s, 0)), lat: list[i].laneT, v: list[i].v, P: list[i].P, po: list[i].po, hdg: o.h, bank: o.b } })));
+    }
     list.forEach((c, i) => glide(c, F.riders[i], dt, dtRace));
     // position : celle de la course (Commun/js/engine/posture.js) ; pour un fantôme ou un joueur en direct, d'après son allure
     const cp = num(this.course && this.course.cp, 280), q = {};
@@ -250,6 +262,7 @@ export class Bridge {
     list.sort((a, b) => (a.id === meId ? -1 : b.id === meId ? 1 : 0));
     this.me = list.find((c) => c.id === meId) || null;
     this.list = list;
+    if (this.film) { this.runFilm(dt, F); return; }
     this.finale(dt);
     if (this.app.riders) { this.app.riders.cel = Number.isInteger(F.cel) ? F.cel : undefined; this.app.riders.set(list, meId, dt); }
     this.applyEnv(dt, F, dtRace);
@@ -265,24 +278,88 @@ export class Bridge {
   }
 
   /**
-   * Après l'arrivée du joueur : s'il a gagné, la caméra le prend de face ; sinon elle reste sur lui jusqu'à son arrêt, puis va au gagnant (qui refait sa
-   * célébration s'il l'avait finie). Ensuite elle se tourne vers la ligne pour les suivants. Dans un casque, elle ne bouge pas ; changer de caméra rend la main (cameras.js, play).
+   * Après l'arrivée du joueur : s'il a gagné, la caméra le prend de face ; sinon elle reste sur lui, jusqu'à son arrêt. Vient alors le film de l'arrivée, que le jeu
+   * demande (startFilm). Ensuite elle se tourne vers la ligne pour les suivants. Dans un casque, elle ne bouge pas ; changer de caméra rend la main (cameras.js, play).
    */
   finale(dt) {
     const D = this.app.director, me = this.me;
     if (!D || !D.play) return;
     if (!me || !me.fin || (this.app.vr && this.app.vr.on)) { this.end = null; D.play(null); return; }
-    const E = this.end || (this.end = { t: 0, again: false }), won = me.pl === 1;
-    E.t += dt;
-    if (won) E.from = 0; else if (E.from === undefined) { if (me.v > 0.1) return; E.from = E.t; }     // pas gagné : on reste sur lui jusqu'à son arrêt
-    const hero = won ? me : this.list.find((c) => c.pl === 1), from = E.from, more = this.list.some((c) => !c.fin && c.kind !== 'ghost');
-    if (hero && !won && !E.again) { E.again = true; hero.again = true; }
-    const busy = hero && (E.t < from + (won ? 10 : 8.5) || (won && me.v > 0.1));
-    if (busy || (hero && !more)) D.play('face', hero); else if (more) D.play('line');
+    const E = this.end || (this.end = { t: 0, still: 0 }), won = me.pl === 1;
+    E.t += dt; E.still = me.v > 0.1 ? 0 : E.still + dt;
+    if (E.still < 0.5 || (won && E.t < 10)) { if (won) D.play('face', me); return; }      // une demi-seconde : le temps que le jeu demande le film
+    if (this.list.some((c) => !c.fin && c.kind !== 'ghost')) D.play('line'); else if (D.scene) D.play(null);
+  }
+
+  /* ---------- le film de l'arrivée (js/arrival-film.js) ---------- */
+
+  /** Où est la ligne, et la largeur où ranger les coureurs (m). */
+  filmRules() { return { side: 'lat', line: () => this.world.toRide(this.world.pyrLen), free: (x) => { const m = this.world.halfAt(x.s) - 0.35; return [-m, m]; } }; }
+
+  /** Ce que la vue montre d'un coureur filmé. */
+  filmPose(c, x) {
+    c.s = x.s; c.lat = x.lat; c.hdg = num(x.hdg, 0); c.bank = x.bank;
+    c.pos = x.po || posOf(c, num(this.course && this.course.cp, 280), this.world.path.sample(c.s, this._fq || (this._fq = {})).grade);
+    c.standing = c.pos === 'stand'; c.tuck = c.pos === 'tuck';
+  }
+
+  startFilm() {
+    const cut = this.ready && !this.film && this.app.riders && !this.app.vr.on && this.arrival.cut(), D = this.app.director;
+    if (!cut) { if (!this.film) this.post({ type: 'film', on: false }); return; }
+    this.film = { cut, cast: new Map(), names: new Map(this.fr.riders.map((o) => [String(o.id), String(o.name || 'Cycliste').slice(0, 40)])), shot: '' };
+    this.app.riders.stage(true);
+    D.play(null);
+    if (cut.photo) D.wide = clamp(WHEEL + 0.6 + cut.photo[1].gap * 17, 2.7, 4.6);
+    this.post({ type: 'film', on: true });
+  }
+
+  runFilm(dt, F) {
+    const X = this.film, D = this.app.director, now = this.app.vr.on || !this.me || !this.me.fin ? null : X.cut.step(dt);
+    if (!now) { this.endFilm(); return; }
+    const list = [];
+    for (const r of now.riders) {
+      let c = X.cast.get(r.id);
+      if (!c) { const from = this.cast.get(r.id); if (!from) continue; c = Object.assign({}, from, { st: false, dr: 0, w: undefined, hr: undefined, down: 0, downSide: 1 }); X.cast.set(r.id, c); }
+      c.v = Math.max(0, num(r.x.v, 0)); c.P = r.fin ? 0 : num(r.x.P, 0); c.fin = r.fin; c.pl = r.pl;
+      if (c.toLine !== undefined) c.toLine = r.fin ? -1 : 1e9;
+      this.filmPose(c, r.x);
+      list.push(c);
+      if (r.id === X.cut.star) X.star = c;
+    }
+    if (!X.star) { this.endFilm(); return; }
+    this.me = X.star; this.list = list;                       // le vent, la foule et les secousses sont ceux du vainqueur
+    if (now.shot !== X.shot || now.rate < 0.9 !== X.slow) { X.shot = now.shot; X.slow = now.rate < 0.9; this.legend(now.shot === 'photo' ? X.cut.photo.map((p) => ({ place: p.place, name: X.names.get(p.id) || '', gap: p.gap })) : null, X.slow); }
+    D.play(now.shot, X.star);
+    if (now.shot === 'photo') $('film').classList.toggle('droite', D.from > 0);      // les places, du côté vide de l'image
+    const R = this.app.riders;
+    R.cel = Number.isInteger(F.cel) ? F.cel : undefined; R.pace = now.rate;
+    R.set(list, String(F.me), dt);
+  }
+
+  endFilm() {
+    if (!this.film) return;
+    this.film = null; this.legend();
+    if (this.app.riders) this.app.riders.stage(false);
+    this.app.director.play(null);
+    this.post({ type: 'film', on: false });
+  }
+
+  /** Légendes du film : photo ([{place, name, gap}], ou null), ralenti ; sans argument, plus rien. */
+  legend(photo, slow) {
+    let el = $('film');
+    if (!el) { if (photo === undefined) return; el = document.createElement('div'); el.id = 'film'; el.className = 'film'; document.body.appendChild(el); }
+    el.hidden = photo === undefined; el.classList.toggle('photo', !!photo);
+    el.textContent = '';
+    if (photo === undefined) return;
+    const put = (tag, text, to = el) => { const n = document.createElement(tag); n.textContent = text; to.appendChild(n); return n; };
+    put('b', photo ? 'Photo finish' : slow ? 'Le film de l’arrivée, au ralenti' : 'Le film de l’arrivée');
+    if (!photo) return;
+    const ol = put('ol', '');
+    for (const p of photo) { const li = put('li', '', ol); put('span', String(p.place), li); put('span', p.name, li); put('span', p.place > 1 ? '+' + p.gap.toFixed(3).replace('.', ',') + ' s' : '', li); }
   }
 
   focus() {
-    const m = this.app.director && this.app.director.scene === 'face' && this.app.director.star ? this.app.director.star : this.me;
+    const m = this.film && this.film.star ? this.film.star : this.app.director && this.app.director.scene === 'face' && this.app.director.star ? this.app.director.star : this.me;
     if (!m) {
       const W = this.world || this.app.world;
       return { s: W && W.route ? W.route.sStart + 30 : 30, lat: 0, v: 0, head: 1.55 };

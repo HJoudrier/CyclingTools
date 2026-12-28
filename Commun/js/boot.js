@@ -43,7 +43,7 @@
   // la course : la page de réglages et l'écran de jeu plein écran (commandes de la trajectoire manuelle : steer-input.js ; HUD superposé : hud3d.js)
   const GAME_UI = [
     'Commun/vendor/qrcode-generator/qrcode.js', 'Commun/js/monde/demo-routes.js', ...TRAIN, 'Commun/js/jeu/world-tour.js', 'Commun/js/engine/pistards.js', 'Commun/js/jeu/partie.js', 'Commun/js/jeu/coach.js',
-    'Commun/js/jeu/view3d.js', 'Commun/js/jeu/game-source.js', 'Commun/js/jeu/gear-edit.js', 'Commun/js/jeu/game-setup.js', 'Commun/js/jeu/team-setup.js', 'Commun/js/jeu/team-panel.js', 'Commun/js/jeu/tab-game.js', 'Commun/js/jeu/game-mobile.js',
+    'Commun/js/jeu/film.js', 'Commun/js/jeu/view3d.js', 'Commun/js/jeu/game-source.js', 'Commun/js/jeu/gear-edit.js', 'Commun/js/jeu/game-setup.js', 'Commun/js/jeu/team-setup.js', 'Commun/js/jeu/team-panel.js', 'Commun/js/jeu/tab-game.js', 'Commun/js/jeu/game-mobile.js',
     'Commun/js/jeu/challenges.js', 'Commun/js/jeu/qr.js', 'Commun/js/jeu/relay.js', 'Commun/js/jeu/live.js', 'Commun/js/jeu/steer-input.js', 'Commun/js/jeu/cam-menu.js', 'Commun/js/jeu/hud3d.js',
   ];
 
@@ -67,7 +67,7 @@
     jeu3dr: { dir: 'VirtualRide3DRealiste', ns: 'paceyourride.jeu3dr', scripts: ENGINE.concat(SHARED_UI, GAME_UI) },
     // la course sur piste (VirtualRide3DRealiste/piste.html) : son contrôleur et son écran, sans la carte ni le moteur de la route
     piste: { dir: 'VirtualRide3DRealiste', ns: 'paceyourride.jeu3dr', light: true, scripts: BASE.concat(['Commun/js/engine/gear-kit.js', 'Commun/js/engine/presence.js', 'Commun/js/ui/sensors.js', 'Commun/js/monde/demo-routes.js', 'Commun/js/engine/draft.js', 'Commun/js/engine/peloton.js',
-      'Commun/js/engine/rollout.js', 'Commun/js/engine/steer.js', 'Commun/js/engine/tilt.js', ...PISTE, 'Commun/js/jeu/partie.js', 'Commun/js/jeu/steer-input.js', 'Commun/js/jeu/cam-menu.js', 'Commun/js/jeu/piste-suivi.js', 'Commun/js/jeu/hud-piste.js', 'Commun/js/jeu/piste-jeu.js']) },
+      'Commun/js/engine/rollout.js', 'Commun/js/engine/steer.js', 'Commun/js/engine/tilt.js', ...PISTE, 'Commun/js/jeu/partie.js', 'Commun/js/jeu/steer-input.js', 'Commun/js/jeu/cam-menu.js', 'Commun/js/jeu/film.js', 'Commun/js/jeu/piste-suivi.js', 'Commun/js/jeu/hud-piste.js', 'Commun/js/jeu/piste-jeu.js']) },
     // l'écran de jeu (Jouer/) : le choix de la partie, commun à tous les styles, et la course ouverte dedans
     jouer: { dir: 'Jouer', ns: 'paceyourride.jouer', light: true, scripts: BASE.concat(['Commun/js/engine/gear-kit.js', 'Commun/js/ui/gear-art.js', 'Commun/js/engine/team-game.js', 'Commun/js/engine/presence.js', ...PISTE, 'Commun/js/ui/sensors.js', 'Commun/js/monde/demo-routes.js', ...TRAIN, 'Commun/donnees/world-tour/index.js', 'Commun/js/jeu/world-tour.js', 'Commun/js/jeu/partie.js', 'Commun/js/ui/velo.js', 'Commun/js/ui/route-relief.js', 'Jouer/jouer-filtres.js', 'Jouer/jouer-fiches.js', 'Jouer/jouer-piste.js', 'Jouer/jouer.js']) },
     // la page S'entraîner (Entrainer/) : séances, éditeur, plan ; « C'est parti » ouvre l'écran de jeu avec la séance choisie

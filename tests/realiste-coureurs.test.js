@@ -212,9 +212,9 @@ test('roue arrière : une main reste au cintre, le vélo se lève puis se repose
       assert.ok(top > 0.5 && top < 1.1 && low > 0.1, `${n} : de ${low.toFixed(2)} à ${top.toFixed(2)} rad`); assert.ok(turned > 0.3 && turned < 0.55); assert.ok(a.roue.x < 0.01, `${n} : la roue avant est reposée`);
       // la vue dans les yeux du coureur ne bascule pas
       const b = rider(); run(b, { v: 11, P: 0, fin: true }, { toLine: -5, win: 1, cel: i, flat: true }, 2); assert.equal(b.roue.x, 0);
-      // à l'arrêt, il la refait en moins haut
-      let small = 0; run(b, { v: 0, P: 0, fin: true }, { toLine: -90 }, 9); run(b, { v: 0, P: 0, fin: true }, { toLine: -90, win: 1, cel: i, again: true }, 0.01);
-      run(b, { v: 0, P: 0, fin: true }, { toLine: -90, win: 1, cel: i }, 8, () => { small = Math.max(small, b.roue.x); }); assert.ok(small > 0.2 && small < 0.5, `${n} : ${small.toFixed(2)}`);
+      // presque arrêté, il la fait en moins haut
+      let small = 0; const c = rider();
+      run(c, { v: 0, P: 0, fin: true }, { toLine: -50, win: 1, cel: i }, 8, () => { small = Math.max(small, c.roue.x); }); assert.ok(small > 0.2 && small < 0.5, `${n} : ${small.toFixed(2)}`);
     }
     assert.ok(L.rearAxle.z < 0);
   }

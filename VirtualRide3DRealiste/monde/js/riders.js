@@ -176,6 +176,7 @@ export class Riders {
     this.bodyMat = bm.material; this.bodyDepth = bm.depth;
     this.bikeMat = km.material; this.bikeDepth = km.depth;
     this.state = new Map();      // id → état d'animation
+    this.kept = null; this.pace = 1;
     this.list = [];
     this.meId = null;
     this.me = opts.me || {};
@@ -186,7 +187,7 @@ export class Riders {
     this._m = new THREE.Matrix4(); this._m2 = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._e = new THREE.Euler(0, 0, 0, 'YXZ');
     this._p = new THREE.Vector3(); this._p2 = new THREE.Vector3(); this._s = new THREE.Vector3(1, 1, 1);
     this._pq = {}; this._pq2 = {}; this._near = new Float32Array(16);
-    this._ctx = { cp: 280, grade: 0, kappa: 0, ahead: 0, wet: 0, feed: false, win: 0, toLine: 1e9, cel: undefined, again: false, flat: false, bottle: true, fixed: false };
+    this._ctx = { cp: 280, grade: 0, kappa: 0, ahead: 0, wet: 0, feed: false, win: 0, toLine: 1e9, cel: undefined, flat: false, bottle: true, fixed: false };
     // voile des rayons lancés (roues proches)
     this.veil = new Batch(this.group, veilGeometry(), veilMaterial(E), null, 48, [['aSpin', 4]]);
     this.veil.mesh.castShadow = this.veil.mesh.receiveShadow = false;
@@ -276,6 +277,12 @@ export class Riders {
     this.meId = meId;
   }
 
+  /** Le film de l'arrivée (js/arrival-film.js) se joue avec des coureurs à l'état neuf ; à la fin, chacun reprend le sien. pace : vitesse du film (0 : arrêt sur image). */
+  stage(on) {
+    if (on === !!this.kept) return;
+    if (on) { this.kept = this.state; this.state = new Map(); } else { this.state = this.kept; this.kept = null; this.pace = 1; }
+  }
+
   _newState(o) {
     const a = newState(hashStr(o.id), o.s, o.lat || 0);
     Object.assign(a, {
@@ -337,6 +344,7 @@ export class Riders {
   }
 
   update(dt, camera) {
+    dt *= this.pace;
     const W = this.world, path = W.path, cam = camera.position, D = Object.assign(this._lodD, this.detail), C = this._ctx, stamp = this._stamp = (this._stamp || 0) + 1;
     this.U.uTimeR.value += dt; this.U.uDtR.value = dt;
     if (!this.engine.shared) this.U.uFrameR.value++;
@@ -386,7 +394,7 @@ export class Riders {
       // course menée par le jeu : la place vient de lui (o.pl) ; avant la ligne, seul un gagnant bien détaché (4 s) célèbre. Sinon (démonstration) : le premier à la ligne
       if (o.fin !== undefined) C.win = o.pl === 1 || (!o.pl && !o.fin && o.id === this._lead && o.kind !== 'ghost' && v > 3 && lead - second > 4 * v) ? 1 : o.pl === 2 || o.pl === 3 ? 2 : 0;
       else if (C.toLine < 60 && C.toLine > -5) { if (!this.winner || this.winner.at < this.U.uTimeR.value - 600) { if (o.id === this._lead) this.winner = { id: o.id, at: this.U.uTimeR.value }; } C.win = this.winner && this.winner.id === o.id ? 1 : isMe ? 2 : 0; }
-      C.cel = this.cel; C.again = !!o.again; C.flat = isMe && (this.cameraMode === 'rider' || this.cameraMode === 'headset');
+      C.cel = this.cel; C.flat = isMe && (this.cameraMode === 'rider' || this.cameraMode === 'headset');
       C.feed = false; if (feeds) for (const f of feeds) if (o.s > f.s0 && o.s < f.s1) C.feed = true;
       advance(a, o, dt, C);
       a.stand = Math.max(0, Math.min(1, a.st.x));

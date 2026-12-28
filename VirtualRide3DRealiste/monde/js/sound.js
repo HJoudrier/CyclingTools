@@ -162,7 +162,7 @@ export class Sound {
 
     /* mixage */
     st.cam = app.director ? app.director.mode : 'chase'; st.effort = effort; st.crowd = this.scape.crowd.x; st.thunder = this.scape.thunderK;
-    if (this.voiceOn) this.talk.update(dt, app, this.scape);
+    if (this.voiceOn && !(D && D.film)) this.talk.update(dt, app, this.scape);      // pendant le film de l'arrivée, on ne commente pas la course une deuxième fois
     mx.setBuses(mixTargets(st, this.M)); mx.level(dt, this.talk.speaking);
   }
 

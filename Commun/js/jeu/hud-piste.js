@@ -117,7 +117,7 @@
     E.pops = { rank: pop('rank', 'Classement'), acts: pop('acts', 'Actions'), cam: pop('cam', 'Caméra'), menu: pop('menu', 'Menu'), time: pop('time', 'Vitesse du temps') };
     E.openers = { rank: E.pos, acts: E.act, cam: E.cam, menu: E.menuBtn, time: E.spd };
     E.afterTxt = h('span', { role: 'status' });
-    E.after = h('div', { class: 'h3-after', hidden: true }, E.afterTxt, btn('h3-after-go', 'Finir la course tout de suite et voir le résultat', ['Voir le résultat'], () => T.settle()));
+    E.after = h('div', { class: 'h3-after', hidden: true }, E.afterTxt, E.afterGo = btn('h3-after-go', '', ['Voir le résultat'], () => (T.filming() ? T.skipFilm() : T.settle())));
     E.rotate = h('div', { class: 'h3-rotate' }, icon('rotate'), h('p', null, 'Tourne ton téléphone : la course se joue en paysage.'));
     E.root = h('div', { class: 'h3 hp', hidden: true }, h('div', { class: 'h3-shade', 'aria-hidden': 'true' }), E.after, E.infos, E.dialL, E.dialR, E.oval, E.tl, ...Object.values(E.pops), h('div', { class: 'h3-tools' }, E.spd, E.act, E.cam, E.menuBtn), E.rotate);
     E.fort = h('div', { class: 'hp-fort', role: 'status' });
@@ -219,7 +219,10 @@
     E.spd.hidden = s.fixed; if (E.spd.dataset.ico !== ico) { E.spd.dataset.ico = ico; D.clear(E.spdIco).append(icon(ico)); }
     txt(E.spdN, s.paused ? 'Pause' : `×${s.now}`); txt(E.spdWhy, s.slowed ? s.why : ''); E.spd.classList.toggle('auto', s.slowed);
     // une fois arrivé ou éliminé : on regarde la fin
-    const done = !PYR.pisteRegles.racing(me) && E.card.hidden;
+    const done = !PYR.pisteRegles.racing(me) && E.card.hidden, film = T.filming(), go = film ? 'Passer le film' : 'Voir le résultat';
+    E.root.toggleAttribute('data-film', film); E.afterTxt.hidden = film;
+    if (film && S.pop) H.toggle(S.pop);
+    if (E.afterGo.textContent !== go) { E.afterGo.textContent = go; E.afterGo.title = film ? 'Couper le film de l’arrivée' : 'Finir la course tout de suite et voir le résultat'; E.afterGo.setAttribute('aria-label', go); }
     E.after.hidden = !done; E.root.toggleAttribute('data-after', !PYR.pisteRegles.racing(me));
     if (done) { const left = PYR.pisteRegles.active(race).length; txt(E.afterTxt, race.over ? 'Course terminée' : `Encore ${left} en course${s.now > 1 ? `, temps ×${s.now}` : ''}`); }
     if (S.pop === 'rank') renderRank();

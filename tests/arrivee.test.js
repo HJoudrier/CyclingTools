@@ -95,3 +95,22 @@ test('équipe : à l\'arrivée du coureur piloté, on reste sur lui ; un équipi
   assert.ok(!G.after && !G.finished && G.running && loops === 1); assert.ok(Ro.at(G.roll, 'me', 1), 'l\'arrivé reste arrêté après la ligne');
   const sw = SRC.slice(SRC.indexOf('    switchRider(id) {'), SRC.indexOf('      G.me = r; G.ctx')); assert.match(sw, /if \(r\.finished\)[\s\S]*if \(G\.after\) T\.resume\(\);/);
 });
+
+test('arrivée : le joueur arrêté, la course attend la fin du film ; « Passer le film » le coupe, « Voir le résultat » aussi ; une seule fois', () => {
+  const x = arrive({ bots: 12, power: 1.15 }), film = { on: false, plays: 0, play() { this.plays++; this.on = true; }, stop() { this.on = false; } };
+  x.env.PYR.view3d = { on: true, film };
+  let n = 0; while (!film.on && n++ < 5000) x.T.afterFrame(0, 0.05);
+  assert.ok(film.on && Ro.parked(x.G.roll, 'me'), 'dès qu\'il est arrêté');
+  const t = x.race.t; for (let i = 0; i < 100; i++) assert.equal(x.T.afterFrame(0, 0.05), true);
+  assert.equal(x.race.t, t, 'personne n\'arrive pendant le film'); x.T.skipFilm(); assert.equal(film.on, false);
+  for (n = 0; x.T.afterFrame(0, 0.05) && n < 40000; n++); assert.equal(film.plays, 1); assert.equal(x.seen.results, 1); assert.ok(x.race.t > t);
+  // arrivé après tout le monde : le film passe quand même avant le résultat
+  const late = arrive({ bots: 3, power: 0.5 }), f4 = { on: false, plays: 0, play() { this.plays++; this.on = true; } }; late.env.PYR.view3d = { on: true, film: f4 };
+  assert.ok(late.race.riders.every((r) => r.finished)); for (n = 0; !f4.on && late.T.afterFrame(0, 0.05) && n < 5000; n++); assert.ok(f4.on && late.G.after); assert.equal(late.seen.results, 0);
+  f4.on = false; for (n = 0; late.T.afterFrame(0, 0.05) && n < 5000; n++); assert.equal(late.seen.results, 1); assert.equal(f4.plays, 1);
+  // seul en course : pas de film ; vue 3D fermée : pas d'attente
+  const solo = arrive({}), f2 = { on: false, play() { assert.fail('seul'); } }; solo.env.PYR.view3d = { on: true, film: f2 }; for (n = 0; solo.T.afterFrame(0, 0.05) && n < 5000; n++); assert.equal(solo.seen.results, 1);
+  const flat = arrive({ bots: 3, power: 1.15 }); flat.env.PYR.view3d = { on: false, film: f2 }; for (n = 0; flat.T.afterFrame(0, 0.05) && n < 40000; n++); assert.equal(flat.seen.results, 1);
+  const cut = arrive({ bots: 3, power: 1.15 }), f3 = { on: false, play() { this.on = true; }, stop() { this.on = false; } }; cut.env.PYR.view3d = { on: true, film: f3 };
+  for (n = 0; !f3.on && n < 5000; n++) cut.T.afterFrame(0, 0.05); cut.T.settle(); assert.equal(f3.on, false); assert.equal(cut.seen.results, 1);
+});

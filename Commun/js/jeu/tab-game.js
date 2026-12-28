@@ -565,7 +565,8 @@
       T.stopLiveTimer();
       G.boardDirty = true;
       if (G.chart) G.chart.zoom.manual = false; // une nouvelle partie : le profil zoomé suit de nouveau le cycliste
-      G.running = false; G.finished = false; G.ready = false; G.after = null;
+      G.running = false; G.finished = false; G.ready = false; G.after = null; G.filmed = false;
+      if (T.filming()) PYR.view3d.film.stop();
       if (!(store.plan && !store.planStale)) G.savedPlan = savedPlan();
       G.mode = liveActive() ? 'live' : PYR.challenges && PYR.challenges.isCurrent() ? 'challenge' : 'solo';
       if (G.mode !== 'live') G.liveStart = null;
@@ -1211,14 +1212,14 @@
       }
       const mate = (id) => G.feel.mates.get(id), sex = G.team ? me.sex : store.state.rider.sex === 'f' ? 'f' : 'm';   // en équipe, celui du coureur piloté
       PYR.view3d.publish({
-        course: G.ctx.course, cps: G.cps, feed: G.feed, t,
+        course: G.ctx.course, cps: G.cps, feed: G.feed, t, rt: ext === undefined ? G.race.t - 1 + frac : G.race.t + ext,
         k: G.after ? G.after.k : T.effScale(timeScale()),
-        run: G.running && (!!G.after || (!G.finished && performance.now() >= G.slow.holdUntil)),
+        run: G.running && !T.filming() && (!!G.after || (!G.finished && performance.now() >= G.slow.holdUntil)),
         cel: G.cel ? G.cel.i : undefined,
         me: {
           id: meId(), name: myName(), color: G.team ? G.me.color : myColor(), sex, bc: store.state.game.paint || undefined, kind: source(), s, y, v: mine ? mine.v : at && at.roll ? at.roll : me.incident ? 0 : me.st.v, P: mine ? 0 : G.lastP, w: me.st.wbal / G.ctx.w0,
           hr: G.feel.hr, e: G.feel.e, own: !!G.team,
-          dr: me.draft && me.draft.k > 0 && me.draft.k < 1 ? 1 - me.draft.k : 0, po: me.posture ? me.posture.id : undefined, st: !!me.incident && !(at && at.roll), fin: !!me.finished, pl: podium(meId()), cp: G.ctx.cp,
+          dr: me.draft && me.draft.k > 0 && me.draft.k < 1 ? 1 - me.draft.k : 0, po: me.posture ? me.posture.id : undefined, st: !!me.incident && !(at && at.roll), fin: !!me.finished, ft: me.finished ? me.time : undefined, pl: podium(meId()), cp: G.ctx.cp,
           h: at ? at.h : undefined, b: at ? at.b : undefined, fl: at ? at.fl : undefined,
           free: !mine && ((me.lat && me.lat.manual) || (at && at.out)) ? 1 : 0, // trajectoire manuelle : la vue le laisse aller sur le bas-côté
           // ton vélo et ta tenue en 3D, ceux de la vitrine du magasin
@@ -1227,7 +1228,7 @@
         others: others.map((o) => {
           // fantôme (plan optimal, défi) : sa vitesse d'après sa trace ; il est arrivé quand son temps est passé
           const ghost = !o.bot && !o.live;
-          if (o.roll) return { id: o.id, name: o.name, color: o.color, sex: o.sex, kind: o.bot ? 'bot' : o.kind || 'avatar', s: L + o.roll.d, y: o.roll.y, v: o.roll.v, P: 0, fin: true, pl: podium(o.id), own: o.own && mate(o.id) ? true : undefined };
+          if (o.roll) return { id: o.id, name: o.name, color: o.color, sex: o.sex, kind: o.bot ? 'bot' : o.kind || 'avatar', s: L + o.roll.d, y: o.roll.y, v: o.roll.v, P: 0, fin: true, ft: o.time, pl: podium(o.id), own: o.own && mate(o.id) ? true : undefined };
           if (ghost && t >= o.time) { const g = Ro.ghost(L - R.tracePosAt(o.trace, o.time - 1), t - o.time); return { id: o.id, name: o.name, color: o.color, sex: o.sex, kind: 'ghost', s: L + g.d, v: g.v, P: 0, fin: true }; }
           if (o.live && G.back) { const b = G.back.get(o.id); if (b) o.s -= b * Ro.backAt(o.s); }
           return {
@@ -2349,39 +2350,48 @@
     /** Une image de l'attente ; renvoie vrai tant qu'elle dure. */
     afterFrame(now, dt) {
       const A = G.after, end = performance.now() + STEP_BUDGET_MS;
+      if (T.film()) { A.k = 1; T.paint(now, Math.min(1, G.acc)); return true; }      // la course attend la fin du film
       A.k = T.afterPace();
       G.acc += dt * A.k;
       while (G.acc >= 1) {
         T.afterStep(); G.acc -= 1;
         if (T.afterPace() < A.k || performance.now() > end) { G.acc = Math.min(G.acc, 0.99); break; }   // un coureur approche : on ne rattrape pas
       }
-      if (T.afterDone()) { T.settle(); return false; }
+      if (!T.film() && T.afterDone()) { T.settle(); return false; }      // arrivé dernier : le film d'abord, puis le résultat
       T.paint(now, Math.min(1, G.acc));
       return true;
     },
 
+    /** La vue 3D rejoue-t-elle l'arrivée ? */
+    filming() { const v = PYR.view3d; return !!(v && v.film && v.film.on); },
+
+    /** Le film de l'arrivée, une fois par course : quand le joueur s'est arrêté (en équipe, quand tous ses coureurs sont arrivés). Renvoie vrai tant qu'il passe. */
+    film() {
+      const v = PYR.view3d;
+      if (!v || !v.film || !v.on) return false;
+      if (!G.filmed && Ro.parked(G.roll, meId()) && (!G.team || G.team.own.every((r) => r.finished)) && T.afterInfo().total > 1) { G.filmed = true; v.film.play(); }
+      return v.film.on;
+    },
+    skipFilm() { if (T.filming()) PYR.view3d.film.stop(); },
+
     /** Tout le monde est arrivé et s'est arrêté (ou, au bout d'une heure de course, plus personne n'arrivera). */
     afterDone() {
-      const R = G.roll, since = R.t - R.last, A = G.after;
+      const R = G.roll, since = R.t - R.last;
       if (!Ro.parked(R, meId())) return false;
-      // la vue 3D montre encore le gagnant arrivé bien avant, qui refait sa célébration (monde/js/bridge.js, finale)
-      if (PYR.view3d && G.me.time - R.list.reduce((m, e) => Math.min(m, e.time), Infinity) > 20) {
-        if (!A.stopAt) A.stopAt = performance.now();
-        if (performance.now() - A.stopAt < 8500) return false;
-      }
       return (T.afterInfo().next === Infinity ? !Ro.rolling(R) || since > 25 : G.mode !== 'live' && since > 3600);
     },
 
     /** En direct : l'heure est la même pour tous, la suite avance avec elle. Elle continue derrière les résultats. */
     liveAfter(raceT) {
       for (let n = 0; G.race && G.race.t < Math.floor(raceT) && n < 3600; n++) T.afterStep();
-      if (G.after && T.afterDone()) T.settle();
+      if (G.after && !T.film() && T.afterDone()) T.settle();
     },
 
     /** Fin de l'attente (le dernier est arrivé, ou « Voir le résultat ») : les autres finissent aussitôt et les résultats s'ouvrent. */
     settle() {
       const A = G.after;
       if (!A) return;
+      T.skipFilm();
       G.after = null; G.running = false;
       if (G.mode !== 'live') {
         for (let n = 0; n < 6 * 3600 && G.race.riders.some((r) => !r.finished); n++) T.afterStep();

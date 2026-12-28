@@ -129,7 +129,7 @@
     for (const r of race.riders) {
       if (r.gone) continue;
       const fin = !Number.isNaN(r.fin), x = { name: r.name, color: r.color, nat: r.nat, sex: r.sex, kind: r.human ? 'avatar' : 'bot', P: Math.round(r.P), w: r2(r.w / r.w0), dr: r2(r.R), cp: Math.round(r.cp), num: r.num, po: fin || r.out ? 'tops' : r.v > 7 && r.P > Math.max(1.75 * r.cp, 0.5 * r.pmax) ? 'sprint' : 'drops' };
-      if (fin) { x.fin = true; if (pl[r.id]) x.pl = pl[r.id]; }
+      if (fin) { x.fin = true; x.ft = r3(r.fin); if (pl[r.id]) x.pl = pl[r.id]; }
       add(r, x);
     }
     const D = race.derny;
@@ -139,7 +139,7 @@
       rank: mine.rank, total: race.riders.length, dash: [pts ? nb(mine.pts, 'point') : mine.laps ? lapsText(mine.laps) : '', b.next.length > 22 ? '' : b.next] };
     if (o.intro) piste.intro = true;
     if (!Number.isNaN(race.rules.tWin)) piste.party = r2(clamp(1 - (race.t - race.rules.tWin) / 25, 0, 1));
-    const m = { type: 'frame', t: r2(race.t), k: o.k, run: !!o.run, me: String(o.me), riders: list, piste };
+    const m = { type: 'frame', t: r2(race.t), rt: r3(race.t - C.DT * (1 - p)), k: o.k, run: !!o.run, me: String(o.me), riders: list, piste };
     if (Number.isInteger(o.cel)) m.cel = o.cel;
     return m;
   }

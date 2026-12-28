@@ -52,6 +52,9 @@ for (const ev of ['keirin', 'points', 'scratch', 'tempo', 'elimination']) test(`
   }
   assert.ok(race.over); assert.ok(heads.size > 2); assert.ok(calm > 20 && calm < i, `×1 ${calm} pas sur ${i}`);
   assert.ok(said.length > 1, said.join(' | '));
+  // le film de l'arrivée : l'heure exacte de chaque passage, et l'horloge de ce qui est montré
+  const end = Y.frame({ race, part: 0.4, k: 1, run: true, me: 'me', excite: 0 }), first = end.riders.find((r) => r.pl === 1);
+  assert.ok(first.fin && Math.abs(first.ft - race.riders.find((r) => r.id === first.id).fin) < 1e-3); assert.ok(Math.abs(end.rt - (race.t - 0.6 * C.DT)) < 2e-3);
   const pl = Y.places(race); assert.equal(Object.values(pl).filter((x) => x === 1).length, 1, 'un seul vainqueur');
   assert.equal(pl[R.standing(race)[0].id], 1);
 });

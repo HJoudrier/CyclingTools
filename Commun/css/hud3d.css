@@ -243,6 +243,11 @@ body:not([data-seance]) .h3[data-more]:not([data-mode="phone"]) .h3-prof { top: 
 .h3-after[hidden] { display: none; }
 .h3 .h3-after-go { width: auto; min-height: 44px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--h3-effort); color: #111; font-weight: 800; white-space: nowrap; }
 .h3[data-after] :is(.h3-dial, .h3-infos, .h3-radio, .h3-prof) { display: none; }
+/* le film de l'arrivée : l'image et ses légendes (monde/css/monde.css), et de quoi le passer, en bas à droite */
+.h3[data-film] > :not(.h3-after) { display: none; }
+.h3[data-film] .h3-after { left: auto; right: var(--mr); transform: none; padding: 0; border: 0; background: none; }
+.h3-after > [hidden] { display: none; }
+body:has(.h3[data-film]) :is(#hud-banner, .hp-fort, #toasts .toast:not(.error)) { visibility: hidden; }
 
 /* ---------- les listes : classement, équipe, actions, menu ---------- */
 .h3-pop { position: absolute; z-index: 8; top: calc(var(--mt) + 50px); padding: 4px; border-radius: 12px; border: 1px solid var(--h3-line); background: rgba(14, 17, 22, 0.97); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);

@@ -4,7 +4,7 @@
  *   - deux commandes : l'effort (arc, ↑ ↓, actions, home trainer) et la hauteur (← →, boutons, manette, inclinaison, manettes VR). Sans y toucher, le coureur
  *     tient la ligne tout seul (« Ligne auto », touche V) ; dès qu'on dirige, il suit la main ;
  *   - la vitesse du temps revient à ×1 quand ça compte (piste-suivi.js, calm) ; sur home trainer, le temps est toujours réel ;
- *   - après la ligne, on reste sur son coureur : célébration, tours pour ralentir, puis le résultat une fois tout le monde arrivé.
+ *   - après la ligne, on reste sur son coureur : célébration, tours pour ralentir ; une fois tout le monde arrivé, le film de l'arrivée (film.js), puis le résultat.
  * PYR.view3d : la vue 3D de cette page, avec les mêmes noms que celle de la route (l'écran de jeu s'en sert : isReady, vrSupported, enterVR). */
 (function (PYR) {
   'use strict';
@@ -21,6 +21,7 @@
   /* ---------- la vue 3D ---------- */
   const W = { el: null, ready: false, vr: false, cam: null, course: null, frame: null, sound: (() => { try { return localStorage.getItem(MUTE) !== '1'; } catch (e) { return true; } })() };
   const post = (m) => { if (W.el && W.el.contentWindow) W.el.contentWindow.postMessage(Object.assign({ pyr3d: 1 }, m), '*'); };
+  const film = PYR.arrivalFilm((on) => post({ type: 'cmd', cmd: 'film', on }));
   function openView() {
     W.el = D.h('iframe', { class: 'v3d-frame', title: 'Le vélodrome en 3D', src: `${PYR.root}VirtualRide3DRealiste/monde/index.html?pyr&piste=1${G.p.vr ? '&vr=1' : ''}`, allow: 'autoplay; fullscreen; xr-spatial-tracking; gamepad' });
     D.$('#vue').prepend(W.el);
@@ -38,6 +39,7 @@
     else if (m.type === 'status') { W.vr = !!m.vr; W.cam = PYR.camMenu.read(m); H.cam(); if (m.state === 'error' && m.text) D.toast(`Vue 3D : ${String(m.text).slice(0, 160)}`, 'error'); if ((m.state === 'ready' || m.state === 'error') && !W.ready) { W.ready = true; begin(); } }
     else if (m.type === 'toast' && typeof m.text === 'string') D.toast(m.sub ? `${m.text.slice(0, 120)} · ${String(m.sub).slice(0, 160)}` : m.text.slice(0, 120), null, 2200);
     else if (m.type === 'celebration') D.toast(`Célébration : ${String(m.text).slice(0, 80)}`, null, 4000);
+    else if (m.type === 'film') film.message(m);
     else if (m.type === 'settings' && !m.open) document.body.removeAttribute('data-h3-monde');
     else if (m.type === 'key' && typeof m.key === 'string' && m.key.length <= 20) T.onKey({ key: m.key, code: String(m.code || ''), shiftKey: !!m.shift, ctrlKey: !!m.ctrl, altKey: !!m.alt, metaKey: !!m.meta, target: document.body, preventDefault() {} });
     else if (m.type === 'keyup' && typeof m.key === 'string') I.key(m.key, String(m.code || ''), false);
@@ -65,7 +67,7 @@
   function next() {
     const race = G.M.next();
     if (!race) return false;
-    Object.assign(G, { race, me: race.riders.find((r) => r.human), acc: 0, attack: -1e9, before: 'roue', pct: null, intro: INTRO, end: 0, closed: false, paused: false, why: '', resumed: '', over: 0 });
+    Object.assign(G, { race, me: race.riders.find((r) => r.human), acc: 0, attack: -1e9, before: 'roue', pct: null, intro: INTRO, end: 0, closed: false, paused: false, why: '', resumed: '', over: 0, filmed: false });
     race.onEvent = onEvent;
     G.me.ctl.mode = 'roue'; G.me.ctl.auto = true;
     const Ro = PYR.rollout; G.cel = Ro.pick(memo.seen, Ro.CELEBRATIONS, Math.random);
@@ -136,7 +138,7 @@
       let n = 0;
       while (G.acc >= C.DT && n++ < 40) { G.acc -= C.DT; step(); }
       if (n >= 40) G.acc = 0;
-      if (race.over && !G.closed) { G.over += dt; if (G.over > (r.fin > 0 && race.t - r.fin < 11 ? 7 : 2)) finish(); }
+      if (race.over && !G.closed) { G.over += dt; if (!G.filmed && G.over > (r.fin > 0 && race.t - r.fin < 11 ? 7 : 2)) { G.filmed = true; film.play(); } if (G.filmed && !film.on) finish(); }
     }
     if (now - G.sentAt > 30) {
       G.sentAt = now;
@@ -156,7 +158,7 @@
 
   function finish() {
     const race = G.race, me = G.me, M = G.M, q = G.p.piste, f = G.sex === 'f';
-    G.closed = true; G.intro = 0;
+    G.closed = true; G.intro = 0; film.stop();
     if (G.cel) save({ seen: G.cel.seen });
     M.close();
     const rk = Y.ranks(race), mine = rk.find((x) => x.r === me), kind = race.rules.kind, win = race.rules.tWin;
@@ -196,6 +198,7 @@
   /* ---------- commandes ---------- */
 
   const T = {
+    filming: () => film.on, skipFilm: () => film.stop(),
     SPEEDS, race: () => G.race, me: () => G.me, title: () => G.M.title, part: () => G.acc / C.DT, speed, settle, restart, quit,
     mode: () => G.me.ctl.mode, auto: () => G.me.ctl.auto, sprinting: () => G.me.ctl.mode === 'sprint', pct: () => (G.me.ctl.mode === 'manuel' ? G.pct : Tac.MODES[G.me.ctl.mode].k ? Tac.MODES[G.me.ctl.mode].k * 100 : null),
     /** Lance une action ; la même une deuxième fois : retour dans les roues. */
@@ -220,7 +223,8 @@
       const k = e.key, up = k.toUpperCase();
       if (H.cardOpen()) return;
       if (I.key(k, e.code, true)) { e.preventDefault(); return; }
-      if (k === 'Escape') H.menu();
+      if (k === 'Escape' && film.on) film.stop();
+      else if (k === 'Escape') H.menu();
       else if (k === ' ') T.pause();
       else if (up === 'C') PYR.view3d.command('camera');
       else if (up === 'V') { T.setAuto(!T.auto()); D.toast(T.auto() ? 'Ligne auto' : 'Tu tiens la ligne'); H.update(true); }

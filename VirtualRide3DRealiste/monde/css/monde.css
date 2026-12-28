@@ -22,6 +22,18 @@ html, body { margin: 0; overscroll-behavior: none; touch-action: manipulation; -
 .toast small { display: block; font-weight: 500; font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
 .toast.out { opacity: 0; }
 
+/* le film de l'arrivée : ce qu'on regarde, en haut à gauche ; la photo finish a la ligne au milieu et les places */
+.film { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.film[hidden] { display: none; }
+.film > b { position: absolute; left: calc(16px + var(--left)); top: calc(14px + var(--top)); padding: 7px 14px; border-radius: 8px; background: rgba(14, 16, 20, 0.86); font-size: 17px; font-weight: 750; }
+.film.photo { animation: film-flash 0.35s ease-out; }
+.film.photo::before { content: ''; position: absolute; left: calc(50% - 1px); top: 0; bottom: 0; width: 2px; background: #fff; }
+.film ol { position: absolute; left: calc(16px + var(--left)); top: calc(60px + var(--top)); min-width: 270px; max-width: calc(100% - 32px - var(--left) - var(--right)); box-sizing: border-box; margin: 0; padding: 4px 14px; border-radius: 8px; background: rgba(14, 16, 20, 0.86); list-style: none; font-size: 16px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.film.droite > b, .film.droite ol { left: auto; right: calc(16px + var(--right)); }
+.film li { display: flex; gap: 12px; align-items: baseline; padding: 5px 0; } .film li span:nth-child(2) { flex: 1; } .film li:first-child { color: #ffd23f; }
+@keyframes film-flash { from { background: rgba(255, 255, 255, 0.9); } to { background: rgba(255, 255, 255, 0); } }
+@media (prefers-reduced-motion: reduce) { .film.photo { animation: none; } }
+
 .hud { position: absolute; left: calc(16px + var(--left)); bottom: calc(16px + var(--bottom)); min-width: 190px; padding: 10px 14px; border-radius: 12px; background: var(--panel); backdrop-filter: blur(6px); z-index: 2; font-variant-numeric: tabular-nums; }
 .hud.hidden, .menu.hidden, .stats.hidden { display: none; }
 .hud-main b { font-size: 2.4rem; font-weight: 650; }

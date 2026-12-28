@@ -1,11 +1,11 @@
 /* author : Hugo Joudrier-Faure */
 /* Virtual Ride 3D Réaliste — caméras du vélodrome, même interface que js/cameras.js (Director) : derrière le coureur, dans ses yeux, moto TV devant lui,
    centre de la piste (la caméra tourne sur elle-même et suit au téléobjectif), tribunes, câble au-dessus de la piste, réalisation automatique ; et deux plans que
-   choisit la course : le vainqueur de face, la ligne d'arrivée. Aucune ne traverse la piste ni la balustrade. */
+   choisit la course : le vainqueur de face, la ligne d'arrivée, et la photo finish. Aucune ne traverse la piste ni la balustrade. */
 import * as THREE from 'three';
 import { Spring, Trauma, sway } from './camkit.js';
 import { Hand } from './camera-hand.js';
-import { fovOf, PhotoCamera } from './post/photo.js';
+import { fovOf, focalOf, PhotoCamera } from './post/photo.js';
 import { leanOf, plankOf } from './velodrome.js';
 import { RIM, WALK, DEEP, STEP, rimAt } from './velodrome-hall.js';
 
@@ -13,7 +13,7 @@ export const TRACK_CAMERAS = [
   { id: 'chase', name: 'Poursuite' }, { id: 'infield', name: 'Centre de la piste' }, { id: 'stands', name: 'Tribunes' }, { id: 'tv', name: 'De face' },
   { id: 'cable', name: 'Caméra volante' }, { id: 'rider', name: 'Vue cycliste' }, { id: 'auto', name: 'Réalisation automatique' },
 ];
-const RIG = { chase: [21, 0.0012], infield: [60, 0.0012], stands: [48, 0.001], tv: [46, 0.0018], cable: [30, 0.0012], rider: [15, 0.0028], face: [52, 0.0016], line: [40, 0.001] };
+const RIG = { chase: [21, 0.0012], infield: [60, 0.0012], stands: [48, 0.001], tv: [46, 0.0018], cable: [30, 0.0012], rider: [15, 0.0028], face: [52, 0.0016], line: [40, 0.001], photo: [50, 0] };
 const T = () => globalThis.PYR.velodrome, clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const _p = {}, _m = new THREE.Vector3(), _l = new THREE.Vector3(), _c = new THREE.Vector3(), _u = new THREE.Vector3(), _d = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 
@@ -22,7 +22,7 @@ export class TrackDirector {
     this.engine = engine; this.world = world; this.cam = engine.camera; this.photo = engine.photo || new PhotoCamera();
     this.hand = new Hand(); this.index = 0; this.autoMode = 'chase'; this.autoT = 0; this.cut = true; this.scene = this.star = null; this.refused = false; this.shake = 0; this.time = 0;
     this.trauma = new Trauma(); this.S = {}; for (const k of ['s', 'h', 'mm', 'roll', 'up', 'x', 'y', 'z', 'v', 'back']) this.S[k] = new Spring();
-    this.spot = 0; this.hot = 0;
+    this.spot = 0; this.hot = 0; this.wide = 3;
   }
   get mode() { if (this.scene) return this.scene; const m = TRACK_CAMERAS[this.index].id; return m === 'auto' ? this.autoMode : m; }
   get fov() { return this.cam.fov; }
@@ -99,10 +99,15 @@ export class TrackDirector {
       // câble tendu au-dessus de la corde : elle glisse un peu derrière, plus haut
       const q = V.at(f.s - 9, 0.2, _p); _c.set(q.x - q.rx * 4.2, 6.2, q.z - q.rz * 4.2); this._at(f.s + 1.5, hs, 0.6, _l, 0.6);
     } else if (m === 'line') {
-      const q = V.at(9, 0, _p); _c.set(q.x - q.rx * 3.4, 1.9, q.z - q.rz * 3.4); this._at(-3, 1.6, 0.7, _l, 0.3); mm = 34;
+      // contre la balustrade, au-dessus des coureurs : la cloche et le compte-tours du plateau ne cachent pas la sortie du virage
+      this._at(15, 6.3, 1.9, _c); this._at(-9, 1.6, 0.7, _l, 0.3); mm = 40;
+    } else if (m === 'photo') {
+      // dans le plan de la ligne, depuis le plateau : elle est au milieu de l'image
+      const q = V.at(0, 0, _p); _c.set(q.x - q.rx * 7, 2.7, q.z - q.rz * 7); this._at(0, 1.2, 0.8, _l, 0.4);
+      const d = _c.distanceTo(_l); mm = focalOf(2 * Math.atan(Math.max(1.5, this.wide / (cam.aspect || 1.6)) / d) * 180 / Math.PI); near = 3;
     }
     // l'angle et la distance choisis par le joueur, sans traverser la piste, le public ni le toit
-    const mine = this.hand.step(this.scene ? 'scene' : this.id === 'auto' ? 'auto' : m, m, cut, dt), wide = this.hand.apply(_c, _l, me, mm) / mm;
+    const mine = m !== 'photo' && this.hand.step(this.scene ? 'scene' : this.id === 'auto' ? 'auto' : m, m, cut, dt), wide = m === 'photo' ? 1 : this.hand.apply(_c, _l, me, mm) / mm;
     if (mine && !this.hand.turned) this._inside(_c);
     if (cut) S.mm.set(mm); else S.mm.step(mm, 3, dt);
     // suivi : les caméras posées visent avec un léger retard, comme un opérateur

@@ -35,7 +35,7 @@ export class TrackBridge extends Bridge {
       console.error(e); this.building = false; this.fail(e.message || String(e)); this.app.fail(e.message || String(e));
       return;
     }
-    this.world = this.app.world; this.cast.clear(); this.finished = false; this.won = null; this.building = false; this.ready = true;
+    this.world = this.app.world; this.film = null; this.arrival.reset(); this.legend(); this.cast.clear(); this.finished = false; this.won = null; this.building = false; this.ready = true;
     this.status();
     if (this.pending) { const p = this.pending; this.pending = null; this.onCourse(p); }
   }
@@ -73,10 +73,14 @@ export class TrackBridge extends Bridge {
       c.pos = c.po = POSES.includes(o.po) ? o.po : 'drops'; c.standing = c.pos === 'stand'; c.tuck = false;
       c.name = String(o.name || 'Coureur').slice(0, 40); c.color = HEX.test(o.color) ? o.color : '#6f6d66'; c.bikeColor = HEX.test(o.bc) ? o.bc : undefined;
       c.nat = o.kind === 'derny' ? 'DER' : o.nat || ''; c.tone = o.tone; c.num = o.num;
-      c.kind = o.kind; c.sex = o.sex; c.fin = !!o.fin; c.st = !!o.st; c.pl = o.fin ? num(o.pl, 0) : 0; c.again = false;
+      c.kind = o.kind; c.sex = o.sex; c.fin = !!o.fin; c.st = !!o.st; c.pl = o.fin ? num(o.pl, 0) : 0;
       c.toLine = o.fin ? -1 : 1e9;       // la célébration part à la ligne (js/rider-anim.js) ; avant, chacun roule
       c.cp = num(o.cp, 0) || undefined;
       list.push(c);
+    }
+    if (F !== this.kept) {
+      this.kept = F;
+      if (!this.film) this.arrival.add(num(F.rt, num(F.t, 0)), F.riders.map((o, i) => ({ id: list[i].id, fin: !!o.fin, ft: o.ft, pl: o.pl, x: { s: num(o.s, 0), h: num(o.h, 0.3), v: list[i].v, vs: num(o.vs, list[i].v), vh: num(o.vh, 0), P: list[i].P, po: list[i].po } })));
     }
     list.sort((a, b) => (a.id === meId ? -1 : b.id === meId ? 1 : 0));
     this.me = list.find((c) => c.id === meId) || null; this.list = list;
@@ -88,6 +92,7 @@ export class TrackBridge extends Bridge {
     S.excite = clamp(num(p.excite, 0.25), 0, 1); S.intro = !!p.intro; S.party = num(p.party, 0);
     W.hall.show(p);
     this.app.director.hot = S.excite;
+    if (this.film) { this.runFilm(dt, F); return; }
     this.finale();
     if (this.app.riders) { this.app.riders.cel = Number.isInteger(F.cel) ? F.cel : undefined; this.app.riders.set(list, meId, dt); }
   }
@@ -100,8 +105,15 @@ export class TrackBridge extends Bridge {
     D.play(performance.now() - this.won < 8500 ? 'face' : null, me);
   }
 
+  filmRules() { const V = globalThis.PYR.velodrome; return { side: 'h', line: (s) => Math.round(s / V.L) * V.L, free: () => [0.1, V.WIDTH - 0.6] }; }
+  filmPose(c, x) {
+    const V = globalThis.PYR.velodrome;
+    c.s = x.s; c.h = x.h; c.lat = V.offset(x.s, x.h); c.hdg = Math.atan2(num(x.vh, 0), Math.max(4, c.v)); c.bank = leanOf(x.s, x.h, c.v) + 0.35 * c.hdg;
+    c.pos = c.po = x.po || 'drops'; c.standing = c.pos === 'stand';
+  }
+
   focus() {
-    const m = this.me;
+    const m = this.film && this.film.star ? this.film.star : this.me;
     if (!m) return { s: -6, lat: 0, v: 0, head: 1.5 };
     return { s: m.s, lat: m.lat, v: m.v, head: 1.46, shake: 0, lean: m._lean === undefined ? m.bank : m._lean, stand: m._stand || 0 };
   }
