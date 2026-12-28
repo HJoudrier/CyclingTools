@@ -208,7 +208,11 @@ body { overflow: hidden; }
 /* coureurs : un carrousel de fiches, celle du milieu en avant */
 .choix.large { width: auto; position: relative; }
 .large .rangs { align-items: center; }
-.choix.large .cherche { flex: 0 1 340px; width: auto; min-width: 150px; margin: 0; }
+.filtre { min-height: 46px; padding: 0 14px; border-radius: 12px; border: 2px solid rgba(255, 255, 255, .5); background: var(--carte); color: #fff; font: inherit; font-weight: 700; font-size: 15px; white-space: nowrap; cursor: pointer; }
+select.filtre { appearance: none; width: clamp(140px, 13.4vw, 230px); padding-right: 32px; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(-45deg, transparent 50%, currentColor 50%); background-size: 6px 6px; background-position: right 17px center, right 11px center; background-repeat: no-repeat; text-overflow: ellipsis; }
+.filtre option { background: #251f3e; color: #fff; } .filtre.mis { background-color: #fff; color: var(--encre); border-color: #fff; }
+.carrousel .rien { margin: auto; display: grid; gap: 12px; justify-items: center; font-size: 18px; } .rien p { margin: 0; }
+.choix.large .cherche { flex: 0 1 230px; width: auto; min-width: 150px; margin: 0; }
 .choix.large h1 { font-size: clamp(28px, 3.4vw, 54px); } .choix.large > p { margin: .3em 0 .7em; }
 .op.carrousel { --f: clamp(236px, 23vw, 330px); flex: 1; display: flex; align-items: stretch; gap: 14px; margin: 0 calc(-1 * var(--bord)); padding: 6px calc(50% - var(--f) / 2); overflow: auto hidden; scroll-snap-type: x proximity; scrollbar-width: none; overscroll-behavior-x: contain; }
 .op.carrousel::-webkit-scrollbar { display: none; } .op.carrousel.tire { scroll-snap-type: none; cursor: grabbing; }
@@ -236,15 +240,16 @@ body { overflow: hidden; }
 @media (max-height: 520px) {
   .choix.large { padding-top: 0; } .choix.large > :is(h1, p) { display: none; }
   .op.carrousel { --f: clamp(390px, 46vw, 440px); padding-block: 2px; }
-  .large .rangs { flex-wrap: nowrap; } .choix.large .cherche { min-width: 84px; }
+  .large .rangs { flex-wrap: nowrap; overflow: auto hidden; scrollbar-width: none; } .filtre { flex: none; min-height: 42px; padding-left: 10px; font-size: 13px; border-width: 1px; } select.filtre { width: 146px; padding-right: 26px; } select.filtre:is([data-f=sexe], [data-f=profil]) { width: 112px; } .choix.large .cherche { flex: 1 0 118px; padding: 0 10px; font-size: 14px; }
   .fiche.fiche { display: grid; grid-template: "tete toile" 1fr "chiffres toile" auto / 1fr 1.4fr; gap: 4px 8px; padding: 9px 12px; }
   .fiche .tete { grid-area: tete; grid-template-columns: 46px 1fr; gap: 9px; } .fiche .nom { font-size: 16px; } .fiche small { font-size: 12.5px; } .fiche .niveau { font-size: 12px; margin-top: 3px; }
   .fiche .toile { grid-area: toile; } .fiche .chiffres { grid-area: chiffres; width: max-content; font-size: 11.5px; gap: 10px; } .fiche .chiffres b { font-size: 15px; }
 }
-@media (max-height: 520px) and (max-width: 700px) { .large .segments button { padding-inline: 8px; font-size: 13px; } }
+@media (max-height: 520px) and (max-width: 700px) { select.filtre { width: 126px; padding-inline: 7px 20px; font-size: 12px; } select.filtre:is([data-f=sexe], [data-f=profil]) { width: 92px; } }
 /* téléphone debout */
 @media (max-width: 700px) and (min-height: 521px) {
   .choix.large { padding-top: 6px; } .choix.large > :is(h1, p) { display: none; }
-  .op.carrousel { --f: min(78vw, 340px); gap: 6px; } .choix.large .cherche { flex: 1 1 150px; }
+  .op.carrousel { --f: min(78vw, 340px); gap: 6px; }
+  .filtres { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } select.filtre { width: auto; min-width: 0; } .filtre { min-height: 44px; } .choix.large .cherche { min-width: 0; min-height: 44px; }
   .fiche .tete { grid-template-columns: 62px 1fr; }
 }

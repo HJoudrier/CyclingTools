@@ -46,7 +46,7 @@
   const set = (patch) => { S.p = P.write(P.choose(S.p, patch)); S.help = ''; render(); };
 
   /** Le vélodrome : ses choix à la place de ceux de la route (jouer-piste.js). */
-  const Pi = PYR.jouerPiste({ S, h, IMG, set, open: (t, s) => open(t, s), segments: (l) => segments(l), sexes: () => sexes(), sexe: () => S.sexe || P.pisteSex(S.p), mine: (pick) => mineRows(pick), proRow: (it, on) => proRow(it, on), colors: (k) => colors(k) });
+  const Pi = PYR.jouerPiste({ S, h, IMG, set, open: (t, s) => open(t, s), segments: (l) => segments(l), colors: (k) => colors(k) });
 
   /** Les coureurs en carrousel (jouer-fiches.js). */
   const Fi = PYR.jouerFiches({ h, watchPhoto: (el, name) => watchPhoto(el, name) });
@@ -196,45 +196,53 @@
 
   function riderSay(it) {
     const r = (it && it.data.rider) || {}, w = Number(r.weight), f = Number(r.ftp);
-    if (it && it.pro) return proSay(it);
+    if (it && it.pro) return it.piste ? Pi.row(it).say : proSay(it);
     return [w ? fmt(w, w % 1 ? 1 : 0) + ' kg' : '', f ? fmt(f) + ' W au seuil' : ''].filter(Boolean).join(', ') || 'Profil à compléter dans Préparer';
   }
-  /** Femmes ou hommes, dans le choix d'une équipe ou d'une star : le peloton regardé, au départ celui du coureur ou de l'équipe choisis. */
-  const peloton = () => S.sexe || (Pi.on() ? P.pisteSex(S.p) : own());
+  /** Femmes ou hommes, dans le choix d'une équipe : le peloton regardé, au départ celui du coureur ou de l'équipe choisis. */
+  const peloton = () => S.sexe || own();
   const sexes = () => segments([['Femmes', 'f'], ['Hommes', 'm']].map(([t, x]) => [t, peloton() === x, () => { S.sexe = x; render(); }]));
-  /** Bascule en tête du choix : les coureurs de la bibliothèque, les stars, ou une équipe entière. */
-  const whose = (on) => segments([['Mes coureurs', ''], ['World Tour', 'stars'], ['Équipes', 'equipes']].map(([name, sub]) => [name, on === sub, () => open('coureur', sub)]));
   const proSay = (it) => `${PYR.pros.TEAMS[it.pro.team] || ''}, ${it.pro.typeLabel.toLowerCase()}, ${fmt(it.pro.wkg, 1)} W par kilo`;
   const team = () => (S.p.team.on ? TG.findTeam(S.p.team.team) : null);
   const riderName = (it) => (it ? cleanName(it) || 'Toi' : 'Toi');
-  const proRow = (it, on) => ({ id: it.id, name: it.name, say: proSay(it), letters: initials(it.name), color: PYR.pros.TEAM_COLORS[it.pro.team], photo: it.name, on,
-    fiche: { rider: it.data.rider, wt: true, wkg: it.pro.wkg, who: `${PYR.pros.TEAMS[it.pro.team] || ''}, ${it.pro.typeLabel.toLowerCase()}` }, act: () => { set({ athlete: it.id, team: Object.assign({}, S.p.team, { on: false }) }); } });
+  const pickRider = (id) => set({ athlete: id, team: Object.assign({}, S.p.team, { on: false }) });
 
-  /** Tes coureurs (Préparer), ou « Toi » quand il n'y en a pas ; pick : l'un d'eux est-il celui qui roule. */
-  function mineRows(pick) {
-    const cur = P.athlete(S.p), curId = P.athleteId(S.p), solo = () => Object.assign({}, S.p.team, { on: false });
-    const mine = C.items('athlete').map((it) => ({ id: it.id, name: riderName(it), say: riderSay(it), photoSrc: it.data.rider && it.data.rider.avatar, letters: initials(riderName(it)), on: pick && it.id === curId, fiche: { rider: it.data.rider || {}, who: 'Ton coureur' }, act: () => set({ athlete: it.id, team: solo() }) }));
-    if (!mine.length) mine.push({ id: '', name: 'Toi', say: '72 kg, 250 W au seuil : à régler dans Préparer', letters: 'Toi', fiche: { rider: {}, who: 'Profil par défaut, à régler dans Préparer' }, on: pick && !cur, act: () => set({ athlete: '', team: solo() }) });
-    return mine;
+  /** Tes coureurs (Préparer), ou « Toi » quand il n'y en a pas. */
+  function mineRows() {
+    const mine = C.items('athlete').map((it) => ({ id: it.id, name: riderName(it), say: riderSay(it), photoSrc: it.data.rider && it.data.rider.avatar, letters: initials(riderName(it)), fiche: { rider: it.data.rider || {}, who: 'Ton coureur' } }));
+    return mine.length ? mine : [{ id: '', name: 'Toi', say: '72 kg, 250 W au seuil : à régler dans Préparer', letters: 'Toi', fiche: { rider: TOI, who: 'Profil par défaut, à régler dans Préparer' } }];
+  }
+  /** Un coureur du World Tour ; k : sa fiche de pistard, s'il court aussi sur piste (au vélodrome, c'est elle qui compte). */
+  const proRow = (it, k) => ({ id: it.id, name: it.name, say: proSay(it), letters: initials(it.name), color: PYR.pros.TEAM_COLORS[it.pro.team], photo: it.name,
+    fiche: { rider: (k && Pi.on() ? k : it).data.rider, wt: true, wkg: (k && Pi.on() ? k : it).pro.wkg, tag: k ? 'Route et piste' : 'Route', who: `${PYR.pros.TEAMS[it.pro.team] || ''}, ${it.pro.typeLabel.toLowerCase()}`, road: it, track: k } });
+  /** Tous les coureurs, dans une seule liste : les tiens d'abord, puis route et piste mêlées, des plus forts aux moins forts ; au vélodrome, ceux de la piste passent devant. */
+  function allRiders(id) {
+    const K = PYR.pistards, pros = PYR.pros.all().filter((it) => !it.edited || it.id === id).map((it) => ({ p: it.pro, k: K.twin(it.id), it }));
+    for (const k of K.all()) if (!k.road && (!k.edited || k.id === id)) pros.push({ p: k.pro, k });
+    const first = (x) => (Pi.on() && x.k ? 1 : 0);
+    pros.sort((a, b) => first(b) - first(a) || b.p.level - a.p.level || b.p.wkg - a.p.wkg);
+    return mineRows().concat(pros.map(({ it, k }) => { if (it) return proRow(it, k); const o = Pi.row(k); o.fiche.track = k; return o; }))
+      .map((o) => Object.assign(o, { on: o.id === id, act: () => pickRider(o.id) }));
   }
 
+  /** Les filtres du choix des coureurs ; ils restent d'une ouverture à l'autre. */
+  const Fil = { sexe: '', discipline: '', categorie: '', profil: '' }, TOI = {};
+  const filtered = () => Object.values(Fil).some(Boolean);
+
   function panelCoureur() {
-    if (Pi.on()) return Pi.panelCoureur();
-    const t = team(), cur = P.athlete(S.p), curId = P.athleteId(S.p);
+    const t = team(), cur = P.athlete(S.p), k = Pi.on() ? Pi.rider() : null;
     if (S.sub === 'equipes') {
-      return { title: 'Choisis ton équipe', say: peloton() === 'f' ? 'Tu mènes huit coureuses, et tu passes de l’une à l’autre en course.' : 'Tu mènes huit coureurs, et tu passes de l’un à l’autre en course.', bg: 'peloton', extra: () => h('div', { class: 'rangs' }, whose('equipes'), sexes()), opts: TG.teams(peloton()).map((x) => ({
+      return { title: 'Choisis ton équipe', say: peloton() === 'f' ? 'Tu mènes huit coureuses, et tu passes de l’une à l’autre en course.' : 'Tu mènes huit coureurs, et tu passes de l’un à l’autre en course.', bg: 'peloton', back: true, extra: () => h('div', { class: 'rangs' }, sexes()), opts: TG.teams(peloton()).map((x) => ({
         id: x.id, name: x.name, say: x.riders.slice(0, 2).map((r) => r.name).join(', '), letters: x.id.slice(0, 3), color: x.color, on: !!t && t.id === x.id,
-        act: () => { S.sub = null; set({ team: crew(Object.assign({}, S.p.team, { on: true, team: x.id }, t && t.id === x.id ? {} : { riders: [], plans: {} }), !!t && isGrand()) }); } })) };
+        act: () => { set({ team: crew(Object.assign({}, S.p.team, { on: true, team: x.id }, t && t.id === x.id ? {} : { riders: [], plans: {} }), !!t && isGrand()) }); } })) };
     }
-    if (S.sub === 'stars') {
-      const all = PYR.pros.all(peloton()).slice().sort((a, b) => b.pro.level - a.pro.level || b.pro.wkg - a.pro.wkg);
-      return { title: 'Choisis une star', say: `${all.length} ${peloton() === 'f' ? 'coureuses' : 'coureurs'} du World Tour, avec leur puissance estimée.`, bg: 'peloton', kind: 'carrousel', extra: () => h('div', { class: 'rangs' }, whose('stars'), sexes()), search: 'Chercher un nom ou une équipe', opts: all.map((it) => proRow(it, !t && it.id === curId)) };
-    }
-    const mine = mineRows(!t);
-    if (!t && cur && cur.pro && !mine.some((o) => o.id === cur.id)) mine.unshift(proRow(cur, true));
+    const all = allRiders(t ? null : k ? k.road || k.id : cur ? cur.id : '');
     return {
-      title: 'Choisis ton coureur', say: t ? `${t.name} : tu mènes ${S.p.team.riders.length || 8} ${t.sex === 'f' ? 'coureuses' : 'coureurs'}.` : `${riderName(cur)}. ${cur ? riderSay(cur) : '72 kg, 250 W au seuil'}.`, bg: t ? 'peloton' : 'heros', kind: 'carrousel', extra: () => h('div', { class: 'rangs' }, whose('')),
-      opts: mine.concat([{ id: 'new', name: 'Ajouter un coureur', say: 'Ton poids, ta puissance, ta courbe record', icon: 'coureur', href: ROOT + 'PaceYourRide/bibliotheque.html' }]),
+      title: 'Choisis ton coureur', say: t ? `${t.name} : tu mènes ${S.p.team.riders.length || 8} ${t.sex === 'f' ? 'coureuses' : 'coureurs'}.` : k ? `${k.name}. ${Pi.row(k).say}.` : `${riderName(cur)}. ${cur ? riderSay(cur) : '72 kg, 250 W au seuil'}.`, bg: Pi.on() ? 'velodrome' : t ? 'peloton' : 'heros', kind: 'carrousel',
+      extra: () => h('div', { class: 'rangs filtres' }, Fi.bar(Fil, () => S.refill()), Pi.on() ? null : h('button', { type: 'button', class: 'filtre' + (t ? ' mis' : ''), onclick: () => open('coureur', 'equipes') }, 'Équipe entière')),
+      search: 'Chercher un coureur', count: true, test: (o) => (o.fiche ? Fi.match(o.fiche, Fil) : !filtered()),
+      none: () => [h('p', null, 'Aucun coureur ne correspond.'), h('button', { type: 'button', class: 'filtre', onclick: () => { for (const x of Object.keys(Fil)) Fil[x] = ''; S.q = ''; render(); } }, 'Retirer les filtres')],
+      opts: all.concat([{ id: 'new', name: 'Ajouter un coureur', say: 'Ton poids, ta puissance, ta courbe record', icon: 'coureur', href: ROOT + 'PaceYourRide/bibliotheque.html' }]),
     };
   }
 
@@ -541,9 +549,10 @@
     if (v.extra) box.append(v.extra());
     box.classList.toggle('large', car);
     const op = h('div', { class: 'op' + (v.kind ? ' ' + v.kind : '') });
-    const fill = () => { const q = plain(S.q); D.clear(op); const l = v.opts.filter((o) => (q ? !o.head && !o.links && plain(o.name + ' ' + o.say + ' ' + (o.find || '')).includes(q) : !o.hidden)); for (const o of l) op.append(car && o.fiche ? Fi.card(o) : option(o)); if (!l.length) op.append(h('p', null, v.empty || 'Rien à ce nom.')); };
-    if (v.search) (car ? $('.rangs', box) : box).append(h('input', { class: 'cherche', type: 'search', placeholder: v.search, 'aria-label': v.search, value: S.q, oninput: (e) => { S.q = e.target.value; fill(); if (car) Fi.start(op, -1); } }));
+    const fill = () => { const q = plain(S.q), who = v.test ? v.opts.filter(v.test) : v.opts, c = $('.cherche', box); D.clear(op); if (v.count && c) c.placeholder = `Chercher (${who.filter((o) => o.fiche).length})`; const l = who.filter((o) => (q ? !o.head && !o.links && plain(o.name + ' ' + o.say + ' ' + (o.find || '')).includes(q) : !o.hidden)); for (const o of l) op.append(car && o.fiche ? Fi.card(o) : option(o)); if (!l.length && v.none) op.append(h('div', { class: 'rien' }, v.none())); else if (!l.length) op.append(h('p', null, v.empty || 'Rien à ce nom.')); };
+    if (v.search) (car ? $('.rangs', box) : box).insertBefore(h('input', { class: 'cherche', type: 'search', placeholder: v.search, 'aria-label': v.search, value: S.q, oninput: (e) => { S.q = e.target.value; S.refill(); } }), car ? $('.rangs > button', box) : null);
     else S.q = '';
+    S.refill = () => { fill(); if (car) Fi.start(op, -1); };
     fill();
     box.append(op);
     if (car) {
@@ -552,7 +561,7 @@
     }
     const on = $('[aria-pressed=true]', op);
     if (top >= 0) op.scrollTop = top; else if (on) op.scrollTop = Math.max(0, on.offsetTop - op.offsetTop - op.clientHeight / 2 + on.offsetHeight / 2);
-    if (car) Fi.start(op, left);
+    if (car && left >= 0) Fi.start(op, left); else if (car) S.refill();
     // la rangée des parties reste où elle était, l'onglet choisi toujours en vue
     const strip = $('.puces', box), tab = strip && $('[aria-pressed=true]', strip);
     if (tab) { const a = tab.offsetLeft - strip.offsetLeft, max = a - 24, min = a + tab.offsetWidth + 40 - strip.clientWidth; strip.scrollLeft = U.clamp(railX, Math.min(min, max), max); }
@@ -642,7 +651,11 @@
 
   function move(dx, dy) {
     // carrousel : gauche et droite changent de coureur ; en bas, les choix de la partie, où elles changent de choix
-    const act = document.activeElement, tiles = !!(act && act.closest('#tuiles')), car = $('.op.carrousel') && !tiles;
+    const act = document.activeElement, tiles = !!(act && act.closest('#tuiles')), car = $('.op.carrousel') && !tiles, bar = car && $$('.filtres > *'), at = car ? bar.indexOf(act) : -1;
+    // au-dessus des fiches, la rangée des filtres
+    if (at >= 0 && dx) { bar[U.clamp(at + dx, 0, bar.length - 1)].focus(); return; }
+    if (at >= 0) { if (dy > 0) Fi.focus(); return; }
+    if (car && dy < 0) { bar[0].focus(); return; }
     if (car && dx) { Fi.step(dx); return; }
     if (car && dy > 0) { $(`#tuiles [data-k="${S.tab}"]`).focus(); return; }
     if (dx && tiles) { open(TILES[(Math.max(TILES.indexOf(S.tab), 0) + dx + TILES.length) % TILES.length]); $(`#tuiles [data-k="${S.tab}"]`).focus(); return; }
@@ -653,14 +666,19 @@
   const back = () => { const v = PANELS[S.tab](); if (v.back) open(...(v.back === true ? ['coureur'] : v.back.slice(1))); else if (S.sub) open(S.tab); else if (S.tab === 'reglages') open('route'); };
   function onKey(e) {
     if (S.frame || e.altKey || e.ctrlKey || e.metaKey) return;
-    const typing = e.target.tagName === 'INPUT';
+    const typing = e.target.tagName === 'INPUT', pick = e.target.tagName === 'SELECT';
+    if (pick && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) return;          // une liste ouverte ou non : ses valeurs
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') move(0, e.key === 'ArrowUp' ? -1 : 1);
     else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !typing) move(e.key === 'ArrowLeft' ? -1 : 1, 0);
-    else if (e.key === 'Escape') back();
+    else if (e.key === 'Escape') { if (pick) Fi.focus(); else back(); }
     else return;
     e.preventDefault();
   }
-  const PAD = { 12: () => move(0, -1), 13: () => move(0, 1), 14: () => move(-1, 0), 15: () => move(1, 0), 0: () => document.activeElement && document.activeElement.click(), 1: back, 9: () => go() };
+  /** Bouton A de la manette ; sur un filtre, il passe à la valeur suivante : une manette n'ouvre pas une liste. */
+  function press(el) {
+    if (el && el.tagName === 'SELECT') { el.selectedIndex = (el.selectedIndex + 1) % el.options.length; el.dispatchEvent(new Event('change')); } else if (el) el.click();
+  }
+  const PAD = { 12: () => move(0, -1), 13: () => move(0, 1), 14: () => move(-1, 0), 15: () => move(1, 0), 0: () => press(document.activeElement), 1: back, 9: () => go() };
   let padPrev = [];
   function pollPad() {
     if (S.frame || !navigator.getGamepads) return;

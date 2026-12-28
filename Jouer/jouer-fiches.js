@@ -3,11 +3,43 @@
  * La fiche du milieu est en avant ; on fait défiler au doigt, à la molette, avec les flèches de l'écran, du clavier ou de la manette ; toucher une fiche
  * choisit le coureur. Une fiche n'est remplie qu'en approchant du milieu : 252 toiles d'un coup figeraient un téléphone.
  *   const F = PYR.jouerFiches({ h, ico, watchPhoto });
- *   F.card(o) → bouton (o : ligne de l'écran de jeu, avec fiche: { rider, wt }) ; F.start(op, garder) ; F.step(±1) → la fiche suivante, focalisée. */
+ * Tous les coureurs sont dans le même carrousel, ceux de la route comme ceux de la piste ; des filtres le réduisent (FILTERS, match).
+ *   F.card(o) → bouton (o : ligne de l'écran de jeu, avec fiche: { rider, wt, wkg, who, tag, road, track }) ; F.start(op, garder) ; F.step(±1) → la fiche suivante, focalisée. */
 (function (PYR) {
   'use strict';
 
   const U = PYR.util, NEAR = 5;
+
+  /* ---------- filtres ---------- */
+
+  const division = (d) => d.label.replace(/ \(.*/, ''), DIV = () => PYR.riderRadar.DIVISIONS.map((d) => [d.id, division(d)]);
+  /** Les filtres du choix : identifiant, nom, ce qui s'affiche sans filtre, valeurs. */
+  const FILTERS = [
+    { id: 'sexe', name: 'Femmes ou hommes', all: 'Sexe : tous', opts: () => [['f', 'Femmes'], ['m', 'Hommes']] },
+    { id: 'discipline', name: 'Discipline', all: 'Discipline : toutes', opts: () => [['route', 'Route'], ['piste', 'Piste'], ['vitesse', 'Piste : sprint, keirin'], ['endurance', 'Piste : endurance']] },
+    { id: 'categorie', name: 'Catégorie', all: 'Catégorie : toutes', opts: DIV },
+    { id: 'profil', name: 'Profil', all: 'Profil : tous', opts: () => [['grimpeur', 'Grimpeur'], ['puncheur', 'Puncheur'], ['sprinteur', 'Sprinteur'], ['rouleur', 'Rouleur'], ['classiques', 'Classiques'], ['etapes', 'Courses par étapes']] },
+  ];
+  const PROFILE = { climber: 'grimpeur', puncher: 'puncheur', sprinter: 'sprinteur', tt: 'rouleur', domestique: 'rouleur', classic: 'classiques', stage: 'etapes', vitesse: 'sprinteur', finisseur: 'sprinteur rouleur', endurance: 'rouleur',
+    climb: 'grimpeur', punch: 'puncheur', sprint: 'sprinteur', flat: 'rouleur' };
+
+  const memo = new WeakMap();
+  /** Les notes d'une fiche, calculées une fois par profil (null : profil illisible). */
+  function scoresOf(f) {
+    let s = memo.get(f.rider);
+    if (s === undefined) { try { s = PYR.riderRadar.scores(Object.assign({}, PYR.library.newAthlete().rider, f.rider), { worldTour: !!f.wt }); } catch (e) { s = null; } memo.set(f.rider, s); }
+    return s;
+  }
+  /** Ce coureur passe-t-il les filtres F ({ sexe, discipline, categorie, profil }, '' : tous) ? f : { rider, wt, road, track }, road et track étant ses fiches de route et de piste ; sans
+   *  l'une ni l'autre, c'est un coureur de la bibliothèque : il roule partout, et son profil est celui de sa toile. */
+  function match(f, F) {
+    const mine = !f.road && !f.track, s = (F.categorie || (F.profil && mine)) && scoresOf(f);
+    if (F.sexe && (f.rider.sex === 'f' ? 'f' : 'm') !== F.sexe) return false;
+    if (F.discipline && !mine && !(F.discipline === 'route' ? f.road : f.track && (F.discipline === 'piste' || PYR.pistards.familyOf(f.track.pro.type) === F.discipline))) return false;
+    if (F.categorie && !(s && s.division.id === F.categorie)) return false;
+    if (F.profil && !(mine ? [s && s.best[0]] : [f.road, f.track].filter(Boolean).map((x) => x.pro.type)).some((t) => (PROFILE[t] || '').split(' ').includes(F.profil))) return false;
+    return true;
+  }
 
   PYR.jouerFiches = function (J) {
     const { h } = J, todo = new WeakMap();
@@ -21,10 +53,9 @@
       if (o.photoSrc) im.style.backgroundImage = `url("${o.photoSrc}")`;
       if (o.color) im.style.backgroundColor = o.color;
       if (o.photo) J.watchPhoto(im, o.photo);
-      let a = null, s = null;
-      try { a = PYR.physio.buildAthlete(r); s = PYR.riderRadar.scores(r, { worldTour: !!f.wt }); } catch (e) { /* profil illisible : l'identité seule */ }
+      const s = scoresOf(f), a = s && PYR.physio.buildAthlete(r);
       const kg = Number(r.weight) || 72, num = (v, u) => h('span', null, h('b', null, v), ' ' + u);
-      b.append(h('span', { class: 'tete' }, im, h('span', null, h('b', { class: 'nom' }, o.name), h('small', null, f.who), s ? h('small', { class: 'niveau' }, s.division.full.replace(/ \(.*/, '')) : null)));
+      b.append(h('span', { class: 'tete' }, im, h('span', null, h('b', { class: 'nom' }, o.name), h('small', null, f.who), s ? h('small', { class: 'niveau' }, [f.tag, division(s.division)].filter(Boolean).join(' · ')) : null)));
       const web = s && PYR.libPick.radarSvg(s); if (web) web.setAttribute('viewBox', '-3 12 246 150');      // cadré au plus près de ses noms
       if (s) b.append(h('span', { class: 'toile' }, web), h('span', { class: 'chiffres' }, num(U.fmt(kg), 'kg'), num(U.fmt(f.wkg || a.ftp / kg, 1), 'W/kg'), num(U.fmt(a.mmp(5)), 'W sur 5 s')));
     }
@@ -38,7 +69,8 @@
     const center = (c) => c.offsetLeft - op.offsetLeft + c.offsetWidth / 2;
     /** La fiche du milieu, et le remplissage de celles qui s'en approchent. */
     function sync() {
-      if (!op || !cards.length) return;
+      if (!op) return;
+      if (!cards.length) { for (const f of op.parentNode.querySelectorAll('.fleche')) f.disabled = true; return; }
       const x = op.scrollLeft + op.clientWidth / 2, w = cards.length > 1 ? cards[1].offsetLeft - cards[0].offsetLeft : 1, i = U.clamp(Math.round((x - center(cards[0])) / w), 0, cards.length - 1);
       for (let k = Math.max(0, i - NEAR); k <= Math.min(cards.length - 1, i + NEAR); k++) fill(cards[k]);
       if (i !== mid) { if (cards[mid]) cards[mid].classList.remove('milieu'); cards[i].classList.add('milieu'); mid = i; }
@@ -47,7 +79,7 @@
     function go(i, soft) { if (cards[i]) op.scrollTo({ left: center(cards[i]) - op.clientWidth / 2, behavior: soft && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'instant' }); }
 
     return {
-      card,
+      card, match,
       /** Le carrousel vient d'être posé : on le remet où il était (left), ou sur le coureur choisi. */
       start(el, left) {
         op = el; cards = Array.from(op.children).filter((c) => c.dataset.o !== undefined); mid = -1;
@@ -62,8 +94,19 @@
         op.onpointerup = op.onpointerleave = () => { if (drag && drag.far) { op.classList.remove('tire'); const c = cards.find((x) => x.matches(':hover')); if (c) { c.dataset.glisse = '1'; setTimeout(() => { delete c.dataset.glisse; }, 60); } } drag = null; };
         sync();
       },
+      /** La rangée des filtres : F, l'état ; change, à appeler quand l'un bouge. */
+      bar(F, change) {
+        return FILTERS.map((x) => {
+          const b = h('select', { class: 'filtre', 'aria-label': x.name, 'data-f': x.id, onchange: () => { F[x.id] = b.value; b.classList.toggle('mis', !!b.value); change(); } },
+            [['', x.all], ...x.opts()].map(([v, t]) => { const e = h('option', { value: v }, t); e.selected = v === (F[x.id] || ''); return e; }));
+          b.classList.toggle('mis', !!F[x.id]);
+          return b;
+        });
+      },
+      focus() { if (cards[mid]) cards[mid].focus({ preventScroll: true }); },
       step(d) { const i = U.clamp(mid + d, 0, cards.length - 1); go(i, true); if (cards[i]) cards[i].focus({ preventScroll: true }); },
       sync,
     };
   };
+  Object.assign(PYR.jouerFiches, { FILTERS, match });
 })(globalThis.PYR = globalThis.PYR || {});

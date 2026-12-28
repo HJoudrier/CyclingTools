@@ -1,8 +1,8 @@
 /* author : Hugo Joudrier-Faure */
 /* Wattlas, écran de jeu — le vélodrome : ce que deviennent les choix de l'écran (Jouer/jouer.js) quand la partie est une épreuve de piste. Le parcours donne
- * l'épreuve et sa durée, le coureur peut être un pistard, les adversaires sont à ton niveau ou ceux d'un championnat du monde, et le vélo est celui de la
+ * l'épreuve et sa durée, le coureur vient du même carrousel que sur la route, les adversaires sont à ton niveau ou ceux d'un championnat du monde, et le vélo est celui de la
  * piste : il ne reste que les couleurs. La partie garde ces choix dans `piste` (Commun/js/jeu/partie.js).
- * J : { S, h, set, open, segments, sexes, sexe, mine, colors, initials, proRow } prêtés par jouer.js. */
+ * J : { S, h, set, open, segments, colors } prêtés par jouer.js. */
 (function (PYR) {
   'use strict';
 
@@ -10,7 +10,7 @@
 
   PYR.jouerPiste = function (J) {
     const { S } = J, cur = () => S.p.piste, E = () => Q.EVENTS[cur().event], put = (patch) => J.set({ piste: Object.assign({}, cur() || {}, patch) });
-    const fem = () => P.pisteSex(S.p) === 'f', rider = () => (cur().rider ? K.find(cur().rider) : null);
+    const fem = () => P.pisteSex(S.p) === 'f', rider = () => P.pisteRider(S.p);
     const who = () => (fem() ? 'coureuses' : 'coureurs'), n = () => (E().family === 'vitesse' ? E().n : cur().n);
     const laps = (kind, length) => R.lapsOf(kind, length, P.pisteSex(S.p), n());
 
@@ -43,18 +43,8 @@
     /** Couleur du pays derrière ses trois lettres blanches : la première qui n'est pas trop claire. */
     const flag = (nat) => K.NATIONS[nat].slice(1, 4).find((c) => { const v = parseInt(c.slice(1), 16); return 0.3 * (v >> 16) + 0.59 * (v >> 8 & 255) + 0.11 * (v & 255) < 165; }) || '#3a3357';
     const say = (it) => `${K.nation(it.pro.nat)}, ${it.pro.typeLabel.toLowerCase()}, ${PYR.util.fmt(it.pro.p5)} W sur 5 s`;
-    const row = (it, on) => ({ id: it.id, name: it.name, say: say(it), letters: it.pro.nat, color: flag(it.pro.nat), photo: it.name, on, fiche: { rider: it.data.rider, wkg: it.pro.wkg, who: `${K.nation(it.pro.nat)}, ${it.pro.typeLabel.toLowerCase()}` }, act: () => put({ rider: it.id }) });
-    const whose = (on, ...more) => J.h('div', { class: 'rangs' }, J.segments([['Mes coureurs', ''], ['Pistards', 'pistards']].map(([name, sub]) => [name, on === sub, () => J.open('coureur', sub)])), ...more);
-    function panelPistards() {
-      const sex = J.sexe(), first = E().family, all = K.all(sex).slice().sort((a, b) => (K.familyOf(b.pro.type) === first) - (K.familyOf(a.pro.type) === first) || b.pro.level - a.pro.level);
-      return { title: 'Choisis un pistard', say: `${all.length} ${sex === 'f' ? 'coureuses' : 'coureurs'} de la piste, avec leur puissance estimée.`, bg: 'velodrome', kind: 'carrousel', extra: () => whose('pistards', J.sexes()), search: 'Chercher un nom ou un pays', opts: all.map((it) => row(it, cur().rider === it.id)) };
-    }
-    function panelCoureur() {
-      if (S.sub === 'pistards') return panelPistards();
-      const it = rider(), a = P.athlete(S.p), mine = J.mine(!it);
-      return { title: 'Choisis ton coureur', say: it ? `${it.name}. ${say(it)}.` : 'Ton profil, sur un vélo de piste.', bg: 'velodrome', kind: 'carrousel', extra: () => whose(''),
-        opts: (it ? [row(it, true)] : []).concat(!it && a && a.pro && !mine.some((o) => o.id === a.id) ? [J.proRow(a, true)] : [], mine, [{ id: 'new', name: 'Ajouter un coureur', say: 'Ton poids, ta puissance, ta courbe record', icon: 'coureur', href: PYR.root + 'PaceYourRide/bibliotheque.html' }]) };
-    }
+    /** Un pistard dans le carrousel des coureurs. */
+    const row = (it) => ({ id: it.id, name: it.name, say: say(it), letters: it.pro.nat, color: flag(it.pro.nat), photo: it.name, fiche: { rider: it.data.rider, wkg: it.pro.wkg, tag: 'Piste', who: `${K.nation(it.pro.nat)}, ${it.pro.typeLabel.toLowerCase()}` } });
 
     function panelRivaux() {
       const c = cur(), sizes = E().family === 'endurance' ? [{ head: 'Au départ' }, ...[[12, 'Une petite course'], [20, 'Le compte d’un championnat'], [24, 'La piste pleine']].map(([x, s]) => ({ id: 'n' + x, name: `${x} ${who()}`, say: s, icon: 'rivaux', on: c.n === x, act: () => put({ n: x }) }))] : [];
@@ -70,7 +60,7 @@
         empty: it ? `${it.name} porte les couleurs de son pays : ${K.nation(it.pro.nat)}.` : '', extra };
     }
 
-    return { on: () => !!cur(), title: () => E().name, panelEpreuve, panelCoureur, panelRivaux, panelMateriel, rider,
+    return { on: () => !!cur(), title: () => E().name, panelEpreuve, row, panelRivaux, panelMateriel, rider,
       tile: (k, own) => ({ route: ['Vélodrome', E().name], coureur: rider() ? ['Coureur', rider().name] : own, materiel: ['Couleurs', rider() ? K.nation(rider().pro.nat) : 'Tenue de piste'], rivaux: ['Adversaires', cur().level === 'monde' ? 'Championnat du monde' : 'À ton niveau'] }[k] || own),
       begin: () => J.set({ piste: { event: 'keirin' } }) };
   };

@@ -50,6 +50,12 @@
   /** Moyenne pondérée de [poids, score]. */
   const mix = (...parts) => { let w = 0, s = 0; for (const [k, v] of parts) { w += k; s += k * v; } return s / w; };
 
+  /** Rapport femmes / hommes de chaque mesure dans le peloton World Tour (pros.js) : les échelles des scores sont celles des hommes, une femme y est lue parmi les femmes. */
+  const FEMALE = { ftp: 0.718, ftpKg: 0.878, p20: 0.714, p20Kg: 0.873, p5Kg: 0.862, p1Kg: 0.830, p1: 0.678, p30s: 0.665, p15s: 0.654, p5s: 0.644, pmax: 0.638, pmaxKg: 0.781,
+    wPrime: 0.619, wPrimeKg: 0.759, vo2: 0.863, slow: 0.984, buffer: 0.957, wCdaRoad: 0.803, wCdaTT: 0.803, wCdaSprint: 0.733 };
+  /** Les mesures d'une femme, ramenées à l'échelle des hommes. */
+  const among = (rider, m) => (rider && rider.sex === 'f' ? Object.assign({}, m, Object.fromEntries(Object.keys(FEMALE).map((k) => [k, m[k] / FEMALE[k]]))) : m);
+
   /** Mesures dont les scores sont tirés (voir en tête de fichier). */
   function metrics(rider) {
     const r = rider || {};
@@ -91,15 +97,15 @@
   }
 
   /**
-   * Scores de l'athlète (0–100) dans chaque spécialité, par rapport à sa catégorie : les échelles sont celles du peloton World Tour réduites du facteur
+   * Scores de l'athlète (0–100) dans chaque spécialité, par rapport à sa catégorie et à son sexe : les échelles sont celles du peloton World Tour réduites du facteur
    * de la catégorie (division), pour que le graphique montre les forces et les faiblesses d'un coureur parmi ses pairs, pas son niveau absolu.
    * rider : le profil au format de la bibliothèque (poids, taille, FTP, records, carte physio…). rider.division : catégorie choisie sur la page Athlète (identifiant de DIVISIONS ; vide : automatique) ; opts.worldTour : coureur du World Tour (catégorie Pro,
    * quelle que soit sa puissance, sauf catégorie choisie). Renvoie { scores, division, chosen (vrai si la catégorie vient du profil), auto (la catégorie des watts par kilo), ratio, metrics, best (identifiants triés de la spécialité qui se détache le plus de la
    * moyenne à la moins marquée), profile (libellé de la première) }.
    */
   function scores(rider, opts) {
-    const m = metrics(rider);
-    const d = division(rider, m);
+    const raw = metrics(rider), m = among(rider, raw);
+    const d = division(rider, raw);
     // catégorie : celle choisie sur la page Athlète (rider.division), sinon Pro pour un coureur du World Tour, sinon celle que donnent les watts par kilo
     const chosen = DIVISIONS.find((x) => x.id === (rider && rider.division));
     const div = chosen || (opts && opts.worldTour ? DIVISIONS[0] : d.division);
@@ -125,7 +131,7 @@
     // le peloton occupe le haut de l'échelle ; on étire de 30 à 98 vers 0 à 100 pour que les forces et les faiblesses d'un athlète se voient
     for (const id of Object.keys(out)) out[id] = Math.round(clamp((out[id] - STRETCH_LO) / (STRETCH_HI - STRETCH_LO), 0, 1) * 100);
     const best = CATEGORIES.map((c) => c.id).sort((x, y) => (out[y] - REF[y]) - (out[x] - REF[x]));
-    return { scores: out, division: div, chosen: !!chosen, auto: d.division, ratio: d.ratio, metrics: m, best, profile: CATEGORIES.find((c) => c.id === best[0]).label };
+    return { scores: out, division: div, chosen: !!chosen, auto: d.division, ratio: d.ratio, metrics: raw, best, profile: CATEGORIES.find((c) => c.id === best[0]).label };
   }
 
   PYR.riderRadar = { CATEGORIES, DIVISIONS, REF, scores, division, metrics, sc };

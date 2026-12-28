@@ -42,7 +42,7 @@
 
   // la course : la page de réglages et l'écran de jeu plein écran (commandes de la trajectoire manuelle : steer-input.js ; HUD superposé : hud3d.js)
   const GAME_UI = [
-    'Commun/vendor/qrcode-generator/qrcode.js', 'Commun/js/monde/demo-routes.js', ...TRAIN, 'Commun/js/jeu/world-tour.js', 'Commun/js/jeu/partie.js', 'Commun/js/jeu/coach.js',
+    'Commun/vendor/qrcode-generator/qrcode.js', 'Commun/js/monde/demo-routes.js', ...TRAIN, 'Commun/js/jeu/world-tour.js', 'Commun/js/engine/pistards.js', 'Commun/js/jeu/partie.js', 'Commun/js/jeu/coach.js',
     'Commun/js/jeu/view3d.js', 'Commun/js/jeu/game-source.js', 'Commun/js/jeu/gear-edit.js', 'Commun/js/jeu/game-setup.js', 'Commun/js/jeu/team-setup.js', 'Commun/js/jeu/team-panel.js', 'Commun/js/jeu/tab-game.js', 'Commun/js/jeu/game-mobile.js',
     'Commun/js/jeu/challenges.js', 'Commun/js/jeu/qr.js', 'Commun/js/jeu/relay.js', 'Commun/js/jeu/live.js', 'Commun/js/jeu/steer-input.js', 'Commun/js/jeu/cam-menu.js', 'Commun/js/jeu/hud3d.js',
   ];
@@ -71,7 +71,7 @@
     // l'écran de jeu (Jouer/) : le choix de la partie, commun à tous les styles, et la course ouverte dedans
     jouer: { dir: 'Jouer', ns: 'paceyourride.jouer', light: true, scripts: BASE.concat(['Commun/js/engine/gear-kit.js', 'Commun/js/ui/gear-art.js', 'Commun/js/engine/team-game.js', 'Commun/js/engine/presence.js', ...PISTE, 'Commun/js/ui/sensors.js', 'Commun/js/monde/demo-routes.js', ...TRAIN, 'Commun/donnees/world-tour/index.js', 'Commun/js/jeu/world-tour.js', 'Commun/js/jeu/partie.js', 'Commun/js/ui/velo.js', 'Commun/js/ui/route-relief.js', 'Jouer/jouer-fiches.js', 'Jouer/jouer-piste.js', 'Jouer/jouer.js']) },
     // la page S'entraîner (Entrainer/) : séances, éditeur, plan ; « C'est parti » ouvre l'écran de jeu avec la séance choisie
-    entrainer: { dir: 'Entrainer', ns: 'paceyourride.jouer', light: true, scripts: BASE.concat(['Commun/js/engine/plan-workout.js', 'Commun/js/monde/demo-routes.js', ...TRAIN, 'Commun/js/engine/plan-entrainement.js', 'Commun/js/engine/seances-science.js', 'Commun/js/jeu/world-tour.js', 'Commun/js/jeu/partie.js', 'Entrainer/entrainer.js']) },
+    entrainer: { dir: 'Entrainer', ns: 'paceyourride.jouer', light: true, scripts: BASE.concat(['Commun/js/engine/plan-workout.js', 'Commun/js/monde/demo-routes.js', ...TRAIN, 'Commun/js/engine/plan-entrainement.js', 'Commun/js/engine/seances-science.js', 'Commun/js/engine/pistards.js', 'Commun/js/jeu/world-tour.js', 'Commun/js/jeu/partie.js', 'Entrainer/entrainer.js']) },
     compteur: { dir: 'Compteur', ns: 'paceyourride.compteur', scripts: ENGINE.concat(SHARED_UI, ['Commun/vendor/qrcode-generator/qrcode.js', 'Commun/js/jeu/challenges.js', 'Commun/js/jeu/qr.js', 'Commun/js/jeu/relay.js', 'Commun/js/jeu/live.js', 'Compteur/js/tab-ride.js']) },
     // accueil de PaceYourRide : le projet en cours, le matériel, la météo, la stratégie et la bibliothèque (pas de Commun/js/app.js)
     'pro-home': { dir: 'PaceYourRide', ns: 'paceyourride', light: true, scripts: HOME },

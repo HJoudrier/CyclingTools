@@ -14,3 +14,7 @@ Validé par Hugo le 28/12/2026, avec l'option **maquette en relief**.
 **Approches écartées** : un survol dans le monde du jeu (monde entier à charger pour chaque parcours, jamais vu en entier) ; reprendre la vignette de la bibliothèque (ruban sur une carte à plat : pas de montagne) ; reprendre la vue 3D de la page Parcours (liée à l'éditeur, trop de tuiles pour un téléphone).
 
 **Découpage** : `Commun/js/ui/route-relief.js` (calcul du relief, testé sous Node, et vue), `Jouer/jouer-fiches.js` (fiches du carrousel), `Jouer/jouer.js` et `jouer-piste.js` (branchement).
+
+## Précision demandée ensuite
+
+Tous les coureurs sont au même niveau, dans un seul carrousel (les siens, World Tour, pistards), avec des filtres : sexe, discipline, catégorie, profil. Cela remplace les onglets « Mes coureurs / World Tour / Pistards » décrits plus haut. Les équipes gardent leur liste, ouverte par un bouton. La toile note les femmes parmi les femmes.

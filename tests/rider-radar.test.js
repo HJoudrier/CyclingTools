@@ -66,6 +66,14 @@ test('radar : les spécialistes du World Tour ressortent dans leur spécialité'
   assert.ok(ok / all.length >= 0.95, `${ok} / ${all.length}`);
 });
 
+test('radar : une femme est notée parmi les femmes, comme un homme parmi les hommes', () => {
+  const mean = (sex, id) => { const l = P.all(sex).map((it) => R.scores(it.data.rider, { worldTour: true }).scores[id]); return l.reduce((a, b) => a + b, 0) / l.length; };
+  for (const id of ids) assert.ok(Math.abs(mean('f', id) - mean('m', id)) <= 6, `${id} : ${mean('f', id).toFixed(0)} chez les femmes, ${mean('m', id).toFixed(0)} chez les hommes`);
+  const s = (name) => R.scores(P.all('f').find((x) => x.name === name).data.rider, { worldTour: true });
+  assert.ok(s('Lorena Wiebes').scores.sprint >= 90 && s('Lorena Wiebes').best[0] === 'sprint');
+  assert.ok(s('Demi Vollering').scores.climb >= 85 && s('Demi Vollering').scores.stage >= 85);
+});
+
 test('radar : le poids, la puissance, l\'aérodynamisme et la carte physiologique agissent comme attendu', () => {
   // (échelle Pro imposée : sinon un athlète plus lourd ou moins puissant changerait de catégorie, donc d'échelle)
   const base = R.scores(rider({ ftp: 380, weight: 72, pmax: 1100 }), { worldTour: true });

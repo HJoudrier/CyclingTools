@@ -280,12 +280,12 @@
       let radar = null, division = null, divisionChosen = false;
       if (PYR.riderRadar) {
         try {
-          const rs = PYR.riderRadar.scores(r, { worldTour: !!it.pro });
+          const rs = PYR.riderRadar.scores(r, { worldTour: !!it.pro && !it.piste });
           division = rs.division; divisionChosen = rs.chosen;
           radar = h('div', { class: 'gs-ath-radar' }, radarSvg(rs), h('div', { class: 'gs-ath-spec', title: `Échelle de la catégorie « ${division.label} » : un score de 100 est le meilleur de cette catégorie. Spécialités qui s'en détachent le plus.` }, 'Profil : ', h('b', null, PYR.riderRadar.CATEGORIES.find((c) => c.id === rs.best[0]).label), ' · ', PYR.riderRadar.CATEGORIES.find((c) => c.id === rs.best[1]).short));
         } catch (e) { radar = null; }
       }
-      const who = it.pro ? `${Pr.TEAMS[it.pro.team]} · ${it.pro.typeLabel}` : [r.sex === 'f' ? 'Femme' : 'Homme', age ? `${age} ans` : ''].filter(Boolean).join(' · ');
+      const who = it.pro ? `${Pr.TEAMS[it.pro.team] || it.pro.teamName} · ${it.pro.typeLabel}` : [r.sex === 'f' ? 'Femme' : 'Homme', age ? `${age} ans` : ''].filter(Boolean).join(' · ');
       const on = it.id === pick;
       const el = h('div', { class: 'gs-athc', role: 'option', tabindex: '-1', 'aria-selected': String(on), dataset: { id: it.id } },
         h('div', { class: 'gs-ath-head' }, photo,

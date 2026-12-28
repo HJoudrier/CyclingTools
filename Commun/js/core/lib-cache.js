@@ -68,8 +68,8 @@
     C.memo[kind] = pj && !out.some(same) ? [pj].concat(out) : out;
     return C.memo[kind];
   }
-  /** Un élément par son identifiant : le projet en cours (PROJECT_ID : ce qui est choisi sur l'accueil du site), la bibliothèque ou, pour un athlète, un coureur du World Tour. */
-  const find = (kind, id) => (id === PROJECT_ID ? projectItem(kind) : null) || items(kind).find((x) => x.id === id) || (kind === 'athlete' && PYR.pros ? PYR.pros.find(id) : kind === 'route' && PYR.partie ? PYR.partie.demo(id) : null);
+  /** Un élément par son identifiant : le projet en cours (PROJECT_ID : ce qui est choisi sur l'accueil du site), la bibliothèque ou, pour un athlète, un coureur du World Tour ou un pistard. */
+  const find = (kind, id) => (id === PROJECT_ID ? projectItem(kind) : null) || items(kind).find((x) => x.id === id) || (kind === 'athlete' && PYR.pros ? PYR.pros.find(id) || (PYR.pistards ? PYR.pistards.find(id) : null) : kind === 'route' && PYR.partie ? PYR.partie.demo(id) : null);
   /** Identifiant choisi s'il existe encore, sinon le premier proposé ('' s'il n'y en a pas). */
   const pickId = (kind, id) => (find(kind, id) ? id : (items(kind)[0] ? items(kind)[0].id : ''));
 

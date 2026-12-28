@@ -23,7 +23,7 @@
   };
 
   const DEFAULTS = {
-    route: '', athlete: '',                          // identifiants de la bibliothèque, '__project__', 'demo:…', 'pro:…' ; '' : le premier proposé
+    route: '', athlete: '',                          // identifiants de la bibliothèque, '__project__', 'demo:…', 'pro:…', 'piste:…' ; '' : le premier proposé
     team: { on: false, team: '', riders: [], plans: {}, opp: 9, size: 8 },
     bots: 40, level: 'equal',
     field: '',                                       // peloton du World Tour : 'f' femmes, 'm' hommes, 'x' mixte ; '' : celui du coureur ou de l'équipe choisis
@@ -185,9 +185,14 @@
     return normalize(Object.assign({}, p, { gear, bots: game.bots, level: game.botLevel, field: (game.team && game.team.on ? game.team.field : game.field) || '', source: game.source, team: game.team ? JSON.parse(JSON.stringify(game.team)) : p.team }));
   }
 
+  /** Vélodrome : le pistard qui court, ou null : celui de l'épreuve, sinon le coureur de la partie s'il est pistard, ou s'il court aussi sur piste. */
+  function pisteRider(p) {
+    const K = PYR.pistards, id = athleteId(p);
+    return p.piste && K ? (p.piste.rider && K.find(p.piste.rider)) || K.find(id) || K.twin(id) : null;
+  }
   /** Vélodrome : le coureur du joueur, comme l'attend piste-concours.js (field) : le pistard choisi, sinon le coureur de la partie. */
   function pisteMe(p) {
-    const it = p.piste && p.piste.rider && PYR.pistards.find(p.piste.rider), measured = p.source === 'trainer';
+    const it = pisteRider(p), measured = p.source === 'trainer';
     if (it) return { id: 'me', name: it.name, nat: it.pro.nat, color: PYR.pistards.NATIONS[it.pro.nat][1], rider: it.data.rider, type: it.pro.type, piste: it.id, sex: it.pro.sex, measured };
     const a = athlete(p), r = kit(p).rider;
     return { id: 'me', name: (a && a.name.replace(/ · projet en cours$/, '')) || r.name || 'Toi', nat: '', color: jersey(p) || PYR.gearKit.JERSEYS[0][0], rider: r, type: '', piste: '', sex: r.sex === 'f' ? 'f' : 'm', measured };
@@ -209,5 +214,5 @@
     try { return typeof window !== 'undefined' && window.parent !== window && window.parent.PYR && window.parent.PYR.jouer || null; } catch (e) { return null; }
   }
 
-  PYR.partie = { host, KEY, STYLE_KEY, STYLES, LEVELS, MAX_BOTS, DEFAULTS, normalize, read, write, known, choose, demo, demos, routeId, route, athleteId, athlete, kit, applyTo, jersey, teamColor, capture, game, page, pisteMe, pisteGear, pisteSex };
+  PYR.partie = { host, KEY, STYLE_KEY, STYLES, LEVELS, MAX_BOTS, DEFAULTS, normalize, read, write, known, choose, demo, demos, routeId, route, athleteId, athlete, kit, applyTo, jersey, teamColor, capture, game, page, pisteMe, pisteRider, pisteGear, pisteSex };
 })(globalThis.PYR = globalThis.PYR || {});

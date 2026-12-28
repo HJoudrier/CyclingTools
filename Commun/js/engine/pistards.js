@@ -268,6 +268,8 @@ EGY|Ebtissam Mohamed||||f|40
   const all = (sex, family) => RIDERS.filter((r) => (!sex || r.sex === sex) && (!family || familyOf(r.type) === family)).sort((a, b) => b.level - a.level).map(item);
   const find = (id) => { const r = RIDERS.find((x) => x.id === id); return r ? item(r) : null; };
   const has = (id) => RIDERS.some((r) => r.id === id);
+  /** Le pistard qui est aussi ce coureur du World Tour ('pro:…'), ou null. */
+  const twin = (id) => { const r = /^pro:/.test(id) ? RIDERS.find((x) => (ALIAS[x.id.slice(6)] || 'pro:' + x.id.slice(6)) === id) : null; return r ? item(r) : null; };
 
   /* ---------- ce que demande la course ---------- */
 
@@ -288,5 +290,5 @@ EGY|Ebtissam Mohamed||||f|40
   /** Allure d'un coureur : 1 pour un homme des championnats du monde de la même famille d'épreuves. */
   const paceOf = (p, family) => PYR.pisteCourse.speedAt(p, p.cp) / REF[family || 'endurance'];
 
-  PYR.pistards = { NATIONS, TYPES, RIDERS, WEAR, BIKE, REF, slug, all, find, has, item, setOverrides, familyOf, phys, paceOf, nation: (c) => (NATIONS[c] ? NATIONS[c][0] : '') };
+  PYR.pistards = { NATIONS, TYPES, RIDERS, WEAR, BIKE, REF, slug, all, find, has, twin, item, setOverrides, familyOf, phys, paceOf, nation: (c) => (NATIONS[c] ? NATIONS[c][0] : '') };
 })(globalThis.PYR = globalThis.PYR || {});
