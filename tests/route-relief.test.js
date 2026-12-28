@@ -83,6 +83,21 @@ test('coureurs : les filtres se cumulent ; un coureur de la bibliothèque roule 
   assert.ok(!match(mine, { sexe: 'f' }) && !match(mine, { categorie: 'pro' }));
 });
 
+test('coureurs : le tri suit deux critères, chacun dans son sens ; une valeur inconnue passe à la fin', () => {
+  const { SORTS, sort } = PYR.jouerFiches, K = PYR.pistards;
+  const all = PYR.pros.all().map((it) => ({ name: it.name, fiche: { rider: it.data.rider, wt: true, wkg: it.pro.wkg, road: it } })).concat(K.all().map((k) => ({ name: k.name, fiche: { rider: k.data.rider, wkg: k.pro.wkg, track: k } })));
+  for (const s of SORTS) for (const up of [true, false]) {
+    const l = sort(all, [{ by: s.id, up }]).map(s.of);
+    assert.equal(l.length, all.length);
+    for (let i = 1; i < l.length; i++) { const d = typeof l[i] === 'string' ? l[i].localeCompare(l[i - 1], 'fr') : l[i] - l[i - 1]; assert.ok(up ? d >= 0 : d <= 0, `${s.id} ${up} rang ${i} : ${l[i - 1]} puis ${l[i]}`); }
+  }
+  const two = sort(all, [{ by: 'categorie', up: true }, { by: 'wkg', up: false }]), c = SORTS.find((x) => x.id === 'categorie').of;
+  for (let i = 1; i < two.length; i++) { assert.ok(c(two[i]) >= c(two[i - 1])); if (c(two[i]) === c(two[i - 1])) assert.ok(two[i].fiche.wkg <= two[i - 1].fiche.wkg); }
+  const row = (name, age) => ({ name, fiche: { rider: { weight: 70, ftp: 250, age } } }), door = { name: 'Ajouter' };
+  for (const up of [true, false]) assert.deepEqual(sort([door, row('sans âge', 0), row('a', 30), row('b', 20)], [{ by: 'age', up }]).map((o) => o.name), (up ? ['b', 'a'] : ['a', 'b']).concat('sans âge', 'Ajouter'));
+  assert.equal(sort(all.concat(row('moi', 40)), [{ by: 'niveau', up: false }])[0].name, 'moi', 'tes coureurs d’abord, sans autre tri');
+});
+
 test('coureurs : un pistard se choisit pour la route, et celui qui court les deux garde son nom au vélodrome', () => {
   PYR.libCache.load();
   const P = PYR.partie, K = PYR.pistards, me = (id) => P.pisteMe(P.normalize({ athlete: id, piste: { event: 'keirin' } }));

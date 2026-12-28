@@ -227,6 +227,8 @@
 
   /** Les filtres du choix des coureurs ; ils restent d'une ouverture à l'autre. */
   const Fil = { sexe: '', discipline: '', categorie: '', profil: '' }, TOI = {};
+  /** Le tri : le premier critère, et celui qui départage. */
+  const Tri = [{ by: 'niveau', up: false }, { by: '', up: false }];
   const filtered = () => Object.values(Fil).some(Boolean);
 
   function panelCoureur() {
@@ -239,8 +241,8 @@
     const all = allRiders(t ? null : k ? k.road || k.id : cur ? cur.id : '');
     return {
       title: 'Choisis ton coureur', say: t ? `${t.name} : tu mènes ${S.p.team.riders.length || 8} ${t.sex === 'f' ? 'coureuses' : 'coureurs'}.` : k ? `${k.name}. ${Pi.row(k).say}.` : `${riderName(cur)}. ${cur ? riderSay(cur) : '72 kg, 250 W au seuil'}.`, bg: Pi.on() ? 'velodrome' : t ? 'peloton' : 'heros', kind: 'carrousel',
-      extra: () => h('div', { class: 'rangs filtres' }, Fi.bar(Fil, () => S.refill()), Pi.on() ? null : h('button', { type: 'button', class: 'filtre' + (t ? ' mis' : ''), onclick: () => open('coureur', 'equipes') }, 'Équipe entière')),
-      search: 'Chercher un coureur', count: true, test: (o) => (o.fiche ? Fi.match(o.fiche, Fil) : !filtered()),
+      extra: () => h('div', { class: 'rangs filtres' }, Fi.bar(Fil, () => S.refill()), Fi.sorter(Tri, () => S.refill(0)), Pi.on() ? null : h('button', { type: 'button', class: 'filtre' + (t ? ' mis' : ''), onclick: () => open('coureur', 'equipes') }, 'Équipe entière')),
+      search: 'Chercher un coureur', count: true, order: (l) => PYR.jouerFiches.sort(l, Tri), test: (o) => (o.fiche ? Fi.match(o.fiche, Fil) : !filtered()),
       none: () => [h('p', null, 'Aucun coureur ne correspond.'), h('button', { type: 'button', class: 'filtre', onclick: () => { for (const x of Object.keys(Fil)) Fil[x] = ''; S.q = ''; render(); } }, 'Retirer les filtres')],
       opts: all.concat([{ id: 'new', name: 'Ajouter un coureur', say: 'Ton poids, ta puissance, ta courbe record', icon: 'coureur', href: ROOT + 'PaceYourRide/bibliotheque.html' }]),
     };
@@ -549,10 +551,10 @@
     if (v.extra) box.append(v.extra());
     box.classList.toggle('large', car);
     const op = h('div', { class: 'op' + (v.kind ? ' ' + v.kind : '') });
-    const fill = () => { const q = plain(S.q), who = v.test ? v.opts.filter(v.test) : v.opts, c = $('.cherche', box); D.clear(op); if (v.count && c) c.placeholder = `Chercher (${who.filter((o) => o.fiche).length})`; const l = who.filter((o) => (q ? !o.head && !o.links && plain(o.name + ' ' + o.say + ' ' + (o.find || '')).includes(q) : !o.hidden)); for (const o of l) op.append(car && o.fiche ? Fi.card(o) : option(o)); if (!l.length && v.none) op.append(h('div', { class: 'rien' }, v.none())); else if (!l.length) op.append(h('p', null, v.empty || 'Rien à ce nom.')); };
+    const fill = () => { const q = plain(S.q), who = v.test ? v.opts.filter(v.test) : v.opts, c = $('.cherche', box); D.clear(op); if (v.count && c) c.placeholder = `Chercher (${who.filter((o) => o.fiche).length})`; const l = (v.order ? v.order(who) : who).filter((o) => (q ? !o.head && !o.links && plain(o.name + ' ' + o.say + ' ' + (o.find || '')).includes(q) : !o.hidden)); for (const o of l) op.append(car && o.fiche ? Fi.card(o) : option(o)); if (!l.length && v.none) op.append(h('div', { class: 'rien' }, v.none())); else if (!l.length) op.append(h('p', null, v.empty || 'Rien à ce nom.')); };
     if (v.search) (car ? $('.rangs', box) : box).insertBefore(h('input', { class: 'cherche', type: 'search', placeholder: v.search, 'aria-label': v.search, value: S.q, oninput: (e) => { S.q = e.target.value; S.refill(); } }), car ? $('.rangs > button', box) : null);
     else S.q = '';
-    S.refill = () => { fill(); if (car) Fi.start(op, -1); };
+    S.refill = (left = -1) => { fill(); if (car) Fi.start(op, left); };
     fill();
     box.append(op);
     if (car) {
@@ -651,7 +653,7 @@
 
   function move(dx, dy) {
     // carrousel : gauche et droite changent de coureur ; en bas, les choix de la partie, où elles changent de choix
-    const act = document.activeElement, tiles = !!(act && act.closest('#tuiles')), car = $('.op.carrousel') && !tiles, bar = car && $$('.filtres > *'), at = car ? bar.indexOf(act) : -1;
+    const act = document.activeElement, tiles = !!(act && act.closest('#tuiles')), car = $('.op.carrousel') && !tiles, bar = car && $$('.filtres :is(select, button, input)').filter((x) => !x.disabled && x.offsetParent), at = car ? bar.indexOf(act) : -1;
     // au-dessus des fiches, la rangée des filtres
     if (at >= 0 && dx) { bar[U.clamp(at + dx, 0, bar.length - 1)].focus(); return; }
     if (at >= 0) { if (dy > 0) Fi.focus(); return; }

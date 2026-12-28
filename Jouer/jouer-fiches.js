@@ -3,7 +3,7 @@
  * La fiche du milieu est en avant ; on fait défiler au doigt, à la molette, avec les flèches de l'écran, du clavier ou de la manette ; toucher une fiche
  * choisit le coureur. Une fiche n'est remplie qu'en approchant du milieu : 252 toiles d'un coup figeraient un téléphone.
  *   const F = PYR.jouerFiches({ h, ico, watchPhoto });
- * Tous les coureurs sont dans le même carrousel, ceux de la route comme ceux de la piste ; des filtres le réduisent (FILTERS, match).
+ * Tous les coureurs sont dans le même carrousel, ceux de la route comme ceux de la piste ; des filtres le réduisent (FILTERS, match), un tri à deux critères l'ordonne (SORTS, sort).
  *   F.card(o) → bouton (o : ligne de l'écran de jeu, avec fiche: { rider, wt, wkg, who, tag, road, track }) ; F.start(op, garder) ; F.step(±1) → la fiche suivante, focalisée. */
 (function (PYR) {
   'use strict';
@@ -41,9 +41,42 @@
     return true;
   }
 
+  /* ---------- tri ---------- */
+
+  const metric = (k) => (o) => { const s = scoresOf(o.fiche); return s ? s.metrics[k] : null; };
+  const note = (id) => (o) => { const s = scoresOf(o.fiche); return s ? s.scores[id] : null; };
+  const ageOf = (r) => { const b = U.ageFrom && r.birthDate ? U.ageFrom(r.birthDate) : null; return b !== null ? b : Number(r.age) || null; };
+  /** Les critères : identifiant, nom, valeur d'une ligne (null : inconnue), sens de départ (up : croissant). Une note de spécialité se lit par rapport à la catégorie, comme sur la toile. */
+  const SORTS = [
+    { id: 'niveau', name: 'Niveau', of: (o) => { const p = o.fiche.road || o.fiche.track; return p ? p.pro.level : null; } },
+    { id: 'nom', name: 'Nom', up: true, of: (o) => o.name },
+    { id: 'age', name: 'Âge', up: true, of: (o) => ageOf(o.fiche.rider) },
+    { id: 'poids', name: 'Poids', of: metric('kg') },
+    { id: 'wkg', name: 'W/kg', of: (o) => o.fiche.wkg || metric('ftpKg')(o) },
+    { id: 'p5', name: 'W sur 5 s', of: metric('p5s') },
+    { id: 'categorie', name: 'Catégorie', of: (o) => { const s = scoresOf(o.fiche); return s ? s.division.rho : null; } },
+  ].concat([['climb', 'Grimpeur'], ['sprint', 'Sprint'], ['flat', 'Rouleur'], ['tt', 'Contre-la-montre'], ['stage', 'Étapes'], ['classic', 'Classiques'], ['punch', 'Puncheur']].map(([id, name]) => ({ id, name, note: true, of: note(id) })));
+
+  /** Trie les lignes list selon tri ([{ by, up }, …] : le deuxième critère départage le premier). Une valeur inconnue passe à la fin dans les deux sens ; sur le niveau, qu'ils
+   *  n'ont pas, les coureurs de la bibliothèque restent devant. Les égalités gardent l'ordre reçu, et ce qui n'est pas un coureur reste au bout. */
+  function sort(list, tri) {
+    const keys = tri.map((t) => Object.assign({}, SORTS.find((x) => x.id === t.by), { up: !!t.up })).filter((k) => k.of);
+    const rows = list.filter((o) => o.fiche).map((o) => ({ o, v: keys.map((k) => k.of(o)) }));
+    rows.sort((a, b) => {
+      for (let i = 0; i < keys.length; i++) {
+        const x = a.v[i], y = b.v[i], none = (x === null) - (y === null);
+        if (none) return keys[i].id === 'niveau' ? -none : none;
+        const d = x === null ? 0 : typeof x === 'string' ? x.localeCompare(y, 'fr') : x - y;
+        if (d) return keys[i].up ? d : -d;
+      }
+      return 0;
+    });
+    return rows.map((r) => r.o).concat(list.filter((o) => !o.fiche));
+  }
+
   PYR.jouerFiches = function (J) {
     const { h } = J, todo = new WeakMap();
-    let op = null, cards = [], mid = -1;
+    let op = null, cards = [], mid = -1, tri = [];
 
     /** Le contenu d'une fiche. */
     function fill(b) {
@@ -54,10 +87,10 @@
       if (o.color) im.style.backgroundColor = o.color;
       if (o.photo) J.watchPhoto(im, o.photo);
       const s = scoresOf(f), a = s && PYR.physio.buildAthlete(r);
-      const kg = Number(r.weight) || 72, num = (v, u) => h('span', null, h('b', null, v), ' ' + u);
-      b.append(h('span', { class: 'tete' }, im, h('span', null, h('b', { class: 'nom' }, o.name), h('small', null, f.who), s ? h('small', { class: 'niveau' }, [f.tag, division(s.division)].filter(Boolean).join(' · ')) : null)));
+      const by = tri.map((t) => t.by), old = by.includes('age') && ageOf(r), kg = Number(r.weight) || 72, num = (v, u, k) => h('span', { class: by.includes(k) ? 'mis' : '' }, h('b', null, v), ' ' + u);
+      b.append(h('span', { class: 'tete' }, im, h('span', null, h('b', { class: 'nom' }, o.name), h('small', null, f.who), s ? h('small', { class: 'niveau' }, [f.tag, division(s.division), old && old + ' ans'].filter(Boolean).join(' · ')) : null)));
       const web = s && PYR.libPick.radarSvg(s); if (web) web.setAttribute('viewBox', '-3 12 246 150');      // cadré au plus près de ses noms
-      if (s) b.append(h('span', { class: 'toile' }, web), h('span', { class: 'chiffres' }, num(U.fmt(kg), 'kg'), num(U.fmt(f.wkg || a.ftp / kg, 1), 'W/kg'), num(U.fmt(a.mmp(5)), 'W sur 5 s')));
+      if (s) b.append(h('span', { class: 'toile' }, web), h('span', { class: 'chiffres' }, num(U.fmt(kg), 'kg', 'poids'), num(U.fmt(f.wkg || a.ftp / kg, 1), 'W/kg', 'wkg'), num(U.fmt(a.mmp(5)), 'W sur 5 s', 'p5')));
     }
 
     function card(o) {
@@ -103,10 +136,35 @@
           return b;
         });
       },
+      /** Le tri : T, deux critères ({ by, up }) ; le deuxième se montre quand on a touché au premier. */
+      sorter(T, change) {
+        tri = T;
+        const boxes = T.map((t, i) => {
+          const way = h('button', { type: 'button', onclick: () => { t.up = !t.up; show(); change(); } });
+          const pick = h('select', { 'aria-label': i ? 'Puis trier par' : 'Trier par', 'data-tri': i, onchange: () => { t.by = pick.value; t.up = !!(SORTS.find((x) => x.id === t.by) || {}).up; show(); change(); } });
+          const put = (to, l) => to.append(...l.map((x) => h('option', { value: x.id }, x.name)));
+          if (i) put(pick, [{ id: '', name: 'rien' }]);
+          put(pick, SORTS.filter((x) => !x.note));
+          const g = h('optgroup', { label: 'Note en' }); put(g, SORTS.filter((x) => x.note)); pick.append(g);
+          return h('span', { class: 'filtre tri' }, i ? 'Puis' : 'Tri', pick, way);
+        });
+        function show() {
+          boxes.forEach((b, i) => {
+            const t = T[i], [pick, way] = [b.querySelector('select'), b.querySelector('button')];
+            pick.value = t.by; way.disabled = !t.by; way.textContent = t.up ? '↑' : '↓';
+            way.title = t.up ? 'Croissant' : 'Décroissant'; way.setAttribute('aria-label', `Ordre ${t.up ? 'croissant' : 'décroissant'}, à inverser`);
+          });
+          const plain = T[0].by === 'niveau' && !T[0].up;
+          if (plain) T[1].by = '';
+          boxes[0].classList.toggle('mis', !plain); boxes[1].classList.toggle('mis', !!T[1].by); boxes[1].hidden = plain;
+        }
+        show();
+        return boxes;
+      },
       focus() { if (cards[mid]) cards[mid].focus({ preventScroll: true }); },
       step(d) { const i = U.clamp(mid + d, 0, cards.length - 1); go(i, true); if (cards[i]) cards[i].focus({ preventScroll: true }); },
       sync,
     };
   };
-  Object.assign(PYR.jouerFiches, { FILTERS, match });
+  Object.assign(PYR.jouerFiches, { FILTERS, match, SORTS, sort });
 })(globalThis.PYR = globalThis.PYR || {});
