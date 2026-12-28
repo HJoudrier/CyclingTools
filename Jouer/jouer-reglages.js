@@ -1,6 +1,6 @@
 /* author : Hugo Joudrier-Faure */
 /* Wattlas, écran de jeu — « Réglages », l'engrenage du haut : les vues et leurs lignes sont dans Commun/js/jeu/reglages-vue.js, communes à toutes les pages ; ici, leur
- * place dans l'écran de jeu, et la vue « Partie » (météo, direct, Dropbox). */
+ * place dans l'écran de jeu, et la vue « Partie » (météo, départ, direct). */
 (function (PYR) {
   'use strict';
 
@@ -8,11 +8,12 @@
 
   /** x : S, h, set (change la partie), open, render, segments, partie() (les entrées de la vue « Partie »), bg() (le fond). */
   PYR.jouerReglages = function (x) {
-    const { S, h } = x, V = PYR.reglagesVue({ p: () => S.p, set: x.set, vrOk: () => S.vrOk, render: x.render, tell: (t) => D.toast(t, 'error') });
+    const { S, h } = x, V = PYR.reglagesVue({ p: () => S.p, set: x.set, vrOk: () => S.vrOk, render: x.render, tell: (t) => D.toast(t, 'error'), back: () => PYR.root + 'Jouer/index.html?ouvre=reglages&vue=dropbox' });
+    const SAY = { partie: 'Météo, règles et course en direct.', dropbox: 'Le même compte pour toutes les pages de Wattlas.' };
 
     function panel() {
       const { sub, views, list } = V.view(S.sub);
-      return { title: 'Réglages', say: sub === 'partie' ? 'Météo, règles, course en direct et Dropbox.' : 'Les mêmes que dans le menu de la course.', bg: x.bg(), vue: sub, kind: 'reglages',
+      return { title: 'Réglages', say: SAY[sub] || 'Les mêmes que dans le menu de la course.', bg: x.bg(), vue: sub, kind: 'reglages',
         extra: () => { const s = x.segments(views.map(([id, name]) => [name, id === sub, () => x.open('reglages', id)])); views.forEach(([id], i) => { s.children[i].dataset.o = 'vue:' + id; }); return h('div', { class: 'rangs' }, s); },
         opts: sub === 'partie' ? x.partie() : list.map((it) => (it.head ? it : { reg: it, id: it.id, name: it.name, say: it.say })) };
     }

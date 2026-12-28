@@ -2566,7 +2566,9 @@
       renderPickers(); renderCloud();
       pullFromCloud(false);                                       // la bibliothèque est relue dans Dropbox à l'ouverture
       // le parcours et l'athlète se choisissent sur la page d'accueil : on les relit au retour sur cette page
-      window.addEventListener('pageshow', (e) => { if (e.persisted && run.mode === 'prep') { const again = () => { LC.load(); composeSelection(); renderPickers(); renderCloud(); renderPrep(); }; PYR.kv.refresh().then(again, again); } });
+      const again = () => { if (run.mode !== 'prep') return; LC.load(); composeSelection(); renderPickers(); renderCloud(); renderPrep(); };
+      window.addEventListener('pageshow', (e) => { if (e.persisted && run.mode === 'prep') PYR.kv.refresh().then(again, again); });
+      window.addEventListener('pyr:kv', (e) => { if (e.detail && e.detail.key === 'paceyourride.library.v1') again(); });      // relue depuis les réglages, ou écrite par une autre page
       ['profile', 'rider', 'bike', 'env', 'perf', 'weather', 'surfaces', 'winds'].forEach((e) => store.on(e, () => { if (run.mode === 'prep' && document.body.dataset.tab === 'ride') renderPrep(); }));
       // la référence de W′bal est inscrite dans le plan : un plan repris de la page Pacing optimal est repris à nouveau, les autres sont signalés périmés (empreinte)
       store.on('formref', () => {

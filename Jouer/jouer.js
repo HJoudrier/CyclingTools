@@ -405,20 +405,14 @@
 
   /** La vue « Partie » des réglages ; les autres sont dans reglages-vue.js. */
   function partieLinks() {
-    const page = `${ROOT}${P.game(S.p).dir}/index.html`, cl = PYR.cloud.status();
+    const page = `${ROOT}${P.game(S.p).dir}/index.html`;
     return [
       Pi.on() ? null : { id: 'details', name: 'Météo, départ et règles', say: 'Temps, décompte, alimentation, aides', icon: 'reglage', href: page },
       team() ? { id: 'effectif', name: 'Effectif et rôles', say: 'Qui part, et qui roule pour qui', icon: 'rivaux', href: page + '#gs-team-sec' } : null,
       { id: 'creer', name: 'Créer une course en direct', say: 'Tes amis te rejoignent avec un lien', icon: 'direct', act: () => go({ do: 'live-create' }) },
-      { id: 'joindre', name: 'Rejoindre une course en direct', say: 'Avec le lien ou le code reçu', icon: 'direct', act: () => go({ do: 'live-join' }) },
-      { id: 'dropbox', name: cl.connected ? 'Dropbox relié' : 'Relier Dropbox', say: cl.connected ? 'Relire mes parcours et mes coureurs' : 'Retrouver mes parcours partout', icon: 'retour', act: cloud }].filter(Boolean);
+      { id: 'joindre', name: 'Rejoindre une course en direct', say: 'Avec le lien ou le code reçu', icon: 'direct', act: () => go({ do: 'live-join' }) }].filter(Boolean);
   }
   const Re = PYR.jouerReglages({ S, h, set, open: (a, b) => open(a, b), render: () => render(), segments, partie: partieLinks, bg: () => (Pi.on() ? 'velodrome' : routeView(P.route(S.p))) });
-  async function cloud() {
-    if (!PYR.cloud.status().connected) { PYR.cloud.login().catch((e) => D.toast(e.message, 'error')); return; }
-    try { await C.refresh(); D.toast('Parcours et coureurs à jour.'); } catch (e) { D.toast(e.message, 'error'); }
-    render();
-  }
 
   const PANELS = { route: panelRoute, coureur: panelCoureur, materiel: panelMateriel, rivaux: panelRivaux, style: panelStyle, pedales: panelPedales, reglages: () => Re.panel() };
 
@@ -648,6 +642,7 @@
     render();
     if (navigator.xr && navigator.xr.isSessionSupported) navigator.xr.isSessionSupported('immersive-vr').then((ok) => { S.vrOk = ok; if (S.tab === 'reglages') render(); }, () => { S.vrOk = false; });
     else S.vrOk = false;
+    PYR.cloud.onChange(() => { if (S.tab === 'reglages' && S.sub === 'dropbox' && !S.frame) render(); });
     if (PYR.cloud.status().connected) C.refresh().then(reread, () => {});
     if (new URLSearchParams(location.search).get('ouvre')) history.replaceState(null, '', location.pathname);
   }

@@ -16,8 +16,12 @@
 .pastilles [aria-disabled=true] { opacity: .5; cursor: default; }
 .pastilles.plusieurs button::before { content: "+ "; } .pastilles.plusieurs [aria-pressed=true]::before { content: "✓ "; }
 .serre .pastilles { flex-wrap: nowrap; }
+/* un geste (Dropbox) : le texte, et son bouton à droite ; dessous sur un écran étroit */
+:is(.op, .regs) > .reg.geste { grid-template-columns: 1fr auto; gap: 8px 18px; }
+.pastilles .fort, .page-reglages .pastilles .fort { background: var(--feu); color: var(--encre); } .pastilles .fort:hover, .page-reglages .pastilles .fort:hover { background: #ff8440; }
+@media (max-width: 560px) { :is(.op, .regs) > .reg.geste { grid-template-columns: 1fr; } }
 @media (max-height: 520px) { :is(.op, .regs) > .reg, :is(.op, .regs) > button.reg { padding: 7px 10px; gap: 6px; min-height: 48px; } .pastilles { gap: 5px; } .pastilles button { min-height: 40px; padding: 0 10px; font-size: 13.5px; } }
-@media (max-width: 700px) and (min-height: 521px) { :is(.op, .regs) > .reg.serre { gap: 8px; } .serre .pastilles button { padding: 0 10px; } .segments:has(> [data-o^="vue:"]) { width: 100%; } .segments [data-o^="vue:"] { flex: 1; padding: 0 4px; font-size: 14px; } }
+@media (max-width: 700px) and (min-height: 521px) { :is(.op, .regs) > .reg.serre { gap: 8px; } .serre .pastilles button { padding: 0 10px; } .segments:has(> [data-o^="vue:"]) { width: 100%; } .segments [data-o^="vue:"] { flex: 1 1 auto; padding: 0 4px; font-size: 14px; } }
 .segments [data-o^="vue:"] { text-align: center; }
 
 /* la fenêtre ; ses polices, pour les pages qui n'ont pas plein.css */
@@ -47,6 +51,8 @@
 .page-reglages .regs > .lien { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 60px; padding: 10px 14px; border-radius: 14px; }
 .page-reglages .pastilles button { text-align: center; background: rgba(255, 255, 255, .14); font-weight: 800; font-size: 15px; } .page-reglages .pastilles button:hover { background: rgba(255, 255, 255, .26); } .page-reglages .pastilles [aria-pressed=true] { background: #fff; color: var(--encre); }
 @media (max-width: 700px), (max-height: 520px) { .page-reglages { --marge: max(16px, env(safe-area-inset-left), env(safe-area-inset-right), var(--sal, 0px), var(--sar, 0px)); width: 100vw; height: 100dvh; border-radius: 0; } }
-@media (max-width: 700px) { .page-reglages .segments button { flex: 1; padding: 0 2px; text-align: center; font-size: 14.5px; } }
+@media (max-width: 700px) { .page-reglages .segments button { flex: 1 1 auto; padding: 0 2px; text-align: center; font-size: 14.5px; } }
+/* petit téléphone en portrait : les six vues sur deux rangs */
+@media (max-width: 385px) { .segments:has(> [data-o^="vue:"]) { flex-wrap: wrap; } .segments [data-o^="vue:"], .page-reglages .segments [data-o^="vue:"] { flex: 1 1 30%; } }
 @media (max-height: 520px) { .page-reglages header { padding-top: env(safe-area-inset-top); } .page-reglages h2 { font-size: 21px; } .page-reglages .dit:not(.refus) { display: none; } .page-reglages .rangs { padding-bottom: 6px; } }
 @media (prefers-reduced-motion: reduce) { .page-reglages * { transition: none !important; } }

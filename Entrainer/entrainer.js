@@ -331,6 +331,7 @@
     document.addEventListener('keydown', (e) => { if (S.v === 'editeur' && (e.ctrlKey || e.metaKey) && e.key === 'z' && e.target.tagName !== 'INPUT') { e.preventDefault(); undo(); } else if (e.key === 'Escape' && S.open && (S.v === 'seances' || S.v === 'comprendre')) { S.open = false; render(); } });
     addEventListener('hashchange', () => { const x = location.hash.slice(1); if (VIEWS[x] && x !== S.v) { S.v = x; render(); } });
     addEventListener('pageshow', (e) => { if (e.persisted) { C.load(); render(); } });
+    addEventListener('pyr:kv', (e) => { if (e.detail && e.detail.key === 'paceyourride.library.v1') { C.load(); render(); } });      // relue depuis les réglages, ou écrite par une autre page
     if (PYR.cloud.status().connected) C.refresh().then(render, () => {});
     render();
   }

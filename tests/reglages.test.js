@@ -116,6 +116,36 @@ test('l’engrenage des réglages : une icône nommée, dans la bannière de tou
   for (const [, file] of read('Commun/js/roue.js').matchAll(/\['\w+', '([\w/-]+\.js)'\]/g)) assert.ok(fs.existsSync(path.join(ROOT, 'Commun/js', file)), file);
 });
 
+test('Dropbox : un onglet à part, le même dans l\'écran de jeu et sur les autres pages, et plus rien dans « Partie »', async () => {
+  const saved = ['dom', 'partie', 'cloud', 'libCache', 'reglagesVue', 'storageNs', 'appId'].map((k) => [k, PYR[k]]), calls = [], told = [], sent = [];
+  const h = (tag, attrs, ...kids) => ({ tag, attrs: attrs || {}, kids: kids.flat().filter(Boolean) });
+  const st = { connected: false, busy: false, error: '', lastSync: 0 };
+  PYR.dom = { h }; PYR.partie = { STYLES: { anime: { name: 'Animé' } } };
+  PYR.cloud = { status: () => Object.assign({}, st), login: async (back) => { calls.push('login ' + back); }, logout: () => { calls.push('logout'); st.connected = false; }, sync: async (only) => { calls.push('sync ' + only); } };
+  PYR.libCache = { refresh: async () => { calls.push('refresh'); return 'ok'; } };
+  const win = globalThis.window, nav = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  globalThis.window = { dispatchEvent: (e) => sent.push(e.type + ' ' + e.detail.key) }; Object.defineProperty(globalThis, 'navigator', { value: {}, configurable: true });
+  try {
+    new Function(read('Commun/js/jeu/reglages-vue.js'))();
+    const v = PYR.reglagesVue({ p: () => ({ style: 'anime' }), set() {}, vrOk: () => false, render() {}, tell: (t) => told.push(t), back: () => 'ici' });
+    const at = v.view('dropbox'); assert.equal(at.sub, 'dropbox'); assert.deepEqual(at.views.at(-1), ['dropbox', 'Dropbox']);
+    assert.deepEqual(at.list.map((x) => x.id), ['relier']); await at.list[0].act(); assert.equal(calls.pop(), 'login ici');
+    st.error = 'Connexion refusée.'; assert.equal(v.view('dropbox').list[0].say, 'Connexion refusée.');
+    Object.assign(st, { connected: true, error: '', lastSync: Date.UTC(2026, 11, 28, 12) });
+    let l = v.view('dropbox').list; assert.deepEqual(l.map((x) => x.id), ['actualiser', 'quitter']); assert.match(l[0].say, /Dernière mise à jour : 28 décembre/);
+    // qui envoie, qui relit : Préparer dans les deux sens, ses pages d'édition envoient seulement, les autres relisent et préviennent la page
+    PYR.storageNs = 'paceyourride'; PYR.appId = 'pro-home'; await l[0].act(); assert.equal(calls.pop(), 'sync false');
+    PYR.appId = 'pro'; await l[0].act(); assert.equal(calls.pop(), 'sync true'); assert.equal(sent.length, 0);
+    PYR.storageNs = 'paceyourride.jouer'; PYR.appId = 'jouer'; await l[0].act(); assert.equal(calls.pop(), 'refresh'); assert.deepEqual(sent, ['pyr:kv paceyourride.library.v1']);
+    PYR.libCache.refresh = async () => 'vide'; await l[0].act(); assert.match(told.pop(), /rien/);
+    // pendant un échange, le bouton ne relance rien
+    st.busy = true; l = v.view('dropbox').list; const b = v.row(l[0]).kids[1].kids[0]; calls.length = 0; b.attrs.onclick(); assert.equal(b.attrs['aria-disabled'], 'true'); assert.equal(calls.length, 0);
+    st.busy = false; v.view('dropbox').list[1].act(); assert.equal(calls.pop(), 'logout');
+  } finally { for (const [k, x] of saved) { if (x === undefined) delete PYR[k]; else PYR[k] = x; } globalThis.window = win; if (nav) Object.defineProperty(globalThis, 'navigator', nav); }
+  assert.doesNotMatch(read('Jouer/jouer.js'), /Relier Dropbox|id: 'dropbox'/);
+  assert.doesNotMatch(read('Commun/js/roue.js'), /\['Dropbox'/);
+});
+
 test('page de la course : les réglages passent par son propre état', () => {
   mem.clear(); const seen = []; PYR.storageNs = 'paceyourride.jeu3dr'; PYR.store = { state: { ui: { hudDist: 'done' } }, set: (...a) => seen.push(a) };
   try { assert.equal(R.get('ui.hudDist'), 'done'); R.set('ui.hudDist', 'rest'); assert.deepEqual(seen, [['ui.hudDist', 'rest']]); PYR.storageNs = 'paceyourride'; assert.notEqual(R.get('ui.hudDist'), 'done', 'une autre page lit l’enregistrement'); } finally { delete PYR.store; delete PYR.storageNs; }

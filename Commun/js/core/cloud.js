@@ -56,14 +56,14 @@
 
   function setKey(key) { saveCfg({ appKey: String(key || '').trim() }); emit(); }
 
-  /** Envoie l'utilisateur sur Dropbox pour qu'il autorise l'application ; il revient sur cette page avec ?code=… (voir completeLogin). */
-  async function login() {
+  /** Envoie l'utilisateur sur Dropbox pour qu'il autorise l'application ; il revient sur cette page, ou à l'adresse back, une fois relié (voir completeLogin). */
+  async function login(back) {
     const key = appKey();
     if (!key) throw new Error("Saisis d'abord la clé (App key) de ton application Dropbox.");
     if (!(globalThis.crypto && crypto.subtle)) throw new Error('La connexion à Dropbox demande une page en HTTPS (ou localhost).');
     const verifier = randomString(48), state = randomString(16);
     const challenge = b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
-    localStorage.setItem(PKCE_KEY, JSON.stringify({ verifier, state, redirect: redirectUri(), returnTo: location.href.split('#')[0] }));
+    localStorage.setItem(PKCE_KEY, JSON.stringify({ verifier, state, redirect: redirectUri(), returnTo: typeof back === 'string' ? back : location.href.split('#')[0] }));
     // dans un cadre (le jeu ouvert depuis l'accueil), Dropbox refuse de s'afficher : c'est la page entière qui y va
     (PYR.plein ? PYR.plein.top() : globalThis).location.href = AUTH_URL + '?' + new URLSearchParams({ client_id: key, response_type: 'code', code_challenge: challenge, code_challenge_method: 'S256',
       token_access_type: 'offline', redirect_uri: redirectUri(), state }).toString();

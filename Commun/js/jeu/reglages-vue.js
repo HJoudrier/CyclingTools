@@ -1,16 +1,17 @@
 /* author : Hugo Joudrier-Faure */
 /* Wattlas — les réglages du jeu à l'écran : tout ce que règlent les menus de la course se règle aussi ici, avant de partir (reglages.js : une seule valeur pour les deux).
- * Cinq vues : Affichage (casque VR, style, qualité, caméra, éléments à l'écran), Pilotage, Temps, Son, et Partie, propre à chaque page. Commun à l'écran de jeu
+ * Six vues : Affichage (casque VR, style, qualité, caméra, éléments à l'écran), Pilotage, Temps, Son, Partie, propre à chaque page, et Dropbox (relier, mettre à
+ * jour, quitter), la même partout. Commun à l'écran de jeu
  * (Jouer/jouer-reglages.js) et à la fenêtre qu'ouvre l'engrenage des autres pages (Commun/js/roue.js). */
 (function (PYR) {
   'use strict';
 
   const D = PYR.dom, { h } = D, R = PYR.reglages, P = PYR.partie;
-  const VIEWS = [['affichage', 'Affichage'], ['pilotage', 'Pilotage'], ['temps', 'Temps'], ['son', 'Son'], ['partie', 'Partie']];
+  const VIEWS = [['affichage', 'Affichage'], ['pilotage', 'Pilotage'], ['temps', 'Temps'], ['son', 'Son'], ['partie', 'Partie'], ['dropbox', 'Dropbox']];
   const PHONE = '(max-width: 900px), (max-width: 950px) and (max-height: 520px) and (orientation: landscape)';       // le même écran de téléphone que dans la course (hud-piste.js)
   const is = (q) => !!(window.matchMedia && window.matchMedia(q).matches);
 
-  /** x : p() (la partie), set(patch) (la change), vrOk() (faux : aucun casque), render(), tell(texte) (un refus à dire). */
+  /** x : p() (la partie), set(patch) (la change), vrOk() (faux : aucun casque), render(), tell(texte) (un refus à dire), back() (facultatif : l'adresse où revenir une fois Dropbox relié). */
   PYR.reglagesVue = function (x) {
     /** Ce qui vient de la partie : le casque et le style. */
     function own() {
@@ -21,6 +22,28 @@
         { sec: 'affichage', id: 'style', kind: 'choix', name: 'Style', say: '', value: p.style, list: Object.keys(P.STYLES).map((k) => [k, P.STYLES[k].name]), set: (v) => x.set({ style: v }) }];
     }
     const all = () => own().concat(R.list({ piste: !!x.p().piste, phone: is(PHONE), touch: is('(pointer: coarse)'), vibrate: typeof navigator.vibrate === 'function', trainer: x.p().source === 'trainer' }));
+
+    /* ---------- Dropbox (core/cloud.js) ---------- */
+
+    const LIB = 'paceyourride.library.v1';
+    /** Met à jour : Préparer envoie et reçoit (ses pages d'édition, ouvertes sur un projet, envoient seulement) ; les autres applications relisent (lib-cache.js). */
+    const sends = () => !PYR.storageNs || PYR.storageNs === 'paceyourride', editing = () => PYR.appId === 'pro';
+    async function update() {
+      try {
+        if (sends()) await PYR.cloud.sync(editing());
+        else if (await PYR.libCache.refresh() === 'vide') { x.render(); x.tell('Ton Dropbox ne contient encore rien.'); return; }
+        else window.dispatchEvent(new CustomEvent('pyr:kv', { detail: { key: LIB } }));      // la page montre ce qui vient d'arriver
+      } catch (e) { /* l'erreur est dans l'état, et sur la ligne */ }
+      x.render();
+    }
+    function dropbox() {
+      const st = PYR.cloud.status(), geste = (id, name, say, verb, act, main) => ({ sec: 'dropbox', id, kind: 'geste', name, say, verb, act, main, busy: st.busy });
+      if (!st.connected) return [geste('relier', 'Dropbox n’est pas relié', st.error || 'Relie ton compte pour retrouver tes parcours et tes coureurs sur tous tes appareils. Sans lui, ils restent sur celui-ci.', 'Relier Dropbox', () => PYR.cloud.login(x.back && x.back()).catch((e) => x.tell(e.message)), true)];
+      const when = st.lastSync ? `Dernière mise à jour : ${new Date(st.lastSync).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}.` : 'Pas encore mis à jour sur cet appareil.';
+      const does = !sends() ? 'Reprend ce qui vient de tes autres appareils.' : editing() ? 'Envoie ce que tu as changé ici.' : 'Envoie et reprend ce qui a changé.';
+      return [geste('actualiser', 'Dropbox est relié', st.busy ? 'Échange avec ton Dropbox…' : st.error || `${when} ${does}`, 'Mettre à jour', update, true),
+        geste('quitter', 'Quitter Dropbox sur cet appareil', 'Tes parcours et tes coureurs restent ici et dans ton Dropbox.', 'Quitter', () => { PYR.cloud.logout(); x.render(); })];
+    }
 
     /** L'inclinaison : sur iPhone, l'autorisation se demande pendant le geste. */
     async function tilt(it, on) {
@@ -33,6 +56,8 @@
       const act = (...a) => { if (it.id === 'inclinaison') { tilt(it, a[0]); return; } it.set(...a); x.render(); };
       const text = h('span', { class: 'quoi' }, h('b', null, it.name), it.say ? h('small', null, it.say) : null);
       if (it.kind === 'oui') return h('button', { type: 'button', class: 'reg oui', role: 'switch', 'aria-checked': String(it.value), 'data-o': it.id, onclick: () => act(!it.value) }, text, h('i', { 'aria-hidden': 'true' }));
+      if (it.kind === 'geste') return h('div', { class: 'reg geste', role: 'group', 'aria-label': it.name, 'aria-busy': String(!!it.busy) }, text, h('div', { class: 'pastilles' },
+        h('button', { type: 'button', class: it.main ? 'fort' : null, 'data-o': it.id, 'aria-disabled': it.busy ? 'true' : null, onclick: () => { if (!it.busy) it.act(); } }, it.verb)));
       const many = it.kind === 'cases';
       return h('div', { class: 'reg' + (it.id.startsWith('cas-') ? ' serre' : ''), role: 'group', 'aria-label': it.name }, text, h('div', { class: 'pastilles' + (many ? ' plusieurs' : '') }, it.list.map(([id, name, lit]) => {
         const on = many ? lit : id === it.value, off = !!(it.off && it.off(id));
@@ -40,10 +65,10 @@
       })));
     }
 
-    /** Les réglages d'une vue, et les vues qui en ont (« Partie » toujours) : { sub (celle à montrer), views, list }. */
+    /** Les réglages d'une vue, et les vues qui en ont (« Partie » et « Dropbox » toujours) : { sub (celle à montrer), views, list }. */
     function view(want) {
-      const l = all(), views = VIEWS.filter(([id]) => id === 'partie' || l.some((it) => it.sec === id)), sub = views.some(([id]) => id === want) ? want : 'affichage';
-      return { sub, views, list: l.filter((it) => it.sec === sub) };
+      const l = all(), views = VIEWS.filter(([id]) => id === 'partie' || id === 'dropbox' || l.some((it) => it.sec === id)), sub = views.some(([id]) => id === want) ? want : 'affichage';
+      return { sub, views, list: sub === 'dropbox' ? dropbox() : l.filter((it) => it.sec === sub) };
     }
 
     /** Clavier et manette : ↑ ↓ d'un réglage à l'autre, ← → dans ses pastilles, sinon d'une vue à l'autre. */

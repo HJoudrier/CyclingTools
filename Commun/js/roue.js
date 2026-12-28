@@ -6,17 +6,19 @@
   'use strict';
 
   const ROOT = new URL('../..', document.currentScript.src).href;
-  const NEED = [['kv', 'core/kv.js'], ['dom', 'core/dom.js'], ['slowdown', 'engine/slowdown.js'], ['handling', 'engine/handling.js'], ['partie', 'jeu/partie.js'], ['reglages', 'jeu/reglages.js'], ['reglagesVue', 'jeu/reglages-vue.js']];
+  const NEED = [['kv', 'core/kv.js'], ['util', 'core/util.js'], ['dom', 'core/dom.js'], ['library', 'core/library.js'], ['cloud', 'core/cloud.js'], ['slowdown', 'engine/slowdown.js'], ['handling', 'engine/handling.js'], ['partie', 'jeu/partie.js'], ['reglages', 'jeu/reglages.js'], ['reglagesVue', 'jeu/reglages-vue.js']];
   const S = { ready: null, box: null, sub: 'affichage', vrOk: null, refus: '' };
 
   const add = (tag, attrs) => new Promise((ok, no) => { const e = Object.assign(document.createElement(tag), attrs); e.onload = ok; e.onerror = () => { e.remove(); no(new Error('fichier absent')); }; document.head.append(e); });
   /** Les scripts qui manquent, dans l'ordre, et la feuille de style ; en cas d'échec, le prochain toucher réessaie. */
   async function load() {
     const css = document.querySelector('link[href$="css/reglages.css"]') ? null : add('link', { rel: 'stylesheet', href: ROOT + 'Commun/css/reglages.css' });
+    PYR.root = PYR.root || ROOT;                                                    // une page sans application : Dropbox renvoie à l'accueil du site
     for (const [name, file] of NEED) if (!PYR[name]) await add('script', { src: ROOT + 'Commun/js/' + file });
     await Promise.all([css, PYR.kv.ready]);
     if (navigator.xr && navigator.xr.isSessionSupported) navigator.xr.isSessionSupported('immersive-vr').then((ok) => { S.vrOk = ok; render(); }, () => { S.vrOk = false; render(); });
     else S.vrOk = false;
+    PYR.cloud.onChange(() => { if (S.sub === 'dropbox') render(); });
     const said = () => window.dispatchEvent(new Event('wattlas:reglages'));          // la page peut en parler (la phrase de l'accueil)
     S.vue = PYR.reglagesVue({ p: () => PYR.partie.read(), vrOk: () => S.vrOk, tell: (t) => { S.refus = t; render(); },
       set: (patch) => { PYR.partie.write(PYR.partie.choose(PYR.partie.read(), patch)); }, render: () => { S.refus = ''; render(); said(); } });
@@ -24,11 +26,10 @@
 
   /** La vue « Partie » : ce qui se règle ailleurs, à un toucher. */
   function links() {
-    const { h } = PYR.dom, setup = 'VirtualRide3DRealiste/index.html', linked = PYR.cloud && PYR.cloud.status().connected;
+    const { h } = PYR.dom, setup = 'VirtualRide3DRealiste/index.html';
     return [
       PYR.partie.read().piste || location.href.startsWith(ROOT + setup) ? null : ['Météo, départ et règles', 'Temps, décompte, alimentation, aides', setup],
       ['Course en direct', 'En créer une, ou en rejoindre une, depuis l’écran de jeu', 'Jouer/index.html?ouvre=reglages&vue=partie'],
-      ['Dropbox', linked ? 'Relié : à gérer dans la Bibliothèque' : 'Retrouver tes parcours et tes coureurs partout, depuis la Bibliothèque', 'PaceYourRide/bibliotheque.html'],
     ].filter(Boolean).map(([name, say, to]) => h('a', { class: 'lien', href: ROOT + to, 'data-o': name }, h('span', null, h('b', null, name), h('small', null, say)), icon('M9 5l7 7-7 7')));
   }
   const icon = (d) => { const { svg } = PYR.dom; return svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d })); };
@@ -40,7 +41,7 @@
     const regs = h('div', { class: 'regs', 'data-vue': sub }, sub === 'partie' ? links() : list.map((it) => (it.head ? h('h3', null, it.head) : S.vue.row(it))));
     clear(box);
     box.append(h('header', null, h('h2', { id: 'reglages-titre' }, 'Réglages'), h('button', { type: 'button', class: 'fermer', 'aria-label': 'Fermer', title: 'Fermer', 'data-o': 'fermer', onclick: () => box.close() }, icon('M6 6l12 12M18 6 6 18'))),
-      h('p', { class: 'dit' + (S.refus ? ' refus' : ''), role: 'status' }, S.refus || 'Ceux du jeu, gardés sur cet appareil. Les mêmes que dans le menu de la course.'),
+      h('p', { class: 'dit' + (S.refus ? ' refus' : ''), role: 'status' }, S.refus || (sub === 'dropbox' ? 'Le même compte pour toutes les pages de Wattlas.' : 'Ceux du jeu, gardés sur cet appareil. Les mêmes que dans le menu de la course.')),
       h('div', { class: 'rangs' }, h('div', { class: 'segments', role: 'group', 'aria-label': 'Vues des réglages' }, views.map(([id, name]) => h('button', { type: 'button', 'data-o': 'vue:' + id, 'aria-pressed': String(id === sub), onclick: () => { S.sub = id; S.refus = ''; render(); } }, name)))),
       regs);
     regs.scrollTop = top;
