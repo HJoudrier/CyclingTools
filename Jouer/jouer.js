@@ -6,6 +6,7 @@
  * La course s'ouvre dans cette page, dans un cadre (VirtualRide3DRealiste/course.html ou piste.html, ?partie=1) : le plein écran pris au
  * départ et le home trainer relié ici ne se perdent pas. L'écran de course retrouve cette page par PYR.partie.host() (sensors, quit). La carte 2D garde sa page.
  *
+ * Le parcours et le coureur se choisissent dans un carrousel : jouer-parcours.js (cartes, épreuves et étapes) et jouer-fiches.js.
  * Au vélodrome (partie.piste), les choix viennent de jouer-piste.js et la course est piste.html.
  *
  * Clavier et manette : ← → d'un réglage à l'autre, ↑ ↓ dans la liste, Entrée ou A pour choisir, Échap ou B pour revenir, Start pour partir. */
@@ -91,105 +92,23 @@
     };
   }
 
-  /* ---------- épreuves World Tour ---------- */
+  /* ---------- le choix du parcours (jouer-parcours.js) ---------- */
 
   const WT = PYR.worldTour;
   /** Bascule « Mes parcours » / « World Tour » (et les saisons) en tête de liste. */
   const segments = (list) => h('div', { class: 'segments', role: 'group' }, list.map(([name, on, act]) => h('button', { type: 'button', 'aria-pressed': String(on), onclick: act }, name)));
   const sources = (on) => segments([['Mes parcours', !on, () => open('route', 'miens')], WT && WT.seasons().length ? ['World Tour', on === 'wt', () => open('route', 'wt')] : null, ['Vélodrome', on === 'piste', () => open('route', 'piste')]].filter(Boolean));
-  const fromPiste = () => h('div', { class: 'rangs' }, sources('piste'));
-  const ART = { plat: 'campagne', vallonne: 'marmottes', montagne: 'col' };
-  function sparkArt(e) {
-    const a = WT.spark(e), s = document.createElementNS(SVG, 'svg'), path = document.createElementNS(SVG, 'path');
-    s.setAttribute('viewBox', '0 0 160 90'); s.setAttribute('preserveAspectRatio', 'none'); s.setAttribute('aria-hidden', 'true');
-    path.setAttribute('d', 'M0 90 ' + a.map((v, i) => `L${(160 * i / (a.length - 1)).toFixed(1)} ${(82 - 68 * v).toFixed(1)}`).join(' ') + ' L160 90Z');
-    path.setAttribute('fill', '#ffd9a8');
-    s.appendChild(path);
-    return s;
-  }
-  const wtOn = () => { const it = P.route(S.p); return it.wt ? WT.lookup(it.wt.key) : null; };
-  const wtYear = () => S.wtYear || (wtOn() || { year: Math.max(...WT.seasons()) }).year;
-  /** L'étape est lue, devient le parcours de la partie, puis sa fiche s'ouvre. */
-  async function pickStage(key, final) {
-    S.busy = key; render();
-    try {
-      const id = await WT.load(key);
-      S.busy = null; S.sub = 'wt-etape';
-      set({ route: id + (final ? '@' + final : '') });
-    } catch (e) { S.busy = null; D.toast(e.message, 'error'); render(); }
-  }
-  const stageRow = (y, r, e, full) => {
-    const key = WT.stageKey(y, r, e), on = wtOn(), it = P.route(S.p);
-    const name = full ? `${r.nom}${e.n === null ? '' : ', ' + WT.stageNo(e).toLowerCase()}` : `${WT.stageNo(e) || r.nom}${e.v ? ' : ' + e.v : ''}`;
-    return { id: key, name, say: S.busy === key ? 'Lecture du parcours…' : (full && e.v && e.n !== null ? e.v + '. ' : '') + `${WT.day(e.d)}, ${WT.size(e)}` + (WT.playable(e) ? (e.c ? ', contre-la-montre' : '') + `. ${WT.sky(e)}` : '. Tracé introuvable'),
-      art: WT.playable(e) ? () => sparkArt(e) : () => ico('route'), on: !!on && it.wt.key === key, off: !WT.playable(e), act: () => pickStage(key) };
-  };
-  function raceRow(y, r) {
-    const ok = r.etapes.filter(WT.playable), on = wtOn(), tour = WT.isTour(r), cur = !!on && on.year === y && on.race.id === r.id;
-    if (!tour && ok.length) return Object.assign(stageRow(y, r, r.etapes[0], true), { find: r.pays });
-    const top = ok.slice().sort((a, b) => b.up / b.km - a.up / a.km)[0];
-    return { id: `${r.id}-${y}`, name: r.nom, find: r.pays, say: `${WT.dates(r)}, ` + (!ok.length ? 'tracé introuvable' : `${ok.length < r.etapes.length ? `${ok.length} étapes sur ${r.etapes.length}` : `${r.etapes.length} étapes`}. Vainqueur : ${r.gagne}`),
-      art: top ? () => sparkArt(top) : () => ico('route'), on: cur, off: !ok.length, act: () => open('route', `wt:${y}:${r.id}`) };
-  }
-  /** Le calendrier d'une saison, mois par mois ; la recherche trouve aussi une ville d'étape. */
-  function panelCalendrier() {
-    const y = wtYear(), opts = [], R = WT.races(y);
-    let month = '';
-    for (const r of R) {
-      const m = WT.MOIS[Number(r.de.slice(5, 7)) - 1];
-      if (m !== month) { month = m; opts.push({ head: m.charAt(0).toUpperCase() + m.slice(1) }); }
-      opts.push(raceRow(y, r));
-    }
-    // trouvées par la recherche seulement : les étapes de la saison, puis l'autre saison
-    for (const r of R) if (WT.isTour(r)) for (const e of r.etapes) opts.push(Object.assign(stageRow(y, r, e, true), { hidden: true }));
-    for (const v of WT.seasons()) if (v !== y) for (const r of WT.races(v)) for (const e of r.etapes) { const o = stageRow(v, r, e, true); opts.push(Object.assign(o, { hidden: true, name: `${o.name} (${v})` })); }
-    opts.push({ links: [['Tracés d’après '], ['cyclingstage.com', 'https://www.cyclingstage.com/'], [', relief '], ['Terrain Tiles', 'https://registry.opendata.aws/terrain-tiles/'], [', météo '], ['Open-Meteo.com', 'https://open-meteo.com/'], [' (CC BY 4.0), calendrier '], ['Wikipédia', 'https://en.wikipedia.org/wiki/2026_UCI_World_Tour'], [' (CC BY-SA).']] });
-    const n = R.reduce((a, r) => a + r.etapes.filter(WT.playable).length, 0);
-    return { title: `World Tour ${y}`, say: `${n} parcours, avec la météo du jour de course.`, bg: 'peloton', search: 'Chercher une épreuve ou une ville', opts,
-      extra: () => h('div', { class: 'rangs' }, sources('wt'), segments(WT.seasons().map((v) => [String(v), v === y, () => { S.wtYear = v; render(); }]))) };
-  }
-  function panelEpreuve(y, id) {
-    const r = WT.race(y, id);
-    return { title: `${r.nom} ${y}`, say: `${WT.dates(r)}. Vainqueur : ${r.gagne}.`, bg: 'peloton', back: ['World Tour', 'route', 'wt'], opts: r.etapes.map((e) => stageRow(y, r, e)), search: r.etapes.length > 8 ? 'Chercher une ville' : '' };
-  }
-  /** Fiche de l'étape choisie : entière ou son final, et la météo du jour. */
-  function panelEtape() {
-    const it = P.route(S.p), on = WT.lookup(it.wt.key), { year: y, race: r, stage: e } = on, wx = S.p.wx, sh = (it.data.surfaces || []).length, kom = (it.data.checkpoints || []).filter((c) => c.type === 'kom').length;
-    const cut = (f, name, say) => ({ id: 'f' + f, name, say, art: () => profileArt(P.route(Object.assign({}, S.p, { route: `wt:${it.wt.key}` + (f ? '@' + f : '') }))), on: it.wt.final === f, act: () => set({ route: `wt:${it.wt.key}` + (f ? '@' + f : '') }) });
-    const say = [`${WT.day(e.d, true)}.`, e.c ? `Un ${WT.kind(e)}.` : '', sh ? `${sh} secteur${sh > 1 ? 's' : ''} de pavés ou de terre.` : '', kom ? `${kom} côte${kom > 1 ? 's' : ''} classée${kom > 1 ? 's' : ''}.` : '',
-      e.r ? `Raccourcie à ${fmt(e.r, 1)} km ce jour-là : voici le parcours prévu.` : ''].filter(Boolean).join(' ');
-    return { title: r.nom + (e.n === null ? ` ${y}` : `, ${WT.stageNo(e).toLowerCase()}`), say, bg: ART[e.t] || 'campagne', back: WT.isTour(r) ? [`${r.nom} ${y}`, 'route', `wt:${y}:${r.id}`] : ['World Tour', 'route', 'wt'],
-      opts: [cut(0, e.v && e.n !== null ? e.v : 'La course entière', WT.size(e))].concat(WT.FINALS.filter((f) => e.km > f + 5).map((f) => cut(f, `Les ${f} derniers km`, routeInfo(P.route(Object.assign({}, S.p, { route: `wt:${it.wt.key}@${f}` }))).say)), [
-        { head: 'Le temps qu’il fait' },
-        { id: 'wx-course', name: 'La météo de la course', say: WT.sky(e), icon: 'meteo', on: wx !== 'jeu', act: () => set({ wx: 'course' }) },
-        { id: 'wx-jeu', name: 'La météo du jeu', say: 'Celle de tes réglages, au hasard ou pour une date', icon: 'reglage', on: wx === 'jeu', act: () => set({ wx: 'jeu' }) },
-        { head: 'Autres parcours' }, { id: 'garder', name: 'Garder dans mes parcours', say: 'Pour la préparer : plan de course et matériel', icon: 'route', act: () => keepStage(it) }, { id: 'autres', name: 'Le calendrier World Tour', say: 'Toutes les épreuves de 2025 et 2026', img: IMG('peloton'), act: () => open('route', 'wt') },
-        { id: 'miens', name: 'Mes parcours', say: 'Ta bibliothèque et ceux du jeu', img: IMG('marmottes'), act: () => open('route', 'miens') }]) };
-  }
-
   async function keepStage(it) {
     if (L.findByName(C.state.lib, 'route', it.name)) { D.toast('Cette étape est déjà dans tes parcours.'); return; }
     const r = await C.store('route', it.name, it.data);
     D.toast(r.error ? `Étape gardée sur cet appareil. Dropbox : ${r.error}` : 'Étape ajoutée à tes parcours.', r.error ? 'error' : undefined);
   }
 
+  const Par = PYR.jouerParcours({ S, h, svg: D.svg, ico, set, open: (a, b) => open(a, b), render: () => render(), segments, sources, profile: (it) => routeInfo(it).pr, info: routeInfo, view: routeView, clean: cleanName, keep: keepStage, fmt });
   function panelRoute() {
     if (seance()) return panelSeance();
-    if (S.sub === 'piste' || (Pi.on() && !S.sub)) return Pi.panelEpreuve(fromPiste);
-    const cur = P.route(S.p), curId = Pi.on() ? '' : cur.id;
-    if (WT && WT.seasons().length) {
-      const m = /^wt:(\d+):(\w+)$/.exec(S.sub || '');
-      if (S.sub === 'wt') return panelCalendrier();
-      if (m) return panelEpreuve(Number(m[1]), m[2]);
-      if (cur.wt && WT.lookup(cur.wt.key) && S.sub !== 'miens') return panelEtape();
-    }
-    const row = (it) => ({ id: it.id, name: cleanName(it), say: (it.project ? 'Ouvert dans Préparer. ' : '') + routeInfo(it).say, img: it.demo ? IMG(routeView(it)) : null, art: it.demo ? null : () => profileArt(it), on: it.id === curId, act: () => set({ route: it.id }) });
-    const mine = C.items('route').map(row), demos = P.demos().map(row);
-    const opts = mine.length ? mine.concat([{ head: 'Parcours du jeu' }], demos) : demos;
-    return {
-      title: 'Choisis ton parcours', say: `${cleanName(cur)}. ${routeInfo(cur).say}.`, bg: routeView(cur), search: mine.length > 8 ? 'Chercher un parcours' : '', extra: () => h('div', { class: 'rangs' }, sources('')),
-      opts: opts.concat([{ id: 'seances', name: 'Suivre une séance d’entraînement', say: 'La course s’écrit à partir de tes intervalles', icon: 'pedales', href: ROOT + 'Entrainer/index.html' }, { id: 'new', name: 'Ajouter un parcours', say: 'Le tracer, ou ouvrir un fichier GPX', icon: 'route', href: ROOT + 'PaceYourRide/bibliotheque.html' }]),
-    };
+    if (S.sub === 'piste' || (Pi.on() && !S.sub)) return Pi.panelEpreuve(() => [sources('piste')]);
+    return Par.panel(!Pi.on());
   }
 
   /* ---------- coureur ---------- */
@@ -371,20 +290,21 @@
   }
   /** Le parcours choisi en 3D, tant que ce choix est ouvert ; la liste s'affiche d'abord, le terrain se calcule après. */
   function relief() {
-    const it = S.tab === 'route' && !S.frame && !M3.no && !Pi.on() && S.sub !== 'piste' && !seance() ? P.route(S.p) : null, pr = it && C.profileOf(it);
+    const it = S.tab === 'route' && !S.frame && !M3.no && !Pi.on() && S.sub !== 'piste' && !seance() ? P.route(S.p) : null, { it: all, from } = it ? Par.whole(it) : {}, pr = it && C.profileOf(all);
     if (!pr) { if (M3.box) closeRelief(); return; }
     document.body.classList.add('maquette');
-    if (!M3.box) { M3.box = h('div', { class: 'relief' }, h('div', { class: 'legende' }, h('span', null, 'Pente'), [[-0.05, 'descente'], [0, '0 à 3 %'], [0.05, '3 à 6 %'], [0.08, '6 à 9 %'], [0.1, '9 à 12 %'], [0.15, 'plus']].map(([g, t]) => h('span', null, h('u', { style: { background: `rgb(${PYR.routeThumb.gradeColor(g).map((c) => Math.round(255 * c)).join(',')})` } }), t)))); $('#fond').append(M3.box); }
+    if (!M3.box) { M3.box = h('div', { class: 'relief' }, h('div', { class: 'legende' }, h('span', { class: 'gris' }, h('u'), 'non couru'), h('span', null, 'Pente'), [[-0.05, 'descente'], [0, '0 à 3 %'], [0.05, '3 à 6 %'], [0.08, '6 à 9 %'], [0.1, '9 à 12 %'], [0.15, 'plus']].map(([g, t]) => h('span', null, h('u', { style: { background: `rgb(${PYR.routeThumb.gradeColor(g).map((c) => Math.round(255 * c)).join(',')})` } }), t)))); $('#fond').append(M3.box); }
+    M3.box.classList.toggle('coupee', from > 0);
     clearTimeout(M3.timer);
     M3.timer = setTimeout(async () => {
-      const box = M3.box, koms = (it.data.checkpoints || []).filter((c) => c.type === 'kom');
+      const box = M3.box, koms = (all.data.checkpoints || []).filter((c) => c.type === 'kom');
       if (!M3.view) {
         const v = await PYR.routeRelief.mount(box, { region: freeRoom, most: () => (innerWidth < 900 ? 4 : 7), lost: () => { M3.no = true; closeRelief(); } });
         if (M3.box !== box || M3.view) { if (v) v.destroy(); if (M3.box) relief(); return; }
         if (!v) { M3.no = true; closeRelief(); return; }
         M3.view = v;
       }
-      if (await M3.view.show(`${it.id}|${it.savedAt || 0}|${pr.n}`, pr, { fiction: !!it.demo, climbs: koms.length ? koms : null })) { document.body.classList.add('maquette-prete'); box.classList.toggle('vrai', M3.view.real); }
+      if (await M3.view.show(`${all.id}|${all.savedAt || 0}|${pr.n}`, pr, { fiction: !!all.demo, climbs: koms.length ? koms : null, from })) { document.body.classList.add('maquette-prete'); box.classList.toggle('vrai', M3.view.real); }
     }, 60);
   }
 
@@ -545,32 +465,38 @@
   }
 
   function render() {
-    const v = PANELS[S.tab](), box = $('#choix'), act = document.activeElement, keep = act && act.dataset ? { o: act.dataset.o, k: act.dataset.k } : {}, list = $('.op', box), rail = $('.puces', box), railX = rail ? rail.scrollLeft : 0, same = list && box.dataset.vue === S.tab + '/' + S.sub, top = same ? list.scrollTop : -1, left = same ? list.scrollLeft : -1, car = v.kind === 'carrousel';
+    const v = PANELS[S.tab](), box = $('#choix'), act = document.activeElement, keep = act && act.dataset ? { o: act.dataset.o, k: act.dataset.k } : {}, list = $('.op', box), rail = $('.puces', box), railX = rail ? rail.scrollLeft : 0, vue = S.tab + '/' + (v.vue || S.sub), same = list && box.dataset.vue === vue, top = same ? list.scrollTop : -1, left = same ? list.scrollLeft : -1, bande = v.kind === 'bande', car = bande || v.kind === 'carrousel', into = bande ? h('div', { class: 'infos' }) : box;
+    // le parcours : ses réglages à gauche, la maquette à droite, les cartes en bande dessous
+    S.car = bande ? Par : car ? Fi : null;
     D.clear(box);
-    box.dataset.vue = S.tab + '/' + S.sub;
+    box.dataset.vue = vue;
     box.classList.toggle('aide', !!v.help);
-    if (v.back) box.append(h('button', { type: 'button', class: 'retour', id: 'retour', onclick: back }, ico('retour'), v.back === true ? 'Coureur' : v.back[0]));
-    box.append(h('h1', null, v.title), h('p', null, v.say));
-    if (v.extra) box.append(v.extra());
-    box.classList.toggle('large', car);
-    const op = h('div', { class: 'op' + (v.kind ? ' ' + v.kind : '') });
-    const fill = () => { const q = plain(S.q), who = v.test ? v.opts.filter(v.test) : v.opts, c = $('.cherche', box); D.clear(op); if (v.count && c) c.placeholder = `Chercher (${who.filter((o) => o.fiche).length})`; const l = (v.order ? v.order(who) : who).filter((o) => (q ? !o.head && !o.links && plain(o.name + ' ' + o.say + ' ' + (o.find || '')).includes(q) : !o.hidden)); for (const o of l) op.append(car && o.fiche ? Fi.card(o) : option(o)); if (!l.length && v.none) op.append(h('div', { class: 'rien' }, v.none())); else if (!l.length) op.append(h('p', null, v.empty || 'Rien à ce nom.')); };
-    if (v.search) (car ? $('.rangs', box) : box).insertBefore(h('input', { class: 'cherche', type: 'search', placeholder: v.search, 'aria-label': v.search, value: S.q, oninput: (e) => { S.q = e.target.value; S.refill(); } }), car ? $('.rangs > button', box) : null);
+    if (bande) { if (v.rangs) into.append(h('div', { class: 'rangs' }, v.rangs())); box.append(into, h('div', { class: 'place' })); }
+    if (v.back) into.append(h('button', { type: 'button', class: 'retour', id: 'retour', onclick: back }, ico('retour'), v.back === true ? 'Coureur' : v.back[0]));
+    into.append(h('h1', null, v.title), h('p', null, v.say));
+    const extra = v.extra && v.extra(); if (extra) into.append(extra);
+    box.classList.toggle('large', car); box.classList.toggle('parcours', bande);
+    const op = h('div', { class: 'op' + (bande ? ' carrousel' : '') + (v.kind ? ' ' + v.kind : '') });
+    const fill = () => { const q = plain(S.q), who = v.test ? v.opts.filter(v.test) : v.opts, c = $('.cherche', box); D.clear(op); if (v.count && c) c.placeholder = `Chercher (${who.filter((o) => o.fiche).length})`; const l = (v.order ? v.order(who) : who).filter((o) => (q ? !o.head && !o.links && plain(o.name + ' ' + o.say + ' ' + (o.find || '')).includes(q) : !o.hidden)); for (const o of l) op.append(car && o.fiche ? Fi.card(o) : o.carte ? Par.card(o) : option(o)); if (!l.length && v.none) op.append(h('div', { class: 'rien' }, v.none())); else if (!l.length) op.append(h('p', null, v.empty || 'Rien à ce nom.')); };
+    if (v.search) (car ? $('.rangs', box) : box).insertBefore(h('input', { class: 'cherche', type: 'search', placeholder: v.search, 'aria-label': v.search, value: S.q, oninput: (e) => { S.q = e.target.value; S.refill(); } }), car && !bande ? $('.rangs > button', box) : null);
     else S.q = '';
-    S.refill = (left = -1) => { fill(); if (car) Fi.start(op, left); };
+    S.refill = (left = -1) => { fill(); if (car) S.car.start(op, left); };
     fill();
     box.append(op);
     if (car) {
-      const arrow = (d, name, cls) => h('button', { type: 'button', class: 'fleche ' + cls, 'aria-label': name, onclick: () => Fi.step(d) }, ico('retour'));
-      box.append(arrow(-1, 'Coureur précédent', 'avant'), arrow(1, 'Coureur suivant', 'apres'));
+      const arrow = (d, name, cls) => h('button', { type: 'button', class: 'fleche ' + cls, 'aria-label': name, onclick: () => S.car.step(d) }, ico('retour'));
+      const [a, b] = v.names || ['Coureur précédent', 'Coureur suivant'];
+      box.append(arrow(-1, a, 'avant'), arrow(1, b, 'apres'));
     }
     const on = $('[aria-pressed=true]', op);
     if (top >= 0) op.scrollTop = top; else if (on) op.scrollTop = Math.max(0, on.offsetTop - op.offsetTop - op.clientHeight / 2 + on.offsetHeight / 2);
-    if (car && left >= 0) Fi.start(op, left); else if (car) S.refill();
+    if (car && left >= 0) S.car.start(op, left); else if (car) S.refill();
+    if (bande && on && left >= 0 && S.vu !== on.dataset.o) Par.reveal();          // le nouveau choix vient au milieu
+    S.vu = on ? on.dataset.o : '';
     // la rangée des parties reste où elle était, l'onglet choisi toujours en vue
     const strip = $('.puces', box), tab = strip && $('[aria-pressed=true]', strip);
     if (tab) { const a = tab.offsetLeft - strip.offsetLeft, max = a - 24, min = a + tab.offsetWidth + 40 - strip.clientWidth; strip.scrollLeft = U.clamp(railX, Math.min(min, max), max); }
-    if (S.tab === 'route') box.prepend(h('div', { class: 'place' }));
+    if (S.tab === 'route' && !bande) box.prepend(h('div', { class: 'place' }));
     background(v.bg);
     showroom();
     relief();
@@ -656,12 +582,12 @@
 
   function move(dx, dy) {
     // carrousel : gauche et droite changent de coureur ; en bas, les choix de la partie, où elles changent de choix
-    const act = document.activeElement, tiles = !!(act && act.closest('#tuiles')), car = $('.op.carrousel') && !tiles, bar = car && $$('.filtres :is(select, button, input)').filter((x) => !x.disabled && x.offsetParent), at = car ? bar.indexOf(act) : -1;
+    const act = document.activeElement, tiles = !!(act && act.closest('#tuiles')), car = $('.op.carrousel') && !tiles, bar = car && $$(':is(.filtres, .infos) :is(select, button, input)').filter((x) => !x.disabled && x.offsetParent), at = car ? bar.indexOf(act) : -1;
     // au-dessus des fiches, la rangée des filtres
     if (at >= 0 && dx) { bar[U.clamp(at + dx, 0, bar.length - 1)].focus(); return; }
-    if (at >= 0) { if (dy > 0) Fi.focus(); return; }
-    if (car && dy < 0) { bar[0].focus(); return; }
-    if (car && dx) { Fi.step(dx); return; }
+    if (at >= 0) { if (dy > 0) S.car.focus(); return; }
+    if (car && dy < 0) { if (bar[0]) bar[0].focus(); return; }
+    if (car && dx) { S.car.step(dx); return; }
     if (car && dy > 0) { $(`#tuiles [data-k="${S.tab}"]`).focus(); return; }
     if (dx && tiles) { open(TILES[(Math.max(TILES.indexOf(S.tab), 0) + dx + TILES.length) % TILES.length]); $(`#tuiles [data-k="${S.tab}"]`).focus(); return; }
     if (dx) { const i = TILES.indexOf(S.tab); open(TILES[(Math.max(i, 0) + dx + TILES.length) % TILES.length]); const b = $('.op [aria-pressed=true]') || $('.op [data-o]'); if (b) b.focus(); return; }
@@ -675,7 +601,7 @@
     if (pick && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) return;          // une liste ouverte ou non : ses valeurs
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') move(0, e.key === 'ArrowUp' ? -1 : 1);
     else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !typing) move(e.key === 'ArrowLeft' ? -1 : 1, 0);
-    else if (e.key === 'Escape') { if (pick) Fi.focus(); else back(); }
+    else if (e.key === 'Escape') { if (pick) S.car.focus(); else back(); }
     else return;
     e.preventDefault();
   }
@@ -711,7 +637,7 @@
     full.addEventListener('click', () => (PYR.plein.on() ? PYR.plein.exit() : PYR.plein.enter()));
     PYR.plein.listen(sync); sync();
     window.addEventListener('message', onShowroom);
-    window.addEventListener('resize', () => { showroom(); if (M3.view) M3.view.fit(); if ($('.op.carrousel')) Fi.sync(); });
+    window.addEventListener('resize', () => { showroom(); if (M3.view) M3.view.fit(); if (S.car) S.car.sync(); });
     window.addEventListener('popstate', onBack);
     window.addEventListener('gamepadconnected', () => { if (!S.pad) S.pad = setInterval(pollPad, 60); });
     const reread = () => { if (S.frame) return; C.load(); S.p = P.read(); render(); };

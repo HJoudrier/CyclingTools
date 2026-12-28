@@ -2,7 +2,7 @@
 /* Wattlas — un parcours en maquette 3D (écran de jeu) : un morceau de terrain en relief, la route posée dessus et colorée selon la pente, le départ,
  * l'arrivée et les côtes. Elle tourne doucement ; un doigt la tourne et l'incline, deux doigts ou la molette la rapprochent.
  *   const v = PYR.routeRelief.mount(box, { region: () => ({ x, y, w, h }) });     // null sans WebGL (promesse) ; region : la place libre dans box (px)
- *   v.show(key, profile, { fiction, climbs: [{ km, name, cat }] });     // sans climbs : les côtes trouvées dans le profil
+ *   v.show(key, profile, { fiction, climbs: [{ km, name, cat }], from });     // sans climbs : les côtes trouvées dans le profil ; from (m) : on ne court que la suite, le début est gris
  *    v.fit();  v.destroy();
  * Relief : le vrai, lu dans les tuiles d'altitude Terrarium (Terrain Tiles, AWS), ou inventé autour des altitudes de la route (parcours du jeu, sans réseau).
  * Dans les deux cas le terrain est ramené à l'altitude de la route le long de celle-ci : elle repose toujours dessus.
@@ -140,7 +140,11 @@
     }
   }
 
-  PYR.routeRelief = { frame, trace, invent, soften, settle, exaggerate, paint, tiles, at, mount };
+  /** Couleur de la route au point i (rouge, vert, bleu, 0 à 1) : la pente, ou du gris avant le départ (from, m) d'une course raccourcie. */
+  const GREY = [0.42, 0.43, 0.48];
+  const roadColor = (R, i, from) => (from > 0 && i * R.step < from ? GREY : PYR.routeThumb.gradeColor(R.grade[i]));
+
+  PYR.routeRelief = { frame, trace, invent, soften, settle, exaggerate, paint, tiles, at, mount, roadColor, marks, GREY };
 
   /* ---------- le vrai relief ---------- */
 
@@ -207,23 +211,33 @@
       for (let i = 0, k = 0; i < R.n - 1; i++) for (let s = 0; s < SIDE - 1; s++) { const a = i * SIDE + s; bi.set([a, a + 1, a + SIDE, a + 1, a + SIDE + 1, a + SIDE], k); k += 6; }
       return geo(bp, bi, [['color', bc, 3]]);
     };
-    const tint = (i) => { const g = PYR.routeThumb.gradeColor(R.grade[i]); C.setRGB(g[0], g[1], g[2]); if (T.SRGBColorSpace && C.convertSRGBToLinear) C.convertSRGBToLinear(); return [C.r, C.g, C.b]; };
-    const top = band(rad, rad, 0.03, tint);
-    root.add(new T.Mesh(band(rad * 1.75, rad * 0.5, 0.012, () => [1, 1, 1]), new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })), new T.Mesh(top, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })));
+    const top = band(rad, rad, 0.03, () => [1, 1, 1]), rim = band(rad * 1.75, rad * 0.5, 0.012, () => [1, 1, 1]);
+    root.add(new T.Mesh(rim, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })), new T.Mesh(top, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })));
     const ghost = new T.Mesh(top, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, transparent: true, opacity: 0.4, depthWrite: false, depthFunc: T.GreaterDepth })); ghost.renderOrder = 2;
     root.add(ghost);
-    const ball = (i, color) => { const m = new T.Mesh(new T.SphereGeometry(0.13, 18, 12), new T.MeshBasicMaterial({ color })); m.position.set(P[i][0], P[i][1] + 0.08, P[i][2]); root.add(m); };
-    ball(0, 0x2e9e4f); ball(R.n - 1, 0xd62828);
-    return { root, tex, P, w: F.w * K, d: F.d * K, h: y(G.hi) };
+    const ball = (i, color) => { const m = new T.Mesh(new T.SphereGeometry(0.13, 18, 12), new T.MeshBasicMaterial({ color })); m.position.set(P[i][0], P[i][1] + 0.08, P[i][2]); root.add(m); return m; };
+    const go = ball(0, 0x2e9e4f); ball(R.n - 1, 0xd62828);
+    /** Colorie la route pour un départ à `from` mètres, et y pose la boule verte. */
+    function cut(from) {
+      for (const [g, of] of [[top, (i) => roadColor(R, i, from)], [rim, (i) => (from > 0 && i * R.step < from ? [0.72, 0.73, 0.78] : [1, 1, 1])]]) {
+        const a = g.attributes.color, SIDE = a.count / R.n;
+        for (let i = 0; i < R.n; i++) { const c = of(i); C.setRGB(c[0], c[1], c[2]); if (T.SRGBColorSpace && C.convertSRGBToLinear) C.convertSRGBToLinear(); for (let k = 0; k < SIDE; k++) a.setXYZ(i * SIDE + k, C.r, C.g, C.b); }
+        a.needsUpdate = true;
+      }
+      const p = P[clamp(Math.round(from / R.step), 0, R.n - 1)]; go.position.set(p[0], p[1] + 0.08, p[2]);
+    }
+    return { root, tex, P, cut, G, w: F.w * K, d: F.d * K, h: y(G.hi) };
   }
 
-  /** Les noms posés sur la maquette : départ, arrivée, puis les côtes les plus dures. */
+  /** Les noms posés sur la maquette, les plus importants d'abord : arrivée, départ, puis les côtes les plus dures ; from (m) : ton départ, et ce qui est avant passe à la fin, en gris. */
   const RANK = { hc: 0, 1: 1, 2: 2, 3: 3, 4: 4 };
-  function marks(G, given) {
+  function marks(G, given, from = 0) {
     const { R } = G, climbs = given || PYR.classif.findClimbs(R.alt, R.step).filter((c) => c.cat).map((c) => ({ km: c.end / 1000, cat: c.cat })), last = R.n - 1, at_ = (km) => clamp(Math.round(km * 1000 / R.step), 0, last), m = (i) => `${PYR.util.fmt(R.alt[i])} m`, out = [];
-    if (Math.hypot(R.x[0] - R.x[last], R.z[0] - R.z[last]) < 0.02 * R.length) out.push({ i: 0, name: 'Départ et arrivée', say: m(0), cls: 'fin' });
+    if (from > 0) out.push({ i: last, name: 'Arrivée', say: m(last), cls: 'fin' }, { i: at_(from / 1000), name: 'Ton départ', say: `à ${PYR.util.fmt((R.length - from) / 1000)} km de l’arrivée`, cls: 'debut' });
+    else if (Math.hypot(R.x[0] - R.x[last], R.z[0] - R.z[last]) < 0.02 * R.length) out.push({ i: 0, name: 'Départ et arrivée', say: m(0), cls: 'fin' });
     else out.push({ i: last, name: 'Arrivée', say: m(last), cls: 'fin' }, { i: 0, name: 'Départ', say: m(0), cls: 'debut' });
-    for (const c of climbs.slice().sort((a, b) => RANK[a.cat] - RANK[b.cat])) { const i = at_(c.km); if (i < last * 0.985) out.push({ i, name: c.name || PYR.classif.catOf(c.cat).name.replace(/^h/, 'H'), say: m(i), cls: 'cote' }); }
+    for (const c of climbs.slice().sort((a, b) => RANK[a.cat] - RANK[b.cat])) { const i = at_(c.km); if (i < last * 0.985) out.push({ i, name: c.name || PYR.classif.catOf(c.cat).name.replace(/^h/, 'H'), say: m(i), cls: i * R.step < from ? 'cote passe' : 'cote' }); }
+    if (from > 0) { out.sort((a, b) => /passe/.test(a.cls) - /passe/.test(b.cls)); out.push({ i: 0, name: 'Départ de la course', say: m(0), cls: 'passe' }); }
     return out;
   }
 
@@ -238,6 +252,13 @@
     names.className = 'relief-noms'; el.className = 'relief-vue'; box.append(el, names);
     const V = { now: null, key: '', az: 0.5, el: 0.62, zoom: 1, hold: 0, up: 1, raf: 0, last: 0, dead: false, dirty: true }, fingers = new Map();
 
+    /** Le départ choisi : la route grise avant lui, les noms, sans refaire le terrain. */
+    function start() {
+      const N = V.now, from = (V.x.from || 0) * N.G.R.length / N.km;
+      if (N.from === from) return;
+      N.from = from; N.cut(from); names.replaceChildren(); N.marks = marks(N.G, V.x.climbs, from); V.dirty = true;
+      for (const m of N.marks) { const s = m.el = document.createElement('span'), b = document.createElement('b'), i = document.createElement('small'); s.className = m.cls; b.textContent = m.name; i.textContent = m.say; s.append(b, i); names.append(s); }
+    }
     const drop = () => { if (!V.now) return; scene.remove(V.now.root); V.now.root.traverse((x) => { if (x.geometry) x.geometry.dispose(); if (x.material) x.material.dispose(); }); V.now.tex.dispose(); V.now = null; names.replaceChildren(); };
     function look() {
       const W = box.clientWidth, H = box.clientHeight, r = o.region(), N = V.now;
@@ -254,7 +275,7 @@
       for (const m of V.now.marks) {
         const p = V.now.P[m.i]; v3.set(p[0], (p[1] + 0.12) * V.up, p[2]).project(cam);
         const x = (v3.x + 1) / 2 * W, y = (1 - v3.y) / 2 * H, w = m.w || (m.w = m.el.offsetWidth), t = m.h || (m.h = m.el.offsetHeight), b = [x - w / 2, y - t - 14, x + w / 2, y - 4];
-        const ok = b[0] > r.x - 8 && b[2] < r.x + r.w + 8 && b[1] > r.y - 30 && b[3] < r.y + r.h + 8 && used.length < o.most() && !used.some((u) => b[0] < u[2] + 4 && b[2] > u[0] - 4 && b[1] < u[3] + 2 && b[3] > u[1] - 2);
+        const ok = b[0] > r.x - 8 && b[2] < r.x + r.w + 8 && b[1] > r.y - 6 && b[3] < r.y + r.h + 8 && used.length < o.most() && !used.some((u) => b[0] < u[2] + 4 && b[2] > u[0] - 4 && b[1] < u[3] + 2 && b[3] > u[1] - 2);
         m.el.classList.toggle('vu', ok); if (ok) { used.push(b); m.el.style.transform = `translate(${(x - w / 2).toFixed(1)}px, ${(y - t - 14).toFixed(1)}px)`; }
       }
     }
@@ -285,13 +306,13 @@
     return {
       /** Montre un parcours ; l'ancien reste en place tant que le terrain du nouveau se prépare. Renvoie vrai si c'est bien lui qui est affiché. */
       async show(key, p, x) {
-        if (key === V.key) return !!V.now;
+        V.x = x;
+        if (key === V.key) { if (V.now) start(); return !!V.now; }
         V.key = key;
         const G = await ground(key, p, x.fiction);
         if (V.dead || V.key !== key) return false;
         drop();
-        V.now = model(T, G, clamp(34 / o.region().w, 0.05, 0.11)); V.now.real = G.real; V.now.marks = marks(G, x.climbs);
-        for (const m of V.now.marks) { const s = m.el = document.createElement('span'), b = document.createElement('b'), i = document.createElement('small'); s.className = m.cls; b.textContent = m.name; i.textContent = m.say; s.append(b, i); names.append(s); }
+        V.now = model(T, G, clamp(34 / o.region().w, 0.05, 0.11)); V.now.real = G.real; V.now.km = p.length || G.R.length; start();
         scene.add(V.now.root); V.zoom = 1; V.el = 0.62; V.rise = 0; V.up = calm ? 1 : 0.02; V.now.root.scale.y = V.up; V.dirty = true;
         return true;
       },

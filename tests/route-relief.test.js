@@ -1,5 +1,5 @@
 /* author : Hugo Joudrier-Faure */
-/* Tests de la maquette 3D d'un parcours (Commun/js/ui/route-relief.js) et du carrousel de coureurs de l'écran de jeu (Jouer/jouer-fiches.js). */
+/* Tests de la maquette 3D d'un parcours (Commun/js/ui/route-relief.js) et des carrousels de l'écran de jeu : coureurs (Jouer/jouer-fiches.js), parcours (Jouer/jouer-parcours.js). */
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -12,7 +12,7 @@ const file = (f) => path.join(__dirname, '..', f), read = (f) => fs.readFileSync
 require(file('Commun/js/ui/route-thumb.js'));
 require(file('Commun/js/ui/route-relief.js'));
 require('./piste.js');
-for (const f of ['Commun/js/core/library.js', 'Commun/js/core/lib-cache.js', 'Commun/js/engine/gear-kit.js', 'Commun/js/jeu/partie.js', 'Jouer/jouer-filtres.js']) require(file(f));
+for (const f of ['Commun/js/core/library.js', 'Commun/js/core/lib-cache.js', 'Commun/js/engine/gear-kit.js', 'Commun/js/jeu/partie.js', 'Commun/js/jeu/world-tour.js', 'Jouer/jouer-filtres.js', 'Jouer/jouer-fiches.js', 'Jouer/jouer-parcours.js']) require(file(f));
 const R = PYR.routeRelief;
 const profileOf = (seg) => { const p = makeProfile(seg); return { n: p.n, length: p.length, lat: p.lat, lng: p.lng, ele: p.ele, hasEle: true }; };
 const col = profileOf([{ len: 3000, grade: 0.01 }, { len: 9000, grade: 0.08 }, { len: 6000, grade: -0.06 }]);
@@ -63,6 +63,32 @@ test('écran de jeu : maquette et carrousel sont chargés et branchés ; quitter
   assert.match(V, /gl\.dispose\(\); gl\.forceContextLoss\(\)/);
   assert.equal((J.match(/kind: 'carrousel'/g) || []).length, 1, 'un seul choix de coureurs, sur route comme sur piste'); assert.doesNotMatch(Pi, /carrousel'/);
   assert.match(F, /radarSvg\(s\)/); assert.match(F, /NEAR = 5/, 'les fiches lointaines attendent');
+});
+
+test('course raccourcie : la maquette reste entière, grise avant le départ choisi, colorée après', () => {
+  const p = profileOf([{ len: 60000, grade: 0 }, { len: 10000, grade: 0.08 }, { len: 30000, grade: 0 }]), F = R.frame(p), T = R.trace(p, F), G = { R: T }, from = T.length - 20000, cut = Math.ceil(from / T.step);
+  for (let i = 0; i < T.n; i++) { assert.notEqual(R.roadColor(T, i, 0), R.GREY); assert.equal(R.roadColor(T, i, from) === R.GREY, i < cut, `point ${i}`); }
+  const climbs = [{ km: 70, cat: 1, name: 'Avant' }, { km: 90, cat: 3, name: 'Après' }], names = (f) => R.marks(G, climbs, f).map((m) => m.name + (/passe/.test(m.cls) ? '*' : ''));
+  assert.deepEqual(names(0).filter((n) => !/épart|Arr/.test(n)), ['Avant', 'Après']);
+  assert.deepEqual(names(from), ['Arrivée', 'Ton départ', 'Après', 'Avant*', 'Départ de la course*']);
+  const go = R.marks(G, climbs, from)[1]; assert.ok(Math.abs(go.i * T.step - from) <= T.step); assert.match(go.say, /^à 20 km/);
+});
+
+test('cartes des parcours : le profil gris et la suite se rejoignent, sans trou ni chevauchement ; toutes les étapes tiennent dans la carte', () => {
+  const { area, rows } = PYR.jouerParcours, a = [0, 1, 0.2, 0.6, 0.4], xs = (d) => [...d.matchAll(/[ML]([\d.]+) ([\d.]+)/g)].map((m) => m.slice(1).map(Number));
+  for (const at of [0.1, 0.25, 0.63, 0.98]) {
+    const l = xs(area(a, 0, at, 160, 60)), r = xs(area(a, at, 1, 160, 60));
+    assert.deepEqual(l.at(-2), r[1]); assert.equal(l[0][0], 0); assert.ok(Math.abs(l.at(-2)[0] - 160 * at) < 0.1);
+    for (const p of [l, r]) for (let i = 1; i < p.length; i++) { assert.ok(p[i][0] >= p[i - 1][0]); assert.ok(p[i][1] > 0 && p[i][1] <= 60); }
+  }
+  for (let n = 2; n <= 23; n++) assert.ok(Math.ceil(n / rows(n)) <= 8, `${n} étapes`);
+});
+
+test('choix du parcours : un carrousel partout, les étapes dans leur épreuve, le dernier choix gagne', () => {
+  const J = read('Jouer/jouer.js'), Q = read('Jouer/jouer-parcours.js'), Pi = read('Jouer/jouer-piste.js'), boot = read('Commun/js/boot.js');
+  assert.match(boot, /'Jouer\/jouer-fiches\.js', 'Jouer\/jouer-parcours\.js'/);
+  assert.equal((Q.match(/kind: 'bande', vue/g) || []).length, 3); assert.match(Pi, /kind: 'bande'/);
+  assert.match(Q, /if \(S\.busy !== key\) return;/); assert.match(J, /Par\.whole\(it\)/);
 });
 
 test('coureurs : les cases décochées se cumulent ; un coureur de la bibliothèque roule sur route et sur piste', () => {

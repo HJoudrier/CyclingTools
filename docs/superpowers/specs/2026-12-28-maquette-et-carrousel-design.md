@@ -22,3 +22,15 @@ Tous les coureurs sont au même niveau, dans un seul carrousel (les siens, World
 Les fiches se trient aussi, par un ou deux critères, chacun croissant ou décroissant.
 
 La barre ne garde que « Filtres », le tri, la recherche et les équipes. Les filtres se règlent dans une page posée par-dessus : cases à cocher (sexe, discipline, catégorie, profil), notes minimales de la toile, puissances minimales, poids et âge.
+
+## Les parcours aussi en carrousel
+
+Demandé le 28/12/2026. Cela remplace la liste des parcours décrite plus haut ; la maquette reste.
+
+- Une bande de cartes au pied de l'écran, la maquette au-dessus, à droite des réglages. Chaque carte montre le profil entier.
+- Une course s'affiche toujours en entier. Avec « 50 derniers km » ou « 20 derniers km », la partie non courue est grise, sur les cartes et sur la maquette.
+- Course par étapes : sa carte montre toutes ses étapes. La choisir ouvre son propre carrousel, étape par étape, sur la première (ou sur celle déjà choisie) ; un bouton ramène à la saison.
+- La distance choisie reste d'une étape à l'autre ; une étape trop courte se court entière.
+- Longueur, météo et « Garder dans mes parcours » deviennent des boutons sous le titre. Les séances d'entraînement gardent leur liste.
+
+`Jouer/jouer-parcours.js` (cartes et choix), `PYR.carrousel` dans `jouer-fiches.js` (défilement, commun aux coureurs et aux parcours), `route-relief.js` (`from` : le début de ce qui se court).

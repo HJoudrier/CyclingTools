@@ -27,17 +27,17 @@
       keirin: () => 'Six tours, la première moitié derrière le derny', tournoi: () => 'Séries, repêchages, demi-finales, finale', omnium: () => 'Scratch, tempo, élimination, course aux points',
       points: () => 'Un sprint tous les dix tours, 20 points par tour pris', scratch: () => 'Le premier sur la ligne gagne', tempo: () => 'Un point au premier de chaque tour', elimination: () => 'Tous les deux tours, le dernier sort',
     };
-    const eventRow = (ev, on) => ({ id: 'ev-' + ev, name: Q.EVENTS[ev].name, say: TEXT[ev](), art: () => art(ev), on, act: () => { S.sub = null; J.set({ piste: Object.assign({}, cur() || {}, { event: ev }) }); } });
+    const eventRow = (ev, on) => ({ id: 'ev-' + ev, name: Q.EVENTS[ev].name, say: TEXT[ev](), art: () => art(ev), on, carte: true, act: () => { S.sub = null; J.set({ piste: Object.assign({}, cur() || {}, { event: ev }) }); } });
     /** Durée : la moitié d'un championnat, ou la distance entière. */
     function lengths() {
       const ev = cur().event, L = (x) => (ev === 'omnium' ? Q.OMNIUM.map((k) => laps(k, x === 'champ' ? 'omnium' : 'court')).reduce((a, b) => a + b, 0) : laps(ev, x));
       const min = (t) => Math.max(1, Math.round(t * V.L / 13.6 / 60));
-      return [['court', 'Course courte'], ['champ', 'Distance de championnat']].map(([id, name]) => ({ id: 'len-' + id, name, say: `${L(id)} tours, ${min(L(id))} minutes environ`, icon: 'route', on: cur().length === id, act: () => put({ length: id }) }));
+      return J.h('div', { class: 'rangs' }, J.segments([['court', 'Course courte'], ['champ', 'Distance de championnat']].map(([id, name]) => [`${name} : ${L(id)} tours, ${min(L(id))} min`, cur().length === id, () => put({ length: id })])));
     }
-    function panelEpreuve(extra) {
+    function panelEpreuve(rangs) {
       const on = cur(), row = (ev) => eventRow(ev, !!on && on.event === ev), timed = on && E().family === 'endurance' && on.event !== 'elimination';
-      return { title: 'Au vélodrome', say: on ? `${E().name}. ${TEXT[on.event]()}.` : 'Une piste en bois de 250 mètres, les tribunes pleines : choisis ton épreuve.', bg: 'velodrome', extra,
-        opts: ['keirin', 'tournoi', 'omnium', 'points', 'scratch', 'tempo', 'elimination'].map(row).concat(timed ? [{ head: 'Durée' }, ...lengths()] : []) };
+      return { title: 'Au vélodrome', say: on ? `${E().name}. ${TEXT[on.event]()}.` : 'Une piste en bois de 250 mètres, les tribunes pleines : choisis ton épreuve.', bg: 'velodrome', kind: 'bande', vue: 'piste', names: ['Épreuve précédente', 'Épreuve suivante'], rangs, extra: () => (timed ? lengths() : null),
+        opts: ['keirin', 'tournoi', 'omnium', 'points', 'scratch', 'tempo', 'elimination'].map(row) };
     }
 
     /** Couleur du pays derrière ses trois lettres blanches : la première qui n'est pas trop claire. */
