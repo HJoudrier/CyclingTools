@@ -244,7 +244,7 @@
         if (again) T.start();
       });
       $('#g-quit').addEventListener('click', () => T.quit());
-      $('#g-auto').addEventListener('change', (e) => { G.auto = e.target.checked && G.mode !== 'live'; if (G.auto) G.usedAuto = true; T.renderHud(true); });
+      $('#g-auto').addEventListener('change', (e) => { if (e.target.checked && T.refuseOrder()) e.target.checked = false; G.auto = e.target.checked && G.mode !== 'live'; if (G.auto) G.usedAuto = true; T.renderHud(true); });
       $('#hud-eat').addEventListener('click', () => T.eat());
       $('#hud-drink').addEventListener('click', () => T.drink());
       $('#hud-feed').addEventListener('click', () => T.feed());
@@ -377,12 +377,42 @@
       return store.state.game.steer === 'manual' ? 'manual' : 'auto';
     },
     steerable() { return !!(PYR.steerInput && PYR.hud3d && PYR.hud3d.on() && G.me && G.me.lat); },
+    /** Trajectoire manuelle, là où elle se règle. */
+    manual() { return T.steerable() && T.steerMode() === 'manual'; },
+
+    /**
+     * Pilotage manuel : l'effort, les virages et les freins sont au joueur ; son coureur ne prend plus d'ordre. Hors séance (c'est elle qui mène).
+     * Les équipiers qu'on ne pilote pas restent en automatique : eux en reçoivent toujours.
+     */
+    handsOn() { return T.manual() && !coach(); },
+    /** Un ordre demandé en pilotage manuel : refusé (vrai), en disant comment en donner (une fois toutes les 6 s au plus). */
+    refuseOrder() {
+      if (!T.handsOn()) return false;
+      const now = performance.now();
+      if (!(now - G.refusedAt < 6000)) {
+        G.refusedAt = now;
+        D.toast('Pilotage manuel : pas d\'ordre à donner, tout est à toi. Pour en donner, repasse en pilotage Auto (menu ☰' + (PYR.gameMobile && PYR.gameMobile.isPhone() ? '' : ' ou touche V') + ').');
+      }
+      return true;
+    },
+    /** Passage en pilotage manuel : l'ordre en cours et le pilote automatique du plan s'arrêtent, l'effort du moment reste. Vrai s'il y en avait un. */
+    dropOrder() {
+      const me = G.me, tac = me.tac, t = me.st.t, auto = G.auto, had = tac.mode !== 'manual', burst = tac.mode === 'attack' || tac.mode === 'sprint';
+      if (!had && !auto) return false;
+      if (auto) { G.auto = false; $('#g-auto').checked = false; }
+      if (burst) Tac.afterLine(me, t);                              // l'effort bref ne devient pas l'allure : on reprend celle d'avant
+      const w = burst ? tac.cmd : auto || !['manual', 'front', 'relay'].includes(tac.mode) ? me.lastPcmd : tac.mode === 'relay' ? tac.pull : G.cmd;
+      G.cmd = Math.round(w > 0 ? w : G.cmd);
+      Tac.setMode(me, 'manual', t);
+      tac.cmd = G.cmd;
+      return true;
+    },
 
     /** Choisit la trajectoire du coureur piloté. En manuel, le temps passe à ×1 (il revient à sa vitesse d'avant au retour en automatique). */
     setSteer(mode) {
       const m = mode === 'manual' ? 'manual' : 'auto';
       store.set('game.steer', m, true);
-      T.applySteer();
+      if (T.applySteer()) D.toast('Pilotage manuel : ton coureur ne suit plus d\'ordre. Accélère, tourne et freine toi-même.');
       if (PYR.hud3d) PYR.hud3d.refresh();
     },
 
@@ -394,7 +424,7 @@
         G.scaleBeforeSteer = cur;
         store.set('game.timeScale', 1, true);
         PYR.app.refreshBindings();
-        D.toast('Trajectoire manuelle : le temps passe à ×1 pour que tu puisses piloter.');
+        D.toast('Pilotage manuel : le temps passe à ×1 pour que tu puisses piloter.');
       } else if (!manual && G.scaleBeforeSteer) {
         store.set('game.timeScale', G.scaleBeforeSteer, true);
         G.scaleBeforeSteer = 0;
@@ -404,7 +434,7 @@
 
     /** Trajectoire manuelle avec la vue 3D pas encore prête : le départ l'attend. */
     waitView() {
-      return T.steerable() && T.steerMode() === 'manual' && !!PYR.view3d && !PYR.view3d.isReady();
+      return T.manual() && !!PYR.view3d && !PYR.view3d.isReady();
     },
 
     /** Course ouverte par l'écran de jeu (Jouer/) : le décompte attend que le monde soit construit, pour ne pas partir dans le noir. */
@@ -421,9 +451,9 @@
       return a || (PYR.gameMobile && PYR.gameMobile.isPhone() ? 'light' : 'none');
     },
 
-    /** Applique la trajectoire choisie au coureur piloté (après une nouvelle course ou un changement de coureur). */
+    /** Applique le pilotage choisi au coureur piloté (après une nouvelle course ou un changement de coureur). Vrai si un ordre s'arrête. */
     applySteer() {
-      if (!T.steerable()) return;
+      if (!T.steerable()) return false;
       const me = G.me, m = T.steerMode(), L = me.lat;
       L.linePref = 'inside';
       L.edgeMax = PYR.steer.HALF_3D;
@@ -433,6 +463,7 @@
       if (L.manual && PYR.gameMobile && PYR.gameMobile.isPhone()) PYR.steerInput.wakeTilt();
       T.steerTime(L.manual);
       G.brakeAcc = 0; G.brakeT = 0;
+      return T.handsOn() && !me.finished && T.dropOrder();
     },
 
     /**
@@ -1933,6 +1964,7 @@
       const me = G.me;
       if (!me || G.finished || source() !== 'avatar') return;
       if (mode === 'attack' || mode === 'sprint') { T.sprintTap(); return; }
+      if (T.refuseOrder()) return;
       if (G.auto) { G.auto = false; $('#g-auto').checked = false; }
       const t = me.st.t;
       if (mode === 'follow' || mode === 'relay' || mode === 'cover') {
@@ -2058,7 +2090,7 @@
         else Race.giveOrder(G.race, r, { mode: action });
         return;
       }
-      if (source() !== 'avatar' || action === 'auto') return;
+      if (source() !== 'avatar' || action === 'auto' || T.refuseOrder()) return;
       const me = r, t = me.st.t, was = me.tac.mode;
       if (G.auto) { G.auto = false; $('#g-auto').checked = false; }
       const barW = was === 'manual' || was === 'front' ? G.cmd : Math.round(me.lastPcmd || G.cmd); // effort de la barre avant l'action
@@ -2136,7 +2168,7 @@
         if (G.mode === 'live') return;
         if (!G.running && !G.finished && G.st && G.st.t === 0) T.start(); else T.togglePause();
       } else if ((e.key === 'a' || e.key === 'A') && G.mode !== 'live') {
-        const c = $('#g-auto'); c.checked = !c.checked; G.auto = c.checked; if (G.auto) G.usedAuto = true;
+        const c = $('#g-auto'); c.checked = !c.checked && !T.refuseOrder(); G.auto = c.checked; if (G.auto) G.usedAuto = true;
       } else handled = false;
       if (handled) e.preventDefault();
     },

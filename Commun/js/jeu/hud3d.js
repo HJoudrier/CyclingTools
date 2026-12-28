@@ -5,11 +5,12 @@
  *   - en bas à droite, le compteur d'effort : l'arc va de 0 à 150 % de la PC (trait blanc à 100 %, orange au-delà), − et + à ses deux bouts et,
  *     au milieu, Accélérer, à tapoter ; il devient Sprint à moins de 400 m d'une ligne ;
  *   - en bas à gauche, le compteur des réserves : aérobie (glycogène) en vert, anaérobie (W′) en rouge ; leurs valeurs en bas, dans l'ouverture ; au
- *     milieu, Freiner en trajectoire manuelle, l'action en cours en automatique, qui ouvre la liste des actions (le pilote freine tout seul ; la touche F reste active) ;
+ *     milieu, en pilotage automatique, l'action en cours, qui ouvre la liste des ordres (le pilote freine tout seul ; la touche F reste active) ; en
+ *     pilotage manuel, Freiner : l'effort, les virages et les freins sont au joueur, son coureur ne prend plus d'ordre (tab-game.js, handsOn) ;
  *   - en haut à gauche, ta place (elle ouvre le classement) et, en équipe, le coureur piloté : ◀ ▶ vers le coéquipier le plus proche, son nom
  *     ouvre l'équipe (piloter un autre coureur, lui donner un ordre) ;
  *   - en haut à droite, la vitesse du temps (×1 à ×50 ; pendant un ralenti ou une pause automatique, un toucher reprend la vitesse choisie, sinon il
- *     ouvre la liste des vitesses et des évènements qui ralentissent), la radio (l'action en cours ; elle ouvre la liste des actions), la petite caméra (choisir la vue, verrouiller son angle : cam-menu.js) et ☰, le menu déroulant (trajectoire, son…).
+ *     ouvre la liste des vitesses et des évènements qui ralentissent), la petite caméra (choisir la vue, verrouiller son angle : cam-menu.js) et ☰, le menu déroulant (trajectoire, son…).
  * Alertes et messages dans une colonne à gauche, jamais au milieu. Chaque élément se masque (menu, onglet « Affichage » ; réglage ui.hud3d).
  * Échap ouvre le menu complet : reprendre, profil de l'étape, classements, affichage, recommencer, quitter.
  * game-mobile.js garde la machine d'états de l'écran de course (enter, leave, sync, téléphone ou grand écran) et délègue ici le montage et
@@ -34,7 +35,7 @@
   const { WIDGETS, FEEL } = PYR.reglages;
   const EDGE_FROM = 0.4, VIBE_FROM = 0.2; // anaérobie (W′) : le bord rougit sous 40 %, le téléphone bat sous 20 %
 
-  /** Actions d'un coureur (radio), avec leur touche pour le coureur piloté et leur dessin (tracés d'une icône 24 × 24). */
+  /** Actions d'un coureur, avec leur touche pour le coureur piloté et leur dessin (tracés d'une icône 24 × 24). */
   const ACTIONS = [
     { id: 'moveup', key: 'U', label: 'Remonter en tête', help: 'Remonter vite aux premières places, par l\'extérieur du groupe (exposé au vent), puis rester dans les roues', d: ['M6 13l6-6 6 6', 'M6 19l6-6 6 6'] },
     { id: 'attack', key: '6', label: 'Attaquer', help: 'Attaquer : une accélération, puis un effort tenu une minute (jusqu\'au sommet dans une côte classée)', d: ['M13 2 4 14h7l-1 8 9-12h-7z'] },
@@ -45,7 +46,7 @@
     { id: 'follow', key: '8', label: 'Dans les roues', help: 'Rester abrité au cœur du groupe en dépensant le moins possible : garder son élan, prendre les places qui se libèrent devant', d: ['M3 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0', 'M15 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0', 'M6 17l4-8h5l3 8', 'M10 9 8 5h3'] },
     { id: 'eat', key: 'M', label: 'Manger', help: 'Manger un gel ou une barre : l\'endurance remonte', d: ['M12 7c-3-2-7 0-7 5s3 9 7 9 7-4 7-9-4-7-7-5z', 'M12 7c0-2 1-4 3-4'] },
   ];
-  /** Nom court de l'action en cours, sur le bouton de la radio (tactics.brief). */
+  /** Nom court de l'action en cours, au milieu du compteur de gauche (tactics.brief). */
   const SHORT = { manual: 'Allure libre', strat: 'Stratégie', moveup: 'Remonter', attack: 'Attaque', cover: 'Suivre', sprint: 'Sprint', front: 'En tête', relay: 'Relais', follow: 'Dans les roues' };
   const ICON = {
     menu: ['M4 6h16', 'M4 12h16', 'M4 18h16'],
@@ -78,8 +79,8 @@
   const HEART = 'M12 21s-7.5-4.6-9.5-9.3C1 8 3.4 4.5 7 4.5c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.6 0 6 3.5 4.5 7.2C19.5 16.4 12 21 12 21z';
   /** Trajectoire du coureur piloté : automatique (à la corde) ou manuelle. */
   const STEERS = [
-    { id: 'auto', label: 'Auto', help: 'Pilote automatique : il prend les virages à la corde, s\'écarte pour remonter, évite les chutes et freine pour toi' },
-    { id: 'manual', label: 'Manuelle', help: 'Tu pilotes : ← → (stick gauche, inclinaison du téléphone, contrôleurs VR) et tu freines (F, gâchette gauche, bouton Frein). Trop vite en virage ou hors de la route : chute probable' },
+    { id: 'auto', label: 'Auto', help: 'Pilote automatique : il prend les virages à la corde, s\'écarte pour remonter, évite les chutes et freine pour toi ; tu lui donnes des ordres' },
+    { id: 'manual', label: 'Manuelle', help: 'Tout est à toi, sans ordre à donner. Tu accélères, tu pilotes : ← → (stick gauche, inclinaison du téléphone, contrôleurs VR) et tu freines (F, gâchette gauche, bouton Frein). Trop vite en virage ou hors de la route : chute probable' },
   ];
 
   const H = {};
@@ -175,9 +176,9 @@
     E.aerPct = h('b'); E.anaPct = h('b');
     E.aerBox = h('div', { class: 'h3-res h3-res-aer', title: 'Aérobie : le glycogène (endurance). Il baisse avec l\'effort ; à vide, c\'est la fringale. Manger le recharge.' }, E.aerPct);
     E.anaBox = h('div', { class: 'h3-res h3-res-ana', title: 'Anaérobie : la réserve W′. Elle se vide au-dessus de 100 % de la puissance critique et se recharge en dessous.' }, E.anaPct);
-    // en trajectoire automatique, Freiner ne sert pas : sa place montre l'action en cours, et ce qu'il en reste ; un toucher ouvre la liste des actions
+    // en pilotage automatique, Freiner ne sert pas : sa place montre l'action en cours, et ce qu'il en reste ; un toucher ouvre la liste des ordres
     E.nowIco = h('span', { class: 'h3-core-ico' }); E.nowTxt = h('span', { class: 'h3-core-txt' }); E.nowX = h('small');
-    E.now = h('button', { class: 'h3-core h3-now h3-opener', type: 'button', 'aria-expanded': 'false', title: 'Choisis ce que fait ton coureur', onclick: () => openActs(true) }, E.nowIco, E.nowTxt, E.nowX);
+    E.now = h('button', { class: 'h3-core h3-now h3-opener', type: 'button', 'aria-expanded': 'false', title: 'Donne un ordre à ton coureur', onclick: openActs }, E.nowIco, E.nowTxt, E.nowX);
     E.dialL = h('div', { class: 'h3-dial h3-dial-l h3-w-dials' }, ring(defs, arc(-HALF, HALF, 'h3-a-back'), E.aerOff, arc(HALF, SPLIT + 2, 'h3-a-off'), E.aer, E.ana), E.brake, E.now, h('div', { class: 'h3-ress' }, E.aerBox, E.anaBox));
   }
 
@@ -234,9 +235,7 @@
     E.time = h('span', { class: 'h3-w-time', title: 'Temps de course' }); E.point = h('span', { class: 'h3-w-point', title: 'Prochain point de passage : sprint intermédiaire, sommet classé ou arrivée' });
     E.wx = h('span', { class: 'h3-w-wx', title: 'Météo à ta position : température, vent sur ton cap, pluie' });
     E.tl = h('div', { class: 'h3-tl' }, h('div', { class: 'h3-tlrow' }, E.posBtn, E.team), h('div', { class: 'h3-more' }, E.time, E.point, E.wx));
-    // en haut à droite : la radio (l'action en cours) et le menu déroulant
-    E.radioTxt = h('span'); E.radioX = h('span', { class: 'h3-radio-x' });
-    E.radio = btn('h3-tool h3-radio h3-opener', 'Radio : choisis ce que fait ton coureur', [icon(ICON.radio), E.radioTxt, E.radioX], () => openActs(false));
+    // en haut à droite : la vitesse du temps, la caméra et le menu déroulant
     E.menuBtn = btn('h3-tool h3-opener', 'Menu', [icon(ICON.menu)], () => togglePop('menu'));
     E.speedIco = h('span', { class: 'h3-spd-ico' }); E.speedN = h('b'); E.speedWhy = h('span', { class: 'h3-spd-why' });
     E.spd = btn('h3-tool h3-spd h3-opener', 'Vitesse du temps', [E.speedIco, E.speedN, E.speedWhy], () => {
@@ -244,14 +243,14 @@
       if (!s.paused && (s.slowed || s.hold > 0)) { togglePop(null); T.resumeSpeed(); } else togglePop('time');
     });
     E.cam = PYR.camMenu.button(() => togglePop('cam'));
-    E.tools = h('div', { class: 'h3-tools' }, E.spd, E.radio, E.cam, E.menuBtn);
+    E.tools = h('div', { class: 'h3-tools' }, E.spd, E.cam, E.menuBtn);
     // après ton arrivée : les arrivés, le prochain, la vitesse du temps, et le résultat sans attendre
     E.afterTxt = h('span', { role: 'status' });
     E.after = h('div', { class: 'h3-after', hidden: true }, E.afterTxt, E.afterGo = btn('h3-after-go', '', ['Voir le résultat'], () => (T.filming() ? T.skipFilm() : T.settle())));
     // les listes (une seule ouverte à la fois)
     const pop = (id, label) => h('div', { class: `h3-pop h3-pop-${id}`, hidden: true, role: 'dialog', 'aria-label': label });
     E.pops = { rank: pop('rank', 'Classement de l\'étape'), team: pop('team', 'Ton équipe'), acts: pop('acts', 'Actions'), cam: pop('cam', 'Caméra'), menu: pop('menu', 'Menu'), time: pop('time', 'Vitesse du temps') };
-    E.openers = { rank: E.posBtn, team: E.teamBtn, acts: E.radio, cam: E.cam, menu: E.menuBtn, time: E.spd };
+    E.openers = { rank: E.posBtn, team: E.teamBtn, acts: E.now, cam: E.cam, menu: E.menuBtn, time: E.spd };
     E.edge = h('div', { class: 'h3-edge', 'aria-hidden': 'true' });
     E.rotate = h('div', { class: 'h3-rotate' }, icon(ICON.rotate), h('p', null, 'Tourne ton téléphone : la course se joue en paysage.'));
     E.root = h('div', { class: 'h3', hidden: true }, E.edge, h('div', { class: 'h3-shade', 'aria-hidden': 'true' }), E.prof, E.after, E.infos, E.dialL, E.dialR, E.tl, ...Object.values(E.pops), E.tools, E.rotate);
@@ -302,9 +301,8 @@
     if (S.pop !== 'acts') S.actsFor = null;
     for (const id of Object.keys(E.pops)) {
       E.pops[id].hidden = S.pop !== id;
-      E.openers[id].setAttribute('aria-expanded', String(S.pop === id));
+      E.openers[id].setAttribute('aria-expanded', String(S.pop === id && !(id === 'acts' && S.actsFor)));   // les ordres d'un équipier s'ouvrent depuis l'équipe
     }
-    E.now.setAttribute('aria-expanded', String(S.pop === 'acts'));
     if (S.pop === 'acts') buildActs();
     else if (S.pop === 'team') buildTeam();
     else if (S.pop === 'menu') renderMenu();
@@ -321,14 +319,11 @@
     if (S.pop === 'cam') PYR.camMenu.fill(E.pops.cam, V, S.mode === 'phone', () => togglePop(null));
   }
 
-  /** La liste des actions du coureur piloté ; near : ouverte par le compteur de gauche, juste au-dessus de lui (sinon sous la radio). */
-  function openActs(near) {
-    const same = S.pop === 'acts' && !S.actsFor && E.pops.acts.classList.contains('near') === near;
-    S.actsFor = null;
+  /** La liste des ordres du coureur piloté, juste au-dessus du compteur de gauche (pilotage automatique). */
+  function openActs() {
+    const same = S.pop === 'acts' && !S.actsFor;
     if (S.pop) togglePop(null);
-    if (same) return;
-    E.pops.acts.classList.toggle('near', near);
-    togglePop('acts');
+    if (!same && !T.handsOn()) togglePop('acts');
   }
 
   /** Une ligne de liste : icône, nom, et à droite la touche ou l'état. */
@@ -346,7 +341,8 @@
   function buildActs() {
     const box = E.pops.acts, r = S.actsFor || G.me, mate = r !== G.me;
     D.clear(box);
-    box.classList.toggle('mate', mate);
+    box.classList.toggle('mate', mate);             // sous le nom du coureur, à la place de la liste de l'équipe
+    box.classList.toggle('near', !mate);            // juste au-dessus du compteur de gauche
     E.actsHead = h('span');
     E.actBtns = new Map();
     E.matePct = null;
@@ -363,7 +359,7 @@
   }
   function renderActs() {
     const r = S.actsFor || G.me;
-    if (S.actsFor && (r === G.me || r.finished)) { togglePop(null); return; }
+    if (S.actsFor ? r === G.me || r.finished : T.handsOn()) { togglePop(null); return; }
     for (const [id, b] of E.actBtns) {
       b.setAttribute('aria-pressed', String(doing(id, r)));
       b.disabled = !!r.finished || (id === 'eat' && !r.fuel);
@@ -388,7 +384,7 @@
       const m = { r, sub: h('small'), aer: h('i', { class: 'e' }), ana: h('i', { class: 'w' }) };
       m.el = h('button', { class: 'h3-rider', type: 'button', onclick: () => { T.switchRider(r.id); togglePop(null); update(true); } },
         ph, h('span', { class: 'h3-rn' }, h('strong', null, r.name), m.sub), h('span', { class: 'h3-minibars', title: 'Aérobie (vert) et anaérobie (rouge)' }, m.aer, m.ana));
-      m.order = btn('h3-order', `Donner un ordre à ${r.name}`, [icon(ICON.radio)], () => { togglePop(null); S.actsFor = r; E.pops.acts.classList.remove('near'); togglePop('acts'); });
+      m.order = btn('h3-order', `Donner un ordre à ${r.name}`, [icon(ICON.radio)], () => { togglePop(null); S.actsFor = r; togglePop('acts'); });
       box.append(h('div', { class: 'h3-mate' }, m.el, m.order));
       photo(ph, r.name);
       E.mates.push(m);
@@ -415,12 +411,17 @@
     D.clear(box);
     if (T.steerable() && !seance) {
       box.append(row(ICON.auto, 'Pilotage', tag(manual ? 'Manuel' : 'Auto', !manual), () => { T.toggleSteer(); renderMenu(); update(true); },
-        'Pilotage de la trajectoire (touche V). Automatique : le pilote prend les virages à la corde, s\'écarte pour remonter, évite les chutes et freine pour toi. Manuelle : tu pilotes (← →, manette, gyroscope) et tu freines'));
+        'Pilotage (touche V). Auto : le pilote prend les virages à la corde, s\'écarte pour remonter, évite les chutes et freine pour toi ; tu donnes des ordres. Manuel : tu accélères, tu diriges (← →, manette, gyroscope) et tu freines'));
       if (phone && manual) box.append(row(ICON.tilt, 'Incliner le téléphone', tag(PYR.steerInput.tiltOn ? 'Oui' : 'Non', PYR.steerInput.tiltOn), async () => {
         const ok = await PYR.steerInput.keepTilt(!PYR.steerInput.tiltOn);
         if (!ok && !PYR.steerInput.tiltOn) D.toast('Gyroscope indisponible (capteur absent ou permission refusée).', 'error');
         if (S.pop === 'menu') renderMenu();
       }));
+    }
+    // en pilotage manuel, la liste des ordres n'est plus là : manger se fait d'ici (ou touche M)
+    if (T.handsOn() && G.me && G.me.fuel && !G.finished) {
+      const eat = ACTIONS.find((a) => a.id === 'eat');
+      box.append(row(eat.d, `${eat.label} (${Fu.count(G.me.fuel, 'gel') + Fu.count(G.me.fuel, 'bar')})`, kbd(eat.key), go(() => T.act('eat', G.me)), eat.help));
     }
     if (V) {
       box.append(row(V.sound ? ICON.son : ICON.muet, 'Son', tag(V.sound ? 'Oui' : 'Non', V.sound), () => { V.toggleSound(); renderMenu(); }));
@@ -612,8 +613,8 @@
     txt(E.anaPct, `${fmt(U.clamp(s.wf, 0, 1) * 100, 0)} %`);
     E.dialL.classList.toggle('low', aer !== null && aer < 0.2);
     E.dialL.classList.toggle('over', !!s.over);
-    // Freiner n'est utile que quand tu pilotes ; en automatique, le bouton laisse la place à l'action en cours (renderTop)
-    const manual = T.steerable() && T.steerMode() === 'manual';
+    // pilotage manuel : le disque freine ; automatique : il montre l'action en cours et ouvre les ordres (renderTop)
+    const manual = T.manual();
     if (!manual && E.brake.classList.contains('on')) { E.brake.classList.remove('on'); PYR.steerInput.setBrakeButton(false); }
     E.dialL.classList.toggle('manual', manual);
   }
@@ -633,20 +634,9 @@
         if (b.title !== t) { b.title = t; b.setAttribute('aria-label', t); }
       }
     }
-    // la radio : l'action en cours, avec le temps ou la distance qui restent
-    const b = Tac.brief(me, G.rules || {});
-    // sur téléphone, le bouton ne montre que le dessin de l'action choisie (le casque quand il n'y en a pas)
-    const doingNow = !me.incident && !G.auto ? ACTIONS.find((a) => a.id === b.id) : null, act = S.mode === 'phone' ? doingNow : null;
-    if (E.radio.dataset.act !== (act ? act.id : '')) {
-      E.radio.dataset.act = act ? act.id : '';
-      E.radio.replaceChild(icon(act ? act.d : ICON.radio), E.radio.firstChild);
-      E.radio.title = act ? `Radio, action en cours : ${act.label}` : 'Radio : choisis ce que fait ton coureur';
-      E.radio.setAttribute('aria-label', E.radio.title);
-    }
+    // au milieu du compteur des réserves, en pilotage automatique : l'action en cours, avec le temps ou la distance qui restent
+    const b = Tac.brief(me, G.rules || {}), doingNow = !me.incident && !G.auto ? ACTIONS.find((a) => a.id === b.id) : null;
     const name = me.incident ? (me.incident.type === 'crash' ? 'Chute !' : 'Crevaison !') : G.auto ? 'Pilote auto' : SHORT[b.id], left = me.incident || G.auto ? '' : b.left;
-    txt(E.radioTxt, name || 'Radio');
-    txt(E.radioX, left);
-    // la même au milieu du compteur des réserves, en trajectoire automatique
     const ico = doingNow ? doingNow.id : me.incident ? 'incident' : 'radio';
     if (E.now.dataset.act !== ico) {
       E.now.dataset.act = ico;
@@ -838,14 +828,17 @@
       ? 'Niveau Arcade : l\'effort, l\'endurance (glycogène) et l\'effort court (W′) ; ni chaleur, ni hydratation. Au-dessus de ta courbe de puissance record, le W′ se vide plus vite et se recharge moins vite : 2 fois à 5 % de dépassement, 4 fois à 10 %, 5 fois au plus.'
       : 'Niveau Simulation : le modèle complet des réglages de la partie.'));
     const k = (keys, what) => h('div', null, ...keys.map((x) => h('kbd', null, x)), ' ', what);
+    // en pilotage manuel, ton coureur ne prend plus d'ordre : ni leurs touches, ni leurs boutons
+    const orders = !T.handsOn(), isOrder = (id) => id !== 'eat' && ACTIONS.some((a) => a.id === id);
+    if (!orders) lines.push(h('p', { class: 'hint' }, 'Pilotage manuel : l\'effort, les virages et les freins sont à toi. Pour donner des ordres à ton coureur, repasse le pilotage en Auto (menu ☰' + (S.mode === 'phone' ? '' : ' ou touche V') + ').'));
     if (S.mode !== 'phone') lines.push(h('div', { class: 'keys h3-keys' },
       k(['↑', '↓'], 'effort ±5 % (Maj : ±25 %)'), k(['1', '…', '5'], 'effort 55, 75, 90, 100, 120 %'), k(['0'], 'roue libre'),
-      k(['U'], 'remonter en tête'), k(['6'], 'attaquer'), k(['S'], 'suivre les attaques'), k(['7'], 'accélérer (tapote)'),
-      k(['T'], 'rouler en tête'), k(['9'], 'relais'), k(['8'], 'dans les roues'), k(['M'], 'manger'),
+      ...(orders ? [k(['U'], 'remonter en tête'), k(['6'], 'attaquer'), k(['S'], 'suivre les attaques'), k(['T'], 'rouler en tête'), k(['9'], 'relais'), k(['8'], 'dans les roues')] : []),
+      k(['7'], 'accélérer (tapote)'), k(['M'], 'manger'),
       G.team ? k(['N'], 'coureur suivant') : null, k(['C'], 'caméra'), k(['H'], 'masquer le HUD'), k(['P'], 'profil'),
-      k(['V'], 'trajectoire auto ↔ manuelle'), k(['←', '→'], 'piloter (manuelle) ou changer de rang'), k(['F'], 'freiner'),
+      k(['V'], 'pilotage auto (ordres) ↔ manuel'), k(['←', '→'], 'piloter (manuelle) ou changer de rang'), k(['F'], 'freiner'),
       k(['+', '−'], 'vitesse du temps'), k(['Espace'], 'pause'), k(['Échap'], 'menu')));
-    if (S.mode !== 'phone') lines.push(h('div', { class: 'h3-padkeys' }, h('h4', null, 'Manette'), h('p', { class: 'hint' }, 'Stick gauche : trajectoire (manuelle) · gâchette gauche : frein · stick droit ↑ ↓ : effort · ' + PYR.steerInput.PAD_ACTIONS.map((a) => a.label).join(' · '))));
+    if (S.mode !== 'phone') lines.push(h('div', { class: 'h3-padkeys' }, h('h4', null, 'Manette'), h('p', { class: 'hint' }, 'Stick gauche : trajectoire (manuelle) · gâchette gauche : frein · stick droit ↑ ↓ : effort · ' + PYR.steerInput.PAD_ACTIONS.filter((a) => orders || !isOrder(a.act)).map((a) => a.label).join(' · '))));
     return h('div', { class: 'h3-pane' }, ...lines);
   }
 
@@ -962,7 +955,7 @@
     document.body.removeAttribute('data-h3-hidden');
   };
   /** Un geste (toucher dans la vue 3D, Démarrer) : il ferme la liste ouverte ; sur téléphone, c'est l'occasion de passer en plein écran. */
-  H.gesture = () => { if (S.pop) togglePop(null); autoFullscreen(); if (T.steerable() && T.steerMode() === 'manual') PYR.steerInput.wakeTilt(); };
+  H.gesture = () => { if (S.pop) togglePop(null); autoFullscreen(); if (T.manual()) PYR.steerInput.wakeTilt(); };
 
   /** Le HUD est à l'écran ; son menu (profil de l'étape, classements) est ouvert. */
   H.active = () => !!S.mode;

@@ -76,7 +76,7 @@ body[data-seance] .h3-side { left: auto; right: max(10px, env(safe-area-inset-ri
 .h3 button { font: inherit; color: inherit; margin: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; pointer-events: auto; }
 .h3 button:focus-visible, .h3-slider:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .h3 b { font-weight: 800; }
-/* touche H : tout le HUD disparaît, sauf la radio et le menu */
+/* touche H : tout le HUD disparaît, sauf les boutons en haut à droite */
 body[data-h3-hidden] .h3 > :not(.h3-tools, .h3-pop), body[data-h3-hidden] .hud-banner { display: none !important; }
 body[data-h3-monde] .h3, body[data-h3-monde] .hud-banner { display: none !important; } /* réglages du monde ouverts dans la vue */
 .h3-ico { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: 0 0 auto; }
@@ -113,7 +113,7 @@ body[data-h3-monde] .h3, body[data-h3-monde] .hud-banner { display: none !import
 .h3-short { display: none; }
 @media (max-width: 760px) { .h3-long { display: none; } .h3-short { display: inline; } }
 
-/* profil d'élévation : en haut au centre, entre la place (et la colonne des messages) et la radio ; les informations du bas ne bougent pas.
+/* profil d'élévation : en haut au centre, entre la place (et la colonne des messages) et les boutons ; les informations du bas ne bougent pas.
    Toujours au milieu de l'écran, encoche ou non ; --ps : place laissée de chaque côté. Il laisse passer les touchers et voir le paysage. */
 .h3-prof { --ps: 320px; position: absolute; top: var(--mt); left: 50%; transform: translateX(-50%); width: min(1300px, 100% - 2 * (max(var(--ml), var(--mr)) + var(--ps))); height: clamp(110px, 17vh, 170px); box-sizing: border-box; padding: 4px 10px 8px; border-radius: 12px;
   display: flex; flex-direction: column; background: rgba(14, 17, 22, 0.45); text-shadow: var(--h3-shadow); pointer-events: none; }
@@ -194,7 +194,7 @@ body:not([data-seance]) .h3[data-more]:not([data-mode="phone"]) .h3-prof { top: 
 .h3-res-ana b { color: #ffb3b5; }
 .h3-dial.low .h3-res-aer b, .h3-dial.over .h3-res-ana b { color: var(--h3-low); }
 
-/* ---------- en haut : la place et l'équipe à gauche, la radio et le menu à droite ---------- */
+/* ---------- en haut : la place et l'équipe à gauche, le temps, la caméra et le menu à droite ---------- */
 .h3-tl { position: absolute; left: calc(var(--ml) + 4px); top: var(--mt); display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-shadow: var(--h3-shadow); }
 .h3-tlrow { display: flex; align-items: center; gap: 12px; }
 .h3 .h3-pos { min-height: 44px; padding: 0 6px 0 0; border: 0; background: none; display: flex; align-items: baseline; gap: 6px; text-shadow: inherit; }
@@ -210,23 +210,17 @@ body:not([data-seance]) .h3[data-more]:not([data-mode="phone"]) .h3-prof { top: 
 .h3 .h3-team > button { height: 44px; min-width: 40px; padding: 0 6px; border: 0; border-radius: 12px; background: none; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; font-weight: 700; }
 .h3 .h3-nav:disabled { opacity: 0.35; cursor: default; }
 .h3-teambtn > span { max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* téléphone : le coureur piloté tout en haut à gauche, sa place dessous ; la radio n'est qu'un dessin, celui de l'action en cours */
+/* téléphone : le coureur piloté tout en haut à gauche, sa place dessous */
 .h3[data-mode="phone"][data-team] .h3-tlrow { flex-direction: column-reverse; align-items: flex-start; gap: 0; }
 .h3[data-mode="phone"] .h3-tl { left: var(--ml); }
 .h3[data-mode="phone"] .h3-pos, .h3[data-mode="phone"] .h3-more { padding-left: 4px; }
 .h3[data-mode="phone"] .h3-team { max-width: var(--lc); box-sizing: border-box; }
 .h3[data-mode="phone"] .h3-teambtn { min-width: 0; }
-.h3[data-mode="phone"] .h3-radio > span { display: none; }
 .h3[data-mode="phone"] .h3-tool { width: 46px; padding: 0; }
-.h3[data-mode="phone"] .h3-radio .h3-ico { width: 24px; height: 24px; }
-.h3[data-mode="phone"] .h3-radio:not([data-act=""], [aria-expanded="true"]) { color: var(--h3-effort); border-color: var(--h3-effort); }
 .h3-tools { position: absolute; right: var(--mr); top: var(--mt); display: flex; gap: 8px; z-index: 6; }
 .h3 .h3-tool { height: 44px; min-width: 44px; padding: 0 11px; border: 1px solid var(--h3-line); border-radius: 12px; background: var(--h3-bg); display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 14px; font-weight: 700; white-space: nowrap; }
-.h3-radio-x { color: var(--h3-effort); }
-.h3-radio-x:empty { display: none; }
 .h3 .h3-tool:hover, .h3 .h3-team > button:hover:not(:disabled, [aria-expanded="true"]) { background: rgba(52, 58, 70, 0.9); }
 .h3 .h3-opener.h3-tool[aria-expanded="true"], .h3 .h3-teambtn[aria-expanded="true"] { background: var(--h3-effort); color: #111; }
-[aria-expanded="true"] > .h3-radio-x { color: inherit; }
 
 /* vitesse du temps : le bouton s'élargit pendant un ralenti (raison) ; en jaune, un toucher reprend la vitesse choisie */
 .h3 .h3-spd, .h3[data-mode="phone"] .h3-spd { width: auto; padding: 0 11px; font-variant-numeric: tabular-nums; }
@@ -242,7 +236,7 @@ body:not([data-seance]) .h3[data-more]:not([data-mode="phone"]) .h3-prof { top: 
   border-radius: 12px; border: 1px solid var(--h3-line); background: rgba(14, 17, 22, 0.9); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; pointer-events: auto; }
 .h3-after[hidden] { display: none; }
 .h3 .h3-after-go { width: auto; min-height: 44px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--h3-effort); color: #111; font-weight: 800; white-space: nowrap; }
-.h3[data-after] :is(.h3-dial, .h3-infos, .h3-radio, .h3-prof) { display: none; }
+.h3[data-after] :is(.h3-dial, .h3-infos, .h3-prof) { display: none; }
 /* le film de l'arrivée : l'image et ses légendes (monde/css/monde.css), et de quoi le passer, en bas à droite */
 .h3[data-film] > :not(.h3-after) { display: none; }
 .h3[data-film] .h3-after { left: auto; right: var(--mr); transform: none; padding: 0; border: 0; background: none; }
@@ -258,7 +252,7 @@ body:has(.h3[data-film]) :is(#hud-banner, .hp-fort, #toasts .toast:not(.error)) 
 .h3[data-mode="phone"][data-team] .h3-pop-rank { top: calc(var(--mt) + 90px); max-height: calc(100% - var(--mt) - 98px); }
 .h3-pop-team { width: 340px; }
 .h3-pop-acts { width: 260px; display: grid; }
-.h3-pop-acts.mate { width: 320px; }
+.h3-pop-acts.mate { width: 320px; left: var(--ml); right: auto; }
 .h3-pop-menu { width: 264px; }
 .h3-pop-time { width: 300px; }
 /* la caméra : les vues sur deux colonnes, puis le verrou et le recentrage */
@@ -274,7 +268,7 @@ body:has(.h3[data-film]) :is(#hud-banner, .hp-fort, #toasts .toast:not(.error)) 
 .h3-speeds > :first-child { grid-column: 1 / -1; }
 /* téléphone : les actions en deux colonnes de quatre, au-dessus des compteurs */
 .h3[data-mode="phone"] .h3-pop-acts { width: auto; grid-template-columns: auto auto; white-space: nowrap; }
-/* ouverte par le compteur de gauche : juste au-dessus de lui */
+/* les ordres du coureur piloté : juste au-dessus du compteur de gauche, qui les ouvre */
 .h3 .h3-pop-acts.near { top: auto; right: auto; left: var(--ml); bottom: calc(var(--mb) + var(--d) + 6px); max-height: calc(100% - var(--mb) - var(--d) - 6px - var(--mt)); }
 @media (max-height: 350px) { .h3 .h3-pop-acts.near { bottom: calc(var(--mb) + var(--d) - 12px); max-height: calc(100% - var(--mb) - var(--d) + 12px - var(--mt)); } }
 .h3-pophead { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; padding: 5px 8px 6px; font-size: 13px; line-height: 1.3; color: var(--h3-ink-2); }
@@ -283,6 +277,7 @@ body:has(.h3[data-film]) :is(#hud-banner, .hp-fort, #toasts .toast:not(.error)) 
 .h3 .h3-row { width: 100%; min-height: 44px; padding: 0 10px; border: 0; border-radius: 9px; background: none; display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 700; text-align: left; }
 /* écran très bas : les sept lignes du menu tiennent sans défiler */
 @media (max-height: 375px) { .h3 .h3-pop-menu .h3-row { min-height: 41px; } }
+@media (max-height: 350px) { .h3 .h3-pop-menu .h3-row { min-height: 37px; } }
 @media (max-height: 400px) { .h3 .h3-pop-cam .h3-row { min-height: 40px; } }
 .h3-row > span:first-of-type { flex: 1 1 auto; min-width: 0; }
 .h3-row > kbd { flex: none; min-width: 24px; padding: 2px 6px; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 6px; background: none; color: inherit; font: inherit; font-size: 12px; text-align: center; box-shadow: none; box-sizing: border-box; }

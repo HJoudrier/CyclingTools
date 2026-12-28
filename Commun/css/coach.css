@@ -42,8 +42,8 @@
 .co-list li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 10px; border-radius: 8px; background: rgba(127, 127, 127, .16); }
 .co-list li.ko b { color: #d9822b; }
 
-/* pendant une séance, ni place, ni actions, ni compteurs : la consigne les remplace ; les informations du bas passent au-dessus de la frise */
-body[data-seance] .h3-tl, body[data-seance] .h3-radio, body[data-seance] .h3-dial { display: none !important; }
+/* pendant une séance, ni place, ni compteurs : la consigne les remplace ; les informations du bas passent au-dessus de la frise */
+body[data-seance] .h3-tl, body[data-seance] .h3-dial { display: none !important; }
 body[data-seance] .h3-infos { left: var(--ml); right: var(--mr); bottom: calc(max(12px, env(safe-area-inset-bottom)) + 60px); }
 body[data-seance] .h3-shade { height: 170px; }
 body[data-h3-hidden] .co, body[data-h3-monde] .co, body[data-h3-monde] .co-bar, body[data-h3-monde] .co-msg { display: none; }

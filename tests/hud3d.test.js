@@ -60,7 +60,7 @@ test('trajectoire : réglage, page de choix, menu, touches, messages de la vue 3
   for (const fn of ['setSteer(mode)', 'toggleSteer()', 'applySteer()', 'steerFrame(dtReal, dtSim)', 'setVrLoop(on)', 'padAction(act, extra)']) assert.ok(tg.includes(`    ${fn} {`), fn);
 });
 
-test('actions de la radio : chacune est un ordre du moteur (ou manger), avec une touche distincte', () => {
+test('ordres du coureur : chacun est un ordre du moteur (ou manger), avec une touche distincte', () => {
   const acts = idsOf('ACTIONS');
   assert.deepEqual(acts, ['moveup', 'attack', 'cover', 'sprint', 'front', 'relay', 'follow', 'eat']);
   for (const a of acts) if (a !== 'eat') assert.ok(PYR.race.ORDER_MODES.includes(a), a);
@@ -71,9 +71,40 @@ test('actions de la radio : chacune est un ordre du moteur (ou manger), avec une
   for (const k of ['6', '8', '9', 'S']) assert.ok(keys.includes(k), k);
   assert.match(HUD, /if \(k === '7'\) \{ T\.sprintTap\(\);/);
   for (const id of ['moveup', 'front']) assert.ok(PYR.tactics.LABELS[id], id);
-  // chaque action qui dure a son nom court sur le bouton de la radio
+  // chaque action qui dure a son nom court au milieu du compteur de gauche
   const short = [...HUD.match(/const SHORT = \{([^}]+)\}/)[1].matchAll(/(\w+): '/g)].map((m) => m[1]);
   for (const id of acts.filter((a) => a !== 'eat').concat('manual', 'strat')) assert.ok(short.includes(id), id);
+});
+
+test('pilotage manuel : aucun ordre pour le coureur piloté, celui en cours s\'arrête en gardant son effort ; les équipiers en reçoivent toujours', () => {
+  const tg = read('Commun/js/jeu/tab-game.js'), Tac = PYR.tactics;
+  const src = (name) => { const i = tg.indexOf(`    ${name} {`); assert.ok(i > 0, name); return tg.slice(i, tg.indexOf('\n    },', i)).trim(); };
+  const box = { checked: false }, toasts = [], G = {}, set = { manual: true, seance: false };
+  const T = new Function('G', 'Tac', 'D', 'PYR', 'coach', '$', 'performance', `const T = { ${src("dropOrder()")} }, ${src("refuseOrder()")} } }; return T;`)(
+    G, Tac, { toast: (m) => toasts.push(m) }, {}, () => set.seance, () => box, { now: () => 1000 });
+  T.handsOn = () => set.manual && !set.seance;
+  const put = (tac, o) => { G.cmd = 200; G.auto = false; G.me = Object.assign({ human: true, st: { t: 50, s: 0 }, lastPcmd: 260, athlete: { ftp: 250 }, tac: Object.assign({ mode: 'manual', cmd: 200 }, tac) }, o); return G.me.tac; };
+  let tac = put({}); assert.equal(T.dropOrder(), false); assert.equal(G.cmd, 200);
+  tac = put({ mode: 'follow', on: { follow: true } }); assert.equal(T.dropOrder(), true); assert.deepEqual([tac.mode, tac.cmd, G.cmd, tac.on], ['manual', 260, 260, null]);
+  tac = put({ mode: 'relay', pull: 310 }); T.dropOrder(); assert.deepEqual([tac.mode, G.cmd], ['manual', 310]);
+  tac = put({ mode: 'front' }); T.dropOrder(); assert.deepEqual([tac.mode, G.cmd], ['manual', 200]);
+  // un effort bref ne devient pas l'allure : on reprend celle d'avant
+  tac = put({ mode: 'sprint', resume: { mode: 'manual', cmd: 180, on: null } }, { lastPcmd: 900 }); T.dropOrder(); assert.deepEqual([tac.mode, G.cmd], ['manual', 180]);
+  // le pilote automatique du plan s'arrête aussi
+  put({}); G.auto = box.checked = true; assert.equal(T.dropOrder(), true); assert.deepEqual([G.auto, box.checked, G.cmd], [false, false, 260]);
+  // refus, avec une explication qui ne se répète pas ; ni en automatique, ni pendant une séance
+  assert.equal(T.refuseOrder(), true); assert.equal(T.refuseOrder(), true); assert.equal(toasts.length, 1); assert.match(toasts[0], /pilotage Auto/);
+  set.manual = false; assert.equal(T.refuseOrder(), false); set.manual = set.seance = true; assert.equal(T.refuseOrder(), false);
+  // tout passe par là : clavier, manette et boutons ; manger et les ordres aux équipiers sont servis avant
+  assert.match(tg, /handsOn\(\) \{ return T\.manual\(\) && !coach\(\); \}/);
+  const act = src('act(action, r)');
+  assert.ok(act.indexOf("action === 'eat'") < act.indexOf('Race.giveOrder') && act.indexOf('Race.giveOrder') < act.indexOf('T.refuseOrder()'));
+  assert.match(src('setTactic(mode)'), /T\.refuseOrder\(\)/);
+  assert.match(src('applySteer()'), /return T\.handsOn\(\) && !me\.finished && T\.dropOrder\(\);/);
+  // la liste ne s'ouvre pas, se ferme si le pilotage change, et Manger passe dans le menu
+  assert.match(HUD, /if \(!same && !T\.handsOn\(\)\) togglePop\('acts'\);/);
+  assert.match(HUD, /S\.actsFor \? r === G\.me \|\| r\.finished : T\.handsOn\(\)\) \{ togglePop\(null\); return; \}/);
+  assert.match(HUD, /if \(T\.handsOn\(\) && G\.me && G\.me\.fuel && !G\.finished\) \{/);
 });
 
 test('éléments du HUD : ceux du menu « Affichage » (éléments, sensations) sont ceux de l\'état par défaut, tous actifs sauf le temps, le prochain point et la météo', () => {
@@ -96,7 +127,7 @@ test('feuille de style : les classes h3-* que dessine le module existent', () =>
   for (const cls of used) assert.ok(CSS.includes('.' + cls), `.${cls}`);
 });
 
-test('une seule disposition, téléphone et ordinateur : informations en bas au centre, deux compteurs, place, radio et menu en haut', () => {
+test('une seule disposition, téléphone et ordinateur : informations en bas au centre, deux compteurs, place, temps, caméra et menu en haut', () => {
   for (const cls of ['h3-infos', 'h3-dial-l', 'h3-dial-r', 'h3-tl', 'h3-tools', 'h3-pop-rank', 'h3-pop-team', 'h3-pop-acts', 'h3-pop-menu', 'h3-rotate']) assert.ok(CSS.includes('.' + cls), cls);
   // l'ordre des informations : pente, FC, puissance (en grand) au milieu, vitesse, distance
   const line = HUD.slice(HUD.indexOf("class: 'h3-infos-row'"), HUD.indexOf('buildDials();\n'));
@@ -122,9 +153,10 @@ test('une seule disposition, téléphone et ordinateur : informations en bas au 
   assert.match(HUD, /E\.brake, E\.now, h\('div', \{ class: 'h3-ress' \}/);
   assert.match(HUD, /txt\(E\.nowTxt, name \|\| 'Allure libre'\);\s+txt\(E\.nowX, left\);/);
   assert.match(CSS, /\.h3-dial\.manual \.h3-now \{ display: none; \}/);
-  // la toucher ouvre la liste des actions, au-dessus du compteur ; la radio ouvre la même, sous elle
-  assert.match(HUD, /E\.now = h\('button', \{ class: 'h3-core h3-now h3-opener'[^}]*onclick: \(\) => openActs\(true\)/);
-  assert.match(HUD, /\(\) => openActs\(false\)\);/);
+  // un seul bouton d'ordres, celui-là : la toucher ouvre la liste, au-dessus du compteur ; plus de radio en haut à droite
+  assert.match(HUD, /E\.now = h\('button', \{ class: 'h3-core h3-now h3-opener'[^}]*onclick: openActs \}/);
+  assert.match(HUD, /acts: E\.now,/);
+  assert.doesNotMatch(HUD + CSS, /E\.radio|h3-radio/);
   assert.match(CSS, /\.h3-pop-acts\.near \{ top: auto; right: auto; left: var\(--ml\); bottom:/);
   // l'aérobie prend les deux tiers de l'arc, l'anaérobie le dernier tiers
   assert.match(HUD, /const SPLIT = -HALF \+ 2 \* HALF \* 2 \/ 3;/);
@@ -134,12 +166,11 @@ test('une seule disposition, téléphone et ordinateur : informations en bas au 
   // équipe : ◀ ▶, un toucher pilote le coureur, le casque lui donne un ordre (et « Auto » le rend à sa stratégie)
   assert.match(HUD, /T\.nearRider\(dir\)/);
   assert.match(HUD, /onclick: \(\) => \{ T\.switchRider\(r\.id\); togglePop\(null\);/);
-  assert.match(HUD, /S\.actsFor = r; E\.pops\.acts\.classList\.remove\('near'\); togglePop\('acts'\)/);
+  assert.match(HUD, /S\.actsFor = r; togglePop\('acts'\)/);
   assert.match(HUD, /T\.act\('auto', r\)/);
-  // téléphone : le coureur piloté au-dessus de sa place ; la radio n'est que le dessin de l'action en cours, sans texte
+  // téléphone : le coureur piloté au-dessus de sa place
   assert.match(CSS, /\.h3\[data-mode="phone"\]\[data-team\] \.h3-tlrow \{ flex-direction: column-reverse;/);
-  assert.match(CSS, /\.h3\[data-mode="phone"\] \.h3-radio > span \{ display: none; \}/);
-  assert.match(HUD, /const doingNow = !me\.incident && !G\.auto \? ACTIONS\.find\(\(a\) => a\.id === b\.id\) : null, act = S\.mode === 'phone' \? doingNow : null;/);
+  assert.match(HUD, /doingNow = !me\.incident && !G\.auto \? ACTIONS\.find\(\(a\) => a\.id === b\.id\) : null;/);
   // un toucher ailleurs, Échap ou un geste dans la vue ferment la liste ouverte
   assert.match(HUD, /if \(k === 'Escape' && S\.pop\) \{ togglePop\(null\); return true; \}/);
   // paysage : plein écran et verrouillage au premier toucher, message en portrait
@@ -165,7 +196,7 @@ test('profil d\'élévation : courbe dans le cadre, tranches de même pente, dé
   assert.doesNotMatch(plat.line, /NaN/);
 });
 
-test('radio : l\'action en cours en deux mots, avec le temps ou la distance qui restent', () => {
+test('disque de gauche : l\'action en cours en deux mots, avec le temps ou la distance qui restent', () => {
   const Tac = PYR.tactics, r = { human: true, tac: {}, st: { t: 100, s: 5000 }, lat: null };
   const set = (o) => { r.tac = Object.assign({ mode: 'manual', since: 0, phaseT: 0 }, o); return Tac.brief(r, { pullSec: 30 }); };
   assert.deepEqual(set({}), { id: 'manual', left: '' });
@@ -263,7 +294,7 @@ test('vue 3D par-dessus la carte : trente envois et six rafraîchissements du HU
 });
 
 test('vitesse du temps : bouton, liste, touches + et −, et un choix par évènement dans les réglages', () => {
-  assert.match(HUD, /E\.tools = h\('div', \{ class: 'h3-tools' \}, E\.spd, E\.radio, E\.cam, E\.menuBtn\)/);
+  assert.match(HUD, /E\.tools = h\('div', \{ class: 'h3-tools' \}, E\.spd, E\.cam, E\.menuBtn\)/);
   assert.match(HUD, /k === '\+' \|\| k === '=' \|\| k === '-'/);
   assert.match(HUD, /if \(!s\.paused && \(s\.slowed \|\| s\.hold > 0\)\) \{ togglePop\(null\); T\.resumeSpeed\(\); \} else togglePop\('time'\);/);
   assert.match(HUD, /renderSpeed\(\);/);

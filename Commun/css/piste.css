@@ -24,7 +24,11 @@ html, body { height: 100%; overflow: hidden; background: #0d0f14; -webkit-user-s
 .h3[data-mode="phone"] .hp-ovale { width: min(clamp(172px, 24vw, 210px), (100vh - var(--mt) - var(--mb) - var(--d) - 60px) * 1.79); }
 .h3[data-mode="phone"] .hp-tour > div { font-size: 12px; } .h3[data-mode="phone"] .hp-tour b { font-size: 17px; } .h3[data-mode="phone"] .hp-tour p { font-size: 12px; line-height: 1.05; }
 
-.h3[data-mode="phone"] .h3-radio > .h3-spd-ico { display: flex; }
+/* ce que fait ton coureur ; sur téléphone, le bouton n'est qu'un dessin */
+.h3[data-mode="phone"] .hp-act > span:not(.h3-spd-ico) { display: none; }
+.h3[data-mode="phone"] .hp-act .h3-ico { width: 24px; height: 24px; }
+.h3[data-mode="phone"] .hp-act:not([aria-expanded="true"]) { color: var(--h3-effort); border-color: var(--h3-effort); }
+.h3[data-after] .hp-act { display: none; }
 
 /* la place, les points, les premiers */
 .hp-pts { font-size: 17px; font-weight: 800; color: var(--h3-effort); }

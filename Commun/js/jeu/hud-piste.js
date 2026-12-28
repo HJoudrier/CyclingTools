@@ -110,7 +110,7 @@
     E.spdIco = h('span', { class: 'h3-spd-ico' }); E.spdN = h('b'); E.spdWhy = h('span', { class: 'h3-spd-why' });
     E.spd = btn('h3-tool h3-spd h3-opener', 'Vitesse du temps', [E.spdIco, E.spdN, E.spdWhy], () => { if (T.speed().slowed) { H.toggle(null); T.resume(); } else H.toggle('time'); });
     E.actIco = h('span', { class: 'h3-spd-ico' }); E.actTxt = h('span');
-    E.act = btn('h3-tool h3-radio h3-opener', 'Ce que fait ton coureur', [E.actIco, E.actTxt], () => H.toggle('acts'));
+    E.act = btn('h3-tool hp-act h3-opener', 'Ce que fait ton coureur', [E.actIco, E.actTxt], () => H.toggle('acts'));
     E.menuBtn = btn('h3-tool h3-opener', 'Menu', [icon('menu')], () => H.toggle('menu'));
     E.cam = PYR.camMenu.button(() => H.toggle('cam'));
     const pop = (id, label) => h('div', { class: `h3-pop h3-pop-${id}`, hidden: true, role: 'dialog', 'aria-label': label });
