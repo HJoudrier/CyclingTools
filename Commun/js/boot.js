@@ -4,6 +4,7 @@
  * Le site est fait de quatre applications indépendantes qui ne s'échangent leurs données que par Dropbox (Commun/js/core/cloud.js) :
  *   pro       PaceYourRide/   tracé des parcours, athlètes, équipements, pacing optimal (la seule qui écrit la bibliothèque)
  *   jeu3dr    VirtualRide3DRealiste/  le jeu : réglages de la partie, puis la course dans un monde 3D animé ou réaliste (du téléphone au PC : VirtualRide3DRealiste/monde/)
+ *   piste     VirtualRide3DRealiste/piste.html  la course dans le vélodrome (keirin, omnium, course aux points…)
  *   compteur  Compteur/       le compteur de la vraie sortie
  *   jouer     Jouer/          l'écran de jeu : parcours, coureur, tenue et vélo, adversaires, style, casque VR et pédales ; il ouvre la course du style choisi
  *   biblio    PaceYourRide/bibliotheque.html  mes parcours et mes coureurs, pour toutes les applications
@@ -46,6 +47,9 @@
     'Commun/js/jeu/challenges.js', 'Commun/js/jeu/qr.js', 'Commun/js/jeu/relay.js', 'Commun/js/jeu/live.js', 'Commun/js/jeu/steer-input.js', 'Commun/js/jeu/hud3d.js',
   ];
 
+  // la piste : géométrie, course, règles, tactique, pistards, omnium et tournoi (tests : tests/piste.js)
+  const PISTE = ['velodrome', 'piste-course', 'piste-regles', 'piste-tactique', 'pistards', 'piste-concours'].map((f) => `Commun/js/engine/${f}.js`);
+
   // pages légères : la bibliothèque, les coureurs du World Tour, les vignettes et Dropbox, sans le moteur de course
   const BASE = ['Commun/vendor/leaflet/leaflet.js', 'Commun/js/core/util.js', 'Commun/js/engine/physics.js', 'Commun/js/engine/classif.js', 'Commun/js/engine/physio.js', 'Commun/js/engine/benchmarks.js',
     'Commun/js/engine/catalog.js', 'Commun/js/engine/metabo.js', 'Commun/js/engine/pros.js', 'Commun/js/engine/rider-radar.js', 'Commun/js/core/dom.js', 'Commun/js/core/plein.js', 'Commun/js/core/avatar.js', 'Commun/js/core/library.js', 'Commun/js/core/cloud.js', 'Commun/js/core/lib-cache.js', 'Commun/js/core/route-file.js',
@@ -61,8 +65,11 @@
         'PaceYourRide/js/calibration.js', 'PaceYourRide/js/tab-shop.js', 'PaceYourRide/js/tab-perf.js']),
     },
     jeu3dr: { dir: 'VirtualRide3DRealiste', ns: 'paceyourride.jeu3dr', scripts: ENGINE.concat(SHARED_UI, GAME_UI) },
+    // la course sur piste (VirtualRide3DRealiste/piste.html) : son contrôleur et son écran, sans la carte ni le moteur de la route
+    piste: { dir: 'VirtualRide3DRealiste', ns: 'paceyourride.jeu3dr', light: true, scripts: BASE.concat(['Commun/js/engine/gear-kit.js', 'Commun/js/engine/presence.js', 'Commun/js/ui/sensors.js', 'Commun/js/monde/demo-routes.js', 'Commun/js/engine/draft.js', 'Commun/js/engine/peloton.js',
+      'Commun/js/engine/rollout.js', 'Commun/js/engine/steer.js', 'Commun/js/engine/tilt.js', ...PISTE, 'Commun/js/jeu/partie.js', 'Commun/js/jeu/steer-input.js', 'Commun/js/jeu/piste-suivi.js', 'Commun/js/jeu/hud-piste.js', 'Commun/js/jeu/piste-jeu.js']) },
     // l'écran de jeu (Jouer/) : le choix de la partie, commun à tous les styles, et la course ouverte dedans
-    jouer: { dir: 'Jouer', ns: 'paceyourride.jouer', light: true, scripts: BASE.concat(['Commun/js/engine/gear-kit.js', 'Commun/js/ui/gear-art.js', 'Commun/js/engine/team-game.js', 'Commun/js/engine/presence.js', 'Commun/js/ui/sensors.js', 'Commun/js/monde/demo-routes.js', ...TRAIN, 'Commun/donnees/world-tour/index.js', 'Commun/js/jeu/world-tour.js', 'Commun/js/jeu/partie.js', 'Commun/js/ui/velo.js', 'Jouer/jouer.js']) },
+    jouer: { dir: 'Jouer', ns: 'paceyourride.jouer', light: true, scripts: BASE.concat(['Commun/js/engine/gear-kit.js', 'Commun/js/ui/gear-art.js', 'Commun/js/engine/team-game.js', 'Commun/js/engine/presence.js', ...PISTE, 'Commun/js/ui/sensors.js', 'Commun/js/monde/demo-routes.js', ...TRAIN, 'Commun/donnees/world-tour/index.js', 'Commun/js/jeu/world-tour.js', 'Commun/js/jeu/partie.js', 'Commun/js/ui/velo.js', 'Jouer/jouer-piste.js', 'Jouer/jouer.js']) },
     // la page S'entraîner (Entrainer/) : séances, éditeur, plan ; « C'est parti » ouvre l'écran de jeu avec la séance choisie
     entrainer: { dir: 'Entrainer', ns: 'paceyourride.jouer', light: true, scripts: BASE.concat(['Commun/js/engine/plan-workout.js', 'Commun/js/monde/demo-routes.js', ...TRAIN, 'Commun/js/engine/plan-entrainement.js', 'Commun/js/engine/seances-science.js', 'Commun/js/jeu/world-tour.js', 'Commun/js/jeu/partie.js', 'Entrainer/entrainer.js']) },
     compteur: { dir: 'Compteur', ns: 'paceyourride.compteur', scripts: ENGINE.concat(SHARED_UI, ['Commun/vendor/qrcode-generator/qrcode.js', 'Commun/js/jeu/challenges.js', 'Commun/js/jeu/qr.js', 'Commun/js/jeu/relay.js', 'Commun/js/jeu/live.js', 'Compteur/js/tab-ride.js']) },

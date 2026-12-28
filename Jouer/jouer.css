@@ -163,3 +163,7 @@ body { overflow: hidden; }
   #go { min-height: 52px; font-size: 20px; }
 }
 @media (max-width: 340px) { .t span { font-size: 11.5px; } .haut, .haut > div { gap: 2px; } .haut a, .haut button { padding: 0 7px; font-size: 15px; } }
+
+/* vélodrome : la piste vue de dessus en vignette */
+.piste-bois { fill: none; stroke: #d9ad74; stroke-width: 8; }
+.piste-marque { font: 800 22px var(--titre); fill: #fff; }

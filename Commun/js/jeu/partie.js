@@ -31,6 +31,7 @@
     wx: 'course',                                    // épreuve World Tour : 'course' (la météo relevée ce jour-là) ou 'jeu' (celle des réglages du jeu)
     // tenue et vélo : articles choisis (gear-kit.js ; catégorie → article), couleurs du maillot et du cadre ('' : celles d'origine), vélo et tenue de la bibliothèque
     gear: { items: {}, jersey: '', paint: '', bike: '', outfit: '' },
+    piste: null,                                     // vélodrome, à la place d'un parcours : { event, length, sex, level, n, rider } (engine/piste-concours.js, pistards.js)
     seance: null,                                    // séance d'entraînement jouée à la place d'un parcours : { w (engine/seance.js), seed, erg, plan (date dans le plan) }
   };
 
@@ -58,6 +59,13 @@
     const w = s && typeof s === 'object' && s.w && Array.isArray(s.w.blocks) ? (PYR.seance ? PYR.seance.normalize(s.w) : s.w) : null;
     return w ? { w, seed: (Number(s.seed) >>> 0) || 1, erg: s.erg !== false, plan: typeof s.plan === 'string' ? s.plan : '' } : null;
   }
+  /** Course sur piste : l'épreuve, 'court' ou 'champ' ; sex '' : celui du coureur ; level 'toi' (ton niveau) ou 'monde' ; n : coureurs ; rider : un pistard, '' : le coureur de la partie. */
+  function pisteOf(q) {
+    if (!q || typeof q !== 'object') return null;
+    const E = PYR.pisteConcours && PYR.pisteConcours.EVENTS, ev = typeof q.event === 'string' && (!E || Object.hasOwn(E, q.event)) ? q.event : 'keirin', fam = E ? E[ev].family : '';
+    return { event: ev, length: q.length === 'champ' ? 'champ' : 'court', sex: q.sex === 'f' || q.sex === 'm' ? q.sex : '', level: q.level === 'monde' ? 'monde' : 'toi',
+      n: fam === 'vitesse' ? E[ev].n : Math.max(8, Math.min(24, Math.round(num(q.n, 20)))), rider: typeof q.rider === 'string' && /^piste:/.test(q.rider) ? q.rider : '' };
+  }
   const hexOf = (c) => (/^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : '');
   function gearOf(g) {
     const r = g && typeof g === 'object' ? g : {}, it = r.items && typeof r.items === 'object' && !Array.isArray(r.items) ? r.items : {}, s = (x) => (typeof x === 'string' ? x : '');
@@ -72,8 +80,9 @@
       bots: Math.max(0, Math.min(MAX_BOTS, Math.round(num(r.bots, D.bots)))),
       level: LEVELS.includes(r.level) ? r.level : D.level, field: ['f', 'm', 'x'].includes(r.field) ? r.field : '',
       style: Object.hasOwn(STYLES, r.style) ? r.style : D.style,
-      vr: !!r.vr, source: r.source === 'trainer' ? 'trainer' : 'avatar', wx: r.wx === 'jeu' ? 'jeu' : 'course', gear: gearOf(r.gear), seance: seanceOf(r.seance),
+      vr: !!r.vr, source: r.source === 'trainer' ? 'trainer' : 'avatar', wx: r.wx === 'jeu' ? 'jeu' : 'course', gear: gearOf(r.gear), piste: pisteOf(r.piste), seance: seanceOf(r.seance),
     };
+    if (p.piste) p.seance = null;
     if (p.seance) p.team.on = false;                 // une séance se roule seul, avec des adversaires mis en scène
     p.team.on = !!p.team.on && !!p.team.team; p.team.field = p.field;
     if (!STYLES[p.style].vr) p.vr = false;
@@ -119,6 +128,8 @@
   /** Change un choix. Renvoie la partie. */
   function choose(p, patch) {
     const n = Object.assign({}, p, patch);
+    if (!patch.piste && (patch.route || patch.seance || (patch.team && patch.team.on))) n.piste = null;       // un parcours, une séance ou une équipe : on quitte le vélodrome
+    if (!patch.piste && n.piste && patch.athlete !== undefined) n.piste = Object.assign({}, n.piste, { rider: '' });   // son coureur, au lieu d'un pistard
     if (!patch.seance && (patch.route || (patch.team && patch.team.on))) n.seance = null;   // un parcours ou une équipe : on ne s'entraîne plus, on court
     return normalize(n);
   }
@@ -174,6 +185,22 @@
     return normalize(Object.assign({}, p, { gear, bots: game.bots, level: game.botLevel, field: (game.team && game.team.on ? game.team.field : game.field) || '', source: game.source, team: game.team ? JSON.parse(JSON.stringify(game.team)) : p.team }));
   }
 
+  /** Vélodrome : le coureur du joueur, comme l'attend piste-concours.js (field) : le pistard choisi, sinon le coureur de la partie. */
+  function pisteMe(p) {
+    const it = p.piste && p.piste.rider && PYR.pistards.find(p.piste.rider), measured = p.source === 'trainer';
+    if (it) return { id: 'me', name: it.name, nat: it.pro.nat, color: PYR.pistards.NATIONS[it.pro.nat][1], rider: it.data.rider, type: it.pro.type, piste: it.id, sex: it.pro.sex, measured };
+    const a = athlete(p), r = kit(p).rider;
+    return { id: 'me', name: (a && a.name.replace(/ · projet en cours$/, '')) || r.name || 'Toi', nat: '', color: jersey(p) || PYR.gearKit.JERSEYS[0][0], rider: r, type: '', piste: '', sex: r.sex === 'f' ? 'f' : 'm', measured };
+  }
+  /** Vélo et tenue de piste pour la vue 3D : donnés par l'épreuve. */
+  const PISTE_GEAR = { frame: 'piste', wheels: 'piste', tire: 'race', position: 'drops', helmet: 'aero', clothing: 'skinsuit', glasses: 'sport', socks: 'aero', shoes: 'aero' };
+  const pisteGear = (p) => Object.assign({}, PISTE_GEAR, { sex: pisteMe(p).sex });
+  /** Femmes ou hommes : un pistard court avec les siens, sinon c'est au choix. */
+  const pisteSex = (p) => { const me = pisteMe(p); return me.piste ? me.sex : p.piste.sex || me.sex; };
+
+  /** Page de la course, dans le dossier du jeu. */
+  const page = (p) => (p.piste ? 'piste.html' : 'course.html');
+
   /** Dossier et application du jeu qui joue cette partie. */
   const game = (p) => STYLES[p.style];
 
@@ -182,5 +209,5 @@
     try { return typeof window !== 'undefined' && window.parent !== window && window.parent.PYR && window.parent.PYR.jouer || null; } catch (e) { return null; }
   }
 
-  PYR.partie = { host, KEY, STYLE_KEY, STYLES, LEVELS, MAX_BOTS, DEFAULTS, normalize, read, write, known, choose, demo, demos, routeId, route, athleteId, athlete, kit, applyTo, jersey, teamColor, capture, game };
+  PYR.partie = { host, KEY, STYLE_KEY, STYLES, LEVELS, MAX_BOTS, DEFAULTS, normalize, read, write, known, choose, demo, demos, routeId, route, athleteId, athlete, kit, applyTo, jersey, teamColor, capture, game, page, pisteMe, pisteGear, pisteSex };
 })(globalThis.PYR = globalThis.PYR || {});

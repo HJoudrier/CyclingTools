@@ -3,8 +3,10 @@
  * Tout tient sur un écran, sans défilement de page ; le fond montre le monde du choix ouvert. La partie (Commun/js/jeu/partie.js) est toujours complète :
  * le départ est possible dès l'ouverture, avec la dernière partie jouée ou, la première fois, un parcours de démonstration.
  *
- * La course s'ouvre dans cette page, dans un cadre (VirtualRide3DRealiste/course.html, ?partie=1) : le plein écran pris au
+ * La course s'ouvre dans cette page, dans un cadre (VirtualRide3DRealiste/course.html ou piste.html, ?partie=1) : le plein écran pris au
  * départ et le home trainer relié ici ne se perdent pas. L'écran de course retrouve cette page par PYR.partie.host() (sensors, quit). La carte 2D garde sa page.
+ *
+ * Au vélodrome (partie.piste), les choix viennent de jouer-piste.js et la course est piste.html.
  *
  * Clavier et manette : ← → d'un réglage à l'autre, ↑ ↓ dans la liste, Entrée ou A pour choisir, Échap ou B pour revenir, Start pour partir. */
 (function (PYR) {
@@ -42,6 +44,9 @@
   const initials = (n) => String(n || '?').split(/\s+/).filter(Boolean).map((w) => w[0]).slice(-2).join('').toUpperCase();
   const plain = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const set = (patch) => { S.p = P.write(P.choose(S.p, patch)); S.help = ''; render(); };
+
+  /** Le vélodrome : ses choix à la place de ceux de la route (jouer-piste.js). */
+  const Pi = PYR.jouerPiste({ S, h, IMG, set, open: (t, s) => open(t, s), segments: (l) => segments(l), pelotons: () => pelotons(), sexe: () => S.sexe || P.pisteSex(S.p), mine: (pick) => mineRows(pick), proRow: (it, on) => proRow(it, on), colors: (k) => colors(k) });
 
   /* ---------- parcours ---------- */
 
@@ -88,7 +93,8 @@
   const WT = PYR.worldTour;
   /** Bascule « Mes parcours » / « World Tour » (et les saisons) en tête de liste. */
   const segments = (list) => h('div', { class: 'segments', role: 'group' }, list.map(([name, on, act]) => h('button', { type: 'button', 'aria-pressed': String(on), onclick: act }, name)));
-  const sources = (wt) => segments([['Mes parcours', !wt, () => open('route', 'miens')], ['World Tour', wt, () => open('route', 'wt')]]);
+  const sources = (on) => segments([['Mes parcours', !on, () => open('route', 'miens')], WT && WT.seasons().length ? ['World Tour', on === 'wt', () => open('route', 'wt')] : null, ['Vélodrome', on === 'piste', () => open('route', 'piste')]].filter(Boolean));
+  const fromPiste = () => h('div', { class: 'rangs' }, sources('piste'));
   const ART = { plat: 'campagne', vallonne: 'marmottes', montagne: 'col' };
   function sparkArt(e) {
     const a = WT.spark(e), s = document.createElementNS(SVG, 'svg'), path = document.createElementNS(SVG, 'path');
@@ -137,7 +143,7 @@
     opts.push({ links: [['Tracés d’après '], ['cyclingstage.com', 'https://www.cyclingstage.com/'], [', relief '], ['Terrain Tiles', 'https://registry.opendata.aws/terrain-tiles/'], [', météo '], ['Open-Meteo.com', 'https://open-meteo.com/'], [' (CC BY 4.0), calendrier '], ['Wikipédia', 'https://en.wikipedia.org/wiki/2026_UCI_World_Tour'], [' (CC BY-SA).']] });
     const n = R.reduce((a, r) => a + r.etapes.filter(WT.playable).length, 0);
     return { title: `World Tour ${y}`, say: `${n} parcours, avec la météo du jour de course.`, bg: 'peloton', search: 'Chercher une épreuve ou une ville', opts,
-      extra: () => h('div', { class: 'rangs' }, sources(true), segments(WT.seasons().map((v) => [String(v), v === y, () => { S.wtYear = v; render(); }]))) };
+      extra: () => h('div', { class: 'rangs' }, sources('wt'), segments(WT.seasons().map((v) => [String(v), v === y, () => { S.wtYear = v; render(); }]))) };
   }
   function panelEpreuve(y, id) {
     const r = WT.race(y, id);
@@ -166,7 +172,8 @@
 
   function panelRoute() {
     if (seance()) return panelSeance();
-    const cur = P.route(S.p), curId = cur.id;
+    if (S.sub === 'piste' || (Pi.on() && !S.sub)) return Pi.panelEpreuve(fromPiste);
+    const cur = P.route(S.p), curId = Pi.on() ? '' : cur.id;
     if (WT && WT.seasons().length) {
       const m = /^wt:(\d+):(\w+)$/.exec(S.sub || '');
       if (S.sub === 'wt') return panelCalendrier();
@@ -177,7 +184,7 @@
     const mine = C.items('route').map(row), demos = P.demos().map(row);
     const opts = mine.length ? mine.concat([{ head: 'Parcours du jeu' }], demos) : demos;
     return {
-      title: 'Choisis ton parcours', say: `${cleanName(cur)}. ${routeInfo(cur).say}.`, bg: routeView(cur), search: mine.length > 8 ? 'Chercher un parcours' : '', extra: WT && WT.seasons().length ? () => h('div', { class: 'rangs' }, sources(false)) : null,
+      title: 'Choisis ton parcours', say: `${cleanName(cur)}. ${routeInfo(cur).say}.`, bg: routeView(cur), search: mine.length > 8 ? 'Chercher un parcours' : '', extra: () => h('div', { class: 'rangs' }, sources('')),
       opts: opts.concat([{ id: 'seances', name: 'Suivre une séance d’entraînement', say: 'La course s’écrit à partir de tes intervalles', icon: 'pedales', href: ROOT + 'Entrainer/index.html' }, { id: 'new', name: 'Ajouter un parcours', say: 'Le tracer, ou ouvrir un fichier GPX', icon: 'route', href: ROOT + 'PaceYourRide/bibliotheque.html' }]),
     };
   }
@@ -190,14 +197,23 @@
     return [w ? fmt(w, w % 1 ? 1 : 0) + ' kg' : '', f ? fmt(f) + ' W au seuil' : ''].filter(Boolean).join(', ') || 'Profil à compléter dans Préparer';
   }
   /** Femmes ou hommes, dans le choix d'une équipe ou d'une star : le peloton regardé, au départ celui du coureur ou de l'équipe choisis. */
-  const peloton = () => S.sexe || own();
+  const peloton = () => S.sexe || (Pi.on() ? P.pisteSex(S.p) : own());
   const pelotons = () => h('div', { class: 'rangs' }, segments([['Femmes', 'f'], ['Hommes', 'm']].map(([t, x]) => [t, peloton() === x, () => { S.sexe = x; render(); }])));
   const proSay = (it) => `${PYR.pros.TEAMS[it.pro.team] || ''}, ${it.pro.typeLabel.toLowerCase()}, ${fmt(it.pro.wkg, 1)} W par kilo`;
   const team = () => (S.p.team.on ? TG.findTeam(S.p.team.team) : null);
   const riderName = (it) => (it ? cleanName(it) || 'Toi' : 'Toi');
   const proRow = (it, on) => ({ id: it.id, name: it.name, say: proSay(it), letters: initials(it.name), color: PYR.pros.TEAM_COLORS[it.pro.team], photo: it.name, on, act: () => { S.sub = null; set({ athlete: it.id, team: Object.assign({}, S.p.team, { on: false }) }); } });
 
+  /** Tes coureurs (Préparer), ou « Toi » quand il n'y en a pas ; pick : l'un d'eux est-il celui qui roule. */
+  function mineRows(pick) {
+    const cur = P.athlete(S.p), curId = P.athleteId(S.p), solo = () => Object.assign({}, S.p.team, { on: false });
+    const mine = C.items('athlete').map((it) => ({ id: it.id, name: riderName(it), say: riderSay(it), photoSrc: it.data.rider && it.data.rider.avatar, letters: initials(riderName(it)), on: pick && it.id === curId, act: () => set({ athlete: it.id, team: solo() }) }));
+    if (!mine.length) mine.push({ id: '', name: 'Toi', say: '72 kg, 250 W au seuil : à régler dans Préparer', img: IMG('heros'), on: pick && !cur, act: () => set({ athlete: '', team: solo() }) });
+    return mine;
+  }
+
   function panelCoureur() {
+    if (Pi.on()) return Pi.panelCoureur();
     const t = team(), cur = P.athlete(S.p), curId = P.athleteId(S.p);
     if (S.sub === 'equipes') {
       return { title: 'Choisis ton équipe', say: peloton() === 'f' ? 'Tu mènes huit coureuses, et tu passes de l’une à l’autre en course.' : 'Tu mènes huit coureurs, et tu passes de l’un à l’autre en course.', bg: 'peloton', back: true, extra: pelotons, opts: TG.teams(peloton()).map((x) => ({
@@ -208,8 +224,7 @@
       const all = PYR.pros.all(peloton()).slice().sort((a, b) => b.pro.level - a.pro.level || b.pro.wkg - a.pro.wkg);
       return { title: 'Choisis une star', say: `${all.length} ${peloton() === 'f' ? 'coureuses' : 'coureurs'} du World Tour, avec leur puissance estimée.`, bg: 'peloton', back: true, extra: pelotons, search: 'Chercher un nom ou une équipe', opts: all.map((it) => proRow(it, !t && it.id === curId)) };
     }
-    const mine = C.items('athlete').map((it) => ({ id: it.id, name: riderName(it), say: riderSay(it), photoSrc: it.data.rider && it.data.rider.avatar, letters: initials(riderName(it)), on: !t && it.id === curId, act: () => set({ athlete: it.id, team: Object.assign({}, S.p.team, { on: false }) }) }));
-    if (!mine.length) mine.push({ id: '', name: 'Toi', say: '72 kg, 250 W au seuil : à régler dans Préparer', img: IMG('heros'), on: !t && !cur, act: () => set({ athlete: '', team: Object.assign({}, S.p.team, { on: false }) }) });
+    const mine = mineRows(!t);
     if (!t && cur && cur.pro && !mine.some((o) => o.id === cur.id)) mine.unshift(proRow(cur, true));
     return {
       title: 'Choisis ton coureur', say: t ? `${t.name} : tu mènes ${S.p.team.riders.length || 8} ${t.sex === 'f' ? 'coureuses' : 'coureurs'}.` : `${riderName(cur)}. ${cur ? riderSay(cur) : '72 kg, 250 W au seuil'}.`, bg: t ? 'peloton' : 'heros',
@@ -244,14 +259,16 @@
     return [{ id: 'couleur', label: 'Couleur' }].concat(parts, C.items(kind).length ? [{ id: 'biblio', label: of === 'velo' ? 'Mes vélos' : 'Mes tenues' }] : []);
   }
   const gearName = (st, id) => { const o = Kit.options(Kit.PARTS.find((x) => x.id === id)).find((x) => Kit.isOn(st, x)); return o ? o.name : 'Réglage à toi'; };
+  const done = () => h('button', { type: 'button', class: 'retour fin', 'aria-label': 'Retour aux réglages de la partie', onclick: () => open(S.avant || 'route') }, ico('retour'), 'Retour');
   function panelMateriel() {
+    if (Pi.on()) return Pi.panelMateriel(() => h('div', { class: 'rangs' }, done()));
     const of = S.sub === 'velo' ? 'velo' : 'tenue', tabs = gearTabs(of), tab = tabs.find((t) => t.id === S.part) || tabs[0], st = P.kit(S.p), t = team();
     const locked = tab.id === 'couleur' && of === 'tenue' && t;
     const opts = locked ? [] : tab.id === 'couleur' ? colors(of === 'velo' ? 'paint' : 'jersey') : tab.id === 'biblio' ? fromLibrary(of === 'velo' ? 'bike' : 'outfit')
       : Kit.options(tab.part).map((o) => ({ id: `${o.cat}-${o.id}`, name: o.name, say: [o.desc, o.mass ? `${String(o.mass).replace('.', ',')} kg` : ''].filter(Boolean).join(' '), on: Kit.isOn(st, o), act: () => setGear({ items: Kit.withItem(S.p.gear.items, o) }) }));
     return { title: 'Ta tenue et ton vélo', say: `${gearName(st, 'clothing')}, ${gearName(st, 'frame')}. Le matériel change ta masse, ton aérodynamisme et ton roulement.`, bg: 'heros', opts, kind: tab.id === 'couleur' ? 'teintes' : 'sobre',
       empty: locked ? `En équipe, tes coureurs portent le maillot de ${t.name}. Tu peux choisir la coupe, le casque et le reste.` : '',
-      extra: () => h('div', { class: 'rangs' }, h('button', { type: 'button', class: 'retour fin', 'aria-label': 'Retour aux réglages de la partie', onclick: () => open(S.avant || 'route') }, ico('retour'), 'Retour'), segments([['Tenue', of === 'tenue', () => open('materiel', 'tenue')], ['Vélo', of === 'velo', () => open('materiel', 'velo')]]),
+      extra: () => h('div', { class: 'rangs' }, done(), segments([['Tenue', of === 'tenue', () => open('materiel', 'tenue')], ['Vélo', of === 'velo', () => open('materiel', 'velo')]]),
         h('div', { class: 'puces', role: 'group', 'aria-label': 'Partie à changer' }, tabs.map((x) => h('button', { type: 'button', 'aria-pressed': String(x === tab), onclick: () => { S.part = x.id; render(); } }, x.label)))) };
   }
 
@@ -267,6 +284,7 @@
     const first = t && C.find('athlete', S.p.team.riders[0] || TG.defaultSelection(t.id)[0]), who = first && first.name ? first.name : st.rider.name || '';
     const msg = { pyr3d: 1, type: 'gear', name: String(who), gear: PYR.gearArt.gear3d({ rider: Object.assign({}, st.rider, t ? { sex: t.sex } : {}), bike: st.bike, picks: st.shop }), color: t ? t.color : P.jersey(S.p) || Kit.JERSEYS[0][0], bikeColor: S.p.gear.paint, bg: STUDIO, dark: true,
       shift: tall ? [0, 0.32] : innerHeight <= 520 ? [0.22, 0.09] : [0.2, 0.05], dist: tall ? 10 : 4.3 };
+    if (Pi.on()) { const me = P.pisteMe(S.p); Object.assign(msg, { name: me.name, gear: P.pisteGear(S.p), color: me.color, bikeColor: '' }); }
     const key = JSON.stringify(msg);
     if (key !== V3.sent) { V3.sent = key; V3.frame.contentWindow.postMessage(msg, '*'); }
   }
@@ -316,6 +334,7 @@
     return r || { custom: true, name: `${S.p.bots} ${versus() === 'f' ? 'coureuse' : 'coureur'}${S.p.bots > 1 ? 's' : ''}`, say: LEVEL[S.p.level], img: 'peloton' };
   }
   function panelRivaux() {
+    if (Pi.on()) return Pi.panelRivaux();
     const now = rivals(), t = team();
     const opts = t
       ? TEAM_RIVALS.map(([n, name, say, img]) => ({ id: 't' + n, name, say, img: IMG(img), on: S.p.team.opp === n && !isGrand(), act: () => set({ team: crew(S.p.team, false, n) }) })).concat({ id: 'grand', name: 'Le grand départ', say: grandSay(), img: IMG('peloton'), on: isGrand(), act: () => set({ team: crew(S.p.team, true) }) })
@@ -366,7 +385,7 @@
   function panelPedales() {
     const t = S.p.source === 'trainer';
     return { title: 'Comment roules-tu ?', bg: 'heros', say: t ? 'Tes vrais watts font avancer ton coureur.' : seance() ? 'Sans home trainer, ton coureur suit la séance tout seul : pour la regarder ou l’essayer.' : 'Tu doses l’effort à l’écran, au clavier ou à la manette.', extra: t ? trainerBox : null,
-      opts: [{ id: 'trainer', name: 'Home trainer', say: seance() && seance().erg ? 'La séance règle la résistance' : 'La pente règle la résistance', img: IMG('heros'), on: t, act: () => set({ source: 'trainer' }) },
+      opts: [{ id: 'trainer', name: 'Home trainer', say: seance() && seance().erg ? 'La séance règle la résistance' : Pi.on() ? 'L’air et l’abri règlent la résistance' : 'La pente règle la résistance', img: IMG('heros'), on: t, act: () => set({ source: 'trainer' }) },
         { id: 'avatar', name: 'Écran et boutons', say: seance() ? 'La séance se roule toute seule' : 'Tu doses la puissance au pouce', img: IMG('marmottes'), on: !t, act: () => set({ source: 'avatar' }) }]
         .concat(t && seance() ? [{ head: 'Résistance pendant la séance' }, { id: 'erg', name: 'Puissance imposée', say: 'Le home trainer te met à la cible (mode ERG)', icon: 'pedales', on: seance().erg, act: () => set({ seance: Object.assign({}, seance(), { erg: true }) }) },
           { id: 'pente', name: 'Pente réelle', say: 'À toi de tenir la cible, avec tes vitesses', icon: 'route', on: !seance().erg, act: () => set({ seance: Object.assign({}, seance(), { erg: false }) }) }] : []) };
@@ -376,8 +395,8 @@
 
   function panelReglages() {
     const page = `${ROOT}${P.game(S.p).dir}/index.html`, cl = PYR.cloud.status();
-    return { title: 'Réglages', say: `Pour la partie en style ${styleName()}.`, bg: P.route(S.p) ? routeView(P.route(S.p)) : 'col', opts: [
-      { id: 'details', name: 'Météo, départ et règles', say: 'Temps, décompte, alimentation, aides', icon: 'reglage', href: page },
+    return { title: 'Réglages', say: `Pour la partie en style ${styleName()}.`, bg: Pi.on() ? 'velodrome' : P.route(S.p) ? routeView(P.route(S.p)) : 'col', opts: [
+      Pi.on() ? null : { id: 'details', name: 'Météo, départ et règles', say: 'Temps, décompte, alimentation, aides', icon: 'reglage', href: page },
       team() ? { id: 'effectif', name: 'Effectif et rôles', say: 'Qui part, et qui roule pour qui', icon: 'rivaux', href: page + '#gs-team-sec' } : null,
       { id: 'creer', name: 'Créer une course en direct', say: 'Tes amis te rejoignent avec un lien', icon: 'direct', act: () => go({ do: 'live-create' }) },
       { id: 'joindre', name: 'Rejoindre une course en direct', say: 'Avec le lien ou le code reçu', icon: 'direct', act: () => go({ do: 'live-join' }) },
@@ -395,8 +414,9 @@
 
   function tileText(k) {
     const cur = P.route(S.p), t = team(), a = P.athlete(S.p);
-    return { route: seance() ? ['Séance', seance().w.name] : ['Parcours', cur.wt ? cur.name.replace(/ :.*?(, \d+ derniers km)?$/, '$1') : cleanName(cur)], coureur: ['Coureur', t ? t.name : riderName(a)], materiel: ['Tenue, vélo', gearName(P.kit(S.p), 'frame')], rivaux: ['Adversaires', rivals().name], style: ['Style', styleName()],
+    const own = { route: seance() ? ['Séance', seance().w.name] : ['Parcours', cur.wt ? cur.name.replace(/ :.*?(, \d+ derniers km)?$/, '$1') : cleanName(cur)], coureur: ['Coureur', t ? t.name : riderName(a)], materiel: ['Tenue, vélo', gearName(P.kit(S.p), 'frame')], rivaux: ['Adversaires', rivals().name], style: ['Style', styleName()],
       vr: ['Casque VR', S.p.vr ? 'Avec casque' : 'Sans casque'], pedales: ['Pédales', S.p.source === 'trainer' ? (power().state === 'on' ? 'Home trainer relié' : 'Home trainer') : 'Écran et boutons'] }[k];
+    return Pi.on() ? Pi.tile(k, own) : own;
   }
 
   function background(name) {
@@ -470,7 +490,7 @@
 
   async function go(params) {
     if (S.frame) return;
-    if (params) S.p = Object.assign({}, S.p, { seance: null });          // une course en direct se court sur un parcours, pas sur une séance
+    if (params) S.p = Object.assign({}, S.p, { seance: null, piste: null });          // une course en direct se court sur un parcours, pas sur une séance
     S.p = P.write(S.p);
     if (S.p.source === 'trainer' && power().state !== 'on') {
       if (!(await link(power().canReconnect ? 'again' : 'service'))) { S.tab = 'pedales'; S.sub = null; render(); return; }
@@ -478,9 +498,9 @@
     const G = P.game(S.p), q = new URLSearchParams(Object.assign({ partie: 1 }, params || { start: 1 }));
     await PYR.kv.flush().catch(() => {});
     fullscreen();
-    const cur = P.route(S.p), wait = h('div', { class: 'attente', role: 'status' }, h('h2', null, seance() ? seance().w.name : cleanName(cur)), h('p', null, 'Le monde se construit…'), PYR.velo());
-    wait.style.backgroundImage = `url("${IMG(routeView(cur))}")`;
-    const f = S.frame = h('iframe', { title: 'La course', src: `${ROOT}${G.dir}/course.html?${q}`, allow: 'autoplay; fullscreen; bluetooth; xr-spatial-tracking; gamepad; gyroscope; accelerometer; screen-wake-lock; clipboard-write; vibrate' });
+    const cur = P.route(S.p), wait = h('div', { class: 'attente', role: 'status' }, h('h2', null, Pi.on() ? Pi.title() : seance() ? seance().w.name : cleanName(cur)), h('p', null, 'Le monde se construit…'), PYR.velo());
+    wait.style.backgroundImage = `url("${IMG(Pi.on() ? 'velodrome' : routeView(cur))}")`;
+    const f = S.frame = h('iframe', { title: 'La course', src: `${ROOT}${G.dir}/${P.page(S.p)}?${q}`, allow: 'autoplay; fullscreen; bluetooth; xr-spatial-tracking; gamepad; gyroscope; accelerometer; screen-wake-lock; clipboard-write; vibrate' });
     const box = $('#course');
     D.clear(box); box.append(f, wait); box.hidden = false;
     showroom();

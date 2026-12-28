@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<!-- author : Hugo Joudrier-Faure -->
+<!-- La course sur piste, dans le vélodrome : keirin, omnium, course aux points, scratch, tempo, élimination. Ouverte par l'écran de jeu (Jouer/) ; commandes et
+     déroulé dans Commun/js/jeu/piste-jeu.js, écran dans hud-piste.js, monde dans monde/js/velodrome.js. -->
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#181428">
+  <title>Vélodrome — Wattlas</title>
+  <meta name="description" content="Keirin, omnium, course aux points, scratch, tempo et élimination dans un vélodrome en 3D, au téléphone, sur ordinateur ou avec un casque VR.">
+  <link rel="icon" href="../Commun/img/marque/course.svg" type="image/svg+xml">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="../Jouer/jeu.webmanifest">
+  <link rel="stylesheet" href="../Commun/css/plein.css">
+  <link rel="stylesheet" href="../Commun/css/hud3d.css">
+  <link rel="stylesheet" href="../Commun/css/piste.css">
+</head>
+<body>
+  <main id="vue"></main>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <script src="../Commun/js/boot.js" data-app="piste"></script>
+</body>
+</html>
