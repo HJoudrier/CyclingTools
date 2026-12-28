@@ -6,7 +6,7 @@
 (function (PYR) {
   'use strict';
 
-  const D = PYR.dom, U = PYR.util, C = PYR.libCache, L = PYR.library, E = PYR.editeurAthlete, WT = PYR.worldTour, K = PYR.pistards, A = PYR.editeurValeurs, { h, svg, $, $$ } = D, fmt = U.fmt;
+  const D = PYR.dom, U = PYR.util, C = PYR.libCache, L = PYR.library, E = PYR.editeurAthlete, WT = PYR.worldTour, K = PYR.pistards, A = PYR.editeurValeurs, CV = PYR.editeurCourbes, { h, svg, $, $$ } = D, fmt = U.fmt;
   const VIEWS = {
     parcours: { kind: 'route', mine: 'Mes parcours', neuf: 'Nouveau parcours', none: 'Aucun parcours à toi pour l’instant.', start: 'Trace ton premier parcours', how: 'Touche la carte : la route se dessine en suivant les rues, avec son altitude. Tu peux aussi ouvrir un fichier GPX, ou partir d’un modèle.', search: 'Chercher un parcours' },
     athletes: { kind: 'athlete', mine: 'Mes athlètes', neuf: 'Nouvel athlète', none: 'Aucun athlète à toi pour l’instant.', start: 'Crée ton premier athlète', how: 'Son nom, son poids, un profil et un niveau suffisent. Tu peux aussi partir d’un coureur du World Tour ou d’un pistard.', search: 'Chercher un athlète' },
@@ -95,7 +95,8 @@
   function everything(r) {
     const v = A.read(r), row = (name, text, given) => h('div', { class: given ? null : 'devine' }, h('dt', null, name), h('dd', null, given ? text : '≈ ' + text));
     const part = (name, rows) => h('section', null, h('h2', null, name), h('dl', null, rows));
-    return h('div', { class: 'tout' }, h('p', null, 'Le signe ≈ marque une valeur estimée d’après les autres.'), A.VIEWS.map((w) => part(w.name, A.FIELDS.filter((f) => f.view === w.id).map((f) => row(f.name, A.show(f, v[f.id].v), v[f.id].given)))),
+    const curves = CV.LIST.map((c) => { const k = CV.chart(c.id); k.show(r); return k.el; });          // elles se tracent en arrivant à l'écran
+    return h('div', { class: 'tout' }, h('div', { class: 'courbes' }, curves), h('p', null, 'Le signe ≈ marque une valeur estimée d’après les autres.'), A.VIEWS.map((w) => part(w.name, A.FIELDS.filter((f) => f.view === w.id).map((f) => row(f.name, A.show(f, v[f.id].v), v[f.id].given)))),
       part('Records par durée', A.records(r).map((x) => row(x.name, `${fmt(x.v)} W`, x.given))));
   }
   function riderPane(it) {

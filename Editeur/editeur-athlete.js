@@ -7,7 +7,7 @@
 (function (PYR) {
   'use strict';
 
-  const U = PYR.util, D = PYR.dom, C = PYR.libCache, F = PYR.forge, A = PYR.editeurValeurs, { h } = D, fmt = U.fmt;
+  const U = PYR.util, D = PYR.dom, C = PYR.libCache, F = PYR.forge, A = PYR.editeurValeurs, K = PYR.editeurCourbes, { h } = D, fmt = U.fmt;
   const clone = (x) => JSON.parse(JSON.stringify(x)), division = (d) => d.label.replace(/ \(.*/, '');
 
   /* ---------- pages ---------- */
@@ -117,7 +117,8 @@
       const sure = A.SURE.includes(f.id), el = h('div', { class: 'valeur' }, h('div', { class: 'nom-valeur' }, h('b', null, f.name), sure ? null : [guess, back]), i ? h('span', { class: 'saisie' }, i, h('i', null, f.unit)) : pick, f.say ? h('small', null, f.say) : null);
       return { el, show(v, given) { el.classList.toggle('devine', !given); guess.hidden = given; back.hidden = !given; if (i) i.value = v; else for (const b of pick.children) b.setAttribute('aria-pressed', String(Number(b.dataset.v) === v)); } };
     };
-    const family = (v) => h('section', { class: 'famille', 'data-vue': v.id, role: 'tabpanel', 'aria-labelledby': 'onglet-' + v.id }, h('div', { class: 'valeurs' }, A.FIELDS.filter((f) => f.view === v.id).map((f) => (cells[f.id] = cell(f, (x) => put(f.id, x))).el)), v.id === 'puissance' ? records : null);
+    const curves = K.LIST.map((c) => Object.assign(K.chart(c.id), { view: c.view })), draw = () => { for (const c of curves) if (c.view === view) c.show(R); };          // seules les courbes à l'écran se redessinent
+    const family = (v) => h('section', { class: 'famille', 'data-vue': v.id, role: 'tabpanel', 'aria-labelledby': 'onglet-' + v.id }, curves.some((c) => c.view === v.id) ? h('div', { class: 'courbes' }, curves.filter((c) => c.view === v.id).map((c) => c.el)) : null, h('div', { class: 'valeurs' }, A.FIELDS.filter((f) => f.view === v.id).map((f) => (cells[f.id] = cell(f, (x) => put(f.id, x))).el)), v.id === 'puissance' ? records : null);
     const redraw = h('button', { type: 'button', class: 'filtre', onclick: () => { byHand({ records: F.recordsOf(R) }); real = false; show(); } }, 'Recalculer d’après ses puissances'), clear = h('button', { type: 'button', class: 'filtre', onclick: () => { byHand({ records: {} }); real = false; show(); } }, 'Tout effacer');
     const records = h('div', { class: 'records' }, h('h3', null, 'Records par durée'), h('p', null, 'La meilleure puissance tenue sur chaque durée. Une durée sans record est estimée d’après les autres.'),
       h('div', { class: 'valeurs' }, A.records(R).map((x) => { const c = cell({ id: x.d, name: x.name, unit: 'W', min: 10, max: 3000, step: 1, undo: 'Effacer' }, (v) => { byHand(A.setRecord(R, x.d, v)); real = true; show(); }); marks.push(c); return c.el; })), h('div', { class: 'gestes' }, redraw, clear));
@@ -128,6 +129,7 @@
       view = id; body.dataset.vue = id; body.scrollTop = 0;
       for (const b of tabs.children) { const on = b.dataset.v === id; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; if (on) { b.scrollIntoView({ block: 'nearest', inline: 'center' }); if (focus) b.focus(); } }
       for (const s of body.querySelectorAll('.famille')) s.hidden = s.dataset.vue !== id;
+      draw();
     }
     const web = h('div', { class: 'toile' }), numbers = h('div', { class: 'chiffres' }), rank = h('p', { class: 'rang' });
 
@@ -153,6 +155,7 @@
       rank.textContent = `${division(s.division)}. La toile compare cet athlète à cette catégorie.`;
       D.clear(numbers).append(...[[fmt(m.ftpKg, 1), 'W/kg'], [fmt(m.ftp), 'W au seuil'], [fmt(m.p5s), 'W sur 5 s']].map(([v, u]) => h('span', null, h('b', null, v), ' ' + u)));
       wipe.hidden = !real || !forged;
+      draw();
     }
     const wipe = h('p', { class: 'note' }, 'Ses records seront remplacés par ceux de ce profil.');
     const body = h('div', { class: 'corps' },
