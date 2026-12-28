@@ -1,0 +1,103 @@
+/* author : Hugo Joudrier-Faure */
+/* Virtual Ride 3D Réaliste — caméras du vélodrome, même interface que js/cameras.js (Director) : derrière le coureur, dans ses yeux, moto TV devant lui,
+   centre de la piste (la caméra tourne sur elle-même et suit au téléobjectif), tribunes, câble au-dessus de la piste, réalisation automatique ; et deux plans que
+   choisit la course : le vainqueur de face, la ligne d'arrivée. Aucune ne traverse la piste ni la balustrade. */
+import * as THREE from 'three';
+import { Spring, Trauma, sway } from './camkit.js';
+import { fovOf, PhotoCamera } from './post/photo.js';
+import { leanOf, plankOf } from './velodrome.js';
+import { RIM } from './velodrome-hall.js';
+
+export const TRACK_CAMERAS = [
+  { id: 'chase', name: 'Poursuite' }, { id: 'infield', name: 'Centre de la piste' }, { id: 'stands', name: 'Tribunes' }, { id: 'tv', name: 'De face' },
+  { id: 'cable', name: 'Caméra volante' }, { id: 'rider', name: 'Vue cycliste' }, { id: 'auto', name: 'Réalisation automatique' },
+];
+const RIG = { chase: [21, 0.0012], infield: [60, 0.0012], stands: [48, 0.001], tv: [46, 0.0018], cable: [30, 0.0012], rider: [15, 0.0028], face: [52, 0.0016], line: [40, 0.001] };
+const T = () => globalThis.PYR.velodrome, clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const _p = {}, _l = new THREE.Vector3(), _c = new THREE.Vector3(), _u = new THREE.Vector3(), _d = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+
+export class TrackDirector {
+  constructor(engine, world) {
+    this.engine = engine; this.world = world; this.cam = engine.camera; this.photo = engine.photo || new PhotoCamera();
+    this.index = 0; this.autoMode = 'chase'; this.autoT = 0; this.cut = true; this.scene = this.star = null; this.refused = false; this.shake = 0; this.time = 0;
+    this.trauma = new Trauma(); this.S = {}; for (const k of ['s', 'h', 'mm', 'roll', 'up', 'x', 'y', 'z', 'v', 'back']) this.S[k] = new Spring();
+    this.spot = 0; this.hot = 0;
+  }
+  get mode() { if (this.scene) return this.scene; const m = TRACK_CAMERAS[this.index].id; return m === 'auto' ? this.autoMode : m; }
+  get fov() { return this.cam.fov; }
+  name() { return TRACK_CAMERAS[this.index].name; }
+  play(scene, star) {
+    if (!scene) this.refused = false;
+    if (scene && this.refused) return;
+    if (scene !== this.scene || (scene === 'face' && this.star && star && star.id !== this.star.id)) this._cut();
+    this.scene = scene || null; this.star = scene === 'face' ? star : null;
+  }
+  next() { if (this.scene) { this.scene = this.star = null; this.refused = true; this._cut(); return; } this.index = (this.index + 1) % TRACK_CAMERAS.length; this._cut(); this.autoT = 0; }
+  set(id) { const i = TRACK_CAMERAS.findIndex((c) => c.id === id); if (i >= 0) { this.index = i; this._cut(); this.autoT = 0; } }
+  _cut() { this.cut = true; }
+  impulse(f) { this.trauma.add(f); }
+
+  /** Point de la piste à l'abscisse s, h m de planches, levé de up le long de la normale des planches (tilt : part de cette normale). */
+  _at(s, h, up, out, tilt = 0) {
+    const q = T().at(s, h, _p), b = h > 0 ? q.bank * tilt : 0;
+    return out.set(q.x - q.rx * Math.sin(b) * up, q.y + Math.cos(b) * up, q.z - q.rz * Math.sin(b) * up);
+  }
+
+  update(dt, f) {
+    this.time += dt;
+    const W = this.world, S = this.S, cam = this.cam, E = this.engine, V = T(), h = plankOf(f.s, f.lat || 0), v = f.v || 0;
+    if (!this.scene && TRACK_CAMERAS[this.index].id === 'auto') {
+      this.autoT -= dt;
+      if (this.autoT < 0) {
+        const L = this.hot > 0.6 ? ['chase', 'tv', 'infield', 'cable', 'chase'] : ['chase', 'infield', 'stands', 'tv', 'cable', 'infield', 'rider'], n = L.filter((x) => x !== this.autoMode);
+        this.autoMode = n[Math.floor(Math.random() * n.length)]; this.autoT = 7 + Math.random() * 8; this._cut();
+      }
+    }
+    const m = this.mode, R = RIG[m], cut = this.cut; let mm = R[0], roll = 0, near = 0.15;
+    if (cut) { S.s.set(0); S.h.set(h); S.v.set(v); S.roll.set(leanOf(f.s, h, v)); this.spot = (this.spot * 7 + 3) % 11; }
+    S.v.step(v, 3, dt); S.h.step(h, m === 'chase' ? 7 : 4, dt); S.roll.step(leanOf(f.s, h, v), 8, dt);
+    const lag = clamp((v - S.v.x) * 0.5, -1, 1.6), hs = S.h.x;
+    const me = this._at(f.s, h, 0.95, _l, 0.85);
+    if (m === 'rider') {
+      // les yeux du coureur : la tête penche avec le vélo, un peu moins
+      const lean = f.lean === undefined ? S.roll.x : f.lean, q = V.at(f.s, h, _p), head = 1.34 + 0.1 * (f.stand || 0);
+      _c.set(q.x + q.rx * Math.sin(lean) * head + q.tx * 0.13, q.y + Math.cos(lean) * head, q.z + q.rz * Math.sin(lean) * head + q.tz * 0.13);
+      this._at(f.s + 2.7 + v * 0.04, h, 0.22, _l, 0.8); roll = lean * 0.55; near = 0.08;
+    } else if (m === 'chase') {
+      // des coureurs dans sa roue : elle monte pour voir par-dessus
+      let n = 0; for (const o of (W.riders && W.riders.list) || []) { const d = f.s - o.s; if (d > 0.8 && d < 7.5 && Math.abs(o.lat - (f.lat || 0)) < 0.9) n++; }
+      const pk = cut ? S.up.set(Math.min(1, n / 2)) : S.up.step(Math.min(1, n / 2), 1.8, dt), back = 4.7 + 0.6 * lag + 0.03 * v + 0.9 * pk;
+      this._at(f.s - back, Math.max(0.2, hs + 0.15), 1.75 + 1.15 * pk, _c, 0.72);
+      this._at(f.s + 6 + 0.25 * v - 3 * pk, hs, 0.75, _l, 0.7); roll = S.roll.x * 0.42; mm = 21 - 2.2 * clamp((v - 13) / 8, 0, 1);
+    } else if (m === 'tv' || m === 'face') {
+      // de l'intérieur, sur la zone de sécurité : personne ne passe entre elle et lui
+      const far = m === 'face' ? 5.2 : 6.2;
+      this._at(f.s + far + 0.1 * v, -1.9, 1.25, _c); mm *= clamp((hs + 5) / 6, 0.95, 1.5); roll = -S.roll.x * 0.3;
+      if (cut) S.mm.set(mm);
+    } else if (m === 'infield') {
+      const ang = this.spot % 3 - 1; _c.set(ang * 11, 2.3, 2 * (this.spot % 2) - 1); const d = _c.distanceTo(me); mm = clamp(d * 1.75, 34, 95);
+    } else if (m === 'stands') {
+      // place assise dans les gradins, de l'autre côté de l'arrivée ou en haut du virage ; elle change à chaque plan
+      const s0 = [0, 62, 130, 190][this.spot % 4], q = V.at(s0, V.WIDTH, _p); _c.set(q.x + q.rx * 7, Math.max(q.y + 5.4, RIM - 1.6), q.z + q.rz * 7); mm = clamp(_c.distanceTo(me) * 1.05, 30, 85);
+    } else if (m === 'cable') {
+      // câble tendu au-dessus de la corde : elle glisse un peu derrière, plus haut
+      const q = V.at(f.s - 9, 0.2, _p); _c.set(q.x - q.rx * 4.2, 6.2, q.z - q.rz * 4.2); this._at(f.s + 1.5, hs, 0.6, _l, 0.6);
+    } else if (m === 'line') {
+      const q = V.at(9, 0, _p); _c.set(q.x - q.rx * 3.4, 1.9, q.z - q.rz * 3.4); this._at(-3, 1.6, 0.7, _l, 0.3); mm = 34;
+    }
+    if (cut) S.mm.set(mm); else S.mm.step(mm, 3, dt);
+    // suivi : les caméras posées visent avec un léger retard, comme un opérateur
+    const still = m === 'infield' || m === 'stands';
+    if (still) { if (cut) { S.x.set(_l.x); S.y.set(_l.y); S.z.set(_l.z); } _l.set(S.x.step(_l.x, 16, dt), S.y.step(_l.y, 9, dt), S.z.step(_l.z, 16, dt)); }
+    cam.position.copy(_c); cam.up.copy(UP);
+    const hand = R[1] * (1 + 2 * this.trauma.step(dt) * 9), t = this.time;
+    _d.copy(_l).sub(_c); const l = _d.length(); _u.crossVectors(_d, UP).normalize();
+    _l.addScaledVector(_u, l * hand * sway(t * 0.9, 1)).addScaledVector(UP, l * hand * sway(t * 0.8, 2));
+    cam.lookAt(_l); cam.rotateZ(-roll);
+    const fov = fovOf(S.mm.x);
+    cam.near = near; cam.fov = Math.abs(cam.fov - fov) > 0.02 ? fov : cam.fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    const P = this.photo; P.focal = S.mm.x; P.aperture = m === 'infield' || m === 'face' ? 2.8 : 4; P.shutter = 1 / 240; P.distort = 0; P.focus = _c.distanceTo(me);
+    if (cut) { E.cut = true; this.cut = false; }
+    return m;
+  }
+}

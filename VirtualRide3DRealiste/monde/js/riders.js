@@ -20,7 +20,7 @@ import { proFace, proTeam } from './pro-faces.js';
 import { KITS, KitSheets } from './team-kits.js';
 import { ponytailInverse, ponytailRest, Ponytail } from './hair.js';
 import { Crowd, CROWD_ROWS } from './rider-crowd.js';
-import { tier } from './quality.js';
+import { tier, HALL } from './quality.js';
 import { simplify } from './simplify.js';
 
 const MAXR = 192;             // coureurs dessinés au plus ; les lignes suivantes de la texture sont celles du public
@@ -149,7 +149,7 @@ export function paceOf(d, pace) {
 
 const detailOf = (Q) => (Q && Q.level !== undefined ? tier(Q, DETAIL, LIGHT, PAINTED) : DETAIL[1]);
 const myGear = (gear) => normGear(Object.assign({ frame: 'aero', wheels: 'c45' }, gear || {}));
-const botGear = (sex, kind) => normGear({ frame: kind ? 'climber' : 'aero', wheels: kind ? 'c45' : 'c65', position: 'hoods', helmet: 'road', clothing: 'fitted', glasses: 'sport', socks: 'classic', shoes: kind ? 'road' : 'carbon', sex });
+const botGear = (sex, kind) => (HALL ? normGear({ frame: 'piste', wheels: kind ? 'piste' : 'disc', position: 'drops', helmet: 'aero', clothing: 'skinsuit', glasses: 'sport', socks: 'aero', shoes: 'aero', sex }) : normGear({ frame: kind ? 'climber' : 'aero', wheels: kind ? 'c45' : 'c65', position: 'hoods', helmet: 'road', clothing: 'fitted', glasses: 'sport', socks: 'classic', shoes: kind ? 'road' : 'carbon', sex }));
 
 /** Recettes (js/figures.js) des corps que demanderont les coureurs, puis le public ; gear : l'équipement du joueur. */
 export function figuresFor(Q, gear) {
@@ -186,7 +186,7 @@ export class Riders {
     this._m = new THREE.Matrix4(); this._m2 = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._e = new THREE.Euler(0, 0, 0, 'YXZ');
     this._p = new THREE.Vector3(); this._p2 = new THREE.Vector3(); this._s = new THREE.Vector3(1, 1, 1);
     this._pq = {}; this._pq2 = {}; this._near = new Float32Array(16);
-    this._ctx = { cp: 280, grade: 0, kappa: 0, ahead: 0, wet: 0, feed: false, win: 0, toLine: 1e9, cel: undefined, again: false, flat: false, bottle: true };
+    this._ctx = { cp: 280, grade: 0, kappa: 0, ahead: 0, wet: 0, feed: false, win: 0, toLine: 1e9, cel: undefined, again: false, flat: false, bottle: true, fixed: false };
     // voile des rayons lancés (roues proches)
     this.veil = new Batch(this.group, veilGeometry(), veilMaterial(E), null, 48, [['aSpin', 4]]);
     this.veil.mesh.castShadow = this.veil.mesh.receiveShadow = false;
@@ -300,6 +300,13 @@ export class Riders {
     a.colSrc = '';
   }
 
+  /** Course sur piste : maillot national, et teint donné par le jeu (tone : rang de SKINS). */
+  _nation(a, o) {
+    a.natOf = o.nat; const key = 'N:' + o.nat; a.team = KITS[key] ? key : '';
+    if (!a.pro) a.skin = SKINS[Number.isInteger(o.tone) ? o.tone % SKINS.length : [0, 5, 1][a.h % 3]];
+    a.colSrc = '';
+  }
+
   // couleurs d'un coureur (recalculées si sa couleur change)
   _paint(a, o, isMe, sex) {
     const src = o.color + '|' + o.bikeColor + sex + isMe + o.kind;
@@ -360,11 +367,12 @@ export class Riders {
       const isMe = o.id === this.meId;
       if (!isMe && o._d > VIS_D) continue;
       const q = path.sample(o.s, this._pq), lat = o.lat || 0, v = Math.max(0, o.v || 0);
-      const x = q.x + q.rx * lat, z = q.z + q.rz * lat, y = q.y + 0.04 + (W.roadLift ? W.roadLift(o.s, lat) : 0), tx = q.tx, tz = q.tz, grade = q.grade;
+      const x = q.x + q.rx * lat, z = q.z + q.rz * lat, y = q.y + 0.04 + (W.roadLift ? W.roadLift(o.s, lat) : 0), tx = q.tx, tz = q.tz, grade = W.gradeAt ? W.gradeAt(o.s, lat, o.hdg) : q.grade;
       const a = this.state.get(o.id) || this._newState(o);
       const sex = o.sex === 'f' || (o.sex === undefined && this.meGear.sex === 'f') ? 'f' : 'm';
       const M = isMe && meM ? meM : this._botModel(sex, a.h % 3 === 0 ? 1 : 0);
       if (o.name !== a.faceOf || a.sex !== M.G.sex) this._face(a, o.name, M.G.sex);
+      if (o.nat !== undefined && a.natOf !== o.nat) this._nation(a, o);
       this._paint(a, o, isMe, M.G.sex);
       // cap, inclinaison dans les virages, pente
       const yaw0 = Math.atan2(tx, tz), turn = (s) => { const p = path.sample(s, this._pq2), d = Math.atan2(p.tx, p.tz) - yaw0; return d > Math.PI ? d - 2 * Math.PI : d < -Math.PI ? d + 2 * Math.PI : d; };
@@ -374,7 +382,7 @@ export class Riders {
       const at = attitude(a, o, dt, v, kappa, latV); // cap (a.steer) et inclinaison (a.roll), > 0 à droite
       a.v = v;
       C.cp = o.cp || 280; C.grade = grade; C.kappa = at.bend; C.ahead = turn(o.s + 7 + v * 1.3); C.wet = wet; C.bottle = !!M.layout.F.bottle && !M.plans.seat.elbows;
-      C.toLine = line === null ? 1e9 : line - o.s; C.win = 0;
+      C.fixed = !!M.layout.F.track; C.toLine = o.toLine !== undefined ? o.toLine : line === null ? 1e9 : line - o.s; C.win = 0;
       // course menée par le jeu : la place vient de lui (o.pl) ; avant la ligne, seul un gagnant bien détaché (4 s) célèbre. Sinon (démonstration) : le premier à la ligne
       if (o.fin !== undefined) C.win = o.pl === 1 || (!o.pl && !o.fin && o.id === this._lead && o.kind !== 'ghost' && v > 3 && lead - second > 4 * v) ? 1 : o.pl === 2 || o.pl === 3 ? 2 : 0;
       else if (C.toLine < 60 && C.toLine > -5) { if (!this.winner || this.winner.at < this.U.uTimeR.value - 600) { if (o.id === this._lead) this.winner = { id: o.id, at: this.U.uTimeR.value }; } C.win = this.winner && this.winner.id === o.id ? 1 : isMe ? 2 : 0; }

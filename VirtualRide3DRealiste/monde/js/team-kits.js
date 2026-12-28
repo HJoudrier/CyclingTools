@@ -153,6 +153,26 @@ Object.assign(KITS, {
     sleeve(b) { b.fill('#b01e2c'); b.band(-0.035, 0.02, '#161c38'); b.text('ROLAND', -0.11, 0.021, WHITE, { max: 0.11 }); } },
 });
 
+/** Maillot national d'une course sur piste, rangé dans KITS sous « N:FRA » : c = [nom, dominante, détail, troisième couleur]. */
+export function addNation(code, c) {
+  const key = 'N:' + code, dark = (x) => { const v = parseInt(String(x).slice(1), 16); return (0.299 * (v >> 16) + 0.587 * (v >> 8 & 255) + 0.114 * (v & 255)) < 140; };
+  if (KITS[key] || !Array.isArray(c)) return key;
+  const [, A, B, C, label = code] = c, ink = dark(A) ? WHITE : BLACK, h = [...code].reduce((n, x) => n * 31 + x.charCodeAt(0), 7) % 3;
+  KITS[key] = {
+    color: A, main: A, accent: B, helmet: h === 1 ? WHITE : A, bike: ['#17181b', A], shorts: dark(A) ? A : BLACK, collar: B, legText: [label, dark(A) ? WHITE : '#ffffff'],
+    name: { front(b) { b.text(label, 0.31, 0.05, ink, { max: 0.17 }); }, back(b) { b.text(label, 0.31, 0.05, ink, { max: 0.17 }); } },
+    torso(b) {
+      b.fill(A);
+      if (h === 0) { b.pair([[0, 0.17], [0.3, 0.27], [0.3, 0.225], [0, 0.125]], B); b.pair([[0, 0.125], [0.3, 0.225], [0.3, 0.195], [0, 0.095]], C); }
+      else if (h === 1) { b.band(0.19, 0.225, B); b.band(0.165, 0.19, C); b.side(0.13, B, -1, 0.165); }
+      else { b.side(0.105, B); b.side(0.13, C); b.band(0.215, 0.226, B); }
+    },
+    sleeve(b) { b.fill(h === 2 ? B : A); b.band(-0.075, -0.045, h === 2 ? A : B); b.band(-0.045, -0.02, C); },
+    leg(b) { b.band(-0.045, -0.02, B); b.band(-0.02, 0, C); },
+  };
+  return key;
+}
+
 /** Planche d'une équipe dans g (canevas carré de n points). */
 export function drawKit(g, n, code) {
   const K = KITS[code], px = n / KIT.SPAN, H = n / 2;

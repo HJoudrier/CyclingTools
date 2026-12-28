@@ -13,11 +13,14 @@ export const QUALITY = {
   ultra: { level: 2, label: 'Ultra', renderScale: 1, shadowFar: 1300, ao: true, maxDpr: 2, terrain: [520, 2200, 10000] },
 };
 
+/** Vélodrome (adresse : piste=) : une salle n'a ni ciel ni lointains ; le moteur léger la dessine à toutes les qualités, et dans un casque. */
+export const HALL = /[?&]piste=/.test((globalThis.location && globalThis.location.search) || '');
+
 /** Réglages d'une qualité dans le style choisi. Animé sur PC : le moteur léger, avec ce que la carte graphique peut faire de plus. `paint` : 0 en Moyenne
  *  (le détail du palier Portable), 1 en Haute, 2 en Ultra (leurs propres réglages, voir tier). */
-export function settings(name, anime = ANIME) {
+export function settings(name, anime = ANIME, hall = HALL) {
   const q = QUALITY[name];
-  if (!anime || !q || q.lite) return q;
+  if (!(anime || hall) || !q || q.lite) return q;
   return Object.assign({}, q, { level: 0, lite: 2, detail: 2, paint: q.level, ao: false, renderScale: 1, fps: 60, msaa: 4, maxPx: [1.6e6, 2.6e6, 5e6][q.level], vrPx: [2.6e6, 3.4e6, 5e6][q.level], maxDpr: [1, 1.5, 2][q.level], shadowFar: [200, 260, 320][q.level], terrain: [[260, 1000, 4200], [320, 1300, 5500], [420, 1700, 7500]][q.level] });
 }
 
@@ -49,7 +52,7 @@ export function chooseQuality(asked, saved, device) {
 }
 
 /** Partie jouée au casque : seul le moteur léger en a un ; en style réaliste, une qualité du moteur complet devient « portable ». */
-export const headsetQuality = (name, anime = ANIME) => (settings(name, anime).lite ? name : 'portable');
+export const headsetQuality = (name, anime = ANIME, hall = HALL) => (settings(name, anime, hall).lite ? name : 'portable');
 
 /** Description de l'appareil pour autoQuality ; gl : un contexte WebGL déjà ouvert. */
 export function readDevice(gl) {

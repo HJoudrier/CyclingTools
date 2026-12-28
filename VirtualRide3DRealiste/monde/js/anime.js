@@ -59,6 +59,9 @@ let pal = paletteFor();
 /** Prend la palette du moment (js/atmosphere.js, à chaque image). */
 export function setPalette(s) { pal = paletteFor(s); return pal; }
 
+/** Palette toute faite (js/hall-atmosphere.js : une salle n'a ni soleil ni météo). */
+export function usePalette(p) { pal = p; }
+
 /** Range la palette dans les uniformes, divisée par l'exposition k de l'image. */
 export function animeExpose(k) {
   const s = 1 / Math.max(k, 1e-6), put = (u, c) => u.value.set(c[0] * s, c[1] * s, c[2] * s);

@@ -102,6 +102,7 @@ export const ZONES = {
   vallee: { rt: 1.6, pre: 0.11, echoes: [[0.42, 0.5], [0.71, 0.34], [1.12, 0.22]], damp: 0.88, dens: 0.35, wet: 0.16 },
   village: { rt: 0.95, pre: 0.012, echoes: [[0.021, 0.8], [0.034, 0.7], [0.055, 0.5], [0.083, 0.35]], damp: 0.55, dens: 1, wet: 0.22 },
   foret: { rt: 0.8, pre: 0.02, echoes: [], damp: 0.9, dens: 0.7, wet: 0.12 },
+  salle: { rt: 2.3, pre: 0.03, echoes: [[0.11, 0.5], [0.19, 0.4], [0.31, 0.25]], damp: 0.7, dens: 1, wet: 0.30 },      // vélodrome couvert
   pont: { rt: 1.5, pre: 0.006, echoes: [[0.014, 0.9], [0.023, 0.8], [0.041, 0.6]], damp: 0.35, dens: 1, wet: 0.30 },
 };
 

@@ -94,6 +94,7 @@ export class Crowd {
       this.models.push(M);
     }
     this.flags = new Flags(world.engine, group, U, 160, rows.prev);
+    if (world.hall) this.flags.mesh.castShadow = false;
     this.flags.uRest.value.set(REST.hdR.x, REST.hdR.y, REST.hdR.z, 0);
     for (let k = 0; k < CROWD_ROWS; k++) rows.state(rows.first + k, { effort: ACTS[k] === 'crie' || ACTS[k] === 'saute' ? 0.5 : 0.15, seed: (k * 0.6180339) % 1, jaw: ACTS[k] === 'crie' ? 0.2 : ACTS[k] === 'leve' || ACTS[k] === 'saute' ? 0.12 : 0 });
     // axe de la hampe dans le repère de repos de la main : dressé, un peu vers l'avant, au milieu du geste
@@ -151,7 +152,7 @@ export class Crowd {
       _q.setFromAxisAngle(_up, c.yaw);
       _m.compose(_p.set(c.x, c.gy, c.z), _q, _s.set(c.wide, c.tall, c.wide));
       if (see) L.push(_m, c.vals);
-      M.shade.push(sun, _m, c.vals);
+      if (!c.flat) M.shade.push(sun, _m, c.vals);
       if (c.flag) this.flags.push(_m, c.flag[0], c.vals.aWho[0], B.handR, c.phase, c.flag[1]);
     }
     for (const M of this.models) for (const k in M) M[k].end();

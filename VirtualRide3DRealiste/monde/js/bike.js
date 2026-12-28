@@ -18,11 +18,14 @@ const FRAMES = {
   tt: { st: 0.79, seat: 0.2126, saddleZ: -0.215, ht: 0.80, hb: [0.66, 0.422], k: 1.1, prof: 2.7, stays: 0.58, bar: 'tt', bottle: false, hug: 0.02 },
   gravel: { st: 0.76, ht: 0.90, hb: [0.71, 0.407], k: 1.15, flare: 0.045 },
   mtb: { st: 0.74, ht: 0.88, hb: [0.73, 0.41], k: 1.4, bar: 'flat', fork: 'susp' },
+  // piste : ni frein, ni dérailleur, ni bidon ; cadre profilé, arrière très court, poste de pilotage bas
+  piste: { st: 0.80, ht: 0.815, k: 1.05, prof: 2.4, stays: 0.6, bar: 'drop', bottle: false, track: true },
   city: { st: 0.75, ht: 0.92, k: 1.15, bar: 'city', fenders: true, rack: true },
 };
 const WHEELS = {
   tri: { depth: 0.045, carbon: true, spokes: 20 }, box: { depth: 0.018, alu: true, spokes: 32, cross: true }, alu: { depth: 0.025, alu: true, dark: true, spokes: 24, cross: true },
   climb: { depth: 0.03, carbon: true, spokes: 24 }, c45: { depth: 0.045, carbon: true, spokes: 20 }, c65: { depth: 0.06, carbon: true, spokes: 20 },
+  piste: { rear: 'lenticular', front: 'batons' }, batons: { depth: 0.055, carbon: true, blades: 5 },      // roues de piste : pleine derrière, à bâtons devant
   c80: { depth: 0.08, carbon: true, spokes: 18 }, disc: { rear: 'lenticular', front: 'c80' }, gravel: { depth: 0.025, alu: true, dark: true, spokes: 28, cross: true, wide: true },
 };
 const TIRES = { race: { r: 0.016, wall: [0.45, 0.3, 0.16] }, road: { r: 0.018 }, tubeless: { r: 0.019 }, training: { r: 0.02 }, gravel: { r: 0.029, wall: [0.4, 0.28, 0.15], knobs: 0.006 }, mtb: { r: 0.035, knobs: 0.01 } };
@@ -108,6 +111,7 @@ export const WRIST = 0.07;
  */
 export function gripFrames(L, grip, co) {
   const F = L.F, ck = L.cockpit, { by, bz } = ck, road = !!ck.dropBar;
+  if (road && F.track && grip === 'hoods') grip = 'drops';      // cintre de piste : pas de cocottes
   let k, C, out, dir, off;                                    // C : point tenu ; out : dos de la main ; dir : vers les doigts ; off : C dans le repère de la main
   if (road && grip === 'drops') {
     // le creux : là où le cintre redescend, sous la cocotte
@@ -194,7 +198,7 @@ export function plan(L, posId, stand, morph) {
     while (a > 0.2 && Math.hypot(h.x - M.shoulderX, h.y - pelvis.y - TORSO * Math.sin(a), h.z - pelvis.z - TORSO * Math.cos(a)) > far) a -= 0.01;
   }
   const shoulder = V(0, pelvis.y + TORSO * Math.sin(a), pelvis.z + TORSO * Math.cos(a));
-  return { pelvis, shoulder, hands: grips.map(palmOf), elbows, grips, drops: ck.dropBar && (P.grip === 'hoods' || P.grip === 'tops') ? gripFrames(L, 'drops', null) : null, pro: !!P.pro, tuckK: P.tuckK || 1, clipOns: co };
+  return { pelvis, shoulder, hands: grips.map(palmOf), elbows, grips, drops: ck.dropBar && !L.F.track && (P.grip === 'hoods' || P.grip === 'tops') ? gripFrames(L, 'drops', null) : null, pro: !!P.pro, tuckK: P.tuckK || 1, clipOns: co };
 }
 
 /* ---------------------------------------------------------------- constructeur de géométrie */
@@ -350,10 +354,10 @@ class GB {
 function spokeInfo(spec, tire, front) {
   if (!front && spec.rear === 'lenticular') return { r: 0, n: 0 };
   const W = spec.rear ? WHEELS[front ? spec.front : 'c80'] : spec;
-  return { r: R - (TIRES[tire] || TIRES.road).r * 1.6 - (W.depth || 0.025), n: W.spokes || 24, dark: !!W.carbon };
+  return { r: R - (TIRES[tire] || TIRES.road).r * 1.6 - (W.depth || 0.025), n: W.blades ? 0 : W.spokes || 24, dark: !!W.carbon };
 }
 
-function wheel(spec, tire, front, wide) {
+function wheel(spec, tire, front, wide, track) {
   const g = new GB();
   const c = V(0, 0, 0);
   const T = TIRES[tire] || TIRES.road;
@@ -396,7 +400,9 @@ function wheel(spec, tire, front, wide) {
     const full = prof.concat(prof.slice(0, -1).reverse().map(([r, x]) => [r, -x]));
     g.lathe(full, [rimMat], turn || 84, c, null, turn > 0);
     // rayons (pas au loin) : plats sur les roues de carbone, croisés sur les roues classiques ; écrous et valve
-    const n = LOW ? 0 : W.spokes || 24;
+    // bâtons de carbone : profil d'aile, larges au moyeu, fins à la jante
+    for (let s = 0; s < (W.blades || 0); s++) { const a = s / W.blades * Math.PI * 2, d = V(0, Math.cos(a), Math.sin(a)); g.tube([d.clone().multiplyScalar(0.012), d.clone().multiplyScalar(0.07), d.clone().multiplyScalar(inner * 0.6), d.clone().multiplyScalar(inner + 0.006)], [0.013, 0.0105, 0.0085, 0.0095], 0, MAT.rimC, LOW > 1 ? 6 : 10, 3.2); }
+    const n = LOW || W.blades ? 0 : W.spokes || 24;
     const hubR = 0.0205;
     for (let s = 0; s < n; s++) {
       const a = (s / n) * Math.PI * 2;
@@ -413,6 +419,11 @@ function wheel(spec, tire, front, wide) {
     g.lathe([[0.004, -0.047], [0.0105, -0.046], [0.011, -0.034], [0.0225, -0.0325], [0.0225, -0.0285], [0.0125, -0.024], [0.0105, 0], [0.0125, 0.024], [0.0225, 0.0285], [0.0225, 0.0325], [0.011, 0.034], [0.0105, 0.046], [0.004, 0.047]].reverse(), [MAT.darkMetal], 22, c);
   }
   // disque de frein (à gauche du coureur : x > 0) et cassette (à droite, le grand pignon contre les rayons)
+  if (track) {      // moyeu de piste : un seul pignon, vissé, sans disque
+    if (lent || !front) g.tube([V(-0.045, 0, 0), V(-0.0515, 0, 0)], 0.022, 0.02, MAT.darkMetal, 16);
+    if (!front) g.annulus(-0.0515, 0.0026, 0.012, 0.0298, 28, MAT.cog, 14 + 0.0298);
+    return g.build();
+  }
   const rr = front ? 0.07 : 0.08;
   g.annulus(0.034, 0.0018, 0.017, rr, 48, MAT.rotor, rr);
   if (!LOW) g.tube([V(0.0325, 0, 0), V(0.037, 0, 0)], 0.0185, 0.0175, MAT.darkMetal, 18);
@@ -438,13 +449,20 @@ export function chainPath(BB) {
   return { pts, p1, p2 };
 }
 
+/** Chaîne d'un vélo de piste : deux brins tendus, du plateau au pignon. */
+function trackChain(BB) {
+  const pts = [], arc = (cy, cz, r, a0, a1, n) => { for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; pts.push(V(-0.0515, cy + Math.sin(a) * r, cz + Math.cos(a) * r)); } }, D = Math.PI / 180;
+  arc(BB.y, BB.z, RING - 0.004, 98 * D, -98 * D, 26); arc(R, -0.5, 0.0285, -98 * D, -262 * D, 10); pts.push(pts[0].clone());
+  return { pts };
+}
+
 function crankset(L, gear) {
   const g = new GB();
   // plateaux, étoile, manivelles, pédales (repère centré sur l'axe du pédalier)
   // (les plateaux à la droite du coureur : x < 0)
-  const arm = gear.frame === 'tt' || gear.frame === 'aero' || gear.frame === 'climber' ? MAT.carbon : MAT.alu;
+  const arm = gear.frame === 'tt' || gear.frame === 'aero' || gear.frame === 'climber' || gear.frame === 'piste' ? MAT.carbon : MAT.alu;
   g.annulus(-0.0515, 0.0028, 0.079, RING + 0.0015, 104, MAT.ring, 52 + RING + 0.0015);
-  g.annulus(-0.0445, 0.0026, 0.06, 0.074, 72, MAT.ring, 36 + 0.074);
+  if (!L.F.track) g.annulus(-0.0445, 0.0026, 0.06, 0.074, 72, MAT.ring, 36 + 0.074);
   for (let k = 0; k < 4; k++) {
     const a = Math.PI / 4 + k * Math.PI / 2, d = V(0, Math.cos(a), Math.sin(a));
     g.tube([V(-0.05, 0, 0).addScaledVector(d, 0.012), V(-0.0515, 0, 0).addScaledVector(d, 0.05), V(-0.0505, 0, 0).addScaledVector(d, 0.087)], [0.0125, 0.0085, 0.0075], 0, arm, 8, 2.2);
@@ -579,6 +597,7 @@ function bikeStatic(L, gear) {
       g.tube(pts.slice(0, cutAt + 1), aero ? 0.0128 : 0.0158, aero ? 0.0122 : 0.0125, aero ? MAT.carbon : MAT.black, 12, aero ? 2 : 1);
       g.tube(pts.slice(cutAt), 0.0132, 0.0132, MAT.tape, 12);
       const tail = V(right.x * sx, right.y, right.z); g.tube([tail, tail.clone().add(V(0, -0.001, -0.004))], 0.0142, 0.012, MAT.black, 12);
+      if (F.track) continue;
       // cocotte : corps en caoutchouc, corne, levier de frein courbe, palettes de changement de vitesse
       const x = sx * (w + fl * 0.15);
       g.tube(smoothPath([V(x, by + 0.014, bz + 0.048), V(x, by + 0.024, bz + 0.075), V(x, by + 0.03, bz + 0.105), V(x, by + 0.046, bz + 0.128), V(x, by + 0.063, bz + 0.133)], 3), [0.0125, 0.0148, 0.0165, 0.0168, 0.0162, 0.0158, 0.0156, 0.0155, 0.0152, 0.0146, 0.0138, 0.0128, 0.0105], 0, MAT.hood, 14, 1.35, true, 2.5);
@@ -589,7 +608,7 @@ function bikeStatic(L, gear) {
       if (!LOW) g.tube(smoothPath([V(sx * 0.055, by - 0.008, bz + 0.004), V(sx * 0.045, by - 0.03, bz + 0.022), V(sx * 0.028, by - 0.055, bz - 0.01), V(sx * 0.012, htTop.y - 0.035, onHead(htTop.y - 0.035).z + 0.03)], 4), 0.0025, 0.0025, MAT.cable, 6);
     }
     // compteur sur son support, devant la potence
-    if (!LOW) { g.tube(smoothPath([V(0, by + 0.012, bz + 0.012), V(0, by + 0.018, bz + 0.035), V(0, by + 0.016, bz + 0.05)], 3), 0.0065, 0.008, MAT.matte, 8, 0.6); g.box(V(0, by + 0.026, bz + 0.063), 0.0265, 0.0075, 0.043, MAT.screen, -0.16, 0.004); }
+    if (!LOW && !F.track) { g.tube(smoothPath([V(0, by + 0.012, bz + 0.012), V(0, by + 0.018, bz + 0.035), V(0, by + 0.016, bz + 0.05)], 3), 0.0065, 0.008, MAT.matte, 8, 0.6); g.box(V(0, by + 0.026, bz + 0.063), 0.0265, 0.0075, 0.043, MAT.screen, -0.16, 0.004); }
   } else if (F.bar === 'tt') {
     const { by, bz } = ck;
     g.tube([htTop, V(0, by, bz)], 0.02, 0.02, paint, 14, 1.8, true, 2.5);
@@ -625,21 +644,25 @@ function bikeStatic(L, gear) {
     if (!LOW) g.box(V(0, co.py + 0.01, co.z + 0.16), 0.0265, 0.0075, 0.043, MAT.screen, -0.12, 0.004);
   }
   // étrier avant (sur la fourche), durite
+  if (!F.track) {
   g.box(V(0.045, R + 0.06, frontAxle.z - 0.04), 0.0125, 0.0255, 0.0165, MAT.black, -0.6, 0.006);
   if (!LOW) g.tube(smoothPath([V(0.052, R + 0.09, frontAxle.z - 0.055), V(0.056, R + 0.16, frontAxle.z - 0.06), V(0.045, R + 0.26, frontAxle.z - 0.07)], 3), 0.0024, 0.0024, MAT.cable, 6);
   g.steer = 0;
   g.box(V(0.045, R + 0.052, -0.5 + 0.052), 0.0125, 0.0165, 0.0255, MAT.black, 0.6, 0.006);
   if (!LOW) g.tube(smoothPath([V(0.05, R + 0.045, -0.435), V(0.053, R + 0.012, -0.38), V(0.05, R - 0.006, -0.32)], 3), 0.0024, 0.0024, MAT.cable, 6);
+  }
+  g.steer = 0;
   // chaîne : une boucle fermée autour du plateau, des galets et du pignon ; sa longueur est un nombre entier de maillons
-  const CH = chainPath(BB);
+  const CH = F.track ? trackChain(BB) : chainPath(BB);
   if (LOW) {
     g.tube([V(-0.052, BB.y + 0.1, BB.z), V(-0.05, R + 0.04, -0.5)], 0.0045, 0.0045, MAT.chain, 6, 3);
-    g.tube([V(-0.052, BB.y - 0.1, BB.z), V(-0.052, R - 0.17, -0.5 + 0.042)], 0.0045, 0.0045, MAT.chain, 6, 3);
+    g.tube([V(-0.052, BB.y - 0.1, BB.z), V(-0.052, F.track ? R - 0.028 : R - 0.17, F.track ? -0.5 : -0.5 + 0.042)], 0.0045, 0.0045, MAT.chain, 6, 3);
   } else {
     let len = 0; for (let i = 1; i < CH.pts.length; i++) len += CH.pts[i].distanceTo(CH.pts[i - 1]);
     const from = g.count, kLen = Math.round(len / 0.0254) * 0.0254 / len;
     g.tube(CH.pts, 0.0034, 0.0034, MAT.chain, 8, 1.7, false, 6);
     for (let i = from; i < g.count; i++) g.t[i * 4] *= kLen;
+    if (!F.track) {
     // dérailleur : corps, chape, galets
     const [y1, z1] = CH.p1, [y2, z2] = CH.p2;
     g.box(V(-0.0655, R - 0.045, -0.497), 0.0105, 0.022, 0.0125, MAT.black, 0.35, 0.005);
@@ -650,6 +673,7 @@ function bikeStatic(L, gear) {
     g.box(V(-0.051, BB.y + RING + 0.013, BB.z - 0.006), 0.0075, 0.013, 0.031, MAT.black, 0.12, 0.004);
     g.tube([V(-0.045, BB.y + RING + 0.018, BB.z - 0.02), V(-0.012, BB.y + RING + 0.024, onSeat(BB.y + RING + 0.024).z)], 0.0065, 0.008, MAT.black, 8);
     g.tube(smoothPath([V(-0.056, R - 0.01, -0.46), V(-0.066, R - 0.012, -0.53), V(-0.068, R - 0.05, -0.528), V(-0.067, R - 0.06, -0.508)], 4), 0.0022, 0.0022, MAT.cable, 6);
+    }
   }
   // bidons et porte-bidons : celui du tube oblique peut être pris par le coureur
   if (F.bottle) {
@@ -705,8 +729,8 @@ export function buildBike(gear, low, opt = {}) {
     const out = {
       layout: L, gear: G,
       static: bikeStatic(L, G),
-      front: wheel(W, tire, true, wide),
-      rear: wheel(W, tire, false, wide),
+      front: wheel(W, tire, true, wide, L.F.track),
+      rear: wheel(W, tire, false, wide, L.F.track),
       crank: crankset(L, G),
       spokes: { front: spokeInfo(W, tire, true), rear: spokeInfo(W, tire, false) },
     };

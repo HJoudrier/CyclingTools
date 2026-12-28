@@ -36,6 +36,8 @@ function randOf(seed) { let s = seed >>> 0 || 1; return () => { s = Math.imul(s 
 /** Somme de sinus lents : bruit continu de moyenne nulle (−1 à 1 environ). */
 const drift = (t, p) => (Math.sin(t * 1.13 + p) + Math.sin(t * 1.87 + p * 2.3) * 0.7 + Math.sin(t * 3.17 + p * 4.1) * 0.4) / 2.1;
 
+/** Développement des pistards : tours de roue par tour de pédale (57 × 14). */
+const FIXED = 4.07;
 export const DRINK_T = 6.4, VICTORY_T = 9;
 /** Roue arrière à une main : la roue avant tournée du côté du bras qui tire (rad). */
 const WHEELIE_BAR = 0.42;
@@ -80,7 +82,7 @@ export function advance(a, o, dt, c) {
   a.sweat = clamp(a.sweat + dt * (0.012 * a.fatigue - 0.004 * a.sweat - 0.0002 * v), 0, 1);
   if (c.wet > 0.25) a.dirt = Math.min(1, a.dirt + dt * c.wet * v * 0.0011); else a.dirt = Math.max(0, a.dirt - dt * 0.0002);
   /* --- machine à états --- */
-  const pedaling = P > 15 && v > 0.3 && !o.st && !o.fin;
+  const pedaling = c.fixed ? v > 0.3 && !o.st : P > 15 && v > 0.3 && !o.st && !o.fin;      // pignon fixe : les jambes tournent tant que le vélo roule
   // dans une longue pente, on ne reste pas en danseuse : le coureur alterne, à son rythme
   a.standClock = o.standing ? a.standClock + dt : S.period * 0.2;
   const stands = !!o.standing && (a.standClock % S.period) < S.period * S.duty + 6;
@@ -109,7 +111,7 @@ export function advance(a, o, dt, c) {
   const sits = M !== 'finished' && M !== 'victory' && M !== 'tuck' && a.drink < 0 ? o.pos : '';
   a.relax.step(sits === 'relax' ? 1 : 0, dt); a.aero.step(sits === 'aero' ? 1 : 0, dt); a.drops.step(sits === 'drops' ? 1 : 0, dt);
   const upTops = sits === 'relax' && Math.sin(a.t * TAU / (S.period * 4) + a.h % 89) > 0;
-  a.tops.step(M === 'finished' || upTops || (M === 'seated' && S.tops && c.grade > 0.035 && v < 8 && sits !== 'aero') ? 1 : 0, dt);
+  a.tops.step(M === 'finished' || sits === 'tops' || upTops || (M === 'seated' && S.tops && c.grade > 0.035 && v < 8 && sits !== 'aero') ? 1 : 0, dt);
   /* --- victoire : la célébration du premier, un geste sobre pour les deux suivants --- */
   if (c.win && ((a.vicT < 0 && c.toLine < 26 + v * 1.4 && c.toLine > -60) || (c.again && (a.vicT < 0 || a.vicT >= VICTORY_T)))) {
     a.vicT = 0; a.cel = c.win === 2 ? SOBER[a.h % SOBER.length] : Number.isInteger(c.cel) ? c.cel : a.h % CELEBRATIONS.length;
@@ -131,7 +133,8 @@ export function advance(a, o, dt, c) {
          bas dans un virage --- */
   a.wheel = (a.wheel + v / WHEEL_R * dt) % TAU;
   const before = a.crank;
-  if (pedaling || (a.roue.x > 0.12 && v > 2.5)) {      // sur la roue arrière, il pédale doucement pour la tenir
+  if (c.fixed) { a.crank += v / WHEEL_R * dt / FIXED; a.out.cadence = v / WHEEL_R / FIXED; }      // piste : la roue et le pédalier ne font qu'un
+  else if (pedaling || (a.roue.x > 0.12 && v > 2.5)) {      // sur la roue arrière, il pédale doucement pour la tenir
     const rpm = v / (TAU * WHEEL_R) * 60, want = S.cad - 13 * a.st.x * (1 - a.sprint.x) + 16 * a.sprint.x - 60 * clamp(c.grade, 0, 0.12);
     const ratio = clamp(rpm / want, 1, 4.4), w = rpm / ratio / 60 * TAU;
     // au point mort, la manivelle ralentit un peu quand la charge est forte

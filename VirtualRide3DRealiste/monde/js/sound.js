@@ -100,6 +100,7 @@ export class Sound {
     if (this.on) mx.master.gain.setTargetAtTime(0.9, C.currentTime, 0.1);
     const make = async (tasks) => {
       for (const [name, rate, f] of tasks) {
+        if (this.skip && this.skip.has(name.split('.')[0])) continue;
         const b = mx.buffer(f(), rate), [k, i] = name.split('.');
         if (i === undefined) B[k] = b; else (B[k] = B[k] || [])[+i] = b;
         if (!this.given) await new Promise((r) => setTimeout(r, 8));
@@ -107,7 +108,7 @@ export class Sound {
     };
     const files = loadSounds(C);             // pendant que les autres se calculent
     await make(TASKS);
-    for (const z of Object.keys(ZONES)) { mx.impulse(z); if (!this.given) await new Promise((r) => setTimeout(r, 8)); }
+    for (const z of Object.keys(ZONES)) { if (this.hall ? z !== 'salle' : z === 'salle') continue; mx.impulse(z); if (!this.given) await new Promise((r) => setTimeout(r, 8)); }
     const rec = await files;
     Object.assign(B, rec);
     await make(SPARE.filter(([n]) => { const k = n.split('.')[0]; return !rec[k] || rec[k].length === 0; }));

@@ -26,6 +26,11 @@ import { Pad } from './input.js';
 import { Sound } from './sound.js';
 import { VRView } from './vr.js';
 import { Profiler, prepareShaders, bench } from './perf.js';
+import { HALL } from './quality.js';
+import { Velodrome } from './velodrome.js';
+import { TrackDirector } from './velodrome-camera.js';
+import { TrackBridge } from './bridge-piste.js';
+import { TrackSound } from './velodrome-sound.js';
 
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
@@ -74,12 +79,12 @@ const App = {
     });
     if (Q.get('scale')) { this.engine.autoScale = false; this.engine.scale = Math.max(0.3, Math.min(1, +Q.get('scale'))); this.engine._applyScale(); }
     this.perf = new Profiler(this.engine);
-    this.sound = new Sound();
+    this.sound = HALL ? new TrackSound() : new Sound();
     this.pad = new Pad();
     this.vr = new VRView(this);
     this.bindUi();
     // piloté par PaceYourRide, ou démonstration
-    this.driver = /[?&]pyr(=|&|$)/.test(location.search) ? new Bridge(this) : new Demo(this, Q.get('demo') || 'marmottes');
+    this.driver = HALL ? new TrackBridge(this) : /[?&]pyr(=|&|$)/.test(location.search) ? new Bridge(this) : new Demo(this, Q.get('demo') || 'marmottes');
     this.driver.start();
     this.loop = this.loop.bind(this);
     requestAnimationFrame(this.loop);
@@ -104,6 +109,7 @@ const App = {
     $('loading').classList.remove('done');
     this.ready = false;
     if (this.world) this.disposeWorld();
+    if (HALL) return this.buildHall(course);
     const world = new World(E, course, Object.assign({ onProgress: (f, t) => this.progress(f, t) }, opts));
     this.world = world;
     // corps, public et arbres se fabriquent dans un autre fil pendant ce temps (js/figure-store.js)
@@ -159,6 +165,34 @@ const App = {
     this.ready = true;
     $('loading').classList.add('done');
     if (Q.get('bench') === '1' && E.Q.lite) setTimeout(() => this.bench(), 10000);
+    return world;
+  },
+
+  /** Le vélodrome (js/velodrome.js) : même déroulé, sans paysage. */
+  async buildHall(course) {
+    const E = this.engine, world = this.world = new Velodrome(E, course, { onProgress: (f, t) => this.progress(f, t) });
+    const figures = figuresFor(E.Q, (course.me || {}).gear);
+    await prepare([...figures.riders, ...figures.crowd]);
+    await world.build();
+    this.progress(0.5, 'Coureurs et vélos…');
+    await need(figures.riders);
+    this.riders = world.riders = world.add(new Riders(world, { me: course.me || {} }));
+    // la moto du keirin suit son pilote, une fois celui-ci placé
+    world.add({ update: () => { const R = this.riders, d = R.list.some((o) => o.kind === 'derny') && R.state.get('derny'); world.show.derny(d && d.age >= 0 ? d : null); } });
+    this.progress(0.6, 'Public au bord de la piste…');
+    await need(figures.crowd);
+    this.riders.addCrowd(world.hall.people());
+    this.feel = new Feel(this);
+    this.director = new TrackDirector(E, world);
+    if (Q.get('cam')) this.director.set(Q.get('cam'));
+    const focus = this.driver.focus();
+    for (let i = 0; i < 3; i++) { this.director.update(1 / 60, focus); world.update(1 / 60, E.camera); }
+    this.progress(0.8, 'Lumière…');
+    world.atmo.updateEnv(); await prepareShaders(E); world.atmo.settle();
+    E.render(1 / 60);
+    world.loading = false; this.ready = true;
+    $('loading').classList.add('done');
+    if (Q.get('bench') === '1') setTimeout(() => this.bench(), 10000);
     return world;
   },
 
