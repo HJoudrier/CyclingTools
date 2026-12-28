@@ -95,6 +95,8 @@ test('éditeur : une page à part, ouverte depuis l’accueil et le menu du site
   const boot = read('Commun/js/boot.js'), page = read('Editeur/index.html'), E = read('Editeur/editeur.js'), game = ['jouer', 'jouer-parcours', 'jouer-fiches', 'jouer-reglages'].map((f) => read(`Jouer/${f}.js`)).join('');
   assert.match(boot, /'Commun\/js\/engine\/forge\.js', 'Editeur\/editeur-valeurs\.js', 'Editeur\/editeur-courbes\.js', 'Editeur\/editeur-athlete\.js', 'Commun\/js\/ui\/route-draft\.js', 'Editeur\/editeur\.js'/);
   assert.match(boot, /trace: \{.*'Commun\/js\/ui\/route-draft\.js', \.\.\.TRACE\]/); assert.match(boot, /\n +\.\.\.TRACE, 'PaceYourRide\/js\/rider-physio\.js'/); assert.match(E, /PYR\.routeDraft\.begin\(/);      // une seule page trace les parcours
+  const trace = read('PaceYourRide/parcours.html'); assert.match(trace, /atelier\.css[\s\S]*parcours-editeur\.css/); assert.match(trace, /class="nav-editeur"[\s\S]*id="grade-legend"[\s\S]*id="draft-foot"/);      // avec l'habillage de l'Éditeur
+  for (const r of read('Commun/css/parcours-editeur.css').replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/^([^@{}\n][^{}]*)\{/gm)) assert.match(r[1], /par-editeur|-editeur\b|legende-pente|question-trace|pop-menu/, 'Préparer garde le sien : ' + r[1]);
   assert.match(page, /pieces\.css[\s\S]*editeur\.css[\s\S]*data-app="editeur"/); assert.match(read('Jouer/index.html'), /pieces\.css[\s\S]*jouer\.css/);
   assert.match(read('index.html'), /class="porte" href="Editeur\/index\.html"/);
   assert.doesNotMatch(game, /'Modifier|'Dupliquer|'Supprimer|'Nouveau (parcours|coureur)|editeur/i);

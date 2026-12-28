@@ -76,19 +76,9 @@ h1, .hm-hero h1 { font-size: clamp(28px, 3.4vw, 46px); font-stretch: 125%; margi
   .pages a.hors { display: none; }
 }
 
-/* la page Parcours ouverte par l'Éditeur : on revient à lui, pas aux pages du projet */
-.retour-editeur { display: none; min-height: 44px; align-items: center; padding: 0 14px; border-radius: 10px; background: rgba(255, 255, 255, .12); color: #fff; font-size: 16px; font-weight: 700; text-decoration: none; white-space: nowrap; }
-.retour-editeur:hover { background: rgba(255, 255, 255, .2); }
-.par-editeur .retour-editeur { display: flex; }
-.par-editeur :is(.topbar .pages, #btn-export-project, .site-menu label, #btn-reset) { display: none; }
-.par-editeur body.prep { padding-bottom: env(safe-area-inset-bottom); }
-dialog.question-trace { width: min(460px, 92vw); padding: 22px 24px; border: 0; border-radius: 18px; background: var(--surface); color: var(--ink); font-size: 18px; }
-dialog.question-trace::backdrop { background: rgba(12, 9, 24, .7); }
-.question-trace p { margin: 0 0 18px; font-weight: 700; } .question-trace div { display: flex; flex-wrap: wrap; gap: 8px; }
-
 /* page Parcours : la croix du clavier, les temps tout prêts, les titres des listes de portions */
 .croix { display: none; position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px; pointer-events: none; z-index: 500; background: linear-gradient(#181428 0 0) 50% 50% / 3px 100% no-repeat, linear-gradient(#181428 0 0) 50% 50% / 100% 3px no-repeat; }
-#map:focus-visible + .croix { display: block; }
+#map.clavier:focus + .croix { display: block; }
 .cases-temps { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; } .cases-temps .btn[aria-pressed="true"] { background: #fff; color: var(--encre); }
 @media (min-width: 901px) and (max-width: 1180px) { .tool-seg { display: none; } select.tool-select { display: block; width: auto; min-height: 34px; padding: 0 8px; border: 0; border-radius: 7px; font-weight: 600; } }      /* tous les outils restent à l'écran */
 @media (max-width: 420px) { .tool-bar .tool-sep { display: none; } .tool-bar .tool { min-width: 35px; padding: 0 3px; } select.tool-select { min-width: 84px; } }

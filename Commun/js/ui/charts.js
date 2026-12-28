@@ -45,6 +45,14 @@
     { max: 0.14, color: '#b3261e', label: '10 à 14 %' },
     { max: Infinity, color: '#7f1d1a', label: '> 14 %' },
   ];
+  let gradeFill = { span: 0, alpha: 0.75 };      // aire du profil : longueur sur laquelle la pente est mesurée au moins (m), opacité
+  /** Les couleurs de pente du jeu (maquette d'un parcours, route-thumb.js), avec leur nom : la page Parcours ouverte par l'Éditeur s'en sert partout. */
+  function gameGrades() {
+    const rgb = (g) => `rgb(${PYR.routeThumb.gradeColor(g).map((c) => Math.round(255 * c)).join(',')})`;
+    GRADE_CLASSES.splice(0, GRADE_CLASSES.length, ...[[-0.03, 'descente'], [0.03, '0 à 3 %'], [0.06, '3 à 6 %'], [0.09, '6 à 9 %'], [0.12, '9 à 12 %'], [Infinity, 'plus']].map(([max, label]) => ({ max, color: rgb(Math.min(max, 0.2) - 0.001), label })));
+    gradeFill = { span: 300, alpha: 1 };
+    return GRADE_CLASSES;
+  }
   const gradeColor = (g) => { for (const c of GRADE_CLASSES) if (g <= c.max) return c.color; return GRADE_CLASSES[GRADE_CLASSES.length - 1].color; };
 
   function niceStep(range, count) {
@@ -453,10 +461,11 @@
       }
       for (let c = 0; c < cols; c++) {
         const i0 = U.clamp(Math.floor((v0 + (c / cols) * (v1 - v0)) / p.step), 0, n - 2), i1 = Math.max(i0 + 1, Math.floor((v0 + ((c + 1) / cols) * (v1 - v0)) / p.step));
-        const g = (ele[Math.min(n - 1, i1)] - ele[i0]) / ((Math.min(n - 1, i1) - i0) * p.step || 1);
+        const more = Math.max(0, Math.round((gradeFill.span / p.step - (i1 - i0)) / 2)), ga = Math.max(0, i0 - more), gb = Math.min(n - 1, i1 + more);
+        const g = (ele[gb] - ele[ga]) / ((gb - ga) * p.step || 1);
         const yTop = yOf(Math.max(top[c], top[c + 1]));
         ctx.fillStyle = gradeColor(g);
-        ctx.globalAlpha = 0.75;
+        ctx.globalAlpha = gradeFill.alpha;
         ctx.fillRect(L.l + c, yTop, 1.05, L.t + L.ph - yTop);
       }
       ctx.globalAlpha = 1;
@@ -1586,5 +1595,5 @@
     }
   }
 
-  PYR.charts = { theme, GRADE_CLASSES, gradeColor, ticks, kmTicks, rangeTicks, ZoomView, ProfileChart, SeriesChart, CurveChart, WeatherChart, Surface };
+  PYR.charts = { theme, GRADE_CLASSES, gameGrades, gradeColor, ticks, kmTicks, rangeTicks, ZoomView, ProfileChart, SeriesChart, CurveChart, WeatherChart, Surface };
 })(globalThis.PYR = globalThis.PYR || {});

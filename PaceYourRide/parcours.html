@@ -15,13 +15,15 @@
   <link rel="stylesheet" href="../Commun/css/ride.css">
   <link rel="preload" href="../Commun/polices/sofia-sans.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../Commun/css/atelier.css">
+  <link rel="stylesheet" href="../Commun/css/parcours-editeur.css">
   <!-- la même page pour Préparer (le parcours du projet) et pour l'Éditeur (?editeur=… : un parcours de la bibliothèque, Commun/js/ui/route-draft.js) -->
   <script>if (new URLSearchParams(location.search).has('editeur')) document.documentElement.classList.add('par-editeur');</script>
 </head>
 <body class="prep" data-page="route" data-tab="route">
   <header class="topbar">
     <a class="brand" href="../index.html" title="Retour à l’accueil"><span>Wattlas</span></a>
-    <a class="retour-editeur" id="back-editor" href="../Editeur/index.html">‹ Mes parcours</a>
+    <!-- ouverte par l'Éditeur : sa barre à lui -->
+    <nav class="nav-editeur" aria-label="Éditeur"><a href="../Editeur/index.html" aria-current="page" data-retour>Parcours</a><a href="../Editeur/index.html" data-athletes>Athlètes</a></nav>
     <!-- les pages de Préparer ; au bas de l’écran sur téléphone (atelier.css) -->
     <nav class="pages" aria-label="Préparer">
       <a href="index.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><span>Projet</span></a>
@@ -62,7 +64,7 @@
           <div class="title-edit rh-title">
             <h2 id="route-title" title="Clique pour renommer le parcours">Nouveau parcours</h2>
             <input type="text" id="route-name" maxlength="60" aria-label="Nom du parcours" placeholder="Nom du parcours" autocomplete="off" hidden>
-            <button class="btn icon ghost" type="button" id="btn-rename-route" title="Renommer le parcours" aria-label="Renommer le parcours">✎</button>
+            <button class="btn icon ghost" type="button" id="btn-rename-route" title="Renommer le parcours" aria-label="Renommer le parcours"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5l3 3L8 19z"/><path d="m14 7 3 3"/></svg></button>
           </div>
           <div class="rh-stats" id="route-key-stats" aria-live="polite"></div>
         </div>
@@ -143,6 +145,7 @@
         <div class="bottom-view" data-view="route">
           <div class="chart-head">
             <h3>Profil altimétrique</h3>
+            <div class="legende-pente" id="grade-legend" aria-label="Couleurs des pentes"></div>
             <div class="seg-control" role="radiogroup" aria-label="Graphique du bas">
               <button type="button" data-rbottom="profile" aria-pressed="true">Altitude</button>
               <button type="button" data-rbottom="weather" aria-pressed="false">Météo</button>
@@ -156,8 +159,8 @@
             <button class="btn small" id="sel-add-wind">+ Vent</button>
             <button class="btn small" id="sel-add-sprint" title="Sprint intermédiaire à la fin de la zone">+ Sprint</button>
             <button class="btn small" id="sel-add-kom" title="Côte classée : pied au début de la zone, sommet à la fin">+ Côte classée</button>
-            <button class="btn small" id="sel-add-feed" title="Zone de ravitaillement sur la zone sélectionnée">+ Ravitaillement</button>
-            <button class="btn small ghost" id="sel-keep" title="Le parcours commence au début de la zone et finit à sa fin">Ne garder que cette zone</button>
+            <button class="btn small" id="sel-add-feed" title="Zone de ravitaillement sur la zone sélectionnée">+ Ravito</button>
+            <button class="btn small ghost" id="sel-keep" title="Le parcours commence au début de la zone et finit à sa fin">Garder la zone</button>
             <button class="btn small ghost" id="sel-cancel">Annuler</button>
           </div>
         </div>
@@ -186,7 +189,7 @@
         <div class="stats" id="route-stats"></div>
         <div id="route-extra"></div>
 
-        <h3 data-vue="points">Points en jeu — sprints &amp; grimpeurs</h3>
+        <h3 data-vue="points">Sprints et côtes classées</h3>
         <p class="hint">Sprints intermédiaires (classement par points, maillot vert) et côtes classées (grand prix de la montagne, maillot à pois). Chaque clic en ajoute un, placé automatiquement : le sprint sur du plat, là où il n'y en a pas encore ; la côte, la plus dure de celles qui ne sont pas encore classées. Pour les poser toi-même, sélectionne une zone sur le profil puis « + Sprint » ou « + Côte classée » (pied → sommet). Chaque point a sa position, sa catégorie (côtes) et ses points distribués, modifiables ci-dessous. Ils servent au mode jeu, aux défis et aux courses en direct, et sont enregistrés avec le parcours.</p>
         <div class="toolbar">
           <button class="btn" type="button" id="btn-add-sprint" title="Ajoute un sprint sur la portion la plus plate du plus grand écart sans sprint, loin des côtes et des ravitaillements">+ Sprint intermédiaire <span class="tag">auto</span></button>
@@ -195,7 +198,7 @@
         <div class="portion-list" id="cp-list"></div>
 
         <h3>Zones de ravitaillement</h3>
-        <p class="hint">Sur une zone, on peut saisir sa musette une fois (bidons pleins, gels et barres, au prix d'un court ralentissement). Sélectionne une zone sur le profil puis « + Ravitaillement », ou ajoute une zone puis saisis ses kilomètres. Les zones servent au mode jeu avec l'option « Alimentation et hydratation », aux défis et aux courses en direct, et sont enregistrées avec le parcours.</p>
+        <p class="hint">Sur une zone, on peut saisir sa musette une fois (bidons pleins, gels et barres, au prix d'un court ralentissement). Sélectionne une zone sur le profil puis « + Ravito », ou ajoute une zone puis saisis ses kilomètres. Les zones servent au mode jeu avec l'option « Alimentation et hydratation », aux défis et aux courses en direct, et sont enregistrées avec le parcours.</p>
         <div class="toolbar">
           <button class="btn" id="btn-add-feed">+ Zone de ravitaillement</button>
           <button class="btn ghost" id="btn-auto-feed" title="Une zone tous les 50 km environ sur du plat, à partir de 75 km de parcours">Ajouter automatiquement</button>
@@ -249,6 +252,8 @@
 
       </section>
     </aside>
+    <!-- ouverte par l'Éditeur : partir, enregistrer (route-draft.js y met le bouton) -->
+    <div class="pied-editeur" id="draft-foot"><a class="retour-editeur" id="back-editor" href="../Editeur/index.html" data-retour>‹ Mes parcours</a></div>
   </main>
 
 

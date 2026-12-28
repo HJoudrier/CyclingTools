@@ -44,7 +44,7 @@
   /** Quelque chose a changé : le bouton le dit, et le brouillon s'en souvient si la page est rechargée. */
   function touch() {
     const b = document.getElementById('btn-save-lib'), on = dirty();
-    if (b) { b.classList.toggle('primary', on); b.textContent = mine(meta.id) || !meta.id ? 'Enregistrer' : 'Enregistrer ma copie'; }
+    if (b) { b.classList.toggle('primary', on || (!!meta.id && !mine(meta.id))); b.textContent = !mine(meta.id) && meta.id ? 'Enregistrer ma copie' : on || !meta.id ? 'Enregistrer' : 'Enregistré'; }
     if (on && !meta.kept) { meta.kept = true; PYR.kv.setItem(META, JSON.stringify(Object.assign({}, meta, { dirty: true }))); }
   }
 
@@ -56,18 +56,21 @@
     if (!meta || meta.id !== id) { begin({ item: id ? C.find('route', id) : null }); PYR.store.load(); meta = read(META); }
     PYR.store.state.ui.tab = 'route';
     PYR.routeModel.refine();
+    // la charte du jeu : le bouton qui enregistre en bas, les couleurs de pente de la maquette
+    const h = PYR.dom.h, legend = document.getElementById('grade-legend');
+    document.getElementById('draft-foot').append(document.getElementById('btn-save-lib'));
+    legend.append(...PYR.charts.gameGrades().map((c) => h('span', null, h('u', { style: { background: c.color } }), c.label)));
   }
 
   function ready() {
     PYR.routeModel.watch();
     saved = sign();
-    const back = document.getElementById('back-editor');
-    back.href = home();
+    links();
     for (const e of ['route-geometry', 'route-history', 'profile', 'weather', 'route-name']) PYR.store.on(e, touch);
     touch();
     // quitter la page par un de ses liens : on demande d'abord ; par le navigateur (retour, onglet fermé), il pose sa propre question
     document.addEventListener('click', (e) => {
-      const a = e.target.closest && e.target.closest('.topbar a[href]');
+      const a = e.target.closest && e.target.closest('.topbar a[href], .pied-editeur a[href]');
       if (!a || a.target === '_blank' || e.ctrlKey || e.metaKey || e.shiftKey || !dirty()) return;
       e.preventDefault();
       ask(a);
@@ -75,7 +78,11 @@
     addEventListener('beforeunload', (e) => { if (dirty() && !leaving) { e.preventDefault(); e.returnValue = ''; } });
   }
   const home = () => `${PYR.root}Editeur/index.html${mine(meta.id) ? '?choix=' + encodeURIComponent(meta.id) : ''}#parcours`;
-  function go(a) { leaving = true; location.href = a.id === 'back-editor' ? home() : a.href; }
+  function links() {
+    for (const a of document.querySelectorAll('[data-retour]')) a.href = home();
+    document.querySelector('[data-athletes]').href = `${PYR.root}Editeur/index.html#athletes`;
+  }
+  function go(a) { leaving = true; location.href = a.href; }
 
   function ask(a) {
     const h = PYR.dom.h, box = h('dialog', { class: 'question-trace', 'aria-label': 'Enregistrer ce parcours ?' }, h('p', null, 'Ce parcours a changé. Veux-tu l’enregistrer ?'),
@@ -100,7 +107,7 @@
       meta = { id: res.item.id, name, dirty: false };
       PYR.kv.setItem(META, JSON.stringify(meta));
       history.replaceState(history.state, '', PYR.root + address(meta.id) + location.hash);
-      document.getElementById('back-editor').href = home();
+      links();
       if (PYR.routeModel.stamp === at) saved = sign();
       S.save(); S.emit('route-name'); touch();
       T.toast(res.error ? `« ${name} » est enregistré. Dropbox : ${res.error}` : `« ${name} » est enregistré dans tes parcours.`, res.error ? 'error' : undefined);

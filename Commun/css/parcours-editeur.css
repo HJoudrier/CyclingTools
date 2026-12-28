@@ -1,0 +1,119 @@
+/* author : Hugo Joudrier-Faure */
+/* Wattlas : la page Parcours ouverte par l'Éditeur (PaceYourRide/parcours.html?editeur=…, <html class="par-editeur">) porte la charte de l'écran de jeu et de l'Éditeur
+ * (plein.css, pieces.css, Editeur/editeur.css) : le paysage voilé derrière, des cartes arrondies, un choix en blanc, des boutons à contour, et ce qui enregistre en orange, en bas.
+ * Seul l'habillage change : les outils sont ceux de Préparer. Se charge après atelier.css. */
+.retour-editeur, .nav-editeur, .pied-editeur { display: none; }
+
+.par-editeur[data-theme="dark"] { --nuit: 24, 20, 40; --panneau: #251f3e; --trait: rgba(255, 255, 255, .5); --surface: #251f3e; --surface-2: #373055; --ink-2: #dedaea; --bord: max(3vw, env(safe-area-inset-left), env(safe-area-inset-right)); }
+.par-editeur body.prep { padding-bottom: 0; background: linear-gradient(rgba(var(--nuit), .86) 0 0) fixed, #1d1830 url(../img/monde/marmottes.jpg) center / cover fixed; line-height: 1.35; }
+.par-editeur :is(.topbar .pages, .burger-wrap, .bottom > .grip) { display: none; }
+
+/* la barre du haut est celle de l'Éditeur */
+.par-editeur .topbar { min-height: 0; justify-content: space-between; padding: calc(12px + env(safe-area-inset-top)) var(--bord) 10px; background: none; border: 0; }
+.par-editeur .brand { font: 800 16px/1.35 'Sofia Sans', system-ui, sans-serif; font-stretch: 100%; }
+.par-editeur .nav-editeur { display: flex; gap: 4px; }
+.nav-editeur a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 12px; color: #fff; font-weight: 800; text-decoration: none; }
+.nav-editeur a:hover { background: rgba(28, 24, 48, .78); } .nav-editeur a[aria-current] { background: #fff; color: var(--encre); }
+
+/* ce qu'on a tracé, à gauche */
+.par-editeur .layout { gap: clamp(16px, 2vw, 32px); padding: 4px var(--bord) calc(16px + env(safe-area-inset-bottom)); }
+.par-editeur .stage { gap: 12px; background: none; border: 0; }
+.par-editeur .route-head { gap: 10px 20px; padding: 0; background: none; border: 0; }
+.par-editeur .rh-main { gap: 4px; }
+.par-editeur .rh-title h2 { font-size: clamp(22px, 1.9vw, 34px); font-stretch: 125%; line-height: 1.02; overflow-wrap: anywhere; } .par-editeur .rh-title h2:hover { background: rgba(255, 255, 255, .12); } .par-editeur .rh-title h2.unnamed { color: #fff; }
+.par-editeur .rh-title input { font-family: var(--titre); font-size: 22px; font-weight: 850; }
+.par-editeur .rh-stats { font-size: 17px; line-height: 1.35; }
+.par-editeur .rh-actions { gap: 8px; }
+.par-editeur .map-wrap { border-radius: 20px; background: radial-gradient(90% 80% at 50% 40%, #6d86a6, #3c4a68 60%, #262a45); isolation: isolate; }
+.par-editeur .bottom { padding: 10px 16px 8px; border: 0; border-radius: 16px; background: #181428; }
+.par-editeur .selection-bar { background: #181428; } .par-editeur .selection-bar .btn { padding-inline: 9px; font-size: 14px; } .par-editeur .selection-bar #sel-cancel { position: sticky; right: -12px; margin-left: auto; background: #181428; box-shadow: -10px 0 8px #181428; } .par-editeur .chart-head h3 { font-size: 17px; }
+
+/* ce qu'on règle, à droite : le panneau des pages de l'Éditeur, ses onglets, son pied */
+.par-editeur .side { padding: 14px 20px 20px; border: 0; background: var(--panneau); scrollbar-width: thin; scrollbar-color: var(--trait) transparent; }
+.par-editeur .side > .vues { top: -14px; margin: -14px -20px 12px; padding: 14px 16px 10px; gap: 4px; border: 0; background: var(--panneau); }
+.par-editeur .vues button { border-radius: 12px; color: #fff; padding: 0 12px; } .par-editeur .vues button[aria-pressed="true"] { background: #fff; color: var(--encre); box-shadow: none; }
+.par-editeur .panel h3 { margin: 28px 0 8px; padding: 0; border: 0; font-size: 18px; } .par-editeur .panel h3:is([data-vue], .first) { margin-top: 4px; }
+.par-editeur :is(.hint, .status-line) { color: rgba(255, 255, 255, .85); }
+.par-editeur :is(.suite, .hint a, .note a) { color: #fff; font-weight: 600; }
+.par-editeur .pied-editeur { display: flex; gap: 10px; }
+.pied-editeur .retour-editeur { display: grid; place-items: center; flex: none; min-height: 54px; padding: 0 16px; border: 2px solid var(--trait); border-radius: 12px; background: rgba(28, 24, 48, .78); color: #fff; font-size: 16px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.pied-editeur #btn-save-lib { flex: 1; min-height: 54px; padding: 4px 14px; border: 0; border-radius: 14px; background: #57506f; color: #fff; font-family: var(--titre); font-stretch: 115%; font-weight: 850; font-size: 19px; line-height: 1.05; }
+.pied-editeur #btn-save-lib.primary { background: var(--feu); color: var(--encre); } .pied-editeur #btn-save-lib.primary:hover { background: #ff7f39; }
+
+/* boutons, choix et champs */
+.par-editeur .btn { border: 2px solid var(--trait); background: rgba(28, 24, 48, .78); color: #fff; font-size: 16px; } .par-editeur .btn:hover { background: rgba(60, 50, 100, .9); }
+.par-editeur .btn:is(.ghost, .icon) { border-color: transparent; background: none; } .par-editeur .btn:is(.ghost, .icon):hover { background: rgba(255, 255, 255, .12); }
+.par-editeur .btn.small { font-size: 15px; } .par-editeur .btn:disabled { opacity: .4; } .par-editeur .btn .ico { vertical-align: -4px; }
+.par-editeur .btn .tag { border: 0; background: rgba(255, 255, 255, .16); color: #fff; font-size: 13px; letter-spacing: 0; text-transform: none; }
+.par-editeur .toolbar { gap: 8px; } .par-editeur .toolbar .btn.ghost { padding-inline: 4px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; } .par-editeur .toolbar .btn.ghost:hover { background: none; color: #ffd9c2; }
+.par-editeur label.check { display: flex; align-items: center; gap: 10px; min-height: 46px; margin: 10px 0 14px; padding: 0 14px; border-radius: 12px; background: rgba(255, 255, 255, .1); font-weight: 600; } .par-editeur label.check:has(:checked) { background: rgba(255, 255, 255, .22); }
+.par-editeur .empty-list { font-size: 15px; color: rgba(255, 255, 255, .85); } .par-editeur .status-line { min-height: 0; }
+.par-editeur .btn.primary { border-color: transparent; background: var(--feu); color: var(--encre); }
+.par-editeur .cases-temps .btn { border-color: transparent; background: rgba(255, 255, 255, .1); } .par-editeur .cases-temps .btn[aria-pressed="true"] { background: #fff; color: var(--encre); }
+.par-editeur .seg-control { padding: 3px; border: 2px solid var(--trait); border-radius: 14px; background: rgba(28, 24, 48, .78); } .par-editeur .seg-control button { white-space: nowrap; border-radius: 10px; font-weight: 800; }
+.par-editeur .seg-control button:not([aria-pressed="true"]):hover { background: rgba(255, 255, 255, .12); }
+.par-editeur .field label { color: #fff; }
+.par-editeur :is(.panel, .rh-title) :is(input:is([type="number"], [type="text"]), select) { min-height: 46px; border: 2px solid rgba(255, 255, 255, .45); background: #181428; }
+.par-editeur .portion { border-radius: 12px; background: rgba(255, 255, 255, .08); border-left: 4px solid var(--swatch, var(--feu)); } .par-editeur .portion.active { box-shadow: 0 0 0 2px #fff; }
+.par-editeur .portion .effect, .par-editeur .portion-head .km span { font-size: 14px; color: rgba(255, 255, 255, .85); }
+/* les chiffres se lisent en lignes, comme la fiche d'un athlète */
+.par-editeur h3:has(+ .stats:empty) { display: none; }
+.par-editeur .stats { display: grid; grid-template-columns: 1fr; gap: 0; }
+.par-editeur .stat { display: flex; align-items: baseline; gap: 4px; padding: 6px 0; border-radius: 0; border-bottom: 1px solid rgba(255, 255, 255, .16); background: none; }
+.par-editeur .stat span { flex: 1; font-size: 16px; color: #fff; } .par-editeur .stat strong { font-size: 16px; font-variant-numeric: tabular-nums; } .par-editeur .stat em { font-size: 15px; color: #fff; }
+.par-editeur .note:not(.warn) { margin-top: 18px; padding: 0; background: none; color: #fff; } .par-editeur .note { font-size: 15px; } .par-editeur .note > strong { font-size: 17px; }
+
+/* sur la carte */
+.par-editeur :is(.search.map-search, .tool-bar) { height: 50px; border-radius: 14px; background: var(--panneau); }
+.par-editeur .tool { height: 44px; min-width: 40px; border-radius: 11px; font-size: 15px; font-weight: 700; } .par-editeur .tool:hover:not(:disabled) { background: rgba(255, 255, 255, .12); }
+.par-editeur .tool-seg { padding: 0; background: none; } .par-editeur .tool-seg .tool { height: 42px; color: #fff; font-size: 15px; } .par-editeur .tool-seg .tool[aria-checked="true"] { background: #fff; color: var(--encre); }
+.par-editeur .tool-select { min-height: 42px; border-radius: 11px; background: #181428; }
+.par-editeur .route-tools .ico { width: 21px; height: 21px; }
+.par-editeur .leaflet-control-zoom { border: 0; border-radius: 14px; overflow: hidden; box-shadow: var(--shadow); } .par-editeur .leaflet-bar a { border-color: rgba(255, 255, 255, .16) !important; }
+.par-editeur .leaflet-control-layers { border: 0; border-radius: 14px; box-shadow: var(--shadow); }
+.par-editeur .leaflet-control-layers-toggle { width: 50px; height: 50px; border-radius: 14px; background: var(--panneau) center / 26px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='m12 3 9 5-9 5-9-5z'/%3E%3Cpath d='m3 12 9 5 9-5M3 16l9 5 9-5'/%3E%3C/svg%3E"); }
+.par-editeur :is(.map-status, .pop-menu, .search-results, .chart-tip) { border: 0; border-radius: 14px; background: var(--panneau); }
+.par-editeur .map-status { font-size: 15px; padding: 9px 14px; }
+.par-editeur .pop-menu { padding: 6px; box-shadow: 0 6px 30px rgba(0, 0, 0, .5); } .par-editeur .pop-menu button:is(:hover, :focus-visible) { background: rgba(255, 255, 255, .12); } .par-editeur .pop-menu button { border-radius: 10px; padding: 10px 12px; } .par-editeur .pop-menu b { font-size: 16px; } .par-editeur .pop-menu small { font-size: 14px; }
+/* les couleurs de pente du jeu, et leur nom */
+.legende-pente { display: none; } .par-editeur .legende-pente { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-left: auto; font-size: 13px; font-weight: 600; } .legende-pente span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; } .legende-pente u { width: 18px; height: 8px; border-radius: 4px; box-shadow: 0 0 0 1.5px #fff; }
+.par-editeur .legende-pente + .seg-control { margin-left: 0; }
+
+/* messages et questions */
+.par-editeur .toasts { top: calc(14px + env(safe-area-inset-top)); bottom: auto; }
+dialog.question-trace { width: min(440px, 92vw); padding: 26px 24px 20px; border: 0; border-radius: 22px; background: #251f3e; color: #fff; }
+dialog.question-trace::backdrop { background: rgba(24, 20, 40, .72); }
+.question-trace p { margin: 0 0 20px; font-size: 20px; font-weight: 700; } .question-trace div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.question-trace .btn { min-height: 54px; } .par-editeur .question-trace .btn:not(.primary) { border-color: var(--trait); } .question-trace .btn.primary { grid-column: 1 / -1; font-family: var(--titre); font-stretch: 115%; font-weight: 850; font-size: 19px; border-radius: 14px; }
+
+/* ordinateur : tout tient à l'écran, le pied reste sous le panneau */
+@media (min-width: 901px) {
+  .par-editeur .layout { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) minmax(340px, 420px); gap: 12px clamp(16px, 2vw, 32px); }
+  .par-editeur .stage { grid-row: 1 / 3; } .par-editeur .side { width: auto; min-width: 0; max-width: none; border-radius: 22px; } .par-editeur .side-grip { display: none; }
+}
+@media (max-width: 1380px) { .par-editeur .legende-pente { display: none; } .par-editeur .legende-pente + .seg-control { margin-left: auto; } }
+@media (min-width: 901px) and (max-width: 1500px) { .par-editeur .tool-seg { display: none; } .par-editeur select.tool-select { display: block; width: auto; padding: 0 10px; border: 0; font-weight: 700; } }
+/* téléphone, tablette debout : la page défile, le pied reste sous le pouce */
+@media (max-width: 900px) {
+  .par-editeur { --bord: max(12px, env(safe-area-inset-left), env(safe-area-inset-right)); }
+  .par-editeur .topbar { padding-block: calc(6px + env(safe-area-inset-top)) 6px; background: rgb(var(--nuit)); }
+  .par-editeur .layout { gap: 12px; padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .par-editeur .side { border-radius: 22px; overflow: visible; } .par-editeur .side > .vues { top: calc(56px + env(safe-area-inset-top)); margin: -14px -20px 10px; border-radius: 22px 22px 0 0; } .par-editeur .side > .vues button { padding: 0 6px; }
+  .par-editeur .pied-editeur { position: fixed; inset: auto 0 0; z-index: 1300; padding: 10px var(--bord) calc(10px + env(safe-area-inset-bottom)); background: rgb(var(--nuit)); }
+  .par-editeur .rh-actions { width: 100%; } .par-editeur .rh-actions .seg-control { flex: 1 0 auto; justify-content: center; } .par-editeur .rh-actions .seg-control button { flex: 1; } .par-editeur .rh-actions .btn { padding-inline: 12px; }
+  .par-editeur .search.map-search { flex-basis: calc(100% - 58px); margin-right: 58px; }
+  .par-editeur .tool { padding: 0 5px; }
+  .par-editeur .bottom { padding-inline: 12px; }
+}
+@media (max-width: 420px) { .par-editeur .tool-bar .tool { min-width: 35px; padding: 0 2px; } .par-editeur .rh-actions .seg-control { flex: 1 0 100%; } .par-editeur .rh-actions > :is(.btn, .menu-wrap) { flex: 1; text-align: center; } .par-editeur .menu-wrap .btn { width: 100%; } }
+/* téléphone couché : la barre s'en va avec la page, le nom et les commandes sur une ligne, la carte prend l'écran */
+@media (max-width: 950px) and (max-height: 520px) and (orientation: landscape) {
+  .par-editeur body.prep { height: auto; overflow: auto; } .par-editeur .topbar { position: static; padding-block: 4px; height: auto; }
+  .par-editeur .layout { display: flex; flex-direction: column; gap: 10px; padding: 0 var(--bord) calc(70px + env(safe-area-inset-bottom)); }
+  .par-editeur .stage { height: auto; display: flex; gap: 8px; } .par-editeur .route-head { flex-wrap: nowrap; }
+  .par-editeur .rh-main { flex: 1 1 0; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0; } .par-editeur .rh-title h2 { font-size: 18px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .par-editeur .rh-stats { font-size: 14px; }
+  .par-editeur .rh-actions { flex: none; width: auto; flex-wrap: nowrap; } .par-editeur .rh-actions .btn { min-height: 44px; } .par-editeur .rh-actions .seg-control button { min-height: 36px; padding: 0 10px; }
+  .par-editeur .map-wrap { flex: none; height: calc(100dvh - 82px); min-height: 210px; }
+  .par-editeur .side { width: 100%; max-width: none; overflow: visible; border-radius: 22px; } .par-editeur .side > .vues { top: 0; }
+  .par-editeur .pied-editeur { position: fixed; inset: auto 0 0; z-index: 1300; padding: 6px var(--bord) calc(6px + env(safe-area-inset-bottom)); background: rgb(var(--nuit)); } .par-editeur .pied-editeur > * { min-height: 46px; }
+}

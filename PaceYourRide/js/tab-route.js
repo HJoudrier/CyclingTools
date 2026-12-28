@@ -13,6 +13,13 @@
   function surfaceFactor(sp) { return Ph.surfaceFactor(sp); }
   const surfaceColor = (sp) => PYR.map.surfaceColor(sp);    // Commun/js/ui/map.js
 
+  /** L'icône « voir » d'une portion, au trait des autres icônes. */
+  function target() {
+    const s = document.createElement('span');
+    s.innerHTML = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>';
+    return s.firstChild;
+  }
+
   let chart = null;
   let selection = null;
   let activeId = null;
@@ -217,7 +224,8 @@
         navigator.geolocation.getCurrentPosition((g) => PYR.map.map.setView([g.coords.latitude, g.coords.longitude], 14), no, { timeout: 10000, maximumAge: 60000 });
       });
       // au clavier : la carte se déplace avec les flèches, Entrée pose un point sous la croix du milieu
-      $('#map').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === $('#map') && PYR.map.drawEnabled) { e.preventDefault(); RM.add(PYR.map.map.getCenter()); } });
+      $('#map').addEventListener('pointerdown', () => $('#map').classList.remove('clavier'));
+      $('#map').addEventListener('keydown', (e) => { $('#map').classList.add('clavier'); if (e.key === 'Enter' && e.target === $('#map') && PYR.map.drawEnabled) { e.preventDefault(); RM.add(PYR.map.map.getCenter()); } });
       $('#btn-clear').addEventListener('click', () => {
         if (!store.state.route.waypoints.length || confirm('Effacer tout le parcours ?')) PYR.routeModel.clear();
       });
@@ -342,7 +350,10 @@
       const wps = store.state.route.waypoints.length;
       const keyStat = (cls, label, value, unit) => key.appendChild(h('span', { class: 'rh-stat ' + cls },
         h('span', { class: 'rh-label' }, label), h('strong', null, value), h('em', null, unit)));
-      if (!p) {
+      if (PYR.routeDraft && PYR.routeDraft.on) {      // la phrase du jeu et de l'Éditeur
+        key.append(p ? `${U.fmt(p.stats.length / 1000, 1)} km, ${U.fmt(p.stats.up, 0)} m à grimper, ${U.fmt(p.stats.down, 0)} m à descendre.` : wps ? 'Touche la carte pour poser la suite.' : 'Touche la carte pour poser le départ.');
+        if (!p) return;
+      } else if (!p) {
         keyStat('dist', 'Distance', '–', 'km'); keyStat('up', 'D+', '–', 'm'); keyStat('down', 'D−', '–', 'm');
         key.classList.add('empty');
         el.appendChild(D.stat('Points de passage', String(wps)));
@@ -350,9 +361,11 @@
       }
       key.classList.remove('empty');
       const s = p.stats;
-      keyStat('dist', 'Distance', U.fmt(s.length / 1000, s.length < 10000 ? 2 : 1), 'km');
-      keyStat('up', 'D+', U.fmt(s.up, 0), 'm');
-      keyStat('down', 'D−', U.fmt(s.down, 0), 'm');
+      if (!key.textContent) {
+        keyStat('dist', 'Distance', U.fmt(s.length / 1000, s.length < 10000 ? 2 : 1), 'km');
+        keyStat('up', 'D+', U.fmt(s.up, 0), 'm');
+        keyStat('down', 'D−', U.fmt(s.down, 0), 'm');
+      }
       el.appendChild(D.stat('Altitude max', U.fmt(s.emax, 0), 'm'));
       el.appendChild(D.stat('Altitude min', U.fmt(s.emin, 0), 'm'));
       el.appendChild(D.stat('Pente max (100 m)', U.fmt(s.gmax * 100, 1), '%'));
@@ -628,7 +641,7 @@
 
   function headButtons(kind, item, list, evt) {
     return [
-      h('button', { class: 'btn icon ghost', title: 'Voir sur la carte et le profil', 'aria-label': 'Voir', onclick: () => T.focusPortion(kind, item.id) }, '◎'),
+      h('button', { class: 'btn icon ghost', title: 'Voir sur la carte et le profil', 'aria-label': 'Voir', onclick: () => T.focusPortion(kind, item.id) }, target()),
       h('button', {
         class: 'btn icon ghost danger', title: 'Supprimer la portion', 'aria-label': 'Supprimer',
         onclick: () => {
