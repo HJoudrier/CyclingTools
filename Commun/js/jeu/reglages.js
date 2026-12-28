@@ -1,0 +1,141 @@
+/* author : Hugo Joudrier-Faure */
+/* Wattlas — les réglages du jeu, communs au menu d'avant course (Jouer/jouer-reglages.js) et aux menus de la course (hud3d.js, hud-piste.js, menu du monde 3D).
+ * Une seule valeur par réglage, là où la course la lit déjà : changée d'un côté, elle l'est de l'autre.
+ *   - état du jeu de la route (store.js, clé JEU du stockage) : éléments de l'écran, sensations, pilotage, vitesse du temps, ralentis ;
+ *   - mémoire de la piste (piste-jeu.js, clé PISTE) : vitesse du temps, ralentis ;
+ *   - petites valeurs de l'appareil (KEYS) : qualité, résolution, créatures, sons, secousses, caméra, inclinaison.
+ * Avant la course, store.js n'est pas chargé : get et set lisent et écrivent son enregistrement ; pendant la course, c'est lui qui écrit, et adopt()
+ * reprend ce qu'il a changé quand la course se ferme. Le style, le casque VR et le reste de la partie sont dans partie.js. Sans DOM. */
+(function (PYR) {
+  'use strict';
+
+  const JEU = 'paceyourride.jeu3dr.v1', PISTE = 'paceyourride.piste.v1';
+  const KEYS = { quality: 'pyr.realiste.qualite', scale: 'pyr.realiste.resolution', stats: 'pyr.realiste.images', creatures: 'pyr.realiste.creatures', voices: 'pyr.realiste.commentaires', shake: 'pyr.realiste.sensations',
+    mute: 'pyr.view3d.muet', tilt: 'pyr.inclinaison', camRoute: 'pyr.camera.route', camPiste: 'pyr.camera.piste' };
+
+  /** Éléments du HUD qu'on peut masquer, dans l'ordre du menu. court : nom sur une pastille ; off : masqué d'office (store.js, ui.hud3d). */
+  const WIDGETS = [
+    { id: 'hr', court: 'Cœur', label: 'Fréquence cardiaque' }, { id: 'power', court: 'Puissance', label: 'Puissance' }, { id: 'draft', court: 'Abri', label: 'Abri (watts économisés)' },
+    { id: 'speed', court: 'Vitesse', label: 'Vitesse' }, { id: 'grade', court: 'Pente', label: 'Pente' }, { id: 'togo', court: 'Distance', label: 'Distance (parcourue ou restante)' },
+    { id: 'dials', court: 'Compteurs du bas', label: 'Compteurs du bas (effort, réserves, Accélérer, Freiner)' }, { id: 'rank', court: 'Ta place', label: 'Ta place dans la course' },
+    { id: 'time', court: 'Temps de course', label: 'Temps de course', off: true }, { id: 'point', court: 'Prochain point', label: 'Prochain point (sprint, sommet, arrivée)', off: true }, { id: 'wx', court: 'Météo', label: 'Météo à ta position', off: true },
+    { id: 'banner', court: 'Alertes', label: 'Alertes de course (fringale, chute, W′ épuisé…)' },
+  ];
+  /** Sensations : actives par défaut. */
+  const FEEL = [
+    { id: 'redEdge', court: 'Bord rouge à bout de souffle', label: 'Bord de l\'écran rouge qui bat au rythme du cœur quand l\'anaérobie se vide (téléphone)' },
+    { id: 'vibe', court: 'Vibrations du téléphone', label: 'Vibrations (téléphone Android : battements, bas-côté, chute, freinage)' },
+  ];
+  /** Qualités du monde 3D (VirtualRide3DRealiste/monde/js/quality.js) ; '' : celle qui convient à l'appareil. */
+  const QUALITY = [['', 'Selon l’appareil'], ['mobile', 'Mobile'], ['portable', 'Portable'], ['moyenne', 'Moyenne'], ['haute', 'Haute'], ['ultra', 'Ultra']];
+  /** Caméras de la route (cameras.js) et du vélodrome (velodrome-camera.js). */
+  const CAMERAS = {
+    route: [['chase', 'Poursuite'], ['tv', 'Moto TV'], ['heli', 'Hélicoptère'], ['rider', 'Vue cycliste'], ['roadside', 'Bord de route'], ['drone', 'Drone'], ['auto', 'Réalisation automatique']],
+    piste: [['chase', 'Poursuite'], ['infield', 'Centre de la piste'], ['stands', 'Tribunes'], ['tv', 'De face'], ['cable', 'Caméra volante'], ['rider', 'Vue cycliste'], ['auto', 'Réalisation automatique']],
+  };
+  const PISTE_SPEEDS = [1, 2, 5, 10];
+
+  /* ---------- lecture et écriture ---------- */
+
+  const text = (key) => { try { return localStorage.getItem(key); } catch (e) { return null; } };
+  const keep = (key, v) => { try { if (v === null) localStorage.removeItem(key); else localStorage.setItem(key, v); } catch (e) { /* stockage indisponible */ } };
+  const parse = (s) => { try { const o = JSON.parse(s); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } };
+  /** Case à cocher de l'appareil : '1' ou '0', def tant qu'on n'y a pas touché. */
+  const flag = (key, def) => { const v = text(key); return v === null ? def : v === '1'; };
+
+  let memo = { raw: null, obj: {} };
+  /** L'enregistrement du jeu de la route ; relu seulement s'il a changé (il contient tout le parcours). */
+  function jeu() {
+    const raw = PYR.kv.getItem(JEU);
+    if (raw !== memo.raw) memo = { raw, obj: parse(raw) };
+    return memo.obj;
+  }
+  function get(path, def) {
+    const v = path.split('.').reduce((o, k) => (o === null || o === undefined ? undefined : o[k]), jeu());
+    return v === undefined || v === null ? def : v;
+  }
+  function set(path, value) {
+    const keys = path.split('.'), last = keys.pop(), root = jeu();
+    let o = root;
+    for (const k of keys) { if (!o[k] || typeof o[k] !== 'object') o[k] = {}; o = o[k]; }
+    o[last] = value;
+    memo.raw = JSON.stringify(root);
+    try { PYR.kv.setItem(JEU, memo.raw); } catch (e) { /* stockage plein ou indisponible */ }
+  }
+  const pisteGet = () => parse(text(PISTE));
+  const pisteSet = (patch) => keep(PISTE, JSON.stringify(Object.assign(pisteGet(), patch)));
+
+  /** La course se ferme (W : le PYR de sa page) : ses derniers changements reviennent ici sans attendre leur écriture sur le disque. */
+  function adopt(W) {
+    if (!W || !W.store || !W.kv) return;
+    W.store.saveNow();
+    const raw = W.kv.getItem(JEU);
+    if (raw) PYR.kv.setItem(JEU, raw);
+  }
+
+  /* ---------- la liste ---------- */
+
+  /**
+   * Les réglages d'avant course. o : { piste (vélodrome), phone (écran de téléphone), touch (écran tactile), vibrate (l'appareil vibre), trainer (home trainer) }.
+   * Chacun : { sec: 'affichage' | 'pilotage' | 'temps' | 'son', id, name, say, kind: 'oui' (value, set(bool)) | 'choix' (list: [[id, nom]], value, set(id))
+   * | 'cases' (list: [[id, nom, actif]], set(id, bool)) }, ou un titre { sec, head }.
+   */
+  function list(o) {
+    const L = [], piste = !!o.piste, road = !piste;
+    const oui = (sec, id, name, say, value, f) => L.push({ sec, id, kind: 'oui', name, say, value: !!value, set: f });
+    const choix = (sec, id, name, say, value, opts, f) => L.push({ sec, id, kind: 'choix', name, say, value, list: opts, set: f });
+    const box = (sec, id, name, say, key, def) => oui(sec, id, name, say, flag(key, def), (v) => keep(key, v ? '1' : '0'));
+    const head = (sec, t) => L.push({ sec, head: t });
+    const cases = (sec, id, name, items) => L.push({ sec, id, kind: 'cases', name, list: items.map((w) => [w.id, w.court, !!get('ui.hud3d.' + w.id, !w.off)]), set: (k, v) => set('ui.hud3d.' + k, !!v) });
+
+    // affichage
+    choix('affichage', 'qualite', 'Qualité graphique', 'Mobile et Portable pour un téléphone ou une console portable ; les autres pour une carte graphique.', text(KEYS.quality) || '', QUALITY, (v) => keep(KEYS.quality, v || null));
+    box('affichage', 'resolution', 'Résolution adaptative', 'Baisse un peu la finesse quand l’image ralentit', KEYS.scale, true);
+    box('affichage', 'images', 'Images par seconde', 'Affichées dans un coin de la vue', KEYS.stats, false);
+    if (road) box('affichage', 'creatures', 'Créatures fantastiques', 'Dinosaures, licornes, dragon', KEYS.creatures, true);
+    head('affichage', 'Caméra');
+    const camKey = piste ? KEYS.camPiste : KEYS.camRoute, cam = parse(text(camKey)), cams = CAMERAS[piste ? 'piste' : 'route'];
+    choix('affichage', 'camera', 'Caméra', '', cams.some((c) => c[0] === cam.cam) ? cam.cam : 'chase', cams, (v) => keep(camKey, JSON.stringify(Object.assign(parse(text(camKey)), { cam: v }))));
+    oui('affichage', 'verrou', 'Verrouiller l’angle', 'Les gestes sur la vue ne bougent plus la caméra', cam.lock, (v) => keep(camKey, JSON.stringify(Object.assign(parse(text(camKey)), { lock: v }))));
+    if (road) {
+      head('affichage', 'À l’écran pendant la course');
+      cases('affichage', 'elements', 'Éléments affichés', WIDGETS);
+      choix('affichage', 'distance', 'Distance', '', get('ui.hudDist', 'rest') === 'done' ? 'done' : 'rest', [['rest', 'Restante'], ['done', 'Parcourue']], (v) => set('ui.hudDist', v));
+    }
+    head('affichage', 'Sensations');
+    if (road) cases('affichage', 'sensations', 'Sur le téléphone', FEEL.filter((f) => f.id !== 'vibe' || o.vibrate));
+    box('affichage', 'secousses', 'Secousses et vibrations', 'De la caméra et de la manette', KEYS.shake, true);
+
+    // pilotage
+    if (road) {
+      const steer = get('game.steer', 'auto') === 'manual' ? 'manual' : 'auto', aid = get('game.steerAid', '') || (o.phone ? 'light' : 'none'), A = PYR.handling.AIDS;
+      choix('pilotage', 'trajectoire', 'Trajectoire', steer === 'manual' ? 'Tu pilotes et tu freines ; le temps reste à ×1' : 'Le pilote prend les virages et freine pour toi', steer, [['auto', 'Automatique'], ['manual', 'Manuelle']], (v) => set('game.steer', v));
+      choix('pilotage', 'aide', 'Aide au pilotage', `${(A.find((a) => a.id === aid) || A[0]).help}. Pour la trajectoire manuelle.`, aid, A.map((a) => [a.id, a.label]), (v) => set('game.steerAid', v));
+    }
+    if (o.phone && o.touch) oui('pilotage', 'inclinaison', 'Incliner le téléphone', piste ? 'Pour monter et descendre sur la piste' : 'Pour diriger, en trajectoire manuelle', tilt(), (v) => tilt(v));
+
+    // vitesse du temps
+    const slow = PYR.slowdown, speeds = (l) => l.map((n) => [n, `×${n}`]), near = (n, l) => (l.includes(n) ? n : l[0]);
+    const real = o.trainer ? 'Sur home trainer, le temps reste réel' : '';
+    if (piste) {
+      const m = pisteGet();
+      choix('temps', 'vitesse', 'Vitesse du temps', real, near(m.speed, PISTE_SPEEDS), speeds(PISTE_SPEEDS), (v) => pisteSet({ speed: v }));
+      oui('temps', 'ralentir', 'Ralentir quand ça compte', 'Retour à ×1 avant un sprint, à la sortie du derny, à l’arrivée ou quand on attaque', m.calm !== 0, (v) => pisteSet({ calm: v ? 1 : 0 }));
+    } else {
+      const g = get('game', {}), arcade = g.realism === 'arcade', key = arcade ? 'slowArcade' : 'slowSim', on = g[key] === undefined ? slow.defaults()[key] : !!g[key];
+      choix('temps', 'vitesse', 'Vitesse du temps', real, near(Number(get('game.timeScale', 5)), slow.SPEEDS), speeds(slow.SPEEDS), (v) => set('game.timeScale', v));
+      oui('temps', 'ralentir', 'Ralentir aux évènements', 'Quand le temps est accéléré : retour à ×1, ou pause', on, (v) => set('game.' + key, v));
+      if (on) for (const c of slow.CASES) choix('temps', 'cas-' + c.id, c.label, '', slow.setting(Object.assign(slow.defaults(), g), c.id).act, slow.ACTS.map((a) => [a.id, a.label]), (v) => set(`game.${c.key}Mode`, v));
+    }
+
+    // son
+    oui('son', 'son', 'Son', 'La course, le public, la nature', text(KEYS.mute) !== '1', (v) => keep(KEYS.mute, v ? null : '1'));
+    box('son', 'voix', 'Commentateurs', 'Les voix qui racontent la course', KEYS.voices, true);
+    return L;
+  }
+
+  /** Diriger en inclinant le téléphone : le choix retenu sur cet appareil ; avec v, il change. */
+  function tilt(v) { if (v !== undefined) keep(KEYS.tilt, v ? '1' : null); return text(KEYS.tilt) === '1'; }
+
+  PYR.reglages = { JEU, PISTE, KEYS, WIDGETS, FEEL, QUALITY, CAMERAS, PISTE_SPEEDS, get, set, list, adopt, tilt };
+})(globalThis.PYR = globalThis.PYR || {});

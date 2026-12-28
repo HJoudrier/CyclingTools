@@ -124,12 +124,13 @@
     E.side = h('div', { class: 'h3-side hp-side' }, $('#toasts'));
     E.card = h('div', { class: 'hp-carte', hidden: true });
     $('#vue').append(E.side, E.root, E.fort, E.card);
-    document.addEventListener('pointerdown', (e) => { if (S.pop && !e.target.closest('.h3-pop, .h3-opener')) H.toggle(null); autoFull(); }, true);
+    document.addEventListener('pointerdown', (e) => { if (S.pop && !e.target.closest('.h3-pop, .h3-opener')) H.toggle(null); H.gesture(); }, true);
     PYR.plein.listen(() => { if (S.pop === 'menu') renderMenu(); });
     const mq = window.matchMedia('(max-width: 900px), (max-width: 950px) and (max-height: 520px) and (orientation: landscape)');
     const fit = () => { S.phone = mq.matches; txt(E.sprintHint, S.phone || window.matchMedia('(pointer: coarse)').matches ? 'tapote !' : 'touche 7'); document.body.dataset.race = E.root.dataset.mode = S.phone ? 'phone' : 'wide'; H.update(true); };
     if (mq.addEventListener) mq.addEventListener('change', fit); else mq.addListener(fit);
     fit();
+    if (S.phone) PYR.steerInput.wakeTilt();
   }
 
   /* ---------- listes ---------- */
@@ -153,7 +154,7 @@
   function renderMenu() {
     const box = D.clear(E.pops.menu), go = (f) => () => { H.toggle(null); f(); }, I = PYR.steerInput, W = PYR.view3d;
     box.append(row(T.speed().paused ? 'fast' : 'pause', T.speed().paused ? 'Reprendre' : 'Pause', kbd('Espace'), go(T.pause)));
-    if (S.phone) box.append(row('tilt', 'Incliner le téléphone', tag(I.tiltOn ? 'Oui' : 'Non', I.tiltOn), async () => { const ok = await I.setTilt(!I.tiltOn); if (!ok && !I.tiltOn) D.toast('Gyroscope indisponible (capteur absent ou permission refusée).', 'error'); if (S.pop === 'menu') renderMenu(); }, 'Monter et descendre en inclinant le téléphone'));
+    if (S.phone) box.append(row('tilt', 'Incliner le téléphone', tag(I.tiltOn ? 'Oui' : 'Non', I.tiltOn), async () => { const ok = await I.keepTilt(!I.tiltOn); if (!ok && !I.tiltOn) D.toast('Gyroscope indisponible (capteur absent ou permission refusée).', 'error'); if (S.pop === 'menu') renderMenu(); }, 'Monter et descendre en inclinant le téléphone'));
     box.append(row(W.sound ? 'son' : 'muet', 'Son', tag(W.sound ? 'Oui' : 'Non', W.sound), () => { W.toggleSound(); renderMenu(); }));
     if (W.vrSupported()) box.append(row('vr', 'Casque VR', null, go(W.enterVR)));
     if (PYR.plein.ok()) box.append(row('full', PYR.plein.on() ? 'Quitter le plein écran' : 'Plein écran', null, go(() => { if (PYR.plein.on()) PYR.plein.exit(); else PYR.plein.enter().then((ok) => { if (ok && S.phone) PYR.plein.lock(); }); })));
@@ -274,7 +275,7 @@
   /* ---------- plein écran, menu, réglages du monde ---------- */
 
   function autoFull() { if (!S.phone || S.full || PYR.plein.on()) return; PYR.plein.enter().then((ok) => { if (ok) { S.full = true; PYR.plein.lock(); } }); }
-  H.gesture = autoFull;
+  H.gesture = () => { autoFull(); if (S.phone) PYR.steerInput.wakeTilt(); };
   H.worldSettings = function (on) { document.body.toggleAttribute('data-h3-monde', on); PYR.view3d.command('settings', { on }); if (on) T.hold(true); };
   H.on = () => true;
   /** Téléphone debout : l'écran demande de le tourner, la course attend. */

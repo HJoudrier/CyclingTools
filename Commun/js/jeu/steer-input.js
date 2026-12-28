@@ -135,6 +135,17 @@
     return true;
   };
 
+  /** Le bouton du menu : le choix est retenu, pour les courses suivantes et pour les réglages d'avant course (reglages.js). */
+  I.keepTilt = async function (on) { const ok = await I.setTilt(on); PYR.reglages.tilt(ok); return ok; };
+  let waking = false;
+  /** Le choix retenu, au départ ; si le téléphone attend un geste pour donner son capteur, le prochain toucher de la vue réessaie. */
+  I.wakeTilt = async function () {
+    if (waking || I.tiltOn || !PYR.reglages.tilt()) return;
+    waking = true;
+    await I.setTilt(true);
+    waking = false;
+  };
+
   /** Reprend la posture du téléphone comme neutre (au départ, à la reprise). */
   I.recalibrate = function () { if (I.tilt) PYR.tilt.recalibrate(I.tilt); };
 

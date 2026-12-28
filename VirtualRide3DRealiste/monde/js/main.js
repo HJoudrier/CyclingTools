@@ -35,7 +35,9 @@ import { TrackSound } from './velodrome-sound.js';
 
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
-const QKEY = 'pyr.realiste.qualite';
+const QKEY = 'pyr.realiste.qualite', SCALE_KEY = 'pyr.realiste.resolution', STATS_KEY = 'pyr.realiste.images';
+const flag = (key) => { try { return localStorage.getItem(key); } catch (e) { return null; } };
+const keepFlag = (key, on) => { try { localStorage.setItem(key, on ? '1' : '0'); } catch (e) { /* stockage indisponible */ } };
 const CAPTURE = Q.get('capture') === '1';
 
 function qualityName(gl) {
@@ -78,7 +80,7 @@ const App = {
       b.addEventListener('click', () => location.reload());
       $('ld-hint').replaceChildren(b);
     });
-    if (Q.get('scale')) { this.engine.autoScale = false; this.engine.scale = Math.max(0.3, Math.min(1, +Q.get('scale'))); this.engine._applyScale(); }
+    if (Q.get('scale')) { this.engine.autoScale = false; this.engine.scale = Math.max(0.3, Math.min(1, +Q.get('scale'))); this.engine._applyScale(); } else if (flag(SCALE_KEY) === '0') this.engine.setAutoScale(false);
     this.perf = new Profiler(this.engine);
     this.sound = HALL ? new TrackSound() : new Sound();
     this.pad = new Pad();
@@ -347,15 +349,15 @@ const App = {
     choice('m-quality', Object.entries(QUALITY).map(([id, q]) => [id, q.label]), this.engine.qName, QKEY, 'q');
     $('m-fps').textContent = this.engine.Q.fps || 60;
     $('m-auto').checked = this.engine.autoScale;
-    $('m-auto').addEventListener('change', (e) => this.engine.setAutoScale(e.target.checked));
+    $('m-auto').addEventListener('change', (e) => { this.engine.setAutoScale(e.target.checked); keepFlag(SCALE_KEY, e.target.checked); });
     $('m-bench').hidden = !this.engine.Q.lite;
     $('m-bench').addEventListener('click', () => this.bench());
     $('m-creatures').addEventListener('change', (e) => { if (this.fauna) this.fauna.setCreatures(e.target.checked); });
-    this._stats = Q.get('stats') === '1';
+    this._stats = Q.get('stats') === '1' || flag(STATS_KEY) === '1';
     this.perf.set(this._stats);
     $('m-stats').checked = this._stats;
     $('stats').classList.toggle('hidden', !this._stats);
-    $('m-stats').addEventListener('change', (e) => { this._stats = e.target.checked; this.perf.set(this._stats); $('stats').classList.toggle('hidden', !this._stats); });
+    $('m-stats').addEventListener('change', (e) => { this._stats = e.target.checked; keepFlag(STATS_KEY, this._stats); this.perf.set(this._stats); $('stats').classList.toggle('hidden', !this._stats); });
     window.addEventListener('keydown', (e) => {
       if (e.code === 'KeyF' && !e.ctrlKey && !e.metaKey && !e.altKey) { this.fullscreen(); e.preventDefault(); }
     });

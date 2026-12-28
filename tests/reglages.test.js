@@ -1,0 +1,106 @@
+/* author : Hugo Joudrier-Faure */
+/* Réglages du jeu (Commun/js/jeu/reglages.js) : les mêmes avant la course et pendant, une seule valeur pour les deux. */
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const mem = new Map();
+globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+const { PYR } = require('./helpers.js');
+const ROOT = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const imp = (f) => import('file://' + path.join(ROOT, 'VirtualRide3DRealiste/monde/js', f));
+require(path.join(ROOT, 'Commun/js/engine/slowdown.js'));
+require(path.join(ROOT, 'Commun/js/jeu/reglages.js'));
+const R = PYR.reglages, ALL = { phone: true, touch: true, vibrate: true };
+const one = (id, o) => R.list(Object.assign({}, ALL, o)).find((x) => x.id === id);
+const saved = () => JSON.parse(PYR.kv.getItem(R.JEU));
+
+test('réglages : chacun a un nom, une vue, un identifiant unique, et sa valeur fait partie de ses choix', () => {
+  mem.clear();
+  for (const o of [{}, { piste: true }]) {
+    const L = R.list(Object.assign({}, ALL, o)).filter((x) => !x.head);
+    assert.equal(new Set(L.map((x) => x.id)).size, L.length);
+    for (const x of L) {
+      assert.ok(x.name && ['affichage', 'pilotage', 'temps', 'son'].includes(x.sec), x.id);
+      if (x.kind === 'choix') assert.ok(x.list.some(([id]) => id === x.value), `${x.id} : ${x.value}`);
+    }
+  }
+});
+
+test('réglages : ce qu\'on change est relu aussitôt, partout où la course le lit, sans toucher au reste', () => {
+  mem.clear();
+  PYR.kv.setItem(R.JEU, JSON.stringify({ route: { name: 'gardé' }, game: { bots: 12 }, ui: { hud3d: { hr: true, wx: false } } }));
+  for (const o of [{}, { piste: true }]) for (const x of R.list(Object.assign({}, ALL, o))) {
+    if (x.head) continue;
+    if (x.kind === 'oui') { x.set(!x.value); assert.equal(one(x.id, o).value, !x.value, x.id); x.set(x.value); assert.equal(one(x.id, o).value, x.value, x.id); }
+    else if (x.kind === 'choix') for (const [id] of x.list) { x.set(id); assert.equal(one(x.id, o).value, id, `${x.id} : ${id}`); }
+    else for (const [id, , on] of x.list) { x.set(id, !on); assert.equal(one(x.id, o).list.find((w) => w[0] === id)[2], !on, id); }
+  }
+  assert.equal(saved().route.name, 'gardé'); assert.equal(saved().game.bots, 12);
+  assert.equal(saved().ui.hud3d.hr, false); assert.equal(saved().ui.hud3d.wx, true);
+});
+
+test('réglages : sans rien d\'enregistré, les valeurs de départ de la course (store.js)', () => {
+  mem.clear();
+  const src = read('Commun/js/core/store.js'), def = Object.fromEntries([...src.match(/hud3d: \{([^}]+)\}/)[1].matchAll(/(\w+): (true|false)/g)].map((x) => [x[1], x[2] === 'true']));
+  for (const id of ['elements', 'sensations']) for (const [k, , on] of one(id).list) assert.equal(on, def[k], k);
+  assert.equal(one('vitesse').value, Number(src.match(/timeScale: (\d+)/)[1]));
+  assert.match(src, /steer: 'auto',/); assert.equal(one('trajectoire').value, 'auto');
+  assert.equal(one('distance').value, 'rest'); assert.equal(one('camera').value, 'chase'); assert.equal(one('qualite').value, '');
+  assert.equal(one('aide').value, 'light'); assert.equal(one('aide', { phone: false }).value, 'none');
+});
+
+test('réglages : ralentis, selon le niveau de réalisme ; le détail n\'apparaît que s\'ils sont actifs', () => {
+  mem.clear();
+  assert.equal(one('ralentir').value, false, 'Simulation : coupés d\'office'); assert.equal(one('cas-finish'), undefined);
+  one('ralentir').set(true);
+  assert.equal(saved().game.slowSim, true); assert.equal(R.list(ALL).filter((x) => /^cas-/.test(x.id || '')).length, PYR.slowdown.CASES.length);
+  one('cas-attack').set('pause'); assert.equal(saved().game.slowAttackMode, 'pause');
+  R.set('game.realism', 'arcade');
+  assert.equal(one('ralentir').value, true); one('ralentir').set(false); assert.equal(saved().game.slowArcade, false); assert.equal(saved().game.slowSim, true);
+});
+
+test('réglages : la caméra choisie garde les angles réglés à la main ; route et vélodrome ont chacun la leur', () => {
+  mem.clear();
+  mem.set(R.KEYS.camRoute, JSON.stringify({ cam: 'tv', lock: false, views: { tv: { yaw: 1, pitch: 0, zoom: 1 } } }));
+  one('camera').set('heli'); one('verrou').set(true);
+  assert.deepEqual(JSON.parse(mem.get(R.KEYS.camRoute)), { cam: 'heli', lock: true, views: { tv: { yaw: 1, pitch: 0, zoom: 1 } } });
+  assert.equal(one('camera', { piste: true }).value, 'chase'); assert.equal(one('verrou', { piste: true }).value, false);
+});
+
+test('réglages : au vélodrome, rien de ce qui n\'existe que sur la route', () => {
+  mem.clear();
+  const ids = R.list({ piste: true }).map((x) => x.id);
+  for (const id of ['elements', 'distance', 'aide', 'trajectoire', 'creatures', 'inclinaison']) assert.ok(!ids.includes(id), id);
+  mem.set(R.PISTE, JSON.stringify({ seen: [3] }));
+  one('vitesse', { piste: true }).set(5); one('ralentir', { piste: true }).set(false);
+  assert.deepEqual(JSON.parse(mem.get(R.PISTE)), { seen: [3], speed: 5, calm: 0 });
+  assert.match(read('Commun/js/jeu/piste-jeu.js'), /KEY = 'paceyourride\.piste\.v1'/); assert.match(read('Commun/js/jeu/piste-jeu.js'), /SPEEDS\.includes\(memo\.speed\)\) G\.base = memo\.speed/);
+});
+
+test('réglages : la course qui se ferme rend ses derniers changements, même pas encore enregistrés', () => {
+  mem.clear(); one('distance').set('rest');
+  const W = { store: { saveNow() { W.v = JSON.stringify({ ui: { hudDist: 'done' } }); } }, kv: { getItem: () => W.v } };
+  R.adopt(W); assert.equal(one('distance').value, 'done');
+  R.adopt(null); R.adopt({}); assert.equal(one('distance').value, 'done');
+});
+
+test('réglages : mêmes clés, mêmes qualités et mêmes caméras que le monde 3D', async () => {
+  const { QUALITY } = await imp('quality.js'), M = (f) => read('VirtualRide3DRealiste/monde/js/' + f), K = R.KEYS;
+  assert.deepEqual(R.QUALITY.slice(1), Object.entries(QUALITY).map(([id, q]) => [id, q.label]));
+  const cams = (f, name) => [...M(f).split(name + ' = [')[1].split('];')[0].matchAll(/\{ id: '(\w+)', name: '([^']+)'/g)].map((m) => [m[1], m[2]]);
+  assert.deepEqual(R.CAMERAS.route, cams('cameras.js', 'CAMERAS')); assert.deepEqual(R.CAMERAS.piste, cams('velodrome-camera.js', 'TRACK_CAMERAS'));
+  for (const [f, keys] of [['main.js', [K.quality, K.scale, K.stats, K.camRoute, K.camPiste]], ['fauna.js', [K.creatures]], ['sound.js', [K.voices]], ['feel.js', [K.shake]]]) for (const k of keys) assert.ok(M(f).includes(`'${k}'`), `${f} : ${k}`);
+  for (const f of ['view3d.js', 'piste-jeu.js']) assert.ok(read('Commun/js/jeu/' + f).includes(`'${K.mute}'`), f);
+});
+
+test('écran de jeu : le casque VR est dans Réglages, Affichage, en premier ; six choix en bas', () => {
+  const J = read('Jouer/jouer.js'), Re = read('Jouer/jouer-reglages.js');
+  assert.match(J, /const TILES = \['route', 'coureur', 'materiel', 'rivaux', 'style', 'pedales'\];/);
+  assert.doesNotMatch(J, /panelVr|'Casque VR'/);
+  assert.match(Re, /return \[\s*\{ sec: 'affichage', id: 'vr'/);
+  const boot = read('Commun/js/boot.js'), app = (id) => boot.slice(boot.indexOf(`    ${id}: {`)).split('\n    }')[0];
+  assert.ok(app('jouer').indexOf('jeu/reglages.js') < app('jouer').indexOf('Jouer/jouer-reglages.js'));
+  assert.equal(boot.split("'Commun/js/jeu/reglages.js'").length, 4, 'chargé par la route, la piste et l\'écran de jeu');
+});

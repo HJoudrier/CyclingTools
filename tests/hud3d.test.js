@@ -8,6 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { PYR } = require('./helpers.js');
+require(path.join(__dirname, '..', 'Commun', 'js', 'jeu', 'reglages.js'));
 require(path.join(__dirname, '..', 'Commun', 'js', 'jeu', 'view3d.js'));
 
 const ROOT = path.join(__dirname, '..');
@@ -47,7 +48,7 @@ test('trajectoire : réglage, page de choix, menu, touches, messages de la vue 3
   assert.match(HUD, /kl === 'v'/);
   assert.match(HUD, /kl === 'f' \|\| \(T\.steerMode\(\) === 'manual' && \(k === 'ArrowLeft' \|\| k === 'ArrowRight'\)\)/);
   assert.match(HUD, /row\(ICON\.auto, 'Pilotage', tag\(manual \? 'Manuel' : 'Auto', !manual\), \(\) => \{ T\.toggleSteer\(\);/);
-  assert.match(HUD, /PYR\.steerInput\.setTilt\(!PYR\.steerInput\.tiltOn\)/);
+  assert.match(HUD, /PYR\.steerInput\.keepTilt\(!PYR\.steerInput\.tiltOn\)/);
   const v3 = read('Commun/js/jeu/view3d.js');
   for (const t of ['keyup', 'pad', 'vr']) assert.match(v3, new RegExp(`m\\.type === '${t}'`));
   assert.match(v3, /xr-spatial-tracking; gamepad/);
@@ -76,7 +77,7 @@ test('actions de la radio : chacune est un ordre du moteur (ou manger), avec une
 });
 
 test('éléments du HUD : ceux du menu « Affichage » (éléments, sensations) sont ceux de l\'état par défaut, tous actifs sauf le temps, le prochain point et la météo', () => {
-  const widgets = idsOf('WIDGETS'), feel = [...HUD.slice(HUD.indexOf('const FEEL = ['), HUD.indexOf('];', HUD.indexOf('const FEEL = ['))).matchAll(/\{ id: '([a-zA-Z]+)'/g)].map((m) => m[1]);
+  const widgets = PYR.reglages.WIDGETS.map((w) => w.id), feel = PYR.reglages.FEEL.map((w) => w.id);
   assert.deepEqual(feel, ['redEdge', 'vibe']);
   const m = read('Commun/js/core/store.js').match(/hud3d: \{([^}]+)\}/);
   assert.ok(m, 'ui.hud3d dans store.js');
@@ -211,7 +212,7 @@ test('réalité virtuelle : lancée depuis le menu (onglet Affichage), plus de b
 test('plein écran sur téléphone : dans le menu, essai à chaque geste (HUD, vue 3D, Démarrer), écran d\'accueil sur iPhone', () => {
   assert.match(HUD, /go\(toggleFullscreen\)/);
   assert.match(HUD, /if \(S\.mode !== 'phone' \|\| S\.fsDone \|\| fsOn\(\)\) return;/);
-  assert.match(HUD, /H\.gesture = \(\) => \{ if \(S\.pop\) togglePop\(null\); autoFullscreen\(\); \};/);
+  assert.match(HUD, /H\.gesture = \(\) => \{ if \(S\.pop\) togglePop\(null\); autoFullscreen\(\);/);
   assert.match(read('Commun/js/jeu/view3d.js'), /m\.type === 'touch'/);
   assert.match(read('VirtualRide3DRealiste/monde/js/bridge.js'), /if \(this\.embedded\) this\.post\(\{ type: 'touch' \}\);/);
   assert.match(read('Commun/js/jeu/tab-game.js'), /PYR\.hud3d\.gesture\(\); T\.start\(\);/);

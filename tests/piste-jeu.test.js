@@ -81,7 +81,7 @@ test('page et chargeur : tous les fichiers existent, le moteur avant l\'écran, 
   for (const f of list) assert.ok(fs.existsSync(path.join(ROOT, f)), f);
   const order = ['piste-suivi.js', 'hud-piste.js', 'piste-jeu.js'].map((f) => list.findIndex((x) => x.endsWith(f)));
   assert.ok(order[0] > 0 && order[0] < order[1] && order[1] < order[2] && order[2] === list.length - 1); assert.ok(line.indexOf('...PISTE') < line.indexOf('piste-suivi'));
-  assert.match(boot, /'Jouer\/jouer-piste\.js', 'Jouer\/jouer\.js'/);
+  assert.match(boot, /'Jouer\/jouer-piste\.js', 'Jouer\/jouer-reglages\.js', 'Jouer\/jouer\.js'/);
   assert.ok(fs.existsSync(path.join(ROOT, 'Commun/img/monde/velodrome.jpg')));
 });
 

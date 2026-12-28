@@ -17,6 +17,7 @@
   /* ---------- ce qui est retenu ---------- */
   const memo = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })();
   const save = (patch) => { Object.assign(memo, patch); try { localStorage.setItem(KEY, JSON.stringify(memo)); } catch (e) { /* stockage indisponible */ } };
+  if (SPEEDS.includes(memo.speed)) G.base = memo.speed;          // la dernière vitesse choisie, ici ou avant la course (reglages.js)
 
   /* ---------- la vue 3D ---------- */
   const W = { el: null, ready: false, vr: false, cam: null, course: null, frame: null, sound: (() => { try { return localStorage.getItem(MUTE) !== '1'; } catch (e) { return true; } })() };
@@ -221,7 +222,7 @@
     setPct(p) { G.pct = PYR.util.clamp(p, 0, 150); G.me.ctl.mode = 'manuel'; G.me.ctl.P = G.pct / 100 * G.me.cp; G.before = 'manuel'; },
     nudge(d) { const now = T.pct(); T.setPct(Math.round((now === null ? G.me.P / G.me.cp * 100 : now) / 5) * 5 + d); H.update(true); },
     setAuto(on) { G.me.ctl.auto = on; },
-    setSpeed(n) { G.base = n; G.resumed = ''; G.paused = false; }, resume() { G.resumed = G.why; }, setCalm(on) { save({ calm: on ? 1 : 0 }); },
+    setSpeed(n) { G.base = n; save({ speed: n }); G.resumed = ''; G.paused = false; }, resume() { G.resumed = G.why; }, setCalm(on) { save({ calm: on ? 1 : 0 }); },
     pause() { if (G.closed) return; G.paused = !G.paused; G.last = performance.now(); if (!G.paused) I.recalibrate(); I.release(); H.update(true); }, hold(on) { if (G.race && !G.closed && G.paused !== on) T.pause(); },
     onKey(e) {
       if (!G.race || e.ctrlKey || e.metaKey || e.altKey) return;

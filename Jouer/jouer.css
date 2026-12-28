@@ -1,5 +1,5 @@
 /* author : Hugo Joudrier-Faure */
-/* Wattlas, écran de jeu : le monde en plein cadre, le choix ouvert à gauche, les sept réglages et le départ en bas. */
+/* Wattlas, écran de jeu : le monde en plein cadre, le choix ouvert à gauche, les six choix et le départ en bas. */
 body { overflow: hidden; }
 .fond { position: fixed; inset: 0; background: #23303a center / cover; }
 .fond i { position: absolute; inset: 0; background: center / cover; opacity: 0; transition: opacity .45s ease; }
@@ -40,7 +40,7 @@ body { overflow: hidden; }
 .relier button { min-height: 48px; padding: 0 18px; border-radius: 12px; font-weight: 800; background: #fff; color: var(--encre); }
 .relier button.second { background: transparent; color: #fff; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .6); }
 
-.bas { display: grid; grid-template-columns: repeat(7, 1fr) minmax(170px, 1.5fr); gap: 10px; align-items: stretch; }
+.bas { display: grid; grid-template-columns: repeat(6, 1fr) minmax(170px, 1.5fr); gap: 10px; align-items: stretch; }
 .t { padding: 10px 14px; background: var(--carte); border-radius: 14px; display: grid; gap: 2px; align-content: center; min-height: 78px; }
 .t:hover { background: rgba(50, 42, 84, .9); }
 .t span { display: flex; gap: 8px; align-items: center; font-size: clamp(13px, 1vw, 15px); }
@@ -70,7 +70,7 @@ body { overflow: hidden; }
   .op { gap: 6px; }
   .op > button, .op > a { padding: 4px; min-height: 48px; grid-template-columns: 68px 1fr; gap: 10px; border-radius: 11px; }
   .op b { font-size: 15px; } .op small { font-size: 13px; }
-  .bas { gap: 6px; grid-template-columns: repeat(7, 1fr) minmax(112px, 1.25fr); }
+  .bas { gap: 6px; grid-template-columns: repeat(6, 1fr) minmax(112px, 1.25fr); }
   .t { min-height: 58px; padding: 4px 8px; border-radius: 11px; gap: 1px; }
   .t span { font-size: 12px; gap: 5px; } .t .ico { width: 15px; height: 15px; }
   .t b { font-size: 13px; line-height: 1.05; }
@@ -83,8 +83,7 @@ body { overflow: hidden; }
   .fond::after { background: linear-gradient(0deg, rgba(var(--nuit), .94) 30%, rgba(var(--nuit), .35) 82%, rgba(var(--nuit), .6)); }
   .ecran { grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 10px; }
   .bas { display: contents; }
-  .tuiles { order: 0; grid-row: 2; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-  .t:first-child { grid-column: span 2; }
+  .tuiles { order: 0; grid-row: 2; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .t { min-height: 66px; padding: 7px 10px; }
   .t span { font-size: 13px; gap: 6px; } .t .ico { width: 17px; height: 17px; }
   .t b { font-size: 14px; line-height: 1.05; }
@@ -329,3 +328,25 @@ body { overflow: hidden; }
   .op.bande { --f: min(62vw, 270px); --dessin: clamp(44px, 7vh, 70px); }
 }
 @media (max-width: 700px) and (min-height: 521px) and (max-height: 700px) { .infos > p { display: none; } }
+
+/* réglages (jouer-reglages.js) : un réglage par ligne ; interrupteur, ou pastilles */
+.op.reglages > :is(.reg, a, button) { max-width: 760px; }
+.op > .reg, .op > button.reg { display: grid; grid-template-columns: 1fr; gap: 8px; align-items: center; padding: 10px 14px; min-height: 52px; background: var(--carte); border-radius: 14px; text-align: left; }
+.op > div.reg:hover { background: var(--carte); }
+.op > .reg.oui, .op > .reg.serre { grid-template-columns: 1fr auto; gap: 14px; }
+.reg .quoi small { margin-top: 2px; text-wrap: pretty; }
+.reg.oui i { width: 52px; height: 30px; border-radius: 15px; background: rgba(255, 255, 255, .3); position: relative; transition: background .15s ease; }
+.reg.oui i::before { content: ""; position: absolute; left: 4px; top: 4px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform .15s ease; }
+.reg.oui[aria-checked=true] i { background: var(--feu); }
+.reg.oui[aria-checked=true] i::before { transform: translateX(22px); }
+.pastilles { display: flex; flex-wrap: wrap; gap: 6px; }
+.pastilles button { min-height: 44px; min-width: 44px; padding: 0 14px; border-radius: 11px; background: rgba(255, 255, 255, .14); font-weight: 800; font-size: clamp(14px, 1.05vw, 16px); }
+.pastilles button:hover { background: rgba(255, 255, 255, .26); }
+.pastilles [aria-pressed=true] { background: #fff; color: var(--encre); }
+.pastilles [aria-disabled=true] { opacity: .5; cursor: default; }
+.pastilles.plusieurs button::before { content: "+ "; } .pastilles.plusieurs [aria-pressed=true]::before { content: "✓ "; }
+.serre .pastilles { flex-wrap: nowrap; }
+@media (max-height: 520px) { .op > .reg, .op > button.reg { padding: 7px 10px; gap: 6px; min-height: 48px; } .pastilles { gap: 5px; } .pastilles button { min-height: 40px; padding: 0 10px; font-size: 13.5px; } }
+@media (max-width: 700px) and (min-height: 521px) { .op > .reg.serre { gap: 8px; } .serre .pastilles button { padding: 0 10px; } .choix .segments:has([data-o^="vue:"]) { width: 100%; } .segments [data-o^="vue:"] { flex: 1; padding: 0 4px; font-size: 14px; } }
+.segments [data-o^="vue:"] { text-align: center; }
+@media (max-height: 520px) { .choix:has(> .op.reglages) h1 { display: none; } }

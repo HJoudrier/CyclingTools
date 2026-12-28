@@ -430,6 +430,7 @@
       if (m === 'manual' && !L.manual) { PYR.steer.init(L); L.stepY = L.y; }
       L.manual = m === 'manual';
       if (!L.manual) { PYR.steerInput.keys.left = PYR.steerInput.keys.right = false; PYR.steerInput.keyU = 0; }
+      if (L.manual && PYR.gameMobile && PYR.gameMobile.isPhone()) PYR.steerInput.wakeTilt();
       T.steerTime(L.manual);
       G.brakeAcc = 0; G.brakeT = 0;
     },

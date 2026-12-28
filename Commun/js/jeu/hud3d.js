@@ -30,19 +30,8 @@
   const UPDATE_MS = 150, RANK_MS = 500;
   const SVG = 'http://www.w3.org/2000/svg';
 
-  /** Éléments du HUD qu'on peut masquer (onglet « Affichage » du menu), dans l'ordre de l'onglet. */
-  const WIDGETS = [
-    { id: 'hr', label: 'Fréquence cardiaque' }, { id: 'power', label: 'Puissance' }, { id: 'draft', label: 'Abri (watts économisés)' },
-    { id: 'speed', label: 'Vitesse' }, { id: 'grade', label: 'Pente' }, { id: 'togo', label: 'Distance (parcourue ou restante)' },
-    { id: 'dials', label: 'Compteurs du bas (effort, réserves, Accélérer, Freiner)' }, { id: 'rank', label: 'Ta place dans la course' },
-    { id: 'time', label: 'Temps de course' }, { id: 'point', label: 'Prochain point (sprint, sommet, arrivée)' }, { id: 'wx', label: 'Météo à ta position' },
-    { id: 'banner', label: 'Alertes de course (fringale, chute, W′ épuisé…)' },
-  ];
-  /** Sensations (onglet « Affichage », à part des éléments) : actives par défaut. */
-  const FEEL = [
-    { id: 'redEdge', label: 'Bord de l\'écran rouge qui bat au rythme du cœur quand l\'anaérobie se vide (téléphone)' },
-    { id: 'vibe', label: 'Vibrations (téléphone Android : battements, bas-côté, chute, freinage)' },
-  ];
+  /** Éléments du HUD qu'on peut masquer et sensations (onglet « Affichage » du menu, et « Réglages » de l'écran de jeu) : reglages.js. */
+  const { WIDGETS, FEEL } = PYR.reglages;
   const EDGE_FROM = 0.4, VIBE_FROM = 0.2; // anaérobie (W′) : le bord rougit sous 40 %, le téléphone bat sous 20 %
 
   /** Actions d'un coureur (radio), avec leur touche pour le coureur piloté et leur dessin (tracés d'une icône 24 × 24). */
@@ -428,7 +417,7 @@
       box.append(row(ICON.auto, 'Pilotage', tag(manual ? 'Manuel' : 'Auto', !manual), () => { T.toggleSteer(); renderMenu(); update(true); },
         'Pilotage de la trajectoire (touche V). Automatique : le pilote prend les virages à la corde, s\'écarte pour remonter, évite les chutes et freine pour toi. Manuelle : tu pilotes (← →, manette, gyroscope) et tu freines'));
       if (phone && manual) box.append(row(ICON.tilt, 'Incliner le téléphone', tag(PYR.steerInput.tiltOn ? 'Oui' : 'Non', PYR.steerInput.tiltOn), async () => {
-        const ok = await PYR.steerInput.setTilt(!PYR.steerInput.tiltOn);
+        const ok = await PYR.steerInput.keepTilt(!PYR.steerInput.tiltOn);
         if (!ok && !PYR.steerInput.tiltOn) D.toast('Gyroscope indisponible (capteur absent ou permission refusée).', 'error');
         if (S.pop === 'menu') renderMenu();
       }));
@@ -911,7 +900,7 @@
     // réalité virtuelle : le casque se lance d'ici (la vue n'a plus de bouton VR)
     const vr = PYR.view3d && PYR.view3d.vrSupported()
       ? h('button', { class: 'btn primary h3-vr-go', type: 'button', onclick: () => { if (S.menu && !S.menu.closed) S.menu.close(); PYR.view3d.enterVR(); } }, '🥽 Passer dans le casque')
-      : h('p', { class: 'hint h3-vr-none' }, 'Aucun casque de réalité virtuelle prêt. Sur ordinateur, choisis « Avec casque VR » sur l’écran de jeu avant de lancer la partie ; sinon, ouvre Wattlas dans le navigateur du casque (Meta Quest, par exemple).');
+      : h('p', { class: 'hint h3-vr-none' }, 'Aucun casque de réalité virtuelle prêt. Sur ordinateur, choisis « Avec casque VR » avant de lancer la partie (écran de jeu, Réglages, Affichage) ; sinon, ouvre Wattlas dans le navigateur du casque (Meta Quest, par exemple).');
     const gfx = h('button', { class: 'btn h3-gfx', type: 'button', onclick: () => H.worldSettings(true) }, 'Style et qualité graphique');
     return h('div', { class: 'h3-pane' }, gfx, h('p', { class: 'hint' }, 'Les éléments affichés par-dessus la vue 3D. La touche H masque ou affiche tout le HUD.'), box,
       h('h4', { class: 'h3-feel-head' }, 'Sensations'), feel, aid,
@@ -973,7 +962,7 @@
     document.body.removeAttribute('data-h3-hidden');
   };
   /** Un geste (toucher dans la vue 3D, Démarrer) : il ferme la liste ouverte ; sur téléphone, c'est l'occasion de passer en plein écran. */
-  H.gesture = () => { if (S.pop) togglePop(null); autoFullscreen(); };
+  H.gesture = () => { if (S.pop) togglePop(null); autoFullscreen(); if (T.steerable() && T.steerMode() === 'manual') PYR.steerInput.wakeTilt(); };
 
   /** Le HUD est à l'écran ; son menu (profil de l'étape, classements) est ouvert. */
   H.active = () => !!S.mode;

@@ -1,5 +1,6 @@
 /* author : Hugo Joudrier-Faure */
-/* Wattlas — l'écran de jeu (Jouer/index.html) : le parcours, le coureur, sa tenue et son vélo, les adversaires, le style visuel, le casque VR et les pédales, puis « C'est parti ».
+/* Wattlas — l'écran de jeu (Jouer/index.html) : le parcours, le coureur, sa tenue et son vélo, les adversaires, le style visuel et les pédales, puis « C'est parti » ;
+ * « Réglages », en haut, a tout le reste, dont le casque VR (jouer-reglages.js).
  * Tout tient sur un écran, sans défilement de page ; le fond montre le monde du choix ouvert. La partie (Commun/js/jeu/partie.js) est toujours complète :
  * le départ est possible dès l'ouverture, avec la dernière partie jouée ou, la première fois, un parcours de démonstration.
  *
@@ -22,10 +23,10 @@
     route: ['M2 19 8 8l4 6 4-9 6 14z'], coureur: ['M1.4 17a3.6 3.6 0 1 0 7.2 0 3.6 3.6 0 1 0-7.2 0', 'M15.4 17a3.6 3.6 0 1 0 7.2 0 3.6 3.6 0 1 0-7.2 0', 'M5 17l4-7h6l4 7M9 10l4 7 2-7M8 8h3M14 7h3'],
     materiel: ['M8 3 3 6l2 4 2-1v12h10V9l2 1 2-4-5-3a4 4 0 0 1-8 0z'],
     rivaux: ['M5 8a3 3 0 1 0 6 0 3 3 0 1 0-6 0', 'M14.6 9a2.4 2.4 0 1 0 4.8 0 2.4 2.4 0 1 0-4.8 0', 'M2 20c0-4 3-6 6-6s6 2 6 6M15 14c4 0 7 2 7 6'], style: ['M4 20c0-3 2-4 4-4 1 2 0 4-4 4z', 'M9 15 19 4l2 2L11 17z'],
-    vr: ['M3 8h18v9h-6l-2-3h-2l-2 3H3z'], pedales: ['M4 20h16M7 20l2-6h6l2 6', 'M7 9a5 5 0 1 0 10 0A5 5 0 1 0 7 9'], retour: ['M14 5l-7 7 7 7'], meteo: ['M7 10a4 4 0 1 1 7-3', 'M7 19a4 4 0 0 1 0-8 5.5 5.5 0 0 1 10.6 1.5A3.3 3.3 0 0 1 17.5 19z', 'M10 1v1M3.5 3.5l.8.8M1 10h1'], reglage: ['M4 7h10M18 7h2M4 17h2M10 17h10', 'M14 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0', 'M6 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0'],
+    pedales: ['M4 20h16M7 20l2-6h6l2 6', 'M7 9a5 5 0 1 0 10 0A5 5 0 1 0 7 9'], retour: ['M14 5l-7 7 7 7'], meteo: ['M7 10a4 4 0 1 1 7-3', 'M7 19a4 4 0 0 1 0-8 5.5 5.5 0 0 1 10.6 1.5A3.3 3.3 0 0 1 17.5 19z', 'M10 1v1M3.5 3.5l.8.8M1 10h1'], reglage: ['M4 7h10M18 7h2M4 17h2M10 17h10', 'M14 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0', 'M6 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0'],
     direct: ['M10 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0', 'M7 7a7 7 0 0 0 0 10M17 7a7 7 0 0 1 0 10M4 4a11 11 0 0 0 0 16M20 4a11 11 0 0 1 0 16'],
   };
-  const TILES = ['route', 'coureur', 'materiel', 'rivaux', 'style', 'vr', 'pedales'];
+  const TILES = ['route', 'coureur', 'materiel', 'rivaux', 'style', 'pedales'];
   const LEVEL = { weaker: 'moins forts que toi', equal: 'de ton niveau', stronger: 'plus forts que toi', mixed: 'de tous niveaux', worldtour: 'du World Tour', 'worldtour-top': 'les stars du World Tour', 'worldtour-teams': 'du World Tour, en équipes' };
   const STYLE_INFO = {
     anime: { say: 'Le plus fluide au téléphone', img: 'campagne' }, realiste: { say: 'Lumière et matières physiques', img: 'realiste' },
@@ -380,18 +381,12 @@
       extra: isPro() ? () => h('div', { class: 'rangs' }, segments(FIELDS.map(([label, x]) => [label, versus() === x, () => setField(x)]))) : null };
   }
 
-  /* ---------- style, casque, pédales ---------- */
+  /* ---------- style, pédales ---------- */
 
   const styleName = () => P.STYLES[S.p.style].name;
   function panelStyle() {
     return { title: 'Choisis le style visuel', say: `${styleName()}. ${STYLE_INFO[S.p.style].say}.`, bg: STYLE_INFO[S.p.style].img,
       opts: Object.keys(P.STYLES).map((k) => ({ id: k, name: P.STYLES[k].name, say: STYLE_INFO[k].say, img: IMG(STYLE_INFO[k].img), on: S.p.style === k, act: () => set({ style: k }) })) };
-  }
-  function panelVr() {
-    const no = S.vrOk === false;
-    return { title: 'Avec un casque VR ?', bg: STYLE_INFO[S.p.style].img, help: no, say: no ? 'Aucun casque ici. Ouvre Wattlas dans le navigateur de ton casque (Meta Quest, par exemple).' : `Tu roules dans le style ${P.STYLES[S.p.style].name}, en vue cycliste ou en poursuite.`,
-      opts: [{ id: 'sans', name: 'Sans casque', say: 'Sur cet écran', img: IMG('col'), on: !S.p.vr, act: () => set({ vr: false }) },
-        { id: 'avec', name: 'Avec casque VR', say: no ? 'Pas de casque détecté' : `En style ${P.STYLES[S.p.style].name}`, img: IMG(STYLE_INFO[S.p.style].img), on: S.p.vr, off: no && !S.p.vr, act: () => set({ vr: true }) }] };
   }
 
   const SENSOR = { on: 'Relié', connecting: 'Connexion…', reconnecting: 'Connexion perdue, nouvel essai…', lost: 'Connexion perdue' };
@@ -430,29 +425,31 @@
 
   /* ---------- réglages : tout le reste, à un geste ---------- */
 
-  function panelReglages() {
+  /** La vue « Partie » des réglages ; les autres sont dans jouer-reglages.js. */
+  function partieLinks() {
     const page = `${ROOT}${P.game(S.p).dir}/index.html`, cl = PYR.cloud.status();
-    return { title: 'Réglages', say: `Pour la partie en style ${styleName()}.`, bg: Pi.on() ? 'velodrome' : P.route(S.p) ? routeView(P.route(S.p)) : 'col', opts: [
+    return [
       Pi.on() ? null : { id: 'details', name: 'Météo, départ et règles', say: 'Temps, décompte, alimentation, aides', icon: 'reglage', href: page },
       team() ? { id: 'effectif', name: 'Effectif et rôles', say: 'Qui part, et qui roule pour qui', icon: 'rivaux', href: page + '#gs-team-sec' } : null,
       { id: 'creer', name: 'Créer une course en direct', say: 'Tes amis te rejoignent avec un lien', icon: 'direct', act: () => go({ do: 'live-create' }) },
       { id: 'joindre', name: 'Rejoindre une course en direct', say: 'Avec le lien ou le code reçu', icon: 'direct', act: () => go({ do: 'live-join' }) },
-      { id: 'dropbox', name: cl.connected ? 'Dropbox relié' : 'Relier Dropbox', say: cl.connected ? 'Relire mes parcours et mes coureurs' : 'Retrouver mes parcours partout', icon: 'retour', act: cloud }].filter(Boolean) };
+      { id: 'dropbox', name: cl.connected ? 'Dropbox relié' : 'Relier Dropbox', say: cl.connected ? 'Relire mes parcours et mes coureurs' : 'Retrouver mes parcours partout', icon: 'retour', act: cloud }].filter(Boolean);
   }
+  const Re = PYR.jouerReglages({ S, h, set, open: (a, b) => open(a, b), render: () => render(), segments, piste: () => Pi.on(), partie: partieLinks, bg: () => (Pi.on() ? 'velodrome' : routeView(P.route(S.p))) });
   async function cloud() {
     if (!PYR.cloud.status().connected) { PYR.cloud.login().catch((e) => D.toast(e.message, 'error')); return; }
     try { await C.refresh(); D.toast('Parcours et coureurs à jour.'); } catch (e) { D.toast(e.message, 'error'); }
     render();
   }
 
-  const PANELS = { route: panelRoute, coureur: panelCoureur, materiel: panelMateriel, rivaux: panelRivaux, style: panelStyle, vr: panelVr, pedales: panelPedales, reglages: panelReglages };
+  const PANELS = { route: panelRoute, coureur: panelCoureur, materiel: panelMateriel, rivaux: panelRivaux, style: panelStyle, pedales: panelPedales, reglages: () => Re.panel() };
 
   /* ---------- affichage ---------- */
 
   function tileText(k) {
     const cur = P.route(S.p), t = team(), a = P.athlete(S.p);
     const own = { route: seance() ? ['Séance', seance().w.name] : ['Parcours', cur.wt ? cur.name.replace(/ :.*?(, \d+ derniers km)?$/, '$1') : cleanName(cur)], coureur: ['Coureur', t ? t.name : riderName(a)], materiel: ['Tenue, vélo', gearName(P.kit(S.p), 'frame')], rivaux: ['Adversaires', rivals().name], style: ['Style', styleName()],
-      vr: ['Casque VR', S.p.vr ? 'Avec casque' : 'Sans casque'], pedales: ['Pédales', S.p.source === 'trainer' ? (power().state === 'on' ? 'Home trainer relié' : 'Home trainer') : 'Écran et boutons'] }[k];
+      pedales: ['Pédales', S.p.source === 'trainer' ? (power().state === 'on' ? 'Home trainer relié' : 'Home trainer') : 'Écran et boutons'] }[k];
     return Pi.on() ? Pi.tile(k, own) : own;
   }
 
@@ -474,6 +471,7 @@
 
   function option(o) {
     if (o.head) return h('h2', null, o.head);
+    if (o.reg) return Re.row(o.reg);
     if (o.links) return h('p', { class: 'source' }, o.links.map(([t, u]) => (u ? h('a', { href: u, target: '_blank', rel: 'noopener' }, t) : t)));
     const im = h('span', { class: 'im' + (o.photo || o.photoSrc ? ' visage' : ''), 'aria-hidden': 'true' }, o.icon ? ico(o.icon) : o.art ? o.art() : o.photoSrc ? null : o.letters && !o.img ? o.letters : null);
     if (o.img || o.photoSrc) im.style.backgroundImage = `url("${o.img || o.photoSrc}")`;
@@ -535,7 +533,7 @@
     for (const k of TILES) { const [name, val] = tileText(k); tuiles.append(h('button', { type: 'button', class: 't', 'data-k': k, 'aria-controls': 'choix', 'aria-expanded': String(k === S.tab), onclick: () => open(k) }, h('span', null, ico(k), name), h('b', null, val))); }
     $('#reglages').setAttribute('aria-expanded', String(S.tab === 'reglages'));
     // le clavier et la manette reprennent où ils étaient
-    const again = keep.o !== undefined ? $$('.op [data-o]', box).find((x) => x.dataset.o === keep.o) || on : keep.k ? $(`#tuiles [data-k="${keep.k}"]`) : null;
+    const again = keep.o !== undefined ? $$('[data-o]', box).find((x) => x.dataset.o === keep.o) || on : keep.k ? $(`#tuiles [data-k="${keep.k}"]`) : null;
     if (again) again.focus({ preventScroll: true });
   }
   function open(tab, sub) { if (tab === 'materiel' && S.tab !== tab) S.avant = S.tab; S.tab = tab; S.sub = sub || null; S.q = ''; S.sexe = ''; S.help = ''; render(); }
@@ -585,6 +583,7 @@
   function quit(where) {
     if (!S.frame) return;
     clearInterval(S.timer);
+    try { PYR.reglages.adopt(S.frame.contentWindow.PYR); } catch (e) { /* course fermée avant d'être prête */ }
     S.frame = null;
     D.clear($('#course'));
     $('#course').hidden = true;
@@ -619,11 +618,12 @@
     if (car && dx) { S.car.step(dx); return; }
     if (car && dy > 0) { $(`#tuiles [data-k="${S.tab}"]`).focus(); return; }
     if (dx && tiles) { open(TILES[(Math.max(TILES.indexOf(S.tab), 0) + dx + TILES.length) % TILES.length]); $(`#tuiles [data-k="${S.tab}"]`).focus(); return; }
+    if (S.tab === 'reglages' && !tiles) { Re.move(dx, dy, act); return; }
     if (dx) { const i = TILES.indexOf(S.tab); open(TILES[(Math.max(i, 0) + dx + TILES.length) % TILES.length]); const b = $('.op [aria-pressed=true]') || $('.op [data-o]'); if (b) b.focus(); return; }
     const l = $$('#choix .op [data-o]'), i = l.indexOf(document.activeElement), j = i < 0 ? Math.max(0, l.findIndex((x) => x.getAttribute('aria-pressed') === 'true')) : U.clamp(i + dy, 0, l.length - 1);
     if (l[j]) { l[j].focus(); l[j].scrollIntoView({ block: 'nearest' }); }
   }
-  const back = () => { const v = PANELS[S.tab](); if (v.back) open(...(v.back === true ? ['coureur'] : v.back.slice(1))); else if (S.sub) open(S.tab); else if (S.tab === 'reglages') open('route'); };
+  const back = () => { const v = PANELS[S.tab](); if (v.back) open(...(v.back === true ? ['coureur'] : v.back.slice(1))); else if (S.sub && S.tab !== 'reglages') open(S.tab); else if (S.tab === 'reglages') open('route'); };
   function onKey(e) {
     if (S.frame || Ed.opened() || e.altKey || e.ctrlKey || e.metaKey) return;
     const typing = e.target.tagName === 'INPUT', pick = e.target.tagName === 'SELECT';
@@ -671,9 +671,9 @@
     window.addEventListener('gamepadconnected', () => { if (!S.pad) S.pad = setInterval(pollPad, 60); });
     const reread = () => { if (S.frame) return; C.load(); S.p = P.read(); render(); };
     window.addEventListener('pageshow', (e) => { if (e.persisted) PYR.kv.refresh().then(reread, reread); });
-    window.addEventListener('pyr:kv', (e) => { const k = e.detail && e.detail.key; if (k === 'paceyourride.v1' || k === 'paceyourride.library.v1') reread(); });
+    window.addEventListener('pyr:kv', (e) => { const k = e.detail && e.detail.key; if (k === 'paceyourride.v1' || k === 'paceyourride.library.v1') reread(); else if (k === PYR.reglages.JEU && S.tab === 'reglages' && !S.frame) render(); });
     render();
-    if (navigator.xr && navigator.xr.isSessionSupported) navigator.xr.isSessionSupported('immersive-vr').then((ok) => { S.vrOk = ok; if (S.tab === 'vr') render(); }, () => { S.vrOk = false; });
+    if (navigator.xr && navigator.xr.isSessionSupported) navigator.xr.isSessionSupported('immersive-vr').then((ok) => { S.vrOk = ok; if (S.tab === 'reglages') render(); }, () => { S.vrOk = false; });
     else S.vrOk = false;
     if (PYR.cloud.status().connected) C.refresh().then(reread, () => {});
     if (new URLSearchParams(location.search).get('ouvre')) history.replaceState(null, '', location.pathname);
