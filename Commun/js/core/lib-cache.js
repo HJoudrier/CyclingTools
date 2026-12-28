@@ -30,6 +30,7 @@
     C.local = localProject();
     C.localAt = Number(localStorage.getItem(SHARED_MTIME)) || 0;
     if (PYR.pros) PYR.pros.setOverrides(C.lib.athletes);       // coureurs du World Tour modifiés et enregistrés
+    if (PYR.pistards) PYR.pistards.setOverrides(C.lib.athletes);
     const c = readJSON(PROJECT_KEY);
     if (c && typeof c === 'object') { C.project = c.project || null; C.projectAt = Number(c.savedAt) || 0; C.pulledAt = Number(c.pulledAt) || 0; }
     return C;
@@ -85,7 +86,7 @@
     try {
       const snap = await PYR.cloud.pull();
       if (!snap) return 'vide';
-      C.memo = {}; C.lib = L.merge(C.lib, snap.library); if (PYR.pros) PYR.pros.setOverrides(C.lib.athletes); C.project = snap.project; C.projectAt = snap.savedAt; C.pulledAt = snap.pulledAt;
+      C.memo = {}; C.lib = L.merge(C.lib, snap.library); if (PYR.pros) PYR.pros.setOverrides(C.lib.athletes); if (PYR.pistards) PYR.pistards.setOverrides(C.lib.athletes); C.project = snap.project; C.projectAt = snap.savedAt; C.pulledAt = snap.pulledAt;
       save();
       return 'ok';
     } catch (e) { C.error = e.message; throw e; } finally { C.busy = false; }
