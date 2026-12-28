@@ -28,6 +28,9 @@ const WHEELS = {
   piste: { rear: 'lenticular', front: 'batons' }, batons: { depth: 0.055, carbon: true, blades: 5 },      // roues de piste : pleine derrière, à bâtons devant
   c80: { depth: 0.08, carbon: true, spokes: 18 }, disc: { rear: 'lenticular', front: 'c80' }, gravel: { depth: 0.025, alu: true, dark: true, spokes: 28, cross: true, wide: true },
 };
+/** Hauteurs (mm) des jantes de carbone : leur inscription, CARBON30 à CARBON80 (planche : rider-shading.js, kitAtlas). Une roue pleine n'a pas de hauteur : rien. */
+export const RIM_MM = [30, 45, 60, 80, 55];
+const rimWord = (depth) => RIM_MM.indexOf(Math.round(depth * 1000)) + 1;      // 0 : pas d'inscription
 const TIRES = { race: { r: 0.016, wall: [0.45, 0.3, 0.16] }, road: { r: 0.018 }, tubeless: { r: 0.019 }, training: { r: 0.02 }, gravel: { r: 0.029, wall: [0.4, 0.28, 0.15], knobs: 0.006 }, mtb: { r: 0.035, knobs: 0.01 } };
 export const POSITIONS = {
   upright: { grip: 'tops', e: 1.0 }, tops: { grip: 'tops', e: 0.975 }, hoods: { grip: 'hoods', e: 0.98 }, hoods_bent: { grip: 'hoods', e: 0.81 },
@@ -312,7 +315,8 @@ class GB {
     }
   }
   // révolution autour de l'axe x (roues) ou d'un axe donné : profil [(rayon, x)] ; mats par segment. Matière : (angle, abscisse du profil).
-  lathe(profile, mats, segs, center, axis, fixed) {
+  // tour : matière (angle, rang sur le profil, rayon + mark)
+  lathe(profile, mats, segs, center, axis, fixed, mark = 0) {
     segs = segs || 64;
     if (THIN && !fixed) segs = Math.max(20, Math.round(segs / 2));
     if (LOW && !fixed) segs = LOW > 1 ? 12 : Math.max(12, Math.round(segs / 4));
@@ -328,7 +332,7 @@ class GB {
         const nr = dx, nx = -dr, l = Math.hypot(nr, nx) || 1;
         const p = V(x, ca * r, sa * r), nn = V(nx / l, ca * nr / l, sa * nr / l);
         if (q) { p.applyQuaternion(q); nn.applyQuaternion(q); }
-        this.v(p.add(center), nn, mats[Math.min(k, mats.length - 1)], a, k / (n - 1), r);
+        this.v(p.add(center), nn, mats[Math.min(k, mats.length - 1)], a, k / (n - 1), r + mark);
       }
     }
     for (let s = 0; s < segs; s++) for (let k = 0; k < n - 1; k++) {
@@ -398,7 +402,7 @@ function wheel(spec, tire, front, wide, track) {
     const N = LOW > 1 ? 1 : LOW ? (turn ? 2 : 3) : turn ? 4 : 7;
     for (let k = 0; k <= N; k++) { const u = k / N, y = Math.cos(u * Math.PI / 2) ** (0.75 + 0.1 * deep); prof.push([rimR - 0.006 - (depth - 0.006) * u, half * (1 + 0.1 * deep * Math.sin(u * 2.6)) * Math.max(0, y)]); }
     const full = prof.concat(prof.slice(0, -1).reverse().map(([r, x]) => [r, -x]));
-    g.lathe(full, [rimMat], turn || 84, c, null, turn > 0);
+    g.lathe(full, [rimMat], turn || 84, c, null, turn > 0, W.carbon ? rimWord(depth) : 0);
     // rayons (pas au loin) : plats sur les roues de carbone, croisés sur les roues classiques ; écrous et valve
     // bâtons de carbone : profil d'aile, larges au moyeu, fins à la jante
     for (let s = 0; s < (W.blades || 0); s++) { const a = s / W.blades * Math.PI * 2, d = V(0, Math.cos(a), Math.sin(a)); g.tube([d.clone().multiplyScalar(0.012), d.clone().multiplyScalar(0.07), d.clone().multiplyScalar(inner * 0.6), d.clone().multiplyScalar(inner + 0.006)], [0.013, 0.0105, 0.0085, 0.0095], 0, MAT.rimC, LOW > 1 ? 6 : 10, 3.2); }

@@ -224,3 +224,19 @@ test('roue arrière : une main reste au cintre, le vélo se lève puis se repose
   new Function('a', 'M', '_b', line.trim().replaceAll('this._m', 'this.m')).call({ m }, { roue: { x: 0.7 } }, { layout: { rearAxle: axle } }, new T.Matrix4());
   assert.ok(axle.clone().applyMatrix4(m).distanceTo(new T.Vector3(5, 1.34, 8.59)) < 1e-6, 'l\'axe arrière n\'a pas bougé'); assert.ok(new T.Vector3(0, 0.34, 0.58).applyMatrix4(m).y > 1.9, 'la roue avant est en l\'air');
 });
+
+test('matériel : aucune marque, le nom du jeu sur le vélo et la tenue, la hauteur sur les jantes de carbone, et pas de socle dans la vitrine', async () => {
+  const read = (f) => require('fs').readFileSync(path.join(__dirname, '..', 'VirtualRide3DRealiste/monde/js', f), 'utf8');
+  const shade = read('rider-shading.js'), bike = read('rider-bike.js'), show = read('vitrine.js');
+  assert.doesNotMatch(shade, /ALTISUD|CIMES 21|NORVENT|RIVAGE|AUBRAC/);
+  assert.match(shade, /write\('WATTLAS', 2\)/); assert.match(shade, /write\('CARBON' \+ mm, 3 \+ i\)/);
+  assert.match(bike, /word2\(uv, 2\.0\)/, 'cadre : le nom du jeu');
+  assert.doesNotMatch(show, /trainer|BoxGeometry/, 'ni pied ni cale sous les roues');
+  // la hauteur inscrite est celle de la jante montée : rang en partie entière du rayon (aTex.w)
+  const B = await import('../VirtualRide3DRealiste/monde/js/bike.js');
+  const mark = (g) => { const T = g.attributes.aTex; let m = 0; for (let i = 0; i < T.count; i++) if (T.getZ(i) % 100 === B.STUFF.RIM) m = Math.max(m, Math.floor(T.getW(i))); return m ? B.RIM_MM[m - 1] : 0; };
+  for (const [wheels, front, rear] of [['climb', 30, 30], ['c45', 45, 45], ['c65', 60, 60], ['c80', 80, 80], ['disc', 80, 0], ['piste', 55, 0], ['alu', 0, 0], ['box', 0, 0]]) {
+    const b = B.buildBike(B.normGear({ wheels })); assert.equal(mark(b.front), front, wheels + ' avant'); assert.equal(mark(b.rear), rear, wheels + ' arrière');
+    b.front.computeBoundingBox(); assert.ok(Math.abs(b.front.boundingBox.min.y + b.layout.frontAxle.y) < 0.002, 'le pneu touche le sol');
+  }
+});

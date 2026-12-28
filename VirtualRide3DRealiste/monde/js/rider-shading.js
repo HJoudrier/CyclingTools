@@ -15,6 +15,7 @@ import { KIND } from './gbuffer.js';
 import { NOISE } from './glsl.js';
 import { FLUTTER } from './cloth.js';
 import { KIT } from './team-kits.js';
+import { RIM_MM } from './bike.js';
 
 /* Une ligne de la texture des os, par coureur : os (15 du corps, 2 de la queue de cheval, le bidon), les mêmes à l'image précédente (dans
    le repère actuel du coureur), les quatre pièces du vélo à l'image précédente (cadre, roues, pédalier), puis l'état. */
@@ -153,7 +154,7 @@ varying vec4 vRef;
 varying vec4 vLoc;
 varying vec4 vFx;
 flat varying vec4 vJersey;
-flat varying vec4 vAccent;
+flat varying vec3 vAccent;
 flat varying vec4 vLook;
 flat varying vec4 vSkinTone;
 `;
@@ -407,7 +408,7 @@ vec3 clothSurface(int reg, vec3 col, float px, vec4 s0, vec4 s1, vec4 s3, int co
         float pn = 1.0 - smoothstep(0.0014, 0.0014 + w, length(vec2(pin.x * 0.35, pin.y))); c = mix(c, vec3(0.5), pn * bib); bMetal = pn * bib;
       }
       // nom de l'équipe en travers du haut du dos
-      float wd = word(vec2(0.5 - a / 0.2, (v - 0.262) / 0.05), 2.0 + floor(vAccent.w + 0.5));
+      float wd = word(vec2(0.5 - a / 0.2, (v - 0.262) / 0.05), 2.0);
       c = mix(c, dot(c, vec3(0.33)) > 0.28 ? vec3(0.02) : vec3(0.88), wd * 0.95);
       // sueur le long de la colonne ; projections de la roue arrière sous la pluie
       float wet = max(uWetB * 0.8, sweat * smoothstep(0.11, 0.0, aa + 0.1 * vnoise(vec2(a * 30.0, v * 12.0)) - 0.02) * smoothstep(0.05, 0.25, v));
@@ -420,7 +421,7 @@ vec3 clothSurface(int reg, vec3 col, float px, vec4 s0, vec4 s1, vec4 s3, int co
       float z = abs(p.x), zip = 1.0 - smoothstep(0.0022, 0.0022 + w, z);
       h += 0.001 * fs * (1.0 - smoothstep(0.004, 0.007, z)); c = mix(c, vec3(0.03), zip * 0.85); bMetal = zip * 0.4 * fine;
       h -= 0.0008 * fs * seam(z - 0.0075, 0.001);
-      float wd = word(vec2(p.x / 0.2 + 0.5, (v - 0.29) / 0.046), 2.0 + floor(vAccent.w + 0.5));
+      float wd = word(vec2(p.x / 0.2 + 0.5, (v - 0.29) / 0.046), 2.0);
       c = mix(c, dot(c, vec3(0.33)) > 0.28 ? vec3(0.02) : vec3(0.88), wd * 0.95);
       c *= 1.0 - 0.3 * max(uWetB, sweat * smoothstep(0.12, 0.0, abs(p.x)) * band(v, 0.2, 0.32, 0.05));
     }
@@ -438,7 +439,7 @@ vec3 clothSurface(int reg, vec3 col, float px, vec4 s0, vec4 s1, vec4 s3, int co
       c += g * vec3(0.012);
       float ang = atan(vLoc.y, vLoc.z), sd = seam((ang - 1.95) * 0.08, 0.0012 + w * 0.5) + seam((ang - 0.75) * 0.08, 0.0012 + w * 0.5);
       h -= 0.0007 * fs * sd; c = mix(c, c * 0.6 + 0.012, sd * 0.6);
-      float wd = word(vec2((p.x < 0.0 ? 1.0 : -1.0) * (v + 0.105) / 0.124 + 0.5, (1.35 - ang) * 0.08 / 0.028 + 0.5), 2.0 + floor(vAccent.w + 0.5));
+      float wd = word(vec2((p.x < 0.0 ? 1.0 : -1.0) * (v + 0.105) / 0.124 + 0.5, (1.35 - ang) * 0.08 / 0.028 + 0.5), 2.0);
       c = mix(c, mix(vec3(0.75), vJersey.rgb, 0.5), wd * 0.9);
       c = mix(c, vJersey.rgb * 0.75, g * band(v, -0.012, -0.006, w) * 0.9);
     } else if (code == 0 && ok && vLoc.z > 0.0) {
@@ -531,7 +532,7 @@ vec3 partSurface(int RG, int code, bool ok, float px, float crowd, vec4 s0, vec4
     c = mix(c, vAccent.rgb, net);
     c = mix(c, vec3(0.018), low);
     bH = -0.0008 * seam(rim + 0.05 * max(0.0, -vLoc.z - 0.06) - 0.0105, 0.0012);
-    float wd = word(vec2((vLoc.x > 0.0 ? -1.0 : 1.0) * (vLoc.z + 0.012) / 0.075 + 0.5, (rim - 0.02) / 0.02), 2.0 + floor(vAccent.w + 0.5)) * smoothstep(0.06, 0.075, abs(vLoc.x));
+    float wd = word(vec2((vLoc.x > 0.0 ? -1.0 : 1.0) * (vLoc.z + 0.012) / 0.075 + 0.5, (rim - 0.02) / 0.02), 2.0) * smoothstep(0.06, 0.075, abs(vLoc.x));
     c = mix(c, dot(c, vec3(0.33)) > 0.3 ? vec3(0.02) : vec3(0.85), wd);
     float matte = step(0.55, fract(s0.w * 4.9));
     bRough = mix(0.32, 0.55, matte); bCoat = mix(1.0, 0.25, matte); bCoatR = mix(0.06, 0.35, matte);
@@ -685,7 +686,7 @@ export function bodyMaterial(engine, U, colors, crowdRow) {
       .replace('#include <common>', '#include <common>\nuniform vec3 uNeck;\n' + BODY_VERT_PARS + BODY_VARY)
       .replace('#include <beginnormal_vertex>', `mat4 skinM = skinMat(0);
         vec3 objectNormal = normalize((skinM * vec4(faceNormal(normal), 0.0)).xyz);
-        vRegW = aRegW; vRef = aRef; vJersey = vec4(tint(aTint.x), aWho.y); vAccent = vec4(tint(aTint.y), mod(floor(rowState(0, int(aWho.x + 0.5)).w * 97.0), 6.0)); vLook = vec4(tint(aTint.z), aWho.z); vSkinTone = vec4(tint(aTint.w), aWho.x); vLoc = aLoc; vFx = aFx;
+        vRegW = aRegW; vRef = aRef; vJersey = vec4(tint(aTint.x), aWho.y); vAccent = tint(aTint.y); vLook = vec4(tint(aTint.z), aWho.z); vSkinTone = vec4(tint(aTint.w), aWho.x); vLoc = aLoc; vFx = aFx;
         if (aLoc.w > 29.5) vLoc.xyz = normalize(normalMatrix * mat3(instanceMatrix) * mat3(skinM) * aLoc.xyz);   // mèche : sa direction, en repère de vue`)
       .replace('#include <begin_vertex>', `vec3 restP = bodyMorph(position, normal);
         // dans un casque, l'œil est à la place de la tête : elle est repliée sur la base du cou, qui ferme le buste
@@ -760,7 +761,8 @@ export function bodyMaterial(engine, U, colors, crowdRow) {
   return { material: m, depth };
 }
 
-/** Planche des chiffres (cases d'une grille 8 × 8) et des noms d'équipe (lignes 2 à 7), dessinée avec les polices du navigateur. */
+/** Planche des chiffres (cases d'une grille 8 × 8) et des inscriptions du matériel, dessinée avec les polices du navigateur : aucune marque, le nom du jeu
+ *  (ligne 2) et, sur les jantes, leur hauteur (lignes 3 à 7). Les maillots officiels ont leurs planches (team-kits.js). */
 export function kitAtlas() {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 1024;
   const g = c.getContext('2d'), S = 128;
@@ -769,7 +771,8 @@ export function kitAtlas() {
   g.font = '900 124px "Arial Narrow", "Helvetica Neue", Arial, sans-serif';
   for (let i = 0; i < 10; i++) { g.save(); g.translate((i % 8 + 0.5) * S, (Math.floor(i / 8) + 0.5) * S + 6); g.scale(1.15, 1.08); g.fillText(String(i), 0, 0, S * 0.8); g.restore(); }
   g.font = 'italic 900 104px "Arial Black", "Helvetica Neue", Arial, sans-serif';
-  ['WATTLAS', 'ALTISUD', 'CIMES 21', 'NORVENT', 'RIVAGE', 'AUBRAC'].forEach((t, i) => { g.save(); g.translate(512, (i + 2.5) * S + 4); const w = g.measureText(t).width; g.scale(Math.min(1.9, 960 / w), 1); g.fillText(t, 0, 0); g.restore(); });
+  const write = (t, line) => { g.save(); g.translate(512, (line + 0.5) * S + 4); g.scale(Math.min(1.9, 960 / g.measureText(t).width), 1); g.fillText(t, 0, 0); g.restore(); };
+  write('WATTLAS', 2); RIM_MM.forEach((mm, i) => write('CARBON' + mm, 3 + i));
   const t = new THREE.CanvasTexture(c);
   t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;
   return t;

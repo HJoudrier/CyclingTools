@@ -43,7 +43,11 @@ flat varying vec4 vPaint2;
 
 const FRAG_PARS = VARY + BONE_FN + 'uniform float uFrameR, uTimeR, uWetB;\nuniform sampler2D uKit;\n' + FADE + BUMP + /* glsl */`
 float kRough, kMetal, kCoat, kCoatR, kH, kAn, kAO; vec3 kT, kGlow;
-float word2(vec2 uv, float line) { if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0; return texture(uKit, vec2(uv.x, (line + 1.0 - uv.y) / 8.0)).r; }
+// lignes de la planche : 2, WATTLAS ; 3 et suivantes, CARBON30… Dérivées prises hors du cadre aussi : sans elles, un pointillé clair en dessinait le bord
+float word2(vec2 uv, float line) {
+  vec2 k = vec2(1.0, -0.125), a = dFdx(uv) * k, b = dFdy(uv) * k, m = step(vec2(0.0), uv) * step(uv, vec2(1.0)); vec2 q = clamp(uv, vec2(0.01, 0.04), vec2(0.99, 0.96));
+  return m.x * m.y * textureGrad(uKit, vec2(q.x, (line + 1.0 - q.y) / 8.0), a, b).r;
+}
 float digit(vec2 uv, float i) { if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0; vec2 c = vec2(mod(i, 8.0), floor(i / 8.0)); return texture(uKit, (c + vec2(uv.x, 1.0 - uv.y)) / 8.0).r; }
 float number3(vec2 uv, float n) { float d = floor(uv.x * 3.0), v = d < 0.5 ? floor(n / 100.0) : d < 1.5 ? floor(mod(n, 100.0) / 10.0) : mod(floor(n), 10.0); if ((d < 0.5 && n < 100.0) || (d < 1.5 && n < 10.0)) return 0.0; return digit(vec2(fract(uv.x * 3.0), uv.y), v); }
 // direction de la coordonnée x (fibres, brossage), en repère de vue
@@ -51,7 +55,7 @@ vec3 along(vec3 P, vec2 uv) { vec3 a = dFdx(P), b = dFdy(P); vec2 c = dFdx(uv), 
 vec3 bikeSurface(vec3 base) {
   int row = int(mod(vPaint2.w, 256.0) + 0.5), s = int(mod(vStuff, 100.0) + 0.5);
   vec4 s0 = rowState(0, row), s2 = rowState(2, row), s3 = rowState(3, row);
-  float px = length(fwidth(vBp)) * 0.6, speed = s3.z, line = 2.0 + mod(floor(s0.w * 97.0), 6.0);
+  float px = length(fwidth(vBp)) * 0.6, speed = s3.z;
   vec3 c = vMat.w > 0.75 ? vPaint.rgb : vMat.w > 0.25 ? vPaint2.rgb : base;
   kRough = vMat.x; kMetal = vMat.y; kCoat = vMat.z; kCoatR = 0.06; kH = 0.0; kAn = 0.0; kAO = 1.0; kT = vec3(1.0, 0.0, 0.0); kGlow = vec3(0.0);
   vec2 q = vTex.xy; float w = max(px, 0.0003);
@@ -68,7 +72,7 @@ vec3 bikeSurface(vec3 base) {
       float right = cos(q.y) < 0.0 ? 1.0 : 0.0, h = sin(q.y) * vTex.z;
       vec2 uv = vec2((q.x - 0.13) / 0.36, h / 0.05 + 0.5);
       if (right < 0.5) uv.x = 1.0 - uv.x;
-      float t = word2(uv, line);
+      float t = word2(uv, 2.0);
       c = mix(c, dot(c, vec3(0.33)) > 0.3 ? vec3(0.015) : vec3(0.86), t); kMetal *= 1.0 - t;
     }
   } else if (s == ${K.CARBON}) {
@@ -125,7 +129,7 @@ vec3 bikeSurface(vec3 base) {
     kH = f * (0.00035 * step(0.32, t) * step(t, 0.52) * (sin((arc + (q.y > 0.5 ? 1.0 : -1.0) * t * 0.05) * 2100.0)) - 0.0004 * seam2((t - 0.56) * 0.03, 0.0006));
     c *= 1.0 + 0.55 * smoothstep(0.24, 0.1, t);
     float an = fract(q.x / 6.2832 * 4.0), side = q.y > 0.5 ? 1.0 - an : an;
-    float wd = word2(vec2((side - 0.3) / 0.16, (0.8 - t) / 0.16 + 0.5), 6.0) * (1.0 - smoothstep(6.0, 12.0, speed));
+    float wd = word2(vec2((side - 0.3) / 0.16, (0.8 - t) / 0.16 + 0.5), 2.0) * (1.0 - smoothstep(6.0, 12.0, speed));
     c = mix(c, vec3(0.5), wd * 0.8);
     c = mix(c, vec3(0.1, 0.09, 0.075), 0.25 * vnoise(vec2(arc * 40.0, t * 6.0)));
   } else if (s == ${K.TAPE}) {
@@ -137,9 +141,10 @@ vec3 bikeSurface(vec3 base) {
     if (vTex.z > 0.5) { float g = seam2(q.y, 0.0085) * smoothstep(0.2, 0.32, q.x) * smoothstep(0.92, 0.78, q.x); kH -= 0.0045 * g; c *= 1.0 - 0.55 * g; kAO *= 1.0 - 0.4 * g; }
     kH += f * 0.00012 * vnoise3(vBp * 1300.0);
   } else if (s == ${K.RIM}) {
-    // jante carénée : inscriptions, carbone unidirectionnel
+    // jante carénée : sa hauteur inscrite (bike.js, RIM_MM : rang en partie entière du rayon), carbone unidirectionnel
+    float mm = floor(vTex.z);
     float an = fract(q.x / 6.2832 * 3.0), right = q.y > 0.5 ? 1.0 : 0.0, u = right > 0.5 ? an : 1.0 - an, t = abs(q.y - 0.5) * 2.0;
-    float wd = word2(vec2((u - 0.28) / 0.44, 0.5 - (0.52 - t) / 0.42), line) * step(0.0, vTex.z - 0.24);
+    float wd = word2(vec2((u - 0.28) / 0.44, 0.5 - (0.52 - t) / 0.42), 2.0 + mm) * step(0.5, mm);
     c = mix(c, vec3(0.62), wd * 0.9 * (1.0 - smoothstep(9.0, 16.0, speed)));
     c = mix(c, vec3(0.16), 0.35 * smoothstep(9.0, 16.0, speed) * step(0.3, t) * step(t, 0.75));
     kRough = 0.42;

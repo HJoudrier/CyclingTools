@@ -45,8 +45,9 @@ const key = new THREE.DirectionalLight('#fff6ea', 2.6);
 key.position.set(ANIME ? -1.5 : 2.2, 4.2, 2.6);      // en deux tons francs, le côté vu d'abord doit être éclairé
 key.castShadow = true;
 key.shadow.mapSize.set(2048, 2048);
-key.shadow.camera.left = -1.6; key.shadow.camera.right = 1.6; key.shadow.camera.top = 2.2; key.shadow.camera.bottom = -0.4;
-key.shadow.bias = -0.0002; key.shadow.normalBias = 0.02; key.shadow.radius = 4;
+key.target.position.set(0, 0.7, 0.03);
+key.shadow.camera.left = -1.4; key.shadow.camera.right = 1.4; key.shadow.camera.top = 1.4; key.shadow.camera.bottom = -1.4; key.shadow.camera.near = 1; key.shadow.camera.far = 9;
+key.shadow.bias = -0.0004; key.shadow.normalBias = 0.003; key.shadow.radius = 3;      // un décalage plus grand décollerait l'ombre des pneus
 scene.add(key, key.target);
 const rim = new THREE.DirectionalLight('#dfe8ff', 1.4);
 rim.position.set(-2.5, 2.2, -3);
@@ -56,17 +57,15 @@ const floorMat = new THREE.MeshStandardMaterial({ color: '#e6e6e4', roughness: 0
 const floor = new THREE.Mesh(new THREE.CircleGeometry(6, 64), floorMat);
 floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
 scene.add(floor);
-// home-trainer : pieds, bloc de résistance, cale de la roue avant
-const trainerMat = new THREE.MeshPhysicalMaterial({ color: '#1c1d20', roughness: 0.45, clearcoat: 0.6 });
-const trainer = new THREE.Group();
-const legs = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.035, 0.07), trainerMat); legs.position.set(0, 0.02, -0.5); trainer.add(legs);
-for (const sx of [-1, 1]) { const arm = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.36, 0.05), trainerMat); arm.position.set(sx * 0.11, 0.2, -0.5); arm.rotation.z = sx * 0.25; trainer.add(arm); }
-const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.12, 24), new THREE.MeshStandardMaterial({ color: '#5a5d63', metalness: 1, roughness: 0.3 }));
-drum.rotation.z = Math.PI / 2; drum.position.set(0, 0.06, -0.38); trainer.add(drum);
-const block = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.3), trainerMat); block.position.set(0, 0.025, 0.57); trainer.add(block);
-trainer.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-scene.add(trainer);
-
+// ombre de contact : le sol s'assombrit là où chaque pneu le touche (entraxe : bike.js, frameLayout), sans quoi le vélo semblerait flotter
+if (!ANIME) {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+  const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  for (const [at, k] of [[0, 0.62], [0.25, 0.36], [0.6, 0.1], [1, 0]]) r.addColorStop(at, `rgba(0, 0, 0, ${k})`);
+  g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+  const mat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, toneMapped: false });
+  for (const z of [-0.5, 0.57]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.46), mat); m.rotation.x = -Math.PI / 2; m.position.set(0, 0.001, z); scene.add(m); }
+}
 // style animé : l'éclairage peint de la course (anime.js, animeObject), en plein jour, avec l'ombre de la lumière du studio. Ici ni air, ni lampes
 // de rue, ni ombres en cascade : ce que ce code attend du moteur de la course est remplacé par son équivalent d'ici.
 const STUDIO_GLSL = /* glsl */`
