@@ -225,6 +225,7 @@ Les fichiers sont dans `js/`, sauf mention contraire.
 
 Non publiés, dans `tools/`. Les captures passent par un rendu logiciel : leurs durées ne disent rien de la vitesse sur une carte graphique.
 
+- `images-materiel.js` (demande Playwright) : photographie chaque article du catalogue sur fond transparent, dans les deux styles et pour les deux morphologies, dans `Commun/img/materiel/`. À relancer après un changement du catalogue, du vélo ou de la tenue ; `--seul wheels,tires` limite aux rubriques citées, `--style` et `--sexe` au reste.
 - `photo.js` (demande Playwright) : charge le monde une fois, puis prend plusieurs photos en changeant de caméra, d'heure, de temps ou de lieu. Il s'arrête en erreur si la console signale une erreur de shader ou de WebGL.
 
   ```sh

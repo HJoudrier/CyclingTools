@@ -100,6 +100,15 @@ export async function need(recipes) {
   }
 }
 
+/** Une figure demandée qui ne servira plus (l'équipement a encore changé) : le fil passe à la suite. */
+export function forget(recipe) {
+  const key = keyOf(recipe), job = jobs.get(key);
+  if (!job) return;
+  jobs.delete(key);
+  if (job.state === 'fil' && worker) worker.postMessage({ skip: key });
+  finish(job, null);      // seule dans le fil : il s'arrête aussitôt
+}
+
 /** Remet les géométries d'une recette (elles appartiennent alors à qui les demande), ou les fabrique. */
 export function take(recipe) {
   const key = keyOf(recipe), job = jobs.get(key), geos = job && job.geos;

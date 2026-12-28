@@ -49,3 +49,23 @@ test('écran de jeu : un choix « Tenue, vélo », et la vue 3D seulement tant q
   assert.match(J, /const on = S\.tab === 'materiel' && !S\.frame;/);
   assert.match(J, /if \(!on\) \{ if \(V3\.frame\)/);
 });
+
+test('matériel : chaque article a son image, dans les deux styles, et l\'écran de jeu la montre sans attendre la 3D', () => {
+  require(file('Commun/js/ui/gear-art.js'));
+  const A = PYR.gearArt, seen = new Set();
+  for (const style of ['realiste', 'anime']) for (const sex of ['m', 'f']) {
+    const list = K.PARTS.flatMap((p) => K.options(p)).map((o) => [o.cat, o.id]).concat([['piste', 'tenue']]);
+    for (const [cat, id] of list) {
+      const f = A.thumb(cat, id, { style, sex }), b = fs.readFileSync(file(f)); seen.add(f);
+      assert.equal(b.toString('latin1', 8, 12), 'WEBP', f); assert.ok(b.length > 2000 && b.length < 60000, f);
+    }
+  }
+  const there = ['realiste', 'anime'].flatMap((s) => fs.readdirSync(file('Commun/img/materiel/' + s)));
+  assert.equal(there.length, seen.size, 'pas d\'image orpheline : relancer monde/tools/images-materiel.js après un changement du catalogue');
+  const J = read('Jouer/jouer.js'), V = read('VirtualRide3DRealiste/monde/js/vitrine.js');
+  assert.match(J, /img: thumb\(o\.cat, o\.id, st\)/);
+  assert.match(J, /V3\.timer = setTimeout\(\(\) => \{\s*V3\.frame = h\('iframe'/, 'le cadre de la 3D s\'ouvre après le premier dessin de l\'écran');
+  // le corps se fabrique dans un autre fil et les programmes se compilent avant le premier dessin
+  assert.match(V, /await prepare\(\[body\]\);[\s\S]*await need\(\[body\]\)[\s\S]*await prepareShaders\(engine, shade\)[\s\S]*warm = true/);
+  assert.match(V, /if \(!S\.running \|\| !warm\) return;/);
+});

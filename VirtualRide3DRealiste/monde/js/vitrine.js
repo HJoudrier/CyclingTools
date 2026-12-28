@@ -5,13 +5,17 @@
      PaceYourRide → vitrine : gear {gear, color, bikeColor, name, bg, dark, rider, shift, dist} ; run {on}
        shift [x, y] : le cycliste décalé d'une part de l'image (vers la droite, vers le haut), à côté du texte de l'écran de jeu (Jouer/)
      vitrine → PaceYourRide : hello {view: 'showroom'} ; status {state: 'ready'}
+   Elle partage le fil de l'écran qui la contient : pour ne jamais le bloquer, le corps du cycliste se fabrique dans un autre fil (figure-store.js) et les
+   programmes de la carte graphique se compilent avant la première image. Le modèle d'avant reste à l'écran tant que le nouveau n'est pas prêt.
    Style : style=anime dans l'adresse la peint comme la course en Animé (coureur à facettes, couleurs franches) ; sans lui, elle est réaliste.
    Ouverte seule, elle lit l'équipement dans l'adresse : vitrine.html?frame=tt&wheels=disc&position=tt_pro&helmet=tt&sex=f…
    Pour contrôler les modèles : v (m/s ; 3,5 : on voit les rayons), P (W, 150 : bouche fermée), pose (standing, tuck, victoire, boire), avance (secondes de simulation avant l'image), pluie (0 à 1), et
-   planche=lacet/tangage/distance/x/y/z;… : plusieurs vues côte à côte (angles en rad, point visé en m), figées. */
+   detoure=1 (fond transparent, sans sol : tools/images-materiel.js), planche=lacet/tangage/distance/x/y/z;… : plusieurs vues côte à côte (angles en rad, point visé en m), figées. */
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { Riders } from './riders.js';
+import { Riders, figuresFor } from './riders.js';
+import { prepare, need, forget } from './figure-store.js';
+import { prepareShaders } from './perf.js';
 import { settings } from './quality.js';
 import { ANIME } from './style.js';
 import { ANIME_GLSL, animeObject, animeU, animeExpose, setPalette } from './anime.js';
@@ -27,12 +31,13 @@ const S = {
   color: '#eb6834', bikeColor: '', gear: { frame: 'alu', wheels: 'alu' }, rider: true, shift: [0, 0],
 };
 
-const canvas = $('view');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const canvas = $('view'), CUT = /[?&]detoure=1/.test(location.search);
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: CUT, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = ANIME ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
+renderer.debug.checkShaderErrors = false;      // lire leurs erreurs attendrait la fin de chaque compilation
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene();
@@ -56,9 +61,10 @@ scene.add(rim);
 const floorMat = new THREE.MeshStandardMaterial({ color: '#e6e6e4', roughness: 0.92 });
 const floor = new THREE.Mesh(new THREE.CircleGeometry(6, 64), floorMat);
 floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
+floor.visible = !CUT;
 scene.add(floor);
 // ombre de contact : le sol s'assombrit là où chaque pneu le touche (entraxe : bike.js, frameLayout), sans quoi le vélo semblerait flotter
-if (!ANIME) {
+if (!ANIME && !CUT) {
   const c = document.createElement('canvas'); c.width = 64; c.height = 64;
   const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   for (const [at, k] of [[0, 0.62], [0.25, 0.36], [0.6, 0.1], [1, 0]]) r.addColorStop(at, `rgba(0, 0, 0, ${k})`);
@@ -107,20 +113,39 @@ const world = {
   path: { sample: (s, o) => Object.assign(o || {}, { x: 0, y: -0.04, z: 0, tx: 0, tz: 1, rx: 1, rz: 0, grade: 0, curv: 0 }) },
   terrain: { heightAt: () => 0 }, halfAt: () => 3,
 };
-let riders = null, gearKey = '';
+let riders = null, gearKey = '', asked = null, warm = false;      // asked : corps en fabrication ; warm : programmes compilés, on peut dessiner
 
-function setGear(g) {
+/** Équipe le cycliste. `then` : appelée quand l'équipement est en place (jamais, si un autre l'a remplacé entre-temps). */
+async function setGear(g, then) {
   const gear = Object.assign({ frame: 'alu', wheels: 'alu' }, g || {});
   const key2 = JSON.stringify(gear);
-  if (key2 === gearKey) return;
+  if (key2 === gearKey) { if (then && warm && !asked) then(); return; }
   gearKey = key2;
-  if (!riders) riders = new Riders(world, { me: { gear }, noBots: true });
-  else riders.setGear(gear);
+  const [body] = figuresFor(engine.Q, gear).riders;
+  if (asked) forget(asked);
+  asked = body;
+  await prepare([body]);
+  if (gearKey === key2) await need([body]);
+  if (gearKey !== key2) return;
+  asked = null;
+  if (riders) riders.setGear(gear);
+  else {
+    riders = new Riders(world, { me: { gear }, noBots: true });
+    pose(0);
+    const shade = new THREE.WebGLRenderTarget(4, 4);
+    await prepareShaders(engine, shade);
+    shade.dispose();
+    // sans cette extension, rien ne dit quand la carte a fini : on lui laisse le temps, au lieu de l'attendre au premier dessin
+    if (!renderer.extensions.has('KHR_parallel_shader_compile')) await new Promise((ok) => setTimeout(ok, 1500));
+    warm = true;
+    if (gearKey !== key2) return;
+  }
+  if (then) then();
 }
 
 function setBg(hex, dark) {
   const c = new THREE.Color(hex);
-  scene.background = c;
+  scene.background = CUT ? null : c;
   document.body.style.background = hex;
   document.body.classList.toggle('dark', !!dark);
   floorMat.color.copy(c).offsetHSL(0, 0, dark ? 0.04 : -0.05);
@@ -186,8 +211,7 @@ window.addEventListener('message', (e) => {
     if (typeof m.bg === 'string' && /^#[0-9a-f]{6}$/i.test(m.bg)) setBg(m.bg, !!m.dark);
     if (typeof m.name === 'string') S.name = m.name;
     if (typeof m.rider === 'boolean') setRider(m.rider);
-    setGear(m.gear || {});
-    S.announce = true;
+    setGear(m.gear || {}, () => { S.announce = true; });
   } else if (m.type === 'run') {
     S.running = m.on !== false;
     lastT = performance.now();
@@ -231,24 +255,28 @@ function sheet() {
   renderer.setScissorTest(false);
 }
 
-window.VITRINE = { ME, S, camera, renderer, scene, get riders() { return riders; } };      // outils de contrôle des modèles (tools/)
+window.VITRINE = { ME, S, camera, renderer, scene, get riders() { return riders; }, equip: (gear) => new Promise((ok) => setGear(gear, ok)), pose };      // outils de contrôle des modèles (tools/)
+/** Le cycliste à ses couleurs, dt secondes plus tard. */
+function pose(dt) {
+  riders.set([ME], 'me');
+  if (q.has('cel')) riders.cel = +q.get('cel');
+  if (S.name) ME.name = S.name;
+  ME.color = S.color; ME.bikeColor = S.bikeColor || undefined;
+  riders.update(dt, camera);
+  // vélo seul : le corps (tous niveaux de détail) caché
+  for (const M of riders.models.values()) for (const b of [M.fine, M.mid, M.coarse]) if (b) b.mesh.visible = S.rider;
+}
 let lastT = performance.now();
 renderer.setAnimationLoop(() => {
   const now = performance.now(), dt = Math.min(0.05, (now - lastT) / 1000);
   lastT = now;
-  if (!S.running || !riders) return;
+  if (!S.running || !warm) return;
   S.idle += dt;
   if (S.idle > 4) S.yaw += dt * 0.12;
   placeCamera();
-  riders.set([ME], 'me');
-  if (q.has('cel')) riders.cel = +q.get('cel');
   // instant choisi : la simulation avance d'un coup, puis se fige
-  while (skip > 0) { riders.update(1 / 60, camera); skip -= 1 / 60; if (skip <= 0) frozen = SHEET.length > 0; }
-  if (S.name) ME.name = S.name;
-  ME.color = S.color; ME.bikeColor = S.bikeColor || undefined;
-  riders.update(frozen ? 0 : dt, camera);
-  // vélo seul : le corps (tous niveaux de détail) caché
-  for (const M of riders.models.values()) for (const b of [M.fine, M.mid, M.coarse]) if (b) b.mesh.visible = S.rider;
+  while (skip > 0) { riders.set([ME], 'me'); riders.update(1 / 60, camera); skip -= 1 / 60; if (skip <= 0) frozen = SHEET.length > 0; }
+  pose(frozen ? 0 : dt);
   if (SHEET.length) sheet(); else renderer.render(scene, camera);
   if (S.announce) { S.announce = false; post({ type: 'status', state: 'ready' }); }
 });

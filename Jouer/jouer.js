@@ -238,7 +238,9 @@
   /* ---------- tenue et vélo ---------- */
 
   const Kit = PYR.gearKit, SHOWROOM = ROOT + 'VirtualRide3DRealiste/monde/vitrine.html?nu=1', STUDIO = '#4a5568';
-  const V3 = { frame: null, ready: false, sent: '' };
+  /** La vue 3D : frame, son cadre ; box, l'image de l'article choisi, à sa place tant qu'elle se prépare ; late, elle n'a pas encore monté le dernier choix. */
+  const V3 = { frame: null, ready: false, sent: '', box: null, still: null, wait: null, timer: 0, late: 0 };
+  const thumb = (cat, id, st) => PYR.gearArt.thumb(cat, id, { style: S.p.style, sex: team() ? team().sex : st.rider.sex });
   const setGear = (patch) => { set({ gear: Object.assign({}, S.p.gear, patch) }); };
   /** Couleurs du maillot : en équipe, celles de l'équipe ; un coureur du World Tour porte le maillot de la sienne, sauf autre choix. */
   function colors(kind) {
@@ -265,19 +267,53 @@
     const of = S.sub === 'velo' ? 'velo' : 'tenue', tabs = gearTabs(of), tab = tabs.find((t) => t.id === S.part) || tabs[0], st = P.kit(S.p), t = team();
     const locked = tab.id === 'couleur' && of === 'tenue' && t;
     const opts = locked ? [] : tab.id === 'couleur' ? colors(of === 'velo' ? 'paint' : 'jersey') : tab.id === 'biblio' ? fromLibrary(of === 'velo' ? 'bike' : 'outfit')
-      : Kit.options(tab.part).map((o) => ({ id: `${o.cat}-${o.id}`, name: o.name, say: [o.desc, o.mass ? `${String(o.mass).replace('.', ',')} kg` : ''].filter(Boolean).join(' '), on: Kit.isOn(st, o), act: () => setGear({ items: Kit.withItem(S.p.gear.items, o) }) }));
-    return { title: 'Ta tenue et ton vélo', say: `${gearName(st, 'clothing')}, ${gearName(st, 'frame')}. Le matériel change ta masse, ton aérodynamisme et ton roulement.`, bg: 'heros', opts, kind: tab.id === 'couleur' ? 'teintes' : 'sobre',
+      : Kit.options(tab.part).map((o) => ({ id: `${o.cat}-${o.id}`, name: o.name, say: [o.desc, o.mass ? `${String(o.mass).replace('.', ',')} kg` : ''].filter(Boolean).join(' '), img: thumb(o.cat, o.id, st), on: Kit.isOn(st, o), act: () => setGear({ items: Kit.withItem(S.p.gear.items, o) }) }));
+    return { title: 'Ta tenue et ton vélo', say: `${gearName(st, 'clothing')}, ${gearName(st, 'frame')}. Le matériel change ta masse, ton aérodynamisme et ton roulement.`, bg: 'heros', opts, kind: tab.id === 'couleur' ? 'teintes' : tab.part ? 'articles' : 'sobre',
       empty: locked ? `En équipe, tes coureurs portent le maillot de ${t.name}. Tu peux choisir la coupe, le casque et le reste.` : '',
       extra: () => h('div', { class: 'rangs' }, done(), segments([['Tenue', of === 'tenue', () => open('materiel', 'tenue')], ['Vélo', of === 'velo', () => open('materiel', 'velo')]]),
         h('div', { class: 'puces', role: 'group', 'aria-label': 'Partie à changer' }, tabs.map((x) => h('button', { type: 'button', 'aria-pressed': String(x === tab), onclick: () => { S.part = x.id; render(); } }, x.label)))) };
   }
 
-  /** Le cycliste en 3D, équipé comme il roulera, derrière ce choix seulement : quitter ce choix ou partir libère la carte graphique. */
+  /** Ce que montre l'image d'attente : l'article choisi dans la rubrique ouverte ; pour les couleurs, le cycliste ou le vélo, en gris (sa couleur viendra avec la 3D). */
+  function still() {
+    if (Pi.on()) return { src: PYR.gearArt.thumb('piste', 'tenue', { style: S.p.style, sex: P.pisteSex(S.p) }), gris: true };
+    const st = P.kit(S.p), of = S.sub === 'velo' ? 'velo' : 'tenue', tab = gearTabs(of).find((x) => x.id === S.part), part = (tab && tab.part) || Kit.PARTS.find((x) => x.id === (of === 'velo' ? 'frame' : 'position'));
+    const o = Kit.options(part).find((x) => Kit.isOn(st, x)) || Kit.options(part)[0];
+    return { src: thumb(o.cat, o.id, st), gris: !(tab && tab.part) };
+  }
+  /** Le petit vélo tourne quand la 3D n'a pas encore monté le dernier choix (pas pour un simple instant). */
+  function lateness(on) {
+    clearTimeout(V3.late);
+    if (V3.wait) V3.wait.classList.remove('vu');
+    if (on) V3.late = setTimeout(() => { if (V3.wait) V3.wait.classList.add('vu'); }, 350);
+  }
+  function closeShowroom() {
+    clearTimeout(V3.timer); clearTimeout(V3.late);
+    for (const el of [V3.frame, V3.box, V3.wait]) if (el) el.remove();
+    Object.assign(V3, { frame: null, ready: false, sent: '', box: null, still: null, wait: null, timer: 0 });
+    document.body.classList.remove('vitrine-prete');
+  }
+
+  /**
+   * Le cycliste en 3D, équipé comme il roulera, derrière ce choix seulement : quitter ce choix ou partir libère la carte graphique. Les images des articles
+   * passent d'abord : le cadre de la 3D, qui partage le fil de cette page, ne s'ouvre qu'une fois l'écran dessiné.
+   */
   function showroom() {
     const on = S.tab === 'materiel' && !S.frame;
     document.body.classList.toggle('vitrine', on);
-    if (!on) { if (V3.frame) { V3.frame.remove(); V3.wait.remove(); V3.frame = null; V3.ready = false; V3.sent = ''; document.body.classList.remove('vitrine-prete'); } return; }
-    if (!V3.frame) { V3.frame = h('iframe', { src: `${SHOWROOM}&style=${S.p.style}`, title: 'Ton coureur et son vélo en 3D : glisse pour tourner autour', tabindex: '-1' }); $('#fond').append(V3.frame); V3.wait = h('div', { class: 'patience', role: 'status', 'aria-label': 'Ton coureur se prépare' }, PYR.velo()); $('#fond').after(V3.wait); }
+    if (!on) { if (V3.box) closeShowroom(); return; }
+    if (!V3.box) {
+      V3.still = h('img', { alt: '', decoding: 'async' });
+      V3.box = h('div', { class: 'apercu' }, V3.still);
+      V3.wait = h('div', { class: 'patience', role: 'status', 'aria-label': 'La vue 3D se prépare' }, PYR.velo());
+      $('#fond').append(V3.box); $('#fond').after(V3.wait);
+      lateness(true);
+      V3.timer = setTimeout(() => {
+        V3.frame = h('iframe', { src: `${SHOWROOM}&style=${S.p.style}`, title: 'Ton coureur et son vélo en 3D : glisse pour tourner autour', tabindex: '-1' });
+        V3.box.after(V3.frame);
+      }, 250);
+    }
+    if (!document.body.classList.contains('vitrine-prete')) { const s = still(); if (V3.still.getAttribute('src') !== s.src) V3.still.src = s.src; V3.still.classList.toggle('gris', s.gris); }
     if (!V3.ready) return;
     const st = P.kit(S.p), t = team(), tall = innerWidth <= 700 && innerHeight > 520;
     // le visage du coureur choisi (ou du premier de l'équipe) : la vitrine le reconnaît à son nom
@@ -286,12 +322,17 @@
       shift: tall ? [0, 0.32] : innerHeight <= 520 ? [0.22, 0.09] : [0.2, 0.05], dist: tall ? 10 : 4.3 };
     if (Pi.on()) { const me = P.pisteMe(S.p); Object.assign(msg, { name: me.name, gear: P.pisteGear(S.p), color: me.color, bikeColor: '' }); }
     const key = JSON.stringify(msg);
-    if (key !== V3.sent) { V3.sent = key; V3.frame.contentWindow.postMessage(msg, '*'); }
+    if (key !== V3.sent) { V3.sent = key; lateness(true); V3.frame.contentWindow.postMessage(msg, '*'); }
   }
   function onShowroom(e) {
     const m = e.data;
     if (!m || m.pyr3d !== 1 || !V3.frame || e.source !== V3.frame.contentWindow) return;
-    if (m.type === 'hello') { V3.ready = true; V3.sent = ''; showroom(); } else if (m.type === 'status' && m.state === 'ready') { document.body.classList.add('vitrine-prete'); V3.wait.remove(); } else if (m.type === 'status' && m.state === 'error') V3.wait.remove();
+    if (m.type === 'hello') { V3.ready = true; V3.sent = ''; showroom(); }
+    else if (m.type === 'status' && m.state === 'ready') { document.body.classList.add('vitrine-prete'); lateness(false); }
+    else if (m.type === 'status' && m.state === 'error') {      // sans 3D, les images restent et suivent les choix
+      V3.frame.remove(); V3.frame = null; V3.ready = false; lateness(false);
+      document.body.classList.remove('vitrine-prete'); showroom();
+    }
   }
 
   /* ---------- adversaires ---------- */

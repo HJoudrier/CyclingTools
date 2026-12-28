@@ -29,8 +29,9 @@ export class Budget {
   spent(t0) { this.left -= performance.now() - t0; }
 }
 
-/** Compile les programmes de toute la scène sans bloquer ; résout quand la carte graphique les a prêts. */
-export function prepareShaders(engine) {
+/** Compile les programmes de toute la scène sans bloquer ; résout quand la carte graphique les a prêts. shade : une cible quelconque, quand la scène se dessine
+ *  droit à l'écran (vitrine.js) : les programmes des ombres, eux, écrivent toujours dans une texture, et leurs couleurs de sortie en dépendent. */
+export function prepareShaders(engine, shade) {
   const r = engine.renderer, S = engine.scene, cam = engine.camera, jobs = [];
   // sans l'extension, la compilation reste au pilote : rien à attendre
   const go = r.extensions.has('KHR_parallel_shader_compile') ? (s, c) => jobs.push(r.compileAsync(s, c)) : (s, c) => { r.compile(s, c); };
@@ -46,7 +47,9 @@ export function prepareShaders(engine) {
     d.side = m.shadowSide !== null ? m.shadowSide : back[m.side]; d.alphaMap = m.alphaMap; d.alphaTest = m.alphaToCoverage ? 0.5 : m.alphaTest; d.map = m.map;
     swap.push([o, m]); o.material = d;
   } else if (o.material) { swap.push([o, o.material]); o.material = null; } });
+  if (shade) r.setRenderTarget(shade);
   go(S, cam);
+  if (shade) r.setRenderTarget(null);
   for (const [o, m] of swap) o.material = m;
   for (const [o, m] of empty) o.material = m;
   // passes plein écran du moteur et des systèmes (engine.passMats) : un triangle chacune, dans une scène à part

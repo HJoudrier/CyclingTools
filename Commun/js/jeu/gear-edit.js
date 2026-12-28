@@ -2,7 +2,7 @@
 /* PaceYourRide — matériel du cycliste réglé sur la vue 3D (réglages de la partie) : le vélo et le cycliste de la vitrine du monde 3D
  * (VirtualRide3DRealiste/monde/vitrine.html, celle du magasin de PaceYourRide), équipés comme ils rouleront dans la course. On choisit la partie à
  * modifier (cadre, roues, pneus, position, casque, lunettes, tenue, chaussettes, chaussures), puis les flèches gauche et droite
- * font défiler les articles ; la vitrine montre chaque choix aussitôt. Les articles sont ceux du catalogue du magasin (catalog.js) :
+ * font défiler les articles ; la vitrine montre chaque choix, et l'image de l'article (ui/gear-art.js, thumb) tient sa place tant qu'elle se prépare. Les articles sont ceux du catalogue du magasin (catalog.js) :
  * ils règlent les mêmes réglages du vélo et du cycliste que le magasin de PaceYourRide, donc la masse, l'aérodynamisme et le roulement
  * de la course. Les modifications sont gardées dans `game.gearEdit` (catégorie → article), les mêmes que sur l'écran de jeu (partie.js, gear-kit.js), et reprises après chaque nouveau choix de
  * parcours ou d'athlète ; choisir un autre vélo ou une autre tenue de la bibliothèque les remet à zéro. */
@@ -15,7 +15,7 @@
   // la vitrine du monde 3D, celle du magasin
   const SHOWROOM = (PYR.root || '') + 'VirtualRide3DRealiste/monde/vitrine.html';
   const ME_COLOR = '#eb6834';   // couleur du joueur (maillot et casque), comme dans la course
-  const { PARTS } = Kit;
+  const { PARTS } = Kit, STYLE = () => (PYR.partie ? PYR.partie.read().style : '');
 
   const S = { part: 'frame', ready: false, failed: false, sent: null, timer: null, frame: null, V: {}, init: false };
 
@@ -57,7 +57,8 @@
   /* ---------- affichage ---------- */
 
   function render() {
-    const V = S.V, part = PARTS.find((p) => p.id === S.part), opts = options(part), i = currentIndex(part);
+    const V = S.V, part = PARTS.find((p) => p.id === S.part), opts = options(part), i = currentIndex(part), shown = opts[Math.max(0, i)];
+    if (!V.view.classList.contains('pret')) V.still.src = PYR.gearArt.thumb(shown.cat, shown.id, { style: STYLE(), sex: store.state.rider.sex });
     $$('[data-gear-part]', V.root).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.gearPart === S.part)));
     V.partName.textContent = part.label;
     if (i >= 0) {
@@ -98,14 +99,15 @@
 
   function build(root) {
     const V = S.V = { root };
-    S.frame = h('iframe', { src: SHOWROOM + (PYR.partie ? '?style=' + PYR.partie.read().style : ''), title: 'Ton vélo et ta tenue en 3D : glisse pour tourner autour du cycliste, molette ou pincement pour zoomer', allow: 'fullscreen' });
+    S.frame = h('iframe', { src: SHOWROOM + (STYLE() ? '?style=' + STYLE() : ''), title: 'Ton vélo et ta tenue en 3D : glisse pour tourner autour du cycliste, molette ou pincement pour zoomer', allow: 'fullscreen' });
     V.name = h('b', { class: 'gs-g3-name' });
     V.desc = h('small', { class: 'gs-g3-desc' });
     V.count = h('span', { class: 'gs-g3-count' });
     V.partName = h('span', { class: 'gs-g3-part' });
     const arrow = (dir, label) => h('button', { class: 'gs-g3-arrow ' + (dir < 0 ? 'prev' : 'next'), type: 'button', 'aria-label': label, onclick: () => step(dir) }, dir < 0 ? '‹' : '›');
     V.msg = h('div', { class: 'gs-g3-msg', hidden: true });
-    const view = h('div', { class: 'gs-g3-view' }, S.frame, arrow(-1, 'Article précédent'), arrow(1, 'Article suivant'), V.msg);
+    V.still = h('img', { class: 'gs-g3-still', alt: '', decoding: 'async' });
+    const view = V.view = h('div', { class: 'gs-g3-view' }, V.still, S.frame, arrow(-1, 'Article précédent'), arrow(1, 'Article suivant'), V.msg);
     const parts = h('div', { class: 'gs-g3-parts', role: 'group', 'aria-label': 'Partie à modifier' },
       PARTS.map((p) => h('button', { class: 'gs-g3-chip', type: 'button', dataset: { gearPart: p.id }, 'aria-pressed': String(p.id === S.part), onclick: () => setPart(p.id) }, p.label)));
     const info = h('div', { class: 'gs-g3-info', 'aria-live': 'polite' }, h('div', { class: 'gs-g3-head' }, V.partName, V.count), V.name, V.desc,
@@ -129,6 +131,7 @@
     if (S.failed) return;
     S.failed = true;
     clearTimeout(S.timer);
+    S.V.view.classList.remove('pret');      // l'image de l'article reste
     S.V.msg.hidden = false;
     S.V.msg.textContent = text || 'La vue 3D ne répond pas : tu peux quand même choisir le matériel avec les flèches.';
   }
@@ -143,6 +146,7 @@
       const m = e.data;
       if (!m || m.pyr3d !== 1 || !S.frame || e.source !== S.frame.contentWindow) return;
       if (m.type === 'hello') { S.ready = true; clearTimeout(S.timer); S.sent = null; send(); post({ type: 'run', on: true }); }
+      else if (m.type === 'status' && m.state === 'ready') S.V.view.classList.add('pret');
       else if (m.type === 'status' && m.state === 'error') fail("La 3D n'est pas disponible dans ce navigateur : tu peux quand même choisir le matériel avec les flèches.");
     });
     S.timer = setTimeout(() => { if (!S.ready) fail(); }, 12000);

@@ -204,5 +204,6 @@ test('animé : la vitrine (tenue et vélo) se peint comme la course quand son ad
   // chaque nom que l'éclairage peint attend du moteur de la course a son équivalent dans la vitrine
   for (const n of ['uLightDir', 'vAirT', 'vAirL', 'uLtN', 'anLamps', 'csmShadow', 'liteEnc']) assert.match(V, new RegExp('(float|vec3|vec4) ' + n + '\\b'), n);
   assert.ok(src('Jouer/jouer.js').includes('${SHOWROOM}&style=${S.p.style}'), 'écran de jeu');
-  assert.ok(src('Commun/js/jeu/gear-edit.js').includes("'?style=' + PYR.partie.read().style"), 'page de réglages');
+  const G = src('Commun/js/jeu/gear-edit.js');
+  assert.ok(G.includes("STYLE = () => (PYR.partie ? PYR.partie.read().style : '')") && G.includes("(STYLE() ? '?style=' + STYLE() : '')"), 'page de réglages');
 });

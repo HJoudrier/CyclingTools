@@ -5,7 +5,7 @@
  *   chaussures, épilation.
  * À gauche, l'illustration du vélo (et du cycliste dessus) reflète l'équipement monté — et l'article
  * survolé, en aperçu : en 3D, le vélo et le cycliste du jeu (la vitrine du monde 3D, VirtualRide3DRealiste/monde/vitrine.html, dans un
- * cadre : le cycliste pédale sur place sur un home-trainer, on tourne la caméra autour de lui), ou en photos ;
+ * cadre : le cycliste pédale sur place, on tourne la caméra autour de lui), ou en photos ;
  * à droite, la liste des composants. Chaque achat modifie les réglages du vélo et
  * du cycliste (visibles sur la page Équipements) ; la synthèse compare l'équipement monté à
  * un équipement d'entrée de gamme. */

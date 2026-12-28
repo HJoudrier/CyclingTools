@@ -113,9 +113,16 @@ body { overflow: hidden; }
 /* tenue et vélo : le cycliste en 3D derrière le choix ; on tourne autour en glissant */
 .fond iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; transition: opacity .4s ease; }
 .vitrine-prete .fond iframe { opacity: 1; }
-/* le petit vélo, à la place du cycliste tant que celui-ci se prépare */
-.patience { position: fixed; left: 70%; top: 46%; transform: translate(-50%, -50%); padding: 16px 22px; border-radius: 16px; background: rgba(var(--nuit), .82); font-size: clamp(11px, 1.1vw, 16px); --velo: #c3c8ce; pointer-events: none; }
-@media (max-width: 700px) and (min-height: 521px) { .patience { left: 50%; top: 20%; } }
+/* l'image de l'article choisi, à la place du cycliste tant que la 3D se prépare : même fond, même endroit */
+.apercu { position: absolute; inset: 0; background: linear-gradient(180deg, #4a5568 42%, #93a4bd 46%, #a3b2ca 75%); }
+.apercu img { position: absolute; left: 72%; top: 48%; width: min(50vw, 92vh); aspect-ratio: 4 / 3; transform: translate(-50%, -50%); object-fit: contain;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent), linear-gradient(0deg, transparent, #000 14%); -webkit-mask-composite: source-in; mask: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent), linear-gradient(0deg, transparent, #000 14%); mask-composite: intersect; }
+.apercu .gris { filter: grayscale(1); }
+/* le petit vélo : la 3D n'a pas encore monté le dernier choix */
+.patience { position: fixed; right: var(--bord); top: 13vh; padding: 9px 13px; border-radius: 12px; background: rgba(var(--nuit), .82); font-size: 10px; --velo: #c3c8ce; pointer-events: none; opacity: 0; transition: opacity .2s ease; }
+.patience.vu { opacity: 1; }
+@media (max-height: 520px) { .patience { top: 12px; } .apercu img { left: 75%; width: 46vw; } }
+@media (max-width: 700px) and (min-height: 521px) { .patience { top: 12px; } .apercu img { left: 50%; top: 21%; width: min(92vw, 46vh); } }
 .vitrine .fond::after { pointer-events: none; background: linear-gradient(90deg, rgba(var(--nuit), .74), rgba(var(--nuit), 0) 50%), linear-gradient(0deg, rgba(var(--nuit), .82), rgba(var(--nuit), 0) 30%); }
 .vitrine .ecran { pointer-events: none; }
 .vitrine .ecran :is(a, button, .op, .rangs) { pointer-events: auto; }
@@ -123,6 +130,8 @@ body { overflow: hidden; }
 .puces button { min-height: 44px; padding: 0 14px; border-radius: 12px; background: var(--carte); font-weight: 800; font-size: clamp(14px, 1.1vw, 17px); }
 .puces [aria-pressed=true] { background: #fff; color: var(--encre); }
 .op.sobre > button { grid-template-columns: 1fr; padding: 8px 14px; } .op.sobre .im { display: none; }
+/* articles : leur image, détourée, sur un fond clair qui laisse voir le carbone noir */
+.op.articles .im { aspect-ratio: 4 / 3; background-color: #b9c4d6; background-size: cover; }
 .op.teintes { grid-template-columns: 1fr 1fr; } .op.teintes > p { grid-column: 1 / -1; }
 .op.teintes > button { grid-template-columns: 44px 1fr; } .op.teintes .im { aspect-ratio: 1; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .55); }
 @media (max-height: 520px) { .vitrine .choix h1 { display: none; } .puces { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .puces button { padding: 0 11px; font-size: 13.5px; white-space: nowrap; flex: none; }

@@ -111,5 +111,10 @@
     };
   }
 
-  PYR.gearArt = { update, preload, layers, gear3d, PHOTOS, PHOTO, BASE };
+  /** Image d'un article (catégorie du catalogue ou 'position'), prise sur le modèle 3D par VirtualRide3DRealiste/monde/tools/images-materiel.js : sur un cycliste
+   * ou une cycliste selon l'article, dans le style de la partie. 'piste' : le cycliste en tenue de piste. */
+  const WORN = ['position', 'helmet', 'glasses', 'kit', 'suit', 'socks', 'shoes', 'piste'];
+  const thumb = (cat, id, o) => `${(PYR.root || '')}Commun/img/materiel/${o && o.style === 'anime' ? 'anime' : 'realiste'}/${cat}-${id}${WORN.includes(cat) && o && o.sex === 'f' ? '-f' : ''}.webp`;
+
+  PYR.gearArt = { WORN, thumb, update, preload, layers, gear3d, PHOTOS, PHOTO, BASE };
 })(globalThis.PYR = globalThis.PYR || {});
