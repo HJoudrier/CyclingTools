@@ -12,7 +12,7 @@ const file = (f) => path.join(__dirname, '..', f), read = (f) => fs.readFileSync
 require(file('Commun/js/ui/route-thumb.js'));
 require(file('Commun/js/ui/route-relief.js'));
 require('./piste.js');
-for (const f of ['Commun/js/core/library.js', 'Commun/js/core/lib-cache.js', 'Commun/js/engine/gear-kit.js', 'Commun/js/jeu/partie.js', 'Jouer/jouer-fiches.js']) require(file(f));
+for (const f of ['Commun/js/core/library.js', 'Commun/js/core/lib-cache.js', 'Commun/js/engine/gear-kit.js', 'Commun/js/jeu/partie.js', 'Jouer/jouer-filtres.js']) require(file(f));
 const R = PYR.routeRelief;
 const profileOf = (seg) => { const p = makeProfile(seg); return { n: p.n, length: p.length, lat: p.lat, lng: p.lng, ele: p.ele, hasEle: true }; };
 const col = profileOf([{ len: 3000, grade: 0.01 }, { len: 9000, grade: 0.08 }, { len: 6000, grade: -0.06 }]);
@@ -65,34 +65,52 @@ test('écran de jeu : maquette et carrousel sont chargés et branchés ; quitter
   assert.match(F, /radarSvg\(s\)/); assert.match(F, /NEAR = 5/, 'les fiches lointaines attendent');
 });
 
-test('coureurs : les filtres se cumulent ; un coureur de la bibliothèque roule sur route et sur piste', () => {
-  const { FILTERS, match } = PYR.jouerFiches, K = PYR.pistards;
-  assert.deepEqual(FILTERS.map((x) => x.id), ['sexe', 'discipline', 'categorie', 'profil']);
+test('coureurs : les cases décochées se cumulent ; un coureur de la bibliothèque roule sur route et sur piste', () => {
+  const { GROUPS, match, blank, active } = PYR.jouerFiltres, K = PYR.pistards;
+  assert.deepEqual(GROUPS.map((x) => x.id), ['sexe', 'discipline', 'categorie', 'profil']);
+  const only = (o) => { const F = blank(); for (const id of Object.keys(o)) F.off[id] = GROUPS.find((g) => g.id === id).opts().map(([v]) => v).filter((v) => ![].concat(o[id]).includes(v)); return F; };
   const road = PYR.pros.all().map((it) => ({ rider: it.data.rider, wt: true, road: it, track: K.twin(it.id) })), track = K.all().filter((k) => !k.road).map((k) => ({ rider: k.data.rider, track: k })), all = road.concat(track);
   const n = (F) => all.filter((f) => match(f, F)).length;
-  assert.equal(n({}), PYR.pros.RIDERS.length + K.RIDERS.length - K.all().filter((k) => k.road).length, 'chacun une seule fois');
-  assert.equal(n({ sexe: 'f' }) + n({ sexe: 'm' }), all.length);
-  assert.equal(n({ discipline: 'piste' }), K.RIDERS.length); assert.equal(n({ discipline: 'route' }), PYR.pros.RIDERS.length);
-  assert.equal(n({ discipline: 'vitesse' }) + n({ discipline: 'endurance' }), K.RIDERS.length);
-  for (const x of FILTERS) for (const [v] of x.opts()) if (x.id !== 'categorie') assert.ok(n({ [x.id]: v }) > 10, `${x.id} ${v}`);
-  const both = all.filter((f) => match(f, { sexe: 'f', discipline: 'vitesse', profil: 'sprinteur' }));
+  assert.equal(n(blank()), PYR.pros.RIDERS.length + K.RIDERS.length - K.all().filter((k) => k.road).length, 'chacun une seule fois');
+  assert.equal(n(only({ sexe: 'f' })) + n(only({ sexe: 'm' })), all.length); assert.equal(n(only({ sexe: [] })), 0, 'rien de coché : personne');
+  assert.equal(n(only({ discipline: ['vitesse', 'endurance'] })), K.RIDERS.length); assert.equal(n(only({ discipline: 'route' })), PYR.pros.RIDERS.length);
+  assert.equal(n(only({ discipline: 'vitesse' })) + n(only({ discipline: 'endurance' })), K.RIDERS.length);
+  for (const g of GROUPS) for (const [v] of g.opts()) if (g.id !== 'categorie') assert.ok(n(only({ [g.id]: v })) > 10, `${g.id} ${v}`);
+  const both = all.filter((f) => match(f, only({ sexe: 'f', discipline: 'vitesse', profil: 'sprinteur' })));
   assert.ok(both.length > 10 && both.every((f) => f.rider.sex === 'f' && f.track.pro.type === 'vitesse'));
-  assert.ok(road.every((f) => match(f, { categorie: 'pro' })));
+  assert.ok(road.every((f) => match(f, only({ categorie: 'pro' }))));
   const mine = { rider: { sex: 'm', weight: 72, ftp: 250 } };
-  for (const d of ['route', 'piste', 'vitesse', 'endurance']) assert.ok(match(mine, { discipline: d }));
-  assert.ok(!match(mine, { sexe: 'f' }) && !match(mine, { categorie: 'pro' }));
+  for (const d of ['route', 'vitesse', 'endurance']) assert.ok(match(mine, only({ discipline: d })));
+  assert.ok(!match(mine, only({ sexe: 'f' })) && !match(mine, only({ categorie: 'pro' })));
+  assert.equal(active(blank()), 0); assert.equal(active(Object.assign(only({ sexe: 'f', categorie: 'pro' }), { min: { climb: 80 }, max: { poids: 60 } })), 4);
+});
+
+test('coureurs : les seuils se lisent comme la fiche, et le bout d\'un curseur ne coupe personne', () => {
+  const { SORTS, POWERS, SPANS, match, blank, bounds, crit, read } = PYR.jouerFiltres;
+  const all = PYR.pros.all().map((it) => ({ name: it.name, fiche: { rider: it.data.rider, wt: true, road: it } })), keep = (k, id, v) => all.filter((o) => match(o.fiche, Object.assign(blank(), { [k]: { [id]: v } })));
+  const ids = SORTS.filter((x) => x.note).map((x) => x.id).concat(POWERS, SPANS);
+  assert.equal(ids.length, 14);
+  for (const id of ids) {
+    const c = crit(id), [lo, hi] = bounds(c, all), mid = Number((lo + Math.round((hi - lo) / 2 / c.step) * c.step).toFixed(c.dec || 0)), l = keep('min', id, mid);
+    assert.equal(keep('min', id, lo).length, all.length, id); assert.equal(keep('max', id, hi).length, all.length, id);
+    assert.ok(l.length > 0 && l.length < all.length && l.every((o) => read(c, o) >= mid), `${id} dès ${mid} : ${l.length}`);
+    assert.equal(l.length, all.filter((o) => read(c, o) >= mid).length);
+  }
+  const F = Object.assign(blank(), { min: { climb: 90, wkg: 6 }, max: { poids: 62 } }), few = all.filter((o) => match(o.fiche, F));
+  assert.ok(few.length > 0 && few.every((o) => read(crit('climb'), o) >= 90 && read(crit('wkg'), o) >= 6 && read(crit('poids'), o) <= 62));
+  assert.ok(!match({ rider: { weight: 70, ftp: 250, age: 0 } }, Object.assign(blank(), { min: { age: 20 } })), 'un âge inconnu ne passe pas un seuil d\'âge');
 });
 
 test('coureurs : le tri suit deux critères, chacun dans son sens ; une valeur inconnue passe à la fin', () => {
-  const { SORTS, sort } = PYR.jouerFiches, K = PYR.pistards;
-  const all = PYR.pros.all().map((it) => ({ name: it.name, fiche: { rider: it.data.rider, wt: true, wkg: it.pro.wkg, road: it } })).concat(K.all().map((k) => ({ name: k.name, fiche: { rider: k.data.rider, wkg: k.pro.wkg, track: k } })));
+  const { SORTS, sort } = PYR.jouerFiltres, K = PYR.pistards;
+  const all = PYR.pros.all().map((it) => ({ name: it.name, fiche: { rider: it.data.rider, wt: true, road: it } })).concat(K.all().map((k) => ({ name: k.name, fiche: { rider: k.data.rider, track: k } })));
   for (const s of SORTS) for (const up of [true, false]) {
     const l = sort(all, [{ by: s.id, up }]).map(s.of);
     assert.equal(l.length, all.length);
     for (let i = 1; i < l.length; i++) { const d = typeof l[i] === 'string' ? l[i].localeCompare(l[i - 1], 'fr') : l[i] - l[i - 1]; assert.ok(up ? d >= 0 : d <= 0, `${s.id} ${up} rang ${i} : ${l[i - 1]} puis ${l[i]}`); }
   }
-  const two = sort(all, [{ by: 'categorie', up: true }, { by: 'wkg', up: false }]), c = SORTS.find((x) => x.id === 'categorie').of;
-  for (let i = 1; i < two.length; i++) { assert.ok(c(two[i]) >= c(two[i - 1])); if (c(two[i]) === c(two[i - 1])) assert.ok(two[i].fiche.wkg <= two[i - 1].fiche.wkg); }
+  const two = sort(all, [{ by: 'categorie', up: true }, { by: 'wkg', up: false }]), c = SORTS.find((x) => x.id === 'categorie').of, w = SORTS.find((x) => x.id === 'wkg').of;
+  for (let i = 1; i < two.length; i++) { assert.ok(c(two[i]) >= c(two[i - 1])); if (c(two[i]) === c(two[i - 1])) assert.ok(w(two[i]) <= w(two[i - 1])); }
   const row = (name, age) => ({ name, fiche: { rider: { weight: 70, ftp: 250, age } } }), door = { name: 'Ajouter' };
   for (const up of [true, false]) assert.deepEqual(sort([door, row('sans âge', 0), row('a', 30), row('b', 20)], [{ by: 'age', up }]).map((o) => o.name), (up ? ['b', 'a'] : ['a', 'b']).concat('sans âge', 'Ajouter'));
   assert.equal(sort(all.concat(row('moi', 40)), [{ by: 'niveau', up: false }])[0].name, 'moi', 'tes coureurs d’abord, sans autre tri');

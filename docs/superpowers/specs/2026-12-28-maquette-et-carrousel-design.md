@@ -20,3 +20,5 @@ Validé par Hugo le 28/12/2026, avec l'option **maquette en relief**.
 Tous les coureurs sont au même niveau, dans un seul carrousel (les siens, World Tour, pistards), avec des filtres : sexe, discipline, catégorie, profil. Cela remplace les onglets « Mes coureurs / World Tour / Pistards » décrits plus haut. Les équipes gardent leur liste, ouverte par un bouton. La toile note les femmes parmi les femmes.
 
 Les fiches se trient aussi, par un ou deux critères, chacun croissant ou décroissant.
+
+La barre ne garde que « Filtres », le tri, la recherche et les équipes. Les filtres se règlent dans une page posée par-dessus : cases à cocher (sexe, discipline, catégorie, profil), notes minimales de la toile, puissances minimales, poids et âge.

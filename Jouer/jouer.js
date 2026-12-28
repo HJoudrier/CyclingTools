@@ -12,7 +12,7 @@
 (function (PYR) {
   'use strict';
 
-  const D = PYR.dom, P = PYR.partie, C = PYR.libCache, L = PYR.library, TG = PYR.teamGame, U = PYR.util;
+  const D = PYR.dom, P = PYR.partie, C = PYR.libCache, L = PYR.library, TG = PYR.teamGame, U = PYR.util, FT = PYR.jouerFiltres;
   const { $, $$, h } = D;
   const ROOT = PYR.root, IMG = (n) => `${ROOT}Commun/img/monde/${n}.jpg`;
   const SVG = 'http://www.w3.org/2000/svg';
@@ -49,7 +49,7 @@
   const Pi = PYR.jouerPiste({ S, h, IMG, set, open: (t, s) => open(t, s), segments: (l) => segments(l), colors: (k) => colors(k) });
 
   /** Les coureurs en carrousel (jouer-fiches.js). */
-  const Fi = PYR.jouerFiches({ h, watchPhoto: (el, name) => watchPhoto(el, name) });
+  const Fi = PYR.jouerFiches({ h, used: () => usedCriteria(), watchPhoto: (el, name) => watchPhoto(el, name) });
 
   /* ---------- parcours ---------- */
 
@@ -202,7 +202,7 @@
   /** Femmes ou hommes, dans le choix d'une équipe : le peloton regardé, au départ celui du coureur ou de l'équipe choisis. */
   const peloton = () => S.sexe || own();
   const sexes = () => segments([['Femmes', 'f'], ['Hommes', 'm']].map(([t, x]) => [t, peloton() === x, () => { S.sexe = x; render(); }]));
-  const proSay = (it) => `${PYR.pros.TEAMS[it.pro.team] || ''}, ${it.pro.typeLabel.toLowerCase()}, ${fmt(it.pro.wkg, 1)} W par kilo`;
+  const proSay = (it) => `${PYR.pros.TEAMS[it.pro.team] || ''}, ${it.pro.typeLabel.toLowerCase()}, ${fmt(it.data.rider.ftp / it.data.rider.weight, 1)} W par kilo au seuil`;
   const team = () => (S.p.team.on ? TG.findTeam(S.p.team.team) : null);
   const riderName = (it) => (it ? cleanName(it) || 'Toi' : 'Toi');
   const pickRider = (id) => set({ athlete: id, team: Object.assign({}, S.p.team, { on: false }) });
@@ -214,7 +214,7 @@
   }
   /** Un coureur du World Tour ; k : sa fiche de pistard, s'il court aussi sur piste (au vélodrome, c'est elle qui compte). */
   const proRow = (it, k) => ({ id: it.id, name: it.name, say: proSay(it), letters: initials(it.name), color: PYR.pros.TEAM_COLORS[it.pro.team], photo: it.name,
-    fiche: { rider: (k && Pi.on() ? k : it).data.rider, wt: true, wkg: (k && Pi.on() ? k : it).pro.wkg, tag: k ? 'Route et piste' : 'Route', who: `${PYR.pros.TEAMS[it.pro.team] || ''}, ${it.pro.typeLabel.toLowerCase()}`, road: it, track: k } });
+    fiche: { rider: (k && Pi.on() ? k : it).data.rider, wt: true, tag: k ? 'Route et piste' : 'Route', who: `${PYR.pros.TEAMS[it.pro.team] || ''}, ${it.pro.typeLabel.toLowerCase()}`, road: it, track: k } });
   /** Tous les coureurs, dans une seule liste : les tiens d'abord, puis route et piste mêlées, des plus forts aux moins forts ; au vélodrome, ceux de la piste passent devant. */
   function allRiders(id) {
     const K = PYR.pistards, pros = PYR.pros.all().filter((it) => !it.edited || it.id === id).map((it) => ({ p: it.pro, k: K.twin(it.id), it }));
@@ -225,11 +225,14 @@
       .map((o) => Object.assign(o, { on: o.id === id, act: () => pickRider(o.id) }));
   }
 
-  /** Les filtres du choix des coureurs ; ils restent d'une ouverture à l'autre. */
-  const Fil = { sexe: '', discipline: '', categorie: '', profil: '' }, TOI = {};
-  /** Le tri : le premier critère, et celui qui départage. */
-  const Tri = [{ by: 'niveau', up: false }, { by: '', up: false }];
-  const filtered = () => Object.values(Fil).some(Boolean);
+  /** Les filtres et le tri du choix des coureurs (jouer-filtres.js) ; ils restent d'une ouverture à l'autre. Tri : le premier critère, et celui qui départage. */
+  const Fil = FT.blank(), TOI = {}, Tri = [{ by: 'niveau', up: false }, { by: '', up: false }];
+  const usedCriteria = () => Tri.map((x) => x.by).concat(Object.keys(Fil.min), Object.keys(Fil.max));
+  /** Le bouton « Filtres » de la barre : il dit combien de réglages sont posés. */
+  function filterButton(rows) {
+    const n = FT.active(Fil);
+    return h('button', { type: 'button', class: 'filtre ouvre' + (n ? ' mis' : ''), 'aria-haspopup': 'dialog', onclick: () => FT.page({ F: Fil, tri: Tri, rows, done: () => { render(); S.refill(); const b = $('.ouvre'); if (b) b.focus({ preventScroll: true }); } }) }, 'Filtres', n ? h('b', { 'aria-label': `${n} réglages` }, n) : null);
+  }
 
   function panelCoureur() {
     const t = team(), cur = P.athlete(S.p), k = Pi.on() ? Pi.rider() : null;
@@ -241,9 +244,9 @@
     const all = allRiders(t ? null : k ? k.road || k.id : cur ? cur.id : '');
     return {
       title: 'Choisis ton coureur', say: t ? `${t.name} : tu mènes ${S.p.team.riders.length || 8} ${t.sex === 'f' ? 'coureuses' : 'coureurs'}.` : k ? `${k.name}. ${Pi.row(k).say}.` : `${riderName(cur)}. ${cur ? riderSay(cur) : '72 kg, 250 W au seuil'}.`, bg: Pi.on() ? 'velodrome' : t ? 'peloton' : 'heros', kind: 'carrousel',
-      extra: () => h('div', { class: 'rangs filtres' }, Fi.bar(Fil, () => S.refill()), Fi.sorter(Tri, () => S.refill(0)), Pi.on() ? null : h('button', { type: 'button', class: 'filtre' + (t ? ' mis' : ''), onclick: () => open('coureur', 'equipes') }, 'Équipe entière')),
-      search: 'Chercher un coureur', count: true, order: (l) => PYR.jouerFiches.sort(l, Tri), test: (o) => (o.fiche ? Fi.match(o.fiche, Fil) : !filtered()),
-      none: () => [h('p', null, 'Aucun coureur ne correspond.'), h('button', { type: 'button', class: 'filtre', onclick: () => { for (const x of Object.keys(Fil)) Fil[x] = ''; S.q = ''; render(); } }, 'Retirer les filtres')],
+      extra: () => h('div', { class: 'rangs filtres' }, filterButton(all), FT.pill(Tri, 0, () => S.refill(0)), Pi.on() ? null : h('button', { type: 'button', class: 'filtre' + (t ? ' mis' : ''), onclick: () => open('coureur', 'equipes') }, 'Équipe entière')),
+      search: 'Chercher un coureur', count: true, order: (l) => FT.sort(l, Tri), test: (o) => (o.fiche ? FT.match(o.fiche, Fil) : !FT.active(Fil)),
+      none: () => [h('p', null, 'Aucun coureur ne correspond.'), h('button', { type: 'button', class: 'filtre', onclick: () => { FT.clear(Fil); S.q = ''; render(); } }, 'Retirer les filtres')],
       opts: all.concat([{ id: 'new', name: 'Ajouter un coureur', say: 'Ton poids, ta puissance, ta courbe record', icon: 'coureur', href: ROOT + 'PaceYourRide/bibliotheque.html' }]),
     };
   }
@@ -667,7 +670,7 @@
   }
   const back = () => { const v = PANELS[S.tab](); if (v.back) open(...(v.back === true ? ['coureur'] : v.back.slice(1))); else if (S.sub) open(S.tab); else if (S.tab === 'reglages') open('route'); };
   function onKey(e) {
-    if (S.frame || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (S.frame || FT.opened() || e.altKey || e.ctrlKey || e.metaKey) return;
     const typing = e.target.tagName === 'INPUT', pick = e.target.tagName === 'SELECT';
     if (pick && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) return;          // une liste ouverte ou non : ses valeurs
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') move(0, e.key === 'ArrowUp' ? -1 : 1);
@@ -681,12 +684,14 @@
     if (el && el.tagName === 'SELECT') { el.selectedIndex = (el.selectedIndex + 1) % el.options.length; el.dispatchEvent(new Event('change')); } else if (el) el.click();
   }
   const PAD = { 12: () => move(0, -1), 13: () => move(0, 1), 14: () => move(-1, 0), 15: () => move(1, 0), 0: () => press(document.activeElement), 1: back, 9: () => go() };
+  const PAD_PAGE = { 12: 'up', 13: 'down', 14: 'left', 15: 'right', 0: 'A', 1: 'B' };          // la page des filtres est ouverte
   let padPrev = [];
   function pollPad() {
     if (S.frame || !navigator.getGamepads) return;
     const gp = Array.from(navigator.getGamepads() || []).find((p) => p && p.connected);
     const now = gp ? gp.buttons.map((b) => b.pressed) : [];
-    for (const i of Object.keys(PAD)) if (now[i] && !padPrev[i]) PAD[i]();
+    const page = FT.opened() ? PAD_PAGE : null;
+    for (const i of Object.keys(PAD)) if (now[i] && !padPrev[i]) { if (!page) PAD[i](); else if (page[i]) FT.pad(page[i], press); }
     padPrev = now;
   }
 
