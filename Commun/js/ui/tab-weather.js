@@ -1,7 +1,7 @@
 /* author : Hugo Joudrier-Faure */
 /* PaceYourRide — météo du parcours. Deux sources, qui fournissent le même instantané aux simulations (state.weather.snapshot) :
  *  - les prévisions Open-Meteo : heure de départ et récupération, sur les pages Pacing optimal (stratégie) et Jeu (solo et multi) ;
- *  - une météo personnalisée : portions de température et de pluie (et de vent, page Parcours) saisies sur le tracé, sur la page Parcours.
+ *  - la météo par défaut du parcours, écrite à la main : partout (setBase), puis portions de température et de pluie (et de vent, page Parcours) saisies sur le tracé, sur la page Parcours.
  *    Son instantané est reconstruit à chaque changement de portion, de tracé ou d'heure de départ (weather.js fromCustom).
  * Synthèse, graphique le long du tracé (à l'heure estimée de passage), repères sur la carte, fourniture aux simulations. La météo suit la position ET l'heure. */
 (function (PYR) {
@@ -114,6 +114,17 @@
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
 
+  /** Temps tout prêts de la météo par défaut d'un parcours (page Parcours) : température, pluie, vent partout. */
+  const SKIES = [
+    ['Beau temps', { baseT: 22, baseRain: 0, baseWind: { dir: 225, speed: 8, gust: 8 } }],
+    ['Canicule', { baseT: 36, baseRain: 0, baseWind: { dir: 180, speed: 5, gust: 5 } }],
+    ['Grand vent', { baseT: 15, baseRain: 0, baseWind: { dir: 270, speed: 35, gust: 55 } }],
+    ['Pluie', { baseT: 13, baseRain: 2, baseWind: { dir: 225, speed: 18, gust: 30 } }],
+    ['Orage', { baseT: 21, baseRain: 10, baseWind: { dir: 225, speed: 25, gust: 60 } }],
+    ['Froid', { baseT: 2, baseRain: 0, baseWind: { dir: 45, speed: 12, gust: 20 } }],
+  ];
+  const FROM = [[0, 'du nord'], [45, 'du nord-est'], [90, 'de l’est'], [135, 'du sud-est'], [180, 'du sud'], [225, 'du sud-ouest'], [270, 'de l’ouest'], [315, 'du nord-ouest']];
+
   const T = {
     snapshotForSim, active, isFresh,
 
@@ -151,9 +162,13 @@
       D.$$('[data-rbottom]').forEach((b) => b.addEventListener('click', () => T.showBottom(b.dataset.rbottom)));
       if ($('#w-custom-on')) {
         $('#w-custom-on').addEventListener('change', (e) => T.useCustom(e.target.checked));
-        const baseT = $('#w-base-t');
-        baseT.value = w.custom.baseT;
-        baseT.addEventListener('change', () => { w.custom.baseT = U.clamp(Number(baseT.value) || 0, -20, 45); baseT.value = w.custom.baseT; T.customChanged(); });
+        D.fillSelect($('#w-base-dir'), FROM.map(([id, label]) => ({ id: String(id), label })), '225');
+        for (const [name, sky] of SKIES) $('#w-presets').append(h('button', { type: 'button', class: 'btn', 'data-sky': name, onclick: () => T.setBase(sky) }, name));
+        const val = (id) => Number($(id).value) || 0;
+        const wind = () => ({ baseWind: { dir: val('#w-base-dir'), speed: val('#w-base-wind'), gust: val('#w-base-gust') } });
+        $('#w-base-t').addEventListener('change', () => T.setBase({ baseT: $('#w-base-t').value === '' ? 20 : val('#w-base-t') }));
+        $('#w-base-rain').addEventListener('change', () => T.setBase({ baseRain: val('#w-base-rain') }));
+        for (const id of ['#w-base-wind', '#w-base-gust', '#w-base-dir']) $(id).addEventListener('change', () => T.setBase(wind()));
         $('#btn-add-wtemp').addEventListener('click', () => T.addPortion('temp'));
         $('#btn-add-wrain').addEventListener('click', () => T.addPortion('rain'));
       }
@@ -216,7 +231,7 @@
       w.source = src;
       w.snapshot = null; w.fetchedAt = 0; w.fetchedFor = '';
       w.enabled = false;
-      if (src === 'custom') { T.buildCustom(); w.enabled = !!w.snapshot; }
+      if (src === 'custom') { T.buildCustom(); w.enabled = !!w.snapshot || !store.profile; }      // sans tracé : elle attend le premier
       store.emit('weather', { path: 'weather' });
       store.save();
       T.renderCustomLists();
@@ -225,9 +240,26 @@
     /** Case « Utiliser la météo personnalisée » : elle remplace les prévisions Open-Meteo (et réciproquement quand on les récupère). */
     useCustom(on) {
       const w = store.state.weather;
-      if (on && !store.profile) { D.toast("Trace d'abord un parcours.", 'error'); $('#w-custom-on').checked = false; return; }
       if (on && !isCustom()) { T.setSource('custom'); return; }
-      w.enabled = on && !!w.snapshot;
+      w.enabled = on && (!!w.snapshot || !store.profile);
+      store.emit('weather', { path: 'weather' });
+      store.save();
+    },
+
+    /** Le temps de tout le parcours : { baseT, baseRain, baseWind }, ce qui manque ne change pas. Le régler, c'est vouloir s'en servir. */
+    setBase(o) {
+      const w = store.state.weather, c = w.custom, next = Object.assign({}, c, o), all = We.everywhere(next);
+      c.baseT = U.clamp(Number(next.baseT) || 0, -20, 45);
+      if (all.rain > 0) c.baseRain = all.rain; else delete c.baseRain;
+      if (all.wind) c.baseWind = all.wind; else delete c.baseWind;
+      T.turnOn();
+    },
+    /** La météo écrite pour ce parcours sert dès qu'on la règle. */
+    turnOn() {
+      const w = store.state.weather;
+      if (!isCustom()) { T.setSource('custom'); return; }
+      w.enabled = true;
+      T.buildCustom();
       store.emit('weather', { path: 'weather' });
       store.save();
     },
@@ -264,7 +296,7 @@
       const b = Math.min(L, a + Math.max(0.5, L / 4));
       list.push(Object.assign({ id: U.uid(), startKm: +a.toFixed(2), endKm: +b.toFixed(2) }, kind === 'temp' ? { T: 25 } : { rain: 2 }));
       T.renderCustomLists();
-      T.customChanged();
+      T.turnOn();
     },
 
     /** Cartes des portions de température et de pluie. */
@@ -311,8 +343,8 @@
         for (const it of list) box.appendChild(card(it, list, color, field));
       };
       if (!$('#wtemp-list')) return;   // pas sur cette page (météo personnalisée : page Parcours)
-      fill($('#wtemp-list'), w.custom.temp, '#d9822b', 'T', 'Aucune portion : la température de base partout.');
-      fill($('#wrain-list'), w.custom.rain, '#2a78d6', 'rain', 'Aucune portion : pas de pluie.');
+      fill($('#wtemp-list'), w.custom.temp, '#d9822b', 'T', 'La même partout.');
+      fill($('#wrain-list'), w.custom.rain, '#2a78d6', 'rain', 'La même partout.');
     },
 
     /** État affiché dans les blocs Open-Meteo (pages Pacing optimal et Jeu). */
@@ -342,7 +374,10 @@
       }
       if ($('#w-custom-on')) {
         $('#w-custom-on').checked = custom && !!w.enabled;
-        if (document.activeElement !== $('#w-base-t')) $('#w-base-t').value = w.custom.baseT;
+        const all = We.everywhere(w.custom), wd = all.wind || { dir: Number($('#w-base-dir').value) || 0, speed: 0, gust: 0 }, near = Math.round(wd.dir / 45) % 8 * 45;
+        for (const [id, v] of [['#w-base-t', w.custom.baseT], ['#w-base-rain', all.rain], ['#w-base-wind', wd.speed], ['#w-base-gust', wd.gust], ['#w-base-dir', String(near)]]) if (document.activeElement !== $(id) || $(id).type === 'number') $(id).value = v;
+        const same = (o) => custom && w.enabled && JSON.stringify([w.custom.baseT, all.rain, all.wind]) === JSON.stringify([o.baseT, o.baseRain, o.baseWind]);
+        for (const [name, sky] of SKIES) $(`[data-sky="${name}"]`).setAttribute('aria-pressed', String(!!same(sky)));
       }
       // la saisie manuelle est mise de côté tant que la météo est utilisée
       const act = active();
@@ -354,12 +389,14 @@
       const used = w.enabled ? ' Vent saisi à la main et température sont remplacés par la météo.' : ' Non utilisée par les simulations.';
       const when = w.fetchedAt ? new Date(w.fetchedAt).toLocaleString([], { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
       const noApi = "Aucune prévision : indique l'heure de départ puis récupère la météo.";
-      if (!p) { T.setStatus("Trace d'abord un parcours."); T.setCustomStatus("Trace d'abord un parcours."); }
+      if (!p) { const sky = PYR.library.sky(store.state); T.setStatus("Trace d'abord un parcours."); T.setCustomStatus(sky && isCustom() ? `Sur le parcours que tu traceras : ${sky.text}.` : "Trace d'abord un parcours."); }
       else if (custom) {
-        T.setStatus(w.enabled ? "La météo personnalisée de la page Parcours est utilisée ; récupérer les prévisions la remplace." : noApi);
-        T.setCustomStatus(`${w.custom.temp.length} portion${w.custom.temp.length > 1 ? 's' : ''} de température, ${w.custom.rain.length} de pluie, ${store.state.winds.length} de vent ; ${U.fmt(w.custom.baseT, 0)} °C ailleurs.${used}`);
+        T.setStatus(w.enabled ? "La météo par défaut du parcours (page Parcours) est utilisée ; récupérer les prévisions la remplace." : noApi);
+        const sky = PYR.library.sky(store.state);
+        T.setCustomStatus(sky ? `Sur ce parcours : ${sky.text}.` : "Mise de côté : le jeu tire un temps au hasard.");
       } else {
-        T.setCustomStatus(w.snapshot && w.enabled ? "Les prévisions Open-Meteo sont utilisées ; cocher cette case les remplace." : "Non utilisée : coche la case pour l'utiliser.");
+        T.setCustomStatus(PYR.library.sky(store.state) ? 'Ce parcours garde la météo relevée le jour de la course. Choisir un temps ici la remplace.'
+          : w.snapshot && w.enabled ? "La stratégie suit les prévisions Open-Meteo ; choisir un temps ici les remplace." : "Aucune : le jeu tire un temps au hasard.");
         if (!w.snapshot) T.setStatus(noApi);
         else if (!fresh) T.setStatus("Le tracé ou l'heure de départ a changé depuis la récupération : recharge la météo (elle n'est plus utilisée).", true);
         else T.setStatus(`Prévisions Open-Meteo récupérées le ${when} sur ${w.snapshot.stations.length} points ; départ à ${clockText(w.snapshot.start, w.snapshot.off)} (heure locale).${used}`);
@@ -379,12 +416,14 @@
       if (r) {
         const targets = (custom ? [cstats] : blocks.map((b) => b.stats)).filter(Boolean);
         targets.forEach((box) => {
-          box.appendChild(D.stat('Température', `${U.fmt(r.Tmin, 0)}–${U.fmt(r.Tmax, 0)}`, '°C'));
-          box.appendChild(D.stat('Humidité max', U.fmt(r.rhMax, 0), '%'));
-          box.appendChild(D.stat('Rafales max', U.fmt(r.gust * 3.6, 0), 'km/h'));
+          if (box !== cstats) {      // météo écrite à la main : ce qu'on vient de taper n'est pas redit
+            box.appendChild(D.stat('Température', `${U.fmt(r.Tmin, 0)}–${U.fmt(r.Tmax, 0)}`, '°C'));
+            box.appendChild(D.stat('Humidité max', U.fmt(r.rhMax, 0), '%'));
+            box.appendChild(D.stat('Rafales max', U.fmt(r.gust * 3.6, 0), 'km/h'));
+          }
           box.appendChild(D.stat(r.head >= 0 ? 'Vent de face moy.' : 'Vent de dos moy.', U.fmt(Math.abs(r.head) * 3.6, 0), 'km/h'));
           box.appendChild(D.stat('Pluie reçue', `${U.fmt(r.rainMm, 1)}`, `mm · ${U.fmt(r.rainMin, 0)} min`));
-          box.appendChild(D.stat('Pression', `${U.fmt(r.pMin, 0)}–${U.fmt(r.pMax, 0)}`, 'hPa'));
+          if (box !== cstats) box.appendChild(D.stat('Pression', `${U.fmt(r.pMin, 0)}–${U.fmt(r.pMax, 0)}`, 'hPa'));
         });
       }
       T.drawMap(['route', 'perf'].includes(store.state.ui.tab));

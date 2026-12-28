@@ -15,10 +15,13 @@
   <link rel="stylesheet" href="../Commun/css/ride.css">
   <link rel="preload" href="../Commun/polices/sofia-sans.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../Commun/css/atelier.css">
+  <!-- la même page pour Préparer (le parcours du projet) et pour l'Éditeur (?editeur=… : un parcours de la bibliothèque, Commun/js/ui/route-draft.js) -->
+  <script>if (new URLSearchParams(location.search).has('editeur')) document.documentElement.classList.add('par-editeur');</script>
 </head>
 <body class="prep" data-page="route" data-tab="route">
   <header class="topbar">
     <a class="brand" href="../index.html" title="Retour à l’accueil"><span>Wattlas</span></a>
+    <a class="retour-editeur" id="back-editor" href="../Editeur/index.html">‹ Mes parcours</a>
     <!-- les pages de Préparer ; au bas de l’écran sur téléphone (atelier.css) -->
     <nav class="pages" aria-label="Préparer">
       <a href="index.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><span>Projet</span></a>
@@ -82,13 +85,15 @@
       </div>
 
       <div class="map-wrap">
-        <div id="map" aria-label="Carte"></div>
+        <div id="map" role="application" aria-label="Carte : les flèches la déplacent, Entrée pose un point au milieu"></div>
+        <i class="croix" aria-hidden="true"></i>
 
         <!-- page Parcours : outils de tracé, posés sur la carte -->
         <div class="route-tools" id="route-tools">
           <form class="search map-search" id="search-form" role="search" autocomplete="off">
             <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
             <input type="search" id="search-input" placeholder="Rechercher un lieu" title="Ville, col, adresse… puis Entrée" aria-label="Rechercher un lieu (ville, col, adresse…)">
+            <button class="tool" type="button" id="btn-here" title="Aller là où je suis" aria-label="Aller là où je suis"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
             <ul class="search-results" id="search-results" hidden></ul>
           </form>
           <div class="tool-bar" role="toolbar" aria-label="Outils de tracé">
@@ -146,11 +151,13 @@
           <div class="chart-box" id="profile-chart"></div>
           <div class="selection-bar" id="selection-bar" hidden>
             <span id="selection-text"></span>
-            <button class="btn small" id="sel-add-surface">+ Portion revêtement</button>
-            <button class="btn small" id="sel-add-wind">+ Portion vent</button>
+            <button class="btn small" id="sel-add-surface">+ Revêtement</button>
+            <button class="btn small" id="sel-add-width" title="Rétrécir ou élargir la route sur cette zone, sans changer son revêtement">+ Largeur</button>
+            <button class="btn small" id="sel-add-wind">+ Vent</button>
             <button class="btn small" id="sel-add-sprint" title="Sprint intermédiaire à la fin de la zone">+ Sprint</button>
             <button class="btn small" id="sel-add-kom" title="Côte classée : pied au début de la zone, sommet à la fin">+ Côte classée</button>
             <button class="btn small" id="sel-add-feed" title="Zone de ravitaillement sur la zone sélectionnée">+ Ravitaillement</button>
+            <button class="btn small ghost" id="sel-keep" title="Le parcours commence au début de la zone et finit à sa fin">Ne garder que cette zone</button>
             <button class="btn small ghost" id="sel-cancel">Annuler</button>
           </div>
         </div>
@@ -172,11 +179,12 @@
       <!-- ============ PARCOURS ============ -->
       <section class="panel" data-panel="route">
         <h3 data-vue="trace" class="first">Tracé</h3>
-        <p class="hint">Clique sur la carte pour ajouter un point de passage. Glisse un point pour le déplacer, clic droit (ou appui long) pour le supprimer, clique sur le tracé pour en insérer un. Les outils de tracé sont sur la carte : <kbd>Ctrl</kbd>+<kbd>Z</kbd> annule, <kbd>Ctrl</kbd>+<kbd>Y</kbd> rétablit.</p>
+        <p class="hint">Clique sur la carte pour ajouter un point de passage. Glisse un point pour le déplacer, clic droit (ou appui long) pour le supprimer, clique sur le tracé pour en insérer un : la route ne change que si tu le déplaces. Les outils de tracé sont sur la carte : <kbd>Ctrl</kbd>+<kbd>Z</kbd> annule, <kbd>Ctrl</kbd>+<kbd>Y</kbd> rétablit, aussi pour ce que tu poses sur le parcours, qui suit la route quand elle change.</p>
         <div class="status-line" id="route-status" role="status" aria-live="polite"></div>
 
         <h3>Altitude et pentes</h3>
         <div class="stats" id="route-stats"></div>
+        <div id="route-extra"></div>
 
         <h3 data-vue="points">Points en jeu — sprints &amp; grimpeurs</h3>
         <p class="hint">Sprints intermédiaires (classement par points, maillot vert) et côtes classées (grand prix de la montagne, maillot à pois). Chaque clic en ajoute un, placé automatiquement : le sprint sur du plat, là où il n'y en a pas encore ; la côte, la plus dure de celles qui ne sont pas encore classées. Pour les poser toi-même, sélectionne une zone sur le profil puis « + Sprint » ou « + Côte classée » (pied → sommet). Chaque point a sa position, sa catégorie (côtes) et ses points distribués, modifiables ci-dessous. Ils servent au mode jeu, aux défis et aux courses en direct, et sont enregistrés avec le parcours.</p>
@@ -194,41 +202,49 @@
         </div>
         <div class="portion-list" id="feed-list"></div>
 
-        <h3 data-vue="route">Portions — revêtement &amp; friction</h3>
-        <p class="hint">Cliquer-glisser sur le profil pour sélectionner une zone, ou ajoute une portion puis saisis ses kilomètres. « Détecter » (aussi sur la carte) pré-remplit les portions d'après le revêtement des voies noté dans OpenStreetMap (pavés, gravier, chemin) : à relire, la donnée est parfois absente ou fausse, et l'asphalte est le revêtement par défaut. Le coefficient multiplie le Crr des pneus. La largeur de route place le peloton du mode jeu (coureurs côte à côte, éventails) : chaque revêtement a la sienne (pavés 4 m, pavés difficiles 3 m, gravier 3 à 3,5 m, chemin 2,5 m…), qu'une portion peut changer ; ailleurs, la largeur par défaut s'applique.</p>
+        <h3 data-vue="route">Largeur de la route</h3>
+        <p class="hint">Elle décide de la place du peloton dans le jeu : une route étroite l'étire. Règle-la ici pour tout le parcours, puis endroit par endroit dans les portions.</p>
         <div class="grid2">
-          <div class="field"><label for="r-road-w">Largeur de route par défaut (m)</label><input type="number" id="r-road-w" min="1.5" max="20" step="0.5" data-bind="road.width"></div>
+          <div class="field"><label for="r-road-w">Partout, sauf indication (m)</label><input type="number" id="r-road-w" min="1.5" max="20" step="0.5" data-bind="road.width"></div>
         </div>
+        <div class="toolbar"><button class="btn" type="button" id="btn-add-width" title="Une portion plus étroite ou plus large, sans changer son revêtement">+ Portion plus étroite ou plus large</button></div>
+
+        <h3>Revêtements</h3>
+        <p class="hint">De l'asphalte partout, sauf dans ces portions. Cliquer-glisser sur le profil pour sélectionner une zone, ou ajoute une portion puis saisis ses kilomètres. « Détecter » (aussi sur la carte) les remplit d'après le revêtement des voies noté dans OpenStreetMap (pavés, gravier, chemin) : à relire, la donnée est parfois absente ou fausse. Le coefficient de friction multiplie la résistance au roulement de tes pneus. Une largeur laissée vide est celle du revêtement.</p>
         <div class="toolbar">
-          <button class="btn" id="btn-add-surface">+ Ajouter une portion</button>
+          <button class="btn" type="button" id="btn-add-surface">+ Portion</button>
+          <button class="btn" type="button" id="btn-add-surface-all" title="Un seul revêtement du départ à l'arrivée ; les portions ajoutées ensuite passent par-dessus">Sur tout le parcours</button>
           <button class="btn ghost" type="button" id="btn-detect-surfaces-2" title="Lit dans OpenStreetMap le revêtement des voies suivies (pavés, gravier, chemin) et remplace les portions par celles qu'il trouve">Détecter d'après OpenStreetMap</button>
         </div>
         <div class="status-line" id="surface-detect-status" role="status" aria-live="polite"></div>
         <div class="portion-list" id="surface-list"></div>
 
-        <h3 data-vue="meteo">Portions — vent</h3>
-        <p class="hint">Provenance = direction <em>d'où vient</em> le vent (comme la météo). En rafales, la vitesse oscille entre des accalmies et la valeur de rafale. Avec la météo personnalisée (plus bas), ces portions en sont la partie vent ; les prévisions Open-Meteo, quand elles sont utilisées, les remplacent.</p>
-        <div class="toolbar">
-          <button class="btn" id="btn-add-wind">+ Ajouter une portion</button>
-          <button class="btn ghost" id="btn-add-wind-all">Vent sur tout le parcours</button>
+        <h3 data-vue="meteo">Météo par défaut</h3>
+        <p class="hint">Le temps qu'il fait sur ce parcours. Elle s'enregistre avec lui : le jeu l'offre au départ, et la stratégie en tient compte. Choisis un temps tout prêt, puis retouche-le.</p>
+        <div class="cases-temps" id="w-presets" role="group" aria-label="Temps tout prêts"></div>
+        <label class="check"><input type="checkbox" id="w-custom-on"> Utiliser cette météo sur ce parcours</label>
+        <div class="grid2 temps">
+          <div class="field"><label for="w-base-t">Température (°C)</label><input type="number" id="w-base-t" min="-20" max="45" step="1"></div>
+          <div class="field"><label for="w-base-rain">Pluie (mm/h)</label><input type="number" id="w-base-rain" min="0" max="100" step="0.5"></div>
+          <div class="field"><label for="w-base-wind">Vent (km/h)</label><input type="number" id="w-base-wind" min="0" max="120" step="1"></div>
+          <div class="field"><label for="w-base-gust">Rafales (km/h)</label><input type="number" id="w-base-gust" min="0" max="180" step="1"></div>
+          <div class="field"><label for="w-base-dir">Le vent vient</label><select id="w-base-dir"></select></div>
         </div>
-        <div class="portion-list" id="wind-list"></div>
-
-        <h3>Météo personnalisée</h3>
-        <p class="hint">Décris toi-même la météo par portions du parcours : température et pluie ici, vent dans les portions ci-dessus. Elle est constante dans le temps. Les prévisions Open-Meteo se récupèrent sur les pages Pacing optimal et Jeu ; utiliser l'une remplace l'autre.</p>
-        <label class="check"><input type="checkbox" id="w-custom-on"> Utiliser la météo personnalisée dans la simulation (remplace le vent saisi et la température)</label>
         <div class="status-line" id="wcustom-status" role="status" aria-live="polite"></div>
         <div class="stats" id="wcustom-stats"></div>
-        <div class="grid2">
-          <div class="field"><label for="w-base-t">Température hors portions (°C)</label><input type="number" id="w-base-t" min="-20" max="45" step="1"></div>
-        </div>
-        <h3>Portions — température</h3>
-        <div class="toolbar"><button class="btn" id="btn-add-wtemp" type="button">+ Portion de température</button></div>
-        <div class="portion-list" id="wtemp-list"></div>
 
-        <h3>Portions — pluie</h3>
-        <p class="hint">Intensité en mm/h : 0,5 bruine · 1 à 2 pluie faible · 4 modérée · 10 forte. La route mouillée augmente le risque de chute et de crevaison et réduit l'adhérence.</p>
-        <div class="toolbar"><button class="btn" id="btn-add-wrain" type="button">+ Portion de pluie</button></div>
+        <h3>Un autre temps par endroits</h3>
+        <p class="hint">Sur une portion, le vent, la température ou la pluie remplacent ceux de tout le parcours. Le vent se donne d'où il vient. En rafales, sa vitesse va des accalmies à la valeur de rafale. Pluie : 0,5 mm/h bruine, 1 à 2 pluie faible, 4 modérée, 10 forte ; la route mouillée adhère moins et crève plus.</p>
+        <div class="toolbar">
+          <button class="btn" id="btn-add-wind" type="button">+ Vent</button>
+          <button class="btn" id="btn-add-wtemp" type="button">+ Température</button>
+          <button class="btn" id="btn-add-wrain" type="button">+ Pluie</button>
+        </div>
+        <h4 class="titre-portions">Vent</h4>
+        <div class="portion-list" id="wind-list"></div>
+        <h4 class="titre-portions">Température</h4>
+        <div class="portion-list" id="wtemp-list"></div>
+        <h4 class="titre-portions">Pluie</h4>
         <div class="portion-list" id="wrain-list"></div>
 
       </section>

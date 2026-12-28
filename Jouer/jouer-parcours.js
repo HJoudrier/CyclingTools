@@ -109,10 +109,10 @@
 
     /** Ce qui se règle sur la course choisie : sa longueur, sa météo. */
     function settings(it, on) {
-      const wx = S.p.wx, cut = (f) => { S.final = f; J.set({ route: `wt:${it.wt.key}` + (f ? '@' + f : '') }); };
+      const cut = (f) => { S.final = f; J.set({ route: `wt:${it.wt.key}` + (f ? '@' + f : '') }); };
       return h('div', { class: 'rangs' },
         J.segments([[on.stage.n === null ? 'Course entière' : 'Étape entière', !it.wt.final, () => cut(0)]].concat(WT.FINALS.filter((f) => fits(on.stage, f)).map((f) => [`${f} derniers km`, it.wt.final === f, () => cut(f)]))),
-        J.segments([['Météo de la course', wx !== 'jeu', () => J.set({ wx: 'course' })], ['Météo du jeu', wx === 'jeu', () => J.set({ wx: 'jeu' })]]),
+        weather('Météo de la course'),
         h('button', { type: 'button', class: 'filtre', onclick: () => J.keep(it) }, 'Garder dans mes parcours'));
     }
     function about(it, on) {
@@ -146,10 +146,13 @@
       const n = 64, a = Array.from({ length: n }, (_, i) => pr.ele[Math.round(i * (pr.n - 1) / (n - 1))]), lo = Math.min(...a), k = Math.max(Math.max(...a) - lo, 60);
       return a.map((e) => (e - lo) / k);
     }
+    /** La météo d'un de mes parcours : la sienne, si on lui en a donné une (page Parcours), ou celle du jeu. */
+    const sky = (it) => { const k = !it.wt && PYR.library.sky(it.data); return k || null; };
+    const weather = (own) => J.segments([[own, S.p.wx !== 'jeu', () => J.set({ wx: 'course' })], ['Météo du jeu', S.p.wx === 'jeu', () => J.set({ wx: 'jeu' })]]);
     function mine(on) {
       const cur = P.route(S.p), id = on ? cur.id : '', row = (it) => ({ id: it.id, carte: true, name: J.clean(it), who: it.project ? 'Ouvert dans Préparer' : it.demo ? 'Parcours du jeu' : '', say: J.info(it).say, art: () => trace(heights(it), TONES[{ col: 'montagne', marmottes: 'vallonne' }[J.view(it)] || 'plat'], 0), on: it.id === id, act: () => J.set({ route: it.id }) });
-      const own = C.items('route').map(row);
-      return { kind: 'bande', vue: 'miens', names: NAMES, title: on ? J.clean(cur) : 'Choisis ton parcours', say: on ? `${J.info(cur).say}.` : '', bg: J.view(cur), search: own.length > 8 ? 'Chercher un parcours' : '', rangs: () => [J.sources('')],
+      const own = C.items('route').map(row), k = on ? sky(cur) : null;
+      return { kind: 'bande', vue: 'miens', names: NAMES, title: on ? J.clean(cur) : 'Choisis ton parcours', say: on ? `${J.info(cur).say}.` + (k && S.p.wx !== 'jeu' ? ` ${k.text[0].toUpperCase()}${k.text.slice(1)}.` : '') : '', bg: J.view(cur), search: own.length > 8 ? 'Chercher un parcours' : '', rangs: () => [J.sources('')], extra: () => (k ? h('div', { class: 'rangs' }, weather('Météo du parcours')) : null),
         opts: own.concat(P.demos().map(row), [{ id: 'seances', name: 'Suivre une séance d’entraînement', say: 'La course s’écrit à partir de tes intervalles', icon: 'pedales', href: PYR.root + 'Entrainer/index.html' }]) };
     }
 

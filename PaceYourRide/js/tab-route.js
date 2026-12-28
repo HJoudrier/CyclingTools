@@ -35,6 +35,12 @@
       });
 
       $('#sel-add-surface').addEventListener('click', () => { if (selection) T.addSurface(selection.a / 1000, selection.b / 1000); T.cancelSelection(); });
+      $('#sel-add-width').addEventListener('click', () => { if (selection) T.addWidth(selection.a / 1000, selection.b / 1000); T.cancelSelection(); });
+      $('#sel-keep').addEventListener('click', () => {
+        const { a, b } = selection || {};
+        T.cancelSelection();
+        if (PYR.routeModel.keep(a, b)) { D.toast('Le parcours va du début à la fin de cette zone. Annuler rend le reste.'); setTimeout(() => PYR.map.fit(), 50); } else D.toast(PYR.routeModel.pending ? 'La route se calcule encore : réessaie dans un instant.' : 'Zone trop courte : 100 m au moins.', 'error');
+      });
       $('#sel-add-wind').addEventListener('click', () => { if (selection) T.addWind(selection.a / 1000, selection.b / 1000); T.cancelSelection(); });
       $('#sel-add-sprint').addEventListener('click', () => { if (selection) T.addSprint(selection.b / 1000); T.cancelSelection(); });
       $('#sel-add-kom').addEventListener('click', () => { if (selection) T.addKom(selection.a / 1000, selection.b / 1000); T.cancelSelection(); });
@@ -55,15 +61,18 @@
         const L = store.profile ? store.profile.length / 1000 : 1;
         T.addSurface(0, Math.min(L, 1));
       });
+      $('#btn-add-surface-all').addEventListener('click', () => {
+        if (!store.profile) { D.toast('Trace d\'abord un parcours', 'error'); return; }
+        T.addSurface(0, +(store.profile.length / 1000).toFixed(3), true);
+      });
+      $('#btn-add-width').addEventListener('click', () => {
+        const L = store.profile ? store.profile.length / 1000 : 1;
+        T.addWidth(0, Math.min(L, 1));
+      });
       for (const id of ['#btn-detect-surfaces', '#btn-detect-surfaces-2']) $(id).addEventListener('click', () => T.detectSurfaces());
       $('#btn-add-wind').addEventListener('click', () => {
         const L = store.profile ? store.profile.length / 1000 : 1;
         T.addWind(0, Math.min(L, 5));
-      });
-      $('#btn-add-wind-all').addEventListener('click', () => {
-        const L = store.profile ? store.profile.length / 1000 : 0;
-        if (!L) { D.toast('Trace d\'abord un parcours', 'error'); return; }
-        T.addWind(0, +L.toFixed(2));
       });
 
       store.on('profile', (p) => { chart.setProfile(p); T.renderStats(); T.renderBands(); T.renderPortions(); T.renderMarks(); });
@@ -110,7 +119,7 @@
       const rename = () => { before = store.state.route.name || ''; edit(true); nameIn.focus(); nameIn.select(); };
       pen.addEventListener('click', rename);
       title.addEventListener('click', rename);
-      nameIn.addEventListener('input', () => { store.state.route.name = nameIn.value.slice(0, 60); store.save(); });
+      nameIn.addEventListener('input', () => { store.state.route.name = nameIn.value.slice(0, 60); store.save(); store.emit('route-name'); });
       nameIn.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') nameIn.blur();
         else if (e.key === 'Escape') { store.state.route.name = before; nameIn.value = before; store.save(); nameIn.blur(); }
@@ -118,10 +127,12 @@
       nameIn.addEventListener('blur', () => { store.state.route.name = store.state.route.name.trim(); store.save(); edit(false); showName(); });
       store.on('profile', showName);
       store.on('route-geometry', showName);
+      store.on('route-name', showName);
       showName();
 
       // le projet ne contient qu'un parcours : la bibliothèque (page d'accueil) en garde plusieurs, mais seulement ceux qu'on y enregistre
       $('#btn-save-lib').addEventListener('click', () => {
+        if (PYR.routeDraft && PYR.routeDraft.on) { PYR.routeDraft.save(); return; }      // ouvert par l'éditeur : le parcours s'enregistre à sa place
         const Lib = PYR.library, p = store.profile;
         if (!p) { D.toast('Aucun parcours à enregistrer', 'error'); return; }
         if (!store.state.route.name.trim()) { store.state.route.name = Lib.defaultRouteName(); showName(); store.save(); }
@@ -129,7 +140,7 @@
         try {
           let raw = null;
           try { raw = JSON.parse(PYR.kv.getItem(Lib.STORAGE_KEY)); } catch (e) { /* bibliothèque illisible : on repart d'une vide */ }
-          const lib = Lib.normalize(raw), data = Lib.extract('route', store.state);
+          const lib = Lib.normalize(raw), data = Lib.extract('route', JSON.parse(store.exportProject()));
           let r = Lib.save(lib, 'route', name, data);
           if (r.exists) {
             if (!confirm(`Un parcours nommé « ${r.exists.name} » existe déjà dans ta bibliothèque. Veux-tu vraiment l'écraser ?`)) return;
@@ -200,6 +211,13 @@
       $('#btn-loop').addEventListener('click', () => RM.loop());
       $('#btn-reverse').addEventListener('click', () => RM.reverse());
       $('#btn-fit').addEventListener('click', () => PYR.map.fit());
+      $('#btn-here').addEventListener('click', () => {
+        const no = () => D.toast('Position refusée ou introuvable. Cherche plutôt ta ville.', 'error');
+        if (!navigator.geolocation) { no(); return; }
+        navigator.geolocation.getCurrentPosition((g) => PYR.map.map.setView([g.coords.latitude, g.coords.longitude], 14), no, { timeout: 10000, maximumAge: 60000 });
+      });
+      // au clavier : la carte se déplace avec les flèches, Entrée pose un point sous la croix du milieu
+      $('#map').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === $('#map') && PYR.map.drawEnabled) { e.preventDefault(); RM.add(PYR.map.map.getCenter()); } });
       $('#btn-clear').addEventListener('click', () => {
         if (!store.state.route.waypoints.length || confirm('Effacer tout le parcours ?')) PYR.routeModel.clear();
       });
@@ -223,6 +241,8 @@
         $('#btn-clear').disabled = !n && !r.fixed;
       };
       store.on('route-geometry', refresh);
+      store.on('route-history', refresh);
+      store.on('profile', refresh);
       refresh();
 
       // recherche de lieu : Entrée lance la recherche, ↓ ↑ parcourent les résultats, Échap les ferme
@@ -293,6 +313,7 @@
       store.state.ui.center = null;      // au rechargement, la carte se centre sur le nouveau parcours
       store.state.ui.zoom = null;
       store.importRoute(data);
+      if (PYR.routeDraft && PYR.routeDraft.on) PYR.routeDraft.reload();
       const what = PYR.routeFile.summary(data);
       D.flash(`Parcours « ${name} » importé${what ? ` : ${what}` : ''}.`);
       location.reload();
@@ -316,8 +337,7 @@
       const el = $('#route-stats'), key = $('#route-key-stats');
       D.clear(el);
       D.clear(key);
-      const old = $('#route-extra');
-      if (old) old.remove();
+      const extra = D.clear($('#route-extra'));      // fait partie de la vue « Tracé » (menu.js range chaque bloc dans sa vue à l'ouverture)
       const p = store.profile;
       const wps = store.state.route.waypoints.length;
       const keyStat = (cls, label, value, unit) => key.appendChild(h('span', { class: 'rh-stat ' + cls },
@@ -338,7 +358,6 @@
       el.appendChild(D.stat('Pente max (100 m)', U.fmt(s.gmax * 100, 1), '%'));
       el.appendChild(D.stat('Descente max', U.fmt(-s.gmin * 100, 1), '%'));
       el.appendChild(D.stat('Points de passage', String(wps)));
-      const extra = h('div', { id: 'route-extra' });
       if (p.eleMissing) extra.appendChild(h('div', { class: 'note warn' }, 'Altitude indisponible pour tout ou partie du parcours : le profil y est interpolé (vérifie ta connexion, ou importe un GPX avec altitude).'));
       if (p.climbs && p.climbs.length) {
         // les plus dures d'abord (indice FIETS), puis dans l'ordre du parcours
@@ -354,14 +373,13 @@
         list.appendChild(h('div', { class: 'hint' }, 'Catégories du grand prix de la montagne (mode jeu), de la 4ᵉ à « hors catégorie », selon la longueur, la pente et l\'altitude.'));
         extra.appendChild(list);
       }
-      el.after(extra);
     },
 
     renderBands() {
       if (!chart) return;
       const bands = [];
       for (const sp of store.state.surfaces) {
-        bands.push({ kind: 'surface', id: sp.id, start: sp.startKm * 1000, end: sp.endKm * 1000, color: surfaceColor(sp), label: '×' + U.fmt(surfaceFactor(sp), 1) });
+        bands.push({ kind: 'surface', id: sp.id, start: sp.startKm * 1000, end: sp.endKm * 1000, color: surfaceColor(sp), label: (surfaceFactor(sp) === 1 ? '' : '×' + U.fmt(surfaceFactor(sp), 1) + ' ') + (Number(sp.width) > 0 ? U.fmt(sp.width, 1) + ' m' : '') });
       }
       for (const w of store.state.winds) {
         bands.push({ kind: 'wind', id: w.id, start: w.startKm * 1000, end: w.endKm * 1000, color: WIND_COLOR, label: `${U.cardinal(w.dir)} ${Math.round(w.speed)}${w.gusty ? '↯' : ''}` });
@@ -415,13 +433,22 @@
       }
     },
 
-    addSurface(a, b) {
-      const sp = { id: U.uid(), startKm: +(+a).toFixed(2), endKm: +(+b).toFixed(2), surface: 'cobbles', factor: 2.2 };
-      store.state.surfaces.push(sp);
+    /** Une portion de pavés à régler ; under : sous les autres (là où deux portions se chevauchent, la dernière l'emporte). */
+    addSurface(a, b, under) {
+      T.pushSurface({ id: U.uid(), startKm: +(+a).toFixed(2), endKm: +(+b).toFixed(2), surface: 'cobbles', factor: 2.2 }, under);
+    },
+    /** Une portion plus étroite ou plus large : elle garde le revêtement qui s'y trouve. */
+    addWidth(a, b) {
+      const mid = (a + b) / 2, on = store.state.surfaces.filter((s) => s.startKm <= mid && s.endKm >= mid).pop(), w = Ph.surfaceWidth(on, Ph.roadWidth(store.state.road.width));
+      T.pushSurface({ id: U.uid(), startKm: +(+a).toFixed(2), endKm: +(+b).toFixed(2), surface: on ? on.surface : 'asphalt', factor: on ? surfaceFactor(on) : 1, width: Math.max(Ph.ROAD_W_MIN, w > 4 ? w - 2 : w - 0.5) });
+    },
+    pushSurface(sp, under) {
+      if (under) store.state.surfaces.unshift(sp); else store.state.surfaces.push(sp);
       activeId = sp.id;
       store.emit('surfaces');
       store.save();
       T.renderPortions();
+      T.revealCp();
     },
 
     addWind(a, b) {
@@ -747,6 +774,8 @@
         pts.value = it.pts ? ptsText(it.pts) : '';
         changed();
       });
+      const name = isKom ? h('input', { type: 'text', maxlength: 40, value: it.name || '', placeholder: 'Facultatif', 'aria-label': 'Nom de la côte' }) : null;
+      if (name) name.addEventListener('change', () => { const v = name.value.trim(); if (v) it.name = v; else delete it.name; name.value = v; changed(); });
       const cat = isKom ? h('select', { 'aria-label': 'Catégorie' }) : null;
       if (cat) {
         D.fillSelect(cat, Cl.CATS.map((c) => ({ id: c.id, label: c.name })), it.cat);
@@ -771,6 +800,7 @@
       const card = h('div', { class: 'portion' + (activeId === it.id ? ' active' : ''), 'data-portion': it.id, style: { '--swatch': color } },
         head,
         h('div', { class: 'row' },
+          isKom ? h('div', { class: 'field' }, h('label', null, 'Nom de la côte'), name) : null,
           isKom ? h('div', { class: 'field' }, h('label', null, 'Catégorie'), cat) : null,
           h('div', { class: 'field' }, h('label', null, 'Points distribués (1ᵉʳ, 2ᵉ…)'), pts)),
         effect);
@@ -826,7 +856,7 @@
     const box = $('#wind-list');
     D.clear(box);
     const list = store.state.winds;
-    if (!list.length) { box.appendChild(h('div', { class: 'empty-list' }, 'Aucune portion : air calme partout.')); return; }
+    if (!list.length) { box.appendChild(h('div', { class: 'empty-list' }, 'Le même partout.')); return; }
     for (const w of list) {
       const effect = h('p', { class: 'effect' });
       const dirIn = h('input', { type: 'number', min: '0', max: '359', step: '5', value: w.dir, 'aria-label': 'Provenance en degrés' });

@@ -223,6 +223,8 @@
     store.load();
     // écran de course ouvert par l'écran de jeu (?partie=1) : le parcours, le coureur, les adversaires et les pédales choisis là-bas
     if (racePage() && PYR.partie && new URLSearchParams(location.search).get('partie')) { opened = true; PYR.gameSetup.open(PYR.partie.read()); }
+    const draft = PYR.routeDraft && PYR.routeDraft.on ? PYR.routeDraft : null;      // page Parcours ouverte par l'éditeur : son brouillon
+    if (draft) draft.open();
     if ($('#map')) PYR.map.init();
     bindInputs();
     bindProject();
@@ -261,6 +263,7 @@
 
     showTab(firstTab());
     deepLink();
+    if (draft) draft.ready(); else if (has('route')) PYR.routeModel.watch();
 
     // Liens de partage : #defi=… (défi en différé, page Jeu) ou #live=… (invitation à une course en direct, écran de course),
     // à l'ouverture de la page ou lorsqu'un lien est collé dans un onglet déjà ouvert

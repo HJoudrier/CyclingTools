@@ -76,6 +76,27 @@ h1, .hm-hero h1 { font-size: clamp(28px, 3.4vw, 46px); font-stretch: 125%; margi
   .pages a.hors { display: none; }
 }
 
+/* la page Parcours ouverte par l'Éditeur : on revient à lui, pas aux pages du projet */
+.retour-editeur { display: none; min-height: 44px; align-items: center; padding: 0 14px; border-radius: 10px; background: rgba(255, 255, 255, .12); color: #fff; font-size: 16px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.retour-editeur:hover { background: rgba(255, 255, 255, .2); }
+.par-editeur .retour-editeur { display: flex; }
+.par-editeur :is(.topbar .pages, #btn-export-project, .site-menu label, #btn-reset) { display: none; }
+.par-editeur body.prep { padding-bottom: env(safe-area-inset-bottom); }
+dialog.question-trace { width: min(460px, 92vw); padding: 22px 24px; border: 0; border-radius: 18px; background: var(--surface); color: var(--ink); font-size: 18px; }
+dialog.question-trace::backdrop { background: rgba(12, 9, 24, .7); }
+.question-trace p { margin: 0 0 18px; font-weight: 700; } .question-trace div { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* page Parcours : la croix du clavier, les temps tout prêts, les titres des listes de portions */
+.croix { display: none; position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px; pointer-events: none; z-index: 500; background: linear-gradient(#181428 0 0) 50% 50% / 3px 100% no-repeat, linear-gradient(#181428 0 0) 50% 50% / 100% 3px no-repeat; }
+#map:focus-visible + .croix { display: block; }
+.cases-temps { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; } .cases-temps .btn[aria-pressed="true"] { background: #fff; color: var(--encre); }
+@media (min-width: 901px) and (max-width: 1180px) { .tool-seg { display: none; } select.tool-select { display: block; width: auto; min-height: 34px; padding: 0 8px; border: 0; border-radius: 7px; font-weight: 600; } }      /* tous les outils restent à l'écran */
+@media (max-width: 420px) { .tool-bar .tool-sep { display: none; } .tool-bar .tool { min-width: 35px; padding: 0 3px; } select.tool-select { min-width: 84px; } }
+.grid2.temps { grid-template-columns: 1fr 1fr; gap: 0 12px; }
+/* zone choisie sur le profil : ses boutons prennent la place du titre du graphique, sans rien recouvrir à moitié */
+.selection-bar { inset: 0 0 auto; transform: none; max-width: none; min-height: 54px; padding: 5px 12px; box-sizing: border-box; border-radius: 0; box-shadow: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; justify-content: flex-start; white-space: nowrap; } .selection-bar > * { flex: none; }
+.titre-portions { margin: 16px 0 6px; font-size: 16px; font-weight: 700; color: var(--ink); }
+
 /* les vues d'une page (menu.js, data-vues) : un sujet à la fois */
 .hors-vue { display: none !important; }
 .vues { flex: none; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 8px max(20px, env(safe-area-inset-right)) 8px max(20px, env(safe-area-inset-left)); background: var(--page); border-bottom: 1px solid var(--border); }
@@ -195,7 +216,7 @@ table.zone-table caption, table.ref-table caption { font-size: 16px; color: var(
 .leaflet-touch .leaflet-bar a, .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
 .leaflet-control-layers-toggle { background-color: #fff; border-radius: 6px; }
 .leaflet-control-attribution { background: rgba(24, 20, 40, .8) !important; color: var(--ink-2); } .leaflet-control-attribution a { color: #fff; }
-.wx-pin.rain { color: #0b0b0b; }
+.wx-pin.rain, .wx-pin.rain small { color: #0b0b0b; }
 .hud-banner.info { color: var(--encre); }
 .hud-tactic-buttons button { min-height: 40px; border: 0; background: rgba(255, 255, 255, .13); font-size: 14px; }
 .hud-tactic-buttons button[aria-pressed="true"], .hud-tactic-buttons button[aria-pressed="true"] small, .hud-tactic-buttons button[aria-pressed="true"] kbd { color: var(--encre); border-color: var(--encre); }

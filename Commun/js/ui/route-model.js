@@ -1,32 +1,107 @@
 /* author : Hugo Joudrier-Faure */
-/* PaceYourRide — modèle du tracé : points de passage, tronçons routés, profil altimétrique. */
+/* PaceYourRide — modèle du tracé : points de passage, tronçons routés, profil altimétrique, annuler et rétablir.
+ * Une route connue est gardée au mètre près : un point posé dessus la coupe sans la recalculer, et déplacer un point ne recalcule que ses deux tronçons.
+ * Ce qui est posé sur le parcours (sprints, côtes, ravitaillements, revêtements, vent, température, pluie) suit la route quand elle change (engine/trace.js). */
 (function (PYR) {
   'use strict';
 
-  const U = PYR.util, S = PYR.services, store = PYR.store;
+  const U = PYR.util, S = PYR.services, store = PYR.store, G = PYR.trace;
   const { completeElevations, interpolateMissing } = S;
   const STEP = 10;          // pas du profil (m)
-  const MAX_HISTORY = 40;
+  const MAX_HISTORY = 60;
 
   const history = [];      // états d'avant chaque modification (Annuler)
   const future = [];       // états annulés (Rétablir), vidés à la modification suivante
   let pending = 0;
   let status = { text: '', error: false };
 
+  let uid = 0, stamp = 0, stamps = 0;      // stamp : numéro de l'état affiché ; annuler puis rétablir retrouve le même
+  let track = null;        // place des points de passage avant la modification en cours : de quoi faire suivre ce qui est posé, une fois la route calculée
+  let noted = null, notedAt = 0, watching = false;     // ce qui est posé, tel qu'il était après le dernier changement (JSON), pour l'annuler lui aussi
+
   const route = () => store.state.route;
   const ll = (p) => ({ lat: +p.lat, lng: +p.lng });
+  const idOf = (w) => w.id || (w.id = ++uid);          // les points gardent leur identité quand on les déplace (jamais enregistrée)
+  const complete = () => !route().fixed && route().legs.length > 0 && route().legs.every((l) => l.coords && l.coords.length > 1);
+  const bounds = () => G.bounds(route().waypoints, route().legs, idOf);
+
+  /* ---------- ce qui est posé sur le parcours ---------- */
+
+  const LISTS = ['surfaces', 'winds', 'feedZones', 'checkpoints'];
+  const custom = () => (store.state.weather && store.state.weather.custom) || {};
+  /** Tout ce qui est posé, plus la largeur de la route et le temps qu'il y fait : ce qu'annuler et rétablir reprennent. */
+  function marks() {
+    const st = store.state, o = {};
+    for (const k of LISTS) o[k] = st[k];
+    o.road = st.road; o.custom = custom();
+    o.sky = !!(st.weather && st.weather.enabled && st.weather.source === 'custom');
+    return JSON.stringify(o);
+  }
+  function putMarks(json) {
+    const st = store.state, o = JSON.parse(json);
+    for (const k of LISTS) st[k] = o[k] || [];
+    if (o.road) st.road = o.road;
+    if (st.weather) {
+      st.weather.custom = o.custom;
+      if (st.weather.source === 'custom') st.weather.enabled = o.sky;
+      staleWeather();
+    }
+    noted = marks();
+  }
+  /** La météo écrite pour ce parcours se refait sur le nouveau tracé ; celle relevée le jour d'une course ne valait que pour l'ancien. */
+  function staleWeather() {
+    const w = store.state.weather;
+    if (!w || !w.snapshot) return;
+    if (w.source === 'custom') w.fetchedFor = '';
+    else if (!w.fetchedFor) { w.snapshot = null; w.enabled = false; }
+  }
+  const dayWeather = () => { const w = store.state.weather; return w && w.source === 'api' && w.snapshot && !w.fetchedFor ? w.snapshot : null; };
+  /** Passe chaque distance par f ; end : la nouvelle longueur (m), was : l'ancienne. */
+  function moveMarks(f, end, was) {
+    const st = store.state, c = custom(), lists = { temp: c.temp || [], rain: c.rain || [] };
+    for (const k of LISTS) lists[k] = st[k] || [];
+    const out = G.shift(lists, f, end, was);
+    for (const k of LISTS) st[k] = out[k].sort((a, b) => (k === 'checkpoints' ? a.km - b.km : k === 'feedZones' ? a.startKm - b.startKm : 0));
+    if (c.temp) c.temp = out.temp;
+    if (c.rain) c.rain = out.rain;
+    staleWeather();
+  }
+  /** La route est là : ce qui est posé suit le nouveau tracé. */
+  function settle() {
+    if (!track) return;
+    const now = bounds(), same = Array.from(track).every(([id, m]) => now.has(id) && Math.abs(now.get(id) - m) < 0.5) && Math.abs(Math.max(...track.values()) - Math.max(...now.values())) < 0.5;
+    if (!same) moveMarks(G.follow(track, now), G.total(route().legs), Math.max(...track.values()));
+    track = null;
+    noted = marks();
+  }
 
   function setStatus(text, error) {
     status = { text, error: !!error };
     store.emit('route-status', status);
   }
 
-  const current = () => ({ waypoints: route().waypoints.slice(), legs: route().legs.slice(), fixed: route().fixed || null, name: route().name });
+  const current = () => ({ waypoints: route().waypoints.slice(), legs: route().legs.slice(), fixed: route().fixed || null, name: route().name, fiction: !!route().fiction, marks: marks(), track, day: dayWeather(), stamp });
 
-  function snapshot() {
-    history.push(current());
+  function push(h) {
+    history.push(h);
     if (history.length > MAX_HISTORY) history.shift();
     future.length = 0;
+    stamp = ++stamps;
+  }
+  function snapshot() {
+    push(current());
+    notedAt = 0;
+    if (!track && complete()) track = bounds();
+  }
+  /** Quelque chose a été posé, réglé ou retiré : cela s'annule aussi. Une même retouche (l'aiguille du vent qu'on tourne) ne compte qu'une fois. */
+  function note() {
+    if (noted === null) return;
+    const now = marks();
+    if (now === noted) return;
+    if (Date.now() - notedAt > 700) push(Object.assign(current(), { marks: noted }));
+    else stamp = ++stamps;
+    notedAt = Date.now(); noted = now;
+    store.emit('route-history');
   }
 
   /** Revient à l'état h (annuler ou rétablir) ; un parcours effacé retrouve aussi son nom. */
@@ -35,6 +110,11 @@
     route().legs = h.legs;
     route().fixed = h.fixed || null;
     if (!route().name && h.name) route().name = h.name;
+    if (h.fiction) route().fiction = true; else delete route().fiction;
+    track = h.track; stamp = h.stamp;
+    if (h.marks !== marks()) putMarks(h.marks);
+    if (h.day && store.state.weather.source === 'api') Object.assign(store.state.weather, { snapshot: h.day, enabled: true });
+    notedAt = 0;
     computeMissing();
     changed();
   }
@@ -64,6 +144,7 @@
     for (let i = 0; i < p.n; i++) pts.push([p.lat[i], p.lng[i], p.ele[i]]);
     r.fixed = null;
     buildFromPoints(pts);
+    track = bounds();
     return true;
   }
 
@@ -115,7 +196,12 @@
 
   /** Relance le calcul des tronçons sans géométrie (après annulation notamment). */
   function computeMissing() {
-    for (const leg of route().legs) if (!leg.coords && leg.status !== 'computing') computeLeg(leg);
+    const { legs, waypoints } = route();
+    legs.forEach((leg, i) => {
+      if (leg.coords || leg.status === 'computing') return;
+      if (!leg.from && waypoints[i + 1]) Object.assign(leg, { from: ll(waypoints[i]), to: ll(waypoints[i + 1]) });      // tronçon relu d'une sauvegarde
+      computeLeg(leg);
+    });
   }
 
   function changed() {
@@ -128,6 +214,7 @@
     STEP,
     get status() { return status; },
     get pending() { return pending; },
+    get stamp() { return stamp; },
 
     add(p) {
       snapshot();
@@ -150,6 +237,15 @@
       if (legIndex < 0) return;
       const wps = route().waypoints, legs = route().legs;
       const old = legs[legIndex];
+      // un tronçon déjà tracé est coupé là où on le touche : la route ne change que si on déplace ce point
+      const x = old && old.coords ? G.near([old], p) : null;
+      if (x) {
+        const w = { lat: x.at[0], lng: x.at[1], on: true }, [a, b] = G.halves(old.coords, x);
+        wps.splice(legIndex + 1, 0, w);
+        legs.splice(legIndex, 1, Object.assign({}, old, { from: ll(wps[legIndex]), to: ll(w), coords: a }), Object.assign({}, old, { from: ll(w), to: ll(wps[legIndex + 2]), coords: b }));
+        changed();
+        return;
+      }
       wps.splice(legIndex + 1, 0, ll(p));
       const mode = old && old.mode !== 'gpx' ? old.mode : route().mode;
       const l1 = newLeg(wps[legIndex], wps[legIndex + 1], mode), l2 = newLeg(wps[legIndex + 1], wps[legIndex + 2], mode);
@@ -162,7 +258,7 @@
       snapshot();
       if (unlockFixed()) i = i === 0 ? 0 : route().waypoints.length - 1;
       const wps = route().waypoints, legs = route().legs;
-      wps[i] = ll(p);
+      wps[i] = Object.assign(ll(p), { id: idOf(wps[i]) });
       if (i > 0) { const l = newLeg(wps[i - 1], wps[i], legs[i - 1].mode === 'gpx' ? route().mode : legs[i - 1].mode); legs[i - 1] = l; computeLeg(l); }
       if (i < wps.length - 1) { const l = newLeg(wps[i], wps[i + 1], legs[i].mode === 'gpx' ? route().mode : legs[i].mode); legs[i] = l; computeLeg(l); }
       changed();
@@ -176,11 +272,13 @@
       if (i === 0) { wps.shift(); legs.shift(); }
       else if (i === wps.length - 1) { wps.pop(); legs.pop(); }
       else {
-        const mode = legs[i - 1].mode === 'gpx' ? route().mode : legs[i - 1].mode;
-        wps.splice(i, 1);
-        const l = newLeg(wps[i - 1], wps[i], mode);
-        legs.splice(i - 1, 2, l);
-        computeLeg(l);
+        const mode = legs[i - 1].mode === 'gpx' ? route().mode : legs[i - 1].mode, [w] = wps.splice(i, 1), [a, b] = [legs[i - 1], legs[i]];
+        if (w.on && a.coords && b.coords) legs.splice(i - 1, 2, Object.assign({}, a, { to: ll(wps[i]), coords: a.coords.concat(b.coords.slice(1)) }));      // posé sur la route : elle reste
+        else {
+          const l = newLeg(wps[i - 1], wps[i], mode);
+          legs.splice(i - 1, 2, l);
+          computeLeg(l);
+        }
       }
       changed();
     },
@@ -190,8 +288,10 @@
       snapshot();
       route().fixed = null;
       route().name = '';
+      delete route().fiction;
       route().waypoints.length = 0;
       route().legs.length = 0;
+      drop();
       setStatus('');
       changed();
     },
@@ -224,12 +324,61 @@
       if (r.waypoints.length < 2) return;
       snapshot();
       unlockFixed();
+      const end = complete() ? G.total(r.legs) : 0, koms = end > 0 && store.state.checkpoints.some((c) => c.type === 'kom');
       r.waypoints = r.waypoints.slice().reverse();
       r.legs = r.legs.slice().reverse().map((l) => Object.assign({}, l, {
         from: l.to, to: l.from, coords: l.coords ? l.coords.slice().reverse() : null,
       }));
+      if (end > 0) {
+        if (koms) store.state.checkpoints = store.state.checkpoints.filter((c) => c.type !== 'kom');
+        moveMarks((m) => end - m, end, end);
+        track = null; noted = marks();
+      }
       computeMissing();
       changed();
+      if (koms && store.profile) {      // une montée à l'envers est une descente : on classe celles de ce sens
+        store.state.checkpoints = store.state.checkpoints.concat(climbs()).sort((a, b) => a.km - b.km);
+        noted = marks();
+        store.emit('checkpoints'); store.save();
+      }
+    },
+
+    /** Le parcours commence à a et finit à b (m) : ce qui dépasse est retiré, avec ce qui y était posé. */
+    keep(a, b) {
+      if (pending || !(b - a >= 100) || (!complete() && !route().fixed)) return false;
+      snapshot();
+      unlockFixed();
+      const r = route(), end = G.total(r.legs);
+      const on = (x) => ({ lat: x.at[0], lng: x.at[1], on: true });
+      if (b < end - 1) {
+        const x = G.place(r.legs, b), l = r.legs[x.leg], w = on(x);
+        r.waypoints = r.waypoints.slice(0, x.leg + 1).concat([w]);
+        r.legs = r.legs.slice(0, x.leg).concat([Object.assign({}, l, { to: ll(w), coords: G.halves(l.coords, x)[0] })]);
+        moveMarks((m) => (m > b ? null : m), b, end);
+      }
+      if (a > 1) {
+        const x = G.place(r.legs, a), l = r.legs[x.leg], w = on(x), len = Math.min(b, end);
+        r.waypoints = [w].concat(r.waypoints.slice(x.leg + 1));
+        r.legs = [Object.assign({}, l, { from: ll(w), coords: G.halves(l.coords, x)[1] })].concat(r.legs.slice(x.leg + 1));
+        moveMarks((m) => (m < a ? null : m - a), len - a, len);
+      }
+      track = null; noted = marks();
+      changed();
+      return true;
+    },
+
+    /** Une route faite d'un seul long tronçon (fichier GPX, étape d'une course) reçoit des points de passage à ses grands virages : on peut alors la reprendre par morceaux. */
+    refine() {
+      const l = route().legs;
+      if (complete() && l.length === 1 && (!l[0].mode || l[0].mode === 'gpx') && G.lengthOf(l[0].coords) > 500) buildFromPoints(l[0].coords);
+    },
+
+    /** Page Parcours : à partir de maintenant, ce qu'on pose, règle ou retire s'annule comme le tracé. */
+    watch() {
+      noted = marks();
+      if (watching) return;
+      watching = true;
+      for (const e of ['surfaces', 'winds', 'feedZones', 'checkpoints', 'road', 'weather']) store.on(e, note);
     },
 
     setMode(mode) { route().mode = mode; store.save(); },
@@ -239,6 +388,8 @@
       snapshot();
       const r = route();
       r.fixed = null;
+      delete r.fiction;
+      drop();
       r.name = String(parsed.name || '').trim().slice(0, 60) || PYR.library.defaultRouteName();
       buildFromPoints(parsed.points);
       if (!parsed.hasEle) {
@@ -282,6 +433,19 @@
     interpolateMissing,
   };
 
+  /** Un autre tracé : rien de ce qui était posé sur l'ancien n'y a sa place (annuler le rend). */
+  function drop() {
+    moveMarks(() => null, 0, 0);
+    track = null; noted = marks();
+  }
+
+  /** Les côtes du parcours qui ne sont pas encore classées, de la plus dure à la moins dure. */
+  function climbs() {
+    const p = store.profile, out = [], taken = store.state.checkpoints.filter((c) => c.type === 'kom').map((c) => ({ start: c.startKm * 1000, end: c.km * 1000 }));
+    for (let c; out.length < 12 && (c = PYR.classif.nextClimb(p.ele, p.step, taken));) { taken.push({ start: c.start, end: c.s }); out.push(...PYR.classif.toItems([c])); }
+    return out;
+  }
+
   /** Concatène les tronçons, rééchantillonne tous les ~10 m, lisse l'altitude, calcule les statistiques. */
   function rebuildProfile() {
     const fixed = route().fixed;
@@ -297,6 +461,7 @@
       store.emit('profile', null);
       return;
     }
+    settle();
     const pts = [];
     legs.forEach((l, k) => {
       for (let i = k === 0 ? 0 : 1; i < l.coords.length; i++) pts.push(l.coords[i]);

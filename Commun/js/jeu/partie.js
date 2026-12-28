@@ -28,7 +28,7 @@
     bots: 40, level: 'equal',
     field: '',                                       // peloton du World Tour : 'f' femmes, 'm' hommes, 'x' mixte ; '' : celui du coureur ou de l'équipe choisis
     style: 'anime', vr: false, source: 'avatar',
-    wx: 'course',                                    // épreuve World Tour : 'course' (la météo relevée ce jour-là) ou 'jeu' (celle des réglages du jeu)
+    wx: 'course',                                    // 'course' : la météo du parcours s'il en a une (écrite sur la page Parcours, ou relevée le jour d'une épreuve World Tour) ; ou 'jeu' (celle des réglages du jeu)
     // tenue et vélo : articles choisis (gear-kit.js ; catégorie → article), couleurs du maillot et du cadre ('' : celles d'origine), vélo et tenue de la bibliothèque
     gear: { items: {}, jersey: '', paint: '', bike: '', outfit: '' },
     piste: null,                                     // vélodrome, à la place d'un parcours : { event, length, sex, level, n, rider } (engine/piste-concours.js, pistards.js)

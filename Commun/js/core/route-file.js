@@ -52,7 +52,7 @@
     n(d.surfaces, 'portion de revêtement', 'portions de revêtement');
     n(d.winds, 'portion de vent', 'portions de vent');
     const w = d.weather, c = w && w.custom;
-    if (c && ((Array.isArray(c.temp) && c.temp.length) || (Array.isArray(c.rain) && c.rain.length))) bits.push('météo personnalisée');
+    if (c && ((Array.isArray(c.temp) && c.temp.length) || (Array.isArray(c.rain) && c.rain.length) || c.baseRain || c.baseWind || (w.source === 'custom' && w.enabled))) bits.push('météo personnalisée');
     if (w && w.source !== 'custom' && w.snapshot) bits.push('prévisions météo');
     return bits.join(', ');
   }

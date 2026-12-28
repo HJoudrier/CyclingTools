@@ -136,13 +136,10 @@
       box.appendChild(h('div', { class: 'hm-rempty' }, h('b', null, 'Aucune météo'), h('small', null, 'Air calme, température saisie sur la page Allure.')));
       return;
     }
-    const count = (a) => (Array.isArray(a) ? a.length : 0);
-    const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
     let title, detail;
     if (w.source === 'custom') {
-      const c = w.custom || {};
-      title = 'Météo personnalisée';
-      detail = [plural(count(c.temp), 'portion de température', 'portions de température'), plural(count(c.rain), 'portion de pluie', 'portions de pluie'), plural(count(project.winds), 'portion de vent', 'portions de vent')].join(' · ');
+      title = 'Météo du parcours';
+      detail = L.sky(project).text;
     } else {
       const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})/.exec(String(w.startAt || ''));
       title = 'Prévisions Open-Meteo';

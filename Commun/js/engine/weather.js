@@ -146,9 +146,16 @@
   const CUSTOM_MIN_PIECE = 20;      // m : en dessous, deux limites de portions sont confondues
   const CUSTOM_EDGE = 1;            // m : la valeur d'une portion tient jusqu'à 1 m de sa limite, puis on passe à la suivante
 
+  /** Le temps qu'il fait partout, hors portions : { rain (mm/h), wind: { dir (° d'où il vient), speed, gust (km/h) } ou null sans vent }. */
+  function everywhere(custom) {
+    const c = custom || {}, w = c.baseWind && typeof c.baseWind === 'object' ? c.baseWind : {}, x = (v, hi) => clamp(Number(v) || 0, 0, hi);
+    const speed = r1(x(w.speed, 120)), gust = r1(Math.max(speed, x(w.gust, 180)));
+    return { rain: r1(x(c.baseRain, LIMITS.rain[1])), wind: gust > 0 ? { dir: Math.round(((Number(w.dir) || 0) % 360 + 360) % 360) % 360, speed, gust } : null };
+  }
+
   /**
    * Instantané d'une météo décrite à la main : valeurs constantes dans le temps, qui changent d'une portion du parcours à l'autre.
-   * custom : {baseT (°C hors portions), temp: [{startKm, endKm, T}], rain: [{startKm, endKm, rain (mm/h)}]} ;
+   * custom : {baseT (°C hors portions), baseRain (mm/h hors portions), baseWind {dir, speed, gust} (hors portions), temp: [{startKm, endKm, T}], rain: [{startKm, endKm, rain (mm/h)}]} ;
    * winds : portions de vent du projet [{startKm, endKm, dir (° d'où vient le vent), speed (km/h), gusty, gust (km/h)}] — saisies à hauteur
    * de cycliste, donc ramenées à 10 m comme les prévisions ; une portion plus loin dans la liste l'emporte sur les précédentes.
    * opts : {start (epoch s du départ), off (décalage UTC, s)}. Renvoie null s'il n'y a pas de parcours.
@@ -156,8 +163,9 @@
   function fromCustom(profile, custom, winds, opts) {
     if (!profile || !(profile.length >= 30)) return null;
     const c = custom || {}, o = opts || {};
-    const L = profile.length;
+    const L = profile.length, all = everywhere(c);
     const baseT = num(Number(c.baseT)) ? Number(c.baseT) : 20;
+    if (all.wind) all.wind.gusty = all.wind.gust > all.wind.speed;
     const span = (p) => {
       const a = clamp(Number(p.startKm) * 1000, 0, L), b = clamp(Number(p.endKm) * 1000, 0, L);
       return b - a >= 1 ? { a: Math.min(a, b), b: Math.max(a, b) } : null;
@@ -187,10 +195,10 @@
     const pieces = [];
     for (let i = 0; i < cuts.length - 1; i++) {
       const a = cuts[i], b = cuts[i + 1], m = (a + b) / 2;
-      const T = at1(sets.temp, m), r = at1(sets.rain, m), wv = at1(sets.wind, m);
+      const T = at1(sets.temp, m), r = at1(sets.rain, m), wv = at1(sets.wind, m) || all.wind;
       const sp = wv ? Math.max(0, Number(wv.speed) || 0) / 3.6 / WIND_K : 0;
       const gu = wv && wv.gusty ? Math.max(sp, (Number(wv.gust) || 0) / 3.6 / WIND_K) : sp;
-      pieces.push({ a, b, T: T === null ? baseT : T, rain: r === null ? 0 : r, ws: sp, gust: gu, wd: wv ? ((Number(wv.dir) || 0) % 360 + 360) % 360 : 0 });
+      pieces.push({ a, b, T: T === null ? baseT : T, rain: r === null ? all.rain : r, ws: sp, gust: gu, wd: wv ? ((Number(wv.dir) || 0) % 360 + 360) % 360 : 0 });
     }
     const stations = [], cols = { T: [], rh: [], p: [], rain: [], ws: [], wd: [], gust: [] };
     const station = (s) => {
@@ -433,6 +441,6 @@
 
   PYR.weather = {
     WIND_K, MAX_STATIONS, MAX_HOURS, FIELDS,
-    stationsFor, fromCustom, randomEvolving, normalize, localToEpoch, epochToLocal, routeKey, freshKey, fromApi, at, compass, alongRoute, heatIndex, heatFactor, roadEffects, summary,
+    stationsFor, fromCustom, everywhere, randomEvolving, normalize, localToEpoch, epochToLocal, routeKey, freshKey, fromApi, at, compass, alongRoute, heatIndex, heatFactor, roadEffects, summary,
   };
 })(globalThis.PYR = globalThis.PYR || {});

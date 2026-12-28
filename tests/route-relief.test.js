@@ -93,8 +93,9 @@ test('choix du parcours : un carrousel partout, les étapes dans leur épreuve, 
 
 test('éditeur : une page à part, ouverte depuis l’accueil et le menu du site ; le jeu ne crée et ne modifie rien', () => {
   const boot = read('Commun/js/boot.js'), page = read('Editeur/index.html'), E = read('Editeur/editeur.js'), game = ['jouer', 'jouer-parcours', 'jouer-fiches', 'jouer-reglages'].map((f) => read(`Jouer/${f}.js`)).join('');
-  assert.match(boot, /'Commun\/js\/engine\/forge\.js', 'Editeur\/editeur-valeurs\.js', 'Editeur\/editeur-courbes\.js', 'Editeur\/editeur-athlete\.js', 'Editeur\/editeur-trace\.js', 'Editeur\/editeur-carte\.js', 'Editeur\/editeur\.js'/);
-  assert.match(page, /leaflet\.css[\s\S]*pieces\.css[\s\S]*editeur\.css[\s\S]*data-app="editeur"/); assert.match(read('Jouer/index.html'), /pieces\.css[\s\S]*jouer\.css/);
+  assert.match(boot, /'Commun\/js\/engine\/forge\.js', 'Editeur\/editeur-valeurs\.js', 'Editeur\/editeur-courbes\.js', 'Editeur\/editeur-athlete\.js', 'Commun\/js\/ui\/route-draft\.js', 'Editeur\/editeur\.js'/);
+  assert.match(boot, /trace: \{.*'Commun\/js\/ui\/route-draft\.js', \.\.\.TRACE\]/); assert.match(boot, /\n +\.\.\.TRACE, 'PaceYourRide\/js\/rider-physio\.js'/); assert.match(E, /PYR\.routeDraft\.begin\(/);      // une seule page trace les parcours
+  assert.match(page, /pieces\.css[\s\S]*editeur\.css[\s\S]*data-app="editeur"/); assert.match(read('Jouer/index.html'), /pieces\.css[\s\S]*jouer\.css/);
   assert.match(read('index.html'), /class="porte" href="Editeur\/index\.html"/);
   assert.doesNotMatch(game, /'Modifier|'Dupliquer|'Supprimer|'Nouveau (parcours|coureur)|editeur/i);
   assert.doesNotMatch(/jouer: \{.*/.exec(boot)[0], /Editeur\//);

@@ -362,7 +362,11 @@
       return out;
     };
     const baseT = Number.isFinite(Number(c.baseT)) && c.baseT !== '' ? Math.min(45, Math.max(-20, Number(c.baseT))) : 20;
-    return { baseT, temp: list(c.temp, 'T', -30, 55, 20), rain: list(c.rain, 'rain', 0, 100, 1) };
+    const out = { baseT, temp: list(c.temp, 'T', -30, 55, 20), rain: list(c.rain, 'rain', 0, 100, 1) };
+    const all = PYR.weather ? PYR.weather.everywhere(c) : { rain: 0, wind: null };
+    if (all.rain > 0) out.baseRain = all.rain;
+    if (all.wind) out.baseWind = all.wind;
+    return out;
   }
 
   /** Page « Sortie » d'une sauvegarde ou d'un projet importé : plan, matériel et réglages vérifiés. */
@@ -407,6 +411,8 @@
       if (it.type === 'kom') {
         cp.startKm = Math.min(km(it.startKm) || 0, cp.km);
         cp.cat = PYR.classif && PYR.classif.catOf(it.cat) ? String(it.cat) : '4';
+        const name = typeof it.name === 'string' ? it.name.trim().slice(0, 40) : '';
+        if (name) cp.name = name;
       }
       const pts = PYR.classif ? PYR.classif.cleanPts(it.pts) : null;
       if (pts) cp.pts = pts;
@@ -441,6 +447,7 @@
         coords: l.coords ? PYR.util.thinCoords(l.coords).map((c) => [+c[0].toFixed(6), +c[1].toFixed(6), c[2] === null || c[2] === undefined ? null : +(+c[2]).toFixed(1)]) : null,
       })),
     };
+    if (state.route.fiction) s.route.fiction = true;      // lieu inventé (parcours du jeu) : pas de carte réelle sous lui
     return s;
   }
 
@@ -460,6 +467,9 @@
     if (src.shop && typeof src.shop === 'object' && base.shop) base.shop = Object.assign({}, src.shop);
     if (src.chartH && typeof src.chartH === 'object' && base.chartH) base.chartH = Object.assign({}, src.chartH);
     if ('fixed' in base && src.fixed && typeof src.fixed === 'object') base.fixed = src.fixed;
+    if ('fixed' in base && src.fiction === true) base.fiction = true;
+    // météo du parcours : le vent et la pluie de partout ne sont écrits que s'il y en a
+    if ('baseT' in base) for (const k of ['baseRain', 'baseWind']) if (src[k] !== undefined) base[k] = src[k];
     return base;
   }
 

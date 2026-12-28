@@ -2,13 +2,14 @@
 /* Wattlas — l'éditeur (Editeur/index.html), ouvert depuis l'accueil et le menu du site : mes parcours et mes athlètes, à créer, modifier, dupliquer ou supprimer.
  * À gauche la liste, à droite ce qu'on a choisi : la maquette et le profil d'un parcours, la toile et les puissances d'un athlète. « Modèles » : les parcours du jeu,
  * les étapes du World Tour, ses coureurs et les pistards, dont on modifie une copie. Tout va dans la bibliothèque commune : le jeu, Préparer et le compteur le retrouvent.
- * Les pages d'édition sont dans editeur-athlete.js et editeur-carte.js. Adresse : #parcours, #athletes. */
+ * Un athlète se règle dans une page posée par-dessus (editeur-athlete.js) ; un parcours s'ouvre sur la page Parcours, la même que celle de Préparer
+ * (PaceYourRide/parcours.html?editeur=…, Commun/js/ui/route-draft.js). Adresse : #parcours, #athletes ; ?choix=<id> : l'élément à montrer. */
 (function (PYR) {
   'use strict';
 
   const D = PYR.dom, U = PYR.util, C = PYR.libCache, L = PYR.library, E = PYR.editeurAthlete, WT = PYR.worldTour, K = PYR.pistards, A = PYR.editeurValeurs, CV = PYR.editeurCourbes, { h, svg, $, $$ } = D, fmt = U.fmt;
   const VIEWS = {
-    parcours: { kind: 'route', mine: 'Mes parcours', neuf: 'Nouveau parcours', none: 'Aucun parcours à toi pour l’instant.', start: 'Trace ton premier parcours', how: 'Touche la carte : la route se dessine en suivant les rues, avec son altitude. Tu peux aussi ouvrir un fichier GPX, ou partir d’un modèle.', search: 'Chercher un parcours' },
+    parcours: { kind: 'route', mine: 'Mes parcours', neuf: 'Nouveau parcours', none: 'Aucun parcours à toi pour l’instant.', start: 'Trace ton premier parcours', how: 'Touche la carte : la route se dessine en suivant les rues, avec son altitude. Règle ensuite sa largeur, ses revêtements et sa météo. Tu peux aussi importer un fichier GPX, ou partir d’un modèle.', search: 'Chercher un parcours' },
     athletes: { kind: 'athlete', mine: 'Mes athlètes', neuf: 'Nouvel athlète', none: 'Aucun athlète à toi pour l’instant.', start: 'Crée ton premier athlète', how: 'Son nom, son poids, un profil et un niveau suffisent. Tu peux aussi partir d’un coureur du World Tour ou d’un pistard.', search: 'Chercher un athlète' },
   };
   const TONES = { plat: '#8fce7a', vallonne: '#ffd23f', montagne: '#ff8a4a' }, WEB = '-14 12 268 150';          // WEB : la toile, cadrée au plus près de ses noms
@@ -87,8 +88,8 @@
 
   function routePane(it) {
     const i = info(it), cp = it.data.checkpoints || [], has = (t) => cp.filter((c) => c.type === t).length;
-    const extra = [many(has('sprint'), 'sprint', 'sprints'), many(has('kom'), 'côte classée', 'côtes classées'), many((it.data.surfaces || []).length, 'secteur pavé ou de terre', 'secteurs pavés ou de terre')].filter(Boolean).join(', ');
-    return [h('h1', null, E.plainName(it)), h('p', null, [i.say, extra].filter(Boolean).join('. ') + '.'), M.no ? null : stage(), h('div', { class: 'coupe' }, heights(sampled(i.pr, 320), i.tone)), actions(it)];
+    const wx = L.sky(it.data), extra = [many(has('sprint'), 'sprint', 'sprints'), many(has('kom'), 'côte classée', 'côtes classées'), many((it.data.surfaces || []).length, 'portion de route particulière', 'portions de route particulières')].filter(Boolean).join(', ');
+    return [h('h1', null, E.plainName(it)), h('p', null, [i.say, extra, wx && 'Météo : ' + wx.text.replace('la météo du', 'celle du')].filter(Boolean).join('. ') + '.'), M.no ? null : stage(), h('div', { class: 'coupe' }, heights(sampled(i.pr, 320), i.tone)), actions(it)];
   }
 
   /** Toutes les valeurs de l'athlète, par famille ; ≈ devant celles qui sont estimées. */
@@ -159,7 +160,7 @@
     closeRelief();
     if (!route()) { E.athlete({ item: it, done: settle, closed }); return; }
     const near = (it ? [] : C.items('route')).map((x) => L.routeChains(x.data)[0]).find((c) => c && c.length);          // la carte s'ouvre là où tu roules
-    PYR.editeurCarte.open({ item: it, from: near && [near[0][0], near[0][1]], done: settle, closed });
+    location.href = PYR.routeDraft.begin({ item: it, from: near && [near[0][0], near[0][1]] });
   }
 
   /* ---------- affichage ---------- */
@@ -183,7 +184,8 @@
   function init() {
     C.load();
     S.year = Math.max(0, ...WT.seasons());
-    const v = location.hash.slice(1); if (VIEWS[v]) S.v = v;
+    const v = location.hash.slice(1), choice = new URLSearchParams(location.search).get('choix'); if (VIEWS[v]) S.v = v;
+    if (choice && C.find(V().kind, choice)) { S.sel[S.v] = choice; S.open = true; }          // retour de la page Parcours
     for (const b of $$('#onglets button')) b.addEventListener('click', () => show(b.dataset.v));
     const busy = () => !!document.querySelector('dialog[open]'), reread = () => { C.load(); if (!busy()) render(); };
     addEventListener('hashchange', () => { if (!busy()) show(location.hash.slice(1)); });

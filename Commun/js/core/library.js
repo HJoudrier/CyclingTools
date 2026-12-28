@@ -325,7 +325,7 @@
       const n = (a) => (Array.isArray(a) ? a.length : 0);
       if (n(data.checkpoints)) extras.push(n(data.checkpoints) + ' point' + (n(data.checkpoints) > 1 ? 's' : '') + ' en jeu');
       if (n(data.feedZones)) extras.push(n(data.feedZones) + ' ravito' + (n(data.feedZones) > 1 ? 's' : ''));
-      if (data.weather && data.weather.enabled && data.weather.snapshot) extras.push('météo');
+      if (data.weather && data.weather.enabled && (data.weather.snapshot || sky(data))) extras.push('météo');
       if (n(data.surfaces)) extras.push('revêtements');
       if (n(data.winds)) extras.push('vent');
       return { title: fmt(km, 1) + ' km' + (up === null ? '' : ' · D+ ' + fmt(up) + ' m'), detail: extras.join(' · ') || 'Tracé seul' };
@@ -357,5 +357,22 @@
     return null;
   }
 
-  PYR.library = { STORAGE_KEY, KINDS, empty, normalize, extract, apply, newAthlete, defaultRouteName, defaultAthleteName, startRoute, add, findByName, save, find, rename, remove, merge, summary, routeChains, routeLength, routeAscent, routeProfile };
+  const WINDS = ['du nord', 'du nord-est', 'de l’est', 'du sud-est', 'du sud', 'du sud-ouest', 'de l’ouest', 'du nord-ouest'];
+  /**
+   * La météo par défaut d'un parcours : celle qu'on lui a écrite sur la page Parcours, ou celle relevée le jour de la course pour une étape du World Tour.
+   * Des prévisions récupérées pour une date n'en sont pas une. Renvoie { own (écrite à la main), text }, ou null.
+   */
+  function sky(data) {
+    const w = data && data.weather;
+    if (!w || !w.enabled) return null;
+    if (w.source !== 'custom') return w.snapshot && !w.fetchedFor ? { own: false, text: 'la météo du jour de la course' } : null;
+    const c = w.custom || {}, b = c.baseWind || {}, list = (a) => (Array.isArray(a) ? a : []), n = (x) => Number(x) || 0;
+    const T = [Number.isFinite(Number(c.baseT)) ? Number(c.baseT) : 20].concat(list(c.temp).map((p) => n(p.T))), rain = Math.max(n(c.baseRain), ...list(c.rain).map((p) => n(p.rain)));
+    const some = list(data.winds), wind = Math.max(n(b.speed), ...some.map((p) => n(p.speed))), lo = Math.round(Math.min(...T)), hi = Math.round(Math.max(...T));
+    const from = !some.length && wind > 0 ? ' ' + WINDS[Math.round((((n(b.dir) % 360) + 360) % 360) / 45) % 8] : '';
+    return { own: true, text: [lo === hi ? `${hi} °C` : `${lo} à ${hi} °C`, rain < 0.2 ? 'sec' : rain < 1 ? 'bruine' : rain < 3 ? 'pluie faible' : rain < 7 ? 'pluie' : 'forte pluie',
+      wind < 1 ? 'sans vent' : `vent${from} ${some.length ? 'jusqu’à ' : 'à '}${Math.round(wind)} km/h`].join(', ') };
+  }
+
+  PYR.library = { sky, STORAGE_KEY, KINDS, empty, normalize, extract, apply, newAthlete, defaultRouteName, defaultAthleteName, startRoute, add, findByName, save, find, rename, remove, merge, summary, routeChains, routeLength, routeAscent, routeProfile };
 })(globalThis.PYR = globalThis.PYR || {});

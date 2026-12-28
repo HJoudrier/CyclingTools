@@ -1,6 +1,6 @@
 /* author : Hugo Joudrier-Faure */
 /* Wattlas, éditeur — les pages posées par-dessus l'écran, la question avant d'effacer, l'enregistrement dans la bibliothèque, et la page d'un athlète.
- * La page d'un parcours est dans editeur-carte.js. Tout s'enregistre dans la bibliothèque commune (lib-cache.js : put, remove).
+ * Un parcours s'ouvre sur la page Parcours (ui/route-draft.js). Tout s'enregistre dans la bibliothèque commune (lib-cache.js : put, remove).
  *   const E = PYR.editeurAthlete;
  *   E.page({ cls, title, head, body, foot, dirty, closed }) → la page (<dialog>), avec .quit(force) ;  E.ask(question, oui) → promesse de vrai ou faux ;
  *   E.athlete({ item, done }) : le profil et le niveau, puis toutes les valeurs par famille (editeur-valeurs.js) ;  E.copy(kind, item), E.erase(kind, item) → promesses. */

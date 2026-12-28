@@ -8,6 +8,7 @@
  *   compteur  Compteur/       le compteur de la vraie sortie
  *   jouer     Jouer/          l'écran de jeu : parcours, coureur, tenue et vélo, adversaires, style, pédales et réglages ; il ouvre la course du style choisi
  *   editeur   Editeur/        l'éditeur : créer et modifier ses parcours et ses athlètes, ouvert depuis l'accueil et le menu du site
+ *   trace     PaceYourRide/parcours.html?editeur=…  la page Parcours de Préparer, ouverte par l'éditeur sur un parcours de la bibliothèque (Commun/js/ui/route-draft.js)
  *   biblio    PaceYourRide/bibliotheque.html  mes parcours et mes coureurs, pour toutes les applications
  *   portail   (racine)        la page d'accueil : les cinq portes (jouer, s'entraîner, éditeur, préparer, rouler)
  * La page dit laquelle elle est avec l'attribut data-app de la balise qui charge ce fichier, en fin de corps :
@@ -33,7 +34,7 @@
 
   // interface commune aux applications : carte, graphiques, météo, capteurs, calcul des entrées de simulation, plan enregistré
   const SHARED_UI = [
-    'Commun/js/ui/services.js', 'Commun/js/ui/route-model.js', 'Commun/js/ui/charts.js', 'Commun/js/ui/chart-config.js', 'Commun/js/ui/map-poi.js', 'Commun/js/ui/map.js',
+    'Commun/js/ui/services.js', 'Commun/js/engine/trace.js', 'Commun/js/ui/route-model.js', 'Commun/js/ui/charts.js', 'Commun/js/ui/chart-config.js', 'Commun/js/ui/map-poi.js', 'Commun/js/ui/map.js',
     'Commun/js/ui/classif-view.js', 'Commun/js/ui/tab-weather.js', 'Commun/js/ui/weather-fx.js', 'Commun/js/ui/sensors.js', 'Commun/js/ui/gear-art.js',
     'Commun/js/ui/sim-inputs.js', 'Commun/js/ui/plan-link.js', 'Commun/js/ui/map-tile.js', 'Commun/js/ui/route-thumb.js', 'Commun/js/ui/pro-photo.js', 'Commun/js/ui/lib-pick.js',
   ];
@@ -58,13 +59,16 @@
   // scripts de l'accueil (sélecteur de parcours, d'athlète, de vélo et de tenue ; projet en cours ; Dropbox)
   const HOME = BASE.concat(['Commun/js/monde/demo-routes.js', 'Commun/js/jeu/partie.js', 'PaceYourRide/js/route-preview.js', 'PaceYourRide/js/home.js']);
 
+  const TRACE = ['Commun/js/ui/velo.js', 'PaceYourRide/js/route3d.js', 'PaceYourRide/js/tab-route.js'];      // la page Parcours
+
   const APPS = {
     pro: {
       dir: 'PaceYourRide', ns: 'paceyourride',
       scripts: ENGINE.concat(SHARED_UI, [
-        'Commun/js/ui/velo.js', 'PaceYourRide/js/route3d.js', 'PaceYourRide/js/tab-route.js', 'PaceYourRide/js/rider-physio.js', 'PaceYourRide/js/tab-rider.js', 'PaceYourRide/js/rider-import.js', 'PaceYourRide/js/tab-bike.js',
+        ...TRACE, 'PaceYourRide/js/rider-physio.js', 'PaceYourRide/js/tab-rider.js', 'PaceYourRide/js/rider-import.js', 'PaceYourRide/js/tab-bike.js',
         'PaceYourRide/js/calibration.js', 'PaceYourRide/js/tab-shop.js', 'PaceYourRide/js/tab-perf.js']),
     },
+    trace: { dir: 'PaceYourRide', ns: 'paceyourride.jouer', scripts: ENGINE.concat(SHARED_UI, ['Commun/js/monde/demo-routes.js', 'Commun/js/jeu/partie.js', 'Commun/js/ui/route-draft.js', ...TRACE]) },
     jeu3dr: { dir: 'VirtualRide3DRealiste', ns: 'paceyourride.jeu3dr', scripts: ENGINE.concat(SHARED_UI, GAME_UI) },
     // la course sur piste (VirtualRide3DRealiste/piste.html) : son contrôleur et son écran, sans la carte ni le moteur de la route
     piste: { dir: 'VirtualRide3DRealiste', ns: 'paceyourride.jeu3dr', light: true, scripts: BASE.concat(['Commun/js/engine/gear-kit.js', 'Commun/js/engine/presence.js', 'Commun/js/ui/sensors.js', 'Commun/js/monde/demo-routes.js', 'Commun/js/engine/draft.js', 'Commun/js/engine/peloton.js',
@@ -72,7 +76,7 @@
     // l'écran de jeu (Jouer/) : le choix de la partie, commun à tous les styles, et la course ouverte dedans
     jouer: { dir: 'Jouer', ns: 'paceyourride.jouer', light: true, scripts: BASE.concat(['Commun/js/engine/gear-kit.js', 'Commun/js/ui/gear-art.js', 'Commun/js/engine/team-game.js', 'Commun/js/engine/presence.js', ...PISTE, 'Commun/js/ui/sensors.js', 'Commun/js/monde/demo-routes.js', ...TRAIN, 'Commun/donnees/world-tour/index.js', 'Commun/js/jeu/world-tour.js', 'Commun/js/engine/slowdown.js', 'Commun/js/engine/handling.js', 'Commun/js/jeu/partie.js', 'Commun/js/jeu/reglages.js', 'Commun/js/ui/velo.js', 'Commun/js/ui/route-relief.js', 'Jouer/jouer-filtres.js', 'Jouer/jouer-fiches.js', 'Jouer/jouer-parcours.js', 'Jouer/jouer-piste.js', 'Jouer/jouer-reglages.js', 'Jouer/jouer.js']) },
     // l'éditeur (Editeur/) : créer, modifier, dupliquer, supprimer ses parcours et ses athlètes ; les modèles du jeu et du World Tour servent de point de départ
-    editeur: { dir: 'Editeur', ns: 'paceyourride.jouer', light: true, scripts: BASE.concat(['Commun/js/engine/pistards.js', 'Commun/js/monde/demo-routes.js', 'Commun/donnees/world-tour/index.js', 'Commun/js/jeu/world-tour.js', 'Commun/js/jeu/partie.js', 'Commun/js/ui/route-relief.js', 'Commun/js/engine/fuel.js', 'Commun/js/engine/forge.js', 'Editeur/editeur-valeurs.js', 'Editeur/editeur-courbes.js', 'Editeur/editeur-athlete.js', 'Editeur/editeur-trace.js', 'Editeur/editeur-carte.js', 'Editeur/editeur.js']) },
+    editeur: { dir: 'Editeur', ns: 'paceyourride.jouer', light: true, scripts: BASE.concat(['Commun/js/engine/pistards.js', 'Commun/js/monde/demo-routes.js', 'Commun/donnees/world-tour/index.js', 'Commun/js/jeu/world-tour.js', 'Commun/js/jeu/partie.js', 'Commun/js/ui/route-relief.js', 'Commun/js/engine/fuel.js', 'Commun/js/engine/forge.js', 'Editeur/editeur-valeurs.js', 'Editeur/editeur-courbes.js', 'Editeur/editeur-athlete.js', 'Commun/js/ui/route-draft.js', 'Editeur/editeur.js']) },
     // la page S'entraîner (Entrainer/) : séances, éditeur, plan ; « C'est parti » ouvre l'écran de jeu avec la séance choisie
     entrainer: { dir: 'Entrainer', ns: 'paceyourride.jouer', light: true, scripts: BASE.concat(['Commun/js/engine/plan-workout.js', 'Commun/js/monde/demo-routes.js', ...TRAIN, 'Commun/js/engine/plan-entrainement.js', 'Commun/js/engine/seances-science.js', 'Commun/js/engine/pistards.js', 'Commun/js/jeu/world-tour.js', 'Commun/js/jeu/partie.js', 'Entrainer/entrainer.js']) },
     compteur: { dir: 'Compteur', ns: 'paceyourride.compteur', scripts: ENGINE.concat(SHARED_UI, ['Commun/vendor/qrcode-generator/qrcode.js', 'Commun/js/jeu/challenges.js', 'Commun/js/jeu/qr.js', 'Commun/js/jeu/relay.js', 'Commun/js/jeu/live.js', 'Compteur/js/tab-ride.js']) },
@@ -85,10 +89,12 @@
   };
 
   const self = document.currentScript;
-  const app = APPS[self.dataset.app] || APPS.pro;
+  // la page Parcours est la même pour Préparer et pour l'éditeur : l'adresse dit sur quel parcours elle travaille
+  const name = self.dataset.app === 'pro' && new URLSearchParams(location.search).has('editeur') ? 'trace' : self.dataset.app;
+  const app = APPS[name] || APPS.pro;
   const PYR = globalThis.PYR = globalThis.PYR || {};
   PYR.root = new URL('../..', self.src).href;   // ce fichier est dans Commun/js/
-  PYR.appId = self.dataset.app in APPS ? self.dataset.app : 'pro';
+  PYR.appId = name in APPS ? name : 'pro';
   PYR.appDir = app.dir;
   PYR.storageNs = app.ns;
 
