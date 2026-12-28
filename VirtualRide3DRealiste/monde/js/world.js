@@ -130,6 +130,12 @@ export class World {
   /** Abscisse de Bike3D (m) d'une distance de PaceYourRide. */
   toS(d) { return this.route.toS(clamp(d, 0, this.pyrLen) * this.kS); }
 
+  /** Le même, pour un coureur : aussi derrière la ligne de départ (d négatif : la grille) et après l'arrivée, sur la route prolongée aux deux bouts. */
+  toRide(d) {
+    const in_ = clamp(d, 0, this.pyrLen), sp = this.route.spacing || 1;
+    return clamp(this.toS(in_) + d - in_, sp, (this.route.n - 2) * sp);
+  }
+
   /** Demi-largeur de la chaussée à l'abscisse s. */
   halfAt(s) {
     const L = this.landscape, i = clamp(Math.round(s / this.route.spacing), 0, this.route.n - 1);

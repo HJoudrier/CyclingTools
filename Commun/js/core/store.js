@@ -51,6 +51,7 @@
       physio: false },        // stratégie vérifiée sur le modèle physiologique (metabo.js) : désactivée par défaut
     game: {
       timeScale: 5, ghost: true, follow: true,
+      celSeen: [],             // célébrations de victoire déjà tirées (rollout.js, pick) : pas deux fois la même tant que toutes n'ont pas été vues
       countdown: 5,            // décompte avant le départ (s, temps réel ; 0 : aucun), affiché sur l'écran de course
       bots: 3, botLevel: 'equal', field: '', events: true, form: true, fuel: true, pullSec: 30,
       // niveau de réalisme : 'arcade' (effort, endurance = glycogène, effort court = W′ ; ni chaleur, ni hydratation ; dépasser la courbe record use le W′ plus vite)

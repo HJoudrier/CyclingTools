@@ -214,7 +214,7 @@ const ME = { id: q.get('id') || 'me', name: q.get('nom') || 'Toi', color: S.colo
 const SHEET = (q.get('planche') || '').split(';').filter(Boolean).map((t) => t.split('/').map(Number));
 let skip = +(q.get('avance') || 0), frozen = false;
 world.atmo.u.uWet.value = +(q.get('pluie') || 0);
-if (q.get('pose') === 'victoire') { world.end = true; world.route = { sEnd: 20 }; }
+if (q.get('pose') === 'victoire') world.route = { sEnd: 20 };      // &cel=numéro : la célébration (js/celebrations.js)
 if (q.get('pose') === 'boire') { world.points = { feeds: [{ s0: -1, s1: 1 }] }; }
 
 // planche de vues : l'écran découpé en cases
@@ -242,6 +242,7 @@ renderer.setAnimationLoop(() => {
   if (S.idle > 4) S.yaw += dt * 0.12;
   placeCamera();
   riders.set([ME], 'me');
+  if (q.has('cel')) riders.cel = +q.get('cel');
   // instant choisi : la simulation avance d'un coup, puis se fige
   while (skip > 0) { riders.update(1 / 60, camera); skip -= 1 / 60; if (skip <= 0) frozen = SHEET.length > 0; }
   if (S.name) ME.name = S.name;

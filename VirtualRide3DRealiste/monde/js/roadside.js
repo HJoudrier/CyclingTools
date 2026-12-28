@@ -29,6 +29,9 @@ const ARCH = {
   depart: [0.52, 0.03, 0.035], arrivee: null, sprint: [0.02, 0.24, 0.07], kom: [0.62, 0.61, 0.58], feed: [0.56, 0.19, 0.02], flamme: [0.52, 0.02, 0.025],
 };
 
+/** m : l'arche de départ est juste devant la roue du premier rang (la course compte depuis le pédalier). */
+const START_LINE = 1.6;
+
 export class Roadside {
   constructor(world) {
     this.world = world;
@@ -138,7 +141,7 @@ export class Roadside {
 
   _race() {
     const W = this.world, P = W.points, S = this.decor.site, end = W.toS(W.pyrLen), seed = W.seed;
-    this._arch(end, 'arrivee'); this._arch(W.toS(0), 'depart');
+    this._arch(end, 'arrivee'); this._arch(W.toS(0) + START_LINE, 'depart');
     for (const s of P.sprints) this._arch(s, 'sprint');
     for (const k of P.koms) this._arch(k.s1, 'kom');
     for (const z of P.feeds) this._arch(z.s0, 'feed');

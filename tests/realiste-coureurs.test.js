@@ -154,6 +154,28 @@ test('coureurs : la vitrine (sans cascades d\'ombres, sans atmosphère) construi
   } finally { globalThis.document = had; }
 });
 
+test('coureurs : en course, le gagnant célèbre à la ligne du monde ; détaché, il commence avant ; les deux suivants font un geste sobre', async () => {
+  const ctx2d = new Proxy({}, { get: (o, k) => (k in o ? o[k] : k === 'measureText' ? () => ({ width: 100 }) : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
+  const had = globalThis.document;
+  globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctx2d }) };
+  try {
+    const { Riders } = await load('riders.js'), { QUALITY } = await load('engine.js'), { SOBER } = await load('celebrations.js'), T = await import('three');
+    const camera = new T.PerspectiveCamera(30, 1, 0.05, 50); camera.position.set(-2.7, 1.5, 995);
+    const make = () => new Riders({
+      engine: { renderer: null, scene: new T.Scene(), camera, Q: QUALITY.moyenne, prepare: (m) => m, csm: null },
+      atmo: { u: { uWet: { value: 0 } } }, terrain: { heightAt: () => 0 }, halfAt: () => 3, route: { sStart: 250, sEnd: 1000 },   // ce que le vrai monde fournit (world.js)
+      path: { sample: (s, o) => Object.assign(o || {}, { x: 0, y: -0.04, z: s, tx: 0, tz: 1, rx: 1, rz: 0, grade: 0, curv: 0 }) },
+    }, { me: { gear: {} } });
+    const who = (id, s, o) => Object.assign({ id, name: id, color: '#36c', kind: id === 'me' ? 'avatar' : 'bot', s, lat: 0, v: 12, P: 200, cp: 280, fin: false }, o);
+    const play = (R, list, n = 3) => { R.set(list, 'me'); for (let i = 0; i < n; i++) R.update(1 / 60, camera); return (id) => R.state.get(id); };
+    let R = make(), at = play(R, [who('me', 990), who('b', 985)]);
+    assert.equal(at('me').vicT, -1, 'au sprint : pas avant la ligne');
+    R.cel = 77; at = play(R, [who('me', 1004, { fin: true, pl: 1, P: 0 }), who('b', 1001, { fin: true, pl: 2, P: 0 }), who('c', 980)]);
+    assert.ok(at('me').vicT > 0 && at('me').cel === 77, 'la célébration tirée par le jeu'); assert.ok(at('b').vicT > 0 && SOBER.includes(at('b').cel)); assert.equal(at('c').vicT, -1);
+    R = make(); at = play(R, [who('me', 975), who('b', 800)]); assert.ok(at('me').vicT > 0, 'seul en tête : dès l\'approche de la ligne'); assert.equal(at('b').vicT, -1);
+  } finally { globalThis.document = had; }
+});
+
 test('coureurs : dans les paliers légers, le niveau de détail tient à l\'écran et ne bat jamais d\'une image à l\'autre', async () => {
   const { pickLod, midOf } = await load('riders.js'), D = { fine: 5, mid: 6.5 };
   // au-delà de 90 coureurs, le corps intermédiaire s'arrête plus près (sauf sur téléphone)

@@ -14,6 +14,7 @@ import { elbowPole } from './rider-arm.js';
 import { WHEEL_R, palmOf } from './bike.js';
 import { headFrame } from './rider-head.js';
 import { V, clamp, ss } from './rider-sdf.js';
+import { celebrate, CELEBRATIONS, SOBER } from './celebrations.js';
 
 const TAU = Math.PI * 2;
 const ease = (a, b, x) => ss(a, b, x);
@@ -47,7 +48,7 @@ export function newState(h, s, lat) {
     relax: new Spring(0, 1.9, 1), aero: new Spring(0, 2.4, 1), drops: new Spring(0, 3.4, 0.95), posed: 0,
     look: new Spring(0, 7, 0.85), nod: new Spring(0, 4.5, 0.9), shoulder: new Spring(0, 6, 0.8),
     mode: 'seated', modeT: 9, standClock: r() * 20, effort: 0.4, fatigue: 0.3, sweat: 0.05 + 0.12 * r(), dirt: 0, breathPh: r() * TAU, breath: 0,
-    glanceT: 2 + r() * 9, glanceEnd: 0, glanceYaw: 0, blinkT: 1 + r() * 3, blink: 0, drinkT: 25 + r() * 110, drink: -1, vicT: -1, wasFin: false,
+    glanceT: 2 + r() * 9, glanceEnd: 0, glanceYaw: 0, blinkT: 1 + r() * 3, blink: 0, drinkT: 25 + r() * 110, drink: -1, vicT: -1, cel: 0, celYaw: 0, celNod: 0, wasFin: false,
     out: { jaw: 0, lid: 0, squint: 0, gazeX: 0, gazeY: 0, hipL: 0.5, hipR: 0.5, bottle: null, cadence: 0 },
   };
 }
@@ -65,7 +66,8 @@ export function posOf(o, cp, grade) {
 
 /**
  * Avance l'état d'un coureur de dt secondes. o : {v, P, standing, tuck, pos (position en course : posture.js), fin, st} (le pilote) ; c : {cp (W), grade, kappa (1/m, + vers x > 0),
- * ahead (cap de la route devant, rad), wet, feed (ravitaillement), win (0 non, 1 gagne, 2 sur le podium), toLine (m avant l'arrivée)}.
+ * ahead (cap de la route devant, rad), wet, feed (ravitaillement), win (0 non, 1 gagne, 2 sur le podium), toLine (m avant l'arrivée), cel (célébration du
+ * gagnant : celebrations.js), again (vrai : il la refait)}.
  */
 export function advance(a, o, dt, c) {
   const S = a.style, v = Math.max(0, o.v || 0), P = o.P === undefined ? (v > 1 ? 180 : 0) : o.P, rel = P / (c.cp || 280);
@@ -93,7 +95,7 @@ export function advance(a, o, dt, c) {
     const up = mode === 'standing' || mode === 'sprint', was = a.mode === 'standing' || a.mode === 'sprint';
     if (up && !was) { a.st.v -= 3.2; a.nod.v += 0.9; }       // anticipation : il se tasse et plonge la tête avant de se lever
     if (was && !up) a.st.v += 0.9;                             // il se hisse un peu avant de se rasseoir
-    if (up || mode === 'tuck') a.drink = -1;                   // le geste commencé est abandonné
+    if (up || mode === 'tuck' || mode === 'victory') a.drink = -1;                   // le geste commencé est abandonné
     a.mode = mode; a.modeT = 0;
   }
   const M = a.mode, stand = M === 'standing' || M === 'sprint' ? 1 : 0;
@@ -106,8 +108,10 @@ export function advance(a, o, dt, c) {
   a.relax.step(sits === 'relax' ? 1 : 0, dt); a.aero.step(sits === 'aero' ? 1 : 0, dt); a.drops.step(sits === 'drops' ? 1 : 0, dt);
   const upTops = sits === 'relax' && Math.sin(a.t * TAU / (S.period * 4) + a.h % 89) > 0;
   a.tops.step(M === 'finished' || upTops || (M === 'seated' && S.tops && c.grade > 0.035 && v < 8 && sits !== 'aero') ? 1 : 0, dt);
-  /* --- victoire : le premier lève les bras, un poing serré pour les suivants --- */
-  if (c.win && a.vicT < 0 && c.toLine < 26 + v * 1.4 && c.toLine > -5) { a.vicT = 0; a.vicKind = c.win; }
+  /* --- victoire : la célébration du premier, un geste sobre pour les deux suivants --- */
+  if (c.win && ((a.vicT < 0 && c.toLine < 26 + v * 1.4 && c.toLine > -60) || (c.again && (a.vicT < 0 || a.vicT >= VICTORY_T)))) {
+    a.vicT = 0; a.cel = c.win === 2 ? SOBER[a.h % SOBER.length] : Number.isInteger(c.cel) ? c.cel : a.h % CELEBRATIONS.length;
+  }
   if (a.vicT >= 0) a.vicT += dt;
   if (!o.fin && c.toLine > 200) a.vicT = -1;
   a.vic.step(M === 'victory' && a.vicT < VICTORY_T - 1.2 ? 1 : 0, dt);
@@ -215,7 +219,7 @@ export function drinkPath(u, L, mouth, face, sx) {
 export function poseRider(M, a, D, base, dt) {
   // en course, sur un cintre de route : position de base aux cocottes, puis celles que l'allure demande ; sinon, celle de la tenue
   const ride = a.posed ? M.plans.ride : null, S = ride ? ride.neutral : M.plans.seat, T = M.plans.stand, L = M.layout, mo = M.morph;
-  const st = a.st.x, st1 = clamp(st, 0, 1), sp = clamp(a.sprint.x, 0, 1), vic = clamp(a.vic.x, 0, 1.1), one = a.vicKind === 2;
+  const st = a.st.x, st1 = clamp(st, 0, 1), sp = clamp(a.sprint.x, 0, 1), vic = clamp(a.vic.x, 0, 1.1);
   const tk = clamp(a.tuck.x, 0, 1) * (1 - st1) * (S.tuckK || 1), tp = M.plans.tops ? clamp(a.tops.x, 0, 1) * (1 - st1) : 0, low = clamp(a.low.x, 0, 1) * (1 - st1) * (1 - tk) * (1 - tp) * (S.elbows || ride ? 0 : 1);
   const P = {
     pelvis: lerpP(S.pelvis, T.pelvis, st), shoulder: lerpP(S.shoulder, T.shoulder, st),
@@ -263,20 +267,26 @@ export function poseRider(M, a, D, base, dt) {
     look: a.look.x * 0.35, roll: 0.03 * Math.cos(c) * moving * (1 - st1) + up, stand: st1, upright: up, shRoll: a.shoulder.x * (1 - 0.4 * tk) + up, shYaw: a.look.x * 0.05,
     headDown: 0.5 * a.nod.x + 1.6 * low1, kneeOut: [inner === 0 ? open : 0, inner === 1 ? open : 0],
   };
-  /* --- victoire : buste redressé, bras levés en V (ou un poing) --- */
+  /* --- victoire : buste redressé, et le geste choisi (celebrations.js) ; une main peut rester au guidon, le buste se redresse alors moins --- */
+  a.celYaw = a.celNod = 0;
   if (vic > 0.001) {
-    const TO = mo.torso, ang = 1.2, up = V(0, P.pelvis.y + TO * Math.sin(ang), P.pelvis.z + TO * Math.cos(ang)), k = clamp(one ? vic * 0.45 : vic, 0, 1.05);
-    P.shoulder.lerp(up, k); P.elbows = null;
-    const pump = 0.03 * Math.sin(a.t * 7) * vic;
-    P.bends = [null, null];
-    for (const i of one ? [1] : [0, 1]) {
-      const sx = i ? 1 : -1, g = one ? V(sx * 0.2, 0.36 + pump * 2.5, 0.14) : V(sx * 0.33, 0.5 + pump, 0.02);
+    const TO = mo.torso, size = (mo.upperArm + mo.foreArm) / 0.66, sh = P.shoulder.clone(), k2 = clamp(vic, 0, 1), arc = Math.sin(k2 * Math.PI);
+    // une première fois pour savoir où se trouve la tête, que certains gestes visent
+    let G = celebrate(a.cel, a.vicT, { size, half: mo.shoulderX });
+    const k = clamp(G.arms[0] && G.arms[1] ? vic : vic * 0.45, 0, 1.05), ang = clamp(1.2 + G.pitch, 0.55, 1.5);
+    P.shoulder.copy(sh).lerp(V(G.side, P.pelvis.y + TO * Math.sin(ang), P.pelvis.z + TO * Math.cos(ang)), k); P.elbows = null;
+    const H = joints(P, c, L.BB, mo, jo).head.sub(P.shoulder);
+    G = celebrate(a.cel, a.vicT, { size, half: mo.shoulderX, head: [H.x, H.y, H.z] });
+    P.bends = [null, null]; jo.shRoll -= 0.9 * G.side * k2;
+    for (const i of [0, 1]) {
+      const g = G.arms[i], sx = i ? 1 : -1;
+      if (!g) continue;
       // les bras passent par l'avant et le côté avant de se lever (pas à travers le buste)
-      const to = P.shoulder.clone().add(V(sx * mo.shoulderX, 0, 0)).add(g), k2 = clamp(vic, 0, 1), arc = Math.sin(k2 * Math.PI);
-      P.hands[i].lerp(to, clamp(vic, 0, 1.06)); P.hands[i].x += sx * 0.16 * arc; P.hands[i].z += 0.14 * arc;
+      P.hands[i].lerp(P.shoulder.clone().add(V(g.p[0], g.p[1], g.p[2])), clamp(vic, 0, 1.06)); P.hands[i].x += sx * 0.16 * arc; P.hands[i].z += 0.14 * arc;
       P.free[i] = ss(0, 0.35, vic);
-      P.bends[i] = elbowPole().lerp(V(sx * 1, one ? -0.35 : 0.05, -0.12), k2).normalize();
+      P.bends[i] = elbowPole().lerp(V(g.e[0], g.e[1], g.e[2]).normalize(), k2).normalize();
     }
+    a.celYaw = G.yaw * k2; a.celNod = G.nod * k2;
   }
   /* --- boire --- */
   let bot = null;
@@ -304,7 +314,7 @@ export function poseRider(M, a, D, base, dt) {
     if (b === B.head) {
       // la tête tourne, s'incline et reste droite quand le vélo penche ; pivot à la base du crâne
       const tilt = clamp(-0.55 * (a.roll + (a.sway || 0) - up), -0.4, 0.4) - 0.25 * a.look.x * 0.3;
-      _q.setFromEuler(new THREE.Euler(1.1 * a.nod.x - a.headBack - 0.06 * tk - 0.36 * low1, a.look.x * 0.75, tilt, 'YXZ'));
+      _q.setFromEuler(new THREE.Euler(1.1 * a.nod.x + a.celNod - a.headBack - 0.06 * tk - 0.36 * low1, a.look.x * 0.75 * (1 - 0.7 * clamp(vic, 0, 1)) + a.celYaw, tilt, 'YXZ'));
       _v.copy(J.neck).lerp(J.head, 0.35);
       _m2.compose(_v, _q, _one).multiply(new THREE.Matrix4().makeTranslation(-_v.x, -_v.y, -_v.z));
       _m.premultiply(_m2);

@@ -256,13 +256,16 @@
       if (!s.paused && (s.slowed || s.hold > 0)) { togglePop(null); T.resumeSpeed(); } else togglePop('time');
     });
     E.tools = h('div', { class: 'h3-tools' }, E.spd, E.radio, E.menuBtn);
+    // après ton arrivée : les arrivés, le prochain, la vitesse du temps, et le résultat sans attendre
+    E.afterTxt = h('span', { role: 'status' });
+    E.after = h('div', { class: 'h3-after', hidden: true }, E.afterTxt, btn('h3-after-go', 'Finir la course tout de suite et ouvrir le résultat', ['Voir le résultat'], () => T.settle()));
     // les listes (une seule ouverte à la fois)
     const pop = (id, label) => h('div', { class: `h3-pop h3-pop-${id}`, hidden: true, role: 'dialog', 'aria-label': label });
     E.pops = { rank: pop('rank', 'Classement de l\'étape'), team: pop('team', 'Ton équipe'), acts: pop('acts', 'Actions'), menu: pop('menu', 'Menu'), time: pop('time', 'Vitesse du temps') };
     E.openers = { rank: E.posBtn, team: E.teamBtn, acts: E.radio, menu: E.menuBtn, time: E.spd };
     E.edge = h('div', { class: 'h3-edge', 'aria-hidden': 'true' });
     E.rotate = h('div', { class: 'h3-rotate' }, icon(ICON.rotate), h('p', null, 'Tourne ton téléphone : la course se joue en paysage.'));
-    E.root = h('div', { class: 'h3', hidden: true }, E.edge, h('div', { class: 'h3-shade', 'aria-hidden': 'true' }), E.prof, E.infos, E.dialL, E.dialR, E.tl, ...Object.values(E.pops), E.tools, E.rotate);
+    E.root = h('div', { class: 'h3', hidden: true }, E.edge, h('div', { class: 'h3-shade', 'aria-hidden': 'true' }), E.prof, E.after, E.infos, E.dialL, E.dialR, E.tl, ...Object.values(E.pops), E.tools, E.rotate);
     // tous les messages (alerte, infobulles, demandes d'accès, consignes de séance) dans une colonne sur le côté : rien au milieu de la route
     E.warn = h('div', { class: 'h3-warn', role: 'alert', hidden: true });
     E.side = h('div', { class: 'h3-side' }, E.warn, $('#live-requests'), $('#hud-banner'), $('#toasts'));
@@ -455,6 +458,15 @@
   }
 
   /** Le bouton de vitesse : la vitesse choisie ; pendant un ralenti « ×1 · attaque », pendant une pause minutée les secondes qui restent. */
+  function renderAfter() {
+    const on = !!G.after;
+    E.after.hidden = !on;
+    E.root.toggleAttribute('data-after', on);
+    if (!on) return;
+    const x = T.afterInfo(), k = Math.round(x.k), left = x.total - x.in;
+    txt(E.afterTxt, x.total < 2 ? 'Arrivée !' : [`${x.in} ${x.in > 1 ? 'arrivés' : 'arrivé'} sur ${x.total}`, left && x.next < 3600 ? `prochain dans ${U.fmtClock(Math.max(0, Math.round(x.next)))}` : '', k > 1 ? `temps ×${k}` : ''].filter(Boolean).join(' · '));
+  }
+
   function renderSpeed() {
     const s = T.speedState(), hold = s.hold > 0, auto = !s.paused && (hold || s.slowed);
     E.spd.hidden = s.fixed;
@@ -683,6 +695,7 @@
     E.root.toggleAttribute('data-more', more);
     renderSteer();
     renderSpeed();
+    renderAfter();
     if (!s) return;
     const key = riders().map((r) => r.id).join('|') + '#' + (G.race ? G.race.seed : '');
     if (key !== S.key) { S.key = key; S.pos.clear(); S.actsFor = null; if (S.pop) togglePop(null); }   // nouvelle course, autre équipe
@@ -755,7 +768,7 @@
     const tabs = [
       { id: 'race', label: 'Course' }, { id: 'profile', label: 'Profil' }, { id: 'classif', label: 'Classements' }, { id: 'display', label: 'Affichage' },
     ];
-    if (G.finished) tabs.unshift({ id: 'result', label: 'Résultat' });
+    if (G.finished && !G.after) tabs.unshift({ id: 'result', label: 'Résultat' });
     const seg = h('div', { class: 'seg-control h3-tabs', role: 'tablist' });
     const body = h('div', { class: 'h3-menu-body' });
     const panes = {};
@@ -774,7 +787,7 @@
     panes.profile = h('div', { class: 'h3-pane h3-pane-profile' });
     panes.classif = h('div', { class: 'h3-pane' });
     panes.display = paneDisplay();
-    if (G.finished) panes.result = h('div', { class: 'h3-pane' });
+    if (G.finished && !G.after) panes.result = h('div', { class: 'h3-pane' });
     for (const k of Object.keys(panes)) body.appendChild(panes[k]);
     // le profil de l'étape (le graphique de la page, qui suit le coureur) et les classements viennent dans le menu le temps qu'il est ouvert
     park($('.bottom-view[data-view="game"]'), panes.profile);
@@ -786,7 +799,7 @@
     actions.push({ label: 'Quitter vers l\'accueil', danger: true, onClick: () => quitTo('home') });
     actions.push({ label: G.finished ? 'Fermer' : 'Reprendre', primary: true });
     S.menu = D.modal({
-      title: G.finished ? 'Arrivée' : G.mode === 'live' ? 'Menu (la course continue)' : 'Pause',
+      title: G.after ? 'Menu (la course continue)' : G.finished ? 'Arrivée' : G.mode === 'live' ? 'Menu (la course continue)' : 'Pause',
       body: [seg, body], actions, wide: true,
       onClose: () => {
         if (S.span !== undefined && G.chart) { const z = G.chart.zoom; z.userSpan = S.span; z.ensureVisible(z.lastF); }
@@ -802,7 +815,7 @@
     // le profil et les classements ne sont pas tenus à jour tant qu'ils sont cachés (tab-game.js, bare)
     G.boardDirty = true;
     if (G.me && G.st && G.ctx && !G.finished) T.renderHud(true);
-    open(tab || (G.finished ? 'result' : 'race'));
+    open(tab || (G.finished && !G.after ? 'result' : 'race'));
   };
 
   function quitTo(page) {
@@ -959,6 +972,7 @@
 
   /** Arrivée : le menu s'ouvre sur le résultat (Rejouer, Quitter). */
   H.finished = function () {
+    update(true);              // le bandeau de l'attente s'en va
     if (S.menu && !S.menu.closed) S.menu.close();
     setTimeout(() => H.menu('result'), 400);
   };

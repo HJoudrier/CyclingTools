@@ -3,7 +3,8 @@
 
    PaceYourRide → vue (messages pyr3d: 1)
      course : {key, name, seed, lat[], lng[], ele[], length, cps, feed, surfaces, roadW, me: {name, color, gear}, cp}
-     frame  : {t, k, run, me, riders: [{id, name, color, sex, kind, s, y, v, P, w, dr, st, fin}], env: {hour, doy, T, rain, ws, wd, gust, rh, wet}}
+     frame  : {t, k, run, me, riders: [{id, name, color, sex, kind, s, y, v, P, w, dr, st, fin, pl (place des trois premiers)}],
+              cel (célébration du gagnant : celebrations.js), env: {hour, doy, T, rain, ws, wd, gust, rh, wet}}
      gear   : {gear}           (équipement du joueur : vélo, roues, position, tenue)
      cmd    : {cmd: 'camera' | 'sound' | 'reroll' | 'hud', on}
    vue → PaceYourRide
@@ -12,6 +13,7 @@
      key    : {key, code, shift, ctrl, alt, meta} (touches renvoyées au jeu ; C change de caméra ici) */
 import { glide } from './attitude.js';
 import { posOf } from './rider-anim.js';
+import { nameOf } from './celebrations.js';
 
 const V = 1;
 const MAX_AGE = 0.3;     // s réelles : au-delà, on ne prolonge plus le mouvement depuis la dernière image reçue
@@ -201,10 +203,10 @@ export class Bridge {
     this.timeK = m.run ? clamp(num(m.k, 1), 0, 100) : 0;
   }
 
-  /** Abscisse de Bike3D d'un coureur (prolongée à sa vitesse depuis la dernière image). */
+  /** Abscisse de Bike3D d'un coureur (prolongée à sa vitesse depuis la dernière image) ; un arrivé roule encore après la ligne. */
   targetS(o, ext) {
-    const run = !o.fin && !o.st;
-    return this.world.toS(num(o.s, 0) + (run ? num(o.v, 0) * ext : 0));
+    const run = !o.st;
+    return this.world.toRide(num(o.s, 0) + (run ? num(o.v, 0) * ext : 0));
   }
 
   frame(dt) {
@@ -220,7 +222,7 @@ export class Bridge {
       if (!c) { c = { id: String(o.id), s: sT, lat: 0, laneT: 0 }; this.cast.set(o.id, c); }
       c.sT = sT;
       c.s = follow(c.s, sT, dt);
-      c.v = o.st || o.fin ? 0 : num(o.v, 0);
+      c.v = o.st ? 0 : num(o.v, 0);
       c.P = Number.isFinite(o.P) ? o.P : c.v > 1 ? 180 : 0;
       c.dr = num(o.dr, 0); c.w = o.w; c.hr = o.hr;        // réserve anaérobie et FC : battements de cœur (js/sound.js)
       c.po = POSES.includes(o.po) ? o.po : '';
@@ -228,6 +230,7 @@ export class Bridge {
       c.color = /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '#6f6d66';
       c.bikeColor = /^#[0-9a-f]{6}$/i.test(o.bc) ? o.bc : undefined;      // peinture du cadre du joueur (choisie sur l'écran de jeu)
       c.kind = o.kind; c.sex = o.sex; c.fin = !!o.fin; c.st = !!o.st;
+      c.pl = o.fin ? num(o.pl, 0) : 0; c.again = false;       // place des trois premiers ; il refait sa célébration (finale)
       c.half = W.halfAt(sT);
       if (Number.isFinite(o.y)) { const m = o.free ? c.half + 1.5 : c.half - 0.35; c.laneT = clamp(o.y, -m, m); }
       else lanes.push(c);
@@ -247,17 +250,39 @@ export class Bridge {
     list.sort((a, b) => (a.id === meId ? -1 : b.id === meId ? 1 : 0));
     this.me = list.find((c) => c.id === meId) || null;
     this.list = list;
-    if (this.app.riders) this.app.riders.set(list, meId, dt);
+    this.finale(dt);
+    if (this.app.riders) { this.app.riders.cel = Number.isInteger(F.cel) ? F.cel : undefined; this.app.riders.set(list, meId, dt); }
     this.applyEnv(dt, F, dtRace);
     this.sectorCheck();
-    if (this.me && this.me.fin && !this.finished) { this.finished = true; this.app.toast('🏁 Arrivée !', 2600); }
+    if (this.me && this.me.fin && !this.finished) {
+      this.finished = true;
+      const cel = this.me.pl === 1 && nameOf(F.cel);
+      this.app.toast(this.me.pl === 1 ? '🏆 Victoire !' + (cel ? '<small>Célébration : ' + cel + '</small>' : '') : '🏁 Arrivée !', 3600);
+    }
     if (this.hudOn) this.updateHud();
     // pour les fenêtres sans PaceYourRide visible : vitesse de défilement du temps
     if (this.app.weather) this.app.weather.raceK = this.timeK;
   }
 
+  /**
+   * Après l'arrivée du joueur : la caméra passe de face, sur lui s'il a gagné, sinon sur le gagnant (qui refait sa célébration s'il l'avait finie), puis se
+   * tourne vers la ligne pour les suivants. Dans un casque, elle ne bouge pas ; changer de caméra rend la main (cameras.js, play).
+   */
+  finale(dt) {
+    const D = this.app.director, me = this.me;
+    if (!D || !D.play) return;
+    if (!me || !me.fin || (this.app.vr && this.app.vr.on)) { this.end = null; D.play(null); return; }
+    const E = this.end || (this.end = { t: 0, again: false }), was = E.t, won = me.pl === 1;
+    E.t += dt;
+    const hero = won ? me : this.list.find((c) => c.pl === 1), from = won ? 0 : 1.2, more = this.list.some((c) => !c.fin && c.kind !== 'ghost');
+    if (hero && !won && was < from && E.t >= from) hero.again = true;
+    if (hero && E.t < from) return;
+    const busy = hero && (E.t < from + (won ? 10 : 8.5) || (won && me.v > 0.1));
+    if (busy || (hero && !more)) D.play('face', hero); else if (more && E.t > 5) D.play('line');
+  }
+
   focus() {
-    const m = this.me;
+    const m = this.app.director && this.app.director.scene === 'face' && this.app.director.star ? this.app.director.star : this.me;
     if (!m) {
       const W = this.world || this.app.world;
       return { s: W && W.route ? W.route.sStart + 30 : 30, lat: 0, v: 0, head: 1.55 };

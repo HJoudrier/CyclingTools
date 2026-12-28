@@ -197,6 +197,7 @@
       if (x.po) e.po = String(x.po);        // position en course (posture.js) ; sans elle, la vue la déduit de l'allure
       if (x.st) e.st = true;
       if (x.fin) e.fin = true;
+      if (x.pl > 0) e.pl = x.pl;            // place des trois premiers : ils célèbrent (monde/js/celebrations.js)
       if (x.own) e.own = 1;
       if (Number.isFinite(x.e)) e.e = r2(x.e);
       if (Number.isFinite(x.hr)) e.hr = Math.round(x.hr);
@@ -204,6 +205,7 @@
     };
     const riders = [rider(o.me)].concat((o.others || []).map(rider));
     const msg = { type: 'frame', t: r2(o.t || 0), k: o.k || 1, run: !!o.run, me: String(o.me.id), riders, env: o.course ? envAt(o.course, o.me.s || 0, o.t || 0) : {} };
+    if (Number.isInteger(o.cel)) msg.cel = o.cel;
     return msg;
   }
 

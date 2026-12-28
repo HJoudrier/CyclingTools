@@ -21,7 +21,7 @@
   const TTE_HELP_ARCADE = 'Durée pendant laquelle tu peux encore tenir ta puissance actuelle, avant épuisement de W′. Au-dessus de ta courbe de puissance record, W′ se vide de plus en plus vite.';
   const tteHelp = () => (G.ctx && G.ctx.softRec ? TTE_HELP_ARCADE : TTE_HELP);
   const U = PYR.util, D = PYR.dom, store = PYR.store, R = PYR.raceData, Race = PYR.race, Tac = PYR.tactics, Fu = PYR.fuel, Pel = PYR.peloton;
-  const Cl = PYR.classif, CV = PYR.classifView, Sd = PYR.slowdown;
+  const Cl = PYR.classif, CV = PYR.classifView, Sd = PYR.slowdown, Ro = PYR.rollout;
   const { h, $ } = D;
   const ME_COLOR = '#eb6834';
   /** La couleur du maillot choisie sur l'écran de jeu (en équipe : celle de l'équipe). */
@@ -50,6 +50,7 @@
     ctab: 'stage', classif: null,                   // onglet des classements ; données des classements points, montagne, passages
     pHist: [], savedHist: [],
     slow: PYR.slowdown.create(), slowed: false, // retour à ×1 et pauses aux évènements (slowdown.js)
+    roll: null, after: null, cel: null, back: null, // après la ligne (rollout.js) : arrivés qui roulent, attente des derniers, célébration tirée ; en direct, rangs avant le départ
     chart: null,
     // page de jeu (écran de course), affichée du décompte jusqu'à « Quitter » ; décompte avant le départ en cours, et son minuteur
     inGame: false, counting: false, cdTimer: null,
@@ -564,7 +565,7 @@
       T.stopLiveTimer();
       G.boardDirty = true;
       if (G.chart) G.chart.zoom.manual = false; // une nouvelle partie : le profil zoomé suit de nouveau le cycliste
-      G.running = false; G.finished = false; G.ready = false;
+      G.running = false; G.finished = false; G.ready = false; G.after = null;
       if (!(store.plan && !store.planStale)) G.savedPlan = savedPlan();
       G.mode = liveActive() ? 'live' : PYR.challenges && PYR.challenges.isCurrent() ? 'challenge' : 'solo';
       if (G.mode !== 'live') G.liveStart = null;
@@ -635,6 +636,8 @@
       G.acc = 0; G.renderS = 0; G.pHist = []; G.savedHist = []; G.tteKey = null; G.surfKey = undefined;
       G.boostT = 0;
       G.slow = PYR.slowdown.create(); G.slowed = false;
+      G.roll = null; G.back = null; G.liveV = null;
+      G.cel = Ro.pick(store.state.game.celSeen, Ro.CELEBRATIONS, Math.random);
       G.usedAuto = G.auto;
       G.gaugeMax = PYR.sim.powerTop(G.me.athlete);
       G.lastP = 0; G.lastPcmd = 0;
@@ -764,6 +767,7 @@
     quit() {
       if (G.mode === 'live' && !G.finished) return;
       if (G.counting || (!G.finished && G.st && G.st.t === 0 && !G.running)) { T.reset(); return; }
+      if (G.after) T.settle();
       if (G.running) T.togglePause();
       G.inGame = false;
       mobile('leave');
@@ -813,6 +817,8 @@
       G.last = now;
       G.lastFrameAt = now;
       const next = noLoop ? () => {} : (cb) => requestAnimationFrame(cb);
+      const A = G.after;
+      if (A) { if (T.afterFrame(now, dt)) next((t) => { if (G.after === A) T.frame(t); }); return; }   // recommencée entre-temps : cette boucle s'arrête
       if (now < G.slow.holdUntil) { // pause de réaction : la course est figée, les commandes restent actives
         T.paint(now, Math.min(1, G.acc));
         next((t) => T.frame(t));
@@ -834,7 +840,7 @@
         if (T.effScale(base) < scale) { G.acc = Math.min(G.acc, 0.99); break; }       // retour à ×1 : on ne rattrape pas le temps accéléré
       }
       if (G.acc > 2 * scale + 1) G.acc = scale; // retard accumulé : on le laisse tomber plutôt que de le rattraper
-      if (G.st.finished) { PYR.map.followSettle(); T.finish(); return; }
+      if (G.st.finished) { PYR.map.followSettle(); T.finish(); const A = G.after; next((t) => { if (G.after === A) T.frame(t); }); return; }
       T.paint(now, Math.min(1, G.acc));
       next((t) => T.frame(t));
     },
@@ -864,8 +870,9 @@
     },
 
     liveTick() {
-      if (G.mode !== 'live' || !G.ready || G.finished) return;
+      if (G.mode !== 'live' || !G.ready) return;
       const raceT = (Date.now() - G.liveStart) / 1000;
+      if (G.finished) { T.liveAfter(raceT); return; }
       const b = $('#hud-banner');
       if (raceT < 0) {
         const left = Math.ceil(-raceT), n = countdownSec();
@@ -918,7 +925,8 @@
       G.liveLast = now;
       if (G.running && !G.finished && raceT >= 0 && T.steerable()) T.steerFrame(dtL, dtL); // Course 3D : frein, trajectoire manuelle
       if (G.running) T.decayBoost(now);
-      if (G.finished || raceT < 0) T.paint(now, raceT < 0 ? 0 : 1, undefined, 150);
+      if (G.finished && G.race) T.paint(now, 1, U.clamp(raceT - G.race.t, 0, 1.5), 150);
+      else if (raceT < 0) T.paint(now, 0, undefined, 150);
       else T.paint(now, 1, U.clamp(raceT - G.st.t, 0, 1.5), 150);
       requestAnimationFrame((t) => T.liveFrame(t, loop));
     },
@@ -957,6 +965,7 @@
         if (src === 'avatar') { if (me.tac.mode !== 'manual') Tac.setMode(me, 'manual', me.st.t); me.tac.cmd = P; G.cmd = Math.round(P); }
       }
       Race.step(race);
+      T.trackArrivals();
       if (src === 'trainer' && PYR.gameSource) PYR.gameSource.load(me); // pente, vent et abri vers le home-trainer
       G.lastP = me.lastP;
       G.lastPcmd = me.lastPcmd;
@@ -998,7 +1007,7 @@
     /** Ce que montre le bouton de vitesse : { base (choisie), eff (appliquée), fixed (temps réel imposé), slowed, why, hold (s), paused }. */
     speedState() {
       const base = timeScale(), eff = G.st ? T.effScale(base) : base, hold = G.running ? Sd.holdLeft(G.slow, performance.now()) : 0;
-      return { base, eff, fixed: G.mode === 'live' || source() !== 'avatar', slowed: eff < base, why: G.st ? Sd.why(G.slow, G.st.t) || (hold > 0 ? G.slow.why : '') : '',
+      return { base, eff, fixed: G.mode === 'live' || source() !== 'avatar' || G.finished, slowed: eff < base, why: G.st ? Sd.why(G.slow, G.st.t) || (hold > 0 ? G.slow.why : '') : '',
         hold, paused: G.ready && !G.running && !G.finished && !G.counting };
     },
 
@@ -1137,7 +1146,7 @@
           const s = r.finished ? L : Math.min(L, ext === undefined ? r.prevS + (r.st.s - r.prevS) * f : r.st.s + r.st.v * ext);
           const at = T.pose(r, f, ext);
           const y = at ? at.y : r.lat ? (ext === undefined ? r.lat.prevY + (r.lat.y - r.lat.prevY) * f : r.lat.y) : undefined;
-          out.push({ id: r.id, name: r.name, color: r.color, sex: r.sex, s, y, at, v: r.st.v, P: r.lastP, po: r.posture.id, time: r.finished ? r.time : null, bot: true, stopped: !!r.incident, strat: r.strat || undefined, own: !!r.own });
+          out.push({ roll: Ro.at(G.roll, r.id, f, ext), id: r.id, name: r.name, color: r.color, sex: r.sex, s, y, at, v: r.st.v, P: r.lastP, po: r.posture.id, time: r.finished ? r.time : null, bot: true, stopped: !!r.incident, strat: r.strat || undefined, own: !!r.own });
         }
       }
       if (G.mode === 'live' && PYR.live) {
@@ -1146,7 +1155,7 @@
           const p = ext2 && ext2.get('live-' + o.id);
           const y = Number.isFinite(o.y) ? o.y : p ? p.y : undefined;
           const icon = o.kind && o.kind !== 'avatar' && PYR.presence ? PYR.presence.ICON[o.kind] + ' ' : '';
-          out.push({ id: 'live-' + o.id, name: icon + o.name, color: o.color, s: o.s, y, v: o.v, P: o.P, kind: o.kind, time: o.finished ? o.time : null, live: true, stopped: !!o.stopped });
+          out.push({ roll: Ro.at(G.roll, 'live-' + o.id, f, ext), id: 'live-' + o.id, name: icon + o.name, color: o.color, s: o.s, y, v: o.v, P: o.P, kind: o.kind, time: o.finished ? o.time : null, live: true, stopped: !!o.stopped });
         }
       }
       return out;
@@ -1165,8 +1174,8 @@
       const y = at ? at.y : me.lat ? (ext === undefined && !me.lat.manual ? me.lat.prevY + (me.lat.y - me.lat.prevY) * frac : me.lat.y) : undefined;
       const now = performance.now();
       G.renderS = s;
-      if (T.bare() && G.running && !G.finished) { // la vue 3D cache la carte : ni repères, ni caméra, ni profil à tenir à jour
-        T.publish3d(s, y, others, tNow, at);
+      if (T.bare() && G.running && (!G.finished || G.after)) { // la vue 3D cache la carte : ni repères, ni caméra, ni profil à tenir à jour
+        T.publish3d(s, y, others, tNow, at, frac, ext);
         return;
       }
       PYR.map.setGameMarkers(s, others, y);
@@ -1183,12 +1192,16 @@
       PYR.map.setHeadingUp(G.inGame && follows && !store.state.game.northUp ? s : null);
       if (follows) PYR.map.follow(PYR.map.latLngAt(s, y));
       if (now - G.lastSock > 250) { PYR.map.updateWindsocks(sockWind(tNow)); G.lastSock = now; }
-      if (PYR.view3d) T.publish3d(s, y, others, tNow, at);
+      if (PYR.view3d) T.publish3d(s, y, others, tNow, at, frac, ext);
     },
 
     /** Vue 3D (view3d.js) : la place de chacun à cette image ; la vue lit aussi la météo à la position du joueur. */
-    publish3d(s, y, others, t, at) {
-      const me = G.me;
+    publish3d(s, y, others, t, at, frac, ext) {
+      const me = G.me, L = G.ctx.course.length;
+      // après la ligne, chacun roule encore puis s'arrête (rollout.js) ; en direct, avant le départ, les autres sont rangés derrière la ligne
+      const mine = Ro.at(G.roll, meId(), frac, ext), podium = (id) => { const p = G.roll ? Ro.place(G.roll, id) : 0; return p <= 3 ? p : 0; };
+      if (mine) { s = L + mine.d; y = mine.y; at = null; }
+      if (G.mode === 'live' && (t <= 0 || !G.back)) G.back = Ro.gridBack(others.filter((o) => o.live), y);
       // Course 3D, mode équipe : réserves des coéquipiers (marqueurs dans la vue) et FC du coureur piloté (respiration), deux fois par seconde
       const nowMs = performance.now();
       if (!G.feel || nowMs - G.feel.at > 500) {
@@ -1200,23 +1213,27 @@
       const mate = (id) => G.feel.mates.get(id), sex = G.team ? me.sex : store.state.rider.sex === 'f' ? 'f' : 'm';   // en équipe, celui du coureur piloté
       PYR.view3d.publish({
         course: G.ctx.course, cps: G.cps, feed: G.feed, t,
-        k: T.effScale(timeScale()),
-        run: G.running && !G.finished && performance.now() >= G.slow.holdUntil,
+        k: G.after ? G.after.k : T.effScale(timeScale()),
+        run: G.running && (!!G.after || (!G.finished && performance.now() >= G.slow.holdUntil)),
+        cel: G.cel ? G.cel.i : undefined,
         me: {
-          id: meId(), name: myName(), color: G.team ? G.me.color : myColor(), sex, bc: store.state.game.paint || undefined, kind: source(), s, y, v: at && at.roll ? at.roll : me.incident ? 0 : me.st.v, P: G.lastP, w: me.st.wbal / G.ctx.w0,
+          id: meId(), name: myName(), color: G.team ? G.me.color : myColor(), sex, bc: store.state.game.paint || undefined, kind: source(), s, y, v: mine ? mine.v : at && at.roll ? at.roll : me.incident ? 0 : me.st.v, P: mine ? 0 : G.lastP, w: me.st.wbal / G.ctx.w0,
           hr: G.feel.hr, e: G.feel.e, own: !!G.team,
-          dr: me.draft && me.draft.k > 0 && me.draft.k < 1 ? 1 - me.draft.k : 0, po: me.posture ? me.posture.id : undefined, st: !!me.incident && !(at && at.roll), fin: !!me.finished, cp: G.ctx.cp,
+          dr: me.draft && me.draft.k > 0 && me.draft.k < 1 ? 1 - me.draft.k : 0, po: me.posture ? me.posture.id : undefined, st: !!me.incident && !(at && at.roll), fin: !!me.finished, pl: podium(meId()), cp: G.ctx.cp,
           h: at ? at.h : undefined, b: at ? at.b : undefined, fl: at ? at.fl : undefined,
-          free: (me.lat && me.lat.manual) || (at && at.out) ? 1 : 0, // trajectoire manuelle : la vue le laisse aller sur le bas-côté
+          free: !mine && ((me.lat && me.lat.manual) || (at && at.out)) ? 1 : 0, // trajectoire manuelle : la vue le laisse aller sur le bas-côté
           // ton vélo et ta tenue en 3D, ceux de la vitrine du magasin
           gear: PYR.gearArt ? PYR.gearArt.gear3d({ rider: Object.assign({}, store.state.rider, { sex }), bike: store.state.bike, picks: store.state.shop || {} }) : undefined,
         },
         others: others.map((o) => {
           // fantôme (plan optimal, défi) : sa vitesse d'après sa trace ; il est arrivé quand son temps est passé
           const ghost = !o.bot && !o.live;
+          if (o.roll) return { id: o.id, name: o.name, color: o.color, sex: o.sex, kind: o.bot ? 'bot' : o.kind || 'avatar', s: L + o.roll.d, y: o.roll.y, v: o.roll.v, P: 0, fin: true, pl: podium(o.id), own: o.own && mate(o.id) ? true : undefined };
+          if (ghost && t >= o.time) { const g = Ro.ghost(L - R.tracePosAt(o.trace, o.time - 1), t - o.time); return { id: o.id, name: o.name, color: o.color, sex: o.sex, kind: 'ghost', s: L + g.d, v: g.v, P: 0, fin: true }; }
+          if (o.live && G.back) { const b = G.back.get(o.id); if (b) o.s -= b * Ro.backAt(o.s); }
           return {
             id: o.id, name: o.name, color: o.color, sex: o.sex, kind: o.bot ? 'bot' : o.live ? o.kind || 'avatar' : 'ghost', s: o.s, y: o.y, P: o.P, po: o.po,
-            v: ghost ? Math.max(0, R.tracePosAt(o.trace, t + 1) - o.s) : o.at && o.at.roll ? o.at.roll : o.v, st: o.stopped && !(o.at && o.at.roll), h: o.at ? o.at.h : undefined, b: o.at ? o.at.b : undefined, fl: o.at ? o.at.fl : undefined, free: o.at && o.at.out ? 1 : 0,
+            v: ghost ? (t > 0 ? Math.max(0, R.tracePosAt(o.trace, t + 1) - o.s) : 0) : o.at && o.at.roll ? o.at.roll : o.v, st: o.stopped && !(o.at && o.at.roll), h: o.at ? o.at.h : undefined, b: o.at ? o.at.b : undefined, fl: o.at ? o.at.fl : undefined, free: o.at && o.at.out ? 1 : 0,
             fin: ghost ? t >= o.time : o.time !== null && o.time !== undefined,
             own: o.own && mate(o.id) ? true : undefined, e: o.own && mate(o.id) ? mate(o.id).e : undefined, w: o.own && mate(o.id) ? mate(o.id).w : undefined,
           };
@@ -2214,29 +2231,26 @@
       };
     },
 
+    /**
+     * Le joueur a passé la ligne (en équipe : son dernier coureur). Son temps est enregistré tout de suite ; la course continue à l'écran (afterFrame) :
+     * il célèbre, s'arrête plus loin, et les autres finissent. Les résultats de tous viennent à la fin (settle).
+     */
     finish() {
       if (G.finished) return;
-      G.running = false; G.finished = true;
-      T.stopLiveTimer();
+      G.finished = true; G.running = true;
       const me = G.me, st = G.st;
-      T.render(1);
+      G.after = { k: 1, slot: null, at: performance.now() };
+      if (!G.roll) T.trackArrivals();
+      G.slow.holdUntil = 0;
+      if (G.cel) store.set('game.celSeen', G.cel.seen, true);
       T.renderHud(true);
-      mobile('finished');
-      $('#g-start').disabled = G.mode === 'live';
-      $('#g-start').textContent = 'Rejouer';
+      $('#g-start').disabled = true;
       $('#g-pause').disabled = true;
       $('#g-quit').disabled = false;
-      if (G.team) {
-        // mode équipe : classement par équipes et résultats de tous les coureurs
-        const box = $('#game-result');
-        D.clear(box);
-        PYR.teamPanel.result(box);
-        T.renderRaceResults(box);
-        box.hidden = false;
-        setStatus('Course terminée !');
-        T.renderStats();
-        return;
-      }
+      const b = $('#hud-banner');
+      b.hidden = false; b.textContent = `Arrivée : ${U.fmtClock(st.tFinish)}`; b.classList.add('info');
+      setStatus('Arrivée ! La course continue jusqu\'au dernier.');
+      if (G.team) return;                        // classement par équipes et résultats de tous : à la fin
       const time = st.tFinish;
       const entry = T.entry();
       const S = me.stats;
@@ -2270,7 +2284,7 @@
         PYR.live.finish(entry);
         box.appendChild(h('div', { style: { marginTop: '6px' } }, 'Ton temps est envoyé aux autres joueurs. Le classement s\'affiche dans « Course en direct ».'));
       } else {
-        if (G.race.riders.length > 1) T.renderRaceResults(box);
+        if (G.race.riders.length > 1) { G.after.slot = h('div'); box.appendChild(G.after.slot); }
         const p = plan();
         if (p && G.race.riders.length === 1) {
           const d = time - p.tFinish;
@@ -2279,10 +2293,93 @@
               : `Bravo : tu as égalé ou battu le plan optimal (${U.fmtDelta(d)}) !`));
         }
       }
+    },
+
+    /* ---------- après la ligne : la course continue jusqu'au dernier (rollout.js) ---------- */
+    /** Une seconde de plus pour ceux qui ont fini, et ceux qui viennent de passer la ligne les rejoignent. */
+    trackArrivals() {
+      const race = G.race, L = race.course.length, rivals = G.mode === 'live' && PYR.live ? PYR.live.opponents(race.t) : [];
+      if (G.roll) Ro.step(G.roll);
+      const add = (id, o) => {
+        if (!G.roll) G.roll = Ro.create(race.riders.length + rivals.length, PYR.peloton.halfWidth(race.course, L));
+        Ro.add(G.roll, Object.assign({ id }, o));
+      };
+      const fresh = race.riders.filter((r) => r.finished && !(G.roll && G.roll.by.has(r.id))).sort((a, b) => a.time - b.time);
+      for (const r of fresh) add(r.id, { v: r.st.v, y: r.lat ? r.lat.y : undefined, time: r.time, d: r.st.v * U.clamp(race.t - r.time, 0, 1), prev: r.prevS - L });
+      for (const o of rivals) {
+        const id = 'live-' + o.id, seen = G.liveV || (G.liveV = new Map());
+        if (!o.finished) { if (o.v > 1) seen.set(id, o.v); } else if (!(G.roll && G.roll.by.has(id))) add(id, { v: seen.get(id) || 8, y: o.y, time: o.time, d: 0 });
+      }
+    },
+
+    /** Une seconde de course, une fois le joueur arrivé. */
+    afterStep() { Race.step(G.race); T.trackArrivals(); },
+
+    /** Où en est l'attente : { in (arrivés), total, next (s avant le prochain, Infinity : plus personne), k (vitesse du temps) }. */
+    afterInfo() {
+      const L = G.race.course.length, rs = G.race.riders, rivals = G.mode === 'live' && PYR.live ? PYR.live.opponents() : [];
+      let next = Infinity, got = 0;
+      for (const o of rs.map((r) => ({ done: r.finished, s: r.st.s, v: r.st.v })).concat(rivals.map((o) => ({ done: o.finished, s: o.s, v: o.v })))) {
+        if (o.done) got++; else next = Math.min(next, (L - o.s) / Math.max(5, o.v || 0));
+      }
+      return { in: got, total: rs.length + rivals.length, next, k: G.after ? G.after.k : 1 };
+    },
+
+    /** Vitesse du temps du moment : les creux passent vite, les arrivées à ×1. */
+    afterPace() {
+      const x = T.afterInfo(), R = G.roll;
+      return Ro.pace({ me: Ro.parked(R, meId()), next: x.next, since: R.t - R.last, rolling: Ro.rolling(R), live: G.mode === 'live' });
+    },
+
+    /** Une image de l'attente ; renvoie vrai tant qu'elle dure. */
+    afterFrame(now, dt) {
+      const A = G.after, end = performance.now() + STEP_BUDGET_MS;
+      A.k = T.afterPace();
+      G.acc += dt * A.k;
+      while (G.acc >= 1) {
+        T.afterStep(); G.acc -= 1;
+        if (T.afterPace() < A.k || performance.now() > end) { G.acc = Math.min(G.acc, 0.99); break; }   // un coureur approche : on ne rattrape pas
+      }
+      if (T.afterDone()) { T.settle(); return false; }
+      T.paint(now, Math.min(1, G.acc));
+      return true;
+    },
+
+    /** Tout le monde est arrivé et s'est arrêté (ou, au bout d'une heure de course, plus personne n'arrivera). */
+    afterDone() {
+      const R = G.roll, since = R.t - R.last;
+      return Ro.parked(R, meId()) && (T.afterInfo().next === Infinity ? !Ro.rolling(R) || since > 25 : G.mode !== 'live' && since > 3600);
+    },
+
+    /** En direct : l'heure est la même pour tous, la suite avance avec elle. Elle continue derrière les résultats. */
+    liveAfter(raceT) {
+      for (let n = 0; G.race && G.race.t < Math.floor(raceT) && n < 3600; n++) T.afterStep();
+      if (G.after && T.afterDone()) T.settle();
+    },
+
+    /** Fin de l'attente (le dernier est arrivé, ou « Voir le résultat ») : les autres finissent aussitôt et les résultats s'ouvrent. */
+    settle() {
+      const A = G.after;
+      if (!A) return;
+      G.after = null; G.running = false;
+      if (G.mode !== 'live') {
+        for (let n = 0; n < 6 * 3600 && G.race.riders.some((r) => !r.finished); n++) T.afterStep();
+        for (let n = 0; n < 90 && Ro.rolling(G.roll); n++) T.trackArrivals();   // chacun à sa place derrière la fenêtre des résultats
+      }
+      const box = $('#game-result');
+      if (G.team) {
+        // mode équipe : classement par équipes et résultats de tous les coureurs
+        D.clear(box);
+        PYR.teamPanel.result(box);
+        T.renderRaceResults(box);
+      } else if (A.slot) T.renderRaceResults(A.slot);
       box.hidden = false;
-      setStatus('Arrivée !');
-      const b = $('#hud-banner');
-      b.hidden = false; b.textContent = `Arrivée : ${U.fmtClock(time)}`; b.classList.add('info');
+      T.render(1);
+      T.renderHud(true);
+      mobile('finished');
+      $('#g-start').disabled = G.mode === 'live';
+      $('#g-start').textContent = 'Rejouer';
+      setStatus(G.team ? 'Course terminée !' : 'Arrivée !');
       T.renderStats();
     },
 
