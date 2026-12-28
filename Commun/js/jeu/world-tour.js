@@ -171,15 +171,15 @@
   }
 
   const wait = {};
-  /** Lit le fichier d'une étape et la garde sur l'appareil. Renvoie l'identifiant du parcours (promesse). */
-  function load(key) {
+  /** Lit le fichier d'une étape et la garde sur l'appareil (look : la regarder sans la choisir, celle de la partie reste gardée). Renvoie l'identifiant du parcours (promesse). */
+  function load(key, look) {
     const have = PYR.wtData && PYR.wtData[key], k = saved();
-    if (have || (k && k.id === key)) { if (have) keep(have); return Promise.resolve('wt:' + key); }
+    if (have || (k && k.id === key)) { if (have && !look) keep(have); return Promise.resolve('wt:' + key); }
     if (!wait[key]) {
       wait[key] = new Promise((ok, no) => {
         const s = document.createElement('script');
         s.src = PYR.root + DIR + key + '.js';
-        s.onload = () => { const raw = PYR.wtData && PYR.wtData[key]; if (raw) { keep(raw); ok('wt:' + key); } else no(new Error("Le fichier de l'étape est illisible.")); };
+        s.onload = () => { const raw = PYR.wtData && PYR.wtData[key]; if (raw) { if (!look) keep(raw); ok('wt:' + key); } else no(new Error("Le fichier de l'étape est illisible.")); };
         s.onerror = () => { delete wait[key]; s.remove(); no(new Error("L'étape n'a pas pu être lue : vérifie ta connexion.")); };
         document.head.appendChild(s);
       });

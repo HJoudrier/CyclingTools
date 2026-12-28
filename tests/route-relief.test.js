@@ -91,12 +91,16 @@ test('choix du parcours : un carrousel partout, les étapes dans leur épreuve, 
   assert.match(Q, /if \(S\.busy !== key\) return;/); assert.match(J, /Par\.whole\(it\)/);
 });
 
-test('éditeurs : chargés avant l’écran, ouverts depuis les deux carrousels, et l’écran se tait pendant ce temps', () => {
-  const J = read('Jouer/jouer.js'), boot = read('Commun/js/boot.js'), page = read('Jouer/index.html');
-  assert.match(boot, /'Commun\/js\/engine\/forge\.js'.*'Jouer\/jouer-editeur\.js', 'Jouer\/jouer-trace\.js', 'Jouer\/jouer-carte\.js'.*'Jouer\/jouer\.js'/);
-  assert.match(page, /leaflet\.css[\s\S]*jouer\.css[\s\S]*editeur\.css/);
-  assert.match(J, /S\.frame \|\| Ed\.opened\(\)/); assert.match(J, /!S\.edit && !M3\.no/, 'la maquette rend la carte graphique');
-  assert.ok(/getElementById\('toasts'\)/.test(read('Jouer/jouer-editeur.js')), 'les messages passent au-dessus de la page ouverte');
+test('éditeur : une page à part, ouverte depuis l’accueil et le menu du site ; le jeu ne crée et ne modifie rien', () => {
+  const boot = read('Commun/js/boot.js'), page = read('Editeur/index.html'), E = read('Editeur/editeur.js'), game = ['jouer', 'jouer-parcours', 'jouer-fiches', 'jouer-reglages'].map((f) => read(`Jouer/${f}.js`)).join('');
+  assert.match(boot, /'Commun\/js\/engine\/forge\.js', 'Editeur\/editeur-athlete\.js', 'Editeur\/editeur-trace\.js', 'Editeur\/editeur-carte\.js', 'Editeur\/editeur\.js'/);
+  assert.match(page, /leaflet\.css[\s\S]*pieces\.css[\s\S]*editeur\.css[\s\S]*data-app="editeur"/); assert.match(read('Jouer/index.html'), /pieces\.css[\s\S]*jouer\.css/);
+  assert.match(read('index.html'), /class="porte" href="Editeur\/index\.html"/);
+  assert.doesNotMatch(game, /'Modifier|'Dupliquer|'Supprimer|'Nouveau (parcours|coureur)|editeur/i);
+  assert.doesNotMatch(/jouer: \{.*/.exec(boot)[0], /Editeur\//);
+  assert.match(E, /WT\.load\(id\.slice\(3\), true\)/, 'regarder une étape ne change pas celle de la partie');
+  assert.ok(/getElementById\('toasts'\)/.test(read('Editeur/editeur-athlete.js')), 'les messages passent au-dessus de la page ouverte');
+  assert.match(read('.gitlab-ci.yml'), /cp -r .* Editeur /);
 });
 
 test('coureurs : les cases décochées se cumulent ; un coureur de la bibliothèque roule sur route et sur piste', () => {

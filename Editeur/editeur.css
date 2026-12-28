@@ -1,10 +1,43 @@
 /* author : Hugo Joudrier-Faure */
-/* Wattlas, écran de jeu : la carte « Nouveau » des carrousels, et les éditeurs d'athlète et de parcours (jouer-editeur.js, jouer-carte.js).
- * Ils reprennent la page des filtres (.page-filtres, jouer.css). */
-.neuf.neuf { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 12px; text-align: center; background: rgba(37, 31, 62, .82); border: 2px dashed rgba(255, 255, 255, .6); }
-.neuf .plus { flex: none; width: 56px; aspect-ratio: 1; border-radius: 50%; background: linear-gradient(var(--encre), var(--encre)) center / 24px 4px no-repeat, linear-gradient(var(--encre), var(--encre)) center / 4px 24px no-repeat, #fff; }
-.carte.neuf .plus { width: 44px; background-size: 18px 4px, 4px 18px, auto; } .carte.neuf .texte { padding: 0; }
+/* Wattlas, éditeur (Editeur/) : la liste à gauche, ce qu'on a choisi à droite ; puis les pages d'un athlète et d'un parcours (editeur-athlete.js, editeur-carte.js),
+ * qui reprennent la page posée par-dessus l'écran de pieces.css (.page-filtres). */
+body { background: #1d1830 url(../Commun/img/monde/marmottes.jpg) center / cover fixed; }
+body::before { content: ""; position: fixed; inset: 0; background: rgba(var(--nuit), .86); }
+.ecran { position: fixed; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 14px; padding: calc(12px + env(safe-area-inset-top)) var(--bord) calc(16px + env(safe-area-inset-bottom)); }
+.haut nav { display: flex; gap: 4px; } .haut nav button[aria-pressed=true] { background: #fff; color: var(--encre); text-shadow: none; }
+main, .gauche, .droite, .liste, .bilan-athlete { min-height: 0; }
+.deux { height: 100%; display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: clamp(18px, 3vw, 48px); }
+.gauche { display: flex; flex-direction: column; gap: 10px; } .gauche .go { min-height: 54px; font-size: 20px; padding: 0 18px; } .gauche .segments { flex: none; } .tri-liste { flex: none; display: grid; gap: 10px; } .tri-liste .cherche { margin: 0; } .gauche .segments button { flex: 1; text-align: center; padding: 0 8px; }
+.plus { flex: none; width: 18px; height: 18px; background: linear-gradient(currentColor, currentColor) center / 18px 4px no-repeat, linear-gradient(currentColor, currentColor) center / 4px 18px no-repeat; }
+.liste { overflow: hidden auto; flex: 1; padding: 3px; margin: 0 -3px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .5) transparent; }
+.liste h2 { font-size: 16px; font-stretch: 100%; margin: 12px 2px 2px; } .liste p { margin: 6px 2px; }
+.ligne { width: 100%; margin-bottom: 6px; display: grid; grid-template-columns: 84px 1fr; gap: 12px; align-items: center; min-height: 62px; padding: 8px; border-radius: 12px; background: var(--carte); content-visibility: auto; contain-intrinsic-size: auto 62px; }
+.ligne:hover { background: rgba(60, 50, 100, .9); } .ligne b { display: block; font-weight: 800; font-size: 17px; line-height: 1.15; } .ligne small { display: block; font-size: 14px; line-height: 1.2; margin-top: 2px; }
+.ligne .im { height: 46px; border-radius: 8px; overflow: hidden; background: #181428 50% 20% / cover; } .ligne .im svg { width: 100%; height: 100%; display: block; }
+.ligne.tete { grid-template-columns: 46px 1fr; } .ligne.tete .im, .fiche-tete .im { display: grid; place-items: center; font-family: var(--titre); font-weight: 800; font-size: 15px; color: #fff; }
+.ligne[aria-pressed=true] { background: var(--feu); color: var(--encre); }
+.droite { position: relative; display: flex; flex-direction: column; gap: 12px; } .droite h1 { font-size: clamp(26px, 3vw, 46px); overflow-wrap: break-word; } .droite p { margin: 0; font-size: 17px; line-height: 1.35; max-width: 64ch; }
+.vide { justify-content: center; align-items: flex-start; }
+.retour { display: none; align-items: center; gap: 8px; min-height: 44px; font-weight: 700; } .actions { display: flex; flex-wrap: wrap; gap: 8px; } .actions .go { min-height: 50px; font-size: 19px; padding: 0 24px; } .actions .filtre { min-height: 50px; }
+.vue { position: relative; flex: 1; min-height: 120px; border-radius: 20px; overflow: hidden; background: radial-gradient(90% 80% at 50% 40%, #6d86a6, #3c4a68 60%, #262a45); }
+.coupe { flex: none; height: 74px; border-radius: 12px; overflow: hidden; background: #181428; } .coupe svg { width: 100%; height: 100%; display: block; }
+.fiche-tete { display: flex; gap: 18px; align-items: center; } .fiche-tete .im { flex: none; width: 96px; aspect-ratio: 1; border-radius: 18px; background: #4a4270 50% 20% / cover; font-size: 30px; }
+.bilan-athlete { flex: 1; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(170px, 1fr); gap: 26px; align-items: center; max-width: 900px; } .bilan-athlete > svg { width: 100%; height: 100%; max-height: 460px; display: block; overflow: visible; }
+.nombres { display: grid; gap: 12px; } .nombres b { display: block; font-size: 28px; font-weight: 800; line-height: 1.05; }
+@media (max-height: 520px) {
+  .ecran { gap: 6px; padding-block: calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-bottom)); } .deux { grid-template-columns: 300px minmax(0, 1fr); gap: 18px; }
+  .gauche { gap: 6px; } .tri-liste { grid-auto-flow: column; grid-template-columns: auto; grid-auto-columns: minmax(0, 1fr); gap: 6px; } .tri-liste > .cherche:only-child { grid-column: 1; } .gauche .go { min-height: 44px; font-size: 17px; } .ligne { min-height: 54px; padding: 5px 8px; } .ligne .im { height: 42px; } .ligne.tete { grid-template-columns: 42px 1fr; } .ligne b { font-size: 15.5px; } .ligne small { font-size: 13px; }
+  .droite { gap: 7px; } .droite h1 { font-size: 21px; } .droite p { font-size: 14px; } .coupe { height: 40px; } .actions .go, .actions .filtre { min-height: 44px; font-size: 15px; } .fiche-tete { gap: 12px; } .fiche-tete .im { width: 52px; font-size: 18px; border-radius: 12px; }
+  .nombres { grid-template-columns: 1fr 1fr; gap: 6px; font-size: 13px; } .nombres b { font-size: 19px; } .bilan-athlete { gap: 12px; }
+}
+/* téléphone debout : la liste, puis ce qu'on a choisi à sa place */
+@media (max-width: 760px) and (min-height: 521px) {
+  .deux { grid-template-columns: 1fr; } .deux:not(.ouvert) .droite, .deux.ouvert .gauche { display: none; } .deux.ouvert .retour { display: inline-flex; align-self: flex-start; }
+  .haut a, .haut button { padding: 0 9px; } .droite h1 { font-size: 27px; } .droite p { font-size: 16px; } .actions .go { flex: 1 0 100%; } .actions .filtre { flex: 1; text-align: center; }
+  .fiche-tete .im { width: 76px; font-size: 24px; } .bilan-athlete { grid-template-columns: 1fr; align-content: center; gap: 16px; } .bilan-athlete > svg { max-height: 44vh; } .nombres { grid-template-columns: 1fr 1fr; } .nombres b { font-size: 23px; }
+}
 
+/* ---------- les pages : créer, modifier ---------- */
 .editeur > :is(header, footer) { flex: none; } .editeur :is(h3, p) { margin: 0; } .editeur h3 { font-size: 17px; font-weight: 800; }
 .editeur footer { display: flex; gap: 10px; } .editeur footer .filtre { flex: none; min-height: 54px; } .editeur footer .voir { flex: 1; }
 .editeur .filtre { min-height: 44px; } .editeur .voir:disabled { background: #57506f; color: #fff; cursor: default; }
@@ -68,7 +101,6 @@
   .profil input::-moz-range-thumb { height: 56px; background: radial-gradient(circle at 50% 45px, var(--feu) 0 7px, #fff 7.5px 10px, transparent 10.5px), linear-gradient(#fff, #fff) center / 3px 100% no-repeat; }
   .atelier .ici { order: -1; } .outils { left: 8px; top: 8px; } .outils button { width: 42px; height: 42px; } .astuce.astuce { bottom: 24px; font-size: 14px; padding: 7px 12px; }
   .athlete .corps { grid-template-columns: 1fr 1.05fr 1fr; gap: 10px 20px; } .portrait .chiffres { font-size: 12px; } .portrait .chiffres b { font-size: 16px; } .cases.types { gap: 6px; } .types .filtre { min-height: 40px; } .qui, .force, .portrait { gap: 9px; } .photo .im { width: 64px; font-size: 22px; } .photo > div { flex-direction: row; align-items: center; }
-  .carte.neuf { flex-direction: row; text-align: left; gap: 9px; } .carte.neuf .plus { width: 32px; background-size: 14px 3px, 3px 14px, auto; } .carte.neuf .texte { flex: 1; }
 }
 @media (max-width: 700px) and (min-height: 521px) {
   .athlete .corps { grid-template-columns: minmax(0, 1fr); gap: 20px; } .athlete .portrait { grid-column: auto; display: flex; order: -1; gap: 6px; padding-top: 10px; } .portrait .chiffres { align-self: stretch; } .portrait .chiffres b { font-size: 18px; } .choix.large:not(.parcours) .cherche { grid-column: span 2; } .athlete .portrait .toile svg { height: 200px; } .portrait .rang { display: none; }

@@ -11,10 +11,10 @@
   <link rel="preload" href="Commun/polices/anybody.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="Commun/css/plein.css">
   <style>
-    /* quatre portes, chacune une vue du monde : Jouer prend la moitié de l'écran et relance la dernière partie */
+    /* cinq portes, chacune une vue du monde : Jouer prend la moitié de l'écran et relance la dernière partie */
     body { display: flex; flex-direction: column; min-height: 100dvh; background: #181428; }
     .haut { position: absolute; z-index: 2; left: var(--bord); right: var(--bord); top: calc(2vh + env(safe-area-inset-top)); }
-    .portes { flex: 1; display: grid; grid-template-columns: 2.1fr 1fr 1fr 1fr; min-height: 0; }
+    .portes { flex: 1; display: grid; grid-template-columns: 2.1fr repeat(4, 1fr); min-height: 0; }
     .porte { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; padding: 3vw 2vw calc(3vw + env(safe-area-inset-bottom)); }
     .porte:first-child { padding-left: var(--bord); }
     .porte::before { content: ""; position: absolute; inset: 0; background: var(--vue) center / cover; transition: transform .6s cubic-bezier(.2, .7, .2, 1); }
@@ -22,19 +22,19 @@
     .porte:hover::before, .porte:focus-visible::before { transform: scale(1.05); }
     .porte:focus-visible { outline-offset: -6px; }
     .porte > * { position: relative; z-index: 1; }
-    .porte h2 { font-size: clamp(20px, 2.1vw, 34px); font-stretch: 105%; }
+    .porte h2 { font-size: clamp(17px, 1.75vw, 34px); font-stretch: 105%; }
     .porte:first-child h2 { font-size: clamp(34px, 6.4vw, 104px); font-stretch: 130%; }
     .porte p { margin: .4em 0 0; font-size: clamp(15px, 1.2vw, 19px); max-width: 34ch; text-wrap: pretty; }
     .porte .go { padding: 14px 26px; margin-top: 18px; width: max-content; min-height: 56px; }
     .porte:hover .go { background: #ff7f39; }
     @media (max-height: 520px) {
-      .porte p { font-size: 14px; line-height: 1.25; } .porte:first-child h2 { font-size: 46px; } .porte h2 { font-size: 18px; }
+      .porte p { font-size: 14px; line-height: 1.25; } .porte:first-child h2 { font-size: 46px; } .porte h2 { font-size: 14.5px; }
       .porte .go { min-height: 48px; padding: 8px 20px; margin-top: 10px; }
       .porte { padding-bottom: calc(28px + env(safe-area-inset-bottom)); }
     }
-    @media (max-height: 520px) and (max-width: 780px) { .porte h2 { font-size: 15px; } .porte { padding-inline: 12px 6px; } }
+    @media (max-height: 520px) and (max-width: 780px) { .porte h2 { font-size: 13px; } .porte:first-child h2 { font-size: 42px; } .porte { padding-inline: 10px 5px; } }
     @media (max-width: 700px) and (min-height: 521px) {
-      .portes { flex: 1 0 auto; grid-template-columns: 1fr; grid-template-rows: minmax(300px, 2.3fr) repeat(3, minmax(112px, 1fr)); }
+      .portes { flex: 1 0 auto; grid-template-columns: 1fr; grid-template-rows: minmax(300px, 2.3fr) repeat(4, minmax(104px, 1fr)); }
       .porte, .porte:first-child { padding: 16px 16px 14px; } .porte:last-child { padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
       .porte:not(:first-child)::after { background: linear-gradient(90deg, rgba(var(--nuit), .9), rgba(var(--nuit), .2)); }
       .porte:first-child h2 { font-size: 54px; } .porte h2 { font-size: 25px; } .porte p { font-size: 16px; }
@@ -63,6 +63,10 @@
     <a class="porte" href="Entrainer/index.html" style="--vue: url(Commun/img/monde/heros.jpg)">
       <h2>S’entraîner</h2>
       <p>Des séances qui deviennent des courses, et un plan pour ton objectif.</p>
+    </a>
+    <a class="porte" href="Editeur/index.html" style="--vue: url(Commun/img/monde/peloton.jpg)">
+      <h2>Éditeur</h2>
+      <p>Crée et modifie tes parcours et tes athlètes.</p>
     </a>
     <a class="porte" href="PaceYourRide/index.html" style="--vue: url(Commun/img/monde/marmottes.jpg)">
       <h2>Préparer</h2>

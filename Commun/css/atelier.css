@@ -59,8 +59,8 @@ h1, .hm-hero h1 { font-size: clamp(28px, 3.4vw, 46px); font-stretch: 125%; margi
 .prep .sections a { color: var(--ink-2); }
 /* ordinateur : tout est en vue ; le menu garde le reste (documentation, export, réinitialisation) */
 @media (min-width: 1000px) { .pages .ico { display: none; } }
-@media (min-width: 1240px) { .site-menu .large { display: none; } }
-@media (max-width: 1239px) { .prep .sections { display: none; } }
+@media (min-width: 1340px) { .site-menu .large { display: none; } }
+@media (max-width: 1339px) { .prep .sections { display: none; } }
 @media (max-width: 760px) { .sections { display: none; } }
 @media (min-width: 761px) { body:not(.prep) .site-menu .large { display: none; } }
 /* téléphone et tablette : les cinq pages de Préparer au bas de l'écran, sous le pouce */

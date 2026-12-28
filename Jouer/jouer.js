@@ -105,27 +105,7 @@
     D.toast(r.error ? `Étape gardée sur cet appareil. Dropbox : ${r.error}` : 'Étape ajoutée à tes parcours.', r.error ? 'error' : undefined);
   }
 
-  const Par = PYR.jouerParcours({ S, h, svg: D.svg, ico, set, open: (a, b) => open(a, b), render: () => render(), segments, sources, profile: (it) => routeInfo(it).pr, info: routeInfo, view: routeView, clean: cleanName, keep: keepStage, fmt, edit: (it) => editRoute(it), tools });
-
-  /* ---------- créer et modifier (jouer-editeur.js, jouer-carte.js) ---------- */
-
-  const Ed = PYR.jouerEditeur;
-  /** Ouvre un éditeur par-dessus l'écran. La maquette rend la carte graphique pendant ce temps ; au retour, on retrouve l'élément choisi. */
-  function editing(start, done) {
-    S.edit = true; relief();
-    start({ done, closed: () => { S.edit = false; relief(); if (document.activeElement === document.body) { const b = $('.op [aria-pressed=true]'); if (b) b.focus({ preventScroll: true }); } } });
-  }
-  const chosen = (it) => { S.sub = 'miens'; S.q = ''; set({ route: it ? it.id : '' }); };
-  function editRoute(it) {
-    const near = (it ? [] : C.items('route')).map((x) => L.routeChains(x.data)[0]).find((c) => c && c.length);
-    editing((o) => PYR.jouerCarte.open(Object.assign(o, { item: it, from: near && [near[0][0], near[0][1]] })), chosen);
-  }
-  const editRider = (it) => editing((o) => Ed.athlete(Object.assign(o, { item: it })), (x) => { S.q = ''; pickRider(x ? x.id : ''); });
-  /** Ce qu'on peut faire du parcours choisi ; un parcours du jeu ne se change pas, on en modifie une copie. */
-  function tools(it) {
-    const own = Ed.mine('route', it), b = (text, act) => h('button', { type: 'button', class: 'filtre', onclick: act }, text);
-    return [b(own ? 'Modifier' : 'Modifier une copie', () => editRoute(it)), own ? b('Dupliquer', async () => chosen(await Ed.copy('route', it))) : null, own ? b('Supprimer', async () => { if (await Ed.erase('route', it)) chosen(null); }) : null];
-  }
+  const Par = PYR.jouerParcours({ S, h, svg: D.svg, ico, set, open: (a, b) => open(a, b), render: () => render(), segments, sources, profile: (it) => routeInfo(it).pr, info: routeInfo, view: routeView, clean: cleanName, keep: keepStage, fmt });
 
   function panelRoute() {
     if (seance()) return panelSeance();
@@ -151,7 +131,7 @@
   /** Tes coureurs (Préparer), ou « Toi » quand il n'y en a pas. */
   function mineRows() {
     const mine = C.items('athlete').map((it) => ({ id: it.id, name: riderName(it), say: riderSay(it), photoSrc: it.data.rider && it.data.rider.avatar, letters: initials(riderName(it)), fiche: { rider: it.data.rider || {}, who: 'Ton coureur' } }));
-    return mine.length ? mine : [{ id: '', name: 'Toi', say: '72 kg, 250 W au seuil', letters: 'Toi', fiche: { rider: TOI, who: 'Profil par défaut : touche Modifier' } }];
+    return mine.length ? mine : [{ id: '', name: 'Toi', say: '72 kg, 250 W au seuil', letters: 'Toi', fiche: { rider: TOI, who: 'Profil par défaut' } }];
   }
   /** Un coureur du World Tour ; k : sa fiche de pistard, s'il court aussi sur piste (au vélodrome, c'est elle qui compte). */
   const proRow = (it, k) => ({ id: it.id, name: it.name, say: proSay(it), letters: initials(it.name), color: PYR.pros.TEAM_COLORS[it.pro.team], photo: it.name,
@@ -185,9 +165,7 @@
     const all = allRiders(t ? null : k ? k.road || k.id : cur ? cur.id : '');
     return {
       title: 'Choisis ton coureur', say: t ? `${t.name} : tu mènes ${S.p.team.riders.length || 8} ${t.sex === 'f' ? 'coureuses' : 'coureurs'}.` : k ? `${k.name}. ${Pi.row(k).say}.` : `${riderName(cur)}. ${cur ? riderSay(cur) : '72 kg, 250 W au seuil'}.`, bg: Pi.on() ? 'velodrome' : t ? 'peloton' : 'heros', kind: 'carrousel',
-      extra: () => h('div', { class: 'rangs filtres' }, filterButton(all), FT.pill(Tri, 0, () => S.refill(0)), Pi.on() ? null : h('button', { type: 'button', class: 'filtre' + (t ? ' mis' : ''), onclick: () => open('coureur', 'equipes') }, 'Équipe entière'),
-        t ? null : h('button', { type: 'button', class: 'filtre', onclick: () => editRider(k || cur) }, k || (cur && !Ed.mine('athlete', cur)) ? 'Modifier une copie' : 'Modifier')),
-      head: { name: 'Nouveau coureur', say: 'Son poids, son profil, son niveau', act: () => editRider(null) },
+      extra: () => h('div', { class: 'rangs filtres' }, filterButton(all), FT.pill(Tri, 0, () => S.refill(0)), Pi.on() ? null : h('button', { type: 'button', class: 'filtre' + (t ? ' mis' : ''), onclick: () => open('coureur', 'equipes') }, 'Équipe entière')),
       search: 'Chercher un coureur', count: true, order: (l) => FT.sort(l, Tri), test: (o) => (o.fiche ? FT.match(o.fiche, Fil) : !FT.active(Fil)),
       none: () => [h('p', null, 'Aucun coureur ne correspond.'), h('button', { type: 'button', class: 'filtre', onclick: () => { FT.clear(Fil); S.q = ''; render(); } }, 'Retirer les filtres')],
       opts: all,
@@ -314,7 +292,7 @@
   }
   /** Le parcours choisi en 3D, tant que ce choix est ouvert ; la liste s'affiche d'abord, le terrain se calcule après. */
   function relief() {
-    const it = S.tab === 'route' && !S.frame && !S.edit && !M3.no && !Pi.on() && S.sub !== 'piste' && !seance() ? P.route(S.p) : null, { it: all, from } = it ? Par.whole(it) : {}, pr = it && C.profileOf(all);
+    const it = S.tab === 'route' && !S.frame && !M3.no && !Pi.on() && S.sub !== 'piste' && !seance() ? P.route(S.p) : null, { it: all, from } = it ? Par.whole(it) : {}, pr = it && C.profileOf(all);
     if (!pr) { if (M3.box) closeRelief(); return; }
     document.body.classList.add('maquette');
     if (!M3.box) { M3.box = h('div', { class: 'relief' }, h('div', { class: 'legende' }, h('span', { class: 'gris' }, h('u'), 'non couru'), h('span', null, 'Pente'), [[-0.05, 'descente'], [0, '0 à 3 %'], [0.05, '3 à 6 %'], [0.08, '6 à 9 %'], [0.1, '9 à 12 %'], [0.15, 'plus']].map(([g, t]) => h('span', null, h('u', { style: { background: `rgb(${PYR.routeThumb.gradeColor(g).map((c) => Math.round(255 * c)).join(',')})` } }), t)))); $('#fond').append(M3.box); }
@@ -485,12 +463,6 @@
     return b;
   }
 
-  /** En tête d'un carrousel : la carte qui en crée une autre. */
-  function newCard(o, small) {
-    const b = h('button', { type: 'button', class: (small ? 'carte' : 'fiche') + ' neuf', 'data-o': 'nouveau', onclick: () => { if (!b.dataset.glisse) o.act(); } }, h('span', { class: 'plus', 'aria-hidden': 'true' }), h('span', { class: 'texte' }, h('b', { class: 'nom' }, o.name), h('small', null, o.say)));
-    return b;
-  }
-
   function render() {
     const v = PANELS[S.tab](), box = $('#choix'), act = document.activeElement, keep = act && act.dataset ? { o: act.dataset.o, k: act.dataset.k } : {}, list = $('.op', box), rail = $('.puces', box), railX = rail ? rail.scrollLeft : 0, vue = S.tab + '/' + (v.vue || S.sub), same = list && box.dataset.vue === vue, top = same ? list.scrollTop : -1, left = same ? list.scrollLeft : -1, bande = v.kind === 'bande', car = bande || v.kind === 'carrousel', into = bande ? h('div', { class: 'infos' }) : box;
     // le parcours : ses réglages à gauche, la maquette à droite, les cartes en bande dessous
@@ -504,7 +476,7 @@
     const extra = v.extra && v.extra(); if (extra) into.append(extra);
     box.classList.toggle('large', car); box.classList.toggle('parcours', bande);
     const op = h('div', { class: 'op' + (bande ? ' carrousel' : '') + (v.kind ? ' ' + v.kind : '') });
-    const fill = () => { const q = plain(S.q), who = v.test ? v.opts.filter(v.test) : v.opts, c = $('.cherche', box); D.clear(op); if (v.count && c) c.placeholder = `Chercher (${who.filter((o) => o.fiche).length})`; const l = (v.order ? v.order(who) : who).filter((o) => (q ? !o.head && !o.links && plain(o.name + ' ' + o.say + ' ' + (o.find || '')).includes(q) : !o.hidden)); if (v.head && !q && l.length) op.append(newCard(v.head, bande)); for (const o of l) op.append(car && o.fiche ? Fi.card(o) : o.carte ? Par.card(o) : option(o)); if (!l.length && v.none) op.append(h('div', { class: 'rien' }, v.none())); else if (!l.length) op.append(h('p', null, v.empty || 'Rien à ce nom.')); };
+    const fill = () => { const q = plain(S.q), who = v.test ? v.opts.filter(v.test) : v.opts, c = $('.cherche', box); D.clear(op); if (v.count && c) c.placeholder = `Chercher (${who.filter((o) => o.fiche).length})`; const l = (v.order ? v.order(who) : who).filter((o) => (q ? !o.head && !o.links && plain(o.name + ' ' + o.say + ' ' + (o.find || '')).includes(q) : !o.hidden)); for (const o of l) op.append(car && o.fiche ? Fi.card(o) : o.carte ? Par.card(o) : option(o)); if (!l.length && v.none) op.append(h('div', { class: 'rien' }, v.none())); else if (!l.length) op.append(h('p', null, v.empty || 'Rien à ce nom.')); };
     if (v.search) (car ? $('.rangs', box) : box).insertBefore(h('input', { class: 'cherche', type: 'search', placeholder: v.search, 'aria-label': v.search, value: S.q, oninput: (e) => { S.q = e.target.value; S.refill(); } }), car && !bande ? $('.rangs > button', box) : null);
     else S.q = '';
     S.refill = (left = -1) => { fill(); if (car) S.car.start(op, left); };
@@ -625,7 +597,7 @@
   }
   const back = () => { const v = PANELS[S.tab](); if (v.back) open(...(v.back === true ? ['coureur'] : v.back.slice(1))); else if (S.sub && S.tab !== 'reglages') open(S.tab); else if (S.tab === 'reglages') open('route'); };
   function onKey(e) {
-    if (S.frame || Ed.opened() || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (S.frame || FT.opened() || e.altKey || e.ctrlKey || e.metaKey) return;
     const typing = e.target.tagName === 'INPUT', pick = e.target.tagName === 'SELECT';
     if (pick && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) return;          // une liste ouverte ou non : ses valeurs
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') move(0, e.key === 'ArrowUp' ? -1 : 1);
@@ -639,14 +611,14 @@
     if (el && el.tagName === 'SELECT') { el.selectedIndex = (el.selectedIndex + 1) % el.options.length; el.dispatchEvent(new Event('change')); } else if (el) el.click();
   }
   const PAD = { 12: () => move(0, -1), 13: () => move(0, 1), 14: () => move(-1, 0), 15: () => move(1, 0), 0: () => press(document.activeElement), 1: back, 9: () => go() };
-  const PAD_PAGE = { 12: 'up', 13: 'down', 14: 'left', 15: 'right', 0: 'A', 1: 'B' };          // une page est ouverte par-dessus l'écran : filtres, éditeurs
+  const PAD_PAGE = { 12: 'up', 13: 'down', 14: 'left', 15: 'right', 0: 'A', 1: 'B' };          // la page des filtres est ouverte
   let padPrev = [];
   function pollPad() {
     if (S.frame || !navigator.getGamepads) return;
     const gp = Array.from(navigator.getGamepads() || []).find((p) => p && p.connected);
     const now = gp ? gp.buttons.map((b) => b.pressed) : [];
-    const page = Ed.opened() ? PAD_PAGE : null, padOf = FT.opened() ? FT : Ed;
-    for (const i of Object.keys(PAD)) if (now[i] && !padPrev[i]) { if (!page) PAD[i](); else if (page[i]) padOf.pad(page[i], press); }
+    const page = FT.opened() ? PAD_PAGE : null;
+    for (const i of Object.keys(PAD)) if (now[i] && !padPrev[i]) { if (!page) PAD[i](); else if (page[i]) FT.pad(page[i], press); }
     padPrev = now;
   }
 

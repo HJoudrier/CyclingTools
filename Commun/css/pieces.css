@@ -1,0 +1,52 @@
+/* author : Hugo Joudrier-Faure */
+/* Wattlas : ce que l'écran de jeu (Jouer/) et l'éditeur (Editeur/) ont en commun, en plus de plein.css : recherche, boutons à choix, pages posées par-dessus l'écran,
+ * toile des compétences d'un athlète, maquette d'un parcours. Chargé avant la feuille de chaque page. */
+.cherche { width: 100%; min-height: 48px; padding: 0 16px; border-radius: 12px; border: 2px solid rgba(255, 255, 255, .5); background: var(--carte); margin-bottom: 8px; }
+.cherche::placeholder { color: rgba(255, 255, 255, .8); }
+.segments { display: inline-flex; padding: 3px; border-radius: 14px; background: var(--carte); border: 2px solid rgba(255, 255, 255, .5); }
+.segments button { min-height: 42px; padding: 0 clamp(12px, 1.3vw, 20px); border-radius: 10px; font-weight: 800; font-size: clamp(14px, 1.1vw, 17px); }
+.segments [aria-pressed=true] { background: #fff; color: var(--encre); }
+.filtre { min-height: 46px; padding: 0 12px; border-radius: 12px; border: 2px solid rgba(255, 255, 255, .5); background: var(--carte); color: #fff; font: inherit; font-weight: 700; font-size: clamp(14px, 1.1vw, 17px); white-space: nowrap; cursor: pointer; }
+.filtre.mis { background-color: #fff; color: var(--encre); border-color: #fff; }
+
+/* toile des compétences */
+.gr-ring, .gr-axis { fill: none; stroke: rgba(255, 255, 255, .26); stroke-width: .7; } .gr-out { stroke: rgba(255, 255, 255, .6); }
+.gr-ref { fill: none; stroke: #fff; stroke-width: 1; stroke-dasharray: 3 3; opacity: .75; }
+.gr-area { fill: var(--feu); fill-opacity: .42; stroke: var(--feu); stroke-width: 1.8; stroke-linejoin: round; }
+.gr-dot { fill: var(--feu); } .gr-dot.gr-top { fill: #ffd23f; }
+.gr-lbl { font-size: 10px; fill: #fff; } .gr-lbl.gr-top { font-weight: 800; fill: #ffd23f; } .gr-val { font-weight: 800; }
+
+/* maquette : la vue 3D et les noms posés dessus (route-relief.js) */
+.relief-vue { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; } .relief-vue:active { cursor: grabbing; }
+.relief-noms { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.relief-noms span { position: absolute; left: 0; top: 0; display: grid; justify-items: center; max-width: 190px; padding: 3px 9px 4px; border-radius: 8px; background: rgba(var(--nuit), .82); text-align: center; line-height: 1.15; opacity: 0; }
+.relief-noms .vu { opacity: 1; }
+.relief-noms span::after { content: ""; position: absolute; left: 50%; bottom: -8px; width: 2px; height: 8px; background: #fff; }
+.relief-noms b { font-size: 13px; font-weight: 800; } .relief-noms small { font-size: 12px; }
+.relief-noms .debut { background: #1d6b35; } .relief-noms .fin { background: #b01f1f; }
+
+/* une page par-dessus l'écran : trois colonnes, deux sur un téléphone couché, une debout */
+.page-filtres { width: min(1180px, 94vw); height: min(780px, 92dvh); max-width: none; max-height: none; margin: auto; padding: 0; border: 0; border-radius: 22px; background: #251f3e; color: #fff; font: inherit; overflow: hidden; }
+.page-filtres[open] { display: flex; flex-direction: column; } .page-filtres::backdrop { background: rgba(var(--nuit), .72); }
+.page-filtres header { display: flex; align-items: center; justify-content: space-between; padding: 14px 24px; } .page-filtres h2 { margin: 0; font-family: var(--titre); font-weight: 850; font-stretch: 115%; font-size: 26px; }
+.page-filtres header button:disabled { opacity: .4; cursor: default; }
+.page-filtres .corps { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 4px 24px 18px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 36px; align-content: start; }
+.page-filtres footer { padding: 12px 24px; } .page-filtres .voir { display: grid; place-items: center; width: 100%; min-height: 54px; border-radius: 14px; background: var(--feu); color: var(--encre); font-weight: 800; font-size: 19px; } .page-filtres .voir.vide { background: #fff; }
+.page-filtres fieldset { position: relative; border: 0; margin: 0 0 20px; padding: 0; min-width: 0; } .page-filtres legend { padding: 0; margin-bottom: 8px; font-weight: 800; font-size: 18px; }
+.page-filtres p { margin: 0 0 8px; font-size: 14px; line-height: 1.35; color: rgba(255, 255, 255, .85); }
+.page-filtres .tout { position: absolute; right: 0; top: -39px; min-height: 40px; padding: 0 2px; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.cases { display: flex; flex-wrap: wrap; gap: 8px; }
+.cases label { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 14px 0 11px; border-radius: 12px; background: rgba(255, 255, 255, .1); font-weight: 600; font-size: 15px; cursor: pointer; -webkit-user-select: none; user-select: none; }
+.cases label:has(:checked) { background: rgba(255, 255, 255, .22); } .cases input { width: 20px; height: 20px; margin: 0; accent-color: var(--feu); cursor: pointer; }
+.cases label:has(:focus-visible) { outline: 3px solid #fff; outline-offset: 2px; } .cases input:focus-visible { outline: none; }
+.seuil { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; padding: 3px 0; font-size: 15px; } .seuil output { font-weight: 700; opacity: .8; } .seuil.mis output { color: #ffd23f; opacity: 1; }
+.seuil input { grid-column: span 2; width: 100%; height: 34px; margin: 0; accent-color: var(--feu); cursor: pointer; touch-action: pan-y; }
+.page-filtres .tri { width: 100%; }
+@media (max-width: 1000px) { .page-filtres .corps { grid-template-columns: 1fr 1fr; } .corps > :first-child { grid-row: span 2; } }
+@media (max-width: 1000px), (max-height: 520px) { .page-filtres { width: 100vw; height: 100dvh; border-radius: 0; } }
+@media (max-height: 520px) {
+  .page-filtres header { padding: 6px var(--bord); } .page-filtres h2 { font-size: 20px; } .page-filtres .corps { padding: 6px var(--bord) 10px; } .page-filtres footer { padding: 6px var(--bord) 8px; } .page-filtres .voir { min-height: 44px; font-size: 17px; }
+}
+@media (max-width: 700px) and (min-height: 521px) {
+  .page-filtres .corps { grid-template-columns: 1fr; padding-inline: 18px; } .corps > :first-child { grid-row: auto; } .page-filtres :is(header, footer) { padding-inline: 18px; }
+}

@@ -1,18 +1,18 @@
 /* author : Hugo Joudrier-Faure */
-/* Tests de l'éditeur de parcours de l'écran de jeu, côté tracé (Jouer/jouer-trace.js) : la route connue ne bouge pas, ce qui est posé dessus la suit. */
+/* Tests de l'éditeur de parcours, côté tracé (Editeur/editeur-trace.js) : la route connue ne bouge pas, ce qui est posé dessus la suit. */
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');
 const { PYR, makeProfile } = require('./helpers.js');
-for (const f of ['Commun/js/engine/classif.js', 'Commun/js/core/library.js', 'Commun/js/ui/services.js', 'Jouer/jouer-trace.js']) require(path.join(__dirname, '..', f));
+for (const f of ['Commun/js/engine/classif.js', 'Commun/js/core/library.js', 'Commun/js/ui/services.js', 'Editeur/editeur-trace.js']) require(path.join(__dirname, '..', f));
 const { haversine } = PYR.util;
 
 const later = () => new Promise((r) => setTimeout(r, 5));
 /** Un service de route : deux points → la droite entre eux, avec un crochet si detour, à 100 m d'altitude. */
 function editor(data, detour) {
   const log = { asked: 0, warn: [] };
-  const T = PYR.jouerTrace.create(data, { changed() {}, warn: (w) => log.warn.push(w), fill: async (c) => c.forEach((p) => { p[2] = 100; }),
+  const T = PYR.editeurTrace.create(data, { changed() {}, warn: (w) => log.warn.push(w), fill: async (c) => c.forEach((p) => { p[2] = 100; }),
     route: async (a, b, mode) => { log.asked++; const mid = [(a.lat + b.lat) / 2, (a.lng + b.lng) / 2 + (detour || 0), 100]; return { mode, coords: [[a.lat, a.lng, 100], mid, [b.lat, b.lng, 100]] }; } });
   return { T, log };
 }
@@ -82,6 +82,6 @@ test('tracé : un parcours du jeu reste un lieu inventé tant qu’il en garde u
 });
 
 test('tracé : service en panne, la route file droit et on le dit', async () => {
-  const log = [], T = PYR.jouerTrace.create(null, { changed() {}, warn: (w) => log.push(w), route: async () => { throw new Error('réseau'); }, fill: async () => { throw new Error('réseau'); } });
+  const log = [], T = PYR.editeurTrace.create(null, { changed() {}, warn: (w) => log.push(w), route: async () => { throw new Error('réseau'); }, fill: async () => { throw new Error('réseau'); } });
   T.add(P(0)); T.add(P(2)); await later(); assert.deepEqual(log, ['route']); near(T.length, 2000, 5); assert.equal(T.pending, 0); assert.ok(T.data('x').route.legs[0].eleMissing);
 });

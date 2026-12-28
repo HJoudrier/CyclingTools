@@ -1,12 +1,12 @@
 /* author : Hugo Joudrier-Faure */
-/* Wattlas, écran de jeu — l'éditeur de parcours : on touche la carte, la route se trace en suivant les rues ; dessous, le profil et un curseur pour y poser
- * un sprint, une côte, un secteur pavé, ou faire commencer et finir le parcours là. Le tracé lui-même est dans jouer-trace.js (sans DOM).
- *   PYR.jouerCarte.open({ item, from, done, closed })   // item : le parcours à modifier (null : un nouveau) ; from : où ouvrir la carte ; done(élément enregistré)
- * Au clavier et à la manette : la carte se déplace avec les flèches, Entrée ou A pose un point sous la croix du milieu, B en sort. */
+/* Wattlas, éditeur — la page d'un parcours : on touche la carte, la route se trace en suivant les rues ; dessous, le profil et un curseur pour y poser
+ * un sprint, une côte, un secteur pavé, ou faire commencer et finir le parcours là. Le tracé lui-même est dans editeur-trace.js (sans DOM).
+ *   PYR.editeurCarte.open({ item, from, done, closed })   // item : le parcours à modifier (null : un nouveau) ; from : où ouvrir la carte ; done(élément enregistré)
+ * Au clavier : la carte se déplace avec les flèches, Entrée pose un point sous la croix du milieu. */
 (function (PYR) {
   'use strict';
 
-  const U = PYR.util, D = PYR.dom, S = PYR.services, E = PYR.jouerEditeur, L = globalThis.L, { h, svg, $ } = D, fmt = U.fmt;
+  const U = PYR.util, D = PYR.dom, S = PYR.services, E = PYR.editeurAthlete, L = globalThis.L, { h, svg, $ } = D, fmt = U.fmt;
   const OSM = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
   const MAPS = [
     ['Plan', 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { subdomains: 'abcd', maxZoom: 20, attribution: OSM + ' &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>' }],
@@ -36,7 +36,7 @@
   function open({ item, from, done, closed }) {
     const own = E.mine('route', item), name = h('input', { type: 'text', class: 'nom', maxlength: 60, value: item ? E.plainName(item) : '', placeholder: 'Nom du parcours', autocomplete: 'off', 'aria-label': 'Nom du parcours', oninput: () => { named = true; } });
     let named = false, map = null, cursor = -1, base = 0, tiles = null, drawn = null, dot = null, warned = 0;
-    const T = PYR.jouerTrace.create(item ? (item.demo ? Object.assign({}, item.data, { route: Object.assign({}, item.data.route, { fiction: true }) }) : item.data) : null, { route: S.route, fill: S.completeElevations, changed: () => refresh(), warn: (w) => { if (Date.now() - warned < 4000) return; warned = Date.now(); D.toast(w === 'route' ? 'Le calcul de la route ne répond pas : ce tronçon est tracé tout droit.' : 'Altitude indisponible : une partie du parcours sera plate.', 'error'); } });
+    const T = PYR.editeurTrace.create(item ? (item.demo ? Object.assign({}, item.data, { route: Object.assign({}, item.data.route, { fiction: true }) }) : item.data) : null, { route: S.route, fill: S.completeElevations, changed: () => refresh(), warn: (w) => { if (Date.now() - warned < 4000) return; warned = Date.now(); D.toast(w === 'route' ? 'Le calcul de la route ne répond pas : ce tronçon est tracé tout droit.' : 'Altitude indisponible : une partie du parcours sera plate.', 'error'); } });
 
     /* ---------- la page ---------- */
 
@@ -79,9 +79,7 @@
     function fit() { const l = line().concat(T.wps.map((w) => [w.lat, w.lng])); if (l.length > 1) map.fitBounds(L.latLngBounds(l), { padding: [36, 36], maxZoom: 16, animate: false }); else if (l.length) map.setView(l[0], 14); }
     map.setView(from || [46.6, 2.5], from ? 13 : 6); if (T.wps.length) fit();
     map.on('click', (e) => T.add(e.latlng));
-    const pan = (key) => { const d = { left: [-90, 0], right: [90, 0], up: [0, -90], down: [0, 90] }[key]; if (d) map.panBy(d); return !!d; };
     canvas.addEventListener('keydown', (e) => { if (e.target === canvas && e.key === 'Enter') { e.preventDefault(); T.add(map.getCenter()); } });
-    canvas.padKey = (key) => { if (key === 'A') T.add(map.getCenter()); else if (key === 'B') name.focus(); else return pan(key); return true; };
 
     const pin = (cls, size) => L.divIcon({ className: 'epingle ' + cls, iconSize: [size, size], html: '<i></i>' });
     /** Un point de passage : on le glisse, ou on le touche pour ce qu'il propose. */
@@ -191,5 +189,5 @@
     return { box, trace: T, get map() { return map; } };
   }
 
-  PYR.jouerCarte = { open };
+  PYR.editeurCarte = { open };
 })(globalThis.PYR = globalThis.PYR || {});

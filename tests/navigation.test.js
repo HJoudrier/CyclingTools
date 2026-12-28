@@ -14,7 +14,7 @@ const WORK = [...PREP, ...SETUP, 'Compteur/index.html'];
 const views = (html) => { const m = /data-vues="([^"]+)"/.exec(html); return m ? m[1].split('|').map((v) => v.split(':')[0]) : []; };
 
 test('chaque lien mène à une page qui existe, et son ancre à une vue ou à un élément de cette page', () => {
-  for (const f of ['index.html', ...WORK, 'VirtualRide3DRealiste/course.html']) {
+  for (const f of ['index.html', 'Editeur/index.html', ...WORK, 'VirtualRide3DRealiste/course.html']) {
     for (const [, href] of read(f).matchAll(/<a [^>]*href="([^"]+)"/g)) {
       if (/^(https?:|mailto:)/.test(href)) continue;
       const [url, hash] = href.split('#'), target = url ? path.posix.join(path.posix.dirname(f), url.split('?')[0]) : f;
@@ -32,7 +32,7 @@ test('la même navigation partout : les autres parties de Wattlas depuis chaque 
     for (const id of ['btn-menu', 'site-menu']) assert.ok(html.includes(`id="${id}"`), `${f} : ${id}`);
     const nav = /<nav class="sections"[\s\S]*?<\/nav>/.exec(html);
     assert.ok(nav, f);
-    for (const to of ['Jouer', 'Entrainer', 'Compteur']) assert.ok(nav[0].includes(`../${to}/index.html`), `${f} → ${to}`);
+    for (const to of ['Jouer', 'Entrainer', 'Editeur', 'Compteur']) assert.ok(nav[0].includes(`../${to}/index.html`), `${f} → ${to}`);
   }
   const pages = PREP.map((f) => /<nav class="pages"[\s\S]*?<\/nav>/.exec(read(f))[0]);
   for (const [i, nav] of pages.entries()) {

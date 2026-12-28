@@ -1,19 +1,18 @@
 /* author : Hugo Joudrier-Faure */
-/* Wattlas, écran de jeu — créer et modifier sans quitter le jeu : les pages posées par-dessus l'écran, la question avant d'effacer, et l'éditeur d'athlète.
- * L'éditeur de parcours est dans jouer-carte.js. Tout s'enregistre dans la bibliothèque commune (lib-cache.js : put, remove).
- *   const E = PYR.jouerEditeur;
+/* Wattlas, éditeur — les pages posées par-dessus l'écran, la question avant d'effacer, l'enregistrement dans la bibliothèque, et la page d'un athlète.
+ * La page d'un parcours est dans editeur-carte.js. Tout s'enregistre dans la bibliothèque commune (lib-cache.js : put, remove).
+ *   const E = PYR.editeurAthlete;
  *   E.page({ cls, title, head, body, foot, dirty, closed }) → la page (<dialog>), avec .quit(force) ;  E.ask(question, oui) → promesse de vrai ou faux ;
- *   E.athlete({ item, done }) ;  E.copy(kind, item), E.erase(kind, item) → promesses ;  E.opened(), E.pad(touche, press) : la manette dans la page du dessus. */
+ *   E.athlete({ item, done }) ;  E.copy(kind, item), E.erase(kind, item) → promesses. */
 (function (PYR) {
   'use strict';
 
   const U = PYR.util, D = PYR.dom, C = PYR.libCache, F = PYR.forge, { h } = D, fmt = U.fmt;
-  const clone = (x) => JSON.parse(JSON.stringify(x));
+  const clone = (x) => JSON.parse(JSON.stringify(x)), division = (d) => d.label.replace(/ \(.*/, '');
 
   /* ---------- pages ---------- */
 
   const top = () => Array.from(document.querySelectorAll('dialog[open]')).pop() || null;
-  const opened = () => !!top();
   /** Les messages passent sur la page du dessus : une page ouverte cache tout le reste de l'écran. */
   const host = () => { const t = document.getElementById('toasts'); if (t) (top() || document.body).append(t); };
 
@@ -38,17 +37,6 @@
       document.body.append(box); box.showModal(); host();
     });
   }
-  /** Manette : haut et bas passent d'un réglage à l'autre, gauche et droite règlent un curseur, A valide (press), B ferme. La carte prend ses touches elle-même. */
-  function pad(key, press) {
-    const box = top(), act = document.activeElement;
-    if (act && act.padKey && act.padKey(key)) return;
-    if (key === 'B') { if (box.quit) box.quit(); else box.close(); return; }
-    if (key === 'A') { press(act); return; }
-    if ((key === 'left' || key === 'right') && act && act.type === 'range') { if (key === 'left') act.stepDown(); else act.stepUp(); act.dispatchEvent(new Event('input')); return; }
-    const l = Array.from(box.querySelectorAll('button, input, select, [tabindex="0"]')).filter((x) => !x.disabled && x.type !== 'file' && x.offsetParent && !x.closest('.leaflet-pane, .leaflet-control')), i = l.indexOf(act);
-    const n = l[U.clamp(i + (key === 'up' || key === 'left' ? -1 : 1), 0, l.length - 1)]; if (n) { n.focus(); n.scrollIntoView({ block: 'nearest' }); }
-  }
-
   /* ---------- la bibliothèque ---------- */
 
   const plainName = (it) => String(it.name || '').replace(/\s*·\s*projet en cours$/i, '').trim();
@@ -63,11 +51,11 @@
   }
   async function copy(kind, item) {
     const free = C.freeName(kind, plainName(item)), r = await C.put(kind, '', free, named(kind, free, item.data));
-    said(r, `« ${free} » est dans tes ${kind === 'route' ? 'parcours' : 'coureurs'}.`);
+    said(r, `« ${free} » est dans tes ${kind === 'route' ? 'parcours' : 'athlètes'}.`);
     return r.item;
   }
   async function erase(kind, item) {
-    if (!await ask(`Supprimer « ${plainName(item)} » de tes ${kind === 'route' ? 'parcours' : 'coureurs'} ?`, 'Supprimer')) return false;
+    if (!await ask(`Supprimer « ${plainName(item)} » de tes ${kind === 'route' ? 'parcours' : 'athlètes'} ?`, 'Supprimer')) return false;
     said(await C.remove(kind, item.id), `« ${plainName(item)} » est supprimé.`);
     return true;
   }
@@ -109,7 +97,7 @@
 
     const go = h('button', { type: 'button', class: 'voir', onclick: async () => {
       go.disabled = true;
-      try { const it = await save('athlete', item, R.name || C.freeName('athlete', 'Coureur'), { rider: R }); box.quit(true); done(it); } catch (e) { D.toast('Le coureur n’a pas pu être enregistré.', 'error'); go.disabled = false; }
+      try { const it = await save('athlete', item, R.name || C.freeName('athlete', 'Athlète'), { rider: R }); box.quit(true); done(it); } catch (e) { D.toast('L’athlète n’a pas pu être enregistré.', 'error'); go.disabled = false; }
     } }, own || !item ? 'Enregistrer' : 'Enregistrer ma copie');
     const tools = own ? [h('button', { type: 'button', class: 'filtre', onclick: async () => { const it = await copy('athlete', { name: R.name, data: { rider: R } }); box.quit(true); done(it); } }, 'Dupliquer'), h('button', { type: 'button', class: 'filtre', onclick: async () => { if (await erase('athlete', item)) { box.quit(true); done(null); } } }, 'Supprimer')] : [];
 
@@ -123,7 +111,7 @@
       levelSay.textContent = `${V.level} sur 100`;
       for (const p of powers) p.show(a, busy);
       D.clear(web).append(PYR.libPick.radarSvg(s)); web.firstChild.setAttribute('viewBox', '-3 12 246 150');
-      rank.textContent = `${PYR.jouerFiltres.division(s.division)}. La toile compare ${f ? 'cette coureuse' : 'ce coureur'} à cette catégorie.`;
+      rank.textContent = `${division(s.division)}. La toile compare cet athlète à cette catégorie.`;
       D.clear(numbers).append(...[[fmt(m.ftpKg, 1), 'W/kg'], [fmt(m.ftp), 'W au seuil'], [fmt(m.p5s), 'W sur 5 s']].map(([v, u]) => h('span', null, h('b', null, v), ' ' + u)));
       wipe.hidden = !real || !forged;
     }
@@ -135,11 +123,11 @@
       h('div', { class: 'force' }, h('h3', null, 'Profil'), types, h('label', { class: 'seuil' }, h('span', null, 'Niveau, du débutant au meilleur du monde'), levelSay, level), wipe,
         h('details', null, h('summary', null, 'Régler ses puissances'), powers.map((p) => p.el))),
       h('div', { class: 'portrait' }, web, numbers, rank));
-    const box = page({ cls: 'athlete', title: item ? (own ? 'Modifier le coureur' : 'Ta copie de ' + plainName(item)) : 'Nouveau coureur', body, dirty: touched, closed, foot: [h('button', { type: 'button', class: 'filtre', onclick: () => box.quit() }, 'Annuler'), ...tools, go] });
+    const box = page({ cls: 'athlete', title: item ? (own ? 'Modifier l’athlète' : 'Ta copie de ' + plainName(item)) : 'Nouvel athlète', body, dirty: touched, closed, foot: [h('button', { type: 'button', class: 'filtre', onclick: () => box.quit() }, 'Annuler'), ...tools, go] });
     show();
     (item ? go : name).focus({ preventScroll: true });
     return box;
   }
 
-  PYR.jouerEditeur = { page, ask, pad, opened, athlete, save, copy, erase, mine, plainName, segs };
+  PYR.editeurAthlete = { page, ask, athlete, save, copy, erase, mine, plainName, segs };
 })(globalThis.PYR = globalThis.PYR || {});

@@ -7,8 +7,9 @@
  *   piste     VirtualRide3DRealiste/piste.html  la course dans le vélodrome (keirin, omnium, course aux points…)
  *   compteur  Compteur/       le compteur de la vraie sortie
  *   jouer     Jouer/          l'écran de jeu : parcours, coureur, tenue et vélo, adversaires, style, pédales et réglages ; il ouvre la course du style choisi
+ *   editeur   Editeur/        l'éditeur : créer et modifier ses parcours et ses athlètes, ouvert depuis l'accueil et le menu du site
  *   biblio    PaceYourRide/bibliotheque.html  mes parcours et mes coureurs, pour toutes les applications
- *   portail   (racine)        la page d'accueil : les quatre portes (jouer, s'entraîner, préparer, rouler)
+ *   portail   (racine)        la page d'accueil : les cinq portes (jouer, s'entraîner, éditeur, préparer, rouler)
  * La page dit laquelle elle est avec l'attribut data-app de la balise qui charge ce fichier, en fin de corps :
  *   <script src="../Commun/js/boot.js" data-app="jeu3dr"></script>
  * PYR.root : adresse de la racine du site (avec la barre finale) ; PYR.appId, PYR.appDir : l'application et son dossier ;
@@ -69,7 +70,9 @@
     piste: { dir: 'VirtualRide3DRealiste', ns: 'paceyourride.jeu3dr', light: true, scripts: BASE.concat(['Commun/js/engine/gear-kit.js', 'Commun/js/engine/presence.js', 'Commun/js/ui/sensors.js', 'Commun/js/monde/demo-routes.js', 'Commun/js/engine/draft.js', 'Commun/js/engine/peloton.js',
       'Commun/js/engine/rollout.js', 'Commun/js/engine/steer.js', 'Commun/js/engine/tilt.js', ...PISTE, 'Commun/js/jeu/partie.js', 'Commun/js/jeu/reglages.js', 'Commun/js/jeu/steer-input.js', 'Commun/js/jeu/cam-menu.js', 'Commun/js/jeu/film.js', 'Commun/js/jeu/piste-suivi.js', 'Commun/js/jeu/hud-piste.js', 'Commun/js/jeu/piste-jeu.js']) },
     // l'écran de jeu (Jouer/) : le choix de la partie, commun à tous les styles, et la course ouverte dedans
-    jouer: { dir: 'Jouer', ns: 'paceyourride.jouer', light: true, scripts: BASE.concat(['Commun/js/engine/gear-kit.js', 'Commun/js/ui/gear-art.js', 'Commun/js/engine/team-game.js', 'Commun/js/engine/presence.js', ...PISTE, 'Commun/js/ui/sensors.js', 'Commun/js/monde/demo-routes.js', ...TRAIN, 'Commun/donnees/world-tour/index.js', 'Commun/js/jeu/world-tour.js', 'Commun/js/engine/slowdown.js', 'Commun/js/engine/handling.js', 'Commun/js/jeu/partie.js', 'Commun/js/jeu/reglages.js', 'Commun/js/ui/velo.js', 'Commun/js/ui/route-relief.js', 'Commun/js/engine/forge.js', 'Jouer/jouer-filtres.js', 'Jouer/jouer-editeur.js', 'Jouer/jouer-trace.js', 'Jouer/jouer-carte.js', 'Jouer/jouer-fiches.js', 'Jouer/jouer-parcours.js', 'Jouer/jouer-piste.js', 'Jouer/jouer-reglages.js', 'Jouer/jouer.js']) },
+    jouer: { dir: 'Jouer', ns: 'paceyourride.jouer', light: true, scripts: BASE.concat(['Commun/js/engine/gear-kit.js', 'Commun/js/ui/gear-art.js', 'Commun/js/engine/team-game.js', 'Commun/js/engine/presence.js', ...PISTE, 'Commun/js/ui/sensors.js', 'Commun/js/monde/demo-routes.js', ...TRAIN, 'Commun/donnees/world-tour/index.js', 'Commun/js/jeu/world-tour.js', 'Commun/js/engine/slowdown.js', 'Commun/js/engine/handling.js', 'Commun/js/jeu/partie.js', 'Commun/js/jeu/reglages.js', 'Commun/js/ui/velo.js', 'Commun/js/ui/route-relief.js', 'Jouer/jouer-filtres.js', 'Jouer/jouer-fiches.js', 'Jouer/jouer-parcours.js', 'Jouer/jouer-piste.js', 'Jouer/jouer-reglages.js', 'Jouer/jouer.js']) },
+    // l'éditeur (Editeur/) : créer, modifier, dupliquer, supprimer ses parcours et ses athlètes ; les modèles du jeu et du World Tour servent de point de départ
+    editeur: { dir: 'Editeur', ns: 'paceyourride.jouer', light: true, scripts: BASE.concat(['Commun/js/engine/pistards.js', 'Commun/js/monde/demo-routes.js', 'Commun/donnees/world-tour/index.js', 'Commun/js/jeu/world-tour.js', 'Commun/js/jeu/partie.js', 'Commun/js/ui/route-relief.js', 'Commun/js/engine/forge.js', 'Editeur/editeur-athlete.js', 'Editeur/editeur-trace.js', 'Editeur/editeur-carte.js', 'Editeur/editeur.js']) },
     // la page S'entraîner (Entrainer/) : séances, éditeur, plan ; « C'est parti » ouvre l'écran de jeu avec la séance choisie
     entrainer: { dir: 'Entrainer', ns: 'paceyourride.jouer', light: true, scripts: BASE.concat(['Commun/js/engine/plan-workout.js', 'Commun/js/monde/demo-routes.js', ...TRAIN, 'Commun/js/engine/plan-entrainement.js', 'Commun/js/engine/seances-science.js', 'Commun/js/engine/pistards.js', 'Commun/js/jeu/world-tour.js', 'Commun/js/jeu/partie.js', 'Entrainer/entrainer.js']) },
     compteur: { dir: 'Compteur', ns: 'paceyourride.compteur', scripts: ENGINE.concat(SHARED_UI, ['Commun/vendor/qrcode-generator/qrcode.js', 'Commun/js/jeu/challenges.js', 'Commun/js/jeu/qr.js', 'Commun/js/jeu/relay.js', 'Commun/js/jeu/live.js', 'Compteur/js/tab-ride.js']) },
@@ -77,7 +80,7 @@
     'pro-home': { dir: 'PaceYourRide', ns: 'paceyourride', light: true, scripts: HOME },
     // « Mes parcours et mes coureurs » (PaceYourRide/bibliotheque.html) : créer, choisir, modifier, dupliquer, supprimer (home.js), et Dropbox (portail.js)
     biblio: { dir: 'PaceYourRide', ns: 'paceyourride', light: true, scripts: HOME.concat(['Commun/js/portail.js']) },
-    // la page d'accueil du site (racine) : les quatre portes, et le retour de la connexion Dropbox (portail.js)
+    // la page d'accueil du site (racine) : les cinq portes, et le retour de la connexion Dropbox (portail.js)
     portail: { dir: '', ns: 'paceyourride', light: true, scripts: BASE.concat(['Commun/js/monde/demo-routes.js', 'Commun/js/jeu/world-tour.js', 'Commun/js/jeu/partie.js', 'Commun/js/portail.js']) },
   };
 

@@ -1,12 +1,12 @@
 /* author : Hugo Joudrier-Faure */
 /* Wattlas, écran de jeu — le tracé d'un parcours en cours d'édition : points de passage, tronçons, et ce qui est posé dessus (sprints, côtes, secteurs).
- *   const T = PYR.jouerTrace.create(data, { route, fill, changed, warn });   // data : un parcours de la bibliothèque, ou null pour un nouveau
+ *   const T = PYR.editeurTrace.create(data, { route, fill, changed, warn });   // data : un parcours de la bibliothèque, ou null pour un nouveau
  *   T.add(p), T.split(p), T.move(i, p), T.drop(i), T.close(), T.reverse(), T.cut(m, 'avant' | 'apres'), T.clear(), T.marks(fn), T.undo(), T.redo()
  *   T.wps, T.legs, T.list (ce qui est posé), T.pending, T.profile() ; T.data(nom) → ce que la bibliothèque range (même format que la page Parcours).
  * Un parcours déjà tracé garde sa route au mètre près : un point posé dessus coupe un tronçon sans le recalculer, et déplacer un point ne recalcule que les
  * deux tronçons voisins. Ce qui est posé sur le parcours suit : le bas d'une côte reste au bas de la côte quand la route s'allonge avant elle.
  * L'état S n'est jamais changé sur place (annuler : reprendre l'ancien) ; seul un tronçon reçoit sa route quand elle arrive, même s'il n'est plus affiché.
- * Sans DOM (tests/jouer-trace.test.js) ; route et fill : services.route et services.completeElevations. */
+ * Sans DOM (tests/editeur-trace.test.js) ; route et fill : services.route et services.completeElevations. */
 (function (PYR) {
   'use strict';
 
@@ -177,5 +177,5 @@
     return T;
   }
 
-  PYR.jouerTrace = { create };
+  PYR.editeurTrace = { create };
 })(globalThis.PYR = globalThis.PYR || {});

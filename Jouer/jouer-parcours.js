@@ -4,7 +4,7 @@
  *   - World Tour : une carte par épreuve de la saison ; celle d'une course par étapes montre toutes ses étapes, et la toucher ouvre l'épreuve :
  *     le carrousel fait alors défiler ses étapes ;
  *   - une course se montre toujours en entier : quand on n'en court que les 50 ou 20 derniers kilomètres, le reste est gris, sur la carte comme sur la maquette.
- * J : { S, h, svg, ico, set, open, render, segments, sources, profile, info, view, clean, keep, fmt } prêtés par jouer.js, avec edit(item) et tools(item) : ouvrir l'éditeur, et les boutons Modifier, Dupliquer, Supprimer.
+ * J : { S, h, svg, ico, set, open, render, segments, sources, profile, info, view, clean, keep, fmt } prêtés par jouer.js.
  *   const Par = PYR.jouerParcours(J) ; Par.panel() → l'écran du choix (kind: 'bande') ; Par.whole(item) → { it, from (m) } : la course entière et le départ choisi ;
  *   Par.card(o), Par.start, Par.step… : le carrousel (PYR.carrousel, jouer-fiches.js). */
 (function (PYR) {
@@ -113,8 +113,7 @@
       return h('div', { class: 'rangs' },
         J.segments([[on.stage.n === null ? 'Course entière' : 'Étape entière', !it.wt.final, () => cut(0)]].concat(WT.FINALS.filter((f) => fits(on.stage, f)).map((f) => [`${f} derniers km`, it.wt.final === f, () => cut(f)]))),
         J.segments([['Météo de la course', wx !== 'jeu', () => J.set({ wx: 'course' })], ['Météo du jeu', wx === 'jeu', () => J.set({ wx: 'jeu' })]]),
-        h('button', { type: 'button', class: 'filtre', onclick: () => J.keep(it) }, 'Garder dans mes parcours'),
-        h('button', { type: 'button', class: 'filtre', onclick: () => J.edit(it) }, 'Modifier une copie'));
+        h('button', { type: 'button', class: 'filtre', onclick: () => J.keep(it) }, 'Garder dans mes parcours'));
     }
     function about(it, on) {
       const e = on.stage, sh = (it.data.surfaces || []).length, kom = (it.data.checkpoints || []).filter((c) => c.type === 'kom').length;
@@ -151,8 +150,7 @@
       const cur = P.route(S.p), id = on ? cur.id : '', row = (it) => ({ id: it.id, carte: true, name: J.clean(it), who: it.project ? 'Ouvert dans Préparer' : it.demo ? 'Parcours du jeu' : '', say: J.info(it).say, art: () => trace(heights(it), TONES[{ col: 'montagne', marmottes: 'vallonne' }[J.view(it)] || 'plat'], 0), on: it.id === id, act: () => J.set({ route: it.id }) });
       const own = C.items('route').map(row);
       return { kind: 'bande', vue: 'miens', names: NAMES, title: on ? J.clean(cur) : 'Choisis ton parcours', say: on ? `${J.info(cur).say}.` : '', bg: J.view(cur), search: own.length > 8 ? 'Chercher un parcours' : '', rangs: () => [J.sources('')],
-        opts: own.concat(P.demos().map(row), [{ id: 'seances', name: 'Suivre une séance d’entraînement', say: 'La course s’écrit à partir de tes intervalles', icon: 'pedales', href: PYR.root + 'Entrainer/index.html' }]),
-        head: { name: 'Nouveau parcours', say: 'Trace-le sur la carte', act: () => J.edit(null) }, extra: () => (on ? h('div', { class: 'rangs' }, J.tools(cur)) : null) };
+        opts: own.concat(P.demos().map(row), [{ id: 'seances', name: 'Suivre une séance d’entraînement', say: 'La course s’écrit à partir de tes intervalles', icon: 'pedales', href: PYR.root + 'Entrainer/index.html' }]) };
     }
 
     /** L'écran du choix ; road : la partie se court sur route (pas au vélodrome). */
