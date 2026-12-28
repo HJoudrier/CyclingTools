@@ -6,12 +6,12 @@
 
 .par-editeur[data-theme="dark"] { --nuit: 24, 20, 40; --panneau: #251f3e; --trait: rgba(255, 255, 255, .5); --surface: #251f3e; --surface-2: #373055; --ink-2: #dedaea; --bord: max(3vw, env(safe-area-inset-left), env(safe-area-inset-right)); }
 .par-editeur body.prep { padding-bottom: 0; background: linear-gradient(rgba(var(--nuit), .86) 0 0) fixed, #1d1830 url(../img/monde/marmottes.jpg) center / cover fixed; line-height: 1.35; }
-.par-editeur :is(.topbar .pages, .burger-wrap, .bottom > .grip) { display: none; }
+.par-editeur :is(.topbar .pages, .burger-wrap > :not(.roue), .bottom > .grip) { display: none; }
 
 /* la barre du haut est celle de l'Éditeur */
 .par-editeur .topbar { min-height: 0; justify-content: space-between; padding: calc(12px + env(safe-area-inset-top)) var(--bord) 10px; background: none; border: 0; }
 .par-editeur .brand { font: 800 16px/1.35 'Sofia Sans', system-ui, sans-serif; font-stretch: 100%; }
-.par-editeur .nav-editeur { display: flex; gap: 4px; }
+.par-editeur .nav-editeur { display: flex; gap: 4px; margin-left: auto; } .par-editeur .burger-wrap { margin-left: 0; }
 .nav-editeur a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 12px; color: #fff; font-weight: 800; text-decoration: none; }
 .nav-editeur a:hover { background: rgba(28, 24, 48, .78); } .nav-editeur a[aria-current] { background: #fff; color: var(--encre); }
 

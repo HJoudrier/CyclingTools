@@ -403,7 +403,7 @@
 
   /* ---------- réglages : tout le reste, à un geste ---------- */
 
-  /** La vue « Partie » des réglages ; les autres sont dans jouer-reglages.js. */
+  /** La vue « Partie » des réglages ; les autres sont dans reglages-vue.js. */
   function partieLinks() {
     const page = `${ROOT}${P.game(S.p).dir}/index.html`, cl = PYR.cloud.status();
     return [
@@ -413,7 +413,7 @@
       { id: 'joindre', name: 'Rejoindre une course en direct', say: 'Avec le lien ou le code reçu', icon: 'direct', act: () => go({ do: 'live-join' }) },
       { id: 'dropbox', name: cl.connected ? 'Dropbox relié' : 'Relier Dropbox', say: cl.connected ? 'Relire mes parcours et mes coureurs' : 'Retrouver mes parcours partout', icon: 'retour', act: cloud }].filter(Boolean);
   }
-  const Re = PYR.jouerReglages({ S, h, set, open: (a, b) => open(a, b), render: () => render(), segments, piste: () => Pi.on(), partie: partieLinks, bg: () => (Pi.on() ? 'velodrome' : routeView(P.route(S.p))) });
+  const Re = PYR.jouerReglages({ S, h, set, open: (a, b) => open(a, b), render: () => render(), segments, partie: partieLinks, bg: () => (Pi.on() ? 'velodrome' : routeView(P.route(S.p))) });
   async function cloud() {
     if (!PYR.cloud.status().connected) { PYR.cloud.login().catch((e) => D.toast(e.message, 'error')); return; }
     try { await C.refresh(); D.toast('Parcours et coureurs à jour.'); } catch (e) { D.toast(e.message, 'error'); }
@@ -628,6 +628,7 @@
     C.load();
     const want = new URLSearchParams(location.search).get('ouvre');
     if (PANELS[want]) S.tab = want;
+    if (want === 'reglages') S.sub = new URLSearchParams(location.search).get('vue');
     if (want === 'pedales' && !S.p.seance) S.p.source = 'trainer';
     S.p = P.write(S.p);
     $('#go').addEventListener('click', () => go());

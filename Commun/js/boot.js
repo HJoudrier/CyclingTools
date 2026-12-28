@@ -74,7 +74,7 @@
     piste: { dir: 'VirtualRide3DRealiste', ns: 'paceyourride.jeu3dr', light: true, scripts: BASE.concat(['Commun/js/engine/gear-kit.js', 'Commun/js/engine/presence.js', 'Commun/js/ui/sensors.js', 'Commun/js/monde/demo-routes.js', 'Commun/js/engine/draft.js', 'Commun/js/engine/peloton.js',
       'Commun/js/engine/rollout.js', 'Commun/js/engine/steer.js', 'Commun/js/engine/tilt.js', ...PISTE, 'Commun/js/jeu/partie.js', 'Commun/js/jeu/reglages.js', 'Commun/js/jeu/steer-input.js', 'Commun/js/jeu/cam-menu.js', 'Commun/js/jeu/film.js', 'Commun/js/jeu/piste-suivi.js', 'Commun/js/jeu/hud-piste.js', 'Commun/js/jeu/piste-jeu.js']) },
     // l'écran de jeu (Jouer/) : le choix de la partie, commun à tous les styles, et la course ouverte dedans
-    jouer: { dir: 'Jouer', ns: 'paceyourride.jouer', light: true, scripts: BASE.concat(['Commun/js/engine/gear-kit.js', 'Commun/js/ui/gear-art.js', 'Commun/js/engine/team-game.js', 'Commun/js/engine/presence.js', ...PISTE, 'Commun/js/ui/sensors.js', 'Commun/js/monde/demo-routes.js', ...TRAIN, 'Commun/donnees/world-tour/index.js', 'Commun/js/jeu/world-tour.js', 'Commun/js/engine/slowdown.js', 'Commun/js/engine/handling.js', 'Commun/js/jeu/partie.js', 'Commun/js/jeu/reglages.js', 'Commun/js/ui/velo.js', 'Commun/js/ui/route-relief.js', 'Jouer/jouer-filtres.js', 'Jouer/jouer-fiches.js', 'Jouer/jouer-parcours.js', 'Jouer/jouer-piste.js', 'Jouer/jouer-reglages.js', 'Jouer/jouer.js']) },
+    jouer: { dir: 'Jouer', ns: 'paceyourride.jouer', light: true, scripts: BASE.concat(['Commun/js/engine/gear-kit.js', 'Commun/js/ui/gear-art.js', 'Commun/js/engine/team-game.js', 'Commun/js/engine/presence.js', ...PISTE, 'Commun/js/ui/sensors.js', 'Commun/js/monde/demo-routes.js', ...TRAIN, 'Commun/donnees/world-tour/index.js', 'Commun/js/jeu/world-tour.js', 'Commun/js/engine/slowdown.js', 'Commun/js/engine/handling.js', 'Commun/js/jeu/partie.js', 'Commun/js/jeu/reglages.js', 'Commun/js/jeu/reglages-vue.js', 'Commun/js/ui/velo.js', 'Commun/js/ui/route-relief.js', 'Jouer/jouer-filtres.js', 'Jouer/jouer-fiches.js', 'Jouer/jouer-parcours.js', 'Jouer/jouer-piste.js', 'Jouer/jouer-reglages.js', 'Jouer/jouer.js']) },
     // l'éditeur (Editeur/) : créer, modifier, dupliquer, supprimer ses parcours et ses athlètes ; les modèles du jeu et du World Tour servent de point de départ
     editeur: { dir: 'Editeur', ns: 'paceyourride.jouer', light: true, scripts: BASE.concat(['Commun/js/engine/pistards.js', 'Commun/js/monde/demo-routes.js', 'Commun/donnees/world-tour/index.js', 'Commun/js/jeu/world-tour.js', 'Commun/js/jeu/partie.js', 'Commun/js/ui/route-relief.js', 'Commun/js/engine/fuel.js', 'Commun/js/engine/forge.js', 'Editeur/editeur-valeurs.js', 'Editeur/editeur-courbes.js', 'Editeur/editeur-athlete.js', 'Commun/js/ui/route-draft.js', 'Editeur/editeur.js']) },
     // la page S'entraîner (Entrainer/) : séances, éditeur, plan ; « C'est parti » ouvre l'écran de jeu avec la séance choisie
@@ -98,7 +98,8 @@
   PYR.appDir = app.dir;
   PYR.storageNs = app.ns;
 
-  const list = app.light ? app.scripts : app.scripts.concat(['Commun/js/app.js']);
+  // l'engrenage de la bannière : les réglages du jeu, ouverts sur place (roue.js va chercher ce qui manque à la page)
+  const list = app.scripts.concat(app.light ? [] : ['Commun/js/app.js'], document.querySelector('[data-reglages]') ? ['Commun/js/roue.js'] : []);
 
   /** Message du démarrage : affiché tout de suite, avant que la page ait ses propres scripts. buttons : [[texte, action]]. Renvoie de quoi le retirer. */
   function notice(text, buttons) {

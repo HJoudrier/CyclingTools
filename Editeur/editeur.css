@@ -4,7 +4,7 @@
 body { background: #1d1830 url(../Commun/img/monde/marmottes.jpg) center / cover fixed; }
 body::before { content: ""; position: fixed; inset: 0; background: rgba(var(--nuit), .86); }
 .ecran { position: fixed; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 14px; padding: calc(12px + env(safe-area-inset-top)) var(--bord) calc(16px + env(safe-area-inset-bottom)); }
-.haut nav { display: flex; gap: 4px; } .haut nav button[aria-pressed=true] { background: #fff; color: var(--encre); text-shadow: none; }
+.haut nav { display: flex; gap: 4px; margin-left: auto; } .haut nav button[aria-pressed=true] { background: #fff; color: var(--encre); text-shadow: none; }
 main, .gauche, .droite, .liste, .bilan-athlete { min-height: 0; }
 .deux { height: 100%; display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: clamp(18px, 3vw, 48px); }
 .gauche { display: flex; flex-direction: column; gap: 10px; } .gauche .go { min-height: 54px; font-size: 20px; padding: 0 18px; } .gauche .segments { flex: none; } .tri-liste { flex: none; display: grid; gap: 10px; } .tri-liste .cherche { margin: 0; } .gauche .segments button { flex: 1; text-align: center; padding: 0 8px; }

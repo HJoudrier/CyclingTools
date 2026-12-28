@@ -96,11 +96,27 @@ test('réglages : mêmes clés, mêmes qualités et mêmes caméras que le monde
 });
 
 test('écran de jeu : le casque VR est dans Réglages, Affichage, en premier ; six choix en bas', () => {
-  const J = read('Jouer/jouer.js'), Re = read('Jouer/jouer-reglages.js');
+  const J = read('Jouer/jouer.js'), Re = read('Commun/js/jeu/reglages-vue.js');
   assert.match(J, /const TILES = \['route', 'coureur', 'materiel', 'rivaux', 'style', 'pedales'\];/);
   assert.doesNotMatch(J, /panelVr|'Casque VR'/);
   assert.match(Re, /return \[\s*\{ sec: 'affichage', id: 'vr'/);
   const boot = read('Commun/js/boot.js'), app = (id) => boot.slice(boot.indexOf(`    ${id}: {`)).split('\n    }')[0];
-  assert.ok(app('jouer').indexOf('jeu/reglages.js') < app('jouer').indexOf('Jouer/jouer-reglages.js'));
+  assert.ok(app('jouer').indexOf('jeu/reglages.js') < app('jouer').indexOf('jeu/reglages-vue.js') && app('jouer').indexOf('jeu/reglages-vue.js') < app('jouer').indexOf('Jouer/jouer-reglages.js'));
   assert.equal(boot.split("'Commun/js/jeu/reglages.js'").length, 4, 'chargé par la route, la piste et l\'écran de jeu');
+});
+
+test('l’engrenage des réglages : une icône nommée, dans la bannière de toutes les pages', () => {
+  const pages = ['index.html', 'documentation.html', 'DocModelePhysioCycliste.html', 'Editeur/index.html', 'Entrainer/index.html', 'Compteur/index.html', 'VirtualRide3DRealiste/index.html']
+    .concat(['index', 'bibliotheque', 'parcours', 'athlete', 'equipement', 'pacing'].map((p) => `PaceYourRide/${p}.html`));
+  const icon = (f) => { const m = read(f).match(/<button[^>]*class="[^"]*\broue\b[^>]*>([\s\S]*?)<\/button>/); assert.ok(m, f); assert.match(m[0], /aria-label="Réglages"/, f); assert.equal(m[1].replace(/<[^>]*>/g, '').trim(), '', f + ' : pas de texte'); return m; };
+  const same = new Set(pages.concat('Jouer/index.html').map((f) => icon(f)[1])); assert.equal(same.size, 1, 'le même dessin partout');
+  for (const f of pages) assert.match(icon(f)[0], /data-reglages/, f);
+  for (const f of pages.filter((p) => !/boot\.js/.test(read(p)))) assert.match(read(f), /<script src="Commun\/js\/roue\.js">/, f);
+  assert.match(read('Commun/js/boot.js'), /querySelector\('\[data-reglages\]'\) \? \['Commun\/js\/roue\.js'\]/);
+  for (const [, file] of read('Commun/js/roue.js').matchAll(/\['\w+', '([\w/-]+\.js)'\]/g)) assert.ok(fs.existsSync(path.join(ROOT, 'Commun/js', file)), file);
+});
+
+test('page de la course : les réglages passent par son propre état', () => {
+  mem.clear(); const seen = []; PYR.storageNs = 'paceyourride.jeu3dr'; PYR.store = { state: { ui: { hudDist: 'done' } }, set: (...a) => seen.push(a) };
+  try { assert.equal(R.get('ui.hudDist'), 'done'); R.set('ui.hudDist', 'rest'); assert.deepEqual(seen, [['ui.hudDist', 'rest']]); PYR.storageNs = 'paceyourride'; assert.notEqual(R.get('ui.hudDist'), 'done', 'une autre page lit l’enregistrement'); } finally { delete PYR.store; delete PYR.storageNs; }
 });

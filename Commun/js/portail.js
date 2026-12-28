@@ -15,7 +15,7 @@
         : 'Dropbox : non connecté. Connecte-toi une fois pour retrouver tes parcours et tes coureurs sur tous tes appareils.';
       btn.className = st.connected ? 'btn' : 'btn primary';
     }
-    btn.textContent = st.connected ? 'Se déconnecter de Dropbox' : 'Relier Dropbox';
+    btn.textContent = st.connected ? 'Quitter Dropbox' : 'Relier Dropbox';
     btn.onclick = () => (st.connected ? PYR.cloud.logout() : PYR.cloud.login().catch((e) => D.toast(e.message, 'error')));
   }
 
@@ -96,6 +96,7 @@
       if (history.state && history.state.jeu) history.replaceState(null, '');   // page rechargée pendant une partie
     }
     window.addEventListener('pageshow', (e) => { if (e.persisted) renderPartie(); });
+    window.addEventListener('wattlas:reglages', renderPartie);
     PYR.cloud.completeLogin().then((r) => { if (r === 'error') D.toast(PYR.cloud.status().error || 'Connexion impossible.', 'error'); render(); });
   }
 

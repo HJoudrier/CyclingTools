@@ -168,9 +168,11 @@ details.panel summary{cursor:pointer;font-family:var(--f-ui);font-size:13px;font
 footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--rule);font-family:var(--f-ui);font-size:12.5px;color:var(--muted)}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 @media (max-width:600px){body{font-size:16px}.lede{font-size:17px}.lim .r{grid-template-columns:112px 1fr 60px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.home-bar{position:fixed;top:10px;right:max(16px,env(safe-area-inset-right,0px));z-index:50;display:flex;gap:8px} .home-bar .home-brand{position:static}
+.home-bar .home-brand{min-height:44px;min-width:44px} .home-bar .roue{width:44px;padding:0;justify-content:center;cursor:pointer} .roue svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
 </style>
 
-<a class="home-brand" href="index.html" title="Retour à l'accueil" aria-label="Wattlas — retour à l'accueil"><img src="Commun/img/marque/wattlas.svg" alt="" width="26" height="26"><span>Wattlas</span></a>
+<div class="home-bar"><a class="home-brand" href="index.html" title="Retour à l'accueil" aria-label="Wattlas — retour à l'accueil"><img src="Commun/img/marque/wattlas.svg" alt="" width="26" height="26"><span>Wattlas</span></a><button type="button" class="home-brand roue" data-reglages aria-label="Réglages" title="Réglages" aria-haspopup="dialog"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.1 5.1L10.3 2.1L13.7 2.1L13.9 5.1L15.5 5.7L17.8 3.8L20.2 6.2L18.3 8.5L18.9 10.1L21.9 10.3L21.9 13.7L18.9 13.9L18.3 15.5L20.2 17.8L17.8 20.2L15.5 18.3L13.9 18.9L13.7 21.9L10.3 21.9L10.1 18.9L8.5 18.3L6.2 20.2L3.8 17.8L5.7 15.5L5.1 13.9L2.1 13.7L2.1 10.3L5.1 10.1L5.7 8.5L3.8 6.2L6.2 3.8L8.5 5.7z"/><circle cx="12" cy="12" r="3.2"/></svg></button></div>
 <div class="page">
 <nav class="toc" aria-label="Sommaire">
   <h2>Sommaire</h2>
@@ -2167,4 +2169,5 @@ if(typeof MutationObserver!=='undefined')new MutationObserver(render).observe(ro
 })();</script>
 <!--claude-mermaid-runtime-end-->
 
+<script src="Commun/js/roue.js"></script>
 </body></html>

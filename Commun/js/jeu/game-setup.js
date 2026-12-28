@@ -301,6 +301,7 @@
       // le choix se fait sur l'écran de jeu : on le relit au retour sur cette page et quand une autre page le change
       const reread = () => { S.partie = PYR.partie.read(); C.load(); renderAll(); };
       window.addEventListener('pageshow', (e) => { if (e.persisted) PYR.kv.refresh().then(reread, reread); });
+      window.addEventListener('wattlas:reglages', () => { S.partie = PYR.partie.read(); PYR.app.refreshBindings(); });      // changés par l'engrenage (roue.js)
       window.addEventListener('pyr:kv', (e) => { const k = e.detail && e.detail.key; if (k === 'paceyourride.v1' || k === 'paceyourride.library.v1') reread(); });      // une autre page a écrit (kv.js)
       store.on('weather', () => { randomSummary(); renderSummary(); });      // météo récupérée, ou tirée à nouveau
       // lecture de Dropbox à l'ouverture, quand l'appareil est connecté

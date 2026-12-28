@@ -31,6 +31,7 @@ h1, h2 { font-family: var(--titre); font-stretch: 125%; font-weight: 850; line-h
 .haut > div { display: flex; gap: 6px; align-items: center; }
 .haut a, .haut button { white-space: nowrap; display: inline-flex; gap: 10px; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 12px; }
 .haut a:hover, .haut button:hover, .haut button[aria-expanded=true] { background: var(--carte); }
+.haut .roue { padding: 0 9px; flex: none; }
 .haut .marque { padding-left: 0; }
 .haut .marque:hover { background: none; }
 

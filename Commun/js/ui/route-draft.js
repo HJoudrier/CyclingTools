@@ -70,7 +70,7 @@
     touch();
     // quitter la page par un de ses liens : on demande d'abord ; par le navigateur (retour, onglet fermé), il pose sa propre question
     document.addEventListener('click', (e) => {
-      const a = e.target.closest && e.target.closest('.topbar a[href], .pied-editeur a[href]');
+      const a = e.target.closest && e.target.closest('.topbar a[href], .pied-editeur a[href], .page-reglages a[href]');
       if (!a || a.target === '_blank' || e.ctrlKey || e.metaKey || e.shiftKey || !dirty()) return;
       e.preventDefault();
       ask(a);

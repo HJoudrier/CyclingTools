@@ -3,7 +3,7 @@
 body { background: #1d1830 url(../Commun/img/monde/heros.jpg) center / cover fixed; }
 body::before { content: ""; position: fixed; inset: 0; background: rgba(var(--nuit), .84); }
 .ecran { position: fixed; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 14px; padding: calc(12px + env(safe-area-inset-top)) var(--bord) calc(16px + env(safe-area-inset-bottom)); }
-.haut nav { display: flex; gap: 4px; }
+.haut nav { display: flex; gap: 4px; margin-left: auto; }
 .haut nav button[aria-pressed=true] { background: #fff; color: var(--encre); text-shadow: none; }
 main { min-height: 0; }
 
@@ -123,7 +123,7 @@ button.jour:hover { background: rgba(60, 50, 100, .9); }
 }
 /* téléphone debout : la liste, puis la séance par-dessus */
 @media (max-width: 760px) and (min-height: 521px) {
-  .haut { flex-wrap: wrap; gap: 4px; } .haut nav { width: 100%; } .haut nav button { flex: 1; justify-content: center; background: var(--carte); }
+  .haut { flex-wrap: wrap; gap: 4px; } .haut nav { width: 100%; order: 1; } .haut nav button { flex: 1; justify-content: center; background: var(--carte); }
   .deux { grid-template-columns: 1fr; } .deux > .droite { display: none; } .deux.ouvert > .droite { display: flex; } .deux.ouvert:not(.forme) > .gauche { display: none; }
   .droite .retour { display: block; align-self: start; flex: none; }
   .gauche .puces { flex-wrap: nowrap; overflow-x: auto; flex: none; scrollbar-width: none; margin: 0 calc(-1 * var(--bord)); padding: 0 var(--bord); } .puces button { white-space: nowrap; flex: none; }

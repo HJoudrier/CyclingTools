@@ -1,5 +1,5 @@
 /* author : Hugo Joudrier-Faure */
-/* Wattlas — les réglages du jeu, communs au menu d'avant course (Jouer/jouer-reglages.js) et aux menus de la course (hud3d.js, hud-piste.js, menu du monde 3D).
+/* Wattlas — les réglages du jeu, communs au menu d'avant course (reglages-vue.js : écran de jeu, et engrenage de toutes les pages) et aux menus de la course (hud3d.js, hud-piste.js, menu du monde 3D).
  * Une seule valeur par réglage, là où la course la lit déjà : changée d'un côté, elle l'est de l'autre.
  *   - état du jeu de la route (store.js, clé JEU du stockage) : éléments de l'écran, sensations, pilotage, vitesse du temps, ralentis ;
  *   - mémoire de la piste (piste-jeu.js, clé PISTE) : vitesse du temps, ralentis ;
@@ -43,6 +43,8 @@
   /** Case à cocher de l'appareil : '1' ou '0', def tant qu'on n'y a pas touché. */
   const flag = (key, def) => { const v = text(key); return v === null ? def : v === '1'; };
 
+  /** La page a elle-même le jeu de la route ouvert (VirtualRide3DRealiste/) : c'est son état qui fait foi, et lui qui écrit. */
+  const live = () => (PYR.store && PYR.storageNs + '.v1' === JEU ? PYR.store : null);
   let memo = { raw: null, obj: {} };
   /** L'enregistrement du jeu de la route ; relu seulement s'il a changé (il contient tout le parcours). */
   function jeu() {
@@ -51,10 +53,11 @@
     return memo.obj;
   }
   function get(path, def) {
-    const v = path.split('.').reduce((o, k) => (o === null || o === undefined ? undefined : o[k]), jeu());
+    const v = path.split('.').reduce((o, k) => (o === null || o === undefined ? undefined : o[k]), live() ? live().state : jeu());
     return v === undefined || v === null ? def : v;
   }
   function set(path, value) {
+    if (live()) { live().set(path, value); return; }
     const keys = path.split('.'), last = keys.pop(), root = jeu();
     let o = root;
     for (const k of keys) { if (!o[k] || typeof o[k] !== 'object') o[k] = {}; o = o[k]; }

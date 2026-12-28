@@ -42,10 +42,11 @@ h1, .hm-hero h1 { font-size: clamp(28px, 3.4vw, 46px); font-stretch: 125%; margi
 .brand, .hm-top .brand { min-height: 44px; font-family: var(--titre); font-stretch: 125%; font-weight: 850; font-size: 19px; color: #fff; }
 .brand img, .brand svg, .brand-app { display: none; }
 .brand span, .hm-top .brand span { display: inline; }
-.top-actions .btn, .burger, .hm-top-acts .btn { min-width: 44px; min-height: 44px; border-radius: 12px; text-decoration: none; color: var(--ink); font-size: 15px; }
+.top-actions .btn, .burger, .btn.roue, .hm-top-acts .btn { min-width: 44px; min-height: 44px; border-radius: 12px; text-decoration: none; color: var(--ink); font-size: 15px; }
 .top-actions .btn .ico { width: 22px; height: 22px; }
 .topbar > .burger-wrap { order: 2; } .topbar > .hm-top-acts { order: 1; margin-left: auto; }
 .burger-wrap { display: flex; align-items: center; gap: 4px; margin-left: auto; } .hm-top-acts + .burger-wrap { margin-left: 0; }
+.btn.roue { flex: none; justify-content: center; padding: 0; } .btn.roue .ico { width: 24px; height: 24px; }
 .site-menu { padding: 6px; min-width: 250px; border-radius: 14px; background: var(--surface-2); }
 .site-menu :is(a, button, label) { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: var(--ink); font: inherit; font-size: 16px; font-weight: 700; text-align: left; cursor: pointer; }
 .site-menu .ico, .pages .ico { width: 20px; height: 20px; flex: none; }
