@@ -1,19 +1,22 @@
-# Vélodrome, étape 1 : la piste, les pistards, le keirin et la course aux points
+# Vélodrome : la piste, les pistards, le keirin, l’omnium et ses quatre courses
 
-État : à valider. Rien n'est codé.
+État : validé le 28 décembre 2026, avec les ajouts ci-dessous.
 
 ## Demande
 
 « Génère un mode de jeu dans un vélodrome, avec les différentes épreuves de la piste, l'omnium, la course aux point, keirin. Il faut donc aussi
 ajouter les athlètes de cyclisme sur piste. » Pilotage choisi : **l'effort et la hauteur** dans le virage.
 
-Trois étapes, jouables chacune. Ce document ne décrit que la première.
+**Ajouts demandés après la validation** :
+- les étapes 1 et 2 se font d’affilée ; l’étape 3 ne se fait pas (vitesse, poursuites individuelle et par équipes, américaine) ;
+- « Le mode VR doit être intégré dans ce mode également » : vue cycliste au casque, manettes, comme sur la route ;
+- « Je veux un vélodrome avec du public dans les gradins et une grosse ambiance » : tribunes pleines tout autour, clameur qui monte avec la course.
 
 | Étape | Contenu |
 | --- | --- |
-| **1** | vélodrome, pistards, keirin, course aux points |
-| 2 | scratch, tempo, élimination ; enchaînement de plusieurs courses : omnium complet, keirin en tournoi |
-| 3 | vitesse, vitesse par équipes, kilomètre, poursuites, américaine |
+| **1** (fait) | vélodrome, pistards, keirin, course aux points |
+| **2** (fait) | scratch, tempo, élimination ; enchaînement de plusieurs courses : omnium complet, keirin en tournoi |
+| 3 (écartée) | vitesse, vitesse par équipes, kilomètre, poursuites, américaine |
 
 **But** : ressentir ce que la route ne donne pas. Monter, attendre, plonger ; choisir sa roue derrière le derny ; prendre un tour.
 **Raté si** : le keirin se gagne en appuyant seulement plus fort, ou si la course aux points n'est qu'une course en ligne avec des sprints.
@@ -26,7 +29,7 @@ Trois étapes, jouables chacune. Ce document ne décrit que la première.
 - **Coureur** : toi, ou un pistard (femmes, hommes ; sprint, endurance), rangé par pays. Un pistard de sprint est proposé d'abord pour le keirin.
 - **Adversaires** : « à ton niveau » (peloton ramené à tes puissances) ou « championnat du monde » (leurs puissances estimées). Femmes ou hommes, pas de mixte.
 - **Matériel** : le vélo et la tenue de piste sont donnés par l'épreuve ; seules les couleurs se choisissent.
-- Équipe, météo et ravitaillement disparaissent. Le style Animé ou Réaliste reste ; le casque VR n'est pas proposé à cette étape.
+- Équipe, météo et ravitaillement disparaissent. Les styles Animé et Réaliste et le casque VR restent.
 
 ### Piloter
 
@@ -68,7 +71,8 @@ Trois étapes, jouables chacune. Ce document ne décrit que la première.
 - 6 coureurs, 6 tours. Ordre derrière le derny tiré au sort.
 - Le derny part à 30 km/h, monte régulièrement à 50 km/h et sort après 3 tours. Avant sa sortie, personne ne le dépasse : le jeu retient les coureurs.
 - 3 tours libres ; le premier sur la ligne gagne.
-- Une seule course à cette étape. Le tournoi (séries, demi-finales, finale) demande d'enchaîner des courses : étape 2, avec l'omnium.
+- Une course seule, ou le **tournoi** : 18 coureurs, trois séries de 6 (les deux premiers en demi-finale ; les autres courent les trois repêchages, dont
+  les deux premiers rejoignent la demi-finale), deux demi-finales (les trois premiers en finale), finale. Si tu es éliminé, le tournoi se termine sans toi.
 
 ### Course aux points
 
@@ -78,10 +82,29 @@ Trois étapes, jouables chacune. Ce document ne décrit que la première.
 - Prendre un tour au peloton : **+20**. Perdre un tour : **−20**.
 - Le peloton est le groupe le plus nombreux (à égalité, le plus avancé). Un tour est pris quand l'échappé revient à moins de 5 m du dernier du peloton ;
   il est perdu quand le peloton revient ainsi sur un attardé. Un même tour ne compte qu'une fois tant que le coureur reste dans ce groupe.
-- Le compte des tours est celui de la tête du peloton. Chacun termine à son prochain passage sur la ligne après elle : un coureur qui a un tour
-  d'avance ne finit donc pas un tour plus tôt.
+- Le compte des tours est celui de la tête de course, tours pris déduits : un coureur qui a pris un tour repart avec le peloton, et ne finit donc pas
+  un tour plus tôt.
 - À égalité de points, l'ordre du sprint final départage.
 - Trois tours perdus : le coureur quitte la course (classé après les autres).
+
+### Scratch
+
+- 20 tours (court), 40 tours femmes ou 60 hommes (championnat ; 30 et 40 dans l’omnium). Au premier sur la ligne ; un tour pris passe avant tout.
+
+### Course tempo
+
+- 20 tours (court), 30 femmes ou 40 hommes. À partir de la fin du 5e tour, un point au premier de chaque tour ; ±20 par tour pris ou perdu.
+
+### Élimination
+
+- Tous les deux tours, le dernier sur la ligne (roue arrière) quitte la course ; les deux derniers se départagent au sprint.
+
+### Omnium
+
+- Scratch, tempo, élimination, course aux points, dans cet ordre, avec les mêmes coureurs. Les trois premières donnent 40, 38, 36… points (−2 par place, 1
+  après la 20e) ; la course aux points y ajoute ses points et ses tours. À égalité, la place au sprint final départage.
+- Deux longueurs : **court** (20 tours, 20 tours, élimination, 40 tours) ou **championnat**. Le classement s’affiche entre deux courses ; on récupère entre elles,
+  pas entièrement.
 
 ### Communes
 
@@ -145,7 +168,8 @@ de moyenne ; femmes, 7 à 12 % moins vite.
    l'effort et la fatigue, l'aspiration entre deux coureurs, les commandes, l'écran de course, la vitesse du temps, les coureurs 3D, l'après-arrivée.
 3. **Un jeu séparé.** Le plus libre, mais il faudrait refaire et entretenir deux fois l'écran, les commandes, le home trainer et les coureurs 3D.
 
-Tu as choisi le pilotage ; cette façon de construire est mon choix.
+Tu as choisi le pilotage ; cette façon de construire est mon choix. Le contrôleur de la route (`tab-game.js`) suppose partout un tracé, une carte et des
+kilomètres : la piste a donc son propre contrôleur et sa propre page, plus courts, qui reprennent les modules communs. La route ne peut ainsi pas changer.
 
 ### Découpage
 
@@ -156,14 +180,16 @@ Tu as choisi le pilotage ; cette façon de construire est mon choix.
 | Règles | tours, sprints, points, tours pris, derny, fin, classement | `Commun/js/engine/piste-regles.js` |
 | Adversaires | décisions du keirin et de la course aux points | `Commun/js/engine/piste-tactique.js` |
 | Pistards | liste et profils | `Commun/js/engine/pistards.js` |
+| Concours | omnium, tournoi de keirin : enchaînement et classement général | `Commun/js/engine/piste-concours.js` |
+| Contrôleur | boucle de jeu, commandes, vue 3D, home trainer | `Commun/js/jeu/piste-jeu.js`, page `VirtualRide3DRealiste/piste.html` |
 | Écran | compteur de tours, points, ovale | `Commun/js/jeu/hud-piste.js` |
 | Salle 3D | même contrat que le monde de la route (position, hauteur du sol, lumière) | `VirtualRide3DRealiste/monde/js/velodrome.js` |
 
 Les modules du moteur n'ont pas de DOM et se testent seuls. Une course sur route ne doit rien changer : à graine égale, mêmes temps qu'avant.
 
-## Hors de l'étape 1
+## Hors du projet
 
-Tournoi de keirin, omnium et autres épreuves, plusieurs vélodromes, course en direct entre joueurs et défis, casque VR, chutes, choix du braquet,
+Épreuves de l’étape 3, plusieurs vélodromes, course en direct entre joueurs et défis, chutes, choix du braquet,
 mode équipe, commentaires parlés.
 
 ## Vérifications
