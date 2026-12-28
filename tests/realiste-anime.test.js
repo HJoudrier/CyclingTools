@@ -199,7 +199,7 @@ test('animé : pavés bombés par formule, sans texture ; vrai relief en Haute e
 test('animé : la vitrine (tenue et vélo) se peint comme la course quand son adresse le demande, et reste réaliste sinon', () => {
   const src = (f) => require('fs').readFileSync(path.join(__dirname, '..', f), 'utf8'), V = src('VirtualRide3DRealiste/monde/js/vitrine.js'), page = src('VirtualRide3DRealiste/monde/vitrine.html');
   assert.ok(page.includes("if (/[?&]style=/.test(location.search)) document.documentElement.dataset.styles = '';"));
-  assert.doesNotMatch(page, /<html[^>]*data-styles/, 'le magasin de Préparer garde sa vitrine réaliste');
+  assert.doesNotMatch(page, /<html[^>]*data-styles/, 'le magasin de Pace Your Ride garde sa vitrine réaliste');
   assert.match(V, /prepare: ANIME \? paint/);
   // chaque nom que l'éclairage peint attend du moteur de la course a son équivalent dans la vitrine
   for (const n of ['uLightDir', 'vAirT', 'vAirL', 'uLtN', 'anLamps', 'csmShadow', 'liteEnc']) assert.match(V, new RegExp('(float|vec3|vec4) ' + n + '\\b'), n);

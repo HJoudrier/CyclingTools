@@ -26,7 +26,7 @@
     /* ---------- Dropbox (core/cloud.js) ---------- */
 
     const LIB = 'paceyourride.library.v1';
-    /** Met à jour : Préparer envoie et reçoit (ses pages d'édition, ouvertes sur un projet, envoient seulement) ; les autres applications relisent (lib-cache.js). */
+    /** Met à jour : Pace Your Ride envoie et reçoit (ses pages d'édition, ouvertes sur un projet, envoient seulement) ; les autres applications relisent (lib-cache.js). */
     const sends = () => !PYR.storageNs || PYR.storageNs === 'paceyourride', editing = () => PYR.appId === 'pro';
     async function update() {
       try {

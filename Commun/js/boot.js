@@ -8,7 +8,7 @@
  *   compteur  Compteur/       le compteur de la vraie sortie
  *   jouer     Jouer/          l'écran de jeu : parcours, coureur, tenue et vélo, adversaires, style, pédales et réglages ; il ouvre la course du style choisi
  *   editeur   Editeur/        l'éditeur : créer et modifier ses parcours et ses athlètes, ouvert depuis l'accueil et le menu du site
- *   trace     PaceYourRide/parcours.html?editeur=…  la page Parcours de Préparer, ouverte par l'éditeur sur un parcours de la bibliothèque (Commun/js/ui/route-draft.js)
+ *   trace     PaceYourRide/parcours.html?editeur=…  la page Parcours de Pace Your Ride, ouverte par l'éditeur sur un parcours de la bibliothèque (Commun/js/ui/route-draft.js)
  *   biblio    PaceYourRide/bibliotheque.html  mes parcours et mes coureurs, pour toutes les applications
  *   portail   (racine)        la page d'accueil : les cinq portes (jouer, s'entraîner, éditeur, préparer, rouler)
  * La page dit laquelle elle est avec l'attribut data-app de la balise qui charge ce fichier, en fin de corps :
@@ -89,7 +89,7 @@
   };
 
   const self = document.currentScript;
-  // la page Parcours est la même pour Préparer et pour l'éditeur : l'adresse dit sur quel parcours elle travaille
+  // la page Parcours est la même pour Pace Your Ride et pour l'éditeur : l'adresse dit sur quel parcours elle travaille
   const name = self.dataset.app === 'pro' && new URLSearchParams(location.search).has('editeur') ? 'trace' : self.dataset.app;
   const app = APPS[name] || APPS.pro;
   const PYR = globalThis.PYR = globalThis.PYR || {};

@@ -133,7 +133,7 @@ test('Dropbox : un onglet à part, le même dans l\'écran de jeu et sur les aut
     st.error = 'Connexion refusée.'; assert.equal(v.view('dropbox').list[0].say, 'Connexion refusée.');
     Object.assign(st, { connected: true, error: '', lastSync: Date.UTC(2026, 11, 28, 12) });
     let l = v.view('dropbox').list; assert.deepEqual(l.map((x) => x.id), ['actualiser', 'quitter']); assert.match(l[0].say, /Dernière mise à jour : 28 décembre/);
-    // qui envoie, qui relit : Préparer dans les deux sens, ses pages d'édition envoient seulement, les autres relisent et préviennent la page
+    // qui envoie, qui relit : Pace Your Ride dans les deux sens, ses pages d'édition envoient seulement, les autres relisent et préviennent la page
     PYR.storageNs = 'paceyourride'; PYR.appId = 'pro-home'; await l[0].act(); assert.equal(calls.pop(), 'sync false');
     PYR.appId = 'pro'; await l[0].act(); assert.equal(calls.pop(), 'sync true'); assert.equal(sent.length, 0);
     PYR.storageNs = 'paceyourride.jouer'; PYR.appId = 'jouer'; await l[0].act(); assert.equal(calls.pop(), 'refresh'); assert.deepEqual(sent, ['pyr:kv paceyourride.library.v1']);

@@ -5,8 +5,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#181428">
-  <title>Projet — Wattlas</title>
-  <meta name="description" content="Trace un parcours, décris ton athlète, calcule le plan optimal, joue seul ou à plusieurs, ou suis ton plan en vraie sortie.">
+  <title>Pace Your Ride — Wattlas</title>
+  <meta name="description" content="Calcule ta stratégie optimale sur un parcours, et mesure ton CdA et tes frottements d’après une vraie sortie.">
   <link rel="icon" href="../Commun/img/marque/plan.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../Commun/vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="../Commun/css/style.css">
@@ -18,8 +18,8 @@
 <body class="home prep">
   <header class="topbar">
     <a class="brand" href="../index.html" title="Retour à l’accueil"><span>Wattlas</span></a>
-    <!-- les pages de Préparer ; au bas de l’écran sur téléphone (atelier.css) -->
-    <nav class="pages" aria-label="Préparer">
+    <!-- les pages de Pace Your Ride ; au bas de l’écran sur téléphone (atelier.css) -->
+    <nav class="pages" aria-label="Pace Your Ride">
       <a href="index.html" aria-current="page"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><span>Projet</span></a>
       <a class="hors" href="bibliotheque.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h5v14H4zM11 5h4v14h-4z"/><path d="m17 6 3.4 12.6"/></svg><span>Bibliothèque</span></a>
       <a href="parcours.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-5h6.5"/></svg><span>Parcours</span></a>
@@ -52,15 +52,32 @@
   </header>
 
   <main class="hm-main">
-    <section class="hm-hero">
-      <h1>Ton projet</h1>
-      <p>Ce parcours, ce coureur et ce vélo servent partout&nbsp;: en jeu, à l'entraînement et au guidon.</p>
-      <!-- ce qu'on vient faire ici, en premier ; « Calculer » ouvre l'assistant (js/home.js) -->
-      <div class="hm-cta">
-        <button class="btn primary big" type="button" id="hm-plan">Calculer la stratégie</button>
-        <a class="btn big" href="../Jouer/index.html">Jouer ce parcours</a>
-        <a class="btn big" href="../Compteur/index.html">Le rouler dehors</a>
+    <!-- ce qu'on vient faire ici, tout de suite : la stratégie (l'assistant, js/home.js) et les mesures (page Équipement, vue Calibrer) -->
+    <section class="hm-hero" aria-labelledby="hm-titre">
+      <h1 id="hm-titre">Pace Your Ride</h1>
+      <div class="hm-calculs">
+        <article class="hm-calcul">
+          <h2>Calculer la stratégie optimale</h2>
+          <p>Les watts à tenir, kilomètre par kilomètre, pour finir le plus vite possible sans exploser.</p>
+          <div class="hm-acts">
+            <button class="btn primary big" type="button" id="hm-plan">Calculer la stratégie</button>
+            <a class="btn" href="pacing.html">Ouvrir la page Allure</a>
+          </div>
+        </article>
+        <article class="hm-calcul">
+          <h2>Calculer ton CdA et tes frottements</h2>
+          <p>D’après une vraie sortie avec capteur de puissance&nbsp;: la traînée de l’air (CdA) et le roulement des pneus (Crr).</p>
+          <div class="hm-acts">
+            <a class="btn primary big" href="equipement.html#calibrer">Calculer depuis une sortie</a>
+            <a class="btn" href="equipement.html">Estimer sans sortie</a>
+          </div>
+        </article>
       </div>
+    </section>
+
+    <section class="hm-projet" aria-labelledby="hm-projet-titre">
+      <h2 id="hm-projet-titre">Ton projet</h2>
+      <p>Les calculs partent de ce parcours, de ce coureur et de ce vélo. <a href="../Jouer/index.html">Jouer</a> et <a href="../Compteur/index.html">Rouler</a> s’en servent aussi.</p>
     </section>
 
     <div class="hm-grid">
@@ -104,7 +121,7 @@
           <div class="hm-athlete" id="hm-gear" aria-live="polite"></div>
           <div class="hm-acts">
             <a class="btn" href="equipement.html?vue=magasin">Magasin 3D</a>
-            <a class="btn" href="equipement.html#calibrer">Mesurer le CdA</a>
+            <a class="btn" href="equipement.html#calibrer">Calculer le CdA</a>
           </div>
         </article>
       </div>

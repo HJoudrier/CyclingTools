@@ -1,8 +1,8 @@
 /* author : Hugo Joudrier-Faure */
 /* Wattlas — l'éditeur (Editeur/index.html), ouvert depuis l'accueil et le menu du site : mes parcours et mes athlètes, à créer, modifier, dupliquer ou supprimer.
  * À gauche la liste, à droite ce qu'on a choisi : la maquette et le profil d'un parcours, la toile et les puissances d'un athlète. « Modèles » : les parcours du jeu,
- * les étapes du World Tour, ses coureurs et les pistards, dont on modifie une copie. Tout va dans la bibliothèque commune : le jeu, Préparer et le compteur le retrouvent.
- * Un athlète se règle dans une page posée par-dessus (editeur-athlete.js) ; un parcours s'ouvre sur la page Parcours, la même que celle de Préparer
+ * les étapes du World Tour, ses coureurs et les pistards, dont on modifie une copie. Tout va dans la bibliothèque commune : le jeu, Pace Your Ride et le compteur le retrouvent.
+ * Un athlète se règle dans une page posée par-dessus (editeur-athlete.js) ; un parcours s'ouvre sur la page Parcours, la même que celle de Pace Your Ride
  * (PaceYourRide/parcours.html?editeur=…, Commun/js/ui/route-draft.js). Adresse : #parcours, #athletes ; ?choix=<id> : l'élément à montrer. */
 (function (PYR) {
   'use strict';

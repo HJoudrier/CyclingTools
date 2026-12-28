@@ -239,7 +239,7 @@
     const step = W.steps[W.i];
     const project = readProject(), lib = readLibrary();
     const plan = W.mode === 'plan';
-    $('#wiz-title').textContent = plan ? 'Préparer un plan optimal' : (kindOf(step) || {}).label;
+    $('#wiz-title').textContent = plan ? 'Calculer la stratégie optimale' : (kindOf(step) || {}).label;
 
     // fil des étapes
     const steps = $('#wiz-steps');

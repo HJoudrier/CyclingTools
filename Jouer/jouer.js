@@ -118,7 +118,7 @@
   function riderSay(it) {
     const r = (it && it.data.rider) || {}, w = Number(r.weight), f = Number(r.ftp);
     if (it && it.pro) return it.piste ? Pi.row(it).say : proSay(it);
-    return [w ? fmt(w, w % 1 ? 1 : 0) + ' kg' : '', f ? fmt(f) + ' W au seuil' : ''].filter(Boolean).join(', ') || 'Profil à compléter dans Préparer';
+    return [w ? fmt(w, w % 1 ? 1 : 0) + ' kg' : '', f ? fmt(f) + ' W au seuil' : ''].filter(Boolean).join(', ') || 'Profil à compléter dans Pace Your Ride';
   }
   /** Femmes ou hommes, dans le choix d'une équipe : le peloton regardé, au départ celui du coureur ou de l'équipe choisis. */
   const peloton = () => S.sexe || own();
@@ -128,7 +128,7 @@
   const riderName = (it) => (it ? cleanName(it) || 'Toi' : 'Toi');
   const pickRider = (id) => set({ athlete: id, team: Object.assign({}, S.p.team, { on: false }) });
 
-  /** Tes coureurs (Préparer), ou « Toi » quand il n'y en a pas. */
+  /** Tes coureurs (Pace Your Ride), ou « Toi » quand il n'y en a pas. */
   function mineRows() {
     const mine = C.items('athlete').map((it) => ({ id: it.id, name: riderName(it), say: riderSay(it), photoSrc: it.data.rider && it.data.rider.avatar, letters: initials(riderName(it)), fiche: { rider: it.data.rider || {}, who: 'Ton coureur' } }));
     return mine.length ? mine : [{ id: '', name: 'Toi', say: '72 kg, 250 W au seuil', letters: 'Toi', fiche: { rider: TOI, who: 'Profil par défaut' } }];
@@ -185,7 +185,7 @@
     const list = kind === 'jersey' ? Kit.JERSEYS : Kit.PAINTS, now = (g[kind] || own || list[0][0]).toLowerCase(), first = own || list[0][0];
     return (own ? [[own, 'Son équipe']] : []).concat(list).map(([hex, name], i) => ({ id: `${kind}-${i}`, name, say: '', color: hex, on: hex === now, act: () => setGear({ [kind]: hex === first ? '' : hex }) }));
   }
-  /** Les vélos ou les tenues rangés dans Préparer. En choisir un repart de lui, sans les articles changés ici. */
+  /** Les vélos ou les tenues rangés dans Pace Your Ride. En choisir un repart de lui, sans les articles changés ici. */
   function fromLibrary(kind) {
     const g = S.p.gear, cur = g[kind] === 'none' ? 'none' : C.pickId(kind, g[kind]), clean = { items: Kit.without(g.items, kind) };
     return C.items(kind).map((it) => { const s = L.summary(kind, it.data); return { id: it.id, name: cleanName(it), say: (s && s.title) || '', on: cur === it.id, act: () => setGear(Object.assign({ [kind]: it.id }, clean)) }; })

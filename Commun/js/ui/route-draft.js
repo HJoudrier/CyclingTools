@@ -1,6 +1,6 @@
 /* author : Hugo Joudrier-Faure */
 /* Wattlas — la page Parcours ouverte depuis l'Éditeur. Une seule page trace les parcours (PaceYourRide/parcours.html), avec les mêmes outils :
- *   - depuis Préparer, elle travaille sur le parcours du projet en cours ;
+ *   - depuis Pace Your Ride, elle travaille sur le parcours du projet en cours ;
  *   - depuis l'Éditeur (adresse ?editeur=<id>), sur un parcours de la bibliothèque, dans un brouillon à part : le projet en cours n'est pas touché.
  * L'Éditeur écrit le brouillon puis ouvre la page : PYR.routeDraft.begin({ item, from }) → l'adresse (item : null pour un nouveau ; from : [lat, lng], où ouvrir la carte).
  * La page (boot.js, application « trace ») : open() reprend le brouillon, ready() pose le retour vers l'Éditeur, save() enregistre le parcours à sa place dans la

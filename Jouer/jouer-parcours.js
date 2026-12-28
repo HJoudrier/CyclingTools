@@ -150,7 +150,7 @@
     const sky = (it) => { const k = !it.wt && PYR.library.sky(it.data); return k || null; };
     const weather = (own) => J.segments([[own, S.p.wx !== 'jeu', () => J.set({ wx: 'course' })], ['Météo du jeu', S.p.wx === 'jeu', () => J.set({ wx: 'jeu' })]]);
     function mine(on) {
-      const cur = P.route(S.p), id = on ? cur.id : '', row = (it) => ({ id: it.id, carte: true, name: J.clean(it), who: it.project ? 'Ouvert dans Préparer' : it.demo ? 'Parcours du jeu' : '', say: J.info(it).say, art: () => trace(heights(it), TONES[{ col: 'montagne', marmottes: 'vallonne' }[J.view(it)] || 'plat'], 0), on: it.id === id, act: () => J.set({ route: it.id }) });
+      const cur = P.route(S.p), id = on ? cur.id : '', row = (it) => ({ id: it.id, carte: true, name: J.clean(it), who: it.project ? 'Ouvert dans Pace Your Ride' : it.demo ? 'Parcours du jeu' : '', say: J.info(it).say, art: () => trace(heights(it), TONES[{ col: 'montagne', marmottes: 'vallonne' }[J.view(it)] || 'plat'], 0), on: it.id === id, act: () => J.set({ route: it.id }) });
       const own = C.items('route').map(row), k = on ? sky(cur) : null;
       return { kind: 'bande', vue: 'miens', names: NAMES, title: on ? J.clean(cur) : 'Choisis ton parcours', say: on ? `${J.info(cur).say}.` + (k && S.p.wx !== 'jeu' ? ` ${k.text[0].toUpperCase()}${k.text.slice(1)}.` : '') : '', bg: J.view(cur), search: own.length > 8 ? 'Chercher un parcours' : '', rangs: () => [J.sources('')], extra: () => (k ? h('div', { class: 'rangs' }, weather('Météo du parcours')) : null),
         opts: own.concat(P.demos().map(row), [{ id: 'seances', name: 'Suivre une séance d’entraînement', say: 'La course s’écrit à partir de tes intervalles', icon: 'pedales', href: PYR.root + 'Entrainer/index.html' }]) };
