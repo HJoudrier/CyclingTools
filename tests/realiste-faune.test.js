@@ -14,7 +14,7 @@ test('animaux : corps fermés, faces vers l\'extérieur, sabots au sol, peu de t
   const { faunaGeometry } = await imp('fauna-shapes.js');
   const tall = { cow: [1.5, 1.8], horse: [1.9, 2.2], sheep: [0.9, 1.05], goat: [1.2, 1.4], squirrel: [0.3, 0.45], bird: [0, 0.1],
     hen: [0.7, 1], duck: [0.6, 0.9], goose: [0.95, 1.3], stag: [2.2, 2.6], doe: [1.5, 1.8], ibex: [1.3, 1.6], kangaroo: [1.6, 1.9], bear: [1.3, 1.6], panda: [1.3, 1.6], fox: [0.6, 0.8], wolf: [1, 1.3], boar: [0.85, 1.05],
-    trex: [4.8, 5.5], diplo: [8, 9], unicorn: [2.3, 2.6], dragon: [0, 0.2] };
+    trex: [7.4, 8.5], diplo: [13, 14.2], unicorn: [2.3, 2.6], dragon: [0, 0.2] };
   for (const kind of Object.keys(tall)) {
     let before = 1e9;
     for (const fine of [true, false]) {
@@ -30,7 +30,7 @@ test('animaux : corps fermés, faces vers l\'extérieur, sabots au sol, peu de t
       for (const e of E.keys()) assert.ok(E.has(e.split('>').reverse().join('>')), kind + ' : trou');
       assert.ok(vol > 0, kind + ' : faces retournées');
       g.computeBoundingBox(); const b = g.boundingBox;
-      if (kind !== 'bird' && kind !== 'dragon') assert.ok(Math.abs(b.min.y) < (kind === 'diplo' ? 0.15 : 0.05), kind + ' : pieds au sol');
+      if (kind !== 'bird' && kind !== 'dragon') assert.ok(Math.abs(b.min.y) < (kind === 'diplo' ? 0.24 : kind === 'trex' ? 0.08 : 0.05), kind + ' : pieds au sol');
       assert.ok(b.max.y > tall[kind][0] && b.max.y < tall[kind][1], kind + ' : hauteur ' + b.max.y);
       assert.ok(Math.abs(b.min.x + b.max.x) < Math.max(0.07, 0.03 * b.max.y), kind + ' : symétrique');
     }
@@ -71,6 +71,21 @@ test('animaux : une bête vit sans quitter son pré, ni sauter, ni glisser', asy
     }
     for (const s of ['graze', 'walk', 'look']) assert.ok(seen.has(s), kind + ' ' + s);
     assert.equal(seen.has('run'), !!(S.follow || S.flee), kind + ' : court avec la course, ou s\'en écarte, ou ne court pas');
+  }
+});
+
+test('animaux : le kangourou fait un bond par seconde environ, en vraie chute libre, et finit son saut avant de s\'arrêter', async () => {
+  const { hopOf, live, members, SPECIES } = await imp('fauna-rules.js');
+  for (const run of [false, true]) {
+    const m = members({ kind: 'kangaroo', x: 0, z: 0, n: 1, r: 2, seed: 5 }, () => true, seq(3))[0]; m.state = run ? 'run' : 'walk'; m.goal = 0; m.v = run ? SPECIES.kangaroo.run : SPECIES.kangaroo.walk;
+    let n = 0, up = 0, top = 0, was = 0, v0 = 0; const dt = 1 / 60;
+    for (let i = 0; i < 600; i++) {
+      m.t = 9; m.ran = true; live(m, dt, { d: 200, yaw: 0, v: 9 }, () => true, seq(i)); const h = hopOf(m).up; if (h > 0 && !up) n++; top = Math.max(top, h);
+      if (run && h > 0 && was > 0) { const v = (h - was) / dt; if (v0) assert.ok(Math.abs((v - v0) / dt + 9.81) < 0.6, 'pesanteur'); v0 = v; } else v0 = 0;
+      assert.ok(Math.abs(h - was) < 0.06, 'sans saut d\'image'); up = h > 0; was = h;
+    }
+    assert.ok(n >= 9 && n <= 13, n + ' bonds en 10 s'); assert.ok(run ? top > 0.35 && top < 0.5 : top > 0.1 && top < 0.35, 'hauteur ' + top);
+    m.state = 'look'; m.t = 99; for (let i = 0; i < 400; i++) live(m, dt, { d: 200, yaw: 0, v: 9 }, () => true, seq(i)); assert.equal(hopOf(m).up, 0, 'arrêté, il est posé');
   }
 });
 

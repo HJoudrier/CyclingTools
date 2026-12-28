@@ -87,6 +87,26 @@
   }
   const lapsText = (n) => (n ? `${n > 0 ? '+' : '−'}${nb(Math.abs(n), 'tour')}` : '');
 
+  /* ---------- commentateurs ---------- */
+
+  /** La victoire se joue-t-elle au tableau, et non sur la ligne ? Aux points toujours ; au scratch, quand un autre que le premier arrivé (id) a pris un tour. */
+  const onBoard = (race, id) => race.rules.kind === 'points' || race.rules.kind === 'tempo' || (race.rules.kind === 'scratch' && !!id && R.standing(race)[0].id !== id);
+  /** Le fait que l'on envoie aux commentateurs (VirtualRide3DRealiste/monde/js/commentary-piste.js) pour un évènement e. */
+  function fact(race, e, me) {
+    const Q = race.rules, who = race.riders.find((r) => r.id === e.id), f = { what: e.type, kind: Q.kind, mine: e.id === me.id };
+    if (e.type === 'tour' || e.type === 'elimination') f.left = e.left;
+    else if (e.type === 'cloche') f.why = e.why;
+    else if (e.type === 'sprint') { f.mine = e.order[0] === me.id; f.last = e.lap === Q.laps; }
+    else if (e.type === 'arrivee') {
+      f.rank = e.rank; f.nat = who.nat; f.board = onBoard(race, Q.order[0]);
+      f.alone = e.rank === 1 && !R.active(race).some((r) => who.d - r.d < 30 && who.d > r.d);
+    } else if (e.type === 'fin') {
+      const top = R.standing(race), a = top[0], i = top.indexOf(me);
+      f.board = onBoard(race, Q.order[0]); f.nat = a.nat; f.me = i + 1; f.pair = !!a.nat && a.nat !== 'AIN' && top.slice(1, 3).some((r) => r.nat === a.nat);
+    }
+    return f;
+  }
+
   /* ---------- messages ---------- */
 
   /** Parmi les quatre derniers encore en course. */
@@ -153,5 +173,5 @@
     return { grade: clamp(g, -10, 12), wind: 0, crr: C.CRR, cw: clamp(0.5 * C.RHO * r.cda * (1 - r.R), 0, 2.54) };
   }
 
-  PYR.pisteSuivi = { lead, toLap, short, ORD, nb, board, calm, excite, places, ranks, lapsText, say, frame, mark, load };
+  PYR.pisteSuivi = { fact, lead, toLap, short, ORD, nb, board, calm, excite, places, ranks, lapsText, say, frame, mark, load };
 })(globalThis.PYR = globalThis.PYR || {});

@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
+require('node:module').register('./three-loader.mjs', pathToFileURL(__filename));
 
 const MONDE = path.join(__dirname, '..', 'VirtualRide3DRealiste', 'monde');
 const imp = async (f) => { const m = await import(pathToFileURL(path.join(MONDE, 'js', f)).href); if (m.ready) await m.ready; return m; };
@@ -109,8 +110,8 @@ test('commentaires : trois voix, toutes les clés existent, et chaque réplique 
   assert.deepEqual(fs.readdirSync(dir).sort(), L.map((l) => l.id + '.mp3').sort());
   for (const f of fs.readdirSync(dir)) assert.ok(fs.statSync(path.join(dir, f)).size > 3000, f);
   // clés écrites en toutes lettres dans le lecteur de course
-  const src = ['commentary-core.js', 'commentary-course.js'].map((f) => fs.readFileSync(path.join(MONDE, 'js', f), 'utf8')).join('\n');
-  for (const [, k] of src.matchAll(/'((?:depart|attaque|ecart|repris|seul|cassure|col|sprint|ravito|paves|gravier|mi|km|flamme|final|arrivee|joueur|calme|arret|chute|pente|vent|eclaircie|annonce|programme|montee|descente|secteur|reste)(?:\.[a-z0-9]+)*)'/g)) assert.ok(SCENES[k] || valuesOf(k).length || /^(attaque|km|sprint|col|chute|arrivee|joueur|ecart|final|secteur|programme|montee|descente)$/.test(k), k);
+  const src = ['commentary-core.js', 'commentary-course.js', 'commentary-piste.js'].map((f) => fs.readFileSync(path.join(MONDE, 'js', f), 'utf8')).join('\n');
+  for (const [, k] of src.matchAll(/'((?:depart|attaque|ecart|repris|seul|cassure|col|sprint|ravito|paves|gravier|mi|km|flamme|final|arrivee|joueur|calme|arret|chute|pente|film|piste|vent|eclaircie|annonce|programme|montee|descente|secteur|reste)(?:\.[a-z0-9]+)*)'/g)) assert.ok(SCENES[k] || valuesOf(k).length || /^(attaque|km|sprint|col|chute|arrivee|joueur|ecart|final|secteur|programme|montee|descente|piste\.(omnium|regle|tours|cloche|pays|reste|calme|joueur))$/.test(k), k);
   for (const w of ['fin', 'col', 'loin', 'milieu']) assert.ok(SCENES['attaque.' + w]);
   assert.ok(valuesOf('ecart.plus').length > 10); assert.deepEqual(valuesOf('ecart.plus'), valuesOf('ecart.moins')); assert.ok(valuesOf('km').length > 8);
   for (const q of ['longue', 'reguliere', 'irreguliere', 'mur', 'finit.raide', 'commence.raide', 'roulante', 'pavee', 'mi']) assert.ok(SCENES['montee.' + q], q);
@@ -218,4 +219,70 @@ test('commentaires d\'une course de femmes : chaque réplique qui parle des cour
   // restent au masculin : l'histoire de la course et ses champions
   const free = /19|dix-neuf cent|Une coureuse ou un coureur|Tom Simpson|en passant/;
   for (const r of said) if (/\b(coureurs?|équipiers?|sprinteurs|grimpeurs|hommes de tête)\b/i.test(r.text) && !free.test(r.text)) assert.ok(FEMININE.has(r.id), 'sans version au féminin (commentaires/feminin.md) : ' + r.text);
+});
+
+test('commentaires de la victoire : la photo, l\'écart, la roue arrière, l\'équipe sur le podium ou la déception — une seule fois', async () => {
+  const run = async (gaps, more = {}, roue = false) => {
+    const c = await course({ at: FIN - 1500, t: 9000 }); c.o.roue = roue; c.step(3); c.riders.slice(0, 3).forEach((r, i) => { r.s = FIN - 400 - gaps[i] * 10; Object.assign(r, more[i]); });
+    const l = c.step(260, (o) => { let n = o.riders.filter((r) => r.fin).length; for (const r of o.riders.slice().sort((a, b) => b.s - a.s)) if (!r.fin && r.s >= FIN) { r.fin = true; r.ft = o.t - (r.s - FIN) / r.v; r.pl = ++n; } });
+    return l.filter((e) => ['photo', 'marge', 'fete', 'podium'].includes(e.type)).flatMap((e) => e.keys);
+  };
+  assert.deepEqual(await run([0, 0.02, 0.5]), ['arrivee.photo', 'arrivee.decu']);
+  assert.deepEqual(await run([0, 30.2, 31], { 1: { ally: true } }, true), ['arrivee.roue', 'arrivee.ecart.30', 'arrivee.equipe']);
+  assert.deepEqual(await run([0, 3, 4]), ['arrivee.decu']);
+  // le joueur passe la ligne pendant que l'on parle du vainqueur : la photo est dite quand même, après lui
+  const { Booth } = await imp('commentary-core.js'), B = new Booth(() => 0.5), sit = { run: true, field: 20 }, ev = (type, prio, key) => ({ type, prio, ttl: 20, keys: [key] });
+  B.push([ev('km', 62, 'km.2'), ev('arrivee', 100, 'arrivee.sprint')], 0); B.next(0, false, sit, {}); assert.equal(B.list.length, 0);
+  B.push([ev('photo', 92, 'arrivee.photo'), ev('joueur', 98, 'joueur.fin')], 1); assert.equal(B.next(4, false, sit, {}).prio, 98); assert.equal(B.next(9, false, sit, {}).prio, 92);
+  // reprise d'une course déjà gagnée (après le film) : rien n'est redit
+  const c = await course({ at: FIN - 20, t: 9000 }); c.riders.slice(0, 3).forEach((r, i) => { r.fin = true; r.pl = i + 1; r.ft = 8990 + i * 0.01; }); assert.ok(!types(c.step(8)).some((t) => /photo|podium|fete|marge/.test(t)));
+});
+
+test('commentaires du film de l\'arrivée : une phrase par plan, chacune à sa place, sans se couper', async () => {
+  const { Commentary } = await imp('commentary.js'), { filmKey } = await imp('commentary-core.js'), { SCENES } = await imp('commentary-lines.js'), { CELEBRATIONS, isWheelie } = await imp('celebrations.js');
+  assert.equal(filmKey({ first: true, shot: 'photo' }), 'film.debut'); assert.equal(filmKey({ shot: 'line', alone: true }), 'film.seul'); assert.equal(filmKey({ shot: 'line' }), 'film.lance'); assert.equal(filmKey({ shot: 'line', slow: true }), 'film.ralenti');
+  assert.equal(filmKey({ shot: 'photo', slow: true }), 'film.photo'); assert.equal(filmKey({ shot: 'face' }), 'film.geste'); assert.equal(filmKey({ shot: 'face', roue: true }), 'film.roue');
+  const { ctx, T, arrive } = stage(Commentary), roue = CELEBRATIONS.findIndex((c, i) => isWheelie(i)), D = { film: { shot: 'line', slow: false }, list: [{ sex: 'f' }, { sex: 'f' }], fr: { cel: roue } }, said = [];
+  T.texts = true; const tell = T._say; T._say = (sc) => { said.push(Object.keys(SCENES).find((k) => SCENES[k].some((ex) => ex[0].id === sc.lines[0].id)) + (sc.women ? ' f' : '')); return tell.call(T, sc); };
+  for (let i = 0; i < 160; i++) { if (i === 60) D.film.slow = true; if (i === 90) { D.film.shot = 'photo'; D.film.slow = false; } if (i === 120) D.film.shot = 'face'; ctx.currentTime += 0.1; T.film(D); await arrive(); }
+  assert.deepEqual(said, ['film.debut f', 'film.lance f', 'film.ralenti f', 'film.photo f', 'film.roue f']);
+});
+
+test('commentaires de la piste : chaque épreuve jouée en entier est racontée, du départ au vainqueur et à son pays', async () => {
+  const { trackEvents, trackQuiet } = await imp('commentary-piste.js'), { SCENES } = await imp('commentary-lines.js'), { event, C, R } = require('./piste.js'); require('../Commun/js/jeu/piste-suivi.js');
+  const Y = globalThis.PYR.pisteSuivi, me = { id: 'me', name: 'Moi', rider: { weight: 74, height: 178, age: 40, ftp: 250, sex: 'm', records: {} } };
+  for (const ev of ['keirin', 'points', 'scratch', 'tempo', 'elimination']) for (const seed of [4, 31]) {
+    const race = event(ev, seed, { me }).next(), mine = race.riders.find((r) => r.human), keys = [];
+    race.onEvent = (e) => { const f = JSON.parse(JSON.stringify(Y.fact(race, e, mine))); for (const x of trackEvents(f)) { assert.ok(x.prio > 0 && x.ttl > 0); keys.push(...x.keys); } };
+    for (let i = 0; i < 12000 && !race.over; i++) { Y.mark(race); C.step(race); }
+    const has = (k) => keys.filter((x) => x.startsWith(k)).length, win = R.standing(race)[0];
+    assert.equal(has('piste.depart'), 1, ev); assert.equal(has('piste.cloche.dernier'), 1, ev); assert.equal(has(win === mine ? 'piste.joueur.1' : 'piste.pays.' + win.nat), 1, `${ev} : ${win.nat} ${keys.join(' ')}`);
+    assert.equal(has('piste.pays.') + has('piste.joueur.1'), 1, ev + ' : un seul vainqueur');
+    if (ev === 'keirin') assert.equal(has('piste.derny'), 1); if (ev === 'points') { assert.ok(has('piste.cloche.sprint') >= 3); assert.equal(has('piste.compte'), 1); } if (ev === 'elimination') assert.ok(has('piste.reste.') >= 5 && has('piste.arrivee.elimination') === 1);
+    assert.ok(trackQuiet(ev, 20).length === 4 && trackEvents({ what: 'presente', kind: ev, step: 2 })[0].keys.length === 2);
+  }
+  const list = globalThis.PYR.pistards.RIDERS; for (const r of list) assert.ok(SCENES['piste.pays.' + r.nat], 'pays sans phrase : ' + r.nat);
+  // femmes : toutes les phrases où il est question du coureur du joueur changent
+  assert.deepEqual(trackEvents({ what: 'arrivee', kind: 'scratch', rank: 1, mine: true, alone: true })[0].keys, ['piste.arrivee.seul', 'piste.joueur.1']);
+});
+
+test('commentaires de la piste : la cabine présente, donne le départ, meuble, puis se tait dans les derniers tours et reprend au vainqueur', async () => {
+  const { TrackCommentary } = await imp('commentary-piste.js'), { SCENES } = await imp('commentary-lines.js'), { ctx, T, arrive } = stage(TrackCommentary); T.texts = true;
+  const app = { driver: { timeK: 1, list: [{ sex: 'm' }], fr: { piste: { left: 20 } } } }, said = [], tell = T._say; T._say = (sc) => { said.push(Object.keys(SCENES).find((k) => SCENES[k].some((ex) => ex[0].id === sc.lines[0].id))); return tell.call(T, sc); };
+  const go = async (sec) => { for (let i = 0; i < sec * 4; i++) { ctx.currentTime += 0.25; T.update(0.25, app); await arrive(); } };
+  await go(1); assert.deepEqual(said, []); T.fact({ what: 'presente', kind: 'scratch' }); await go(6); T.fact({ what: 'depart', kind: 'scratch' }); await go(4); assert.deepEqual(said, ['piste.regle.scratch', 'piste.depart']);
+  await go(120); const n = said.length; assert.ok(n >= 5 && n <= 9, said.join(' ')); assert.ok(said.slice(2).every((k) => k.startsWith('piste.calme.')));
+  app.driver.fr.piste.left = 2; await go(60); assert.equal(said.length, n); T.fact({ what: 'arrivee', kind: 'scratch', rank: 1, nat: 'FRA' }); await go(3); assert.equal(said.at(-1), 'piste.arrivee.sprint');
+});
+
+test('cloche du vélodrome : franche, plus longue au dernier tour, et les commentateurs la laissent sonner', async () => {
+  const { brass, peal, TrackSound } = await imp('velodrome-sound.js'), d = brass(24000), e = (a, b) => { let s = 0; for (let i = a * 24000 | 0; i < (b * 24000 | 0); i++) s += d[i] * d[i]; return Math.sqrt(s / ((b - a) * 24000)); };
+  assert.ok(d.every(Number.isFinite) && Math.max(...d) <= 0.91); assert.ok(e(0, 0.1) > 0.15 && e(0.4, 0.5) > 0.05 && e(2, 2.1) < 0.02);
+  assert.ok(peal(true).at(-1)[0] > 2.5 && peal(false).at(-1)[0] < 2 && peal(true).length > peal(false).length);
+  // elle ne passe pas par l'ambiance, que l'on baisse
+  const shots = [], S = Object.create(TrackSound.prototype); Object.assign(S, { on: true, bankReady: true, clap: {}, B: { brass: 1 }, ctx: { currentTime: 5 }, mx: { shot: (b, bus, o) => shots.push([bus, o.when]) } });
+  S.event('cloche', 1); assert.equal(shots.length, 14); assert.ok(shots.every((x) => x[0] === 'voix')); assert.ok(S.bellT > 7.5);
+  const { TrackCommentary } = await imp('commentary-piste.js'), { ctx, T, arrive } = stage(TrackCommentary); T.texts = true; let said = 0; const tell = T._say; T._say = (sc) => { said = ctx.currentTime; return tell.call(T, sc); };
+  T.fact({ what: 'cloche', kind: 'points', why: 'sprint' }); const t0 = ctx.currentTime; for (let i = 0; i < 40; i++) { ctx.currentTime += 0.1; T.update(0.1, { driver: { timeK: 1, list: [] } }); await arrive(); }
+  assert.ok(said - t0 >= 1.6 && said - t0 < 2.2, said - t0);
 });

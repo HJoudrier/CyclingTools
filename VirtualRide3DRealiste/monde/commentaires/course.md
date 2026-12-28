@@ -65,6 +65,8 @@ Ce que disent les commentateurs quand il se passe quelque chose, ou quand il ne 
 - C Pour les partenaires de l'équipe, c'est parfait : le maillot passera à l'écran toute la journée.
 - R Le peloton occupe toute la largeur de la route. Le message est clair : allez-y, on se reverra plus tard.
 - C Avec un homme devant, les équipiers peuvent souffler. Ils n'ont plus à rouler derrière.
+- C C'est peut-être de la folie. Mais les plus belles victoires ont souvent commencé comme ça.
+- R Je me porte à leur hauteur. Ça ne parle pas, ça roule.
 
 ## attaque.milieu
 - C C'est bien joué. Derrière, personne ne veut prendre la poursuite à son compte.
@@ -74,6 +76,8 @@ Ce que disent les commentateurs quand il se passe quelque chose, ou quand il ne 
 - C Regardez les équipiers : ils cherchent des yeux leur meneur. Personne ne sait qui doit rouler.
 - C C'est une attaque bien sentie. Ni trop tôt, ni trop tard.
 - R L'accélération a fait mal. Derrière, la file s'est étirée d'un seul coup.
+- C Le moment est bien choisi. Tout le monde regardait ailleurs.
+- R! La réponse du peloton se fait attendre ! L'écart se creuse sous mes yeux !
 
 ## attaque.fin
 - C! Là, c'est pour la gagne ! À cette distance de l'arrivée, il ne faut surtout pas les laisser partir.
@@ -81,6 +85,8 @@ Ce que disent les commentateurs quand il se passe quelque chose, ou quand il ne 
 - C! C'est l'attaque que l'on attendait ! Il faut sauter dans la roue, tout de suite !
 - C! Quel culot ! Si derrière on hésite dix secondes, c'est terminé !
 - R! Tout le monde est à fond ! Il n'y a plus d'équipier pour boucher le trou !
+- C! À cette distance de la ligne, il ne faut plus réfléchir ! C'est maintenant ou jamais !
+- R! Derrière, ça se regarde ! Quelle erreur, quelle erreur !
 
 ## attaque.col
 - C Dans la pente, c'est le terrain idéal pour faire la différence.
@@ -88,6 +94,8 @@ Ce que disent les commentateurs quand il se passe quelque chose, ou quand il ne 
 - C Il a attendu que la pente soit la plus raide. Ça, c'est un vrai grimpeur.
 - C Attaquer en côte, ça coûte cher. Mais ça coûte encore plus cher à ceux qui suivent.
 - R Il s'est dressé sur les pédales, et en trois coups de reins il était parti !
+- C! Au plus dur de la pente ! C'est là que ça fait le plus mal, et c'est exprès !
+- R! Quel changement de rythme ! Ma moto a failli caler !
 
 ## renfort.n
 - M! Du renfort en tête ! Un vrai groupe est en train de se former devant !
@@ -104,6 +112,7 @@ Ce que disent les commentateurs quand il se passe quelque chose, ou quand il ne 
   C Quelle force. Mais la solitude, sur un vélo, ça pèse vite très lourd.
 - R! Ses compagnons ont lâché prise ! Il ne reste qu'un homme en tête !
   C Il n'a plus personne pour le relayer. C'est lui contre tous les autres.
+- M! Seul en tête ! À partir de maintenant, chaque seconde se paie comptant !
 
 ## ecart.plus.{n} — n = 15 30 45 60 90 120 180 240 300 360 480 600 720 900 1200
 - M L'échappée compte maintenant {n:duree} d'avance.
@@ -161,6 +170,8 @@ Ce que disent les commentateurs quand il se passe quelque chose, ou quand il ne 
 - M! Et voilà, c'est fini ! Les fuyards sont avalés par le peloton !
 - M La parenthèse se referme. Le peloton est de nouveau au complet.
 - R L'échappée est reprise. Quelques tapes dans le dos, et chacun retrouve son équipe.
+- M! Regroupement général ! Tout est à refaire !
+- M! La jonction est faite. L'aventure s'arrête là pour l'échappée !
 
 ## repris.avis
 - C Ils auront bien montré le maillot. Chapeau pour l'effort.
@@ -170,6 +181,8 @@ Ce que disent les commentateurs quand il se passe quelque chose, ou quand il ne 
 - C Attention, un peloton qui vient de rouler vite, c'est un peloton qui a mal aux jambes.
 - C Maintenant, les cartes sont redistribuées. Qui veut tenter sa chance ?
 - C Les équipes de sprinteurs ont fait le travail. Du beau boulot.
+- C C'est rageant, mais demain, on recommencera. C'est ça, être baroudeur.
+- C Attention, c'est juste après un regroupement que partent les meilleures attaques.
 
 ## cassure
 - M! Cassure dans le peloton ! Un groupe est en train de perdre le contact !
@@ -177,6 +190,7 @@ Ce que disent les commentateurs quand il se passe quelque chose, ou quand il ne 
 - M! Le peloton se coupe en deux ! Il y a un trou, et il grandit !
 - R! Cassure ! Je suis entre les deux groupes, et je peux vous dire que ça bataille !
 - M Le rythme fait des dégâts : une partie du peloton a lâché prise.
+- M! Ça craque à l'arrière ! Le peloton se coupe en deux !
 
 ## cassure.avis
 - C Il faut réagir tout de suite. Dans deux minutes, ce sera trop tard.
@@ -185,6 +199,7 @@ Ce que disent les commentateurs quand il se passe quelque chose, ou quand il ne 
 - C Un coureur laisse deux mètres, et derrière lui ils sont vingt à être piégés.
 - C Il vaut mieux faire l'effort une minute maintenant que courir après toute la journée.
 - C C'est le moment de compter ses équipiers. Et d'espérer qu'ils sont du bon côté.
+- C Il suffit d'un mètre, un seul, et c'est fini. Le trou ne se rebouche plus.
 
 ---
 
@@ -255,6 +270,7 @@ Ce que disent les commentateurs quand il se passe quelque chose, ou quand il ne 
 - C On compte les écarts au sommet, et souvent ce sont les mêmes en bas.
 - C Un journal sous le maillot, un geste vieux comme le vélo, pour ne pas prendre froid.
 - C Les jambes brûlent encore, mais il faut déjà penser au premier virage.
+- C On ferme le maillot, une gorgée d'eau, et on bascule. Pas le temps d'admirer la vue.
 
 ## pente
 - R La pente dépasse les dix pour cent ici. On les voit zigzaguer pour garder de la vitesse.
@@ -263,6 +279,8 @@ Ce que disent les commentateurs quand il se passe quelque chose, ou quand il ne 
 - C À ce pourcentage-là, on ne grimpe plus, on se bat avec son vélo.
 - M Quelle rampe ! On cherche le plus petit braquet, et on n'en trouve plus.
 - C Il faut rester assis le plus possible, sinon la roue arrière patine.
+- C! Là, on ne roule plus, on grimpe à l'échelle !
+- R! La moto est en première, et j'ai peur de tomber. Imaginez à vélo !
 
 ## sprint.approche
 - M Le sprint intermédiaire est dans un kilomètre.
@@ -354,6 +372,7 @@ Ce que disent les commentateurs quand il se passe quelque chose, ou quand il ne 
 - C Il bouge, il se relève. C'est tout ce qu'on voulait voir.
 - C Le premier réflexe, c'est toujours de chercher son vélo. Même quand on a mal.
 - C Deux roues qui se touchent, et voilà. On ne peut rien faire.
+- C On a mal pour eux. Heureusement, tout le monde semble bouger.
 
 ## arret
 - M Un coureur est arrêté sur le bord de la route. Sans doute un ennui mécanique.
@@ -399,6 +418,7 @@ Ce que disent les commentateurs quand il se passe quelque chose, ou quand il ne 
 - C! Il faut trouver la bonne roue, et surtout ne pas lancer trop tôt !
 - C! Personne ne veut emmener ! Ça se regarde, ça se regarde !
 - C! Il faut rester caché jusqu'au dernier moment, et jaillir !
+- C! Attention au vent, il vient de côté ! Il faut choisir le bon bord de la route !
 
 ## flamme.seul
 - C! Il doit tout donner, maintenant ! Il ne faut plus se retourner !
@@ -410,23 +430,38 @@ Ce que disent les commentateurs quand il se passe quelque chose, ou quand il ne 
 - M! Ça frotte, ça se déboîte ! Qui va l'emporter ?
 - M! Ils sont tous sur la même ligne ! Quel sprint !
 - M! Ça lance ! Ça lance ! Personne ne lâche !
+- M! Épaule contre épaule ! Personne ne veut céder un centimètre !
+- M! Deux cents mètres ! Tout le monde est debout sur les pédales !
 
 ## final.seul
 - M! Il aperçoit la ligne ! Il va le faire !
 - M! Plus que quelques mètres d'effort ! Le public l'encourage !
 - M! La ligne est là ! Il peut savourer !
 - M! Il se redresse ! Il n'en croit pas ses yeux !
+- M! La dernière ligne droite, rien que pour une seule personne ! Quel moment !
 
 ## arrivee.sprint
 - M! Et c'est fini ! Quelle arrivée, il fallait bien une photo pour les départager !
 - M! La ligne est franchie ! Quel sprint, mais quel sprint !
 - M! Oh, quelle arrivée ! Il a jeté son vélo sur la ligne !
 - M! Victoire au sprint ! Ça s'est joué à quelques centimètres !
+- M! Sur la ligne ! C'est gagné, d'un rien, au bout d'un sprint magnifique !
+- M! Quelle fin de course ! Ils se sont battus jusqu'au dernier coup de pédale !
+- M! C'est fait ! La victoire au sprint, et tout le public est debout !
+- M! Oh là là, quel finish ! Une demi-roue, pas davantage, et la victoire est là !
+- M! Il a surgi dans les derniers mètres ! Personne ne l'a vu venir !
+- R! J'étais juste derrière la ligne, et je peux vous le dire : ça a tremblé !
 
 ## arrivee.seul
 - M! C'est gagné ! Il lève les bras, tout seul sur la ligne ! Quelle victoire !
 - M! Victoire en solitaire ! Quel panache !
 - M! Il l'emporte ! Personne n'a pu le suivre aujourd'hui !
+- M! Il a tout le temps de savourer ! La victoire est à lui, et rien qu'à lui !
+- M! La voilà, la victoire ! Seul devant, seul sur la ligne, seul sur la photo !
+- M! C'est terminé ! Une victoire en solitaire, comme on n'en voit pas tous les jours !
+- M! Il peut lever les bras ! Derrière lui, la route est vide !
+- M! Bravo ! Quel numéro, et quelle ovation du public !
+- R! Écoutez ce bruit ! Toute la rue crie son nom !
 
 ## arrivee.avis
 - C Quel numéro ! On s'en souviendra longtemps, de celle-là.
@@ -434,6 +469,88 @@ Ce que disent les commentateurs quand il se passe quelque chose, ou quand il ne 
 - C Il a couru avec la tête autant qu'avec les jambes. Bravo.
 - C Voilà pourquoi on aime ce sport.
 - R Il est tombé dans les bras de son soigneur. Il pleure, et je le comprends.
+- C Une victoire comme celle-là, ça ne s'improvise pas. Il y a des mois de travail derrière.
+- C Le bon moment, le bon endroit, et pas une seconde d'hésitation. Du grand art.
+- C Regardez ce visage. La fatigue est partie d'un seul coup.
+- C Ce soir, on ouvrira une bonne bouteille dans le camion de l'équipe.
+- R Les photographes courent dans tous les sens. Je me fais tout petit !
+- R L'équipe saute de joie devant le bus. Il y en a même un qui pleure dans sa casquette.
+- C On peut avoir les meilleures jambes du monde. Encore faut-il oser, et là, on a osé.
+- R Je viens d'avoir droit à un sourire. Pas un mot, juste un sourire. Ça voulait tout dire.
+
+## arrivee.photo
+- M! Attention ! Il va falloir regarder la photo ! C'est extrêmement serré !
+  C Dans ces cas-là, on ne sait même pas soi-même si l'on a gagné.
+- M! Quelques millimètres ! Voilà ce qui sépare la première place de la deuxième !
+  C Jeter son vélo au bon moment, ça se travaille à l'entraînement. Et ça vient de rapporter gros.
+- M! Les juges ont besoin de la photo ! On ne pouvait pas faire plus serré !
+- R! Ici, sur la ligne, personne ne sait qui a gagné ! Tout le monde attend la photo !
+
+## arrivee.ecart.{n} — n = 10 15 20 30 45 60 90 120 180 240 300 420 600
+- M {n:Duree} d'avance sur la ligne. Il n'y a pas de discussion possible.
+- C {n:Duree} d'écart à l'arrivée. C'est une victoire nette et sans bavure.
+
+## arrivee.equipe
+- M! Et ils sont deux de la même équipe sur le podium ! Quelle journée pour eux !
+  C Regardez, ça lève les bras aussi derrière ! La victoire d'une équipe, c'est la victoire de tout le monde.
+- C C'est beau, ça. Finir juste derrière, et fêter la victoire comme si c'était la sienne.
+- R! Deux maillots identiques sur le podium ! Dans le bus de l'équipe, c'est la folie !
+
+## arrivee.decu
+- C Et juste derrière, les poings tapent sur le guidon. Finir deuxième, c'est ce qu'il y a de plus cruel.
+- C Regardez la tête basse de la deuxième place. Si près, et pourtant si loin.
+- R Derrière, c'est la déception. Personne n'ose aller lui parler pour le moment.
+- C On oublie souvent la deuxième place. Croyez-moi, on y repense pendant des semaines.
+- M La joie d'un côté, les regrets de l'autre. C'est toute la dureté du sport.
+
+## arrivee.roue
+- M! Et une roue arrière pour fêter ça ! Quel spectacle !
+  C Après une course pareille, avoir encore la force de faire ça, je dis bravo.
+- R! Il passe devant moi sur une seule roue ! Le public adore !
+- C La victoire, et la roue arrière en prime. Là, c'est vraiment pour le plaisir.
+
+## film.debut
+- M Et maintenant, on revoit l'arrivée.
+- M Voici le film de l'arrivée. Regardez bien !
+- M On rembobine, et on savoure.
+- C Revoyons ça, tranquillement cette fois.
+- M Revivons ensemble ces dernières secondes.
+
+## film.lance
+- C Regardez, c'est là que ça se décide. La force est encore là quand les autres n'en ont plus.
+- C On voit bien les épaules bouger. Il ne reste plus rien dans les jambes, mais ça passe.
+- C Tout est dans le placement. Le reste, c'est du courage.
+- R J'étais là, juste à côté. À l'image, ça a l'air facile. Je vous assure que non !
+
+## film.seul
+- C Personne dans l'image, derrière. On mesure mieux l'exploit.
+- C À cet endroit, on sait que c'est gagné. On relâche tout, et on profite.
+- M Aucun rival à l'horizon. La ligne est pour une seule personne.
+
+## film.ralenti
+- M Au ralenti, c'est encore plus beau.
+- C Au ralenti, on voit tout. Même ce que l'on aurait préféré cacher !
+- C Regardez les mains, le regard, la roue qui passe la ligne. Tout est là.
+- M Et la ligne, au ralenti. Quel moment !
+
+## film.photo
+- M Voici la photo de l'arrivée. Vous le voyez, l'écart ?
+  C À l'œil nu, c'était impossible à dire.
+- M La photo ne ment pas. C'est la première roue qui compte, pas la tête ni les mains.
+- C Regardez la ligne blanche : la victoire est là, dans l'épaisseur d'un boyau.
+- C Pour si peu, on ne dort pas de la nuit. D'un côté comme de l'autre !
+
+## film.geste
+- M Et voici l'image que l'on gardera de cette journée.
+- C Ça, c'est la joie, la vraie. Ça ne se joue pas.
+- M Quelle célébration ! Demain, elle sera dans tous les journaux.
+- C On rêve de ce geste depuis l'enfance. Et le jour venu, il sort tout seul.
+- R Je vous le dis, devant la ligne, on avait tous des frissons.
+
+## film.roue
+- M Et la roue arrière, sous un autre angle ! Quelle adresse !
+- C La main tire, les hanches poussent, et la roue avant s'envole. N'essayez pas ça chez vous !
+- C Une seule roue, et une victoire. Il fallait l'inventer.
 
 ## km.{n} — n = 5
 - M Il reste {n:nombre} kilomètres à parcourir.
@@ -471,18 +588,29 @@ Ce que disent les commentateurs quand il se passe quelque chose, ou quand il ne 
 - C! Il l'a fait ! Notre coureur gagne la course, quelle démonstration !
 - C! Notre coureur est le plus fort ! Il gagne, et avec la manière !
 - C! Je n'en reviens pas ! C'est notre coureur ! Il a gagné !
+- C! Oui ! Oui ! C'est notre coureur ! On l'a suivi depuis le départ, et il gagne !
+- C! Et c'est notre coureur qui lève les bras ! J'en ai la chair de poule !
+- C! Ce maillot-là, on le connaît bien ! Victoire de notre coureur, et elle est méritée !
+- C! Il y croyait, et il avait raison d'y croire ! Notre coureur a gagné !
+- R! Notre coureur a gagné ! Je n'entends plus rien, le public hurle !
+- C! Quelle course parfaite ! Notre coureur a tout bien fait, du premier au dernier kilomètre !
 
 ## joueur.2
 - M! Notre coureur prend une superbe deuxième place !
   C Si près de la victoire ! Il aura des regrets, mais quelle course.
 - M! Deuxième ! Notre coureur est deuxième !
   C Il tape sur son guidon. Dans une heure, il sera fier de sa course.
+- M! La deuxième place pour notre coureur ! Ça s'est joué à si peu de chose !
+  C La prochaine fois, il partira un peu plus tôt. Ou un peu plus tard. Ça se joue à ça.
+- M! Deuxième sur la ligne, notre coureur ! Bravo quand même !
 
 ## joueur.3
 - M! Et notre coureur monte sur le podium ! Troisième place !
   C C'est une très belle performance. Il a couru juste.
 - M! Troisième place pour notre coureur !
   C Monter sur la boîte, comme on dit, ça se fête !
+- M! Notre coureur accroche la troisième place ! Le podium est au bout !
+  C Il y aura un bouquet, et une belle photo pour le salon.
 
 ## joueur.10
 - M Notre coureur passe la ligne dans les dix premiers.
@@ -546,6 +674,14 @@ Ce que disent les commentateurs quand il se passe quelque chose, ou quand il ne 
   C C'est bon signe pour ceux qui récupèrent. Quand ça va vite, on est en file indienne.
 - C Si vous voyez le peloton en longue file, c'est que quelqu'un, devant, est en train de faire mal.
 - R La voiture du médecin remonte la file. Rien de grave, un simple coup de soleil.
+- M Tout le monde est là, bien au chaud dans le peloton.
+- C Au milieu du peloton, on économise presque un tiers de ses forces. À l'avant, on les dépense pour les autres.
+- R Ça sent la crème chauffante jusqu'ici. Un parfum que je n'oublierai jamais.
+- C Il y a une règle que personne n'a écrite : on n'attaque pas quand le peloton s'arrête au bord de la route.
+- R Un petit signe de la main vers la moto. On est entre habitués, maintenant.
+- C Écoutez le peloton. Quand les conversations s'arrêtent, préparez-vous.
+- M Une vraie rivière de couleurs, qui glisse sur la route.
+- C Certains ont des écouteurs, d'autres ont des yeux. Je préfère ceux qui ont des yeux.
 
 ## calme.echappee
 - M L'échappée poursuit son effort, en tête de la course.
@@ -576,6 +712,11 @@ Ce que disent les commentateurs quand il se passe quelque chose, ou quand il ne 
 - M Combien de temps peuvent-ils tenir ?
   C Tant que le peloton le voudra bien. C'est cruel, mais c'est souvent la vérité.
 - C Être devant, c'est aussi une sécurité : on choisit sa trajectoire, et on évite les chutes.
+- C Devant, on se partage le travail, le vent, et parfois même les bidons.
+- M L'échappée est toujours là. Le peloton aussi, un peu plus loin.
+- C Le secret, c'est de garder quelque chose pour la fin. Et de faire croire que l'on n'a plus rien.
+- R La voiture-balai est loin, le peloton aussi. Devant, c'est presque calme.
+- C On apprend à se connaître, dans une échappée. Et à se méfier.
 
 ## calme.montee
 - C En montée, tout se joue au rapport entre la puissance et le poids.
@@ -605,6 +746,12 @@ Ce que disent les commentateurs quand il se passe quelque chose, ou quand il ne 
 - C Dans une longue montée, on boit même sans avoir soif. Et on mange avant le pied, jamais dedans.
 - M Certains commencent à perdre le contact, à l'arrière.
   C Ils vont monter à leur rythme. Le tout est de ne pas paniquer.
+- M La pente fait son tri, sans un bruit.
+- C Il faut monter à son rythme, pas à celui des autres. C'est facile à dire, je sais.
+- R Il y a de la peinture partout sur la route. Je lis des prénoms, des cœurs, et même une recette de tarte !
+- C Dans les lacets, on aperçoit les autres en dessous. Ça donne du courage. Ou ça l'enlève.
+- C Plus on monte, moins il y a d'oxygène. Au-dessus de deux mille mètres, tout le monde ralentit.
+- M Les conversations se font rares, dans la montée.
 
 ## calme.descente
 - R Ça descend très vite ! J'ai du mal à les suivre avec la moto !
@@ -626,6 +773,10 @@ Ce que disent les commentateurs quand il se passe quelque chose, ou quand il ne 
 - M Superbe enchaînement de virages !
   C Ceux qui suivent la bonne roue gagnent du temps sans le savoir.
 - C On ouvre le genou vers l'intérieur, on relâche les bras, et on laisse courir.
+- C Le poids sur la pédale extérieure, le regard vers la sortie du virage. Tout le reste, c'est du détail.
+- R Mes yeux pleurent derrière la visière. Eux, ils n'ont que des lunettes !
+- M Quelle vitesse ! On dirait des hirondelles.
+- C On freine avant le virage, jamais dedans. C'est la première leçon, et la dernière.
 
 ## calme.village
 - M Les coureurs traversent un village en fête.
@@ -644,6 +795,10 @@ Ce que disent les commentateurs quand il se passe quelque chose, ou quand il ne 
   C C'est peut-être un futur champion qui agite son drapeau.
 - C Une plaque d'égout, une bande blanche, et vous êtes par terre. En ville, on reste concentré.
 - R Des vieux vélos fleuris partout. Le village a bien fait les choses.
+- M Les volets s'ouvrent, les gens applaudissent aux fenêtres.
+- R Quelqu'un a sorti son canapé sur le trottoir. Ça, c'est de l'organisation !
+- C Les ralentisseurs, en peloton, on les sent plus qu'on ne les voit.
+- M Le clocher, la place, la fontaine, et le peloton qui passe. Une carte postale !
 
 ## calme.public
 - M Quelle ambiance au bord de la route ! Le public est venu en nombre !
@@ -661,6 +816,10 @@ Ce que disent les commentateurs quand il se passe quelque chose, ou quand il ne 
 - M Écoutez ce vacarme !
   C J'en ai la chair de poule. Ça ne m'a jamais quittée.
 - R Les cloches, les sifflets, les casseroles : il y a tout l'orchestre !
+- R Une dame agite un torchon en guise de drapeau. C'est la plus belle supportrice de la journée !
+- M Les enfants sont au premier rang. Il y a peut-être un futur champion parmi eux.
+- C Un encouragement, ça ne pousse pas vraiment. Mais je vous jure que l'on va plus vite.
+- R Ça sent la saucisse grillée depuis deux kilomètres. C'est une vraie torture !
 
 ## calme.route
 - M Quel magnifique paysage !
@@ -703,6 +862,19 @@ Ce que disent les commentateurs quand il se passe quelque chose, ou quand il ne 
 - C Un coureur professionnel roule plus de trente mille kilomètres par an. C'est presque le tour de la Terre.
 - R Le mécanicien passe la tête par la fenêtre. Un tour de clé, et c'est reparti. Du grand art.
 - C Dans une étape de montagne, on brûle plus de cinq mille calories. Imaginez les assiettes !
+- C On ne regarde jamais assez les chaussures. Mais les chaussettes, si. Il y a des règles très strictes sur les chaussettes.
+- M La route est belle, et la course aussi.
+- C Le matériel compte, l'entraînement compte, le sommeil compte. Et puis il y a la chance.
+- R Mon pilote connaît la route par cœur. Moi, je ferme les yeux dans les virages.
+- C Un bon mécanicien règle un dérailleur à l'oreille. J'en ai connu un qui le faisait en sifflant.
+- M On nous dit que la glace se vend très bien au bord de la route.
+  C J'en prendrais bien une. À la pistache.
+- C Je me méfie toujours des moments calmes. C'est là que l'on oublie de manger.
+- M Le soleil, la route, le bruit des chaînes. Que demander de plus ?
+- C On croit que tout se passe dans les jambes. Le plus souvent, ça se passe entre les deux oreilles.
+- R Un petit chien vient de courir à côté de nous pendant cent mètres. Belle pointe de vitesse !
+- C Quand on est bien, on ne sent pas la chaîne. C'est une expression, mais c'est exactement ça.
+- M Pour ceux qui nous rejoignent, vous n'avez rien manqué. Le meilleur est à venir.
 
 ## calme.savoir
 - M Le premier Tour de France est parti en dix-neuf cent trois. Ils étaient soixante au départ.
@@ -733,6 +905,14 @@ Ce que disent les commentateurs quand il se passe quelque chose, ou quand il ne 
 - C Une coureuse ou un coureur de haut niveau a un cœur très lent au repos. Quarante battements par minute, parfois moins.
 - M Pourquoi se rasent-ils les jambes ?
   C Pour soigner plus facilement les plaies, et pour les massages. Et aussi parce que tout le monde le fait !
+- C Sur un vélo, à plat, le plus gros adversaire, c'est l'air. Il prend presque toute l'énergie.
+- M Le savez-vous ? Les boyaux sont encore cousus et collés à la main, dans certains ateliers.
+- C Le cœur d'une championne ou d'un champion peut battre moins de quarante fois par minute, au repos.
+- M La danseuse, c'est quand on se met debout sur les pédales. On danse d'un côté, puis de l'autre.
+- C Un vélo de course ne peut pas peser moins de six kilos huit cents. C'est le règlement.
+- M Le mot peloton vient de pelote. Une petite boule de fil, bien serrée. C'est joli, non ?
+- C Sucer la roue, c'est rester à l'abri sans jamais relayer. Ce n'est pas un compliment !
+- M La bordure, c'est quand le vent de côté casse le peloton en éventails.
 
 ## calme.debut
 - M La course est encore jeune.
@@ -746,6 +926,8 @@ Ce que disent les commentateurs quand il se passe quelque chose, ou quand il ne 
   C C'est là que les échappées se forment, et il faut être attentif à tout.
 - R Beaucoup de sourires au départ. On en reparlera dans quelques heures.
 - C Le premier objectif, c'est de trouver sa place dans le peloton. Ça prend plus de temps qu'on ne croit.
+- C Au début, on a toujours de bonnes jambes. C'est après que l'on sait vraiment.
+- R Les bidons sont pleins, les poches aussi. J'ai même vu une part de pizza dans un maillot.
 
 ## calme.fin
 - M On entre dans le final de la course.
@@ -762,6 +944,10 @@ Ce que disent les commentateurs quand il se passe quelque chose, ou quand il ne 
 - C Le finisseur, on le reconnaît maintenant : c'est celui que l'on n'a pas vu de la journée.
 - M Chaque virage compte, à présent.
   C Les directeurs sportifs ont tout étudié. Les coureurs connaissent la fin par cœur.
+- C À partir de maintenant, on ne remonte plus chercher de bidons. Chaque place compte.
+- M La nervosité monte. On sent que le final approche.
+- R Les visages ont changé. On ne plaisante plus du tout !
+- C C'est le moment où l'on compte ce qu'il reste dans les jambes. Et où l'on ment aux autres.
 
 ## calme.pluie
 - C Sous la pluie, on boit moins, et c'est une erreur. Le corps a toujours soif.
@@ -773,6 +959,8 @@ Ce que disent les commentateurs quand il se passe quelque chose, ou quand il ne 
 - M Drôle de temps pour faire du vélo.
   C C'est dans ces journées-là que naissent les légendes. On se le répète pour se donner du courage.
 - R Mes lunettes sont pleines d'eau. Je n'ose pas imaginer les leurs.
+- C Sous la pluie, on dégonfle un peu les pneus, et on évite les bandes blanches comme la peste.
+- R De l'eau dans les gants, de l'eau dans les bottes. Vivement l'arrivée !
 
 ## calme.vent
 - C Quand il y a du vent, un équipier vaut de l'or.
@@ -782,6 +970,8 @@ Ce que disent les commentateurs quand il se passe quelque chose, ou quand il ne 
 - C Le vent de face, tout le monde souffre. Le vent de côté, seuls les malins s'en sortent.
 - R Les drapeaux sont tout droits, au bord de la route. Accrochez-vous !
 - C Quand ça souffle, on cherche la roue, mais un peu décalée. Il faut sentir d'où vient l'abri.
+- C Avec ce vent, il faut rester devant. Derrière, on subit, et on ne voit rien venir.
+- R Le vent pousse la moto de côté. Avec des roues hautes, ça doit être sportif !
 
 ## calme.plat
 - M La route est toute plate, et le compteur s'affole.
@@ -795,6 +985,8 @@ Ce que disent les commentateurs quand il se passe quelque chose, ou quand il ne 
 - M On dirait une étape pour les sprinteurs.
   C Leurs équipes n'ont aucun intérêt à laisser partir qui que ce soit.
 - R Au loin, je vois un clocher. Il n'a pas l'air de se rapprocher !
+- C Sur le plat, le peloton est une machine. Tout seul, on ne peut rien contre elle.
+- M Une longue ligne droite, à perte de vue.
 
 ---
 
@@ -823,17 +1015,87 @@ Ce que disent les commentateurs quand il se passe quelque chose, ou quand il ne 
 - R Des chevaux au galop, à notre hauteur ! Et sans oreillette !
 - C Regardez ces chevaux. Ça, c'est de la puissance !
 
+## animaux.kangaroo
+- M Des kangourous au bord de la route ! Non, vous ne rêvez pas !
+  C Quelle détente ! Voilà ce que j'appelle de bonnes jambes.
+- R Un kangourou bondit à côté de nous ! Il tient très bien la cadence !
+- C Regardez ce kangourou. Un bond, et il a déjà pris trois longueurs.
+
+## animaux.bear
+- R Il y a un ours. Là, au bord de la route. Un ours ! On ne s'arrête pas, d'accord ?
+- M Un ours regarde passer la course.
+  C Personne ne descend de vélo, s'il vous plaît.
+
+## animaux.panda
+- M Des pandas ! Ils grignotent tranquillement, sans même lever la tête.
+  C Eux, au moins, ils ont compris qu'il faut manger avant d'avoir faim.
+- R Un panda, à deux mètres de la moto ! J'ai pris une photo, pardon.
+
+## animaux.stag
+- M Regardez, un grand cerf à la lisière du bois ! Quelle allure !
+  C Lui aussi, il porte ses bois comme un guidon.
+- R Un cerf, juste là ! Il n'a pas bougé d'un centimètre. Magnifique !
+
+## animaux.doe
+- M Quelques biches au bord de la route. Chut, ne faisons pas de bruit.
+- C Des biches ! Elles ont l'air plus fraîches que tout le monde ici.
+
+## animaux.ibex
+- M Des bouquetins sur le talus. En matière de grimpe, ce sont eux les patrons !
+- C Les bouquetins montent là-dedans sans dérailleur. Ça laisse songeur.
+
+## animaux.boar
+- R Des sangliers ! Une famille entière ! Accélérez un peu, s'il vous plaît !
+- M Une troupe de sangliers au bord de la route. En file indienne, comme un peloton.
+
+## animaux.wolf
+- R Je ne voudrais inquiéter personne, mais ce sont des loups, là-bas.
+- M Des loups au loin. Voilà de quoi motiver les retardataires !
+
+## animaux.fox
+- M Un renard au bord de la route ! Il a l'air de chercher la bonne échappée.
+- C Un renard. Le plus malin de la journée, à mon avis.
+
+## animaux.duck
+- M Quelques canards au bord de la route. Eux non plus, la pluie ne leur fait pas peur.
+
 ## legende.trex
 - R! Mais... C'est un dinosaure ! Un vrai dinosaure ! Accélérez !
   C En trente ans de vélo, je n'avais encore jamais vu ça.
 - R! Je confirme ! Il est grand, il a beaucoup de dents, et il court vite !
+- R! Il a rugi ! Vous l'avez entendu ? Moi, je l'ai senti jusque dans la selle !
+  C Voilà un supporter qui sait se faire entendre.
+- M! Un tyrannosaure au bord de la route ! Quatorze mètres de long, et une très mauvaise haleine !
+- R! Il est énorme ! Il est haut comme une maison, et il nous regarde !
 
 ## legende.dragon
 - M! Un dragon au-dessus de la course ! Mais ce n'était pas prévu au programme !
   C Voilà une bonne raison de ne pas traîner en queue de peloton.
 - R! Le dragon a craché du feu ! Il fait soudain très chaud, ici !
+- C! Restez groupés ! Et mettez de la crème solaire !
 
 ## legende.unicorn
 - R Une licorne au bord de la route... Je crois que je dois boire un peu d'eau.
 - M Est-ce que vous avez vu une licorne, vous aussi ?
   C Je n'osais pas en parler.
+
+## legende.trex.traverse
+- M! Il traverse la route ! Le tyrannosaure traverse la route, devant la course !
+  C Et il n'a même pas regardé des deux côtés.
+- R! Il est passé juste devant ! La route a tremblé ! Je répète, la route a tremblé !
+- M! Attention, priorité au dinosaure !
+
+## legende.trex.course
+- R! Il nous court après ! Le tyrannosaure court à côté de nous ! Plus vite, plus vite !
+  C Je connais des entraîneurs moins efficaces.
+- M! Il accompagne la course ! Quelle foulée, et quelles dents !
+- C! Ne vous retournez pas ! Pédalez, et ne vous retournez surtout pas !
+- R! Il claque des mâchoires ! Ce n'était pas dans mon contrat, ça !
+
+## legende.diplo
+- M! Un cou, là, au-dessus de la route ! Un diplodocus ! On va passer dessous !
+  C Baissez la tête, on ne sait jamais.
+- M Des diplodocus au bord de la route. Plus de vingt-cinq mètres, de la tête à la queue !
+  C Imaginez l'abri, derrière un équipier pareil.
+- R! Il s'est dressé sur ses pattes arrière ! C'est immense ! Je vois le ciel entre ses pattes !
+- R Ils ont l'air gentils. Très grands, mais gentils. Enfin, j'espère.

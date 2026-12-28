@@ -5,7 +5,7 @@
 
 const VOICES = { M: 'meneur', C: 'consultante', R: 'moto' };
 const DIR = '../commentaires/';
-const TEXTS = ['course.md', 'parcours.md'], TALES = 'lieux-recits.md', WOMEN = 'feminin.md';
+const TEXTS = ['course.md', 'parcours.md', 'piste.md'], TALES = 'lieux-recits.md', WOMEN = 'feminin.md';
 const TABLES = ['lieux-paves-et-monts.md', 'lieux-classiques.md', 'lieux-grands-tours.md', 'lieux-courses-par-etapes.md'];
 /** Fichiers dont dépendent les répliques (dans commentaires/). */
 export const FILES = [...TEXTS, TALES, WOMEN, ...TABLES];

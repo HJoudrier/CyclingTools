@@ -41,7 +41,7 @@ export class Shape {
   }
 
   /** Tout le corps à l'échelle k, articulations comprises. */
-  scale(k) { for (let i = 0; i < this.P.length; i++) this.P[i] *= k; for (let i = 0; i < this.R.length; i += 4) { this.R[i + 1] *= k; this.R[i + 2] *= k; } return this; }
+  scale(k) { for (let i = 0; i < this.P.length; i++) this.P[i] *= k; for (let i = 0; i < this.R.length; i += 4) { this.R[i + 1] *= k; this.R[i + 2] *= k; if (this.R[i] === 1 && this.R[i + 3] > 2) this.R[i + 3] = 2 + (this.R[i + 3] - 2) * k; } return this; }
 
   geometry() {
     const g = new THREE.BufferGeometry(), F = (a, n) => new THREE.Float32BufferAttribute(a, n);
@@ -59,4 +59,6 @@ export const legs = (S, h, front, hind, o = {}) => {
   const hoof = (r, k) => { const q = r[r.length - 1]; S.pair([[q[0], 0.09 * o.k, q[2], q[3] * 1.05, q[4] * 1.05], [q[0], 0, q[2] + 0.02 * o.k, q[3] * 1.35, q[4] * 1.4]], { sides: 6, col: HOOF }, (s) => [2, h, r[0][2], (s < 0) === (k > 0) ? 0 : 0.5]); };
   hoof(front, 1); hoof(hind, -1);
 };
+/** Mâchoire du bas : elle suit la tête et s'ouvre ; len : sa longueur depuis la charnière (m). */
+export const jawOf = (y, z, len) => [1, y, z, (k) => 2 + len * k];
 export const neck = (y, z, a = 0.25) => [1, y, z, (k) => Math.min(1, a + (1 - a) * k * 1.7)];

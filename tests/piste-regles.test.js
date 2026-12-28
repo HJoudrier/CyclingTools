@@ -72,6 +72,15 @@ test('scratch : les tours d’abord, l’ordre à l’arrivée ensuite, avec des
   assert.equal(st[0].id, 'r9'); assert.equal(st[0].taken, 1); assert.equal(st[9].id, 'r8'); assert.equal(st[9].lost, 1);
 });
 
+test('la cloche sonne au passage de la tête, un tour avant chaque sprint et avant l\'arrivée', () => {
+  for (const [kind, laps, want] of [['points', 30, [[9, 'sprint'], [19, 'sprint'], [29, 'dernier']]], ['scratch', 12, [[11, 'dernier']]], ['tempo', 12, [[4, 'sprint'], [11, 'dernier']]], ['keirin', 6, [[5, 'dernier']]]]) {
+    const race = bare(5, (i) => -10 - i * 3), rung = []; R.init(race, { kind, laps }); race.onEvent = (e) => { if (e.type === 'cloche') rung.push([race.rules.lap, e.why, Math.max(...race.riders.map((r) => r.d))]); };
+    drive(race, () => 14, laps * 25);
+    assert.deepEqual(rung.map((x) => x.slice(0, 2)), want, kind);
+    for (const [lap, , d] of rung) assert.ok(d >= lap * 250 && d < lap * 250 + 4, `${kind} : à la ligne (${d.toFixed(1)} m)`);
+  }
+});
+
 test('course tempo : un point au premier de chaque tour, dès la fin du cinquième', () => {
   const race = bare(4, (i) => -4 - i * 2.4); R.init(race, { kind: 'tempo', laps: 20 });
   drive(race, () => 14, 420);

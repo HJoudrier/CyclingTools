@@ -3,7 +3,7 @@
      course : {piste: true, key, name, seed, me: {name, color, gear}, cp, sex, nations: {FRA: [nom, dominante, détail, troisième]}, fans: [[c1, c2, c3], …]}
      frame  : riders : [{id, name, color, nat, sex, kind (avatar | bot | derny), s (m, à la ligne noire), vs (m/s le long de cette ligne), h (m de planches), vh, v, P, w, st, fin,
               pl, po, tone}] ; piste : {title, left, bell, next, rows, excite, intro, party, dash : [gauche, droite]}
-     cmd    : {cmd: 'piste', ev: 'cloche' | 'clameur' | 'ola' | 'confettis' | 'choc', k} ; {cmd: 'dire', text, sub, ms} (affiché dans le casque) */
+     cmd    : {cmd: 'piste', ev: 'cloche' | 'clameur' | 'ola' | 'confettis' | 'choc', k} ; {cmd: 'piste', ev: 'fait', fait: {…}} : ce que les commentateurs racontent (js/commentary-piste.js) ; {cmd: 'dire', text, sub, ms} (affiché dans le casque) */
 import { Bridge, follow } from './bridge.js';
 import { leanOf } from './velodrome.js';
 import { addNation } from './team-kits.js';
@@ -43,6 +43,7 @@ export class TrackBridge extends Bridge {
   onCmd(m) {
     if (m.cmd === 'dire') { if (this.app.vr.on) this.app.vr.toast(String(m.text || ''), String(m.sub || ''), m.ms); return; }
     if (m.cmd !== 'piste') { super.onCmd(m); return; }
+    if (m.ev === 'fait') { const s = this.app.sound; if (s && s.fact && m.fait) s.fact(m.fait); return; }
     const W = this.world, S = W && W.show; if (!S || !this.ready) return;
     const snd = this.app.sound, k = num(m.k, 1);
     if (m.ev === 'cloche') { W.hall.ring(); S.cheer(0.85); if (snd.on) snd.event('cloche', k); this.app.feel.kick(0, 0.1, 0.4, 0.4); }

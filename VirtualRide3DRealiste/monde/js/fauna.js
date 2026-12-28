@@ -7,7 +7,8 @@
    quelques secondes à côté des coureurs. */
 import * as THREE from 'three';
 import { faunaGeometry } from './fauna-shapes.js';
-import { SPECIES, planHerds, planWild, members, live, climb, escort, dragonFly } from './fauna-rules.js';
+import { SPECIES, planHerds, planWild, members, live, climb, escort, dragonFly, hopOf } from './fauna-rules.js';
+import { GIANTS, pack, roam } from './fauna-legends.js';
 import { roadDistance } from './vegetation.js';
 import { tier } from './quality.js';
 import { ANIME } from './style.js';
@@ -23,7 +24,7 @@ const TAU = 2 * Math.PI, DRAGON = 21, LEGENDS = 'pyr.realiste.creatures';      /
 
 const RIG = /* glsl */`
 attribute vec4 aRig, aCol, iAct, iLook;   // iAct : tirage, angle de la tête ou de l'aile, phase et longueur du pas ; iLook : descente du corps d'une bête couchée (m), part et échelle des taches, vitesse de la queue
-attribute vec3 iC1, iC2;
+attribute vec4 iC1, iC2, iPose;   // robes, puis hauteur et avancée du bassin d'un dinosaure (m) ; iPose : cou tourné (rad), gueule ouverte, queue courbée, buste levé (rad)
 uniform float uTimeF;
 void faunaRig(inout vec3 p, inout vec3 n) {
   float k = aRig.x;
@@ -37,15 +38,21 @@ void faunaRig(inout vec3 p, inout vec3 n) {
     float x = min(w, 0.24) * cos(a) + o * cos(b), y = min(w, 0.24) * sin(a) + o * sin(b);
     p = vec3(s * x, p.y + y, p.z - 0.25 * o * abs(iAct.w)); n = normalize(n + vec3(-s * sin(b) * n.y, 0.0, 0.0));
   } else if (k > 2.5) {
-    float d = length(p.yz - aRig.yz); p.x += d * 0.30 * sin(uTimeF * iLook.w + iAct.x) * (0.4 + 0.6 * sin(uTimeF * 0.31 + iAct.x * 3.0)); p.z -= d * min(iAct.w, 0.6) * 0.8;
+    float d = length(p.yz - aRig.yz); p.x += iPose.z * d * d + d * 0.30 * sin(uTimeF * iLook.w + iAct.x) * (0.4 + 0.6 * sin(uTimeF * 0.31 + iAct.x * 3.0)); if (iC1.w < 0.5) p.z -= d * min(iAct.w, 0.6) * 0.8;
   } else if (k > 1.5) {
     float d = clamp((aRig.y - p.y) / aRig.y, 0.0, 1.0), ph = 6.2832 * (iAct.z + aRig.w);
     p.z += iAct.w * sin(ph) * d; p.y += iAct.w * 0.42 * max(cos(ph), 0.0) * d * d;
     float l = iLook.x / (0.54 * aRig.y); p.y = mix(p.y, aRig.y * 0.46 + (p.y - aRig.y) * 0.12, l); p.z = mix(p.z, aRig.z + (p.z - aRig.z) * 0.6 + 0.30 * d * aRig.y, l);   // couchée : pattes repliées
   } else if (k > 0.5) {
-    float a = iAct.y * aRig.w, c = cos(a), s = sin(a); vec2 q = p.yz - aRig.yz; p.yz = aRig.yz + vec2(q.x * c - q.y * s, q.x * s + q.y * c); n.yz = vec2(n.y * c - n.z * s, n.y * s + n.z * c);
+    float w = min(aRig.w, 1.0), j = max(aRig.w - 2.0, 0.0); p.y -= iPose.y * j; p.z -= 0.35 * iPose.y * iPose.y * j;   // la mâchoire du bas s'ouvre autour de sa charnière
+    float a = iAct.y * w, c = cos(a), s = sin(a); vec2 q = p.yz - aRig.yz; p.yz = aRig.yz + vec2(q.x * c - q.y * s, q.x * s + q.y * c); n.yz = vec2(n.y * c - n.z * s, n.y * s + n.z * c);
+    a = iPose.x * w; c = cos(a); s = sin(a); q = vec2(p.x, p.z - aRig.z); p.x = q.x * c + q.y * s; p.z = aRig.z + q.y * c - q.x * s; n.xz = vec2(n.x * c + n.z * s, n.z * c - n.x * s);
   }
   if (k < 1.5 || (k > 2.5 && k < 3.5)) p.y += iAct.w * 0.10 * sin(12.566 * iAct.z) - iLook.x;
+  // buste levé autour du bassin : les pattes arrière restent plantées, la queue ne descend pas dans le sol
+  if (iC1.w > 0.5 && !(k > 1.5 && k < 2.5 && abs(aRig.z - iC2.w) < 0.4)) {
+    float a = k > 2.5 ? clamp(iPose.w, -0.3, 0.08) : iPose.w, c = cos(a), s = sin(a); vec2 q = p.yz - vec2(iC1.w, iC2.w); p.yz = vec2(iC1.w, iC2.w) + vec2(q.x * c + q.y * s, q.y * c - q.x * s); n.yz = vec2(n.y * c + n.z * s, n.z * c - n.y * s);
+  }
 }
 `;
 
@@ -64,7 +71,7 @@ function materials(E, u) {
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\n' + RIG + 'flat varying vec3 vFa, vFb; flat varying vec3 vFl; varying vec4 vFc; varying vec3 vFp;')
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normal, faP = position; faunaRig(faP, objectNormal);')
-      .replace('#include <begin_vertex>', `vec3 transformed = faP; vFa = iC1; vFb = iC2; vFl = vec3(iAct.x, iLook.yz); vFc = aCol; vFp = position;
+      .replace('#include <begin_vertex>', `vec3 transformed = faP; vFa = iC1.xyz; vFb = iC2.xyz; vFl = vec3(iAct.x, iLook.yz); vFc = aCol; vFp = position;
         if (aRig.x > 4.5) { float a = fract(uTimeF * 1.15 + aRig.y); vFc = vec4(mix(mix(vec3(1.0, 0.86, 0.42), vec3(1.0, 0.36, 0.04), smoothstep(0.05, 0.45, a)), vec3(0.30, 0.03, 0.01), smoothstep(0.55, 1.0, a)), 2.0); }`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uSnowF, uWetF; flat varying vec3 vFa, vFb; flat varying vec3 vFl; varying vec4 vFc; varying vec3 vFp;')
@@ -92,21 +99,23 @@ function materials(E, u) {
   return { mat: m, depth, time };
 }
 
+const STILL = [0, 0, 0, 0];
 /** Lot instancié : push(matrice, bête). */
 class Lot {
   constructor(group, geo, mats, cap, shadow) {
     this.cap = cap; this.n = 0;
     const g = this.geo = new THREE.BufferGeometry(), F = (k) => new THREE.InstancedBufferAttribute(new Float32Array(cap * k), k).setUsage(THREE.DynamicDrawUsage);
     g.setIndex(geo.index); for (const k of ['position', 'normal', 'aRig', 'aCol']) g.setAttribute(k, geo.attributes[k]);
-    this.a = { iAct: F(4), iLook: F(4), iC1: F(3), iC2: F(3) }; for (const k in this.a) g.setAttribute(k, this.a[k]);
+    this.a = { iAct: F(4), iLook: F(4), iC1: F(4), iC2: F(4), iPose: F(4) }; for (const k in this.a) g.setAttribute(k, this.a[k]);
     const m = this.mesh = new THREE.InstancedMesh(g, mats.mat, cap);
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.customDepthMaterial = mats.depth; m.castShadow = !!shadow; m.receiveShadow = !shadow; m.frustumCulled = false; m.matrixAutoUpdate = false; m.count = 0; m.visible = false;
     group.add(m);
   }
-  push(M, act, look, c1, c2) {
+  /** pose, hip : dinosaures seulement (js/fauna-legends.js). */
+  push(M, act, look, c1, c2, pose = STILL, hip = STILL) {
     if (this.n >= this.cap) return;
     const i = this.n++; M.toArray(this.mesh.instanceMatrix.array, i * 16);
-    this.a.iAct.array.set(act, i * 4); this.a.iLook.array.set(look, i * 4); this.a.iC1.array.set(c1, i * 3); this.a.iC2.array.set(c2, i * 3);
+    this.a.iAct.array.set(act, i * 4); this.a.iLook.array.set(look, i * 4); const A = this.a.iC1.array, B = this.a.iC2.array; A.set(c1, i * 4); A[i * 4 + 3] = hip[0]; B.set(c2, i * 4); B[i * 4 + 3] = hip[1]; this.a.iPose.array.set(pose, i * 4);
   }
   end() {
     const m = this.mesh, n = this.n; m.count = n; m.visible = n > 0; this.n = 0;
@@ -210,35 +219,39 @@ export class Fauna {
 
   /** Une bête du pré : repère posé sur la pente, lot et ombre. */
   _beast(m, d) {
-    const S = SPECIES[m.kind], fx = Math.sin(m.yaw), fz = Math.cos(m.yaw), e = 0.6 * m.size;
+    const S = SPECIES[m.kind], fx = Math.sin(m.yaw), fz = Math.cos(m.yaw), e = m.giant ? 3 : 0.6 * m.size;
     if (m.gone) return;
     if (m.y === undefined || m.moved || !m.fine) {
       const y0 = this._ground(m.x, m.z), a = this._ground(m.x + fx * e, m.z + fz * e), b = this._ground(m.x - fx * e, m.z - fz * e); if (y0 === null || a === null || b === null) return;
-      m.y = m.herd.swim ? m.herd.swim - 0.17 * m.size : (y0 + a + b) / 3 - 0.02; m.pitch = m.herd.swim ? 0 : (a - b) / (2 * e); m.moved = false; m.fine = !!this.world.terrain.fineTile(m.x, m.z);
-      if (m.fine && !m.seat && !m.herd.swim) { m.seat = true; if (this._slope(m.x, m.z) > 1.3 * S.steep) { m.gone = true; return; } }      // le relief fin vient d'arriver : ce n'était pas un pré mais un talus
+      m.y = m.herd.swim ? m.herd.swim - 0.17 * m.size : m.giant && m.y !== undefined ? m.y + ((y0 + a + b) / 3 - 0.05 - m.y) * 0.25 : (y0 + a + b) / 3 - 0.02; m.pitch = m.herd.swim ? 0 : (a - b) / (2 * e); m.moved = false; m.fine = !!this.world.terrain.fineTile(m.x, m.z);
+      if (m.fine && !m.seat && !m.herd.swim && !m.giant) { m.seat = true; if (this._slope(m.x, m.z) > 1.3 * S.steep) { m.gone = true; return; } }      // le relief fin vient d'arriver : ce n'était pas un pré mais un talus
     }
     // un bond par pas (kangourou) ; une bête à l'eau se balance
-    const hop = S.hop ? S.hop * Math.min(1.4, m.gait / S.step) * Math.abs(Math.sin(TAU * m.phase)) : m.herd.swim ? 0.015 * Math.sin(this.t * 1.7 + m.seed) : 0, big = S.legend ? S.leg * 1.4 : 0.8;
+    const leap = S.hop ? hopOf(m) : null, hop = leap ? leap.up : m.herd.swim ? 0.015 * Math.sin(this.t * 1.7 + m.seed) : 0, big = S.legend ? S.leg * 1.4 : 0.8;
     _P.set(m.x, m.y + hop, m.z); _S.center.set(m.x, m.y + big, m.z); _S.radius = S.legend ? S.leg * 3.4 : 2.2;
     const see = _F.intersectsSphere(_S), csm = this.engine.csm, sun = this.shade && d < this.Q.shade ? csm.mask(m.x, m.y + big, m.z, S.legend ? S.leg * 1.6 : 1.4, 1.5) : 0;
     if (!see && !sun) return;
-    _Z.set(fx, m.pitch, fz); _Y.set(0, 1, 0); frame(m.size);
+    _Z.set(fx, m.pitch + (leap ? leap.lean : 0), fz); _Y.set(0, 1, 0); frame(m.size);
     // elle mâche, la tête va et vient dans l'herbe
     ACT[0] = m.seed; ACT[1] = m.head + 0.22 * m.lie + (m.state === 'graze' ? 0.05 * Math.sin(this.t * 2.1 + m.seed * 5) : 0.03 * Math.sin(this.t * 0.8 + m.seed)); ACT[2] = m.phase; ACT[3] = m.gait;
-    LOOK[0] = m.lie * 0.54 * S.leg; LOOK[1] = m.coat[2]; LOOK[2] = m.kind === 'cow' ? 2.4 : 4.2; LOOK[3] = m.kind === 'cow' || m.kind === 'horse' || m.kind === 'unicorn' ? 2.2 : S.legend ? 1.1 : 5; if (S.legend && S.leg > 2) LOOK[2] = 0.9;
+    LOOK[0] = m.lie * 0.54 * S.leg; LOOK[1] = m.coat[2]; LOOK[2] = m.kind === 'cow' ? 2.4 : 4.2; LOOK[3] = m.kind === 'cow' || m.kind === 'horse' || m.kind === 'unicorn' ? 2.2 : S.legend ? 1.1 : 5; if (S.giant) { LOOK[2] = 0.6; LOOK[3] = m.kind === 'trex' ? 1.3 + 0.12 * m.v : 0.8; }
     const T = this._lots(m.kind), c1 = rgb(m.coat[0]), c2 = rgb(m.coat[1]);
-    if (see) (d < this.Q.near && T.near.n < T.near.cap ? T.near : T.far).push(_M, ACT, LOOK, c1, c2);
-    for (let b = sun, k = 0; b; b >>= 1, k++) if (b & 1 && T.shade[k]) T.shade[k].push(_M, ACT, LOOK, c1, c2);
+    const hip = m.giant ? GIANTS[m.kind].hip : undefined;
+    if (see) (d < this.Q.near * (m.giant ? 2.2 : 1) && T.near.n < T.near.cap ? T.near : T.far).push(_M, ACT, LOOK, c1, c2, m.pose, hip);
+    for (let b = sun, k = 0; b; b >>= 1, k++) if (b & 1 && T.shade[k]) T.shade[k].push(_M, ACT, LOOK, c1, c2, m.pose, hip);
   }
 
   _herds(dt, cam, me) {
     const far = this.Q.far, race = { d: 0, yaw: 0, x: 0, z: 0, v: me ? me.v || 0 : 0 }, q = me && this.world.path.sample(me.s, this._q);
     const mx = q ? q.x : cam.x, mz = q ? q.z : cam.z; race.x = mx; race.z = mz; if (q) race.yaw = Math.atan2(q.tx, q.tz);
+    let close = 45; this.seen = null;          // le troupeau que l'on a sous les yeux (js/commentary.js)
     for (const L of [this.herds, this.creatures ? this.legends : []]) for (const h of L) {
       if (h.kind === 'dragon') continue;
       const d = Math.hypot(h.x - cam.x, h.z - cam.z) - h.r;
+      if (d < close && !SPECIES[h.kind].legend) { close = d; this.seen = h.kind; }
       if (d > far + 40) { h.list = null; continue; }
       if (d > far) continue;
+      if (SPECIES[h.kind].giant) { this._giants(h, dt, cam, me); continue; }
       const S = SPECIES[h.kind], steep = S.steep, own = S.woods || S.rock || S.clear || h.wild ? S : null;
       const ok = h.swim ? (x, z) => { this.L.sample(x, z, this._o); return this._o.under && this._o.lakeRn < 0.93; } : (x, z) => { const q = this._meadow(x, z, own); return q >= 0 && q < steep && this._slope(x, z) < 1.15 * steep; };
       if (!h.list) { if (this._made) continue; this._made = true; let a = h.seed; h.list = members(h, ok, () => { a = (a + 1) >>> 0; const s = Math.sin(a * 12.9898 + 4.1) * 43758.5453; return s - Math.floor(s); }); }      // un troupeau par image au plus
@@ -251,13 +264,45 @@ export class Fauna {
     this._made = false;
   }
 
+  /** Peut-on y poser un dinosaure ? Il piétine champs et prés, pas la forêt, l'eau ni les maisons ; il ne monte sur la route que pour la traverser. */
+  _giantAt(x, z, cross) {
+    const L = this.L, C = this.C, o = this._o; if (!Number.isFinite(x) || (!cross && roadDistance(this, x, z) < L.roadHalf + 1.5) || this._built(x, z)) return false;
+    L.sample(x, z, o); if (o.under) return false;
+    const h = o.h, slope = Math.hypot(L.heightAt(x + 3, z) - h, L.heightAt(x, z + 3) - h) / 3; L.cover(x, z, o, slope, this._c);
+    return o.cover !== C.FOREST && o.cover !== C.BED && slope < 0.5;
+  }
+
+  /** Les dinosaures d'un lieu (js/fauna-legends.js) : du repère de la route à celui du monde. */
+  _giants(h, dt, cam, me) {
+    const S = SPECIES[h.kind], W = this.world, P = W.path, B = this._race || (this._race = { s: -1e9, v: 0, riders: [] });
+    if (!h.list) { let a = h.seed; h.list = pack(h, S, () => { a = (a + 1) >>> 0; const s = Math.sin(a * 12.9898 + 4.1) * 43758.5453; return s - Math.floor(s); }); }
+    const env = this._env || (this._env = { half: (s) => W.halfAt(s), free: (s, lat, cross) => { const q = P.sample(s, this._q); return this._giantAt(q.x + q.rx * lat, q.z + q.rz * lat, cross); } });
+    for (const m of h.list) {
+      const p0 = m.phase; roam(m, S, dt, B, env, this.rnd);
+      const q = P.sample(m.s, this._q), c = Math.cos(m.a), s = -m.side * Math.sin(m.a), l = m.side * m.lat, dx = q.tx * c + q.rx * s, dz = q.tz * c + q.rz * s;
+      m.x = q.x + q.rx * l; m.z = q.z + q.rz * l; m.yaw = Math.atan2(dx, dz);
+      const dc = Math.hypot(m.x - cam.x, m.z - cam.z), turn = -m.side * Math.sign(q.rx * q.tz - q.rz * q.tx), look = m.pose[0];
+      m.pose[0] = look * turn; this._heavy(m, S, p0, dc); this._beast(m, dc); m.pose[0] = look;
+    }
+  }
+
+  /** La course vue du bord de la route : où elle en est et à quelle vitesse elle défile (le temps peut être accéléré). */
+  _pace(dt, me, list) {
+    const B = this._race || (this._race = { s: -1e9, v: 0, riders: [] }); if (!me) { B.s = -1e9; B.v = 0; B.riders = []; return; }
+    const v = (me.s - B.s) / Math.max(1e-3, dt); B.v = v < -1 || v > 150 ? me.v || 0 : B.v + (Math.max(0, v) - B.v) * Math.min(1, dt * 3); B.s = me.s;
+    const k = me.v > 1 ? Math.max(1, B.v / me.v) : 1; B.riders = (list || []).filter((r) => r.kind !== 'ghost').map((r) => ({ s: r.s, v: (r.v || 0) * k }));
+  }
+
   // un pas de géant : le sol tremble, la poussière se lève ; le cri quand la course arrive
   _heavy(m, S, p0, d) {
-    if (m.call) { m.call = false; if (this.onCall && m.kind !== 'diplo') this.onCall(m.kind, Math.max(0.1, 1 - d / 110)); }
+    if (m.call) { const what = m.call; m.call = ''; if (this.onCall) this.onCall(m.kind, Math.max(0.1, 1 - d / 140), what); }
+    if (m.thud) { m.thud = 0; const f = Math.max(0, 1 - d / 110); if (f > 0) this._stomp(m, f, 14, 9); }
     if (S.leg < 2 || m.v < 0.4 || Math.floor(p0 * 2) === Math.floor(m.phase * 2)) return;
-    const f = Math.max(0, 1 - d / 80) * (m.kind === 'trex' ? 1 : 0.6); if (f <= 0) return;
+    const f = Math.max(0, 1 - d / 90) * (m.kind === 'trex' ? 1 : 0.7); if (f > 0) this._stomp(m, f, 9, 7);
+  }
+  _stomp(m, f, n, size) {
     if (this.onStep) this.onStep(f);
-    const V = this.world.vfx, o = this._dust || (this._dust = { n: 7, taille: 5, a: 1 }); if (V && m.y !== undefined) V.burst('choc', { x: m.x, y: m.y + 0.15, z: m.z }, o);
+    const V = this.world.vfx, o = this._dust || (this._dust = { n: 7, taille: 5, a: 1 }); o.n = n; o.taille = size; if (V && m.y !== undefined) V.burst('choc', { x: m.x, y: m.y + 0.15, z: m.z }, o);
   }
 
   /* ---------- dragon ---------- */
@@ -368,7 +413,7 @@ export class Fauna {
     this.t += dt; this.mats.time.value = this.t;
     const W = this.world, A = W.atmo, wx = A.state, L = W.riders && W.riders.list, me = (L && L.find((z) => z.id === W.riders.meId)) || (L && L[0]) || null, night = A.u.uNight.value > 0.55, bad = wx === 'pluie' || wx === 'orage' || wx === 'neige';
     _F.setFromProjectionMatrix(_V.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    this._herds(dt, camera.position, me);
+    this._pace(dt, me, L); this._herds(dt, camera.position, me);
     this._squirrels(dt, me, !night && !bad && W.snowBase < 0.3);
     if (!night && !bad) this._birds(dt, me);
     this._dragon(dt, me);

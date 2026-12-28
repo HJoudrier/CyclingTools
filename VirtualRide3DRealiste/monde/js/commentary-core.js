@@ -1,7 +1,7 @@
 /* Virtual Ride 3D Réaliste — commentaires de la course, partie calcul (testée sous Node). RaceReader lit la course image après image et en tire ce
    qu'un commentateur raconterait (attaque, écart, jonction, col, sprint, chute, arrivée… et la route qui vient : js/commentary-course.js) ; Booth choisit quand parler et avec quelles répliques
    (js/commentary-lines.js). Le jeu des voix est dans js/commentary.js. */
-import { SCENES, valuesOf } from './commentary-lines.js';
+import { SCENES, near, valuesOf } from './commentary-lines.js';
 import { announce, big, enter, over, programme } from './commentary-course.js';
 
 const SPLIT = 5;           // s : écart qui sépare deux groupes
@@ -23,12 +23,14 @@ export function groupsOf(riders) {
 }
 
 const counted = (base, n) => (SCENES[base + '.' + n] ? `${base}.${n}` : base + '.n');
+const AFTER = { photo: 1, marge: 1, fete: 1, podium: 1, joueur: 1 };
 const WET = { pluie: 1, orage: 1, neige: 1 };
 
 /**
  * read(dt, o) rend les événements de l'image : [{type, keys (clés de SCENES, dites à la suite), prio, ttl (s réelles avant d'être périmé), ok(sit),
  * long (description que l'on coupe pour une vraie nouvelle)}]. Une clé peut imposer sa voix : « longueur.3000@meneur ».
- * o : {t (s de course), k (s de course par seconde réelle), run, me (id), end (abscisse de l'arrivée), s0 (départ), riders: [{id, s, v, kind, fin, st, down}],
+ * o : {t (s de course), k (s de course par seconde réelle), run, me (id), end (abscisse de l'arrivée), s0 (départ), riders: [{id, s, v, kind, fin, st, down,
+ *      ft (temps à l'arrivée), pl (1 à 3 : place), ally (2ᵉ ou 3ᵉ, équipier du vainqueur)}], roue (le vainqueur fête sur la roue arrière),
  *      grade (pente en tête), koms: [{s0, s1, cat}], sprints: [s], feeds: [{s0}], sectors: [{s0, title}], sky (temps qu'il fait), wind (m/s),
  *      book (livre de route, js/commentary-course.js : remplace koms et sectors)}.
  * `sit` garde la situation : {field, big, lead, left, front (coureurs devant le peloton), gap (s), lost, meFront, groups, part (part du parcours faite en tête), here (lieu où
@@ -41,7 +43,7 @@ export class RaceReader {
   reset() {
     this.t = null; this.pel = null; this.away = new Set(); this.front = 0; this.seen = 0; this.held = 0; this.lost = 0; this.lostSeen = 0; this.lostHeld = 0; this.meBack = false; this.meHeld = 0;
     this.gapSaid = null; this.gapAt = -1e9; this.s = null; this.sky = null; this.windAt = -1e9; this.steepAt = -1e9; this.down = new Set(); this.stop = new Map(); this.stopAt = -1e9;
-    this.fin = null; this.won = false; this.finals = false; this.clock = 0; this.fresh = true; this.told = new Set(); this.plan = false;
+    this.fin = null; this.won = false; this.after = 0; this.finals = false; this.clock = 0; this.fresh = true; this.told = new Set(); this.plan = false;
   }
 
   _situation(o) {
@@ -201,12 +203,36 @@ export class RaceReader {
         if (!this.fin.size && done.size) say('arrivee', 100, 20, [close ? 'arrivee.sprint' : 'arrivee.seul', mine ? 'joueur.1' : 'arrivee.avis']);
         else if (mine) { const n = done.size; say('joueur', 98, 20, [n <= 3 ? 'joueur.' + n : n <= 10 && S.field > 15 ? 'joueur.10' : 'joueur.fin']); }
       }
-    }
+      if (S.field > 1) this._after(o, done, say);
+    } else if (done.size) this.after = 3;        // course reprise après l'arrivée : déjà raconté
     this.fin = done;
+  }
+
+  /* une fois le vainqueur connu : la photo, l'écart, sa roue arrière, la joie ou la déception des deux suivants ; une phrase au plus de chaque, pour les trois premiers */
+  _after(o, done, say) {
+    const at = (n) => o.riders.find((r) => r.kind !== 'ghost' && r.fin && r.pl === n), a = at(1), b = at(2), c = at(3), was = this.after;
+    if (!a) return;
+    if (was < 1 && done.size) { this.after = 1; if (o.roue) say('fete', 90, 25, ['arrivee.roue']); }
+    if (was < 2 && b) {
+      this.after = 2; const gap = b.ft - a.ft;
+      if (gap >= 0 && gap < 0.06) say('photo', 92, 20, ['arrivee.photo']); else if (gap >= 9) say('marge', 88, 20, [near('arrivee.ecart', gap)]);
+    }
+    if (was < 3 && c) { this.after = 3; if (b.ally || c.ally) say('podium', 89, 30, ['arrivee.equipe']); else if (b.id !== o.me) say('podium', 86, 25, ['arrivee.decu']); }
   }
 }
 
-/** Phrases d'ambiance possibles. place : {village (0–1), crowd (0–1), beast (espèce proche), legend (créature qui vient de crier)}. */
+/**
+ * Ce qui se dit pendant le film de l'arrivée, à chaque changement de plan : clé de SCENES ou null. shot : 'line' | 'photo' | 'face' ; slow : au ralenti ;
+ * first : le film commence ; alone : le vainqueur est seul à l'image ; roue : il fête sur la roue arrière.
+ */
+export function filmKey({ shot, slow, first, alone, roue }) {
+  if (first) return 'film.debut';
+  if (shot === 'photo') return 'film.photo';
+  if (shot === 'face') return roue ? 'film.roue' : 'film.geste';
+  return slow ? 'film.ralenti' : alone ? 'film.seul' : 'film.lance';
+}
+
+/** Phrases d'ambiance possibles. place : {village (0–1), crowd (0–1), beast (espèce proche), legend (créature qui vient de crier), quiet (clés déjà choisies : la piste)}. */
 export function quietKeys(sit, place) {
   const k = [];
   if (place.beast && SCENES['animaux.' + place.beast]) k.push('animaux.' + place.beast);
@@ -261,8 +287,8 @@ export class Booth {
     let best = null;
     for (const e of this.list) if (!best || e.prio > best.prio) best = e;
     if (best && (speaking ? (best.prio >= 90 && this.prio < 90) || (best.prio >= 60 && this.prio <= 20) : now - this.last >= (best.prio >= 60 ? 0 : 1.5))) {
-      // le vainqueur est connu : plus rien de ce qui précède n'a d'intérêt
-      this.list = best.prio >= 98 ? [] : this.list.filter((e) => e !== best);
+      // le vainqueur est connu : plus rien de ce qui précède n'a d'intérêt, sauf les suites de l'arrivée (photo, écart, podium)
+      this.list = this.list.filter((e) => e !== best && (best.prio < 98 || AFTER[e.type]));
       if (best.prio >= 98) this.over = true; else if (best.type === 'depart') this.over = false;
       const sc = this._scene(best.keys, best.prio, now, best.long);
       return sc && Object.assign(sc, { cut: speaking });
@@ -270,7 +296,7 @@ export class Booth {
     if (speaking || best || !sit.run || this.over) return null;
     if (place.legend && now - this.last > 1 && SCENES['legende.' + place.legend] && this._pick('legende.' + place.legend, now, true)) return this._scene(['legende.' + place.legend], 20, now);
     if (now - this.last < this.wait) return null;
-    const keys = quietKeys(sit, place).filter((k) => this._pick(k, now, true));
+    const keys = (place.quiet || quietKeys(sit, place)).filter((k) => this._pick(k, now, true));
     if (!keys.length) { this.last = now; return null; }
     // ce qu'on a sous les yeux d'abord ; et plutôt un sujet où il reste des choses jamais dites
     const L = keys.map((k, i) => { const ex = this._pick(k, now, true); return { ex, w: (this.said.has(ex[0].id) ? 0.25 : 1) * SCENES[k].length ** 0.5 / (1 + 0.35 * i) }; });

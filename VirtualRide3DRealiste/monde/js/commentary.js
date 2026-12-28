@@ -1,9 +1,10 @@
 /* Virtual Ride 3D Réaliste — les commentateurs : lit la course (js/commentary-core.js), charge les répliques enregistrées (sons/voix/<id>.mp3) au
    moment de les dire et les joue l'une après l'autre sur le bus « voix » ; le reste du mixage s'efface pendant qu'ils parlent (speaking). */
-import { RaceReader, Booth } from './commentary-core.js';
+import { RaceReader, Booth, filmKey } from './commentary-core.js';
 import { fetchBuffer } from './audio-files.js';
-import { FEMININE, ready } from './commentary-lines.js';
+import { FEMININE, SCENES, ready } from './commentary-lines.js';
 import { roadbook } from './commentary-course.js';
+import { isWheelie } from './celebrations.js';
 
 const HEARD = 'pyr.realiste.commentaires.dits', MEMORY = 1500;   // phrases déjà entendues, gardées d'une course à l'autre pour varier
 const KEEP = 40;         // répliques gardées décodées
@@ -19,8 +20,8 @@ export class Commentary {
     try { this.booth.remember(JSON.parse(localStorage.getItem(HEARD) || '[]')); } catch (e) { /* stockage indisponible */ }
   }
 
-  /** Une créature vient de crier (js/sound.js). */
-  creature(kind) { this.legend = kind; this.legendT = this.mx.ctx.currentTime; }
+  /** Une créature vient de crier, ou de faire son numéro (act : js/fauna-legends.js). */
+  creature(kind, act) { this.legend = SCENES[`legende.${kind}.${act}`] ? `${kind}.${act}` : kind; this.legendT = this.mx.ctx.currentTime; }
 
   /** Une voix se fait entendre (le mixage s'efface) ; busy : elle parle ou elle arrive (on ne choisit rien d'autre). */
   get speaking() { const t = this.mx.ctx.currentTime; return t >= this.from && t < this.until; }
@@ -41,8 +42,8 @@ export class Commentary {
     o.end = W.toS(W.pyrLen); o.s0 = W.toS(0); o.koms = P.koms; o.sprints = P.sprints; o.feeds = P.feeds; o.sectors = W.sectors; o.book = this._book(W); o.sky = A.state; o.wind = A.wind.length();
     let lead = o.s0; for (const r of o.riders) if (!r.fin && r.kind !== 'ghost' && r.s > lead) lead = r.s;
     o.grade = W.path.sample(lead, this.q).grade;
-    const p = this.place; p.village = scape.ctxt.village; p.crowd = scape.crowd.x; p.beast = scape.beast && scape.beast.d < NEAR ? scape.beast.kind : null;
-    p.legend = this.legend && this.mx.ctx.currentTime - this.legendT < 6 ? this.legend : null;
+    const p = this.place; p.village = scape.ctxt.village; p.crowd = scape.crowd.x; p.beast = scape.beast && scape.beast.d < NEAR ? scape.beast.kind : app.fauna && app.fauna.seen; o.roue = !!F && isWheelie(F.cel);
+    p.legend = this.legend && this.mx.ctx.currentTime - this.legendT < 9 ? this.legend : null;
     return o;
   }
 
@@ -52,7 +53,23 @@ export class Commentary {
     this.booth.push(R.read(dt, o), now);
     if (!R.sit) return;
     const sc = this.booth.next(now, this.busy, R.sit, this.place);
-    if (sc) { sc.women = o.women; this._say(sc); try { localStorage.setItem(HEARD, JSON.stringify(this.booth.heard().slice(-MEMORY))); } catch (e) { /* stockage indisponible */ } }
+    if (sc) this._tell(sc, o.women);
+  }
+
+  _tell(sc, women) { sc.women = women; this._say(sc); try { localStorage.setItem(HEARD, JSON.stringify(this.booth.heard().slice(-MEMORY))); } catch (e) { /* stockage indisponible */ } }
+
+  /** Le film de l'arrivée (js/bridge.js) : une phrase par plan, dès que la précédente est finie ; un plan déjà passé n'est plus commenté. */
+  film(D) {
+    const F = D.film, now = this.mx.ctx.currentTime;
+    if (!this.texts || !F.shot) return;
+    const plan = F.shot + (F.slow ? '~' : '');
+    if (this.reel !== F) { this.reel = F; this.booth.list = []; this.plan = null; this.told = 0; }
+    if (this.plan !== plan) { this.plan = plan; this.planned = false; }
+    if (this.planned || this.busy || now < this.until + 0.6) return;
+    const key = filmKey({ shot: F.shot, slow: F.slow, first: !this.told, alone: (D.list || []).length < 2, roue: isWheelie(D.fr && D.fr.cel) });
+    this.told++; this.planned = this.told > 1;                  // après l'annonce du film, le premier plan a encore sa phrase
+    const sc = this.booth._scene([key], 90, now);
+    if (sc) this._tell(sc, (D.list || []).length > 0 && D.list.every((r) => r.sex === 'f'));
   }
 
   _load(id) {

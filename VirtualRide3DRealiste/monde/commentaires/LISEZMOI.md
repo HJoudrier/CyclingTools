@@ -4,7 +4,8 @@ Tout ce que disent les commentateurs de la Course 3D est ici, et le jeu lit ces 
 
 | Fichier | Contenu |
 |---|---|
-| [`course.md`](course.md) | la course : attaques, écarts, sprints, météo, chutes, arrivée, moments calmes |
+| [`course.md`](course.md) | la course : attaques, écarts, sprints, météo, chutes, arrivée et film de l'arrivée, animaux, moments calmes |
+| [`piste.md`](piste.md) | le vélodrome : règles, cloches, sprints, éliminations, victoires et pays |
 | [`parcours.md`](parcours.md) | la route qui vient : programme du jour, annonces, longueurs, pentes, profils, descentes |
 | [`lieux-paves-et-monts.md`](lieux-paves-et-monts.md) | Paris – Roubaix, Tour des Flandres et courses flandriennes, Strade Bianche |
 | [`lieux-classiques.md`](lieux-classiques.md) | côtes des autres classiques |
@@ -23,7 +24,7 @@ Tout ce que disent les commentateurs de la Course 3D est ici, et le jeu lit ces 
 ```
 
 - Le titre `##` dit quand la phrase sert. Le jeu choisit un des échanges de la section, celui qui a été entendu il y a le plus longtemps : **en ajouter suffit pour varier**.
-- `M` le meneur, `C` la consultante, `R` le reporter à moto. Un `!` après la lettre : ton de l'action, débit plus rapide.
+- `M` le meneur, `C` la consultante, `R` le reporter à moto (au centre de la piste, au vélodrome). Un `!` après la lettre : ton de l'action, débit plus rapide.
 - Une phrase finit par un point, et ses nombres sont écrits en toutes lettres. Pas de nom de coureur : les phrases sont enregistrées d'avance.
 
 ## Au féminin

@@ -80,6 +80,7 @@
     save({ help: 1 });
     if (G.vr) post({ type: 'cmd', cmd: 'dire', text: G.M.title, sub: say, ms: 5000 });
     post({ type: 'cmd', cmd: 'piste', ev: 'ola' });
+    tell({ what: 'presente', kind: rules.kind, step: G.M.event === 'omnium' ? G.M.step : 0 });
     return true;
   }
   let started = false;
@@ -90,9 +91,13 @@
     if (G.p.vr && W.vr) { G.helmet = true; G.paused = true; }        // casque choisi : la course attend qu'il soit sur la tête (ou que l'on touche Reprendre)
   }
 
+  /** Un fait pour les commentateurs. */
+  const tell = (fait) => post({ type: 'cmd', cmd: 'piste', ev: 'fait', fait });
+
   function onEvent(e) {
     const race = G.race, me = G.me, c = (ev, k) => post({ type: 'cmd', cmd: 'piste', ev, k });
     if (G.closed) return;
+    if (!G.skip || e.type === 'arrivee' || e.type === 'fin') tell(Y.fact(race, e, me));
     if (e.type === 'attaque') { if (race.t - G.attack > 90) G.attack = race.t; c('clameur', 0.4); }      // une salve d'attaques ne ramène à ×1 qu'une fois
     else if (e.type === 'cloche') c('cloche', e.why === 'dernier' ? 1 : 0.7);
     else if (e.type === 'sprint' && race.rules.kind === 'points') c('clameur', 0.7);

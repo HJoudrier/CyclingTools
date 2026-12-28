@@ -56,6 +56,9 @@ export class Sound {
     add('m-voices', 'Commentateurs de la course', CKEY, this.voiceOn, (v) => { this.voiceOn = v; if (!v && this.talk) this.talk.stop(); });
   }
 
+  /** Les commentateurs de cette vue (ceux de la piste : js/velodrome-sound.js). */
+  talker(mx) { return new Commentary(mx); }
+
   setOn(v) {
     this.on = !!v;
     if (this.on && !this.ctx) this.start();
@@ -112,7 +115,7 @@ export class Sound {
     const rec = await files;
     Object.assign(B, rec);
     await make(SPARE.filter(([n]) => { const k = n.split('.')[0]; return !rec[k] || rec[k].length === 0; }));
-    this.talk = new Commentary(mx);
+    this.talk = this.talker(mx);
     const L = (buf, bus, type, freq, q) => new Loop(mx, buf, bus, { type, freq, q });
     this.wind = L(B.pink, 'velo', 'lowpass', 500, 0.5); this.free = L(B.freewheel, 'velo', 'highpass', 900, 0.5); this.brake = L(B.pink, 'velo', 'bandpass', 3400, 2.2);
     this.rumble = L(B.cobbles, 'velo', 'lowpass', 900, 0.5); this.crunch = L(B.gravel, 'velo', 'highpass', 700, 0.4);
@@ -162,7 +165,8 @@ export class Sound {
 
     /* mixage */
     st.cam = app.director ? app.director.mode : 'chase'; st.effort = effort; st.crowd = this.scape.crowd.x; st.thunder = this.scape.thunderK;
-    if (this.voiceOn && !(D && D.film)) this.talk.update(dt, app, this.scape);      // pendant le film de l'arrivée, on ne commente pas la course une deuxième fois
+    // pendant le film de l'arrivée, on raconte le film, pas la course une deuxième fois
+    if (this.voiceOn) { if (D && D.film) this.talk.film(D); else this.talk.update(dt, app, this.scape); }
     mx.setBuses(mixTargets(st, this.M)); mx.level(dt, this.talk.speaking);
   }
 
@@ -172,7 +176,7 @@ export class Sound {
   }
 
   /** Sons brefs demandés par js/feel.js. */
-  event(name, a, b) {
+  event(name, a, b, act) {
     if (!this.on || !this.bankReady) return;
     const mx = this.mx, B = this.B;
     if (name === 'flaque') mx.shot(B.splash, 'velo', { gain: 0.4 * a, rate: 0.9 + 0.25 * Math.random(), pan: Math.random() - 0.5 });
@@ -180,9 +184,9 @@ export class Sound {
     else if (name === 'sprint') { if (this.scape) this.scape.excite = Math.max(this.scape.excite, 0.5); }
     else if (name === 'pas') mx.shot(B.thud, 'monde', { gain: 0.9 * a * a, rate: 0.9 + 0.15 * Math.random(), send: 0.4 });
     else if (name === 'cri') {
-      const own = CALL[b] && B.cries[CALL[b]], buf = b === 'dragon' ? B.roar[1] : b === 'trex' ? B.roar[0] : own && own[0];
-      if (buf) mx.shot(buf, 'monde', { gain: (own ? 0.4 : 0.55) * a, rate: (own ? 1.2 : 0.95) + 0.1 * Math.random(), send: 0.6 });
-      this.talk.creature(b);
+      const own = CALL[b] && B.cries[CALL[b]], buf = b === 'dragon' ? B.roar[1] : b === 'trex' || b === 'diplo' ? B.roar[0] : own && own[0];
+      if (buf) mx.shot(buf, 'monde', { gain: (own ? 0.4 : 0.55) * a, rate: (own ? 1.2 : b === 'diplo' ? 0.55 : b === 'trex' ? 0.85 : 0.95) + 0.1 * Math.random(), send: 0.6 });
+      this.talk.creature(b, act);
     }
     else if (name === 'sommet') { if (this.scape) this.scape.excite = Math.max(this.scape.excite, 0.5 * a); }
     else if (name === 'public' || name === 'arrivee') { if (this.scape) this.scape.excite = 1; mx.shot(B.bravo || B.crowd, 'public', { gain: name === 'arrivee' ? 0.6 : 0.3, send: 0.4 }).stop(this.ctx.currentTime + 5); }

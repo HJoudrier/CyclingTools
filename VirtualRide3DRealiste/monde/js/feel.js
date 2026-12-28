@@ -50,7 +50,7 @@ export class Feel {
     if (this.touch && this.t > this.phoneT) { this.phoneT = this.t + 0.4; navigator.vibrate(Math.round(18 + 60 * Math.max(strong, weak) * Math.min(1, dur * 2))); }
   }
 
-  sound(name, a, b) { const s = this.app.sound; if (s && s.on && s.event) s.event(name, a, b); }
+  sound(name, a, b, c) { const s = this.app.sound; if (s && s.on && s.event) s.event(name, a, b, c); }
 
   update(dt, app, focus) {
     this.t += dt;

@@ -102,14 +102,14 @@ export class Mixer {
   setBuses(m, tc = 0.25) { const t = this.ctx.currentTime; for (const b of BUSES) this.fade[b].to(m[b], t, tc); }
 
   /** Niveau de l'ambiance (js/audio-dsp.js, leveler) ; voice : un commentateur parle, elle s'efface un peu. */
-  level(dt, voice) {
+  level(dt, voice, keep = DUCK) {
     if (this.meter.getFloatTimeDomainData) {
       this.meter.getFloatTimeDomainData(this.wave);
       let e = 0; for (const x of this.wave) e += x * x;
       this.ambPow += (e / this.wave.length - this.ambPow) * (1 - Math.exp(-dt / 0.4));
       leveler(this.lift, Math.sqrt(this.ambPow), dt);
     }
-    this.amb.to(this.lift.x * (voice ? DUCK : 1), this.ctx.currentTime, 0.15);
+    this.amb.to(this.lift.x * (voice ? keep : 1), this.ctx.currentTime, 0.15);
   }
 
   /** Auditeur, près de la caméra : p : position, f : direction regardée. */

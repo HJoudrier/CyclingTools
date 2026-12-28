@@ -237,6 +237,9 @@ export function wheelie(i, t, v = 10) {
   return C.bond ? C.roue * (0.3 + 0.7 * up(C.bond)) : C.roue + 0.03 * Math.sin(2.1 * t) + 0.02 * Math.sin(3.7 * t);
 }
 
+/** La célébration i se fait-elle sur la roue arrière ? */
+export const isWheelie = (i) => Number.isInteger(i) && i < CELEBRATIONS.length && !!(LIST[i] && LIST[i].roue);
+
 /** Côté de la seule main restée au cintre : 1 (x > 0), −1 (x < 0), ou 0 (les deux, ou aucune). */
 export const heldSide = (i) => { const [l, r] = (LIST[i] || LIST[0]).keys[0]; return !l === !r ? 0 : l ? 1 : -1; };
 

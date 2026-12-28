@@ -419,3 +419,137 @@ Quand les femmes courent, ces répliques remplacent leur version au masculin : d
   C Onze kilomètres à neuf pour cent, sans le moindre répit. Il n'y a que les plus fortes qui arrivent là-haut.
 - C C'est court, c'est étroit, et ça casse les trains de sprinteurs.
   C C'est court, c'est étroit, et ça casse les trains de sprinteuses.
+
+## Victoires, film et moments calmes
+- M! Quelle fin de course ! Ils se sont battus jusqu'au dernier coup de pédale !
+  M! Quelle fin de course ! Elles se sont battues jusqu'au dernier coup de pédale !
+- M! Il a surgi dans les derniers mètres ! Personne ne l'a vu venir !
+  M! Elle a surgi dans les derniers mètres ! Personne ne l'a vue venir !
+- M! Il a tout le temps de savourer ! La victoire est à lui, et rien qu'à lui !
+  M! Elle a tout le temps de savourer ! La victoire est à elle, et rien qu'à elle !
+- M! La voilà, la victoire ! Seul devant, seul sur la ligne, seul sur la photo !
+  M! La voilà, la victoire ! Seule devant, seule sur la ligne, seule sur la photo !
+- M! Il peut lever les bras ! Derrière lui, la route est vide !
+  M! Elle peut lever les bras ! Derrière elle, la route est vide !
+- M! Et ils sont deux de la même équipe sur le podium ! Quelle journée pour eux !
+  M! Et elles sont deux de la même équipe sur le podium ! Quelle journée pour elles !
+- R! Il passe devant moi sur une seule roue ! Le public adore !
+  R! Elle passe devant moi sur une seule roue ! Le public adore !
+- C! Oui ! Oui ! C'est notre coureur ! On l'a suivi depuis le départ, et il gagne !
+  C! Oui ! Oui ! C'est notre coureuse ! On l'a suivie depuis le départ, et elle gagne !
+- C! Et c'est notre coureur qui lève les bras ! J'en ai la chair de poule !
+  C! Et c'est notre coureuse qui lève les bras ! J'en ai la chair de poule !
+- C! Ce maillot-là, on le connaît bien ! Victoire de notre coureur, et elle est méritée !
+  C! Ce maillot-là, on le connaît bien ! Victoire de notre coureuse, et elle est méritée !
+- C! Il y croyait, et il avait raison d'y croire ! Notre coureur a gagné !
+  C! Elle y croyait, et elle avait raison d'y croire ! Notre coureuse a gagné !
+- R! Notre coureur a gagné ! Je n'entends plus rien, le public hurle !
+  R! Notre coureuse a gagné ! Je n'entends plus rien, le public hurle !
+- C! Quelle course parfaite ! Notre coureur a tout bien fait, du premier au dernier kilomètre !
+  C! Quelle course parfaite ! Notre coureuse a tout bien fait, du premier au dernier kilomètre !
+- M! La deuxième place pour notre coureur ! Ça s'est joué à si peu de chose !
+  M! La deuxième place pour notre coureuse ! Ça s'est joué à si peu de chose !
+- C La prochaine fois, il partira un peu plus tôt. Ou un peu plus tard. Ça se joue à ça.
+  C La prochaine fois, elle partira un peu plus tôt. Ou un peu plus tard. Ça se joue à ça.
+- M! Deuxième sur la ligne, notre coureur ! Bravo quand même !
+  M! Deuxième sur la ligne, notre coureuse ! Bravo quand même !
+- M! Notre coureur accroche la troisième place ! Le podium est au bout !
+  M! Notre coureuse accroche la troisième place ! Le podium est au bout !
+- M! Seul en tête ! À partir de maintenant, chaque seconde se paie comptant !
+  M! Seule en tête ! À partir de maintenant, chaque seconde se paie comptant !
+- C On a mal pour eux. Heureusement, tout le monde semble bouger.
+  C On a mal pour elles. Heureusement, tout le monde semble bouger.
+- C Certains ont des écouteurs, d'autres ont des yeux. Je préfère ceux qui ont des yeux.
+  C Certaines ont des écouteurs, d'autres ont des yeux. Je préfère celles qui ont des yeux.
+- R Mes yeux pleurent derrière la visière. Eux, ils n'ont que des lunettes !
+  R Mes yeux pleurent derrière la visière. Elles, elles n'ont que des lunettes !
+- M Les enfants sont au premier rang. Il y a peut-être un futur champion parmi eux.
+  M Les enfants sont au premier rang. Il y a peut-être une future championne parmi eux.
+- M Pour ceux qui nous rejoignent, vous n'avez rien manqué. Le meilleur est à venir.
+  M Pour celles et ceux qui nous rejoignent, vous n'avez rien manqué. Le meilleur est à venir.
+- C Imaginez l'abri, derrière un équipier pareil.
+  C Imaginez l'abri, derrière une équipière pareille.
+
+## Piste
+- C C'est une course pour ceux qui savent compter.
+  C C'est une course pour celles qui savent compter.
+- C! Voilà, plus personne pour les protéger ! C'est maintenant qu'il faut être bien placé !
+  C! Voilà, plus personne pour les protéger ! C'est maintenant qu'il faut être bien placée !
+- C C'est là que l'on voit ceux qui récupèrent vite. Dix tours, ça passe comme un éclair.
+  C C'est là que l'on voit celles qui récupèrent vite. Dix tours, ça passe comme un éclair.
+- C Certains sprintent, d'autres se reposent. On ne peut pas gagner partout.
+  C Certaines sprintent, d'autres se reposent. On ne peut pas gagner partout.
+- M! Éliminé ! La roue arrière est passée trop tard !
+  M! Éliminée ! La roue arrière est passée trop tard !
+- C! Pris au piège à la corde ! C'est le grand classique !
+  C! Prise au piège à la corde ! C'est le grand classique !
+- M! Ils ne sont plus que {n:nombre} en piste !
+  M! Elles ne sont plus que {n:nombre} en piste !
+- M! Et c'est notre coureur qui gagne ce sprint !
+  M! Et c'est notre coureuse qui gagne ce sprint !
+- C! Bien joué ! Notre coureur prend les points de la première place !
+  C! Bien joué ! Notre coureuse prend les points de la première place !
+- M! Le sprint est pour notre coureur ! Cinq points de plus !
+  M! Le sprint est pour notre coureuse ! Cinq points de plus !
+- M! Un point pour notre coureur !
+  M! Un point pour notre coureuse !
+- M! Notre coureur attaque ! Il part tout seul !
+  M! Notre coureuse attaque ! Elle part toute seule !
+- C! Oui ! Notre coureur a senti le bon moment !
+  C! Oui ! Notre coureuse a senti le bon moment !
+- M! Notre coureur a pris un tour ! Quelle course, mais quelle course !
+  M! Notre coureuse a pris un tour ! Quelle course, mais quelle course !
+- C! Un tour d'avance pour notre coureur ! C'est énorme !
+  C! Un tour d'avance pour notre coureuse ! C'est énorme !
+- M Notre coureur perd un tour sur la tête.
+  M Notre coureuse perd un tour sur la tête.
+- M! Oh non, notre coureur est éliminé !
+  M! Oh non, notre coureuse est éliminée !
+- C Il était mal placé dans le dernier virage. Ça ne pardonne pas.
+  C Elle était mal placée dans le dernier virage. Ça ne pardonne pas.
+- M! C'est fini pour notre coureur ! Sa roue arrière est passée la dernière.
+  M! C'est fini pour notre coureuse ! Sa roue arrière est passée la dernière.
+- C! C'est notre coureur ! Il a gagné ! Il a gagné sur la piste !
+  C! C'est notre coureuse ! Elle a gagné ! Elle a gagné sur la piste !
+- C! Notre coureur l'emporte ! La salle est debout, et moi aussi !
+  C! Notre coureuse l'emporte ! La salle est debout, et moi aussi !
+- C! Quelle victoire ! Notre coureur a été le plus malin et le plus rapide !
+  C! Quelle victoire ! Notre coureuse a été la plus maligne et la plus rapide !
+- R! Notre coureur a gagné ! Il n'y a plus un siège occupé dans tout le vélodrome !
+  R! Notre coureuse a gagné ! Il n'y a plus un siège occupé dans tout le vélodrome !
+- M! Deuxième place pour notre coureur !
+  M! Deuxième place pour notre coureuse !
+- M! Notre coureur termine deuxième, tout près de la victoire !
+  M! Notre coureuse termine deuxième, tout près de la victoire !
+- M! Troisième place pour notre coureur ! Il est sur le podium !
+  M! Troisième place pour notre coureuse ! Elle est sur le podium !
+- M! Notre coureur prend le bronze !
+  M! Notre coureuse prend le bronze !
+- M Notre coureur en termine, dans le groupe.
+  M Notre coureuse en termine, dans le groupe.
+- M La course est finie pour notre coureur.
+  M La course est finie pour notre coureuse.
+- C Il a tourné autour du bon moment, sans le trouver. Ça viendra.
+  C Elle a tourné autour du bon moment, sans le trouver. Ça viendra.
+- M! Tout le monde a été éliminé, sauf un ! Voilà le vainqueur !
+  M! Tout le monde a été éliminé, sauf une ! Voilà la gagnante !
+- M! Plus personne derrière ! L'élimination a son vainqueur !
+  M! Plus personne derrière ! L'élimination a sa gagnante !
+- C! Dernier debout, premier du classement ! Quel sang-froid !
+  C! Dernière debout, première du classement ! Quel sang-froid !
+- M! Les comptes sont faits ! Nous avons le vainqueur !
+  M! Les comptes sont faits ! Nous avons la gagnante !
+- C Derrière la moto, on est aspiré. Celui qui est en deuxième position fait presque du tourisme.
+  C Derrière la moto, on est aspirée. Celle qui est en deuxième position fait presque du tourisme.
+- C Personne ne veut mener. C'est normal, celui qui mène travaille pour les autres.
+  C Personne ne veut mener. C'est normal, celle qui mène travaille pour les autres.
+- M Le peloton tourne, et chacun attend son heure.
+  M Le peloton tourne, et chacune attend son heure.
+- C Au scratch, on peut gagner sans avoir été vu une seule fois avant le dernier tour.
+  C Au scratch, on peut gagner sans avoir été vue une seule fois avant le dernier tour.
+- C Certains aiment jouer avec le feu et passer juste avant le dernier. Mauvaise idée !
+  C Certaines aiment jouer avec le feu et passer juste avant la dernière. Mauvaise idée !
+- C Dans le virage, le vélo pèse deux fois son poids. On est écrasé sur la selle.
+  C Dans le virage, le vélo pèse deux fois son poids. On est écrasée sur la selle.
+- C Ça se regarde du coin de l'œil. Le premier qui bouge a tort, ou alors il gagne.
+  C Ça se regarde du coin de l'œil. La première qui bouge a tort, ou alors elle gagne.

@@ -1,7 +1,7 @@
 /* Virtual Ride 3D Réaliste — corps des bêtes de basse-cour, des animaux sauvages et des créatures disparues ou fantastiques (js/fauna-shapes.js
    pour les autres). Même atelier (js/fauna-kit.js) : anneaux enfilés, quelques centaines de triangles, avant +z, pieds à y = 0.
    coat 0,5 : robe de la bête ; 0,25 : sa seconde couleur ; 1 : robe et taches. */
-import { Shape, lin, PINK, DARK, HORN, WHITE, legs, neck } from './fauna-kit.js';
+import { Shape, lin, PINK, DARK, HORN, WHITE, legs, neck, jawOf } from './fauna-kit.js';
 
 const A = { coat: 0.5 }, B = { coat: 0.25 }, K = { keep: true };
 const mix = (...o) => Object.assign({}, ...o);
@@ -133,15 +133,18 @@ function kangaroo(fine) {
 
 /* ---------- disparus : tyrannosaure, diplodocus ---------- */
 
+/** Tailles : 14 m de long pour le tyrannosaure, plus de 25 m pour le diplodocus. */
+const TREX = 1.55, DIPLO = 1.6;
+
 function trex(fine) {
-  const S = new Shape(fine), H = [1, 3.55, 1.5, 1], tooth = lin('#efe6cc'), claw = { sides: 4, col: lin('#2b2620') };
+  const S = new Shape(fine), H = [1, 3.55, 1.5, 1], JAW = jawOf(3.55, 1.5, 1.26), tooth = lin('#efe6cc'), claw = { sides: 4, col: lin('#2b2620') };
   S.loft([[0, 3.35, -1.5, 0.42, 0.50, 0.55], [0, 3.35, -0.8, 0.72, 0.72, 0.85], [0, 3.30, 0, 0.82, 0.80, 1.02], [0, 3.40, 0.9, 0.74, 0.74, 0.92], [0, 3.60, 1.6, 0.48, 0.58, 0.62], [0, 3.72, 1.9, 0.20, 0.26, 0.26]], mix({ sides: 11 }, K));
   S.loft([[0, 3.62, 1.35, 0.46, 0.56, 0.60], [0, 4.10, 2.0, 0.36, 0.42, 0.44], [0, 4.50, 2.35, 0.34, 0.36, 0.36]], mix({ sides: 9, rig: neck(3.55, 1.5), coat: 1 }, K));
   // crâne massif, gueule entrouverte
   S.loft([[0, 4.62, 2.15, 0.26, 0.26, 0.20], [0, 4.72, 2.50, 0.42, 0.36, 0.26], [0, 4.70, 3.00, 0.36, 0.30, 0.22], [0, 4.62, 3.50, 0.27, 0.22, 0.18], [0, 4.56, 3.78, 0.16, 0.13, 0.12]], mix({ sides: 9, rig: H }, K));
-  S.loft([[0, 4.36, 2.30, 0.26, 0.14, 0.16], [0, 4.22, 2.70, 0.30, 0.10, 0.17], [0, 4.04, 3.20, 0.22, 0.08, 0.13], [0, 3.94, 3.56, 0.11, 0.06, 0.08]], mix({ sides: 8, rig: H }, K, B));
-  S.loft([[0, 4.40, 2.55, 0.18, 0.06], [0, 4.28, 2.90, 0.17, 0.05], [0, 4.14, 3.25, 0.09, 0.03]], { sides: 6, rig: H, col: lin('#a8433f') });
-  for (let k = 0; k < (fine ? 6 : 3); k++) { const q = fine ? k / 5 : k / 2, z = 2.85 + 0.8 * q, x = 0.30 - 0.14 * q; S.pair([[x, 4.52 - 0.03 * q, z, 0.045, 0.045], [x, 4.33 - 0.04 * q, z + 0.02, 0.006, 0.006]], { sides: 4, rig: H, col: tooth }); if (fine) S.pair([[x * 0.86, 4.22 - 0.26 * q, z - 0.12, 0.035, 0.035], [x * 0.86, 4.36 - 0.26 * q, z - 0.11, 0.005, 0.005]], { sides: 4, rig: H, col: tooth }); }
+  S.loft([[0, 4.36, 2.30, 0.26, 0.14, 0.16], [0, 4.22, 2.70, 0.30, 0.10, 0.17], [0, 4.04, 3.20, 0.22, 0.08, 0.13], [0, 3.94, 3.56, 0.11, 0.06, 0.08]], mix({ sides: 8, rig: JAW }, K, B));
+  S.loft([[0, 4.40, 2.55, 0.18, 0.06], [0, 4.28, 2.90, 0.17, 0.05], [0, 4.14, 3.25, 0.09, 0.03]], { sides: 6, rig: jawOf(3.55, 1.5, 0.95), col: lin('#a8433f') });
+  for (let k = 0; k < (fine ? 6 : 3); k++) { const q = fine ? k / 5 : k / 2, z = 2.85 + 0.8 * q, x = 0.30 - 0.14 * q; S.pair([[x, 4.52 - 0.03 * q, z, 0.045, 0.045], [x, 4.33 - 0.04 * q, z + 0.02, 0.006, 0.006]], { sides: 4, rig: H, col: tooth }); if (fine) S.pair([[x * 0.86, 4.22 - 0.26 * q, z - 0.12, 0.035, 0.035], [x * 0.86, 4.36 - 0.26 * q, z - 0.11, 0.005, 0.005]], { sides: 4, rig: [1, 3.55, 1.5, 2 + z - 0.12 - 2.3], col: tooth }); }
   S.pair([[0.32, 4.90, 2.62, 0.075, 0.065], [0.40, 4.90, 2.66, 0.060, 0.050]], { sides: 6, rig: H, col: lin('#f0b429'), ax: [0, 0, 1] });
   S.pair([[0.24, 5.02, 2.48, 0.06, 0.05], [0.33, 5.08, 2.66, 0.08, 0.06], [0.28, 5.00, 2.92, 0.04, 0.03]], mix({ sides: 5, rig: H }, K, B));
   // bras minuscules
@@ -150,7 +153,7 @@ function trex(fine) {
   S.pair([[0.55, 3.35, -0.05, 0.30, 0.62], [0.74, 2.62, 0.18, 0.38, 0.62], [0.74, 1.86, 0.34, 0.26, 0.36], [0.72, 1.30, -0.10, 0.17, 0.22], [0.72, 0.86, -0.34, 0.14, 0.16], [0.72, 0.28, -0.06, 0.17, 0.18]], mix({ sides: 8 }, K), L);
   for (const [dx, dz, ez] of [[-0.20, 0.42, 0.72], [0, 0.55, 0.92], [0.20, 0.42, 0.72]]) { S.pair([[0.72 + dx * 0.4, 0.18, -0.12, 0.13, 0.14, 0.17], [0.72 + dx, 0.11, dz, 0.11, 0.10, 0.10]], mix({ sides: 5 }, K, A), L); S.pair([[0.72 + dx, 0.12, dz - 0.04, 0.075, 0.08], [0.72 + dx * 1.2, 0.02, ez, 0.01, 0.01]], claw, L); }
   S.loft([[0, 3.40, -1.2, 0.50, 0.58, 0.62], [0, 3.45, -2.2, 0.36, 0.42, 0.44], [0, 3.55, -3.4, 0.24, 0.28, 0.28], [0, 3.62, -4.7, 0.13, 0.15, 0.15], [0, 3.60, -5.8, 0.02, 0.02]], mix({ sides: 9, rig: [3, 3.4, -1.2, 0], coat: 1 }, K));
-  return S.geometry();
+  return S.scale(TREX).geometry();
 }
 
 function diplo(fine) {
@@ -161,7 +164,7 @@ function diplo(fine) {
   S.pair([[0.20, 8.30, 5.02, 0.055, 0.05], [0.27, 8.30, 5.04, 0.035, 0.03]], { sides: 5, rig: H, col: DARK, ax: [0, 0, 1] });
   legs(S, 2.9, [[0.68, 3.5, 1.15, 0.36, 0.52], [0.78, 2.5, 1.20, 0.40, 0.48], [0.76, 1.4, 1.18, 0.30, 0.34], [0.76, 0.22, 1.20, 0.33, 0.37]], [[0.70, 3.5, -1.45, 0.42, 0.62], [0.82, 2.5, -1.45, 0.45, 0.56], [0.80, 1.4, -1.55, 0.32, 0.36], [0.80, 0.22, -1.50, 0.35, 0.40]], { k: 2.4, coat: 0.5, sides: 7 });
   S.loft([[0, 3.6, -2.1, 0.62, 0.62, 0.74], [0, 3.3, -3.8, 0.40, 0.42, 0.44], [0, 3.0, -5.8, 0.24, 0.25, 0.25], [0, 3.0, -8.0, 0.12, 0.12, 0.12], [0, 3.2, -10.2, 0.02, 0.02]], mix({ sides: 9, rig: [3, 3.6, -2.1, 0], coat: 1 }, K));
-  return S.geometry();
+  return S.scale(DIPLO).geometry();
 }
 
 /* ---------- dragon : envergure 1, comme les oiseaux (js/fauna.js le met à l'échelle) ---------- */

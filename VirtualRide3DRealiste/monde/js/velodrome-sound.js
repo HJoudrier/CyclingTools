@@ -1,28 +1,37 @@
 /* author : Hugo Joudrier-Faure */
 /* Virtual Ride 3D Réaliste — le son du vélodrome : le grondement creux des boyaux sur le bois, le sifflement des roues pleines, l'air, le peloton tout proche,
    et surtout la salle : une clameur qui ne s'arrête jamais, monte à chaque sprint et explose à l'arrivée, les applaudissements en cadence, la cloche.
-   Même table de mixage que js/sound.js ; ni nature, ni roue libre (pignon fixe), ni commentateurs de route. */
+   Même table de mixage que js/sound.js ; ni nature, ni roue libre (pignon fixe). Les commentateurs racontent la piste : js/commentary-piste.js. */
 import { Sound } from './sound.js';
 import { Loop } from './audio-core.js';
+import { TrackCommentary } from './commentary-piste.js';
 import { windTone, heartTone, mixTargets, micro, clamp } from './audio-dsp.js';
 
-/** Cloche du dernier tour : partiels d'une cloche de bronze, longue. */
+/** Un coup de la cloche du vélodrome, une cloche à main : le choc du battant, puis les partiels du bronze (850 Hz et au-dessus, là où la salle laisse la place). */
 export function brass(rate) {
-  const d = new Float32Array(Math.floor(rate * 2.6));
-  for (const [m, a, k] of [[0.5, 0.35, 1.1], [1, 1, 1.5], [1.19, 0.55, 1.9], [1.5, 0.35, 2.4], [2, 0.6, 2.6], [2.52, 0.3, 4], [3.01, 0.3, 5], [4.17, 0.18, 8], [5.43, 0.1, 12]])
-    for (let i = 0; i < d.length; i++) { const t = i / rate; d[i] += a * Math.exp(-t * k) * Math.sin(6.28318 * 830 * m * t + m); }
+  const d = new Float32Array(Math.floor(rate * 2.2)); let r = 12345;
+  for (const [m, a, k] of [[1, 0.8, 1.6], [1.19, 0.4, 2.2], [2, 1, 2.4], [2.52, 0.5, 3.4], [3.01, 0.8, 3.8], [4.17, 0.55, 6], [5.43, 0.4, 9], [6.8, 0.25, 14]])
+    for (let i = 0; i < d.length; i++) { const t = i / rate; d[i] += a * Math.exp(-t * k) * Math.sin(6.28318 * 850 * m * t + m); }
+  for (let i = 0; i < 0.03 * rate; i++) { r = (r * 16807) % 2147483647; d[i] += 1.4 * Math.exp(-i / rate * 180) * (r / 1073741824 - 1); }
   let x = 0; for (const v of d) x = Math.max(x, Math.abs(v));
-  for (let i = 0; i < d.length; i++) d[i] *= 0.85 / x * Math.min(1, i / 24);
+  for (let i = 0; i < d.length; i++) d[i] *= 0.9 / x * Math.min(1, i / 12);
   return d;
 }
+
+/** Coups de cloche : on la secoue tout le long du passage pour le dernier tour, plus brièvement pour un sprint ou une élimination. [s, force] */
+export function peal(last) { return Array.from({ length: last ? 14 : 8 }, (_, i) => [i * 0.23 + 0.02 * (i % 2), i % 2 ? 0.8 : 1]); }
 
 export class TrackSound extends Sound {
   constructor(ctx) {
     super(ctx);
     this.hall = true; this.x = 0;
     this.skip = new Set(['freewheel', 'gravel', 'rain', 'splash', 'bottle', 'stream', 'bells', 'thunder', 'roar', 'crickets', 'owl', 'birds']);
-    const v = document.getElementById('m-voices'); if (v && v.parentElement) v.parentElement.hidden = true;
   }
+
+  talker(mx) { return new TrackCommentary(mx); }
+
+  /** Un fait de course à raconter ; reçu avant que le son soit prêt, il attend un peu. */
+  fact(f) { if (this.talk) { if (this.voiceOn) this.talk.fact(f); } else (this.early || (this.early = [])).push({ f, t: performance.now() }); }
 
   async start() {
     await super.start();
@@ -58,13 +67,16 @@ export class TrackSound extends Sound {
     const H = heartTone(me.w, this.effort, me.hr, this.H); this.beatT -= dt;
     if (this.beatT <= 0 && H.gain > 0.02 && !me.st && !me.fin) { this.beatT = 60 / H.bpm; mx.shot(this.B.heart, 'velo', { gain: H.gain }); }
     this.st.cam = cam === 'infield' || cam === 'stands' || cam === 'line' ? 'roadside' : cam; this.st.effort = eff; this.st.crowd = 0.6 * x; this.st.thunder = 0;
-    mx.setBuses(mixTargets(this.st, this.M)); mx.level(dt, false);
+    if (this.early) { for (const e of this.early) if (performance.now() - e.t < 12000 || e.f.what === 'depart') this.fact(e.f); this.early = null; }
+    if (this.voiceOn) { if (D.film) this.talk.film(D); else this.talk.update(dt, app); }
+    mx.setBuses(mixTargets(this.st, this.M)); const bell = this.ctx.currentTime < (this.bellT || 0); mx.level(dt, bell || this.talk.speaking, bell ? 0.42 : undefined);
   }
 
   event(name, a) {
     if (!this.on || !this.bankReady || !this.clap) return;
     const mx = this.mx, B = this.B;
-    if (name === 'cloche') for (let i = 0; i < 9; i++) mx.shot(B.brass, 'monde', { gain: 0.42 * (i ? 0.85 + 0.15 * Math.random() : 1), when: i * 0.27, rate: 1 + 0.004 * (i % 2), send: 0.5, pan: -0.2 });
+    // la cloche passe au-dessus de tout : hors de l'ambiance, qui s'efface pour elle (sinon la salle la couvre)
+    if (name === 'cloche') { const L = peal(a >= 1); for (const [when, f] of L) mx.shot(B.brass, 'voix', { gain: 0.5 * f, when, rate: f < 1 ? 1.006 : 1, send: 0.35, pan: -0.15 }); this.bellT = this.ctx.currentTime + L[L.length - 1][0] + 0.5; }
     else if (name === 'clameur' && B.bravo) mx.shot(B.bravo, 'public', { gain: 0.35 * a, rate: 0.95, send: 0.7 }).stop(this.ctx.currentTime + 5);
     else if (name === 'arrivee') for (const [w, r] of [[0, 1], [0.25, 0.93], [0.7, 1.06]]) if (B.bravo) mx.shot(B.bravo, 'public', { gain: 0.45, rate: r, when: w, pan: r > 1 ? 0.5 : r < 1 ? -0.5 : 0, send: 0.7 });
   }

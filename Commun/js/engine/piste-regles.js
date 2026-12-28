@@ -149,6 +149,7 @@
         emit(race, 'tour', { lap: k, left: Math.max(0, R.laps - k) });
         if (R.kind !== 'elimination' && R.laps - k === 1) { R.bell = true; emit(race, 'cloche', { why: 'dernier' }); }
         else if (R.kind === 'points' && isSprint(R, k + 1)) emit(race, 'cloche', { why: 'sprint' });
+        else if (R.kind === 'tempo' && isSprint(R, k + 1) && !isSprint(R, k)) emit(race, 'cloche', { why: 'sprint' });      // ensuite, il y en a un à chaque tour
         else if (R.kind === 'elimination' && k === R.elim - 1) emit(race, 'cloche', { why: R.left === 2 ? 'dernier' : 'elimination' });
       }
     }

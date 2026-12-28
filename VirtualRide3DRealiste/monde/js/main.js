@@ -134,7 +134,7 @@ const App = {
     this.fauna = world.fauna = world.add(new Fauna(world));
     this.feel = new Feel(this);
     this.fauna.onStep = (k) => { this.feel.kick(0.42 * k, 0.7 * k, 0.2 * k, 0.22); this.feel.sound('pas', k); };
-    this.fauna.onCall = (kind, k) => this.feel.sound('cri', k, kind);
+    this.fauna.onCall = (kind, k, act) => this.feel.sound('cri', k, kind, act);
     $('m-creatures').checked = this.fauna.creatures;
     this.director = new Director(E, world);
     this.keepCamera('pyr.camera.route');

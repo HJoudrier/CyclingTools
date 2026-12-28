@@ -5,7 +5,7 @@ import { hash2 } from './build-kit.js';
 const TAU = 2 * Math.PI, clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 /** Milieux où une espèce peut se tenir : pré, sous-bois (lisière), rocher d'altitude ; clear : distance libre au bord de la route (m) ; run : vitesse de fuite ou de course (m/s) ;
-    flee : distance de la course (m) à laquelle elle s'enfuit ; follow : elle accompagne la course ; hop : hauteur des bonds (m) ; roam : elle marche plus qu'elle ne broute. */
+    flee : distance de la course (m) à laquelle elle s'enfuit ; follow : elle accompagne la course ; hop : elle avance par bonds (hopOf) ; giant : dinosaure, mené par js/fauna-legends.js ; roam : elle marche plus qu'elle ne broute. */
 const WOODS = { woods: true }, COATS = (...c) => c.map(([a, b]) => [a, b || a, 0]);
 
 /** Par espèce : hauteur des pattes (m), pente maximale, nombre, écart entre bêtes (m), taille, robes [robe, seconde couleur, part des taches], tête baissée (rad), allure (m/s), pas (m), rayon (m). */
@@ -22,15 +22,15 @@ export const SPECIES = {
   stag: { leg: 0.92, steep: 0.5, n: [1, 2], gap: 5, size: [0.98, 1.08], coats: COATS(['#8a5a34', '#4c3422'], ['#7a4c2a', '#3f2a1c']), one: true, down: 1.25, walk: 0.9, step: 0.24, r: 1.4, lie: 0, run: 7, flee: 15, ...WOODS },
   doe: { leg: 0.92, steep: 0.5, n: [3, 7], gap: 3, size: [0.86, 0.98], coats: COATS(['#a87446'], ['#96643a']), one: true, down: 1.25, walk: 0.9, step: 0.24, r: 1.3, lie: 0.2, run: 7, flee: 19, ...WOODS },
   ibex: { leg: 0.66, steep: 0.75, n: [3, 8], gap: 2.4, size: [0.9, 1.1], coats: COATS(['#8b6f50', '#4a3a2c'], ['#77604a', '#3d3026']), one: false, down: 1.1, walk: 0.8, step: 0.17, r: 1, lie: 0.2, run: 5, flee: 13, rock: true },
-  kangaroo: { leg: 0.7, steep: 0.35, n: [3, 7], gap: 3.2, size: [0.9, 1.1], coats: COATS(['#a9744a', '#d9bd98'], ['#8f8073', '#cfc4b4']), one: true, down: 0.5, walk: 1.6, step: 0.16, r: 1.4, lie: 0, run: 7, follow: true, hop: 0.62 },
+  kangaroo: { leg: 0.7, steep: 0.35, n: [3, 7], gap: 3.2, size: [0.9, 1.1], coats: COATS(['#a9744a', '#d9bd98'], ['#8f8073', '#cfc4b4']), one: true, down: 0.5, walk: 1.6, step: 0.2, r: 1.4, lie: 0, run: 7, follow: true, hop: true },
   bear: { leg: 0.7, steep: 0.5, n: [1, 3], gap: 4, size: [0.8, 1.12], coats: COATS(['#5d3f2a', '#4a3122'], ['#3f2c20', '#33241b']), one: true, down: 0.75, walk: 0.8, step: 0.22, r: 1.6, lie: 0, ...WOODS },
   panda: { leg: 0.7, steep: 0.4, n: [2, 4], gap: 3, size: [0.78, 0.95], coats: COATS(['#eeeae2', '#1f1d20']), one: true, down: 0.6, walk: 0.5, step: 0.17, r: 1.5, lie: 0.5, ...WOODS },
   fox: { leg: 0.34, steep: 0.6, n: [1, 2], gap: 3, size: [0.95, 1.1], coats: COATS(['#d2621f', '#f0ebe0'], ['#c4551a', '#f0ebe0']), one: true, down: 0.7, walk: 1.0, step: 0.13, r: 0.8, lie: 0, run: 6, flee: 11, roam: true, ...WOODS },
   wolf: { leg: 0.57, steep: 0.6, n: [2, 5], gap: 3, size: [0.92, 1.08], coats: COATS(['#77736e', '#c9c3b8'], ['#5c5753', '#a49c90'], ['#8f8474', '#d6ccba']), one: false, down: 0.6, walk: 1.2, step: 0.2, r: 1.1, lie: 0.15, run: 6.5, follow: true, roam: true, ...WOODS },
   boar: { leg: 0.42, steep: 0.5, n: [3, 7], gap: 1.8, size: [0.8, 1.1], coats: COATS(['#4b3f36', '#2a2421'], ['#5a4a3c', '#332b26']), one: true, down: 0.45, walk: 0.8, step: 0.14, r: 1, lie: 0.1, run: 6, flee: 14, ...WOODS },
   // disparus et fantastiques
-  trex: { leg: 3.0, steep: 0.3, n: [1, 1], gap: 9, size: [0.95, 1.05], coats: [['#6f7a3c', '#3c4524', 0.42], ['#7d5a34', '#43301f', 0.42]], one: true, down: 0.32, walk: 2.0, step: 0.95, r: 4.5, lie: 0, clear: 13, roam: true, legend: true },
-  diplo: { leg: 2.9, steep: 0.3, n: [2, 3], gap: 11, size: [0.75, 1.0], coats: [['#7d8f8a', '#4f6663', 0.4], ['#94856c', '#665a48', 0.4]], one: true, down: 0.55, walk: 1.0, step: 0.7, r: 6, lie: 0, clear: 17, legend: true },
+  trex: { giant: true, leg: 4.65, steep: 0.34, n: [1, 1], gap: 14, size: [0.96, 1.08], coats: [['#6f7a3c', '#3c4524', 0.42], ['#7d5a34', '#43301f', 0.42]], one: true, down: 0.32, walk: 2.6, step: 1.5, r: 6, lie: 0, clear: 13, roam: true, legend: true },
+  diplo: { giant: true, leg: 4.64, steep: 0.34, n: [2, 3], gap: 17, size: [0.72, 1.0], coats: [['#7d8f8a', '#4f6663', 0.4], ['#94856c', '#665a48', 0.4]], one: true, down: 0.55, walk: 1.7, step: 1.1, r: 5, lie: 0, clear: 17, legend: true },
   unicorn: { leg: 1.08, steep: 0.35, n: [2, 4], gap: 5, size: [0.95, 1.05], coats: COATS(['#f4f1f7', '#e7d8f2']), one: true, down: 1.5, walk: 1.1, step: 0.3, r: 2, lie: 0, follow: true, legend: true },
 };
 /** Espèces des troupeaux à cloches (js/audio-scape.js). */
@@ -107,9 +107,9 @@ export function planWild(o, herds) {
       const kind = CAST[(first + i + c) % CAST.length], S = SPECIES[kind];
       if (kind === 'dragon') { legends.push({ kind, s: a + b * h(1), side: h(2) < 0.5 ? -1 : 1, seed: Math.floor(h(3) * 1e6) }); break; }
       for (let k = 0; k < 18 && !ok; k++) {
-        const s = a + b * ((k + h(4 + c)) / 18), side = (k + (h(9) < 0.5 ? 0 : 1)) % 2 ? 1 : -1, p = o.at(s, side * (o.half(s) + (S.clear || 7) + 2.5 + 9 * hash2(i * 64 + k, o.seed + 911 + c)));
+        const s = a + b * ((k + h(4 + c)) / 18), side = (k + (h(9) < 0.5 ? 0 : 1)) % 2 ? 1 : -1, lat = side * (o.half(s) + (S.clear || 7) + 2.5 + 9 * hash2(i * 64 + k, o.seed + 911 + c)), p = o.at(s, lat);
         if (!o.fits(kind, p.x, p.z) || !far(p.x, p.z, 12, legends) || !seen(o, s, p)) continue;
-        add(legends, kind, s, p, Math.floor(h(20 + k) * 1e6), h(40 + k)); ok = true;
+        add(legends, kind, s, p, Math.floor(h(20 + k) * 1e6), h(40 + k)); ok = true; legends[legends.length - 1].lat = lat;
       }
     }
   }
@@ -141,6 +141,19 @@ export function members(herd, ok, r) {
 
 const turn = (a) => { a %= TAU; return a > Math.PI ? a - TAU : a < -Math.PI ? a + TAU : a; };
 
+/* Un bond : l'appui au milieu de la phase (0,5), le reste en l'air. */
+const HOP = 0.95, AIR = 0.62, LAND = (1 - AIR) / 2;     // s par bond ; part passée en l'air
+/** Le bond du moment d'une bête qui saute (m.phase, m.v) : up (m), une vraie chute libre ; lean (rad) : le nez monte à l'envol, descend à la réception. */
+export function hopOf(m) {
+  const k = clamp(m.v / 4, 0, 1) * 0.55 + clamp(m.v / 0.8, 0, 1) * 0.45, q = ((m.phase + 0.5) % 1 - LAND) / AIR;       // k : petits sauts au pas, grands en course
+  return q <= 0 || q >= 1 ? { up: 0, lean: 0 } : { up: 9.81 / 8 * (HOP * AIR) ** 2 * 4 * q * (1 - q) * k, lean: 0.16 * (1 - 2 * q) * k };
+}
+/** Un bond par seconde environ, à toutes les allures : c'est la longueur du bond qui change. En s'arrêtant, elle finit son saut. */
+function hopOn(m, dt, go) {
+  const d = dt / HOP; if (m.v < 0.05 && !go && Math.abs(m.phase - 0.5) < LAND) return;
+  m.phase = (m.phase + d) % 1;
+}
+
 /**
  * Fait vivre une bête pendant dt. race : {d (m, distance à la course), yaw (sens de la course), v (m/s)} ; ok(x, z) : peut-elle aller là ? r : tirage 0–1.
  * États : graze (broute), look (regarde), walk (avance), lie (couchée), run (un cheval accompagne la course).
@@ -170,7 +183,7 @@ export function live(m, dt, race, ok, r) {
   }
   const amp = S.step * clamp(m.v / S.walk, 0, run ? 2 : 1);
   m.gait += (amp - m.gait) * Math.min(1, dt * 5);
-  m.phase = (m.phase + dt * m.v / Math.max(0.2, 4 * S.step * (run ? 2 : 1))) % 1;
+  if (S.hop) hopOn(m, dt, go); else m.phase = (m.phase + dt * m.v / Math.max(0.2, 4 * S.step * (run ? 2 : 1))) % 1;
   const want = m.state === 'graze' ? S.down : m.state === 'walk' ? S.down * 0.3 : m.state === 'run' ? 0.1 : -0.06;
   m.head += (want - m.head) * Math.min(1, dt * 1.8);
   return m;
