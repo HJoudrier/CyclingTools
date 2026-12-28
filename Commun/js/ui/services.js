@@ -142,6 +142,44 @@
     return coords;
   }
 
+  /** Complète les altitudes : on interroge l'API sur un sous-ensemble (≥ 40 m d'écart), le reste est interpolé. */
+  async function completeElevations(coords) {
+    if (!coords.some((c) => c[2] === null || c[2] === undefined)) return coords;
+    const idx = [0];
+    let acc = 0;
+    for (let i = 1; i < coords.length; i++) {
+      acc += U.haversine(coords[i - 1][0], coords[i - 1][1], coords[i][0], coords[i][1]);
+      if (acc >= 40 || i === coords.length - 1) { idx.push(i); acc = 0; }
+    }
+    const sub = idx.map((i) => [coords[i][0], coords[i][1], coords[i][2] === undefined ? null : coords[i][2]]);
+    await fillElevations(sub);
+    idx.forEach((i, j) => { if (coords[i][2] === null || coords[i][2] === undefined) coords[i][2] = sub[j][2]; });
+    interpolateMissing(coords);
+    return coords;
+  }
+
+  /** Interpole linéairement (en distance) les altitudes manquantes. */
+  function interpolateMissing(coords) {
+    const n = coords.length;
+    const d = new Float64Array(n);
+    for (let i = 1; i < n; i++) d[i] = d[i - 1] + U.haversine(coords[i - 1][0], coords[i - 1][1], coords[i][0], coords[i][1]);
+    let prev = -1;
+    for (let i = 0; i < n; i++) {
+      if (coords[i][2] === null || coords[i][2] === undefined || !isFinite(coords[i][2])) continue;
+      if (prev >= 0 && i - prev > 1) {
+        for (let k = prev + 1; k < i; k++) {
+          const t = (d[k] - d[prev]) / Math.max(1e-9, d[i] - d[prev]);
+          coords[k][2] = coords[prev][2] + (coords[i][2] - coords[prev][2]) * t;
+        }
+      } else if (prev < 0 && i > 0) {
+        for (let k = 0; k < i; k++) coords[k][2] = coords[i][2];
+      }
+      prev = i;
+    }
+    if (prev >= 0) for (let k = prev + 1; k < n; k++) coords[k][2] = coords[prev][2];
+    return prev >= 0;
+  }
+
   /* ---------- Météo ---------- */
   const WEATHER_VARS = 'temperature_2m,relative_humidity_2m,pressure_msl,precipitation,wind_speed_10m,wind_direction_10m,wind_gusts_10m';
   const WEATHER_PAST_DAYS = 90, WEATHER_FUTURE_DAYS = 15; // prévisions Open-Meteo : jusqu'à 92 jours en arrière et 16 en avant ; plus loin, les archives
@@ -274,5 +312,5 @@
     return out;
   }
 
-  PYR.services = { ROUTING_MODES, route, densify, fillElevations, fetchWeather, geocode, parseGpx, toGpx, simplifyIdx };
+  PYR.services = { ROUTING_MODES, route, densify, fillElevations, completeElevations, interpolateMissing, fetchWeather, geocode, parseGpx, toGpx, simplifyIdx };
 })(globalThis.PYR = globalThis.PYR || {});

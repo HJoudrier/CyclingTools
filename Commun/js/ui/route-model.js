@@ -4,6 +4,7 @@
   'use strict';
 
   const U = PYR.util, S = PYR.services, store = PYR.store;
+  const { completeElevations, interpolateMissing } = S;
   const STEP = 10;          // pas du profil (m)
   const MAX_HISTORY = 40;
 
@@ -68,44 +69,6 @@
 
   function newLeg(from, to, mode) {
     return { from: ll(from), to: ll(to), mode: mode || route().mode, coords: null, status: 'pending' };
-  }
-
-  /** Complète les altitudes : on interroge l'API sur un sous-ensemble (≥ 40 m d'écart), le reste est interpolé. */
-  async function completeElevations(coords) {
-    if (!coords.some((c) => c[2] === null || c[2] === undefined)) return coords;
-    const idx = [0];
-    let acc = 0;
-    for (let i = 1; i < coords.length; i++) {
-      acc += U.haversine(coords[i - 1][0], coords[i - 1][1], coords[i][0], coords[i][1]);
-      if (acc >= 40 || i === coords.length - 1) { idx.push(i); acc = 0; }
-    }
-    const sub = idx.map((i) => [coords[i][0], coords[i][1], coords[i][2] === undefined ? null : coords[i][2]]);
-    await S.fillElevations(sub);
-    idx.forEach((i, j) => { if (coords[i][2] === null || coords[i][2] === undefined) coords[i][2] = sub[j][2]; });
-    interpolateMissing(coords);
-    return coords;
-  }
-
-  /** Interpole linéairement (en distance) les altitudes manquantes. */
-  function interpolateMissing(coords) {
-    const n = coords.length;
-    const d = new Float64Array(n);
-    for (let i = 1; i < n; i++) d[i] = d[i - 1] + U.haversine(coords[i - 1][0], coords[i - 1][1], coords[i][0], coords[i][1]);
-    let prev = -1;
-    for (let i = 0; i < n; i++) {
-      if (coords[i][2] === null || coords[i][2] === undefined || !isFinite(coords[i][2])) continue;
-      if (prev >= 0 && i - prev > 1) {
-        for (let k = prev + 1; k < i; k++) {
-          const t = (d[k] - d[prev]) / Math.max(1e-9, d[i] - d[prev]);
-          coords[k][2] = coords[prev][2] + (coords[i][2] - coords[prev][2]) * t;
-        }
-      } else if (prev < 0 && i > 0) {
-        for (let k = 0; k < i; k++) coords[k][2] = coords[i][2];
-      }
-      prev = i;
-    }
-    if (prev >= 0) for (let k = prev + 1; k < n; k++) coords[k][2] = coords[prev][2];
-    return prev >= 0;
   }
 
   /** Calcule (asynchrone) un tronçon, puis le remplace dans la liste s'il y est toujours. */

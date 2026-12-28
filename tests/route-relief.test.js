@@ -91,6 +91,14 @@ test('choix du parcours : un carrousel partout, les étapes dans leur épreuve, 
   assert.match(Q, /if \(S\.busy !== key\) return;/); assert.match(J, /Par\.whole\(it\)/);
 });
 
+test('éditeurs : chargés avant l’écran, ouverts depuis les deux carrousels, et l’écran se tait pendant ce temps', () => {
+  const J = read('Jouer/jouer.js'), boot = read('Commun/js/boot.js'), page = read('Jouer/index.html');
+  assert.match(boot, /'Commun\/js\/engine\/forge\.js'.*'Jouer\/jouer-editeur\.js', 'Jouer\/jouer-trace\.js', 'Jouer\/jouer-carte\.js'.*'Jouer\/jouer\.js'/);
+  assert.match(page, /leaflet\.css[\s\S]*jouer\.css[\s\S]*editeur\.css/);
+  assert.match(J, /S\.frame \|\| Ed\.opened\(\)/); assert.match(J, /!S\.edit && !M3\.no/, 'la maquette rend la carte graphique');
+  assert.ok(/getElementById\('toasts'\)/.test(read('Jouer/jouer-editeur.js')), 'les messages passent au-dessus de la page ouverte');
+});
+
 test('coureurs : les cases décochées se cumulent ; un coureur de la bibliothèque roule sur route et sur piste', () => {
   const { GROUPS, match, blank, active } = PYR.jouerFiltres, K = PYR.pistards;
   assert.deepEqual(GROUPS.map((x) => x.id), ['sexe', 'discipline', 'categorie', 'profil']);

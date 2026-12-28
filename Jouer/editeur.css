@@ -1,0 +1,80 @@
+/* author : Hugo Joudrier-Faure */
+/* Wattlas, écran de jeu : la carte « Nouveau » des carrousels, et les éditeurs d'athlète et de parcours (jouer-editeur.js, jouer-carte.js).
+ * Ils reprennent la page des filtres (.page-filtres, jouer.css). */
+.neuf.neuf { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 12px; text-align: center; background: rgba(37, 31, 62, .82); border: 2px dashed rgba(255, 255, 255, .6); }
+.neuf .plus { flex: none; width: 56px; aspect-ratio: 1; border-radius: 50%; background: linear-gradient(var(--encre), var(--encre)) center / 24px 4px no-repeat, linear-gradient(var(--encre), var(--encre)) center / 4px 24px no-repeat, #fff; }
+.carte.neuf .plus { width: 44px; background-size: 18px 4px, 4px 18px, auto; } .carte.neuf .texte { padding: 0; }
+
+.editeur > :is(header, footer) { flex: none; } .editeur :is(h3, p) { margin: 0; } .editeur h3 { font-size: 17px; font-weight: 800; }
+.editeur footer { display: flex; gap: 10px; } .editeur footer .filtre { flex: none; min-height: 54px; } .editeur footer .voir { flex: 1; }
+.editeur .filtre { min-height: 44px; } .editeur .voir:disabled { background: #57506f; color: #fff; cursor: default; }
+.editeur input:is([type=text], [type=number], [type=search]), .editeur select { min-height: 46px; width: 100%; padding: 0 13px; border-radius: 12px; border: 2px solid rgba(255, 255, 255, .45); background: #181428; color: #fff; font: inherit; }
+.editeur ::placeholder { color: rgba(255, 255, 255, .72); opacity: 1; }
+.editeur .segments { display: flex; width: 100%; } .editeur .segments button { flex: 1 0 auto; text-align: center; padding: 0 6px; min-height: 40px; }
+.editeur .lien { min-height: 44px; padding: 0 6px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.editeur .cases .filtre { background: rgba(255, 255, 255, .1); border-color: transparent; } .editeur .cases [aria-pressed=true] { background: #fff; color: var(--encre); }
+.editeur .filtre:disabled { opacity: .4; cursor: default; }
+.question { width: min(440px, 92vw); height: fit-content; border-radius: 22px; } .question p { padding: 26px 24px 10px; font-size: 20px; font-weight: 700; } .question footer { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.question .filtre { justify-content: center; text-align: center; min-height: 54px; }
+
+/* athlète : qui, sa force, la toile */
+.athlete { height: min(640px, 92dvh); } .editeur.athlete header { padding-top: max(18px, env(safe-area-inset-top)); }
+.athlete .corps { grid-template-columns: 1fr 1.15fr 1.1fr; gap: 10px 34px; padding-top: 6px; } .athlete .corps > :first-child { grid-row: auto; }
+.qui, .force, .portrait { display: flex; flex-direction: column; gap: 14px; }
+.photo { display: flex; gap: 14px; align-items: center; } .photo > div { display: flex; flex-direction: column; align-items: flex-start; }
+.photo .im { flex: none; width: 104px; aspect-ratio: 1; border-radius: 18px; background: #4a4270 50% 20% / cover; display: grid; place-items: center; font-family: var(--titre); font-weight: 800; font-size: 34px; }
+.champ { display: grid; gap: 5px; font-weight: 700; font-size: 15px; } .champ span { position: relative; display: block; } .champ i { position: absolute; right: 13px; top: 50%; transform: translateY(-50%); font-style: normal; font-weight: 600; opacity: .8; pointer-events: none; }
+.trois { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.editeur input[type=number] { -moz-appearance: textfield; appearance: textfield; } .editeur input::-webkit-inner-spin-button { display: none; }
+.force .note { color: #ffd23f; } .force summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.portrait .toile svg { width: 100%; display: block; overflow: visible; } .portrait .chiffres { display: flex; justify-content: space-between; } .portrait .chiffres b { font-size: 21px; } .portrait .rang { order: 1; }
+
+/* parcours : la carte en grand, le profil dessous, les commandes à droite */
+.carte-page { width: 96vw; height: 94dvh; }
+.carte-page header { justify-content: flex-start; gap: 18px; padding: 12px 20px; } .carte-page h2 { flex: none; font-size: 23px; } .carte-page .nom { flex: 1; max-width: 480px; }
+.carte-page footer { padding: 12px 20px; }
+.atelier { flex: 1; min-height: 0; display: grid; grid-template: "scene corps" minmax(0, 1fr) "dessous corps" auto / minmax(0, 1fr) 372px; }
+.atelier .corps.corps { grid-area: corps; display: flex; flex-direction: column; gap: 22px; padding: 6px 20px 18px; } .atelier section { display: grid; gap: 10px; }
+.scene { grid-area: scene; position: relative; overflow: hidden; } .plan { position: absolute; inset: 0; background: #d9dcd3; font: inherit; } .plan:focus-visible { outline: 3px solid var(--feu); outline-offset: -3px; }
+.plan .leaflet-control-attribution { font-size: 11px; background: rgba(255, 255, 255, .86); color: #333; } .plan .leaflet-control-attribution a { color: #1a5276; text-decoration: underline; }
+.croix { display: none; position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px; pointer-events: none; z-index: 500; background: linear-gradient(#181428, #181428) center / 26px 3px no-repeat, linear-gradient(#181428, #181428) center / 3px 26px no-repeat; }
+.plan:focus-visible + .croix { display: block; }
+.outils { position: absolute; z-index: 800; left: 12px; top: 12px; display: flex; gap: 6px; }
+.outils button { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 12px; background: #251f3e; box-shadow: 0 1px 6px rgba(0, 0, 0, .35); } .outils button:disabled .ico { opacity: .35; } .outils .ico { width: 24px; height: 24px; }
+.astuce.astuce { position: absolute; z-index: 700; left: 50%; bottom: 30px; transform: translateX(-50%); width: max-content; max-width: 92%; padding: 10px 16px; border-radius: 12px; background: #181428; font-size: 16px; font-weight: 700; text-align: center; pointer-events: none; }
+.dessous { grid-area: dessous; padding: 8px 20px 4px; } .bilan.bilan { font-size: 18px; font-weight: 800; min-height: 25px; }
+.profil { position: relative; height: 104px; margin-top: 4px; } .profil[hidden] { display: none; } .profil svg { width: 100%; height: 78px; display: block; border-radius: 8px; background: #181428; }
+.profil .pave { fill: #fff; } .profil path:is(.sprint, .kom) { fill: none; stroke: #fff; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-dasharray: 3 3; } .profil .kom { stroke: #ffd23f; }
+.profil input { position: absolute; left: -11px; bottom: 0; width: calc(100% + 22px); height: 100px; margin: 0; background: none; appearance: none; -webkit-appearance: none; cursor: ew-resize; touch-action: pan-y; }
+.profil input::-webkit-slider-runnable-track { height: 100%; } .profil input::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 100px; border-radius: 0; background: radial-gradient(circle at 50% 86px, var(--feu) 0 8px, #fff 8.5px 11px, transparent 11.5px), linear-gradient(#fff, #fff) center / 3px 100% no-repeat; }
+.profil input::-moz-range-thumb { width: 22px; height: 100px; border: 0; border-radius: 0; background: radial-gradient(circle at 50% 86px, var(--feu) 0 8px, #fff 8.5px 11px, transparent 11.5px), linear-gradient(#fff, #fff) center / 3px 100% no-repeat; }
+.lieu { display: flex; gap: 8px; } .lieu input { flex: 1; } .trouves { display: grid; gap: 6px; } .trouves:empty { display: none; } .trouves button { min-height: 48px; padding: 6px 12px; border-radius: 12px; background: rgba(255, 255, 255, .1); } .trouves small { display: block; opacity: .85; }
+.poses { display: grid; gap: 8px; } .pose { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 8px 10px; border-radius: 12px; background: rgba(255, 255, 255, .08); font-size: 15px; }
+.pose label { display: flex; align-items: center; gap: 6px; } .editeur .pose :is(input, select) { min-height: 44px; padding: 0 9px; font-size: 15px; border-width: 1px; } .pose input[type=number] { width: 68px; } .pose input[type=text] { flex: 1 1 130px; } .pose select { flex: 1 1 130px; width: auto; } .pose b { flex: 1; } .pose .lien { margin-left: auto; }
+
+.epingle { display: grid; place-items: center; } .epingle i { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 3px solid #181428; box-sizing: border-box; }
+.epingle:is(.depart, .arrivee) i { width: 24px; height: 24px; border: 4px solid #fff; box-shadow: 0 0 0 2px #181428; background: #1f9d55; } .epingle.arrivee i { background: repeating-conic-gradient(#181428 0 25%, #fff 0 50%) 50% / 8px 8px; }
+.epingle.curseur i { width: 20px; height: 20px; background: var(--feu); border: 4px solid #fff; box-shadow: 0 0 0 2px #181428; }
+.panneau span { position: absolute; transform: translate(-50%, -34px); padding: 2px 7px 3px; border-radius: 6px; background: #181428; color: #fff; font: 700 13px/1.2 'Sofia Sans', sans-serif; white-space: nowrap; } .panneau.kom span { background: #ffd23f; color: var(--encre); }
+.editeur .leaflet-popup-content-wrapper { background: #251f3e; color: #fff; border-radius: 14px; } .editeur .leaflet-popup-tip { background: #251f3e; } .editeur .leaflet-popup-content { margin: 12px; font: inherit; } .bulle { display: grid; gap: 8px; }
+
+@media (max-width: 1000px) and (min-height: 521px) { .athlete .corps { grid-template-columns: 1fr 1fr; } .athlete .portrait { grid-column: span 2; display: grid; grid-template-columns: 1.2fr 1fr; align-items: center; } .athlete .toile { grid-row: span 2; } .portrait .rang { align-self: start; } .portrait .chiffres { align-self: end; } }
+@media (max-width: 1000px), (max-height: 520px) { .athlete { height: 100dvh; } .carte-page { width: 100vw; height: 100dvh; } .question { width: min(440px, 92vw); height: fit-content; border-radius: 22px; } .atelier { grid-template-columns: minmax(0, 1fr) 316px; } .atelier .corps.corps { padding-inline: 14px; } }
+@media (max-height: 520px) {
+  .editeur footer :is(.filtre, .voir) { min-height: 44px; } .carte-page header { padding: 5px 14px; } .carte-page footer { padding: 5px 14px 7px; } .carte-page h2 { font-size: 17px; } .editeur input:is([type=text], [type=number], [type=search]) { min-height: 42px; }
+  .atelier .corps.corps { gap: 14px; } .dessous { padding: 3px 14px 0; display: grid; grid-template-columns: 104px 1fr; gap: 10px; align-items: center; } .bilan.bilan { font-size: 14px; line-height: 1.2; } .vide .bilan { display: none; } .vide .dessous { padding: 0; }
+  .profil { height: 58px; margin: 0; } .profil svg { height: 44px; } .profil input { height: 56px; }
+  .profil input::-webkit-slider-thumb { height: 56px; background: radial-gradient(circle at 50% 45px, var(--feu) 0 7px, #fff 7.5px 10px, transparent 10.5px), linear-gradient(#fff, #fff) center / 3px 100% no-repeat; }
+  .profil input::-moz-range-thumb { height: 56px; background: radial-gradient(circle at 50% 45px, var(--feu) 0 7px, #fff 7.5px 10px, transparent 10.5px), linear-gradient(#fff, #fff) center / 3px 100% no-repeat; }
+  .atelier .ici { order: -1; } .outils { left: 8px; top: 8px; } .outils button { width: 42px; height: 42px; } .astuce.astuce { bottom: 24px; font-size: 14px; padding: 7px 12px; }
+  .athlete .corps { grid-template-columns: 1fr 1.05fr 1fr; gap: 10px 20px; } .portrait .chiffres { font-size: 12px; } .portrait .chiffres b { font-size: 16px; } .cases.types { gap: 6px; } .types .filtre { min-height: 40px; } .qui, .force, .portrait { gap: 9px; } .photo .im { width: 64px; font-size: 22px; } .photo > div { flex-direction: row; align-items: center; }
+  .carte.neuf { flex-direction: row; text-align: left; gap: 9px; } .carte.neuf .plus { width: 32px; background-size: 14px 3px, 3px 14px, auto; } .carte.neuf .texte { flex: 1; }
+}
+@media (max-width: 700px) and (min-height: 521px) {
+  .athlete .corps { grid-template-columns: minmax(0, 1fr); gap: 20px; } .athlete .portrait { grid-column: auto; display: flex; order: -1; gap: 6px; padding-top: 10px; } .portrait .chiffres { align-self: stretch; } .portrait .chiffres b { font-size: 18px; } .choix.large:not(.parcours) .cherche { grid-column: span 2; } .athlete .portrait .toile svg { height: 200px; } .portrait .rang { display: none; }
+  .carte-page header { flex-wrap: wrap; gap: 6px 12px; padding: 8px 14px; } .carte-page h2 { font-size: 16px; } .carte-page .nom { flex: 1 1 130px; } .atelier .ici { order: -1; } .editeur footer { flex-wrap: wrap; gap: 8px; padding: 8px 14px 10px; } .editeur footer .filtre { min-height: 50px; } .editeur footer .voir { min-height: 50px; }
+  .athlete footer .voir { flex: 1 0 100%; order: -1; } .athlete footer .filtre { flex: 1; justify-content: center; text-align: center; }
+  .atelier { grid-template: "scene" minmax(0, 1fr) "dessous" auto "corps" 33% / minmax(0, 1fr); } .vide.carte-page .atelier { grid-template-rows: minmax(0, 1fr) auto 34%; } .dessous { padding: 6px 14px 0; } .profil { height: 78px; } .profil svg { height: 54px; }
+  .profil input { height: 76px; } .profil input::-webkit-slider-thumb { height: 76px; background: radial-gradient(circle at 50% 62px, var(--feu) 0 8px, #fff 8.5px 11px, transparent 11.5px), linear-gradient(#fff, #fff) center / 3px 100% no-repeat; }
+  .profil input::-moz-range-thumb { height: 76px; background: radial-gradient(circle at 50% 62px, var(--feu) 0 8px, #fff 8.5px 11px, transparent 11.5px), linear-gradient(#fff, #fff) center / 3px 100% no-repeat; }
+}

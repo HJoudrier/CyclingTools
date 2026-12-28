@@ -639,5 +639,5 @@ EFW|Babette van der Wolf|2004|172|62|v|56
     return round(r.ftp / cda, 0);
   }
 
-  PYR.pros = { TYPES, FEMALE, TEAMS, TEAM_COLORS, teamSex, fieldOf, RIDERS, build, item, all, find, has, idOfName, setOverrides, wattsPerCdA };
+  PYR.pros = { TYPES, womenType, curve, DURATIONS, PHYSIO_KEYS, FEMALE, TEAMS, TEAM_COLORS, teamSex, fieldOf, RIDERS, build, item, all, find, has, idOfName, setOverrides, wattsPerCdA };
 })(globalThis.PYR = globalThis.PYR || {});

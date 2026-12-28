@@ -51,7 +51,7 @@
     if (!PROJECT_KINDS.includes(kind)) return null;
     const p = C.local || C.project;
     if (!p || typeof p !== 'object') return null;
-    const has = kind === 'route' ? L.routeLength(p) > 0 : kind === 'bike' ? !!p.bike : !!p.rider;
+    const has = kind === 'route' ? L.routeLength(p) > 0 : kind === 'bike' ? !!p.bike : kind === 'athlete' ? !!p.rider && ['name', 'weight', 'ftp'].some((k) => p.rider[k]) : !!p.rider;
     if (!has) return null;
     const own = kind === 'route' ? p.route && p.route.name : kind === 'bike' ? p.bike && p.bike.name : kind === 'outfit' ? p.rider && p.rider.outfitName : p.rider && p.rider.name;
     return { id: PROJECT_ID, name: (own ? own + ' · ' : '') + 'projet en cours', savedAt: C.local ? C.localAt : C.projectAt, data: L.extract(kind, p), project: true };
@@ -95,13 +95,52 @@
   /** Range un élément dans la bibliothèque locale, puis l'envoie à Dropbox si l'appareil y est connecté (sinon il restera local : message à l'appelant). */
   async function store(kind, name, data) {
     const it = L.add(C.lib, kind, name, data);
-    C.memo = {};
-    save();
+    return Object.assign({ item: it }, await publish());
+  }
+  /** La bibliothèque vient de changer : gardée ici, puis envoyée à Dropbox. */
+  async function publish() {
+    overrides(); save();
     let sent = false, error = '';
     if (PYR.cloud.status().connected) {
-      try { C.lib = await PYR.cloud.saveLibrary(C.lib); C.memo = {}; save(); sent = true; } catch (e) { error = e.message; }
+      try { C.lib = await PYR.cloud.saveLibrary(C.lib); overrides(); save(); sent = true; } catch (e) { error = e.message; }
     }
-    return { item: it, sent, error };
+    return { sent, error };
+  }
+  function overrides() { C.memo = {}; if (PYR.pros) PYR.pros.setOverrides(C.lib.athletes); if (PYR.pistards) PYR.pistards.setOverrides(C.lib.athletes); }
+
+  /** Un nom libre pour un élément (id : celui qui le porte déjà) : ni un autre de la bibliothèque, ni un parcours du jeu, ni un coureur professionnel, dont il remplacerait le profil. */
+  function freeName(kind, name, id) {
+    const max = kind === 'athlete' ? 30 : 60, own = L.find(C.lib, kind, id || ''), base = String(name || '').trim().slice(0, max) || L.KINDS[kind].label;
+    if (own && own.name.trim().toLowerCase() === base.toLowerCase()) return base;
+    const taken = (n) => { const x = L.findByName(C.lib, kind, n); return (x && x.id !== id) || (kind === 'route' && !!PYR.partie && PYR.partie.demos().some((r) => r.name.toLowerCase() === n.toLowerCase())) || (kind === 'athlete' && ((PYR.pros && PYR.pros.idOfName(n)) || (PYR.pistards && PYR.pistards.all().some((r) => r.name.toLowerCase() === n.toLowerCase())))); };
+    if (!taken(base)) return base;
+    for (let k = 1; ; k++) { const end = k === 1 ? ' (copie)' : ` (copie ${k})`, n = base.replace(/ \(copie( \d+)?\)$/, '').slice(0, max - end.length).trim() + end; if (!taken(n)) return n; }
+  }
+
+  /** Le projet en cours de ce navigateur contient-il exactement ces données ? */
+  const inProject = (kind, data) => { const pj = C.local && projectItem(kind); return !!pj && JSON.stringify(pj.data) === JSON.stringify(kind === 'route' ? L.extract('route', data) : data); };
+  /** Recopie (ou, sans données, retire) la rubrique dans le projet en cours : il ne garde pas l'ancienne version d'un élément modifié ou supprimé. */
+  function project(kind, data) {
+    const p = localProject(); if (!p) return;
+    if (kind === 'route') { L.startRoute(p); if (!data) p.route.name = ''; }
+    if (data) L.apply(kind, p, data); else if (kind === 'athlete') p.rider = L.extract('outfit', p).rider;
+    PYR.kv.setItem(SHARED_PROJECT, JSON.stringify(p));
+    C.localAt = Date.now(); localStorage.setItem(SHARED_MTIME, String(C.localAt)); C.local = localProject();
+  }
+  /** Enregistre un parcours ou un athlète : à la place de l'élément id s'il est dans la bibliothèque, sinon comme un nouveau. Renvoie { item, sent, error }. */
+  async function put(kind, id, name, data) {
+    const old = L.find(C.lib, kind, id || ''), linked = id === PROJECT_ID || (!!old && inProject(kind, old.data));
+    let item = old;
+    if (old) { old.data = JSON.parse(JSON.stringify(data)); L.rename(C.lib, kind, id, name); } else item = L.add(C.lib, kind, name, data);
+    if (linked) project(kind, item.data);
+    return Object.assign({ item }, await publish());
+  }
+  /** Retire un élément de la bibliothèque (ou du projet en cours). Renvoie { sent, error }. */
+  async function remove(kind, id) {
+    const old = L.find(C.lib, kind, id);
+    if (id === PROJECT_ID || (old && inProject(kind, old.data))) project(kind, null);
+    if (old) L.remove(C.lib, kind, id, Math.max(Date.now(), old.savedAt));
+    return publish();
   }
 
   /** Données d'un parcours (comme la bibliothèque les range) pour une trace [[lat, lng, altitude]…], allégée à 3 000 points au plus. */
@@ -151,5 +190,5 @@
     return route;
   }
 
-  PYR.libCache = { PROJECT_ID, localProject, current: projectItem, state: C, load, save, items, find, pickId, profileOf, refresh, store, routeFromGpx, routeFromPoints, compose };
+  PYR.libCache = { PROJECT_ID, localProject, current: projectItem, state: C, load, save, items, find, pickId, profileOf, refresh, store, put, remove, freeName, routeFromGpx, routeFromPoints, compose };
 })(globalThis.PYR = globalThis.PYR || {});

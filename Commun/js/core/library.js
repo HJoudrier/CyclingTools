@@ -357,5 +357,5 @@
     return null;
   }
 
-  PYR.library = { STORAGE_KEY, KINDS, empty, normalize, extract, apply, newAthlete, defaultRouteName, defaultAthleteName, startRoute, add, findByName, save, find, rename, remove, merge, summary, routeLength, routeAscent, routeProfile };
+  PYR.library = { STORAGE_KEY, KINDS, empty, normalize, extract, apply, newAthlete, defaultRouteName, defaultAthleteName, startRoute, add, findByName, save, find, rename, remove, merge, summary, routeChains, routeLength, routeAscent, routeProfile };
 })(globalThis.PYR = globalThis.PYR || {});

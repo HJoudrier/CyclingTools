@@ -33,7 +33,8 @@
       /** Le carrousel vient d'être posé : on le remet où il était (left), ou sur le coureur choisi. */
       start(el, left) {
         op = el; cards = Array.from(op.children).filter((c) => c.dataset.o !== undefined); mid = -1;
-        if (left >= 0) op.scrollLeft = left; else go(Math.max(0, cards.findIndex((c) => c.getAttribute('aria-pressed') === 'true')));
+        const on = cards.findIndex((c) => c.getAttribute('aria-pressed') === 'true');
+        if (left >= 0) op.scrollLeft = left; else go(on >= 0 ? on : cards.length > 1 && cards[0].classList.contains('neuf') ? 1 : 0);          // la carte « Nouveau » n'est jamais celle qu'on montre d'abord
         let wait = 0;
         op.onscroll = () => { if (!wait) wait = requestAnimationFrame(() => { wait = 0; sync(); }); };
         op.onwheel = (e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); op.scrollLeft += e.deltaY; } };
