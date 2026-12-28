@@ -1195,11 +1195,22 @@
       if (PYR.view3d) T.publish3d(s, y, others, tNow, at, frac, ext);
     },
 
+    /** Équipe d'un coureur : celle qu'il défend dans la course, ou celle du World Tour ; le joueur qui porte le nom d'un pro a la sienne. '' : aucune. */
+    squadOf(id) {
+      const r = id === meId() ? G.me : G.race.riders.find((x) => x.id === id), Pr = PYR.pros;
+      if (!r) return '';
+      if (r.teamId || r.proTeamId) return r.teamId || r.proTeamId;
+      const pro = r === G.me && Pr ? Pr.find(Pr.idOfName(store.state.rider.name)) : null;
+      return pro ? pro.pro.team : '';
+    },
+    /** Le gagnant est-il de la même équipe que ce coureur ? */
+    allied(id) { const first = G.roll && G.roll.list.find((e) => Ro.place(G.roll, e.id) === 1), q = first ? T.squadOf(id) : ''; return !!q && q === T.squadOf(first.id); },
+
     /** Vue 3D (view3d.js) : la place de chacun à cette image ; la vue lit aussi la météo à la position du joueur. */
     publish3d(s, y, others, t, at, frac, ext) {
       const me = G.me, L = G.ctx.course.length;
       // après la ligne, chacun roule encore puis s'arrête (rollout.js) ; en direct, avant le départ, les autres sont rangés derrière la ligne
-      const mine = Ro.at(G.roll, meId(), frac, ext), podium = (id) => { const p = G.roll ? Ro.place(G.roll, id) : 0; return p <= 3 ? p : 0; };
+      const mine = Ro.at(G.roll, meId(), frac, ext), podium = (id) => { const p = G.roll ? Ro.place(G.roll, id) : 0; return p <= 3 ? p : 0; }, al = (id) => podium(id) > 1 && T.allied(id);
       if (mine) { s = L + mine.d; y = mine.y; at = null; }
       if (G.mode === 'live' && (t <= 0 || !G.back)) G.back = Ro.gridBack(others.filter((o) => o.live), y);
       // Course 3D, mode équipe : réserves des coéquipiers (marqueurs dans la vue) et FC du coureur piloté (respiration), deux fois par seconde
@@ -1219,7 +1230,7 @@
         me: {
           id: meId(), name: myName(), color: G.team ? G.me.color : myColor(), sex, bc: store.state.game.paint || undefined, kind: source(), s, y, v: mine ? mine.v : at && at.roll ? at.roll : me.incident ? 0 : me.st.v, P: mine ? 0 : G.lastP, w: me.st.wbal / G.ctx.w0,
           hr: G.feel.hr, e: G.feel.e, own: !!G.team,
-          dr: me.draft && me.draft.k > 0 && me.draft.k < 1 ? 1 - me.draft.k : 0, po: me.posture ? me.posture.id : undefined, st: !!me.incident && !(at && at.roll), fin: !!me.finished, ft: me.finished ? me.time : undefined, pl: podium(meId()), cp: G.ctx.cp,
+          dr: me.draft && me.draft.k > 0 && me.draft.k < 1 ? 1 - me.draft.k : 0, po: me.posture ? me.posture.id : undefined, st: !!me.incident && !(at && at.roll), fin: !!me.finished, ft: me.finished ? me.time : undefined, pl: podium(meId()), al: al(meId()), cp: G.ctx.cp,
           h: at ? at.h : undefined, b: at ? at.b : undefined, fl: at ? at.fl : undefined,
           free: !mine && ((me.lat && me.lat.manual) || (at && at.out)) ? 1 : 0, // trajectoire manuelle : la vue le laisse aller sur le bas-côté
           // ton vélo et ta tenue en 3D, ceux de la vitrine du magasin
@@ -1228,7 +1239,7 @@
         others: others.map((o) => {
           // fantôme (plan optimal, défi) : sa vitesse d'après sa trace ; il est arrivé quand son temps est passé
           const ghost = !o.bot && !o.live;
-          if (o.roll) return { id: o.id, name: o.name, color: o.color, sex: o.sex, kind: o.bot ? 'bot' : o.kind || 'avatar', s: L + o.roll.d, y: o.roll.y, v: o.roll.v, P: 0, fin: true, ft: o.time, pl: podium(o.id), own: o.own && mate(o.id) ? true : undefined };
+          if (o.roll) return { id: o.id, name: o.name, color: o.color, sex: o.sex, kind: o.bot ? 'bot' : o.kind || 'avatar', s: L + o.roll.d, y: o.roll.y, v: o.roll.v, P: 0, fin: true, ft: o.time, pl: podium(o.id), al: al(o.id), own: o.own && mate(o.id) ? true : undefined };
           if (ghost && t >= o.time) { const g = Ro.ghost(L - R.tracePosAt(o.trace, o.time - 1), t - o.time); return { id: o.id, name: o.name, color: o.color, sex: o.sex, kind: 'ghost', s: L + g.d, v: g.v, P: 0, fin: true }; }
           if (o.live && G.back) { const b = G.back.get(o.id); if (b) o.s -= b * Ro.backAt(o.s); }
           return {

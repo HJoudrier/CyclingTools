@@ -14,7 +14,7 @@ import { elbowPole } from './rider-arm.js';
 import { WHEEL_R, palmOf } from './bike.js';
 import { headFrame } from './rider-head.js';
 import { V, clamp, ss } from './rider-sdf.js';
-import { celebrate, wheelie, heldSide, CELEBRATIONS, SOBER } from './celebrations.js';
+import { celebrate, wheelie, heldSide, isSad, podiumGesture, CELEBRATIONS } from './celebrations.js';
 
 const TAU = Math.PI * 2;
 const ease = (a, b, x) => ss(a, b, x);
@@ -70,7 +70,7 @@ export function posOf(o, cp, grade) {
 
 /**
  * Avance l'état d'un coureur de dt secondes. o : {v, P, standing, tuck, pos (position en course : posture.js), fin, st} (le pilote) ; c : {cp (W), grade, kappa (1/m, + vers x > 0),
- * ahead (cap de la route devant, rad), wet, feed (ravitaillement), win (0 non, 1 gagne, 2 sur le podium), toLine (m avant l'arrivée), cel (célébration du
+ * ahead (cap de la route devant, rad), wet, feed (ravitaillement), win (0 non, 1 gagne, 2 ou 3 : sa place derrière le gagnant), ally (vrai : le gagnant est de son équipe), toLine (m avant l'arrivée), cel (célébration du
  * gagnant : celebrations.js), flat (vrai : pas de roue arrière, la vue est dans ses yeux)}.
  */
 export function advance(a, o, dt, c) {
@@ -112,9 +112,9 @@ export function advance(a, o, dt, c) {
   a.relax.step(sits === 'relax' ? 1 : 0, dt); a.aero.step(sits === 'aero' ? 1 : 0, dt); a.drops.step(sits === 'drops' ? 1 : 0, dt);
   const upTops = sits === 'relax' && Math.sin(a.t * TAU / (S.period * 4) + a.h % 89) > 0;
   a.tops.step(M === 'finished' || sits === 'tops' || upTops || (M === 'seated' && S.tops && c.grade > 0.035 && v < 8 && sits !== 'aero') ? 1 : 0, dt);
-  /* --- victoire : la célébration du premier, un geste sobre pour les deux suivants --- */
+  /* --- victoire : la célébration du premier ; les deux suivants se réjouissent sobrement pour un équipier, sinon ils sont déçus --- */
   if (c.win && a.vicT < 0 && c.toLine < 26 + v * 1.4 && c.toLine > -60) {
-    a.vicT = 0; a.cel = c.win === 2 ? SOBER[a.h % SOBER.length] : Number.isInteger(c.cel) ? c.cel : a.h % CELEBRATIONS.length;
+    a.vicT = 0; a.cel = c.win > 1 ? podiumGesture(c.ally, c.win, a.h + (Number.isInteger(c.cel) ? c.cel : 0)) : Number.isInteger(c.cel) ? c.cel : a.h % CELEBRATIONS.length;
   }
   if (a.vicT >= 0) a.vicT += dt;
   if (!o.fin && c.toLine > 200) a.vicT = -1;
@@ -154,7 +154,8 @@ export function advance(a, o, dt, c) {
   a.breath = 0.5 + 0.5 * Math.sin(a.breathPh + 0.4 * Math.sin(a.breathPh));
   const e2 = clamp(hard, 0, 1) ** 1.6;
   let jaw = ease(0.5, 0.75, hard) * (0.012 + 0.018 * a.breath) + ease(0.72, 1.05, hard) * (0.1 + 0.1 * a.breath);
-  /* --- tête et regard --- */
+  /* --- tête et regard ; déçu, il ne sourit pas et garde les yeux plissés --- */
+  const sad = a.vicT >= 0 && isSad(a.cel);
   a.glanceT -= dt;
   if (a.glanceT < 0) {
     a.glanceYaw = (a.rnd() < 0.5 ? -1 : 1) * (0.45 + 0.75 * a.rnd()) * S.head; a.glanceEnd = 0.7 + 0.9 * a.rnd();
@@ -167,16 +168,16 @@ export function advance(a, o, dt, c) {
   a.look.step(yaw + 0.05 * drift(a.t * 0.8, a.h % 97), dt);
   // à bloc, la tête tombe entre les épaules, puis se relève pour regarder la route
   const drop = ease(0.75, 1.05, a.effort) * (Math.sin(a.t * 0.55 + a.h % 13) > 0.25 ? 1 : 0.25);
-  a.nod.step(0.3 * drop * S.head * (a.glanceEnd > 0 ? 0.2 : 1) * (1 - 0.7 * clamp(a.sprint.x, 0, 1)) + 0.02 * a.sprint.x - 0.2 * a.vic.x + (M === 'finished' ? 0.22 : 0), dt);
+  a.nod.step(0.3 * drop * S.head * (a.glanceEnd > 0 ? 0.2 : 1) * (1 - 0.7 * clamp(a.sprint.x, 0, 1)) + 0.02 * a.sprint.x - (sad ? 0 : 0.2 * a.vic.x) + (M === 'finished' ? 0.22 : 0), dt);
   a.blinkT -= dt;
   if (a.blinkT < 0) a.blinkT = 1.6 + a.rnd() * 3.6;
   a.blink = a.blinkT < 0.14 ? Math.sin(a.blinkT / 0.14 * Math.PI) : 0;
-  const O = a.out;
+  const O = a.out, grin = sad ? 0 : a.vic.x;
   // le regard part avant la tête
   O.gazeX = clamp((yaw - px) * 0.7 + 0.05 * drift(a.t * 2.3, a.h % 31), -0.38, 0.38); O.gazeY = clamp(0.1 + 0.4 * a.nod.x, -0.2, 0.3);
-  O.squint = clamp(0.2 + 0.75 * e2 + 0.25 * a.sprint.x - 0.3 * a.vic.x, 0, 1);
+  O.squint = clamp(0.2 + 0.75 * e2 + 0.25 * a.sprint.x - 0.3 * grin + (sad ? 0.35 * a.vic.x : 0), 0, 1);
   if (a.drink >= 0) jaw = Math.max(jaw * (1 - ease(0.3, 0.36, a.drink)), 0.11 * ease(0.34, 0.4, a.drink) * (1 - ease(0.64, 0.7, a.drink)));
-  O.jaw = Math.max(jaw, 0.17 * a.vic.x); O.lid = Math.max(a.blink, 0.12 * a.fatigue + 0.1 * O.squint);
+  O.jaw = Math.max(jaw * (sad ? 1 - 0.8 * clamp(a.vic.x, 0, 1) : 1), 0.17 * grin); O.lid = Math.max(a.blink, 0.12 * a.fatigue + 0.1 * O.squint);
   /* --- guidon : le virage, le balancement en danseuse, et de petites corrections, plus grandes à basse vitesse --- */
   // le vélo s'écarte de la jambe qui pousse : pédale x < 0 en bas (sin > 0), son haut va vers x > 0 (angle négatif), tiré par le bras du même côté que la jambe
   const pull = -Math.sin(a.crank) * S.sway;
@@ -282,12 +283,13 @@ export function poseRider(M, a, D, base, dt) {
   if (vic > 0.001) {
     const TO = mo.torso, size = (mo.upperArm + mo.foreArm) / 0.66, sh = P.shoulder.clone(), k2 = clamp(vic, 0, 1);
     // une première fois pour savoir où se trouve la tête, que certains gestes visent
-    let G = celebrate(a.cel, a.vicT, { size, half: mo.shoulderX });
+    const bar = () => P.hands.map((h) => [h.x - P.shoulder.x, h.y - P.shoulder.y, h.z - P.shoulder.z]);
+    let G = celebrate(a.cel, a.vicT, { size, half: mo.shoulderX, bar: bar() });
     // sur la roue arrière, le vélo est cabré : le buste, déjà droit pour la route, reste penché vers le cintre, et gestes et tête se règlent sur la route
     const w = a.roue.x, cw = Math.cos(w), sw = Math.sin(w), k = clamp(G.arms[0] && G.arms[1] ? vic : vic * 0.45, 0, 1.05), ang = clamp(1.2 + G.pitch - 0.5 * w, 0.55, 1.5);
     P.shoulder.copy(sh).lerp(V(G.side, P.pelvis.y + TO * Math.sin(ang), P.pelvis.z + TO * Math.cos(ang)), k); P.elbows = null;
     const H = joints(P, c, L.BB, mo, jo).head.sub(P.shoulder);
-    G = celebrate(a.cel, a.vicT, { size, half: mo.shoulderX, head: [H.x, H.y * cw + H.z * sw, H.z * cw - H.y * sw] });
+    G = celebrate(a.cel, a.vicT, { size, half: mo.shoulderX, bar: bar(), head: [H.x, H.y * cw + H.z * sw, H.z * cw - H.y * sw] });
     P.bends = [null, null]; jo.shRoll -= 0.9 * G.side * k2;
     // les deux mains lèvent le vélo ; l'une lâche ensuite
     const lift = G.roue ? ss(0.45, 1.15, a.vicT) : 1, go = clamp(vic, 0, 1.06) * lift, arc = Math.sin(clamp(go, 0, 1) * Math.PI);

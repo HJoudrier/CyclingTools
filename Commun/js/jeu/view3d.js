@@ -200,6 +200,7 @@
       if (x.fin) e.fin = true;
       if (x.fin && Number.isFinite(x.ft)) e.ft = Math.round(x.ft * 1000) / 1000;      // heure de passage sur la ligne : le film de l'arrivée la respecte
       if (x.pl > 0) e.pl = x.pl;            // place des trois premiers : ils célèbrent (monde/js/celebrations.js)
+      if (x.pl > 1 && x.al) e.al = 1;       // … ou, le 2ᵉ et le 3ᵉ, sont déçus si le gagnant n'est pas de leur équipe
       if (x.own) e.own = 1;
       if (Number.isFinite(x.e)) e.e = r2(x.e);
       if (Number.isFinite(x.hr)) e.hr = Math.round(x.hr);

@@ -114,3 +114,14 @@ test('arrivée : le joueur arrêté, la course attend la fin du film ; « Passer
   const cut = arrive({ bots: 3, power: 1.15 }), f3 = { on: false, play() { this.on = true; }, stop() { this.on = false; } }; cut.env.PYR.view3d = { on: true, film: f3 };
   for (n = 0; !f3.on && n < 5000; n++) cut.T.afterFrame(0, 0.05); cut.T.settle(); assert.equal(f3.on, false); assert.equal(cut.seen.results, 1);
 });
+
+test('2e et 3e : le jeu sait si le gagnant est de leur équipe (course par équipes, World Tour, joueur au nom d\'un pro)', () => {
+  const src = SRC.slice(SRC.indexOf('    squadOf(id) {'), SRC.indexOf('    /** Vue 3D (view3d.js) : la place de chacun'));
+  const riders = [{ id: 'a', proTeamId: 'UAE' }, { id: 'b', proTeamId: 'UAE' }, { id: 'c', teamId: 'TVL', proTeamId: 'UAE' }, { id: 'd' }, { id: 'me' }], roll = { list: [], by: new Map() };
+  riders.forEach((r, i) => { const e = { id: r.id, time: 100 + i }; roll.list.push(e); roll.by.set(r.id, e); });
+  const store = { state: { rider: { name: 'Toi' } } }, pros = { idOfName: (n) => (n === 'Pro' ? 'pro:x' : ''), find: (id) => (id ? { pro: { team: 'UAE' } } : null) };
+  const T = new Function('G', 'Ro', 'PYR', 'store', 'meId', `const T = { ${src} }; return T;`)({ me: riders[4], roll, race: { riders } }, Ro, { pros }, store, () => 'me');
+  assert.deepEqual(riders.map((r) => T.allied(r.id)), [true, true, false, false, false], 'c court pour une autre équipe, d n\'en a pas');
+  store.state.rider.name = 'Pro'; assert.equal(T.allied('me'), true);
+  roll.by.get('d').time = 1; assert.deepEqual(['a', 'b', 'me'].map((id) => T.allied(id)), [false, false, false], 'gagné par un coureur sans équipe');
+});

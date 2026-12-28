@@ -1,4 +1,4 @@
-/* Virtual Ride 3D Réaliste — les célébrations du vainqueur : 132 gestes différents, tous faits sur le vélo, décrits par des données et animés par
+/* Virtual Ride 3D Réaliste — les célébrations du vainqueur : 132 gestes différents, et les déceptions des battus ; tous faits sur le vélo, décrits par des données et animés par
    rider-anim.js (aucun mouvement enregistré). Une célébration est une suite de poses des bras ; le geste passe de l'une à l'autre en souplesse, en
    boucle ou une seule fois, pendant que le buste et la tête accompagnent.
    Repère : le milieu des épaules, buste redressé ; [écart vers l'extérieur, hauteur, avant] en m pour un bras de 66 cm. Un écart négatif passe de l'autre
@@ -7,7 +7,7 @@
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const smooth = (x) => { const k = clamp(x, 0, 1); return k * k * (3 - 2 * k); };
 
-/** Poses d'un bras : p (main), h : 1 si elle vise la tête, e : côté du coude [extérieur, haut, avant]. g : la main reste au guidon. */
+/** Poses d'un bras : p (main), h : 1 si elle vise la tête, e : côté du coude [extérieur, haut, avant]. g : la main reste au guidon. c : 1 si p part de la prise de la main au cintre. */
 const A = {
   g: null,
   // en l'air
@@ -39,6 +39,8 @@ const A = {
   manche: { p: [0.6, 0.04, 0.24] }, gratteh: { p: [0.02, -0.18, 0.24], e: [1, -0.1, -0.2] }, gratteb: { p: [0.06, -0.36, 0.22], e: [1, 0, -0.2] }, archeta: { p: [-0.02, 0.14, 0.34], e: [1, 0, 0] }, archetb: { p: [0.42, 0.0, 0.32], e: [1, 0, 0] },
   viol: { p: [0.3, 0.12, 0.46], e: [0.6, -0.9, 0] }, flutea: { p: [0.16, 0.2, 0.28], e: [1, -0.4, 0], h: 1 }, fluteb: { p: [-0.02, 0.2, 0.3], e: [0.8, -0.6, 0.3], h: 1 }, soufa: { p: [0.14, -0.14, 0.32], e: [1, -0.3, 0] }, soufb: { p: [0.42, -0.14, 0.26], e: [1, -0.3, 0] },
   montre: { p: [-0.06, -0.02, 0.32], e: [1, -0.2, 0] }, montrd: { p: [0.02, 0.07, 0.36], e: [1, 0.2, 0] }, ecran: { p: [0.09, 0.2, 0.42] }, hautdr: { p: [0.12, 0.48, 0.34] }, discoh: { p: [0.52, 0.46, 0.1] }, discob: { p: [-0.14, -0.3, 0.22], e: [1, 0, 0] },
+  // sur le cintre : levée au-dessus, puis posée ; et le bras qui pend
+  frappe: { p: [-0.03, 0.17, -0.07], e: [1, 0.1, -0.2], c: 1 }, claque: { p: [-0.02, 0.27, -0.08], e: [1, 0.2, -0.2], c: 1 }, cintre: { p: [0, 0.012, 0], e: [1, -0.4, -0.2], c: 1 }, ballant: { p: [0.3, -0.55, 0.02], e: [0.7, 0.2, -0.7] },
   moulina: { p: [0.1, 0.06, 0.32], e: [1, -0.2, 0] }, moulinb: { p: [0.1, -0.14, 0.32], e: [1, -0.2, 0] }, zipa: { p: [0.03, 0.03, 0.19], e: [1, -0.5, 0] }, zipb: { p: [0.03, -0.32, 0.23], e: [1, -0.4, 0] },
 };
 
@@ -189,12 +191,37 @@ export const CELEBRATIONS = [
   ['La roue arrière et le moulinet du poing', 'hautbas|g>ciel|g>vbas|g', { roue: 0.62, T: 0.24 }],
 ];
 
-const LIST = CELEBRATIONS.map(([name, keys, o]) => {
+/** Déceptions du 2ᵉ et du 3ᵉ, battus par un coureur d'une autre équipe : tête basse et mâchoires serrées (rider-anim.js). Même écriture ; leurs numéros suivent ceux des célébrations. */
+export const DECEPTIONS = [
+  ['Le poing qui tape le cintre', 'g|frappe>g|cintre>g|frappe>g|cintre>g|frappe>g|cintre>g|frappe>g|cintre>g|cintre>g|cintre>g|cintre>g|cintre', { T: 0.2, buste: -0.38, nod: 0.3 }],
+  ['La main qui claque le cintre', 'claque|g>cintre|g>cintre|g>claque|g>cintre|g>cintre|g>cintre|g>cintre|g', { T: 0.38, buste: -0.3, nod: 0.25, non: 0.15 }],
+  ['La tête qui dit non', 'g', { buste: -0.4, nod: 0.22, non: 0.5 }],
+  ['Le bras jeté de dépit', 'g|hautbas>g|bas>g|bas>g|cintre>g|cintre>g|cintre', { T: 0.42, buste: -0.25, nod: 0.2, yaw: -0.2 }],
+  ['La tête basse', 'g', { buste: -0.5, nod: 0.5 }],
+  ['La main sur le casque', 'casque|g', { buste: -0.25, nod: 0.3, non: 0.22 }],
+  ['Le visage dans la main', 'g|yeux', { buste: -0.3, nod: 0.4 }],
+  ['Les bras ballants', 'ballant', { buste: -0.12, nod: 0.45, non: 0.12 }],
+  ['Le visage dans les deux mains', 'yeux>yeux>front', { T: 1.1, buste: -0.22, nod: 0.45 }],
+  ['Le front essuyé, vidé', 'front|g>front|g>cintre|g>cintre|g', { T: 0.9, buste: -0.35, nod: 0.35 }],
+];
+
+const LIST = CELEBRATIONS.concat(DECEPTIONS).map(([name, keys, o]) => {
   const pair = (k) => { const [l, r = l] = k.split('|'); return [A[l], A[r]]; };
   return Object.assign({ T: 1, buste: 0, cote: 0, ct: 2, nod: 0, yaw: 0, non: 0, salut: 0, une: 0, roue: 0, bond: 0 }, o, { name, keys: keys.split('>').map(pair) });
 });
 /** Gestes sobres du 2ᵉ et du 3ᵉ. */
 export const SOBER = ['Le poing levé', 'Le bras vers le ciel', 'Le salut de la main', 'La main sur le cœur', 'Le salut militaire', 'Le poing rageur'].map((n) => LIST.findIndex((c) => c.name === n));
+
+/** Vrai : le numéro i est une déception. */
+export const isSad = (i) => i >= CELEBRATIONS.length;
+/**
+ * Geste du 2ᵉ ou du 3ᵉ (pl) : sobre et content si le vainqueur est de son équipe (ally), déçu sinon. seed : change d'une course à l'autre. Le 2ᵉ et le 3ᵉ
+ * piochent chacun dans leur moitié de la liste : jamais le même geste côte à côte.
+ */
+export function podiumGesture(ally, pl, seed) {
+  const n = ally ? SOBER.length : DECEPTIONS.length, i = 2 * ((seed >>> 0) % (n >> 1)) + (pl === 3 ? 1 : 0);
+  return ally ? SOBER[i] : CELEBRATIONS.length + i;
+}
 
 export const nameOf = (i) => (LIST[i] ? LIST[i].name : '');
 export const byName = (name) => LIST.findIndex((c) => c.name === name);
@@ -215,6 +242,8 @@ export const heldSide = (i) => { const [l, r] = (LIST[i] || LIST[0]).keys[0]; re
 
 /** Tête de la pose de référence, par rapport au milieu des épaules (buste redressé). */
 const HEAD = [0, 0.245, 0.085];
+/** Mains à leur prise, par défaut. */
+const BAR = [[-0.2, -0.38, 0.4], [0.2, -0.38, 0.4]];
 /** Volumes que les mains contournent : tête casquée (autour de `head`), buste. [centre, demi-axes] */
 const HEAD_R = [0.115, 0.165, 0.155], TRUNK_C = [0, -0.24, 0], TRUNK_R = [0.2, 0.3, 0.165];
 const REACH = 0.625;
@@ -228,10 +257,10 @@ function outOf(p, c, r) {
 
 /**
  * Le geste i à t secondes de son début. o : {head [x, y, z] (tête du modèle, repère des épaules), size (longueur du bras / 66 cm), half (demi-largeur des
- * épaules)}. Renvoie {arms: [{p, e} | null (au guidon), idem], pitch (rad), side (m), nod, yaw, roue (vrai : sur la roue arrière)}.
+ * épaules), bar ([[x, y, z], idem] : les mains à leur prise, au cintre)}. Renvoie {arms: [{p, e} | null (au guidon), idem], pitch (rad), side (m), nod, yaw, roue (vrai : sur la roue arrière)}.
  */
 export function celebrate(i, t, o = {}) {
-  const C = LIST[i] || LIST[0], n = C.keys.length, u = Math.max(0, t) / C.T, half = o.half || 0.178, size = o.size || 1, head = o.head || HEAD;
+  const C = LIST[i] || LIST[0], n = C.keys.length, u = Math.max(0, t) / C.T, half = o.half || 0.178, size = o.size || 1, head = o.head || HEAD, bar = o.bar || BAR;
   const last = C.une ? Math.min(n - 1, Math.floor(u)) : Math.floor(u), k = n > 1 ? smooth((u - last) / (n > 2 || C.T > 0.6 ? 0.7 : 1)) : 1;
   const a = C.keys[C.une ? Math.max(0, last - 1) : (last + n - 1) % n], b = C.keys[last % n], from = last === 0 ? b : a, w = 2 * Math.PI * t / C.ct;
   const arms = [0, 1].map((s) => {
@@ -239,11 +268,14 @@ export function celebrate(i, t, o = {}) {
     if (!p0 || !p1) return null;
     const sx = s ? 1 : -1, p = [0, 0, 0], e = [0, 0, 0], E0 = p0.e || [1, -0.2, -0.12], E1 = p1.e || [1, -0.2, -0.12], hw = (p0.h || 0) + ((p1.h || 0) - (p0.h || 0)) * k;
     for (let q = 0; q < 3; q++) {
-      p[q] = (p0.p[q] + (p1.p[q] - p0.p[q]) * k) * size + (head[q] - HEAD[q] * size) * hw; e[q] = E0[q] + (E1[q] - E0[q]) * k;
+      // une pose du cintre se compte depuis la prise de la main (sx : le côté du bras)
+      const at = (P) => P.p[q] * size + (P.c ? bar[s][q] * (q ? 1 : sx) : 0), u0 = at(p0);
+      p[q] = u0 + (at(p1) - u0) * k + (head[q] - HEAD[q] * size) * hw; e[q] = E0[q] + (E1[q] - E0[q]) * k;
     }
     p[0] *= sx; e[0] *= sx;
     outOf(p, [head[0], head[1] + 0.03, head[2]], HEAD_R); outOf(p, TRUNK_C, TRUNK_R);
-    // jamais plus loin que le bras
+    // jamais plus loin que le bras (au cintre, la prise est toujours à portée)
+    if (p0.c && p1.c) return { p, e };
     const dx = p[0] - sx * half, l = Math.hypot(dx, p[1], p[2]), m = REACH * size;
     if (l > m) { p[0] = sx * half + dx * m / l; p[1] *= m / l; p[2] *= m / l; }
     return { p, e };

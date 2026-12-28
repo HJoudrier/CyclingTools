@@ -159,7 +159,7 @@ test('coureurs : en course, le gagnant célèbre à la ligne du monde ; détach�
   const had = globalThis.document;
   globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctx2d }) };
   try {
-    const { Riders } = await load('riders.js'), { QUALITY } = await load('engine.js'), { SOBER } = await load('celebrations.js'), T = await import('three');
+    const { Riders } = await load('riders.js'), { QUALITY } = await load('engine.js'), { SOBER, isSad } = await load('celebrations.js'), T = await import('three');
     const camera = new T.PerspectiveCamera(30, 1, 0.05, 50); camera.position.set(-2.7, 1.5, 995);
     const make = () => new Riders({
       engine: { renderer: null, scene: new T.Scene(), camera, Q: QUALITY.moyenne, prepare: (m) => m, csm: null },
@@ -170,8 +170,8 @@ test('coureurs : en course, le gagnant célèbre à la ligne du monde ; détach�
     const play = (R, list, n = 3) => { R.set(list, 'me'); for (let i = 0; i < n; i++) R.update(1 / 60, camera); return (id) => R.state.get(id); };
     let R = make(), at = play(R, [who('me', 990), who('b', 985)]);
     assert.equal(at('me').vicT, -1, 'au sprint : pas avant la ligne');
-    R.cel = 77; at = play(R, [who('me', 1004, { fin: true, pl: 1, P: 0 }), who('b', 1001, { fin: true, pl: 2, P: 0 }), who('c', 980)]);
-    assert.ok(at('me').vicT > 0 && at('me').cel === 77, 'la célébration tirée par le jeu'); assert.ok(at('b').vicT > 0 && SOBER.includes(at('b').cel)); assert.equal(at('c').vicT, -1);
+    R.cel = 77; at = play(R, [who('me', 1004, { fin: true, pl: 1, P: 0 }), who('b', 1001, { fin: true, pl: 2, P: 0, ally: true }), who('d', 999, { fin: true, pl: 3, P: 0 }), who('c', 980)]);
+    assert.ok(at('me').vicT > 0 && at('me').cel === 77, 'la célébration tirée par le jeu'); assert.ok(at('b').vicT > 0 && SOBER.includes(at('b').cel), 'le gagnant est son équipier'); assert.ok(at('d').vicT > 0 && isSad(at('d').cel), 'battu par une autre équipe'); assert.equal(at('c').vicT, -1);
     R = make(); at = play(R, [who('me', 975), who('b', 800)]); assert.ok(at('me').vicT > 0, 'seul en tête : dès l\'approche de la ligne'); assert.equal(at('b').vicT, -1);
   } finally { globalThis.document = had; }
 });

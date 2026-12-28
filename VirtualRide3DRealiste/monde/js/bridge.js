@@ -3,7 +3,8 @@
 
    PaceYourRide → vue (messages pyr3d: 1)
      course : {key, name, seed, lat[], lng[], ele[], length, cps, feed, surfaces, roadW, me: {name, color, gear}, cp}
-     frame  : {t, k, run, me, riders: [{id, name, color, sex, kind, s, y, v, P, w, dr, st, fin, ft (heure de passage sur la ligne), pl (place des trois premiers)}],
+     frame  : {t, k, run, me, riders: [{id, name, color, sex, kind, s, y, v, P, w, dr, st, fin, ft (heure de passage sur la ligne), pl (place des trois premiers),
+              al (2ᵉ ou 3ᵉ, le gagnant est de son équipe)}],
               rt (horloge de la course : t s'arrête avec le joueur),
               cel (célébration du gagnant : celebrations.js), env: {hour, doy, T, rain, ws, wd, gust, rh, wet}}
      gear   : {gear}           (équipement du joueur : vélo, roues, position, tenue)
@@ -238,7 +239,7 @@ export class Bridge {
       c.color = /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '#6f6d66';
       c.bikeColor = /^#[0-9a-f]{6}$/i.test(o.bc) ? o.bc : undefined;      // peinture du cadre du joueur (choisie sur l'écran de jeu)
       c.kind = o.kind; c.sex = o.sex; c.fin = !!o.fin; c.st = !!o.st;
-      c.pl = o.fin ? num(o.pl, 0) : 0;       // place des trois premiers
+      c.pl = o.fin ? num(o.pl, 0) : 0; c.ally = !!o.al;       // place des trois premiers
       c.half = W.halfAt(sT);
       if (Number.isFinite(o.y)) { const m = o.free ? c.half + 1.5 : c.half - 0.35; c.laneT = clamp(o.y, -m, m); }
       else lanes.push(c);

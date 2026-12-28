@@ -55,6 +55,9 @@ for (const ev of ['keirin', 'points', 'scratch', 'tempo', 'elimination']) test(`
   // le film de l'arrivée : l'heure exacte de chaque passage, et l'horloge de ce qui est montré
   const end = Y.frame({ race, part: 0.4, k: 1, run: true, me: 'me', excite: 0 }), first = end.riders.find((r) => r.pl === 1);
   assert.ok(first.fin && Math.abs(first.ft - race.riders.find((r) => r.id === first.id).fin) < 1e-3); assert.ok(Math.abs(end.rt - (race.t - 0.6 * C.DT)) < 2e-3);
+  // 2e et 3e : contents pour un compatriote, déçus sinon
+  const top = R.standing(race).slice(0, 3), was = top.map((r) => r.nat), al = () => { const f = Y.frame({ race, part: 1, k: 1, run: true, me: 'me', excite: 0 }); return top.map((r) => (f.riders.find((x) => x.id === r.id) || {}).al); };
+  top[0].nat = 'NED'; top[1].nat = 'NED'; top[2].nat = 'FRA'; assert.deepEqual(al(), [undefined, 1, undefined]); top.forEach((r) => { r.nat = ''; }); assert.deepEqual(al(), [undefined, undefined, undefined]); top.forEach((r, i) => { r.nat = was[i]; });
   const pl = Y.places(race); assert.equal(Object.values(pl).filter((x) => x === 1).length, 1, 'un seul vainqueur');
   assert.equal(pl[R.standing(race)[0].id], 1);
 });

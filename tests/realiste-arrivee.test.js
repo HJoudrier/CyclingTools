@@ -39,9 +39,9 @@ test('célébrations : plus de cent, toutes différentes', async () => {
 
 test('célébrations : bras à portée, mains hors de la tête et du buste, sans saut ; une main lâche le guidon ou y reste', async () => {
   const C = await load('celebrations.js');
-  for (let i = 0; i < C.CELEBRATIONS.length; i++) {
+  for (let i = 0; i < C.CELEBRATIONS.length + C.DECEPTIONS.length; i++) {
     const n = C.nameOf(i), held = [0, 1].map((s) => !C.celebrate(i, 0).arms[s]); let was = null;
-    assert.ok(!(held[0] && held[1]), `${n} : au moins une main`);
+    assert.ok(C.isSad(i) || !(held[0] && held[1]), `${n} : au moins une main`);
     for (let t = 0; t < 9; t += 1 / 60) {
       const g = C.celebrate(i, t);
       for (const s of [0, 1]) {
@@ -54,6 +54,22 @@ test('célébrations : bras à portée, mains hors de la tête et du buste, sans
       assert.ok(Math.abs(g.pitch) < 0.7 && Math.abs(g.side) < 0.15); was = g;
     }
   }
+});
+
+test('déceptions : le poing tape plusieurs fois le cintre ; tête basse ; le 2e et le 3e ne font jamais le même geste', async () => {
+  const C = await load('celebrations.js'), N = C.CELEBRATIONS.length, bar = [[-0.22, -0.35, 0.42], [0.22, -0.35, 0.42]];
+  assert.equal(C.DECEPTIONS.length % 2, 0); assert.equal(new Set(C.DECEPTIONS.concat(C.CELEBRATIONS).map((c) => c[0])).size, N + C.DECEPTIONS.length);
+  const tap = C.byName('Le poing qui tape le cintre'); assert.ok(C.isSad(tap) && !C.isSad(N - 1));
+  let hits = 0, up = false, top = 0;
+  for (let t = 0; t < 2.4; t += 1 / 60) {
+    const a = C.celebrate(tap, t, { bar }).arms; assert.equal(a[0], null, 'l\'autre main tient le cintre');
+    const h = a[1].p[1] - bar[1][1]; top = Math.max(top, h); if (h > 0.12) up = true; else if (h < 0.03 && up) { up = false; hits++; assert.ok(Math.hypot(a[1].p[0] - bar[1][0], a[1].p[2] - bar[1][2]) < 0.03, 'sur sa prise'); }
+  }
+  assert.equal(hits, 4); assert.ok(top < 0.2);
+  for (let i = N; i < N + C.DECEPTIONS.length; i++) assert.ok(C.celebrate(i, 1).nod > 0 && C.celebrate(i, 1).pitch < 0, C.nameOf(i));
+  const all = { true: new Set(), false: new Set() };
+  for (const ally of [true, false]) for (let seed = 0; seed < 40; seed++) { const a = C.podiumGesture(ally, 2, seed), b = C.podiumGesture(ally, 3, seed + 7), c = C.podiumGesture(ally, 3, seed); assert.ok(a !== b && a !== c); all[ally].add(a).add(b); }
+  assert.deepEqual([...all.true].sort(), [...C.SOBER].sort()); assert.equal(all.false.size, C.DECEPTIONS.length); assert.ok([...all.false].every(C.isSad) && ![...all.true].some(C.isSad));
 });
 
 test('gagnant : sa célébration après la ligne, une seule fois ; les autres roulent sans célébrer', async () => {

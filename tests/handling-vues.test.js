@@ -57,7 +57,8 @@ test('vue réaliste : cap, inclinaison et chute viennent de la course ; tombé, 
 });
 
 test('trame : cap, inclinaison, chute et sortie de la chaussée ; absents sans la règle', () => {
-  const g = PYR.view3d.frameMessage({ t: 60, rt: 61.23456, me: { id: 'me', s: 10, v: 8, fin: true, ft: 60.12345 }, others: [{ id: 'b', s: 5, v: 8, ft: null }, { id: 'c', s: 9, fin: true, ft: 60.5, pl: 2 }] });
+  const g = PYR.view3d.frameMessage({ t: 60, rt: 61.23456, me: { id: 'me', s: 10, v: 8, fin: true, ft: 60.12345 }, others: [{ id: 'b', s: 5, v: 8, ft: null }, { id: 'c', s: 9, fin: true, ft: 60.5, pl: 2, al: true }] });
+  assert.deepEqual(g.riders.map((r) => r.al), [undefined, undefined, 1], 'le gagnant est de son équipe');
   assert.equal(g.rt, 61.235); assert.deepEqual(g.riders.map((r) => r.ft), [60.123, undefined, 60.5], 'l\'heure de passage, pour le film de l\'arrivée');
   const f = PYR.view3d.frameMessage({ t: 1, run: true, me: { id: 'me', s: 10, v: 8, y: 1, h: 0.12345, b: -0.4, fl: -1, free: 1 }, others: [{ id: 'b', s: 5, v: 8, y: 0 }] });
   assert.deepEqual([f.riders[0].h, f.riders[0].b, f.riders[0].fl, f.riders[0].free], [0.123, -0.4, -1, 1]);

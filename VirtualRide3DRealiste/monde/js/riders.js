@@ -187,7 +187,7 @@ export class Riders {
     this._m = new THREE.Matrix4(); this._m2 = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._e = new THREE.Euler(0, 0, 0, 'YXZ');
     this._p = new THREE.Vector3(); this._p2 = new THREE.Vector3(); this._s = new THREE.Vector3(1, 1, 1);
     this._pq = {}; this._pq2 = {}; this._near = new Float32Array(16);
-    this._ctx = { cp: 280, grade: 0, kappa: 0, ahead: 0, wet: 0, feed: false, win: 0, toLine: 1e9, cel: undefined, flat: false, bottle: true, fixed: false };
+    this._ctx = { cp: 280, grade: 0, kappa: 0, ahead: 0, wet: 0, feed: false, win: 0, toLine: 1e9, cel: undefined, ally: false, flat: false, bottle: true, fixed: false };
     // voile des rayons lancés (roues proches)
     this.veil = new Batch(this.group, veilGeometry(), veilMaterial(E), null, 48, [['aSpin', 4]]);
     this.veil.mesh.castShadow = this.veil.mesh.receiveShadow = false;
@@ -392,9 +392,9 @@ export class Riders {
       C.cp = o.cp || 280; C.grade = grade; C.kappa = at.bend; C.ahead = turn(o.s + 7 + v * 1.3); C.wet = wet; C.bottle = !!M.layout.F.bottle && !M.plans.seat.elbows;
       C.fixed = !!M.layout.F.track; C.toLine = o.toLine !== undefined ? o.toLine : line === null ? 1e9 : line - o.s; C.win = 0;
       // course menée par le jeu : la place vient de lui (o.pl) ; avant la ligne, seul un gagnant bien détaché (4 s) célèbre. Sinon (démonstration) : le premier à la ligne
-      if (o.fin !== undefined) C.win = o.pl === 1 || (!o.pl && !o.fin && o.id === this._lead && o.kind !== 'ghost' && v > 3 && lead - second > 4 * v) ? 1 : o.pl === 2 || o.pl === 3 ? 2 : 0;
+      if (o.fin !== undefined) C.win = o.pl === 1 || (!o.pl && !o.fin && o.id === this._lead && o.kind !== 'ghost' && v > 3 && lead - second > 4 * v) ? 1 : o.pl === 2 || o.pl === 3 ? o.pl : 0;
       else if (C.toLine < 60 && C.toLine > -5) { if (!this.winner || this.winner.at < this.U.uTimeR.value - 600) { if (o.id === this._lead) this.winner = { id: o.id, at: this.U.uTimeR.value }; } C.win = this.winner && this.winner.id === o.id ? 1 : isMe ? 2 : 0; }
-      C.cel = this.cel; C.flat = isMe && (this.cameraMode === 'rider' || this.cameraMode === 'headset');
+      C.cel = this.cel; C.ally = !!o.ally; C.flat = isMe && (this.cameraMode === 'rider' || this.cameraMode === 'headset');
       C.feed = false; if (feeds) for (const f of feeds) if (o.s > f.s0 && o.s < f.s1) C.feed = true;
       advance(a, o, dt, C);
       a.stand = Math.max(0, Math.min(1, a.st.x));
