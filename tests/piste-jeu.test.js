@@ -85,3 +85,11 @@ test('écran de piste : ses classes existent dans les feuilles de style, ses act
   assert.deepEqual([...miss], []);
   for (const m of hud.slice(hud.indexOf('const ACTIONS'), hud.indexOf('const SHORT')).matchAll(/id: '(\w+)'/g)) assert.ok(PYR.pisteTactique.MODES[m[1]], m[1]);
 });
+
+test('« Dans les roues » : en tête, le joueur prend son relais puis laisse passer la file', () => {
+  for (const seed of [4, 7]) {
+    const race = event('scratch', seed, { me: ME, level: 'toi' }).next(), me = race.riders.find((r) => r.human); let wind = 0, n = 0, run = 0, max = 0;
+    while (!race.over && R.racing(me) && n++ < 9000) { C.step(race); if (me.R < 0.1) { wind++; max = Math.max(max, ++run); } else run = 0; }
+    assert.ok(wind / n < 0.35, `au vent ${(wind / n * 100).toFixed(0)} %`); assert.ok(max * C.DT < 60, `${max * C.DT} s d'affilée`);
+  }
+});

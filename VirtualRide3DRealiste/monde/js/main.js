@@ -226,7 +226,7 @@ const App = {
     this.director.shake = focus.shake || 0;
     this.feel.update(dt, this, focus);
     const mode = this.vr.on ? this.vr.place(dt, focus) : this.director.update(dt, focus);
-    if (this.riders) this.riders.cameraMode = mode;
+    if (this.riders) this.riders.cameraMode = this.world.hall && mode === 'rider' ? 'headset' : mode;   // sur la piste, mains en bas du cintre : le buste viendrait devant l'objectif
     this.world.update(dt, E.camera);
     E.render(dt);
     this.sound.update(dt, this);

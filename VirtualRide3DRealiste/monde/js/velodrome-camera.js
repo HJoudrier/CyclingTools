@@ -60,9 +60,9 @@ export class TrackDirector {
     const me = this._at(f.s, h, 0.95, _l, 0.85);
     if (m === 'rider') {
       // les yeux du coureur : la tête penche avec le vélo, un peu moins
-      const lean = f.lean === undefined ? S.roll.x : f.lean, q = V.at(f.s, h, _p), head = 1.34 + 0.1 * (f.stand || 0);
-      _c.set(q.x + q.rx * Math.sin(lean) * head + q.tx * 0.13, q.y + Math.cos(lean) * head, q.z + q.rz * Math.sin(lean) * head + q.tz * 0.13);
-      this._at(f.s + 2.7 + v * 0.04, h, 0.22, _l, 0.8); roll = lean * 0.55; near = 0.08;
+      const lean = f.lean === undefined ? S.roll.x : f.lean, q = V.at(f.s, h, _p), ahead = 0.3 + 0.13 * (f.stand || 0), head = 1.4 + 0.08 * (f.stand || 0);
+      _c.set(q.x + q.rx * Math.sin(lean) * head + q.tx * ahead, q.y + Math.cos(lean) * head, q.z + q.rz * Math.sin(lean) * head + q.tz * ahead);
+      this._at(f.s + 2.7 + v * 0.04, h, 0.22, _l, 0.8); roll = lean * 0.55; near = 0.3;     // rien du buste ni des manches, tout près de l'objectif
     } else if (m === 'chase') {
       // des coureurs dans sa roue : elle monte pour voir par-dessus
       let n = 0; for (const o of (W.riders && W.riders.list) || []) { const d = f.s - o.s; if (d > 0.8 && d < 7.5 && Math.abs(o.lat - (f.lat || 0)) < 0.9) n++; }

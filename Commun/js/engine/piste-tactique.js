@@ -84,8 +84,27 @@
 
   /* ---------- le joueur ---------- */
 
+  /**
+   * « Dans les roues », en tête du groupe : un relais comme les autres, puis on monte, on laisse passer la file et on reprend la dernière roue.
+   * Vrai pendant qu'on laisse passer. Pas à l'élimination (la queue y est mortelle) ni quand un sprint approche : là, on garde la tête.
+   */
+  function handOver(race, r) {
+    const c = r.ctl, R = race.rules, g = r.g, n = g ? g.riders.length : 1, end = race.nextLap ? race.nextLap * L - r.d : 1e9;
+    if (c.mode !== 'roue' || !c.auto || r.measured || !R || !R.started || R.kind === 'keirin' || R.kind === 'elimination') { c.lead = c.off = NaN; return false; }
+    if (c.off >= 0) { if (n > 1 && r.idx < n - 1 && race.t - c.off < 14) return true; c.off = NaN; }
+    if (r.pos || n < 2) { c.lead = NaN; return false; }
+    if (!(c.lead >= 0)) c.lead = race.t;
+    if (race.t - c.lead > 13 / race.k && end > 250) { c.off = race.t; c.lead = NaN; return true; }
+    return false;
+  }
+
   function human(race, r) {
     const c = r.ctl, m = MODES[c.mode] || MODES.manuel, free = race.derny && race.derny.on;
+    if (handOver(race, r)) {
+      push(r, r.h < 1.1 ? r.cp * 0.9 : Math.min(toSpeed(r, race.fieldV - 1.3, 1.6), r.cp * 0.8)); r.cmd.hT = lane(race, r, C.GAP, 1.7);
+      if (c.brake > 0) { r.cmd.P = 0; r.cmd.retain = c.brake; }
+      r.want = r.cmd.P; return;
+    }
     let P;
     if (r.measured) P = c.P;
     else if (c.mode === 'manuel') P = c.P;

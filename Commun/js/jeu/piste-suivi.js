@@ -89,13 +89,15 @@
 
   /* ---------- messages ---------- */
 
+  /** Parmi les quatre derniers encore en course. */
+  const inTail = (race, r) => { const o = R.active(race).sort((a, b) => b.d - a.d); return o.length > 4 && o.indexOf(r) >= o.length - 4; };
   /** Ce que dit un évènement : {text, sub, kind ('' | 'fort')}, ou null. */
   function say(race, e, me) {
     const by = (id) => race.riders.find((r) => r.id === id), Q = race.rules, fem = (r) => r && r.sex === 'f';
     if (e.type === 'depart') return { text: 'Départ !', sub: Q.kind === 'elimination' ? 'Tous les deux tours, le dernier sort' : nb(Q.laps, 'tour'), kind: 'fort' };
     if (e.type === 'derny') return { text: 'Le derny sort', sub: 'Trois tours, tout est permis', kind: 'fort' };
     if (e.type === 'cloche') return e.why === 'dernier' ? { text: 'La cloche : dernier tour !', sub: '', kind: 'fort' } : e.why === 'sprint' ? { text: 'La cloche : sprint au prochain passage', sub: '', kind: 'fort' }
-      : me && R.racing(me) ? { text: 'La cloche : le dernier sort au prochain passage', sub: '', kind: '' } : null;
+      : me && R.racing(me) && inTail(race, me) ? { text: 'Tu es en queue : remonte !', sub: 'Le dernier sort au prochain passage', kind: 'fort' } : me && R.racing(me) ? { text: 'La cloche : le dernier sort au prochain passage', sub: '', kind: '' } : null;
     if (e.type === 'sprint') {
       if (Q.kind === 'tempo') return me && e.order[0] === me.id ? { text: 'Un point pour toi', sub: `${me.pts} au total`, kind: '' } : null;
       const t = e.order.slice(0, e.pts.length).map((id, i) => `${short(by(id))} ${e.pts[i]}`).join(', ');

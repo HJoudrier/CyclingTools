@@ -130,6 +130,7 @@
 
   H.toggle = function (which) {
     S.pop = which && S.pop !== which ? which : null;
+    if (S.pop && !H.cardOpen()) H.closeCard();   // la présentation laisse la place à la liste
     for (const id of Object.keys(E.pops)) { E.pops[id].hidden = S.pop !== id; E.openers[id].setAttribute('aria-expanded', String(S.pop === id)); }
     if (S.pop === 'acts') buildActs(); else if (S.pop === 'menu') renderMenu(); else if (S.pop === 'time') buildTime(); else if (S.pop === 'rank') renderRank();
   };
@@ -236,7 +237,7 @@
   H.intro = function (o) {
     const keys = S.phone ? ['À gauche, tiens Monter ou Descendre pour changer de hauteur.', 'À droite, règle ton effort sur l’arc ; Sprint te met à fond.'] : ['← → : descendre, monter', '↑ ↓ : effort', '7 : sprint', '8 : dans les roues', 'F : retenir', 'C : caméra', 'Espace : pause'];
     E.card.className = 'hp-carte hp-intro';
-    D.clear(E.card).append(h('div', null, h('h2', null, o.title), h('p', null, o.say), o.help ? h('ul', { class: S.phone ? null : 'hp-touches' }, keys.map((k) => h('li', null, k))) : ''));
+    D.clear(E.card).append(h('div', null, o.over ? h('p', null, o.over) : '', h('h2', null, o.title), h('p', null, o.say), o.help ? h('ul', { class: S.phone ? null : 'hp-touches' }, keys.map((k) => h('li', null, k))) : ''));
     E.card.hidden = false;
   };
   H.closeCard = function () { E.card.hidden = true; };
@@ -261,6 +262,8 @@
   H.gesture = autoFull;
   H.worldSettings = function (on) { document.body.toggleAttribute('data-h3-monde', on); PYR.view3d.command('settings', { on }); if (on) T.hold(true); };
   H.on = () => true;
+  /** Téléphone debout : l'écran demande de le tourner, la course attend. */
+  H.upright = () => S.phone && window.innerHeight > window.innerWidth;
   /** Échap ou « Retour » du téléphone : la pause et le menu. */
   H.menu = function () { if (document.body.hasAttribute('data-h3-monde')) { H.worldSettings(false); return; } if (H.cardOpen()) return; if (S.pop) { H.toggle(null); return; } T.hold(true); H.toggle('menu'); };
   H.init = function (jeu) { T = jeu; build(); };

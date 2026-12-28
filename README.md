@@ -157,6 +157,19 @@ Une seule page, en plein écran, sans défilement : sept choix en bas (Parcours,
 - Données : `Commun/donnees/world-tour/` (`index.js`, puis un fichier par étape, lu quand on la choisit et gardé sur l'appareil). Module : `Commun/js/jeu/world-tour.js` (sans DOM) ; tests : `tests/world-tour.test.js`, qui vérifie chaque étape livrée.
 - Fabrication, sources et limites (épreuves sans tracé, heures estimées) : [`PaceYourRide/tools/world-tour/README.md`](PaceYourRide/tools/world-tour/README.md).
 
+### Le vélodrome (écran de jeu, « Parcours » → « Vélodrome »)
+
+Une piste en bois de 250 m dans une salle couverte, tribunes pleines, et sept façons d'y courir : **keirin** (six tours, derny jusqu'à trois tours de la fin), **tournoi de keirin** (séries, repêchages, demi-finales, finale), **omnium** (scratch, tempo, élimination, course aux points, un seul classement), et chacune de ces quatre courses seule. En course courte ou à la distance d'un championnat, contre des coureurs ramenés à ton niveau ou avec leur vraie puissance.
+
+- **Deux commandes : l'effort et la hauteur.** À droite l'effort et Sprint, à gauche Monter et Descendre (← → au clavier, stick gauche à la manette et au casque). Sans y toucher, le coureur tient sa ligne ; dès qu'on dirige, il suit la main, et « Ligne auto » (V) la lui rend. « Dans les roues » garde l'abri et prend ses relais.
+- **Règles** : un tour pris vaut 20 points (tempo, course aux points) ; trois tours perdus arrêtent la course ; à l'élimination, le dernier sort tous les deux tours. Simplifications : pas de disqualification, pas de chute, pas de neutralisation.
+- **Pistards** (`engine/pistards.js`) : 153 profils, femmes et hommes. Leur puissance est **estimée** d'après leur type, leur poids et un niveau de 0 à 100 tiré de leurs résultats ; un pistard qui court aussi le World Tour garde son profil de route. Les maillots reprennent les couleurs des pays, pas les vrais maillots.
+- **Le temps** : ×1, ×2, ×5 ou ×10, avec retour à ×1 avant un sprint, à la sortie du derny, à l'arrivée et sur attaque ; toujours réel avec un home trainer, dont la résistance suit l'air, l'abri et les changements de hauteur.
+- **Casque VR** : la course attend que le casque soit sur la tête ; annonces, tours restants et compteur s'affichent devant soi, et A enchaîne la course suivante.
+- **Code** : moteur sans DOM dans `Commun/js/engine/` (`velodrome`, `piste-course`, `piste-regles`, `piste-tactique`, `pistards`, `piste-concours`) ; page `VirtualRide3DRealiste/piste.html` ; contrôleur, écran et textes dans `Commun/js/jeu/` (`piste-jeu`, `hud-piste`, `piste-suivi`) ; choix de la partie dans `Jouer/jouer-piste.js` ; salle, public et caméras dans `monde/js/velodrome*.js`. Tests : `tests/piste-*.test.js`.
+
+Pas encore là : la vitesse et les poursuites, l'américaine et ses relais.
+
 ### S'entraîner (`Entrainer/`)
 
 Une séance est une liste de blocs dont la puissance est une part du seuil (PC ou FTP du coureur choisi) : échauffement, continu, intervalles, rampe, libre, retour au calme. Quatre vues :
@@ -629,7 +642,7 @@ PaceYourRide/              application « pro »
   pacing.html              pacing optimal : stratégie d'allure et exports
   js/                      sections des pages : tab-route, tab-rider, rider-physio, rider-import, tab-bike, calibration, tab-shop, tab-perf, route-preview, home
   tools/                   lp (solveur de référence), shop-art (prompts et guides des photos du magasin)
-VirtualRide3DRealiste/     index.html : réglages de la partie ; course.html : la course dans le monde 3D
+VirtualRide3DRealiste/     index.html : réglages de la partie ; course.html : la course dans le monde 3D ; piste.html : la course au vélodrome
   monde/                   le monde 3D animé ou réaliste (vue pilotée index.html?pyr, démonstration, réalité virtuelle) et la vitrine du
                            matériel (vitrine.html) ; voir son README
 Compteur/                  index.html : compteur de la vraie sortie (plein écran) ; js/tab-ride.js

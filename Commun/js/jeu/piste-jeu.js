@@ -73,7 +73,8 @@
     H.show();
     const rules = race.rules, say = { keirin: 'Six tours. Personne ne double le derny ; il sort à trois tours de la fin.', points: `${rules.laps} tours. Un sprint tous les dix tours : 5, 3, 2, 1 points, le double au dernier. Un tour pris : 20 points.`, scratch: `${rules.laps} tours. Le premier sur la ligne gagne, sauf si un autre a pris un tour.`,
       tempo: `${rules.laps} tours. Dès le cinquième, un point au premier de chaque tour. Un tour pris : 20 points.`, elimination: 'Tous les deux tours, le dernier dont la roue arrière passe la ligne quitte la course.' }[rules.kind];
-    H.intro({ title: G.M.title.replace(' / ', '/').replace(' : ', '\u00a0: '), say, help: !memo.help });
+    const [head, name] = G.M.title.split(' : ');
+    H.intro({ title: name ? name.replace(/^./, (x) => x.toUpperCase()) : head, over: name ? head.replace(/ (\d) \/ (\d)/, ', course $1 sur $2') : '', say, help: !memo.help });
     save({ help: 1 });
     if (G.vr) post({ type: 'cmd', cmd: 'dire', text: G.M.title, sub: say, ms: 5000 });
     post({ type: 'cmd', cmd: 'piste', ev: 'ola' });
@@ -90,7 +91,7 @@
   function onEvent(e) {
     const race = G.race, me = G.me, c = (ev, k) => post({ type: 'cmd', cmd: 'piste', ev, k });
     if (G.closed) return;
-    if (e.type === 'attaque') { G.attack = race.t; c('clameur', 0.4); }
+    if (e.type === 'attaque') { if (race.t - G.attack > 90) G.attack = race.t; c('clameur', 0.4); }      // une salve d'attaques ne ramène à ×1 qu'une fois
     else if (e.type === 'cloche') c('cloche', e.why === 'dernier' ? 1 : 0.7);
     else if (e.type === 'sprint' && race.rules.kind === 'points') c('clameur', 0.7);
     else if (e.type === 'derny') c('clameur', 0.8);
@@ -128,7 +129,7 @@
     r.ctl.u = c.u; r.ctl.brake = c.brake;
     if (r.ctl.auto && Math.abs(c.u) > 0.2 && R.racing(r)) { r.ctl.auto = false; if (!memo.main) { save({ main: 1 }); D.toast(H.ACTIONS && document.body.dataset.race === 'phone' ? 'Tu tiens la ligne. « Ligne auto » la rend à ton coureur.' : 'Tu tiens la ligne. La touche V la rend à ton coureur.', null, 5000); } }
     if (r.measured) { const w = power ? power.at(Date.now()) : 0; r.ctl.P = w === null ? 0 : w; }
-    if (!G.paused) {
+    if (!G.paused && (G.vr || !H.upright())) {
       if (G.intro > 0) { G.intro -= dt; if (G.intro <= 0) H.closeCard(); }
       G.acc += dt * s.now;
       let n = 0;

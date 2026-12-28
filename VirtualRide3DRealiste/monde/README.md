@@ -9,6 +9,7 @@ Le détail technique par technique (fait, équivalent, impossible en WebGL 2, no
 ## Ouvrir
 
 - Dans le site : accueil → **Jouer** → choisir le parcours, le coureur, le style, puis **C'est parti** : l'écran de course `VirtualRide3DRealiste/course.html` montre ce monde (`monde/index.html?pyr`), avec le HUD, la jauge, les tactiques et les classements de PaceYourRide. Le bouton ⧉ ouvre la vue dans une autre fenêtre (téléviseur, second écran), avec son compteur.
+- Le vélodrome : `VirtualRide3DRealiste/piste.html` ouvre `monde/index.html?pyr&piste=1` ; la salle remplace la route (`velodrome.js` et `velodrome-*.js`), le pont est `bridge-piste.js`.
 - Seul, en démonstration : `VirtualRide3DRealiste/monde/index.html` (servir la racine du dépôt : `python3 -m http.server 8000`, puis `http://localhost:8000/VirtualRide3DRealiste/monde/`). Un parcours d'exemple de Bike3D et un peloton qui roule tout seul ; ↑ ↓ la puissance, ← → la place sur la route, C la caméra.
 - Page d'essai du pont (développement, non publiée) : `monde/tools/essai-pont.html` joue le rôle de PaceYourRide (parcours d'exemple, peloton, météo et heure réglables, revêtements).
 
