@@ -6,12 +6,12 @@
 (function (PYR) {
   'use strict';
 
-  const D = PYR.dom, U = PYR.util, C = PYR.libCache, L = PYR.library, E = PYR.editeurAthlete, WT = PYR.worldTour, K = PYR.pistards, { h, svg, $, $$ } = D, fmt = U.fmt;
+  const D = PYR.dom, U = PYR.util, C = PYR.libCache, L = PYR.library, E = PYR.editeurAthlete, WT = PYR.worldTour, K = PYR.pistards, A = PYR.editeurValeurs, { h, svg, $, $$ } = D, fmt = U.fmt;
   const VIEWS = {
     parcours: { kind: 'route', mine: 'Mes parcours', neuf: 'Nouveau parcours', none: 'Aucun parcours à toi pour l’instant.', start: 'Trace ton premier parcours', how: 'Touche la carte : la route se dessine en suivant les rues, avec son altitude. Tu peux aussi ouvrir un fichier GPX, ou partir d’un modèle.', search: 'Chercher un parcours' },
     athletes: { kind: 'athlete', mine: 'Mes athlètes', neuf: 'Nouvel athlète', none: 'Aucun athlète à toi pour l’instant.', start: 'Crée ton premier athlète', how: 'Son nom, son poids, un profil et un niveau suffisent. Tu peux aussi partir d’un coureur du World Tour ou d’un pistard.', search: 'Chercher un athlète' },
   };
-  const TONES = { plat: '#8fce7a', vallonne: '#ffd23f', montagne: '#ff8a4a' }, WEB = '-3 12 246 150';          // WEB : la toile, cadrée au plus près de ses noms
+  const TONES = { plat: '#8fce7a', vallonne: '#ffd23f', montagne: '#ff8a4a' }, WEB = '-14 12 268 150';          // WEB : la toile, cadrée au plus près de ses noms
   const S = { v: 'parcours', from: 'miens', year: 0, q: '', sel: { parcours: '', athletes: '' }, item: null, open: false, busy: '' };
   const V = () => VIEWS[S.v], route = () => S.v === 'parcours';
 
@@ -91,6 +91,13 @@
     return [h('h1', null, E.plainName(it)), h('p', null, [i.say, extra].filter(Boolean).join('. ') + '.'), M.no ? null : stage(), h('div', { class: 'coupe' }, heights(sampled(i.pr, 320), i.tone)), actions(it)];
   }
 
+  /** Toutes les valeurs de l'athlète, par famille ; ≈ devant celles qui sont estimées. */
+  function everything(r) {
+    const v = A.read(r), row = (name, text, given) => h('div', { class: given ? null : 'devine' }, h('dt', null, name), h('dd', null, given ? text : '≈ ' + text));
+    const part = (name, rows) => h('section', null, h('h2', null, name), h('dl', null, rows));
+    return h('div', { class: 'tout' }, h('p', null, 'Le signe ≈ marque une valeur estimée d’après les autres.'), A.VIEWS.map((w) => part(w.name, A.FIELDS.filter((f) => f.view === w.id).map((f) => row(f.name, A.show(f, v[f.id].v), v[f.id].given)))),
+      part('Records par durée', A.records(r).map((x) => row(x.name, `${fmt(x.v)} W`, x.given))));
+  }
   function riderPane(it) {
     const r = Object.assign({}, L.newAthlete().rider, it.data.rider), wt = !!it.pro && !it.pro.nat, s = PYR.riderRadar.scores(r, { worldTour: wt }), m = s.metrics, web = PYR.libPick.radarSvg(s), im = h('span', { class: 'im', 'aria-hidden': 'true' }, r.avatar ? null : initials(it.name));
     web.setAttribute('viewBox', WEB);
@@ -98,7 +105,7 @@
     else if (it.pro && PYR.proPhoto) PYR.proPhoto.get(it.name).then((ph) => { if (ph && ph.src && im.isConnected) { im.style.backgroundImage = `url("${ph.src}")`; im.textContent = ''; } }, () => {});
     const num = (v, t) => h('span', null, h('b', null, v), t);
     return [h('div', { class: 'fiche-tete' }, im, h('div', null, h('h1', null, E.plainName(it) || 'Sans nom'), h('p', null, `${s.division.label.replace(/ \(.*/, '')}. ${r.sex === 'f' ? 'Femme' : 'Homme'}, ${fmt(r.height)} cm, ${fmt(m.kg, 1)} kg.`))),
-      h('div', { class: 'bilan-athlete' }, web, h('div', { class: 'nombres' }, num(`${fmt(m.ftp)} W`, 'au seuil, une heure'), num(`${fmt(m.ftpKg, 1)} W/kg`, 'au seuil'), num(`${fmt(m.p5s)} W`, 'sur 5 secondes'), num(`${fmt(m.wPrime, 1)} kJ`, 'au-dessus du seuil'))), actions(it)];
+      h('div', { class: 'fiche-corps', tabindex: 0, role: 'region', 'aria-label': 'Ses valeurs' }, h('div', { class: 'bilan-athlete' }, web, h('div', { class: 'nombres' }, num(`${fmt(m.ftp)} W`, 'au seuil, une heure'), num(`${fmt(m.ftpKg, 1)} W/kg`, 'au seuil'), num(`${fmt(m.p5s)} W`, 'sur 5 secondes'), num(`${fmt(m.wPrime, 1)} kJ`, 'au-dessus du seuil'))), everything(r)), actions(it)];
   }
 
   function right() {

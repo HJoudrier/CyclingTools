@@ -3,11 +3,11 @@
  * La page d'un parcours est dans editeur-carte.js. Tout s'enregistre dans la bibliothèque commune (lib-cache.js : put, remove).
  *   const E = PYR.editeurAthlete;
  *   E.page({ cls, title, head, body, foot, dirty, closed }) → la page (<dialog>), avec .quit(force) ;  E.ask(question, oui) → promesse de vrai ou faux ;
- *   E.athlete({ item, done }) ;  E.copy(kind, item), E.erase(kind, item) → promesses. */
+ *   E.athlete({ item, done }) : le profil et le niveau, puis toutes les valeurs par famille (editeur-valeurs.js) ;  E.copy(kind, item), E.erase(kind, item) → promesses. */
 (function (PYR) {
   'use strict';
 
-  const U = PYR.util, D = PYR.dom, C = PYR.libCache, F = PYR.forge, { h } = D, fmt = U.fmt;
+  const U = PYR.util, D = PYR.dom, C = PYR.libCache, F = PYR.forge, A = PYR.editeurValeurs, { h } = D, fmt = U.fmt;
   const clone = (x) => JSON.parse(JSON.stringify(x)), division = (d) => d.label.replace(/ \(.*/, '');
 
   /* ---------- pages ---------- */
@@ -70,10 +70,24 @@
     let R = item ? clone(item.data.rider) : Object.assign(PYR.library.newAthlete({}).rider, blank), V = F.guess(R), forged = V.exact;
     if (!item) { V = { type: 'stage', level: 25 }; forged = true; }
     if (!R.records) R.records = {};
-    const first = JSON.stringify(R), touched = () => JSON.stringify(R) !== first;
-    const real = !forged && Object.keys(R.records).length > 0;
-    const forge = () => { Object.assign(R, F.make({ sex: R.sex, age: R.age, weight: R.weight, height: R.height, type: V.type, level: V.level })); if (!own) delete R.division; };
+    let real = !forged && Object.keys(R.records).length > 0 && !F.modelled(R);          // des records mesurés, ou tapés ici
+    const now = () => ({ sex: R.sex, age: R.age, weight: R.weight, height: R.height, type: V.type, level: V.level }), kept = new Set();          // kept : ce qui a été réglé ici, que le profil ne reprend pas
+    let base = forged ? now() : null;
+    const forge = () => {
+      const m = F.remake(R, base, base = now());
+      for (const k of kept) if (k in m) m[k] = R[k]; else if (A.BY[k] && A.BY[k].physio) m.physio[k] = R.physio[k];
+      Object.assign(R, m); if (!own && !kept.has('division')) delete R.division;
+    };
     if (!item) forge();
+    const first = JSON.stringify(R), touched = () => JSON.stringify(R) !== first;
+    /** Une puissance posée à la main : le profil et le niveau ne font plus que lui ressembler. */
+    const byHand = (set) => { Object.assign(R, set); forged = false; base = null; V = F.guess(R); };
+    function put(id, v) {
+      const f = A.BY[id], set = A.write(R, id, v);
+      if (f.view === 'puissance' && !f.physio) byHand(set);
+      else { Object.assign(R, set); if (id === 'weight' || id === 'height') { if (forged) forge(); } else kept.add(id); }
+      show();
+    }
 
     const number = (k, label, unit, min, max, step) => {
       const i = h('input', { type: 'number', inputmode: step < 1 ? 'decimal' : 'numeric', min, max, step, value: String(R[k] === undefined ? '' : R[k]), onchange: () => { const x = Number(i.value); R[k] = i.value !== '' && Number.isFinite(x) ? U.clamp(step < 1 ? Math.round(x * 10) / 10 : Math.round(x), min, max) : blank[k]; i.value = R[k]; if (k === 'age') delete R.birthDate; if (forged) forge(); show(); } });
@@ -82,7 +96,7 @@
     const name = h('input', { type: 'text', maxlength: 30, value: item ? plainName(item) : '', placeholder: 'Son nom', autocomplete: 'off', 'aria-label': 'Nom', oninput: () => { R.name = name.value.trim(); show(); } });
 
     const MID = { m: { height: 178, weight: 72 }, f: { height: 167, weight: 59 } };          // tailles et poids proposés, tant qu'on n'y a pas touché
-    const size = { height: number('height', 'Taille', 'cm', 120, 230, 1), weight: number('weight', 'Poids', 'kg', 25, 200, 0.1) };
+    const size = { age: number('age', 'Âge', 'ans', 8, 99, 1), height: number('height', 'Taille', 'cm', 120, 230, 1), weight: number('weight', 'Poids', 'kg', 25, 200, 0.1) };
 
     // photo
     const face = h('span', { class: 'im visage', 'aria-hidden': 'true' }), file = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async () => { const f = file.files[0]; file.value = ''; if (!f) return; try { R.avatar = await PYR.avatar.fromFile(f); show(); } catch (e) { D.toast(e.message || 'Photo illisible.', 'error'); } } });
@@ -91,8 +105,30 @@
     // profil et niveau
     const types = h('div', { class: 'cases types', role: 'group', 'aria-label': 'Profil' }, F.IDS.map((t) => h('button', { type: 'button', class: 'filtre', 'data-t': t, onclick: () => { V.type = t; forged = true; forge(); show(); } })));
     const level = h('input', { type: 'range', min: 0, max: 100, step: 1, value: String(V.level), 'aria-label': 'Niveau', oninput: () => { V.level = Number(level.value); forged = true; forge(); show(); } }), levelSay = h('output');
-    const power = (k, label, unit, step, to) => { const [min, max] = F.LIMITS[k]; const i = h('input', { type: 'range', min, max: to || max, step, 'data-p': k, 'aria-label': label, oninput: () => { forged = false; Object.assign(R, F.powers(R, { [k]: Number(i.value) })); V = Object.assign({}, F.guess(R), { hand: true }); show(i); } }), o = h('output'); return { el: h('label', { class: 'seuil' }, h('span', null, label), o, i), show(a, busy) { const v = k === 'wPrime' ? a.w0 / 1000 : a[k]; if (busy !== i) i.value = v; o.textContent = `${fmt(v, step < 1 ? 1 : 0)} ${unit}`; } }; };
-    const powers = [power('ftp', 'Seuil (FTP), tenu une heure', 'W', 1, 500), power('pmax', 'Puissance maximale, une seconde', 'W', 10, 2200), power('wPrime', 'Réserve au-dessus du seuil (W′)', 'kJ', 0.1, 40)];
+    const group = h('select', { 'aria-label': 'Catégorie', onchange: () => { R.division = group.value; kept.add('division'); show(); } }, h('option', { value: '' }), PYR.riderRadar.DIVISIONS.map((d) => h('option', { value: d.id }, d.label)));
+
+    // toutes les valeurs, par famille
+    const cells = {}, marks = [];
+    const cell = (f, set) => {
+      let typed = false;
+      const back = h('button', { type: 'button', class: 'lien', 'aria-label': `${f.name} : ${f.undo ? 'effacer ce record' : 'revenir à l’estimation'}`, onclick: () => { set(''); (i || back).focus(); } }, f.undo || 'Estimer'), guess = h('em', null, 'Estimé');
+      const i = f.list ? null : h('input', { type: 'number', inputmode: f.step < 1 ? 'decimal' : 'numeric', min: f.min, max: f.max, step: 'any', 'aria-label': `${f.name}${f.unit ? ', ' + f.unit : ''}`, oninput: () => { typed = true; }, onchange: () => { typed = false; set(i.value); }, onblur: () => { if (typed) { typed = false; set(i.value); } } });          // retaper la valeur estimée la fixe
+      const pick = f.list && h('div', { class: 'segments', role: 'group', 'aria-label': f.name }, f.list.map(([v, t]) => h('button', { type: 'button', 'data-v': v, onclick: () => set(v) }, t)));
+      const sure = A.SURE.includes(f.id), el = h('div', { class: 'valeur' }, h('div', { class: 'nom-valeur' }, h('b', null, f.name), sure ? null : [guess, back]), i ? h('span', { class: 'saisie' }, i, h('i', null, f.unit)) : pick, f.say ? h('small', null, f.say) : null);
+      return { el, show(v, given) { el.classList.toggle('devine', !given); guess.hidden = given; back.hidden = !given; if (i) i.value = v; else for (const b of pick.children) b.setAttribute('aria-pressed', String(Number(b.dataset.v) === v)); } };
+    };
+    const family = (v) => h('section', { class: 'famille', 'data-vue': v.id, role: 'tabpanel', 'aria-labelledby': 'onglet-' + v.id }, h('div', { class: 'valeurs' }, A.FIELDS.filter((f) => f.view === v.id).map((f) => (cells[f.id] = cell(f, (x) => put(f.id, x))).el)), v.id === 'puissance' ? records : null);
+    const redraw = h('button', { type: 'button', class: 'filtre', onclick: () => { byHand({ records: F.recordsOf(R) }); real = false; show(); } }, 'Recalculer d’après ses puissances'), clear = h('button', { type: 'button', class: 'filtre', onclick: () => { byHand({ records: {} }); real = false; show(); } }, 'Tout effacer');
+    const records = h('div', { class: 'records' }, h('h3', null, 'Records par durée'), h('p', null, 'La meilleure puissance tenue sur chaque durée. Une durée sans record est estimée d’après les autres.'),
+      h('div', { class: 'valeurs' }, A.records(R).map((x) => { const c = cell({ id: x.d, name: x.name, unit: 'W', min: 10, max: 3000, step: 1, undo: 'Effacer' }, (v) => { byHand(A.setRecord(R, x.d, v)); real = true; show(); }); marks.push(c); return c.el; })), h('div', { class: 'gestes' }, redraw, clear));
+    const VIEWS = [{ id: 'profil', name: 'Profil' }, ...A.VIEWS];
+    let view = 'profil';
+    const tabs = h('div', { class: 'onglets', role: 'tablist', 'aria-label': 'Valeurs de l’athlète', onkeydown: (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); tab(VIEWS[(VIEWS.findIndex((v) => v.id === view) + d + VIEWS.length) % VIEWS.length].id, true); } }, VIEWS.map((v) => h('button', { type: 'button', role: 'tab', id: 'onglet-' + v.id, 'data-v': v.id, onclick: () => tab(v.id) }, v.name)));
+    function tab(id, focus) {
+      view = id; body.dataset.vue = id; body.scrollTop = 0;
+      for (const b of tabs.children) { const on = b.dataset.v === id; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; if (on) { b.scrollIntoView({ block: 'nearest', inline: 'center' }); if (focus) b.focus(); } }
+      for (const s of body.querySelectorAll('.famille')) s.hidden = s.dataset.vue !== id;
+    }
     const web = h('div', { class: 'toile' }), numbers = h('div', { class: 'chiffres' }), rank = h('p', { class: 'rang' });
 
     const go = h('button', { type: 'button', class: 'voir', onclick: async () => {
@@ -107,24 +143,28 @@
       noFace.hidden = !R.avatar; pickFace.textContent = R.avatar ? 'Changer la photo' : 'Ajouter une photo';
       for (const b of types.children) { b.textContent = F.label(b.dataset.t, f ? 'f' : 'm'); b.setAttribute('aria-pressed', String(b.dataset.t === V.type)); }
       if (busy !== level) level.value = V.level;
-      const a = PYR.physio.buildAthlete(R), s = PYR.riderRadar.scores(R), m = s.metrics;
+      const s = PYR.riderRadar.scores(R), m = s.metrics, all = A.read(R);
       levelSay.textContent = `${V.level} sur 100`;
-      for (const p of powers) p.show(a, busy);
+      for (const f of A.FIELDS) cells[f.id].show(all[f.id].v, all[f.id].given);
+      A.records(R).forEach((x, n) => marks[n].show(x.v, x.given)); clear.disabled = !Object.keys(R.records).length; redraw.disabled = F.modelled(R);
+      for (const k of ['height', 'weight', 'age']) if (document.activeElement !== size[k].querySelector('input')) size[k].querySelector('input').value = R[k];
+      group.options[0].textContent = `D’après ses puissances (${division(PYR.riderRadar.scores(Object.assign({}, R, { division: '' })).division).toLowerCase()})`; group.value = R.division || '';
       D.clear(web).append(PYR.libPick.radarSvg(s)); web.firstChild.setAttribute('viewBox', '-3 12 246 150');
       rank.textContent = `${division(s.division)}. La toile compare cet athlète à cette catégorie.`;
       D.clear(numbers).append(...[[fmt(m.ftpKg, 1), 'W/kg'], [fmt(m.ftp), 'W au seuil'], [fmt(m.p5s), 'W sur 5 s']].map(([v, u]) => h('span', null, h('b', null, v), ' ' + u)));
       wipe.hidden = !real || !forged;
     }
-    const wipe = h('p', { class: 'note' }, 'Ses records réels seront remplacés par ceux de ce profil.');
+    const wipe = h('p', { class: 'note' }, 'Ses records seront remplacés par ceux de ce profil.');
     const body = h('div', { class: 'corps' },
       h('div', { class: 'qui' }, h('div', { class: 'photo' }, face, h('div', null, pickFace, noFace, file)), h('label', { class: 'champ' }, 'Nom', name),
         segs([['f', 'Femme'], ['m', 'Homme']], () => (R.sex === 'f' ? 'f' : 'm'), (v) => { R.sex = v; if (!item) for (const k of ['height', 'weight']) { const [a, b] = v === 'f' ? [MID.m[k], MID.f[k]] : [MID.f[k], MID.m[k]]; if (R[k] === a) { R[k] = b; size[k].querySelector('input').value = b; } } if (forged) forge(); show(); }),
-        h('div', { class: 'trois' }, number('age', 'Âge', 'ans', 8, 99, 1), size.height, size.weight)),
+        h('div', { class: 'trois' }, size.age, size.height, size.weight)),
       h('div', { class: 'force' }, h('h3', null, 'Profil'), types, h('label', { class: 'seuil' }, h('span', null, 'Niveau, du débutant au meilleur du monde'), levelSay, level), wipe,
-        h('details', null, h('summary', null, 'Régler ses puissances'), powers.map((p) => p.el))),
+        h('label', { class: 'champ' }, 'Catégorie', group)),
+      A.VIEWS.map(family),
       h('div', { class: 'portrait' }, web, numbers, rank));
-    const box = page({ cls: 'athlete', title: item ? (own ? 'Modifier l’athlète' : 'Ta copie de ' + plainName(item)) : 'Nouvel athlète', body, dirty: touched, closed, foot: [h('button', { type: 'button', class: 'filtre', onclick: () => box.quit() }, 'Annuler'), ...tools, go] });
-    show();
+    const box = page({ cls: 'athlete', title: item ? (own ? 'Modifier l’athlète' : 'Ta copie de ' + plainName(item)) : 'Nouvel athlète', body: [tabs, body], dirty: touched, closed, foot: [h('button', { type: 'button', class: 'filtre', onclick: () => box.quit() }, 'Annuler'), ...tools, go] });
+    show(); tab('profil');
     (item ? go : name).focus({ preventScroll: true });
     return box;
   }

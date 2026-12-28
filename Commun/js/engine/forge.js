@@ -4,6 +4,7 @@
  * l'endurance suit le niveau, la réserve W′ un peu moins, la VO₂max encore moins, et le sprint deux fois moins (un amateur sprinte à 1 100 W, un pro à 1 700 W).
  *   const F = PYR.forge;
  *   F.make({ sex, age, weight, height, type, level }) → les champs d'un `rider` : ftp, cp, wPrime, pmax, records, physio, gut ;
+ *   F.remake(rider, was, now) → make(now), sans perdre ce qui a été réglé à la main depuis make(was) ;  F.tune(rider, champ, valeur) → une seule puissance changée ;
  *   F.powers(rider, { ftp, wPrime, pmax }) → les mêmes puissances posées à la main ;  F.guess(rider) → { type, level, exact } ;  F.label(type, sexe).
  * Pure (tests/forge.test.js). */
 (function (PYR) {
@@ -34,6 +35,15 @@
     return { ftp, cp, wPrime, pmax, records: records(cp, wPrime, pmax, ftp), physio, gut: k > 0.85 ? 1 : 0 };
   }
 
+  const none = (v) => v === '' || v === null || v === undefined;
+  /** Comme make(now), en gardant de la carte physiologique ce que le profil ne fixe pas, et ce qui a été réglé à la main depuis make(was) (null : le profil remplace ce qu'il fixe, sauf les fréquences cardiaques, qui se mesurent). */
+  function remake(rider, was, now) {
+    const m = make(now), p = was ? make(was) : null, old = rider.physio || {};
+    for (const k of P.PHYSIO_KEYS) if (none(m.physio[k]) ? !none(old[k]) : p ? String(none(old[k]) ? '' : old[k]) !== String(p.physio[k]) : (k === 'hrRest' || k === 'hrMax') && !none(old[k])) m.physio[k] = none(old[k]) ? '' : old[k];
+    if (p && Number(rider.gut) !== p.gut) m.gut = Number(rider.gut) || 0;
+    return m;
+  }
+
   /** Limites des puissances réglées à la main. */
   const LIMITS = { ftp: [50, 600], wPrime: [3, 50], pmax: [200, 2600] };
   /** Puissances posées à la main : celles qui manquent gardent la valeur du coureur. La puissance maximale reste au-dessus du seuil. */
@@ -45,6 +55,24 @@
     if (Number(physio.vo2max) > 0) physio.vo2max = r1(physio.vo2max * Math.pow(ftp / a.ftp, 0.6));
     return { ftp, cp, wPrime, pmax, records: records(cp, wPrime, pmax, ftp), physio };
   }
+
+  /** Vrai quand la courbe record est celle des quatre nombres du modèle, et non des efforts réels. */
+  function modelled(rider) {
+    if (![rider.cp, rider.wPrime, rider.pmax, rider.ftp].every((x) => Number(x) > 0) || !rider.records) return false;
+    const m = records(Number(rider.cp), Number(rider.wPrime), Number(rider.pmax), Number(rider.ftp)), l = Object.keys(m);
+    return l.length === Object.keys(rider.records).length && l.every((d) => Math.abs(m[d] - rider.records[d]) <= 1);
+  }
+  /** Change une puissance (ftp, cp, wPrime ou pmax ; '' : estimée d'après les records). Une courbe du modèle se redessine, des records réels ne bougent pas ;
+   *  avec une courbe du modèle, le reste de l'endurance suit la FTP. */
+  function tune(rider, key, value) {
+    const live = modelled(rider);
+    if (none(value) || !live) return { [key]: value };
+    if (key === 'ftp') return powers(rider, { ftp: value });
+    const r = Object.assign({}, rider, { [key]: value }); r.pmax = Math.max(Number(r.pmax), Math.round(Number(r.cp) * 1.1));
+    return { [key]: r[key], pmax: r.pmax, records: records(Number(r.cp), Number(r.wPrime), r.pmax, Number(r.ftp)) };
+  }
+  /** Les records que donnent les puissances du coureur (saisies ou estimées). */
+  function recordsOf(rider) { const a = PYR.physio.buildAthlete(rider); return records(a.cp, a.w0 / 1000, Math.max(a.pmax, a.cp * 1.1), a.ftp); }
 
   /** Le profil et le niveau qui ressemblent le plus à ce coureur ; exact : il en sort vraiment (ses puissances se recalculent sans rien perdre). */
   function guess(rider) {
@@ -59,5 +87,5 @@
     return best;
   }
 
-  PYR.forge = { IDS, LIMITS, label, make, powers, guess };
+  PYR.forge = { IDS, LIMITS, label, make, remake, powers, modelled, tune, recordsOf, guess };
 })(globalThis.PYR = globalThis.PYR || {});
