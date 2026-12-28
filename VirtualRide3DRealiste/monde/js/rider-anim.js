@@ -14,7 +14,7 @@ import { elbowPole } from './rider-arm.js';
 import { WHEEL_R, palmOf } from './bike.js';
 import { headFrame } from './rider-head.js';
 import { V, clamp, ss } from './rider-sdf.js';
-import { celebrate, wheelie, CELEBRATIONS, SOBER } from './celebrations.js';
+import { celebrate, wheelie, heldSide, CELEBRATIONS, SOBER } from './celebrations.js';
 
 const TAU = Math.PI * 2;
 const ease = (a, b, x) => ss(a, b, x);
@@ -37,6 +37,8 @@ function randOf(seed) { let s = seed >>> 0 || 1; return () => { s = Math.imul(s 
 const drift = (t, p) => (Math.sin(t * 1.13 + p) + Math.sin(t * 1.87 + p * 2.3) * 0.7 + Math.sin(t * 3.17 + p * 4.1) * 0.4) / 2.1;
 
 export const DRINK_T = 6.4, VICTORY_T = 9;
+/** Roue arrière à une main : la roue avant tournée du côté du bras qui tire (rad). */
+const WHEELIE_BAR = 0.42;
 
 /** État d'animation d'un coureur neuf ; h : hachage de son identifiant. */
 export function newState(h, s, lat) {
@@ -176,6 +178,8 @@ export function advance(a, o, dt, c) {
   // le vélo s'écarte de la jambe qui pousse : pédale x < 0 en bas (sin > 0), son haut va vers x > 0 (angle négatif), tiré par le bras du même côté que la jambe
   const pull = -Math.sin(a.crank) * S.sway;
   a.bar = clamp(c.kappa * 1.07, -0.5, 0.5) + drift(a.t * 2.1, a.h % 59) * (0.006 + 0.035 / (1 + v)) * (v > 0.2 ? 1 : 0) - pull * a.st.x * (0.035 + 0.03 * a.sprint.x) * (pedaling ? 1 : 0);
+  // roue arrière à une main : le bras qui tire amène le cintre à lui, et la roue avant, en l'air, tourne de son côté ; droite avant de se reposer
+  if (a.roue.x > 0.02 && a.vicT >= 0) a.bar += heldSide(a.cel) * (WHEELIE_BAR + 0.05 * Math.sin(a.t * 1.7)) * clamp(a.vic.x, 0, 1) * ease(0.45, 1.3, a.vicT) * ease(0.06, 0.45, a.roue.x);
   a.sway = (pedaling ? pull : 0) * (0.115 * a.st.x + 0.035 * a.sprint.x + 0.006 * clamp(a.effort, 0, 1));
   a.shoulder.step((pedaling ? Math.sin(a.crank - 0.35) : 0) * S.rock * ((0.012 + 0.035 * clamp(a.effort - 0.5, 0, 1)) * (1 - a.st.x) - 0.015 * a.st.x), dt);
 }

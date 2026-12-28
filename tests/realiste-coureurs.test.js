@@ -195,17 +195,21 @@ test('roue arrière : une main reste au cintre, le vélo se lève puis se repose
   const C = await load('celebrations.js'), T = await import('three'), wheels = C.CELEBRATIONS.map((x, i) => i).filter((i) => C.celebrate(i, 0).roue);
   assert.ok(wheels.length >= 10, `${wheels.length} roues arrière`);
   for (const sex of ['m', 'f']) {
-    const { M, run, rider, L } = await model(sex);
+    const { A, M, run, rider, L } = await model(sex);
     for (const i of wheels) {
-      const n = C.nameOf(i), held = [0, 1].filter((s) => !C.celebrate(i, 0).arms[s]), a = rider(); let top = 0, low = 9;
+      const n = C.nameOf(i), held = [0, 1].filter((s) => !C.celebrate(i, 0).arms[s]), a = rider(), side = held[0] ? 1 : -1; let top = 0, low = 9, turned = 0;
       assert.equal(held.length, 1, n); assert.ok(!C.SOBER.includes(i));
       run(a, { v: 11, P: 0, fin: false }, { toLine: 1e9 }, 3); assert.equal(a.roue.x, 0);
       run(a, { v: 11, P: 0, fin: true }, { toLine: -5, win: 1, cel: i }, 12, (J, t) => {
-        const s = held[0] ? 'R' : 'L', grip = J['wr' + s].clone().lerp(J['hd' + s], 0.7), d = grip.distanceTo(M.plans.seat.hands[held[0]]);
+        const s = held[0] ? 'R' : 'L', grip = J['wr' + s].clone().lerp(J['hd' + s], 0.7), d = grip.distanceTo(A.steerPoint(M.plans.seat.hands[held[0]].clone(), L, a.bar));
         if (a.roue.x > 0.02) assert.ok(d < 0.05, `${n} (${sex}, ${t.toFixed(1)} s) : main à ${d.toFixed(3)} m du cintre`);
+        // la roue avant tourne du côté du bras qui tire (la main est du côté x de même signe), et se repose droite
+        turned = Math.max(turned, a.bar * side); if (a.roue.x > 0.3 && t > 2 && t < 7.5) assert.ok(a.bar * side > 0.1, `${n} : cintre à ${a.bar.toFixed(2)}`);
+        if (a.roue.x < 0.05) assert.ok(Math.abs(a.bar) < 0.08, `${n} : roue avant droite près du sol (${a.bar.toFixed(2)})`);
+        assert.equal(Math.sign(M.plans.seat.hands[held[0]].x), side);
         top = Math.max(top, a.roue.x); if (t > 2 && t < 7.5) low = Math.min(low, a.roue.x);
       });
-      assert.ok(top > 0.5 && top < 1.1 && low > 0.1, `${n} : de ${low.toFixed(2)} à ${top.toFixed(2)} rad`); assert.ok(a.roue.x < 0.01, `${n} : la roue avant est reposée`);
+      assert.ok(top > 0.5 && top < 1.1 && low > 0.1, `${n} : de ${low.toFixed(2)} à ${top.toFixed(2)} rad`); assert.ok(turned > 0.3 && turned < 0.55); assert.ok(a.roue.x < 0.01, `${n} : la roue avant est reposée`);
       // la vue dans les yeux du coureur ne bascule pas
       const b = rider(); run(b, { v: 11, P: 0, fin: true }, { toLine: -5, win: 1, cel: i, flat: true }, 2); assert.equal(b.roue.x, 0);
       // à l'arrêt, il la refait en moins haut
