@@ -185,9 +185,10 @@ export function buildRoad(world) {
     cont[i] = c > 1 / 180 ? 1 : 0;
   }
   const J = world.junctions, jn = {};
+  const last = (route.n - 1) * sp;      // jusqu'au bout du prolongement : après l'arrivée, les coureurs roulent encore puis s'arrêtent dessus
   const NP = 9, far = [];      // paliers légers : tronçons lointains, aux sections plus espacées
-  for (let s0 = 0; s0 < route.sEnd; s0 += CH) {
-    const s1 = Math.min(route.sEnd, s0 + CH);
+  for (let s0 = 0; s0 < last; s0 += CH) {
+    const s1 = Math.min(last, s0 + CH);
     const rows = Math.ceil((s1 - s0) / step) + 1;
     const pos = [], nor = [], uv = [], road = [], join = [], idx = [], v0 = Math.floor(s0 / WRAP) * WRAP;   // abscisse repliée : précise en fin de long parcours
     const rowsOK = new Uint8Array(rows);

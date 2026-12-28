@@ -107,6 +107,18 @@ test('circuit : la chaussée dessinée n\'a ni trou ni marche, et les coureurs r
   }
 });
 
+test('chaussée : elle continue sous la grille de départ et après l\'arrivée, là où les coureurs s\'arrêtent (sinon ils flottent au-dessus du terrain)', async () => {
+  const droit = geo(Array.from({ length: 151 }, (_, i) => [i * 10, 30 * Math.sin(i / 25), 300 + 3 * Math.sin(i / 20)]));
+  for (const R of [make(droit), make(circuit({}))]) {
+    const { W, top } = await drawn(R), q = {}; let far = 0;
+    for (const [a, b] of [[R.sStart - 200, R.sStart], [R.sEnd - 5, R.sEnd + 235]]) for (let s = a; s < b; s += 1.7) for (const lat of [-2.2, 0, 1.1]) {
+      W.path.sample(s, q); const h = top(q.x + q.rx * lat, q.z + q.rz * lat);
+      assert.ok(h > -Infinity, `pas de chaussée à ${(s - R.sEnd).toFixed(0)} m de l'arrivée`); far = Math.max(far, Math.abs(q.y + 0.04 + W.roadLift(s, lat) - h));
+    }
+    assert.ok(far < 0.12, `au pire ${(far * 100).toFixed(1)} cm`);
+  }
+});
+
 test('circuit : les lacets, un pont routier et un parcours sans reprise ne sont pas touchés', () => {
   const lacets = []; for (let k = 0, x = 0, ele = 800; k < 6; k++) { const d = k % 2 ? -1 : 1; for (let j = 0; j < 30; j++, x += 10 * d, ele += 0.8) lacets.push([x, k * 16, ele]); }
   const R = make(geo(lacets)); assert.equal(R.ties.size, 0); assert.equal(R.dup.reduce((a, b) => a + b, 0), 0);

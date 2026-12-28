@@ -166,7 +166,7 @@ export function decalAtlas() {
 
 /** Uniformes du shader de la route pour ces décalcomanies. */
 export function decalUniforms(world) {
-  const list = placeDecals(world), p = packDecals(list, world.route.sEnd);
+  const list = placeDecals(world), p = packDecals(list, (world.route.n - 1) * world.route.spacing);
   const tex = new THREE.DataTexture(p.data, p.width, p.height, THREE.RGBAFormat, THREE.FloatType);
   tex.needsUpdate = true;
   return { count: list.length, uniforms: { uDecD: { value: tex }, uDecA: { value: decalAtlas() }, uDecRow: { value: p.cellRow } } };
