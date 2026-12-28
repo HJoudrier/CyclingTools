@@ -41,7 +41,9 @@ Il faut un navigateur récent avec **WebGL 2** (Chrome, Edge, Firefox, Safari ; 
 | M, B, R | X, L3, R3 | manger, boire, ravitaillement |
 | A | Vue (Back) | pilote automatique |
 | Espace | Menu (Start) | pause |
-| C (ou un toucher sur la vue) | Y | caméra : poursuite, moto TV, hélicoptère, vue cycliste, bord de route, drone, réalisation automatique |
+| C | Y | caméra suivante : poursuite, moto TV, hélicoptère, vue cycliste, bord de route, drone, réalisation automatique |
+| glisser sur la vue (un doigt, souris) | | angle de la caméra, sauf s'il est verrouillé (bouton caméra) |
+| deux doigts, molette | | distance de la caméra |
 | F | | plein écran |
 
 Les touches et les boutons de la manette sont renvoyés au jeu exactement comme les touches du clavier de l'écran de course.

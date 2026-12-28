@@ -21,6 +21,8 @@ html, body { height: 100%; overflow: hidden; background: #0d0f14; -webkit-user-s
 .hp-tour p { margin: 2px 0 0; font-size: 13px; font-weight: 700; color: var(--h3-ink-2); text-wrap: balance; }
 .hp-ovale.cloche .hp-tour b, .hp-ovale.cloche .hp-tour p { color: var(--h3-effort); }
 .h3[data-mode="phone"] .hp-ovale { width: clamp(172px, 24vw, 210px); }
+/* entre l'ovale et la caméra, pas de place pour la raison du ralenti : le bouton jaune suffit */
+@media (max-width: 860px) { .h3[data-mode="phone"].hp .h3-spd-why { display: none; } }
 .h3[data-mode="phone"] .hp-tour > div { font-size: 12px; } .h3[data-mode="phone"] .hp-tour b { font-size: 17px; } .h3[data-mode="phone"] .hp-tour p { font-size: 12px; line-height: 1.05; }
 
 .h3[data-mode="phone"] .h3-radio > .h3-spd-ico { display: flex; }

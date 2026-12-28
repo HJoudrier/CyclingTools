@@ -6,7 +6,7 @@
  *   - en bas à droite, l'effort (arc de 0 à 150 % de la PC) et, au milieu, Sprint : un appui le lance, un autre l'arrête, ou bien tenir appuyé ;
  *   - en bas à gauche, l'anaérobie (W′) et, au milieu, Monter et Descendre ; le bouton du dessus rend la ligne au coureur (« Ligne auto ») ;
  *   - en bas au centre : cadence (pignon fixe), puissance et abri, vitesse ;
- *   - en haut à droite, la vitesse du temps, l'action en cours, le menu.
+ *   - en haut à droite, la vitesse du temps, l'action en cours, la caméra (cam-menu.js), le menu.
  * Entre deux courses et à la fin : une carte de résultats. Le contrôleur est piste-jeu.js (T). */
 (function (PYR) {
   'use strict';
@@ -19,7 +19,7 @@
   const ICON = {
     menu: ['M4 6h16', 'M4 12h16', 'M4 18h16'], fast: ['M4 6l7 6-7 6z', 'M13 6l7 6-7 6z'], pause: ['M8 5v14', 'M16 5v14'], minus: ['M5 12h14'], plus: ['M5 12h14', 'M12 5v14'], up: ['M6 15l6-6 6 6'], down: ['M6 9l6 6 6-6'],
     bolt: ['M13 2 4 14h7l-1 8 9-12h-7z'], speed: ['M5.6 18.4a9 9 0 1 1 12.8 0', 'M12 13l4-4'], tour: ['M20 12a8 8 0 1 1-3-6.2', 'M20 3v4h-4'], flag: ['M5 21V4', 'M5 4h12l-3 4 3 4H5'], line: ['M4 16c0-7 4-10 8-10s8 3 8 10', 'M8 16c0-4 2-6 4-6s4 2 4 6'],
-    tilt: ['M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z', 'M3 9l2 3-2 3', 'M21 9l-2 3 2 3'], cam: ['M4 7h3l2-3h6l2 3h3v12H4z', 'M12 10a3 3 0 1 0 0 6 3 3 0 1 0 0-6'], son: ['M4 9v6h4l5 4V5L8 9z', 'M16 9a4 4 0 0 1 0 6', 'M18.5 6.5a8 8 0 0 1 0 11'], muet: ['M4 9v6h4l5 4V5L8 9z', 'M17 10l4 4', 'M21 10l-4 4'],
+    tilt: ['M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z', 'M3 9l2 3-2 3', 'M21 9l-2 3 2 3'], son: ['M4 9v6h4l5 4V5L8 9z', 'M16 9a4 4 0 0 1 0 6', 'M18.5 6.5a8 8 0 0 1 0 11'], muet: ['M4 9v6h4l5 4V5L8 9z', 'M17 10l4 4', 'M21 10l-4 4'],
     vr: ['M3 8h18v9h-6l-2-3h-2l-2 3H3z'], reg: ['M4 7h9M17 7h3M4 17h3M11 17h9', 'M15 5a2 2 0 1 0 0 4 2 2 0 1 0 0-4', 'M9 15a2 2 0 1 0 0 4 2 2 0 1 0 0-4'], full: ['M4 9V4h5', 'M20 9V4h-5', 'M4 15v5h5', 'M20 15v5h-5'], again: ['M20 12a8 8 0 1 1-3-6.2', 'M20 3v4h-4'], quit: ['M14 5l-7 7 7 7'],
     rotate: ['M4 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z', 'M16 3a5 5 0 0 1 5 5', 'M19 8l2 0 0-2'], roue: ['M3 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0', 'M15 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0', 'M6 12l6-5 6 5'], remonter: ['M6 13l6-6 6 6', 'M6 19l6-6 6 6'], rouler: ['M4 12h12', 'm11 6 6 6-6 6', 'M21 4v16'],
   };
@@ -107,13 +107,14 @@
     E.actIco = h('span', { class: 'h3-spd-ico' }); E.actTxt = h('span');
     E.act = btn('h3-tool h3-radio h3-opener', 'Ce que fait ton coureur', [E.actIco, E.actTxt], () => H.toggle('acts'));
     E.menuBtn = btn('h3-tool h3-opener', 'Menu', [icon('menu')], () => H.toggle('menu'));
+    E.cam = PYR.camMenu.button(() => H.toggle('cam'));
     const pop = (id, label) => h('div', { class: `h3-pop h3-pop-${id}`, hidden: true, role: 'dialog', 'aria-label': label });
-    E.pops = { rank: pop('rank', 'Classement'), acts: pop('acts', 'Actions'), menu: pop('menu', 'Menu'), time: pop('time', 'Vitesse du temps') };
-    E.openers = { rank: E.pos, acts: E.act, menu: E.menuBtn, time: E.spd };
+    E.pops = { rank: pop('rank', 'Classement'), acts: pop('acts', 'Actions'), cam: pop('cam', 'Caméra'), menu: pop('menu', 'Menu'), time: pop('time', 'Vitesse du temps') };
+    E.openers = { rank: E.pos, acts: E.act, cam: E.cam, menu: E.menuBtn, time: E.spd };
     E.afterTxt = h('span', { role: 'status' });
     E.after = h('div', { class: 'h3-after', hidden: true }, E.afterTxt, btn('h3-after-go', 'Finir la course tout de suite et voir le résultat', ['Voir le résultat'], () => T.settle()));
     E.rotate = h('div', { class: 'h3-rotate' }, icon('rotate'), h('p', null, 'Tourne ton téléphone : la course se joue en paysage.'));
-    E.root = h('div', { class: 'h3 hp', hidden: true }, h('div', { class: 'h3-shade', 'aria-hidden': 'true' }), E.after, E.infos, E.dialL, E.dialR, E.oval, E.tl, ...Object.values(E.pops), h('div', { class: 'h3-tools' }, E.spd, E.act, E.menuBtn), E.rotate);
+    E.root = h('div', { class: 'h3 hp', hidden: true }, h('div', { class: 'h3-shade', 'aria-hidden': 'true' }), E.after, E.infos, E.dialL, E.dialR, E.oval, E.tl, ...Object.values(E.pops), h('div', { class: 'h3-tools' }, E.spd, E.act, E.cam, E.menuBtn), E.rotate);
     E.fort = h('div', { class: 'hp-fort', role: 'status' });
     E.side = h('div', { class: 'h3-side hp-side' }, $('#toasts'));
     E.card = h('div', { class: 'hp-carte', hidden: true });
@@ -132,7 +133,13 @@
     S.pop = which && S.pop !== which ? which : null;
     if (S.pop && !H.cardOpen()) H.closeCard();   // la présentation laisse la place à la liste
     for (const id of Object.keys(E.pops)) { E.pops[id].hidden = S.pop !== id; E.openers[id].setAttribute('aria-expanded', String(S.pop === id)); }
-    if (S.pop === 'acts') buildActs(); else if (S.pop === 'menu') renderMenu(); else if (S.pop === 'time') buildTime(); else if (S.pop === 'rank') renderRank();
+    if (S.pop === 'acts') buildActs(); else if (S.pop === 'menu') renderMenu(); else if (S.pop === 'cam') H.cam(); else if (S.pop === 'time') buildTime(); else if (S.pop === 'rank') renderRank();
+  };
+  /** La vue a changé de caméra, de réglage ou de verrou. */
+  H.cam = function () {
+    if (!E.cam) return;
+    PYR.camMenu.mark(E.cam, PYR.view3d.cam || PYR.camMenu.EMPTY);
+    if (S.pop === 'cam') PYR.camMenu.fill(E.pops.cam, PYR.view3d, S.phone, () => H.toggle(null));
   };
   function buildActs() {
     const box = D.clear(E.pops.acts), m = T.mode();
@@ -142,7 +149,7 @@
     const box = D.clear(E.pops.menu), go = (f) => () => { H.toggle(null); f(); }, I = PYR.steerInput, W = PYR.view3d;
     box.append(row(T.speed().paused ? 'fast' : 'pause', T.speed().paused ? 'Reprendre' : 'Pause', kbd('Espace'), go(T.pause)));
     if (S.phone) box.append(row('tilt', 'Incliner le téléphone', tag(I.tiltOn ? 'Oui' : 'Non', I.tiltOn), async () => { const ok = await I.setTilt(!I.tiltOn); if (!ok && !I.tiltOn) D.toast('Gyroscope indisponible (capteur absent ou permission refusée).', 'error'); if (S.pop === 'menu') renderMenu(); }, 'Monter et descendre en inclinant le téléphone'));
-    box.append(row('cam', 'Caméra', kbd('C'), () => W.command('camera')), row(W.sound ? 'son' : 'muet', 'Son', tag(W.sound ? 'Oui' : 'Non', W.sound), () => { W.toggleSound(); renderMenu(); }));
+    box.append(row(W.sound ? 'son' : 'muet', 'Son', tag(W.sound ? 'Oui' : 'Non', W.sound), () => { W.toggleSound(); renderMenu(); }));
     if (W.vrSupported()) box.append(row('vr', 'Casque VR', null, go(W.enterVR)));
     if (PYR.plein.ok()) box.append(row('full', PYR.plein.on() ? 'Quitter le plein écran' : 'Plein écran', null, go(() => { if (PYR.plein.on()) PYR.plein.exit(); else PYR.plein.enter().then((ok) => { if (ok && S.phone) PYR.plein.lock(); }); })));
     box.append(row('reg', 'Style et qualité graphique', null, go(() => H.worldSettings(true))), row('again', 'Recommencer', null, go(T.restart)), row('quit', 'Quitter la course', null, go(T.quit)));

@@ -248,7 +248,7 @@ body:not([data-seance]) .h3[data-more]:not([data-mode="phone"]) .h3-prof { top: 
 .h3-pop { position: absolute; z-index: 8; top: calc(var(--mt) + 50px); padding: 4px; border-radius: 12px; border: 1px solid var(--h3-line); background: rgba(14, 17, 22, 0.97); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
   max-height: calc(100% - var(--mt) - 58px); overflow-y: auto; overscroll-behavior: contain; pointer-events: auto; box-sizing: border-box; }
 .h3-pop-rank, .h3-pop-team { left: var(--ml); }
-.h3-pop-acts, .h3-pop-menu, .h3-pop-time { right: var(--mr); }
+.h3-pop-acts, .h3-pop-cam, .h3-pop-menu, .h3-pop-time { right: var(--mr); }
 .h3-pop-rank { width: 260px; }
 .h3[data-mode="phone"][data-team] .h3-pop-rank { top: calc(var(--mt) + 90px); max-height: calc(100% - var(--mt) - 98px); }
 .h3-pop-team { width: 340px; }
@@ -256,6 +256,15 @@ body:not([data-seance]) .h3[data-more]:not([data-mode="phone"]) .h3-prof { top: 
 .h3-pop-acts.mate { width: 320px; }
 .h3-pop-menu { width: 264px; }
 .h3-pop-time { width: 300px; }
+/* la caméra : les vues sur deux colonnes, puis le verrou et le recentrage */
+.h3-pop-cam { width: 330px; }
+.h3-cams { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; margin-bottom: 4px; padding-bottom: 4px; border-bottom: 1px solid var(--h3-line); }
+.h3-cams > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+.h3-cam-aide { margin: 0; padding: 5px 10px 7px; font-size: 13px; line-height: 1.35; color: var(--h3-ink-2); }
+.h3 .h3-cam { position: relative; }
+.h3-cam-lock { display: none; position: absolute; right: 2px; bottom: 2px; padding: 1px; border-radius: 5px; background: var(--h3-effort); color: #111; }
+.h3 .h3-cam .h3-cam-lock { width: 14px; height: 14px; }
+.h3-cam.locked .h3-cam-lock { display: block; }
 .h3-speeds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 6px; }
 .h3-speeds > :first-child { grid-column: 1 / -1; }
 /* téléphone : les actions en deux colonnes de quatre, au-dessus des compteurs */
@@ -269,6 +278,7 @@ body:not([data-seance]) .h3[data-more]:not([data-mode="phone"]) .h3-prof { top: 
 .h3 .h3-row { width: 100%; min-height: 44px; padding: 0 10px; border: 0; border-radius: 9px; background: none; display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 700; text-align: left; }
 /* écran très bas : les sept lignes du menu tiennent sans défiler */
 @media (max-height: 375px) { .h3 .h3-pop-menu .h3-row { min-height: 41px; } }
+@media (max-height: 400px) { .h3 .h3-pop-cam .h3-row { min-height: 40px; } }
 .h3-row > span:first-of-type { flex: 1 1 auto; min-width: 0; }
 .h3-row > kbd { flex: none; min-width: 24px; padding: 2px 6px; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 6px; background: none; color: inherit; font: inherit; font-size: 12px; text-align: center; box-shadow: none; box-sizing: border-box; }
 .h3 .h3-row:hover:not(:disabled) { background: var(--h3-bg-2); }

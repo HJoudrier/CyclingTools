@@ -9,7 +9,7 @@
  *   - en haut à gauche, ta place (elle ouvre le classement) et, en équipe, le coureur piloté : ◀ ▶ vers le coéquipier le plus proche, son nom
  *     ouvre l'équipe (piloter un autre coureur, lui donner un ordre) ;
  *   - en haut à droite, la vitesse du temps (×1 à ×50 ; pendant un ralenti ou une pause automatique, un toucher reprend la vitesse choisie, sinon il
- *     ouvre la liste des vitesses et des évènements qui ralentissent), la radio (l'action en cours ; elle ouvre la liste des actions) et ☰, le menu déroulant (trajectoire, caméra, son…).
+ *     ouvre la liste des vitesses et des évènements qui ralentissent), la radio (l'action en cours ; elle ouvre la liste des actions), la petite caméra (choisir la vue, verrouiller son angle : cam-menu.js) et ☰, le menu déroulant (trajectoire, son…).
  * Alertes et messages dans une colonne à gauche, jamais au milieu. Chaque élément se masque (menu, onglet « Affichage » ; réglage ui.hud3d).
  * Échap ouvre le menu complet : reprendre, profil de l'étape, classements, affichage, recommencer, quitter.
  * game-mobile.js garde la machine d'états de l'écran de course (enter, leave, sync, téléphone ou grand écran) et délègue ici le montage et
@@ -61,7 +61,6 @@
   const ICON = {
     menu: ['M4 6h16', 'M4 12h16', 'M4 18h16'],
     auto: ['M5 20 12 4l7 16', 'M8 14h8'],
-    cam: ['M4 7h3l2-3h6l2 3h3v12H4z', 'M12 10a3 3 0 1 0 0 6 3 3 0 1 0 0-6'],
     fast: ['M4 6l7 6-7 6z', 'M13 6l7 6-7 6z'], pause: ['M8 5v14', 'M16 5v14'],
     minus: ['M5 12h14'], plus: ['M5 12h14', 'M12 5v14'],
     brake: ['M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18', 'M8 12h8'],
@@ -255,14 +254,15 @@
       const s = T.speedState();
       if (!s.paused && (s.slowed || s.hold > 0)) { togglePop(null); T.resumeSpeed(); } else togglePop('time');
     });
-    E.tools = h('div', { class: 'h3-tools' }, E.spd, E.radio, E.menuBtn);
+    E.cam = PYR.camMenu.button(() => togglePop('cam'));
+    E.tools = h('div', { class: 'h3-tools' }, E.spd, E.radio, E.cam, E.menuBtn);
     // après ton arrivée : les arrivés, le prochain, la vitesse du temps, et le résultat sans attendre
     E.afterTxt = h('span', { role: 'status' });
     E.after = h('div', { class: 'h3-after', hidden: true }, E.afterTxt, btn('h3-after-go', 'Finir la course tout de suite et ouvrir le résultat', ['Voir le résultat'], () => T.settle()));
     // les listes (une seule ouverte à la fois)
     const pop = (id, label) => h('div', { class: `h3-pop h3-pop-${id}`, hidden: true, role: 'dialog', 'aria-label': label });
-    E.pops = { rank: pop('rank', 'Classement de l\'étape'), team: pop('team', 'Ton équipe'), acts: pop('acts', 'Actions'), menu: pop('menu', 'Menu'), time: pop('time', 'Vitesse du temps') };
-    E.openers = { rank: E.posBtn, team: E.teamBtn, acts: E.radio, menu: E.menuBtn, time: E.spd };
+    E.pops = { rank: pop('rank', 'Classement de l\'étape'), team: pop('team', 'Ton équipe'), acts: pop('acts', 'Actions'), cam: pop('cam', 'Caméra'), menu: pop('menu', 'Menu'), time: pop('time', 'Vitesse du temps') };
+    E.openers = { rank: E.posBtn, team: E.teamBtn, acts: E.radio, cam: E.cam, menu: E.menuBtn, time: E.spd };
     E.edge = h('div', { class: 'h3-edge', 'aria-hidden': 'true' });
     E.rotate = h('div', { class: 'h3-rotate' }, icon(ICON.rotate), h('p', null, 'Tourne ton téléphone : la course se joue en paysage.'));
     E.root = h('div', { class: 'h3', hidden: true }, E.edge, h('div', { class: 'h3-shade', 'aria-hidden': 'true' }), E.prof, E.after, E.infos, E.dialL, E.dialR, E.tl, ...Object.values(E.pops), E.tools, E.rotate);
@@ -307,7 +307,7 @@
   }
 
   /* ---------- les listes : classement, équipe, actions, menu ---------- */
-  /** Ouvre une liste ('rank', 'team', 'acts', 'menu', 'time') ; null ou celle qui est ouverte : ferme. */
+  /** Ouvre une liste ('rank', 'team', 'acts', 'cam', 'menu', 'time') ; null ou celle qui est ouverte : ferme. */
   function togglePop(which) {
     S.pop = which && S.pop !== which ? which : null;
     if (S.pop !== 'acts') S.actsFor = null;
@@ -319,8 +319,17 @@
     if (S.pop === 'acts') buildActs();
     else if (S.pop === 'team') buildTeam();
     else if (S.pop === 'menu') renderMenu();
+    else if (S.pop === 'cam') renderCam();
     else if (S.pop === 'time') buildTime();
     if (S.pop) { S.rankAt = 0; update(true); }
+  }
+
+  /** La vue a changé de caméra, de réglage ou de verrou : le bouton et la liste suivent. */
+  function renderCam() {
+    const V = PYR.view3d;
+    if (!E.cam || !V) return;
+    PYR.camMenu.mark(E.cam, V.cam || PYR.camMenu.EMPTY);
+    if (S.pop === 'cam') PYR.camMenu.fill(E.pops.cam, V, S.mode === 'phone', () => togglePop(null));
   }
 
   /** La liste des actions du coureur piloté ; near : ouverte par le compteur de gauche, juste au-dessus de lui (sinon sous la radio). */
@@ -425,7 +434,6 @@
       }));
     }
     if (V) {
-      box.append(row(ICON.cam, 'Caméra', kbd('C'), () => V.command('camera'), 'Changer de caméra : poursuite, large, TV, vue cycliste, drone (ou clic dans la vue)'));
       box.append(row(V.sound ? ICON.son : ICON.muet, 'Son', tag(V.sound ? 'Oui' : 'Non', V.sound), () => { V.toggleSound(); renderMenu(); }));
       if (!phone) box.append(row(ICON.win, 'Vue dans une autre fenêtre', null, go(V.openWindow), 'La vue 3D sur un second écran, ou un téléviseur devant le home-trainer'));
     }
@@ -1006,5 +1014,6 @@
   H.PCT_MAX = PCT_MAX;
   H.PCT_STEP = PCT_STEP;
   H.PRESETS = PRESETS;
+  H.cam = renderCam;
   PYR.hud3d = H;
 })(globalThis.PYR = globalThis.PYR || {});

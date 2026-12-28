@@ -28,7 +28,7 @@ test('écran de course : plein écran, avec le HUD superposé', () => {
 
 test('chargeur : un seul jeu, avec steer-input.js puis hud3d.js après les écrans de jeu ; steer.js avec le moteur', () => {
   const boot = read('Commun/js/boot.js');
-  assert.match(boot, /'Commun\/js\/jeu\/steer-input\.js', 'Commun\/js\/jeu\/hud3d\.js',\n  \];/);
+  assert.match(boot, /'Commun\/js\/jeu\/steer-input\.js', 'Commun\/js\/jeu\/cam-menu\.js', 'Commun\/js\/jeu\/hud3d\.js',\n  \];/);
   assert.match(boot, /^\s*jeu3dr: \{ dir: 'VirtualRide3DRealiste', ns: 'paceyourride\.jeu3dr', scripts: ENGINE\.concat\(SHARED_UI, GAME_UI\) \}/m);
   assert.doesNotMatch(boot, /jeu2d|jeu3d\b/);
   assert.ok(boot.indexOf('engine/steer.js') > 0 && boot.indexOf('engine/steer.js') < boot.indexOf('engine/peloton.js'));
@@ -262,7 +262,7 @@ test('vue 3D par-dessus la carte : trente envois et six rafraîchissements du HU
 });
 
 test('vitesse du temps : bouton, liste, touches + et −, et un choix par évènement dans les réglages', () => {
-  assert.match(HUD, /E\.tools = h\('div', \{ class: 'h3-tools' \}, E\.spd, E\.radio, E\.menuBtn\)/);
+  assert.match(HUD, /E\.tools = h\('div', \{ class: 'h3-tools' \}, E\.spd, E\.radio, E\.cam, E\.menuBtn\)/);
   assert.match(HUD, /k === '\+' \|\| k === '=' \|\| k === '-'/);
   assert.match(HUD, /if \(!s\.paused && \(s\.slowed \|\| s\.hold > 0\)\) \{ togglePop\(null\); T\.resumeSpeed\(\); \} else togglePop\('time'\);/);
   assert.match(HUD, /renderSpeed\(\);/);

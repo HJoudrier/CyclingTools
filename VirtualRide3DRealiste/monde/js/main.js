@@ -28,6 +28,7 @@ import { VRView } from './vr.js';
 import { Profiler, prepareShaders, bench } from './perf.js';
 import { HALL } from './quality.js';
 import { Velodrome } from './velodrome.js';
+import { memory, gestures } from './camera-hand.js';
 import { TrackDirector } from './velodrome-camera.js';
 import { TrackBridge } from './bridge-piste.js';
 import { TrackSound } from './velodrome-sound.js';
@@ -136,8 +137,7 @@ const App = {
     this.fauna.onCall = (kind, k) => this.feel.sound('cri', k, kind);
     $('m-creatures').checked = this.fauna.creatures;
     this.director = new Director(E, world);
-    const cam = Q.get('cam');
-    if (cam) this.director.set(cam);
+    this.keepCamera('pyr.camera.route');
     if (Q.get('wx')) world.atmo.setWeather(Q.get('wx'), true);
     // on attend que le terrain proche soit prêt (la caméra est déjà à sa place)
     const focus = this.driver.focus();
@@ -184,7 +184,7 @@ const App = {
     this.riders.addCrowd(world.hall.people());
     this.feel = new Feel(this);
     this.director = new TrackDirector(E, world);
-    if (Q.get('cam')) this.director.set(Q.get('cam'));
+    this.keepCamera('pyr.camera.piste');
     const focus = this.driver.focus();
     for (let i = 0; i < 3; i++) { this.director.update(1 / 60, focus); world.update(1 / 60, E.camera); }
     this.progress(0.8, 'Lumière…');
@@ -276,23 +276,56 @@ const App = {
     this._toastT = setTimeout(() => { el.classList.add('out'); setTimeout(() => { el.hidden = true; }, 400); }, ms || 2000);
   },
 
-  camera() {
+  /** La caméra, son réglage et le verrou de la dernière fois ; ?cam= l'emporte. */
+  keepCamera(key) {
+    const D = this.director, last = D.hand.keep(memory(key));
+    D.set(Q.get('cam') || last); D.hand.cam = D.id;
+  },
+
+  /** Caméra id ; sans id, la suivante (touche C, manette). */
+  camera(id) {
     if (!this.director) return;
-    if (this.vr.on) { this.vr.next(); return; }
-    this.director.next();
+    if (this.vr.on) { if (!id) this.vr.next(); return; }
+    if (id) this.director.set(id); else this.director.next();
+    this.director.hand.save(this.director.id);
+    this.cams();
     this.toast('🎥 ' + this.director.name(), 1100);
     if (this.driver.status) this.driver.status();
   },
 
+  /** Verrouiller l'angle de vue (on), ou revenir au plan d'origine de la caméra. */
+  lockCamera(on) { const D = this.director; if (!D) return; D.hand.locked = !!on; D.hand.save(); this.camChanged(); },
+  resetCamera() { const D = this.director; if (!D) return; D.hand.reset(); D.hand.save(); this.camChanged(); },
+  camChanged() { this.cams(); if (this.driver.status) this.driver.status(); },
+
+  /** Le menu des caméras de la vue seule (fenêtre à part, démonstration) ; dans une course, le HUD a le sien (Commun/js/jeu/cam-menu.js). */
+  cams() {
+    const D = this.director, box = $('c-list');
+    if (!D || $('cams').classList.contains('hidden')) return;
+    box.textContent = '';
+    for (const c of D.list) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = c.name; b.setAttribute('aria-pressed', String(c.id === D.id));
+      b.addEventListener('click', () => this.camera(c.id));
+      box.appendChild(b);
+    }
+    $('c-lock').checked = D.hand.locked; $('c-reset').disabled = !D.hand.moved;
+  },
+
   bindUi() {
+    const near = (f) => (...a) => { if (this.ready && this.director && !this.vr.on) f(this.director.hand, ...a); };
+    gestures(this.engine.renderer.domElement, { drag: near((h, ...a) => h.drag(...a)), pinch: near((h, k) => h.pinch(k)), end: near((h) => { h.save(); this.camChanged(); }) });
+    $('c-lock').addEventListener('change', (e) => this.lockCamera(e.target.checked));
+    $('c-reset').addEventListener('click', () => this.resetCamera());
+    $('c-close').addEventListener('click', () => $('cams').classList.add('hidden'));
     if (ANIME) $('ld-style').textContent = 'animée';
-    $('b-cam').addEventListener('click', () => this.camera());
+    $('b-cam').addEventListener('click', () => { $('menu').classList.add('hidden'); $('cams').classList.toggle('hidden'); this.cams(); });
     $('b-sound').addEventListener('click', () => { const on = !this.sound.on; if ('soundOn' in this.driver) this.driver.soundOn = on; this.setSound(on); });
     $('b-full').addEventListener('click', () => this.fullscreen());
     $('b-full').hidden = !document.documentElement.requestFullscreen;   // Safari sur iPhone n'a pas de plein écran pour une page
     // page cachée (appel, autre application) : le son se tait ; l'image s'arrête d'elle-même
     document.addEventListener('visibilitychange', () => this.sound.hush(document.hidden));
-    $('b-quality').addEventListener('click', () => $('menu').classList.toggle('hidden'));
+    $('b-quality').addEventListener('click', () => { $('cams').classList.add('hidden'); $('menu').classList.toggle('hidden'); });
     $('m-close').addEventListener('click', () => { $('menu').classList.add('hidden'); if (this.driver.post) this.driver.post({ type: 'settings', open: false }); });
     // style et qualité : le choix est gardé, puis le monde rechargé ; l'adresse ne doit plus imposer l'ancien
     const choice = (box, list, now, key, param) => {

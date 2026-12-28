@@ -36,6 +36,7 @@
   let sound = readSound();
   let winPlays = false;     // le son sort de la fenêtre à part : le cadre se tait, sinon tout s'entendrait en double
   const status = new Map(); // fenêtre → dernier état annoncé ('building', 'ready', 'error')
+  let cam = null;           // les caméras de la vue de la page, celle qu'elle montre, l'angle verrouillé ou non (cam-menu.js)
   let vrOk = false;         // la vue de la page a un casque de réalité virtuelle (WebXR)
 
   function readSound() { try { return localStorage.getItem(SOUND_KEY) !== '1'; } catch (e) { return true; } }
@@ -246,7 +247,7 @@
       sendSound(src);
     } else if (m.type === 'status') {
       status.set(src, String(m.state || ''));
-      if (frameEl && src === frameEl.contentWindow) vrOk = !!m.vr;
+      if (frameEl && src === frameEl.contentWindow) { vrOk = !!m.vr; cam = PYR.camMenu ? PYR.camMenu.read(m) : null; if (PYR.hud3d && PYR.hud3d.cam) PYR.hud3d.cam(); }
       if (m.state === 'error' && m.text) D.toast(`Vue 3D : ${String(m.text).slice(0, 160)}`, 'error');
       if (src === win && !!m.playing !== winPlays) { winPlays = !!m.playing; if (frameEl) sendSound(frameEl.contentWindow); }
       render();
@@ -348,5 +349,5 @@
   const vrSupported = () => vrOk && on() && stage;
   function enterVR() { if (frameEl && frameEl.contentWindow) post(frameEl.contentWindow, { type: 'cmd', cmd: 'vr' }); }
 
-  PYR.view3d = { isReady, covers, vrSupported, enterVR, V, urlOf, courseKey, courseMessage, ambianceOf, surfaceKind, surfacesOf, frameMessage, envAt, publish, toggleSound, setStage, openWindow, command, get sound() { return sound; }, get on() { return on(); } };
+  PYR.view3d = { isReady, covers, vrSupported, enterVR, V, urlOf, courseKey, courseMessage, ambianceOf, surfaceKind, surfacesOf, frameMessage, envAt, publish, toggleSound, setStage, openWindow, command, get cam() { return cam; }, get sound() { return sound; }, get on() { return on(); } };
 })(globalThis.PYR = globalThis.PYR || {});

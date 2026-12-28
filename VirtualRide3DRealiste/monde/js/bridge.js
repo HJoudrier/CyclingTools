@@ -6,10 +6,10 @@
      frame  : {t, k, run, me, riders: [{id, name, color, sex, kind, s, y, v, P, w, dr, st, fin, pl (place des trois premiers)}],
               cel (célébration du gagnant : celebrations.js), env: {hour, doy, T, rain, ws, wd, gust, rh, wet}}
      gear   : {gear}           (équipement du joueur : vélo, roues, position, tenue)
-     cmd    : {cmd: 'camera' | 'sound' | 'reroll' | 'hud', on}
+     cmd    : {cmd: 'camera' (id : cette caméra, sinon la suivante) | 'camlock' | 'camreset' | 'sound' | 'reroll' | 'hud', on}
    vue → PaceYourRide
      hello  : prête à recevoir le parcours (chaque seconde tant qu'il n'est pas arrivé)
-     status : {state: 'building' | 'ready' | 'error', seed, text, cam, sound}
+     status : {state: 'building' | 'ready' | 'error', seed, text, cam (rang), cams (caméras offertes), camId, camLock (angle verrouillé), camMoved (réglée à la main), sound}
      key    : {key, code, shift, ctrl, alt, meta} (touches renvoyées au jeu ; C change de caméra ici) */
 import { glide } from './attitude.js';
 import { posOf } from './rider-anim.js';
@@ -84,17 +84,15 @@ export class Bridge {
     window.addEventListener('message', (e) => this.onMessage(e));
     window.addEventListener('keydown', (e) => this.onKey(e), true);
     window.addEventListener('keyup', (e) => this.onKeyUp(e), true);
-    // un toucher bref sur la vue change de caméra ; le son ne démarre qu'après un geste
-    let down = null;
+    // le son ne démarre qu'après un geste ; les gestes sur la vue règlent la caméra (main.js, camera-hand.js)
+    let down = false;
     const canvas = this.app.engine.renderer.domElement;
     for (const t of ['touchend', 'click']) window.addEventListener(t, () => this.wakeSound(), true);
-    window.addEventListener('pointerdown', (e) => { this.wakeSound(); down = e.target === canvas ? { x: e.clientX, y: e.clientY, t: performance.now() } : null; });
-    window.addEventListener('pointerup', (e) => {
+    window.addEventListener('pointerdown', (e) => { this.wakeSound(); down = e.target === canvas; });
+    window.addEventListener('pointerup', () => {
       if (!down || !this.ready) return;
-      const tap = performance.now() - down.t < 350 && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 12;
-      down = null;
+      down = false;
       if (this.embedded) this.post({ type: 'touch' });      // la page profite du geste pour passer en plein écran (téléphone)
-      if (tap) this.app.camera();
     });
     this.app.setSound(false);
     this.app.sound.onState = () => this.status();
@@ -119,7 +117,7 @@ export class Bridge {
 
   status(extra) {
     const d = this.app.director;
-    this.post(Object.assign({ type: 'status', state: this.ready ? 'ready' : 'building', seed: this.seed, cam: d ? d.index : 0, sound: this.soundOn, playing: this.app.sound.playing, vr: this.app.vr.supported }, extra || {}));
+    this.post(Object.assign({ type: 'status', state: this.ready ? 'ready' : 'building', seed: this.seed, cam: d ? d.index : 0, cams: d ? d.list : [], camId: d ? d.id : '', camLock: !!d && d.hand.locked, camMoved: !!d && d.hand.moved, sound: this.soundOn, playing: this.app.sound.playing, vr: this.app.vr.supported }, extra || {}));
   }
 
   fail(text) { this.post({ type: 'status', state: 'error', text }); }
@@ -135,7 +133,9 @@ export class Bridge {
   }
 
   onCmd(m) {
-    if (m.cmd === 'camera') { if (this.ready) this.app.camera(); }
+    if (m.cmd === 'camera') { if (this.ready) this.app.camera(typeof m.id === 'string' ? m.id : undefined); }
+    else if (m.cmd === 'camlock') this.app.lockCamera(m.on);
+    else if (m.cmd === 'camreset') this.app.resetCamera();
     else if (m.cmd === 'vr') { if (this.ready) this.app.vr.enter({ quiet: true }).then((ok) => { if (!ok) this.armVR(true); }); }
     else if (m.cmd === 'sound') { this.soundOn = m.on === undefined ? !this.soundOn : !!m.on; this.app.setSound(this.soundOn); }
     else if (m.cmd === 'reroll') { if (this.course && !this.building) this.build(this.course, (this.seed + 7919) % 1000000); }

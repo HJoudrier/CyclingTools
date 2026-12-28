@@ -19,7 +19,7 @@
   const save = (patch) => { Object.assign(memo, patch); try { localStorage.setItem(KEY, JSON.stringify(memo)); } catch (e) { /* stockage indisponible */ } };
 
   /* ---------- la vue 3D ---------- */
-  const W = { el: null, ready: false, vr: false, course: null, frame: null, sound: (() => { try { return localStorage.getItem(MUTE) !== '1'; } catch (e) { return true; } })() };
+  const W = { el: null, ready: false, vr: false, cam: null, course: null, frame: null, sound: (() => { try { return localStorage.getItem(MUTE) !== '1'; } catch (e) { return true; } })() };
   const post = (m) => { if (W.el && W.el.contentWindow) W.el.contentWindow.postMessage(Object.assign({ pyr3d: 1 }, m), '*'); };
   function openView() {
     W.el = D.h('iframe', { class: 'v3d-frame', title: 'Le vélodrome en 3D', src: `${PYR.root}VirtualRide3DRealiste/monde/index.html?pyr&piste=1${G.p.vr ? '&vr=1' : ''}`, allow: 'autoplay; fullscreen; xr-spatial-tracking; gamepad' });
@@ -35,7 +35,7 @@
     const m = e.data;
     if (!m || m.pyr3d !== 1 || !W.el || e.source !== W.el.contentWindow) return;
     if (m.type === 'hello') { document.body.removeAttribute('data-h3-monde'); W.ready = false; if (W.course) { post(W.course); if (W.frame) post(W.frame); } post({ type: 'cmd', cmd: 'sound', on: W.sound }); }
-    else if (m.type === 'status') { W.vr = !!m.vr; if (m.state === 'error' && m.text) D.toast(`Vue 3D : ${String(m.text).slice(0, 160)}`, 'error'); if ((m.state === 'ready' || m.state === 'error') && !W.ready) { W.ready = true; begin(); } }
+    else if (m.type === 'status') { W.vr = !!m.vr; W.cam = PYR.camMenu.read(m); H.cam(); if (m.state === 'error' && m.text) D.toast(`Vue 3D : ${String(m.text).slice(0, 160)}`, 'error'); if ((m.state === 'ready' || m.state === 'error') && !W.ready) { W.ready = true; begin(); } }
     else if (m.type === 'toast' && typeof m.text === 'string') D.toast(m.sub ? `${m.text.slice(0, 120)} · ${String(m.sub).slice(0, 160)}` : m.text.slice(0, 120), null, 2200);
     else if (m.type === 'celebration') D.toast(`Célébration : ${String(m.text).slice(0, 80)}`, null, 4000);
     else if (m.type === 'settings' && !m.open) document.body.removeAttribute('data-h3-monde');
@@ -46,7 +46,7 @@
     else if (m.type === 'vr') { G.vr = I.vrOn = !!m.on; if (m.on && G.helmet) { G.helmet = false; G.paused = false; G.last = performance.now(); } }
   }
   PYR.view3d = {
-    on: true, isReady: () => W.ready, vrSupported: () => W.vr, enterVR: () => post({ type: 'cmd', cmd: 'vr' }), command: (cmd, x) => post(Object.assign({ type: 'cmd', cmd }, x || {})), get sound() { return W.sound; },
+    on: true, isReady: () => W.ready, vrSupported: () => W.vr, enterVR: () => post({ type: 'cmd', cmd: 'vr' }), command: (cmd, x) => post(Object.assign({ type: 'cmd', cmd }, x || {})), get cam() { return W.cam; }, get sound() { return W.sound; },
     toggleSound() { W.sound = !W.sound; try { if (W.sound) localStorage.removeItem(MUTE); else localStorage.setItem(MUTE, '1'); } catch (e) { /* stockage indisponible */ } post({ type: 'cmd', cmd: 'sound', on: W.sound }); },
   };
   function wakeSound() { if (!W.sound || !W.el) return; try { const A = W.el.contentWindow.VR3R; if (A && A.driver && A.driver.wakeSound) A.driver.wakeSound(); } catch (e) { /* vue pas encore là */ } }

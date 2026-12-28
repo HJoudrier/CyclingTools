@@ -16,6 +16,7 @@
    l'image est oublié). */
 import * as THREE from 'three';
 import { Spring, Trauma, sway } from './camkit.js';
+import { Hand } from './camera-hand.js';
 import { fovOf, focalOf, PhotoCamera, SENSOR_H } from './post/photo.js';
 
 export const CAMERAS = [
@@ -52,7 +53,7 @@ const STAND_FWD = 0.13;
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const _a = {}, _b = {};
-const _t = new THREE.Vector3(), _d = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+const _s = new THREE.Vector3(), _t = new THREE.Vector3(), _d = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 
 export class Director {
   constructor(engine, world) {
@@ -61,6 +62,7 @@ export class Director {
     this.cam = engine.camera;
     this.photo = engine.photo || new PhotoCamera();
     this.index = 0;
+    this.hand = new Hand();                                     // l'angle et la distance réglés par le joueur
     this.pos = new THREE.Vector3();
     this.look = new THREE.Vector3();
     this.cut = true;
@@ -83,6 +85,8 @@ export class Director {
   get mode() { if (this.scene) return this.scene; const m = CAMERAS[this.index].id; return m === 'auto' ? this.autoMode : m; }
   get fov() { return this.cam.fov; }
   name() { return CAMERAS[this.index].name; }
+  get id() { return CAMERAS[this.index].id; }
+  get list() { return CAMERAS; }
 
   /**
    * Plan de l'arrivée : 'face' (star : le coureur filmé), 'line' (la ligne, vue de l'après) ou null (la caméra du joueur). Le joueur qui change de caméra
@@ -96,8 +100,8 @@ export class Director {
   }
 
   next() { if (this.scene) { this.scene = this.star = null; this.refused = true; this._cut(); return; } this.index = (this.index + 1) % CAMERAS.length; this._cut(); this.autoT = 0; }
-  set(id) { const i = CAMERAS.findIndex((c) => c.id === id); if (i >= 0) { this.index = i; this._cut(); this.autoT = 0; } }
-  _cut() { this.cut = true; this.road = null; }
+  set(id) { const i = CAMERAS.findIndex((c) => c.id === id); if (i >= 0) { if (this.scene) { this.scene = this.star = null; this.refused = true; } this.index = i; this._cut(); this.autoT = 0; } }
+  _cut() { this.cut = true; this.road = null; this.hand.cut(); }
 
   /** Choc (chute, bordure, nid-de-poule, coup de sprint) : 0,2 discret, 1 violent. */
   impulse(force) { this.trauma.add(force); }
@@ -378,9 +382,14 @@ export class Director {
       look.set(px + rx * -this.side * 0.8, py + 1.2, pz + rz * -this.side * 0.8);
     }
 
+    // l'angle et la distance choisis par le joueur
+    const mine = this.hand.step(this.scene ? 'scene' : this.id === 'auto' ? 'auto' : mode, mode, fresh, dt);
+    mm = this.hand.apply(tgt, look, _s.set(px, py + 1, pz), mm);
+    if (mine && sharp) sharp = Math.hypot(look.x - tgt.x, look.z - tgt.z);
+
     // ni sous le terrain ni sous la route ; le relief ne cache pas le coureur (vérifié quatre fois par seconde)
     const gy = this.ground(tgt.x, tgt.z);
-    const clear = mode === 'heli' ? 45 : 0.55;
+    const clear = mode === 'heli' && !mine ? 45 : 0.55;
     if (tgt.y < gy + clear) tgt.y = gy + clear;
     this._los -= dt;
     if (fresh || this._los <= 0) { this._los = 0.25; this._lift = mode === 'rider' || mode === 'roadside' || mode === 'line' ? 0 : Math.min(90, this.blocked(tgt.x, tgt.y, tgt.z, px, py + 1.2, pz, mode === 'heli' ? 18 : 0)); }
