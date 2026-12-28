@@ -47,7 +47,7 @@ test('écran de jeu : un choix « Tenue, vélo », et la vue 3D seulement tant q
   const J = read('Jouer/jouer.js');
   assert.match(J, /const TILES = \['route', 'coureur', 'materiel',/);
   assert.match(J, /const on = S\.tab === 'materiel' && !S\.frame;/);
-  assert.match(J, /if \(!on\) \{ if \(V3\.frame\)/);
+  assert.match(J, /if \(!on\) \{ if \(V3\.box\) closeShowroom\(\)/);
 });
 
 test('matériel : chaque article a son image, dans les deux styles, et l\'écran de jeu la montre sans attendre la 3D', () => {
