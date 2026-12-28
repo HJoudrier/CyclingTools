@@ -384,7 +384,7 @@
     const box = E.pops.team;
     D.clear(box);
     E.mates = [];
-    box.append(h('div', { class: 'h3-pophead' }, T.fem() ? 'Touche une coureuse pour la piloter, le casque pour lui donner un ordre' : 'Touche un coureur pour le piloter, le casque pour lui donner un ordre'));
+    box.append(h('div', { class: 'h3-pophead' }, (T.fem() ? 'Touche une coureuse pour la piloter' : 'Touche un coureur pour le piloter') + (G.finished ? '' : ', le casque pour lui donner un ordre')));
     for (const r of G.team ? G.team.own : []) {
       const ph = tint(h('span', { class: 'tg-photo h3-photo' }, initials(r.name)), r.color || G.team.teams[0].color);
       const m = { r, sub: h('small'), aer: h('i', { class: 'e' }), ana: h('i', { class: 'w' }) };
@@ -405,7 +405,7 @@
       m.ana.style.width = (U.clamp(r.st.wbal / Math.max(1, Sim.w0Of(r.ctx, r.st)), 0, 1) * 100).toFixed(0) + '%';
       m.el.classList.toggle('on', me);
       m.el.disabled = !!r.finished;
-      m.order.hidden = me || !!r.finished;
+      m.order.hidden = me || !!r.finished || G.finished;
     }
   }
 
@@ -463,6 +463,7 @@
     E.after.hidden = !on;
     E.root.toggleAttribute('data-after', on);
     if (!on) return;
+    if (S.pop === 'acts') togglePop(null);
     const x = T.afterInfo(), k = Math.round(x.k), left = x.total - x.in;
     txt(E.afterTxt, x.total < 2 ? 'Arrivée !' : [`${x.in} ${x.in > 1 ? 'arrivés' : 'arrivé'} sur ${x.total}`, left && x.next < 3600 ? `prochain dans ${U.fmtClock(Math.max(0, Math.round(x.next)))}` : '', k > 1 ? `temps ×${k}` : ''].filter(Boolean).join(' · '));
   }
@@ -971,6 +972,9 @@
   H.refresh = () => update(true);
 
   /** Arrivée : le menu s'ouvre sur le résultat (Rejouer, Quitter). */
+  /** Vrai pendant que le joueur choisit un coureur de son équipe. */
+  H.choosing = () => S.pop === 'team';
+
   H.finished = function () {
     update(true);              // le bandeau de l'attente s'en va
     if (S.menu && !S.menu.closed) S.menu.close();

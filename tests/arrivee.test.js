@@ -31,7 +31,7 @@ function arrive(o = {}) {
   T.hook((f) => paints.push(f), () => { seen.results++; });
   while (!me.finished && race.t < 7200) { Race.step(race); T.trackArrivals(); }
   G.finished = true; G.after = { k: 1, slot: {} };
-  return { T, G, race, me, course, paints, seen };
+  return { T, G, race, me, course, paints, seen, env };
 }
 
 test('arrivée : la course continue jusqu\'au dernier, plus vite dans les creux, puis les résultats s\'ouvrent', () => {
@@ -77,4 +77,21 @@ test('arrivée en direct : jamais accélérée, les autres joueurs s\'arrêtent 
   Object.assign(foe, { finished: true, time: x.me.time + 95, s: 6000, v: 0 });
   x.T.liveAfter(t + 92); assert.equal(Ro.place(x.G.roll, 'live-z'), 2); assert.ok(Ro.at(x.G.roll, 'live-z', 1).v > 3, 'il roule encore, à la vitesse d\'avant la ligne');
   x.T.liveAfter(t + 150); assert.ok(!x.G.after && x.seen.results === 1);
+});
+
+test('équipe : à l\'arrivée du coureur piloté, on reste sur lui ; un équipier se reprend par le menu, et la course se rejoue avec lui', () => {
+  const x = arrive({ bots: 8, power: 1.15 }), { T, G, race } = x, mate = race.riders.find((r) => !r.finished);
+  G.team = { own: [x.me, mate] };
+  // rien ne change de coureur tout seul, ni dans la boucle de course ni à l'arrivée
+  const frame = SRC.slice(SRC.indexOf('    frame(now, noLoop) {'), SRC.indexOf('    /** ', SRC.indexOf('    frame(now, noLoop) {'))), finish = SRC.slice(SRC.indexOf('    finish() {'), SRC.indexOf('/* ---------- après la ligne'));
+  assert.doesNotMatch(frame + finish, /switchRider\(/); assert.doesNotMatch(SRC, /teamAdvance/);
+  for (let n = 0; n < 200; n++) T.afterFrame(0, 0.05);
+  assert.equal(G.me, x.me); assert.ok(G.after && G.finished);
+  // la liste de l'équipe ouverte : le temps ne file pas
+  for (let n = 0; n < 400 && !Ro.parked(G.roll, 'me'); n++) T.afterFrame(0, 0.05);
+  x.env.PYR.hud3d = { choosing: () => true }; assert.equal(T.afterPace(), 1); x.env.PYR.hud3d = undefined;
+  let loops = 0; globalThis.requestAnimationFrame = () => { loops++; };
+  try { T.resume(); } finally { delete globalThis.requestAnimationFrame; }
+  assert.ok(!G.after && !G.finished && G.running && loops === 1); assert.ok(Ro.at(G.roll, 'me', 1), 'l\'arrivé reste arrêté après la ligne');
+  const sw = SRC.slice(SRC.indexOf('    switchRider(id) {'), SRC.indexOf('      G.me = r; G.ctx')); assert.match(sw, /if \(r\.finished\)[\s\S]*if \(G\.after\) T\.resume\(\);/);
 });

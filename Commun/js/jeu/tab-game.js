@@ -834,7 +834,6 @@
       let n = 0;
       while (G.acc >= 1 && !G.st.finished && n < 400) {
         T.stepOnce(); G.acc -= 1; n++;
-        if (G.team && G.st.finished) T.teamAdvance();   // le coureur piloté est arrivé : on prend la main sur un équipier encore en course
         if (performance.now() > deadline) break;
         if (performance.now() < G.slow.holdUntil) { G.acc = Math.min(G.acc, 0.99); break; } // une pause vient de commencer
         if (T.effScale(base) < scale) { G.acc = Math.min(G.acc, 0.99); break; }       // retour à ×1 : on ne rattrape pas le temps accéléré
@@ -2232,7 +2231,7 @@
     },
 
     /**
-     * Le joueur a passé la ligne (en équipe : son dernier coureur). Son temps est enregistré tout de suite ; la course continue à l'écran (afterFrame) :
+     * Le coureur piloté a passé la ligne ; on reste sur lui. Son temps est enregistré tout de suite ; la course continue à l'écran (afterFrame) :
      * il célèbre, s'arrête plus loin, et les autres finissent. Les résultats de tous viennent à la fin (settle).
      */
     finish() {
@@ -2250,7 +2249,11 @@
       const b = $('#hud-banner');
       b.hidden = false; b.textContent = `Arrivée : ${U.fmtClock(st.tFinish)}`; b.classList.add('info');
       setStatus('Arrivée ! La course continue jusqu\'au dernier.');
-      if (G.team) return;                        // classement par équipes et résultats de tous : à la fin
+      if (G.team) {                              // classement par équipes et résultats de tous : à la fin
+        // on reste sur lui : c'est au joueur de prendre un équipier, par le menu du coureur (switchRider)
+        if (G.team.own.some((r) => !r.finished)) D.toast(`${me.name} est arrivé. Pour piloter un équipier encore en course, touche son nom en haut de l'écran.`);
+        return;
+      }
       const time = st.tFinish;
       const entry = T.entry();
       const S = me.stats;
@@ -2325,8 +2328,20 @@
       return { in: got, total: rs.length + rivals.length, next, k: G.after ? G.after.k : 1 };
     },
 
-    /** Vitesse du temps du moment : les creux passent vite, les arrivées à ×1. */
+    /** En équipe, un équipier encore en course est repris pendant l'attente : la course se rejoue avec lui, jusqu'à son arrivée. */
+    resume() {
+      G.after = null; G.finished = false; G.running = true;
+      G.acc = Math.min(G.acc, 0.99);
+      $('#g-pause').disabled = false;
+      $('#hud-banner').hidden = true;
+      setStatus('');
+      G.last = performance.now();
+      requestAnimationFrame((t) => T.frame(t));  // la boucle de l'attente s'arrête d'elle-même (frame)
+    },
+
+    /** Vitesse du temps du moment : les creux passent vite, les arrivées à ×1 ; ×1 aussi pendant qu'on choisit un équipier. */
     afterPace() {
+      if (G.team && PYR.hud3d && PYR.hud3d.choosing()) return 1;
       const x = T.afterInfo(), R = G.roll;
       return Ro.pace({ me: Ro.parked(R, meId()), next: x.next, since: R.t - R.last, rolling: Ro.rolling(R), live: G.mode === 'live' });
     },
@@ -2347,8 +2362,14 @@
 
     /** Tout le monde est arrivé et s'est arrêté (ou, au bout d'une heure de course, plus personne n'arrivera). */
     afterDone() {
-      const R = G.roll, since = R.t - R.last;
-      return Ro.parked(R, meId()) && (T.afterInfo().next === Infinity ? !Ro.rolling(R) || since > 25 : G.mode !== 'live' && since > 3600);
+      const R = G.roll, since = R.t - R.last, A = G.after;
+      if (!Ro.parked(R, meId())) return false;
+      // la vue 3D montre encore le gagnant arrivé bien avant, qui refait sa célébration (monde/js/bridge.js, finale)
+      if (PYR.view3d && G.me.time - R.list.reduce((m, e) => Math.min(m, e.time), Infinity) > 20) {
+        if (!A.stopAt) A.stopAt = performance.now();
+        if (performance.now() - A.stopAt < 8500) return false;
+      }
+      return (T.afterInfo().next === Infinity ? !Ro.rolling(R) || since > 25 : G.mode !== 'live' && since > 3600);
     },
 
     /** En direct : l'heure est la même pour tous, la suite avance avec elle. Elle continue derrière les résultats. */
@@ -2424,6 +2445,7 @@
       const r = race.riders.find((x) => x.id === id && x.own);
       if (!r || r === G.me) return false;
       if (r.finished) { D.toast(`${r.name} est déjà arrivé.`); return false; }
+      if (G.after) T.resume();
       // ce qu'on affichait pour celui qu'on quitte (courbe de puissance, moyennes lissées) est gardé pour son retour
       G.saved[G.me.id] = { pHist: G.pHist, savedHist: G.savedHist, cmd: G.cmd };
       // Course 3D : celui qu'on quitte garde sa tactique et son effort (ordre), celui qu'on prend reprend son ordre en cours
@@ -2467,15 +2489,6 @@
       return false;
     },
 
-    /** Le coureur piloté est arrivé : on prend la main sur l'équipier encore en course qui est le plus près de l'arrivée (aucun : la course d'équipe est finie). */
-    teamAdvance() {
-      const left = G.team.own.filter((r) => !r.finished);
-      if (!left.length) return false;
-      left.sort((a, b) => b.st.s - a.st.s);
-      const done = G.me;
-      if (T.switchRider(left[0].id)) D.toast(`${done.name} est arrivé : tu prends la main sur ${left[0].name}.`);
-      return true;
-    },
 
     get state() { return G; },
   };

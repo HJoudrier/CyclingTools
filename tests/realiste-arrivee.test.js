@@ -75,10 +75,13 @@ test('caméra de l\'arrivée : sur le gagnant, puis la ligne ; changer de camér
   const B = Object.assign(new Function(`return { ${src.slice(i, j).trim()} };`)(), { app: { director: D, vr: { on: false } }, me, list: [me, win, last] });
   const go = (T) => { for (let t = 0; t < T; t += 0.05) { win.again = false; B.finale(0.05); } };
   go(1); assert.equal(D.scene, null, 'en course : la caméra du joueur');
-  me.fin = true; let asked = 0; for (let t = 0; t < 2; t += 0.05) { win.again = false; B.finale(0.05); if (win.again) asked++; }
-  assert.equal(D.scene, 'face'); assert.equal(D.star, win); assert.equal(asked, 1, 'le gagnant refait sa célébration, une fois');
+  me.fin = true; go(6); assert.equal(D.scene, null, 'arrivé sans gagner : on reste sur lui tant qu\'il roule'); assert.ok(!B.end.again);
+  me.v = 0; let asked = 0; for (let t = 0; t < 2; t += 0.05) { win.again = false; B.finale(0.05); if (win.again) asked++; }
+  assert.equal(D.scene, 'face'); assert.equal(D.star, win); assert.equal(asked, 1, 'une fois arrêté : le gagnant refait sa célébration, une fois');
   go(9); assert.equal(D.scene, 'line'); last.fin = true; go(1); assert.equal(D.scene, 'face', 'plus personne à attendre : retour sur le gagnant');
   D.next(); go(3); assert.equal(D.scene, null, 'le joueur garde sa caméra');
   me.fin = false; go(0.2); me.fin = true; B.app.vr.on = true; go(5); assert.equal(D.scene, null);
-  B.app.vr.on = false; me.pl = 1; win.pl = 2; go(1); assert.equal(D.star, me, 'il a gagné : la caméra est sur lui dès la ligne');
+  B.app.vr.on = false; me.pl = 1; win.pl = 2; me.v = 12; go(0.1); assert.equal(D.star, me, 'il a gagné : la caméra est sur lui dès la ligne');
+  // un équipier repris pendant l'attente : la caméra de course revient avec lui
+  B.me = last; last.fin = false; go(0.1); assert.equal(D.scene, null);
 });

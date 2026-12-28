@@ -265,20 +265,20 @@ export class Bridge {
   }
 
   /**
-   * Après l'arrivée du joueur : la caméra passe de face, sur lui s'il a gagné, sinon sur le gagnant (qui refait sa célébration s'il l'avait finie), puis se
-   * tourne vers la ligne pour les suivants. Dans un casque, elle ne bouge pas ; changer de caméra rend la main (cameras.js, play).
+   * Après l'arrivée du joueur : s'il a gagné, la caméra le prend de face ; sinon elle reste sur lui jusqu'à son arrêt, puis va au gagnant (qui refait sa
+   * célébration s'il l'avait finie). Ensuite elle se tourne vers la ligne pour les suivants. Dans un casque, elle ne bouge pas ; changer de caméra rend la main (cameras.js, play).
    */
   finale(dt) {
     const D = this.app.director, me = this.me;
     if (!D || !D.play) return;
     if (!me || !me.fin || (this.app.vr && this.app.vr.on)) { this.end = null; D.play(null); return; }
-    const E = this.end || (this.end = { t: 0, again: false }), was = E.t, won = me.pl === 1;
+    const E = this.end || (this.end = { t: 0, again: false }), won = me.pl === 1;
     E.t += dt;
-    const hero = won ? me : this.list.find((c) => c.pl === 1), from = won ? 0 : 1.2, more = this.list.some((c) => !c.fin && c.kind !== 'ghost');
-    if (hero && !won && was < from && E.t >= from) hero.again = true;
-    if (hero && E.t < from) return;
+    if (won) E.from = 0; else if (E.from === undefined) { if (me.v > 0.1) return; E.from = E.t; }     // pas gagné : on reste sur lui jusqu'à son arrêt
+    const hero = won ? me : this.list.find((c) => c.pl === 1), from = E.from, more = this.list.some((c) => !c.fin && c.kind !== 'ghost');
+    if (hero && !won && !E.again) { E.again = true; hero.again = true; }
     const busy = hero && (E.t < from + (won ? 10 : 8.5) || (won && me.v > 0.1));
-    if (busy || (hero && !more)) D.play('face', hero); else if (more && E.t > 5) D.play('line');
+    if (busy || (hero && !more)) D.play('face', hero); else if (more) D.play('line');
   }
 
   focus() {
