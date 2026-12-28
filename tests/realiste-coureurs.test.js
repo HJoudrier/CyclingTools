@@ -240,3 +240,21 @@ test('matériel : aucune marque, le nom du jeu sur le vélo et la tenue, la haut
     b.front.computeBoundingBox(); assert.ok(Math.abs(b.front.boundingBox.min.y + b.layout.frontAxle.y) < 0.002, 'le pneu touche le sol');
   }
 });
+
+test('coureurs hors champ : ni devant, ni au bord, ni dans un lac miroir, on ne les dessine pas ; les autres toujours', async () => {
+  const { inView, mirrorLevel } = await load('riders.js'), THREE = await import('three');
+  const cam = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 2000), F = new THREE.Frustum(), V = new THREE.Vector3();
+  const look = (y, ty) => { cam.position.set(0, y, 0); cam.lookAt(0, ty, -20); cam.updateMatrixWorld(); F.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); };
+  look(1.6, 1.4);
+  assert.ok(inView(F, 0, 0, -10)); assert.ok(!inView(F, 0, 0, 10)); assert.ok(!inView(F, 0, 0, 3)); assert.ok(!inView(F, 40, 0, -10));
+  // rien de visible n'est écarté : un point du coureur (jusqu'aux bras levés) ou de son vélo dans l'image suffit à le garder
+  let shown = 0, hidden = 0;
+  for (let x = -30; x <= 30; x += 0.7) for (let z = -40; z <= 8; z += 0.9) {
+    let on = false; for (const [dx, dy, dz] of [[0, 0, -0.95], [0, 0, 0.95], [0.85, 2.3, 0], [-0.85, 2.3, 0], [0.9, 1.4, 0], [-0.9, 1.4, 0]]) if (F.containsPoint(V.set(x + dx, dy, z + dz))) on = true;
+    if (on) { shown++; assert.ok(inView(F, x, 0, z), `${x} ${z}`); } else if (!inView(F, x, 0, z)) hidden++;
+  }
+  assert.ok(shown > 500 && hidden > 1000);
+  // la caméra regarde l'eau : le coureur sur la berge est au-dessus du cadre, son reflet est dedans
+  look(4, -16); assert.ok(!inView(F, 0, 8, -8)); assert.ok(inView(F, 0, 8, -8, 2)); assert.ok(!inView(F, 0, 8, 12, 2));
+  assert.equal(mirrorLevel(null), null); assert.equal(mirrorLevel({ on: false }), null); assert.equal(mirrorLevel({ on: true, uniforms: { uMiroir: { value: { x: 412 } } } }), 412);
+});

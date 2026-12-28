@@ -176,7 +176,7 @@ export class Riders {
     this.bodyMat = bm.material; this.bodyDepth = bm.depth;
     this.bikeMat = km.material; this.bikeDepth = km.depth;
     this.state = new Map();      // id → état d'animation
-    this.kept = null; this.pace = 1;
+    this.kept = null; this.pace = 1; this.onlySeen = true;      // onlySeen : ne dessiner que les coureurs dans le champ (coupé par les mesures)
     this.list = [];
     this.meId = null;
     this.me = opts.me || {};
@@ -189,7 +189,7 @@ export class Riders {
     this._pq = {}; this._pq2 = {}; this._near = new Float32Array(16);
     this._ctx = { cp: 280, grade: 0, kappa: 0, ahead: 0, wet: 0, feed: false, win: 0, toLine: 1e9, cel: undefined, ally: false, flat: false, bottle: true, fixed: false };
     // voile des rayons lancés (roues proches)
-    this.veil = new Batch(this.group, veilGeometry(), veilMaterial(E), null, 48, [['aSpin', 4]]);
+    this.veil = new Batch(this.group, veilGeometry(), veilMaterial(E), null, MAXR * 2, [['aSpin', 4]]);      // une place par roue : sans son voile, une roue lancée n'a plus de rayons
     this.veil.mesh.castShadow = this.veil.mesh.receiveShadow = false;
     if (E.addTransparent) E.addTransparent(this.veil.mesh);
     // phare du joueur : il éclaire la route la nuit (sans ombre ; allumé au crépuscule)
@@ -367,8 +367,9 @@ export class Riders {
       for (let k = 0; k < D.near; k++) if (n < N[k]) { N.copyWithin(k + 1, k, D.near - 1); N[k] = n; break; }
     }
     const nearest = N[D.near - 1];
-    // moteur léger : dans un peloton serré, la moitié des coureurs est derrière la caméra ; ils gardent leur pose et leur ombre, sans être dessinés
-    if (cull) { camera.updateMatrixWorld(); FRUSTUM.setFromProjectionMatrix(_f.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); }
+    // dans un peloton serré, la moitié des coureurs est derrière la caméra ; ils gardent leur pose et leur ombre, sans être dessinés
+    const only = this.onlySeen && !!this.engine.Q, lake = only ? mirrorLevel(this.engine.mirror) : null;
+    if (only) { camera.updateMatrixWorld(); FRUSTUM.setFromProjectionMatrix(_f.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); }
     let row = 0;
     for (const o of list) {
       if (row >= MAXR) break;
@@ -426,7 +427,7 @@ export class Riders {
       const sun = this.engine.csm && !(o._d > D.shade && !isMe) && this.engine.csm.mask(x, y + 0.9, z, 1.2);
       /* --- niveau de détail : d'après la distance, avec une marge ; l'ancien et le nouveau se fondent en un tiers de seconde (bascule nette dans les paliers légers) --- */
       const V = a.body, K = a.bike, d = o._d;
-      const seen = !cull || isMe || FRUSTUM.intersectsSphere(BALL.set(this._p2.set(x, y + 0.85, z), 1.9));
+      const seen = !only || isMe || inView(FRUSTUM, x, y, z, lake);
       a.seen = seen; V.aWho[0] = row;
       if (isMe) { V.aWho[1] = 1; M.fine.push(this._m, V); }
       else {
@@ -519,6 +520,18 @@ export class Riders {
 }
 
 const FRUSTUM = new THREE.Frustum(), BALL = new THREE.Sphere(), _f = new THREE.Matrix4();
+
+/** Altitude du lac qui sert de miroir en ce moment (js/mirror.js), ou null. */
+export const mirrorLevel = (m) => (m && m.on ? m.uniforms.uMiroir.value.x : null);
+
+/** Un coureur et son vélo, roues posées en (x, y, z), sont-ils dans le champ ? lake : altitude d'un lac miroir, où leur reflet peut se voir sans eux. */
+export function inView(frustum, x, y, z, lake = null) {
+  BALL.center.set(x, y + 0.85, z); BALL.radius = 1.9;
+  if (frustum.intersectsSphere(BALL)) return true;
+  if (lake === null) return false;
+  BALL.center.y = 2 * lake - BALL.center.y;
+  return frustum.intersectsSphere(BALL);
+}
 const clampV = (x, m) => Math.max(-m, Math.min(m, x));
 
 function accentOf(c, h) {

@@ -161,6 +161,8 @@ La **résolution adaptative** (case du menu ⚙️) vise 60 images par seconde e
 
 ## Chargement
 
+**Hors du champ, on ne dessine pas.** Terrain, plantes, objets, public, animaux et coureurs qui sortent de l'image ne sont pas envoyés à la carte graphique, à toutes les qualités ; leur ombre l'est si elle peut s'y voir. Un coureur caché garde sa pose, prête pour l'image où il revient, et il est dessiné si son reflet se voit dans un lac miroir (`inView`, `riders.js`). À 176 coureurs en Haute : de 18 à 32 % de triangles en moins selon la caméra, pour la même image. `VR3R.riders.onlySeen = false` coupe ce tri pour les coureurs, le temps d'une mesure.
+
 Le terrain se calcule dans plusieurs fils (`js/terrain-worker.js`). Les figures longues à fabriquer (corps des coureurs, public, arbres) le sont dans un autre (`js/figure-worker.js`), pendant que la page prépare le terrain et les textures. Elles sont gardées dans le navigateur (IndexedDB, base `pyr.realiste.figures`, environ 16 Mo en qualité Mobile, 40 figures au plus) : au lancement suivant, elles ne sont pas refaites. Sans fil ou sans stockage, la page les fabrique elle-même.
 
 Après une retouche du code de ces figures, `node VirtualRide3DRealiste/monde/tools/figure-version.mjs` change leur version ; sinon les joueurs garderaient les anciennes. `tests/realiste-figures.test.js` échoue tant que ce n'est pas fait.
