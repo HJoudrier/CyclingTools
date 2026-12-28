@@ -43,19 +43,21 @@ html, body { height: 100%; overflow: hidden; background: #0d0f14; -webkit-user-s
 body[data-race="phone"] .hp-side { top: calc(max(8px, env(safe-area-inset-top)) + 50px); }
 .hp-side .toast { background: rgba(14, 17, 22, .86); color: #fff; box-shadow: none; } .hp-side .toast.error { background: #c9353a; }
 
-/* monter, descendre : les deux moitiés du compteur de gauche */
-.hp-lats { position: absolute; left: 50%; top: 50%; width: 70%; height: 70%; transform: translate(-50%, -50%); display: grid; grid-template-rows: 1fr 1fr; gap: 3px; }
-.h3 .hp-lat { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; border: 2px solid rgba(255, 255, 255, .3); background: var(--h3-bg); font-size: max(12px, var(--d) * .078); font-weight: 800; touch-action: none; }
-.hp-lat .h3-ico { width: calc(var(--d) * .13); height: calc(var(--d) * .13); stroke-width: 3; }
-.hp-monter { border-radius: 999px 999px 8px 8px; } .hp-descendre { border-radius: 8px 8px 999px 999px; flex-direction: column-reverse !important; }
-.h3 .hp-lat.on { background: var(--h3-effort); color: #111; }
+/* la hauteur sur la piste : un manche au milieu du compteur de gauche (--u : de −1, descendre, à 1, monter) */
+.hp-manche { --u: 0; position: absolute; left: 50%; top: 50%; width: 72%; height: 72%; transform: translate(-50%, -50%); box-sizing: border-box; border: 2px solid rgba(255, 255, 255, .3); border-radius: 50%; background: var(--h3-bg); cursor: grab; pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.hp-manche.on { border-color: var(--h3-effort); }
+.hp-manche .h3-ico { position: absolute; top: 50%; left: 5%; width: calc(var(--d) * .13); height: calc(var(--d) * .13); transform: translateY(-50%); stroke-width: 3; pointer-events: none; }
+.hp-manche .h3-ico + .h3-ico { left: auto; right: 5%; }
+.hp-boule { position: absolute; left: 50%; top: 45%; width: 42%; height: 42%; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .45), inset 0 0 0 calc(var(--d) * .035) #fff, inset 0 0 0 calc(var(--d) * .045) rgba(17, 17, 17, .25); transform: translate(calc(-50% + var(--u) * var(--d) * .19), -50%); pointer-events: none; }
+.hp-manche.on .hp-boule { background: var(--h3-effort); box-shadow: 0 2px 6px rgba(0, 0, 0, .45), inset 0 0 0 calc(var(--d) * .035) var(--h3-effort), inset 0 0 0 calc(var(--d) * .045) rgba(17, 17, 17, .35); }
+.hp-mot { position: absolute; left: 0; right: 0; bottom: 9%; text-align: center; font-size: max(11px, var(--d) * .078); font-weight: 800; line-height: 1; pointer-events: none; }
 .h3 .hp-auto { position: absolute; left: 0; bottom: calc(100% + 6px); min-height: 40px; padding: 0 13px; display: flex; align-items: center; gap: 7px; border: 1px solid var(--h3-line); border-radius: 12px; background: var(--h3-bg); font-size: 14px; font-weight: 700; white-space: nowrap; }
 .h3 .hp-auto[aria-pressed="true"] { border-color: var(--h3-effort); color: var(--h3-effort); }
 .h3[data-mode="phone"] .hp-auto { min-height: 36px; font-size: 13px; }
 .h3-dial.bas .h3-res-ana b { color: var(--h3-low); }
 .h3-dial.mesure .h3-step, .h3-dial.mesure .h3-accel { display: none; } .h3-dial.mesure .h3-slider { pointer-events: none; }
 .hp-speeds { grid-template-columns: repeat(4, 1fr); }
-.h3[data-after] :is(.hp-lats, .hp-auto) { display: none; }
+.h3[data-after] :is(.hp-manche, .hp-auto) { display: none; }
 
 /* message fort : au-dessus du milieu, sous l'ovale */
 .hp-fort { position: absolute; z-index: 1101; left: 50%; top: clamp(140px, 27vh, 240px); transform: translate(-50%, -8px); display: grid; justify-items: center; gap: 2px; padding: 10px 24px; border-radius: 14px; background: rgba(14, 17, 22, .82); color: #fff; text-align: center; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; }

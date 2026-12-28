@@ -84,6 +84,24 @@
 
   /* ---------- le joueur ---------- */
 
+  /** Sprint tapoté, comme « Accélérer » sur la route (tactics.js, sprintTap) : part de l'écart gagnée à chaque appui, délai toléré entre deux appuis, retour à rien (s réelles). */
+  const TAP = { STEP: 0.2, GRACE: 0.15, RELEASE: 1 };
+  /** Un appui : l'effort monte d'un cran, de la PMA vers le sprint maximal. Un sprint à fond, demandé dans les actions, n'y gagne rien. */
+  function tap(r) {
+    const c = r.ctl;
+    if (c.mode === 'sprint' && !(c.boost >= 0)) return;
+    c.boost = c.from = Math.min(1, (c.mode === 'sprint' ? c.boost : 0) + TAP.STEP); c.idle = 0; c.mode = 'sprint';
+  }
+  /** dt secondes réelles ont passé : sans nouvel appui l'effort retombe. Vrai quand il n'en reste rien. */
+  function cool(r, dt) {
+    const c = r.ctl;
+    if (c.mode !== 'sprint' || !(c.boost >= 0)) return false;
+    c.idle += dt;
+    if (c.idle > TAP.GRACE) c.boost = Math.max(0, c.from * (1 - (c.idle - TAP.GRACE) / (TAP.RELEASE - TAP.GRACE)));
+    return c.boost <= 0;
+  }
+  function sprintP(r) { const lo = MODES.pma.k * r.cp, b = r.ctl.boost; return b >= 0 ? Math.min(all(r), lo + b * Math.max(0, r.pmax - lo)) : all(r); }
+
   /**
    * « Dans les roues », en tête du groupe : un relais comme les autres, puis on monte, on laisse passer la file et on reprend la dernière roue.
    * Vrai pendant qu'on laisse passer. Pas à l'élimination (la queue y est mortelle) ni quand un sprint approche : là, on garde la tête.
@@ -108,7 +126,7 @@
     let P;
     if (r.measured) P = c.P;
     else if (c.mode === 'manuel') P = c.P;
-    else if (c.mode === 'sprint') P = all(r);
+    else if (c.mode === 'sprint') P = sprintP(r);
     else if (c.mode === 'attaque') { if (!(c.since >= 0)) c.since = race.t; P = attackP(r, race.t - c.since); } else if (c.mode === 'roue' || c.mode === 'remonter') P = NaN;
     else P = m.k * r.cp;
     if (c.mode !== 'attaque') c.since = NaN;
@@ -318,5 +336,5 @@
     }
   }
 
-  PYR.pisteTactique = { MODES, LOW, think, init, front, lane, attackP };
+  PYR.pisteTactique = { MODES, LOW, TAP, tap, cool, think, init, front, lane, attackP };
 })(globalThis.PYR = globalThis.PYR || {});

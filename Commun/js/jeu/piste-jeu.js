@@ -127,7 +127,8 @@
     if (!race) return;
     const c = I.read(dt), r = G.me, s = speed();
     r.ctl.u = c.u; r.ctl.brake = c.brake;
-    if (r.ctl.auto && Math.abs(c.u) > 0.2 && R.racing(r)) { r.ctl.auto = false; if (!memo.main) { save({ main: 1 }); D.toast(H.ACTIONS && document.body.dataset.race === 'phone' ? 'Tu tiens la ligne. « Ligne auto » la rend à ton coureur.' : 'Tu tiens la ligne. La touche V la rend à ton coureur.', null, 5000); } }
+    if (!G.paused && Tac.cool(r, dt)) { r.ctl.mode = G.before; H.update(true); }
+    if (r.ctl.auto && (Math.abs(c.u) > 0.2 || (I.stick !== null && c.u)) && R.racing(r)) { r.ctl.auto = false; if (!memo.main) { save({ main: 1 }); D.toast(H.ACTIONS && document.body.dataset.race === 'phone' ? 'Tu tiens la ligne. « Ligne auto » la rend à ton coureur.' : 'Tu tiens la ligne. La touche V la rend à ton coureur.', null, 5000); } }
     if (r.measured) { const w = power ? power.at(Date.now()) : 0; r.ctl.P = w === null ? 0 : w; }
     if (!G.paused && (G.vr || !H.upright())) {
       if (G.intro > 0) { G.intro -= dt; if (G.intro <= 0) H.closeCard(); }
@@ -198,8 +199,17 @@
     SPEEDS, race: () => G.race, me: () => G.me, title: () => G.M.title, part: () => G.acc / C.DT, speed, settle, restart, quit,
     mode: () => G.me.ctl.mode, auto: () => G.me.ctl.auto, sprinting: () => G.me.ctl.mode === 'sprint', pct: () => (G.me.ctl.mode === 'manuel' ? G.pct : Tac.MODES[G.me.ctl.mode].k ? Tac.MODES[G.me.ctl.mode].k * 100 : null),
     /** Lance une action ; la même une deuxième fois : retour dans les roues. */
-    act(id) { const c = G.me.ctl; if (!Tac.MODES[id]) return; c.mode = id === c.mode && id !== 'roue' ? 'roue' : id; if (id !== 'sprint') G.before = c.mode; H.update(true); },
-    sprint(on) { const c = G.me.ctl; if (on && c.mode !== 'sprint') { G.before = c.mode; c.mode = 'sprint'; if (G.race.derny && G.race.derny.on) D.toast('On ne double pas le derny : garde tes forces.', null, 2500); } else if (!on && c.mode === 'sprint') c.mode = G.before === 'sprint' ? 'roue' : G.before; H.update(true); },
+    act(id) { const c = G.me.ctl; if (!Tac.MODES[id]) return; c.boost = NaN; c.mode = id === c.mode && id !== 'roue' ? 'roue' : id; if (id !== 'sprint') G.before = c.mode; H.update(true); },
+    /** Un appui sur Sprint : l'effort monte d'un cran, puis retombe dès qu'on arrête et l'effort d'avant reprend (piste-tactique.js, tap et cool). */
+    tap() {
+      const c = G.me.ctl, on = c.mode === 'sprint';
+      if (!on) {
+        G.before = c.mode === 'attaque' ? 'seuil' : c.mode;
+        if (G.race.derny && G.race.derny.on && G.warned !== G.race) { G.warned = G.race; D.toast('On ne double pas le derny : garde tes forces.', null, 2500); }
+        else if (!memo.tap) { save({ tap: 1 }); D.toast(`Tapote Sprint${document.body.dataset.race === 'phone' ? '' : ' (touche 7)'} pour monter et garder l’effort : il retombe dès que tu arrêtes.`, null, 6000); }
+      }
+      Tac.tap(G.me); H.update(true);
+    },
     setPct(p) { G.pct = PYR.util.clamp(p, 0, 150); G.me.ctl.mode = 'manuel'; G.me.ctl.P = G.pct / 100 * G.me.cp; G.before = 'manuel'; },
     nudge(d) { const now = T.pct(); T.setPct(Math.round((now === null ? G.me.P / G.me.cp * 100 : now) / 5) * 5 + d); H.update(true); },
     setAuto(on) { G.me.ctl.auto = on; },
@@ -220,14 +230,14 @@
       else if (G.me.measured) return;
       else if (k === 'ArrowUp' || k === 'ArrowDown') T.nudge((k === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 25 : 5));
       else if ({ 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 }[k]) T.act(['recup', 'endurance', 'tempo', 'seuil', 'pma'][k - 1]);
-      else if (k === '6') T.act('attaque'); else if (k === '7' || up === 'S') T.sprint(!T.sprinting()); else if (k === '8') T.act('roue'); else if (up === 'U') T.act('remonter');
+      else if (k === '6') T.act('attaque'); else if (k === '7' || up === 'S') { if (!e.repeat) T.tap(); } else if (k === '8') T.act('roue'); else if (up === 'U') T.act('remonter');
       else return;
       e.preventDefault();
     },
   };
   /** Manette et manettes VR (steer-input.js, PAD_ACTIONS). */
-  const PAD = { follow: () => T.act('roue'), moveup: () => T.act('remonter'), front: () => T.act('seuil'), attack: () => T.act('attaque'), cover: () => T.act('remonter'), accel: () => T.sprint(!T.sprinting()), eat: () => T.act('recup'), relay: () => T.act('recup'), up: () => T.nudge(5), down: () => T.nudge(-5),
-    steer: () => T.setAuto(!T.auto()), camera: () => PYR.view3d.command('camera'), menu: () => H.menu(), prev: () => T.setSpeed(SPEEDS[Math.max(0, SPEEDS.indexOf(G.base) - 1)]), next: () => T.setSpeed(SPEEDS[Math.min(SPEEDS.length - 1, SPEEDS.indexOf(G.base) + 1)]), 'pad-on': () => D.toast('Manette : stick gauche, monter ou descendre ; stick droit, effort ; RT, sprint ; LT, retenir.', null, 6000) };
+  const PAD = { follow: () => T.act('roue'), moveup: () => T.act('remonter'), front: () => T.act('seuil'), attack: () => T.act('attaque'), cover: () => T.act('remonter'), accel: () => T.tap(), eat: () => T.act('recup'), relay: () => T.act('recup'), up: () => T.nudge(5), down: () => T.nudge(-5),
+    steer: () => T.setAuto(!T.auto()), camera: () => PYR.view3d.command('camera'), menu: () => H.menu(), prev: () => T.setSpeed(SPEEDS[Math.max(0, SPEEDS.indexOf(G.base) - 1)]), next: () => T.setSpeed(SPEEDS[Math.min(SPEEDS.length - 1, SPEEDS.indexOf(G.base) + 1)]), 'pad-on': () => D.toast('Manette : stick gauche, monter ou descendre ; stick droit, effort ; RT à tapoter, sprint ; LT, retenir.', null, 6000) };
   const EFFORT = new Set(['follow', 'moveup', 'front', 'attack', 'cover', 'accel', 'eat', 'relay', 'up', 'down']);
   function onAction(act) {
     if (!G.race || !PAD[act]) return;

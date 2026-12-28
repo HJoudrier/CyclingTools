@@ -93,3 +93,29 @@ test('« Dans les roues » : en tête, le joueur prend son relais puis laisse pa
     assert.ok(wind / n < 0.35, `au vent ${(wind / n * 100).toFixed(0)} %`); assert.ok(max * C.DT < 60, `${max * C.DT} s d'affilée`);
   }
 });
+
+test('sprint tapoté : chaque appui monte l\'effort, il retombe en une seconde, comme sur la route', () => {
+  const K = PYR.pisteTactique, tac = read('Commun/js/engine/tactics.js');
+  for (const [k, n] of [['STEP', K.TAP.STEP], ['GRACE', K.TAP.GRACE], ['RELEASE', K.TAP.RELEASE]]) assert.equal(Number(tac.match(new RegExp(`const BOOST_${k} = ([\\d.]+)`))[1]), n, 'même réglage que la route : ' + k);
+  const { race, me } = mine('scratch', 5), ask = () => { K.think(race); return me.want; };
+  for (let i = 0; i < 160; i++) C.step(race);
+  me.ctl.mode = 'roue'; K.tap(me); assert.equal(me.ctl.mode, 'sprint'); const one = ask();
+  assert.ok(one > 1.2 * me.cp && one < C.available(me) + 1, 'un appui : au-dessus de la PMA');
+  K.tap(me); K.tap(me); const three = ask(); assert.ok(three >= one); for (let i = 0; i < 9; i++) K.tap(me);
+  assert.equal(me.ctl.boost, 1); assert.ok(Math.abs(ask() - C.available(me)) < 1, 'à force d\'appuis : à fond');
+  assert.equal(K.cool(me, 0.1), false); assert.equal(me.ctl.boost, 1, 'entre deux appuis, il tient'); assert.equal(K.cool(me, 0.5), false); assert.ok(me.ctl.boost > 0.3 && me.ctl.boost < 0.6);
+  K.tap(me); assert.ok(me.ctl.boost > 0.5); assert.equal(K.cool(me, 1), true, 'une seconde sans appui : terminé');
+  // « Sprinter », dans les actions : à fond sans tapoter, et un appui de plus n'y change rien
+  me.ctl.mode = 'sprint'; me.ctl.boost = NaN; assert.equal(K.cool(me, 5), false); K.tap(me); assert.ok(Math.abs(ask() - C.available(me)) < 1);
+});
+
+test('hauteur : le manche virtuel commande de gauche (descendre) à droite (monter), et rend la main quand on le lâche', () => {
+  require(js('engine/steer.js')); require(js('engine/tilt.js')); require(js('jeu/steer-input.js'));
+  const I = PYR.steerInput; I.release(); assert.equal(I.read(0.02).u, 0);
+  I.setStick(1); assert.equal(I.read(0.02).u, 1); I.setStick(-0.5); const half = I.read(0.02).u; assert.ok(half < 0 && half > -0.5, 'plus on pousse, plus ça va vite');
+  I.setStick(null); assert.equal(I.read(0.02).u, 0); I.setStick(1); I.release(); assert.equal(I.read(0.02).u, 0, 'pause : tout est lâché');
+  const go = (u) => { const { race, me } = mine('scratch', 5); for (let i = 0; i < 40; i++) C.step(race); me.ctl.auto = false; me.ctl.u = 0; const h0 = me.h; me.ctl.u = u; for (let i = 0; i < 12; i++) C.step(race); return me.h - h0; };
+  assert.ok(go(1) > 0.5); assert.ok(go(-1) <= 0);
+  const hud = read('Commun/js/jeu/hud-piste.js'), jeu = read('Commun/js/jeu/piste-jeu.js');
+  assert.match(hud, /stick\(\(u\) => PYR\.steerInput\.setStick\(u\)\)/); assert.match(hud, /E\.sprint\.addEventListener\('pointerdown'.*T\.tap\(\)/); assert.doesNotMatch(hud + jeu, /T\.sprint\(/);
+});

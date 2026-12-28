@@ -3,8 +3,8 @@
  * que demande la piste :
  *   - en haut au centre, la piste vue de dessus : un point par coureur, le tien en couleur, et au milieu le tour, puis ce qui vient (sprint, derny, élimination) ;
  *   - en haut à gauche, ta place, tes points, tes tours d'avance ; sur grand écran, les premiers dessous. La place ouvre le classement ;
- *   - en bas à droite, l'effort (arc de 0 à 150 % de la PC) et, au milieu, Sprint : un appui le lance, un autre l'arrête, ou bien tenir appuyé ;
- *   - en bas à gauche, l'anaérobie (W′) et, au milieu, Monter et Descendre ; le bouton du dessus rend la ligne au coureur (« Ligne auto ») ;
+ *   - en bas à droite, l'effort (arc de 0 à 150 % de la PC) et, au milieu, Sprint, à tapoter comme Accélérer sur la route ;
+ *   - en bas à gauche, l'anaérobie (W′) et, au milieu, un manche : à gauche descendre, à droite monter, d'autant plus vite qu'on le pousse ; le bouton du dessus rend la ligne au coureur (« Ligne auto ») ;
  *   - en bas au centre : cadence (pignon fixe), puissance et abri, vitesse ;
  *   - en haut à droite, la vitesse du temps, l'action en cours, la caméra (cam-menu.js), le menu.
  * Entre deux courses et à la fin : une carte de résultats. Le contrôleur est piste-jeu.js (T). */
@@ -17,7 +17,7 @@
   let T = null;
 
   const ICON = {
-    menu: ['M4 6h16', 'M4 12h16', 'M4 18h16'], fast: ['M4 6l7 6-7 6z', 'M13 6l7 6-7 6z'], pause: ['M8 5v14', 'M16 5v14'], minus: ['M5 12h14'], plus: ['M5 12h14', 'M12 5v14'], up: ['M6 15l6-6 6 6'], down: ['M6 9l6 6 6-6'],
+    menu: ['M4 6h16', 'M4 12h16', 'M4 18h16'], fast: ['M4 6l7 6-7 6z', 'M13 6l7 6-7 6z'], pause: ['M8 5v14', 'M16 5v14'], minus: ['M5 12h14'], plus: ['M5 12h14', 'M12 5v14'], left: ['M15 6l-6 6 6 6'], right: ['M9 6l6 6-6 6'],
     bolt: ['M13 2 4 14h7l-1 8 9-12h-7z'], speed: ['M5.6 18.4a9 9 0 1 1 12.8 0', 'M12 13l4-4'], tour: ['M20 12a8 8 0 1 1-3-6.2', 'M20 3v4h-4'], flag: ['M5 21V4', 'M5 4h12l-3 4 3 4H5'], line: ['M4 16c0-7 4-10 8-10s8 3 8 10', 'M8 16c0-4 2-6 4-6s4 2 4 6'],
     tilt: ['M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z', 'M3 9l2 3-2 3', 'M21 9l-2 3 2 3'], son: ['M4 9v6h4l5 4V5L8 9z', 'M16 9a4 4 0 0 1 0 6', 'M18.5 6.5a8 8 0 0 1 0 11'], muet: ['M4 9v6h4l5 4V5L8 9z', 'M17 10l4 4', 'M21 10l-4 4'],
     vr: ['M3 8h18v9h-6l-2-3h-2l-2 3H3z'], reg: ['M4 7h9M17 7h3M4 17h3M11 17h9', 'M15 5a2 2 0 1 0 0 4 2 2 0 1 0 0-4', 'M9 15a2 2 0 1 0 0 4 2 2 0 1 0 0-4'], full: ['M4 9V4h5', 'M20 9V4h-5', 'M4 15v5h5', 'M20 15v5h-5'], again: ['M20 12a8 8 0 1 1-3-6.2', 'M20 3v4h-4'], quit: ['M14 5l-7 7 7 7'],
@@ -47,15 +47,19 @@
   const kbd = (k) => (k && !S.phone ? h('kbd', null, k) : null);
   const tag = (label, on) => h('span', { class: 'h3-tag' + (on ? ' on' : '') }, label);
   const row = (ico, label, right, onclick, title) => h('button', { class: 'h3-row', type: 'button', title: title || label, onclick }, icon(ico), h('span', null, label), right || null);
-  /** Un bouton que l'on tient : on(true) à l'appui, on(false) au relâchement ; au clavier (Entrée), un petit coup. */
-  function hold(el, on) {
-    let id = null;
-    const end = () => { if (id === null) return; id = null; el.classList.remove('on'); on(false); };
-    el.addEventListener('pointerdown', (e) => { if (e.cancelable) e.preventDefault(); id = e.pointerId; try { el.setPointerCapture(id); } catch (x) { /* pointeur déjà parti */ } el.classList.add('on'); on(true); });
-    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, end);
-    el.addEventListener('click', (e) => { if (e.detail === 0) { on(true); setTimeout(() => on(false), 350); } });
+  /** Le manche de la hauteur : la boule suit le doigt de gauche à droite et revient au milieu quand on lâche. on(u) : −1 à 1, null au relâchement. */
+  function stick(on) {
+    const ball = h('span', { class: 'hp-boule' }), word = h('span', { class: 'hp-mot' }, 'Hauteur');
+    const el = h('div', { class: 'hp-manche', role: 'slider', tabindex: '0', 'aria-label': 'Hauteur sur la piste : à gauche descendre, à droite monter (flèches gauche et droite)', 'aria-valuemin': '-100', 'aria-valuemax': '100', 'aria-valuenow': '0', title: 'Pousse à gauche pour descendre vers la corde, à droite pour monter vers la balustrade (← →)' }, icon('left'), icon('right'), ball, word);
+    let id = null, shown = 0;
+    const show = (u) => { if (Math.abs(u - shown) < 0.01 && u !== 0) return; shown = u; el.style.setProperty('--u', u.toFixed(2)); el.classList.toggle('on', id !== null || Math.abs(u) > 0.15); txt(word, u > 0.15 ? 'Monter' : u < -0.15 ? 'Descendre' : 'Hauteur'); el.setAttribute('aria-valuenow', String(Math.round(u * 100))); };
+    const pick = (e) => { const b = el.getBoundingClientRect(), u = U.clamp((e.clientX - b.left - b.width / 2) / (b.width * 0.32), -1, 1); on(u); show(u); };
+    const end = (e) => { if (id === null || e.pointerId !== id) return; id = null; on(null); show(0); };
+    el.addEventListener('pointerdown', (e) => { if (id !== null || e.button > 0) return; if (e.cancelable) e.preventDefault(); id = e.pointerId; try { el.setPointerCapture(id); } catch (x) { /* pointeur déjà parti */ } pick(e); });
+    el.addEventListener('pointermove', (e) => { if (e.pointerId === id) pick(e); });
+    for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(n, end);
     el.addEventListener('contextmenu', (e) => e.preventDefault());
-    return end;
+    return { el, follow: (u) => { if (id === null) show(u); } };     // clavier, manette ou téléphone incliné : la boule montre leur commande
   }
 
   /* ---------- construction ---------- */
@@ -81,17 +85,18 @@
     hit.addEventListener('pointermove', (e) => { if (drag) pick(e); });
     for (const t of ['pointerup', 'pointercancel']) hit.addEventListener(t, () => { drag = false; });
     E.slider.addEventListener('wheel', (e) => { e.preventDefault(); T.nudge(e.deltaY < 0 ? 5 : -5); }, { passive: false });
-    E.sprint = h('button', { class: 'h3-core h3-accel', type: 'button', title: 'Sprint : un appui le lance, un autre l’arrête ; ou tiens appuyé (touche 7)' }, h('span', { class: 'h3-core-ico' }, icon('flag')), h('span', { class: 'h3-core-txt' }, 'SPRINT'));
-    let t0 = 0, was = false;
-    hold(E.sprint, (on) => { if (on) { t0 = performance.now(); was = T.sprinting(); if (!was) T.sprint(true); } else if (was || performance.now() - t0 > 600) T.sprint(false); H.update(true); });
+    E.sprintHint = h('small');
+    E.sprint = h('button', { class: 'h3-core h3-accel', type: 'button', title: 'Sprint : tapote à répétition (touche 7) ; l’effort retombe quand tu arrêtes' }, h('span', { class: 'h3-core-ico' }, icon('flag')), h('span', { class: 'h3-core-txt' }, 'SPRINT'), E.sprintHint);
+    E.sprint.addEventListener('pointerdown', (e) => { if (e.cancelable) e.preventDefault(); T.tap(); });
+    E.sprint.addEventListener('click', (e) => { if (e.detail === 0) T.tap(); });      // touche Entrée : pas de pointerdown
+    E.sprint.addEventListener('contextmenu', (e) => e.preventDefault());
     E.pct = h('b', { class: 'h3-pct' });
     E.dialR = h('div', { class: 'h3-dial h3-dial-r' }, E.slider, E.sprint, btn('h3-step h3-minus', 'Effort −5 %', [icon('minus')], () => T.nudge(-5)), btn('h3-step h3-plus', 'Effort +5 %', [icon('plus')], () => T.nudge(5)), E.pct);
     // à gauche : l'anaérobie autour, la hauteur au milieu
     E.ana = arc(-HALF, HALF, 'h3-a-ana'); E.anaPct = h('b');
-    const lat = (cls, ico, label, title, key) => { const b = h('button', { class: 'hp-lat ' + cls, type: 'button', title, 'aria-label': title }, icon(ico), h('span', null, label)); hold(b, (on) => PYR.steerInput.key(key, '', on)); return b; };
-    E.lat = h('div', { class: 'hp-lats' }, lat('hp-monter', 'up', 'Monter', 'Monter vers la balustrade : maintiens (flèche droite)', 'ArrowRight'), lat('hp-descendre', 'down', 'Descendre', 'Descendre vers la corde : maintiens (flèche gauche)', 'ArrowLeft'));
+    E.stick = stick((u) => PYR.steerInput.setStick(u));
     E.auto = btn('hp-auto', 'Ligne auto : le coureur choisit sa hauteur (touche V)', [icon('line'), h('span', null, 'Ligne auto')], () => { T.setAuto(!T.auto()); H.update(true); });
-    E.dialL = h('div', { class: 'h3-dial h3-dial-l' }, ring(arc(-HALF, HALF, 'h3-a-back'), arc(-HALF, HALF, 'h3-a-off'), E.ana), E.lat, E.auto, h('div', { class: 'h3-ress' }, h('div', { class: 'h3-res h3-res-ana', title: 'Anaérobie (W′) : elle se vide au-dessus de 100 % et se recharge en dessous' }, E.anaPct)));
+    E.dialL = h('div', { class: 'h3-dial h3-dial-l' }, ring(arc(-HALF, HALF, 'h3-a-back'), arc(-HALF, HALF, 'h3-a-off'), E.ana), E.stick.el, E.auto, h('div', { class: 'h3-ress' }, h('div', { class: 'h3-res h3-res-ana', title: 'Anaérobie (W′) : elle se vide au-dessus de 100 % et se recharge en dessous' }, E.anaPct)));
   }
 
   function build() {
@@ -122,7 +127,7 @@
     document.addEventListener('pointerdown', (e) => { if (S.pop && !e.target.closest('.h3-pop, .h3-opener')) H.toggle(null); autoFull(); }, true);
     PYR.plein.listen(() => { if (S.pop === 'menu') renderMenu(); });
     const mq = window.matchMedia('(max-width: 900px), (max-width: 950px) and (max-height: 520px) and (orientation: landscape)');
-    const fit = () => { S.phone = mq.matches; document.body.dataset.race = E.root.dataset.mode = S.phone ? 'phone' : 'wide'; H.update(true); };
+    const fit = () => { S.phone = mq.matches; txt(E.sprintHint, S.phone || window.matchMedia('(pointer: coarse)').matches ? 'tapote !' : 'touche 7'); document.body.dataset.race = E.root.dataset.mode = S.phone ? 'phone' : 'wide'; H.update(true); };
     if (mq.addEventListener) mq.addEventListener('change', fit); else mq.addListener(fit);
     fit();
   }
@@ -223,7 +228,7 @@
   H.update = function (force) {
     if (!T || !T.race() || !E.root || E.root.hidden) return;
     const now = performance.now();
-    if (force || now - ovalAt > 45) { ovalAt = now; renderOval(T.race()); }
+    if (force || now - ovalAt > 45) { ovalAt = now; renderOval(T.race()); E.stick.follow(T.me().ctl.u || 0); }
     if (!force && now - S.at < 150) return;
     S.at = now; render();
   };
@@ -242,7 +247,7 @@
 
   /** Avant une course : son nom, sa règle, et les commandes la première fois. */
   H.intro = function (o) {
-    const keys = S.phone ? ['À gauche, tiens Monter ou Descendre pour changer de hauteur.', 'À droite, règle ton effort sur l’arc ; Sprint te met à fond.'] : ['← → : descendre, monter', '↑ ↓ : effort', '7 : sprint', '8 : dans les roues', 'F : retenir', 'C : caméra', 'Espace : pause'];
+    const keys = S.phone ? ['À gauche, pousse le manche : à droite pour monter, à gauche pour descendre.', 'À droite, règle ton effort sur l’arc ; tapote Sprint pour accélérer.'] : ['← → : descendre, monter', '↑ ↓ : effort', '7 à tapoter : sprint', '8 : dans les roues', 'F : retenir', 'C : caméra', 'Espace : pause'];
     E.card.className = 'hp-carte hp-intro';
     D.clear(E.card).append(h('div', null, o.over ? h('p', null, o.over) : '', h('h2', null, o.title), h('p', null, o.say), o.help ? h('ul', { class: S.phone ? null : 'hp-touches' }, keys.map((k) => h('li', null, k))) : ''));
     E.card.hidden = false;

@@ -43,6 +43,7 @@
     effortAt: 0,
     tilt: null, tiltOn: false, tiltHandler: null,
     brakeBtn: false,
+    stick: null,          // manche virtuel du HUD de la piste (−1 à 1), null quand personne ne le tient
     last: { keys: 0, gamepad: 0, vr: 0, tilt: 0 },
     source: 'keys',
     onAction: null,       // (act) => void : posé par tab-game.js
@@ -68,6 +69,7 @@
     I.keys.left = I.keys.right = I.keys.brake = false;
     I.keyU = 0;
     I.brakeBtn = false;
+    I.stick = null;
   };
 
   /** État de manette relayé par la vue 3D (manette quand la vue a le focus, contrôleurs VR) : {src, axes, buttons}. */
@@ -139,6 +141,9 @@
   /** Bouton « Frein » du HUD (téléphone) : maintenu ou relâché. */
   I.setBrakeButton = function (on) { I.brakeBtn = !!on; if (on) I.last.keys = now(); };
 
+  /** Manche virtuel : u de −1 (gauche) à 1 (droite), null au relâchement. */
+  I.setStick = function (u) { I.stick = u === null ? null : Math.max(-1, Math.min(1, Number(u) || 0)); I.last.keys = now(); };
+
   /** Commande du moment : {u (−1 à 1, > 0 vers la droite), brake (0 à 1), source}. dt : secondes réelles depuis la lecture précédente. */
   I.read = function (dt) {
     pollLocal();
@@ -158,6 +163,7 @@
     else if ((src === 'gamepad' || src === 'vr') && padOk) u = padU;
     else if (src === 'tilt') u = tiltU;
     if (Math.abs(I.keyU) > Math.abs(u)) u = I.keyU; // une touche tenue passe toujours
+    if (I.stick !== null) u = Steer.axis(I.stick, DEAD); // le manche sous le doigt l'emporte
     const brake = Math.max(I.keys.brake || I.brakeBtn ? 1 : 0, padB);
     return { u, brake, source: I.source };
   };
