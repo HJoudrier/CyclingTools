@@ -119,3 +119,10 @@ test('hauteur : le manche virtuel commande de gauche (descendre) à droite (mont
   const hud = read('Commun/js/jeu/hud-piste.js'), jeu = read('Commun/js/jeu/piste-jeu.js');
   assert.match(hud, /stick\(\(u\) => PYR\.steerInput\.setStick\(u\)\)/); assert.match(hud, /E\.sprint\.addEventListener\('pointerdown'.*T\.tap\(\)/); assert.doesNotMatch(hud + jeu, /T\.sprint\(/);
 });
+
+test('piste : le plan du vélodrome est à droite, sous les boutons, et laisse le compteur d\'effort libre', () => {
+  const css = read('Commun/css/piste.css'), base = css.match(/^\.hp-ovale \{[^}]*\}/m)[0];
+  assert.match(base, /top: calc\(var\(--mt\) \+ 52px\); right: var\(--mr\);/);
+  assert.doesNotMatch(base, /left:/);
+  assert.match(css, /\.h3\[data-mode="phone"\] \.hp-ovale \{ width: min\([^}]*100vh[^}]*var\(--d\)/, 'téléphone bas : le plan rétrécit au lieu de toucher le compteur');
+});

@@ -5,8 +5,8 @@ html, body { height: 100%; overflow: hidden; background: #0d0f14; -webkit-user-s
 .v3d-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .hp button { text-align: center; }
 
-/* la piste vue de dessus : le tour au milieu */
-.hp-ovale { position: absolute; top: var(--mt); left: 50%; transform: translateX(-50%); width: clamp(230px, 21vw, 300px); aspect-ratio: 122 / 68; border-radius: 999px; background: rgba(14, 17, 22, .5); }
+/* la piste vue de dessus, à droite sous les boutons : le tour au milieu */
+.hp-ovale { position: absolute; top: calc(var(--mt) + 52px); right: var(--mr); width: clamp(230px, 21vw, 300px); aspect-ratio: 122 / 68; border-radius: 999px; background: rgba(14, 17, 22, .5); }
 .hp-ovale svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .hp-piste { fill: rgba(14, 17, 22, .55); stroke: #c79a63; stroke-width: 7.6; }
 .hp-corde { fill: none; stroke: #111; stroke-width: .7; }
@@ -20,9 +20,8 @@ html, body { height: 100%; overflow: hidden; background: #0d0f14; -webkit-user-s
 .hp-tour b { font-size: clamp(20px, 1.8vw, 26px); }
 .hp-tour p { margin: 2px 0 0; font-size: 13px; font-weight: 700; color: var(--h3-ink-2); text-wrap: balance; }
 .hp-ovale.cloche .hp-tour b, .hp-ovale.cloche .hp-tour p { color: var(--h3-effort); }
-.h3[data-mode="phone"] .hp-ovale { width: clamp(172px, 24vw, 210px); }
-/* entre l'ovale et la caméra, pas de place pour la raison du ralenti : le bouton jaune suffit */
-@media (max-width: 860px) { .h3[data-mode="phone"].hp .h3-spd-why { display: none; } }
+/* téléphone : entre les boutons et le compteur d'effort, même sur un écran bas */
+.h3[data-mode="phone"] .hp-ovale { width: min(clamp(172px, 24vw, 210px), (100vh - var(--mt) - var(--mb) - var(--d) - 60px) * 1.79); }
 .h3[data-mode="phone"] .hp-tour > div { font-size: 12px; } .h3[data-mode="phone"] .hp-tour b { font-size: 17px; } .h3[data-mode="phone"] .hp-tour p { font-size: 12px; line-height: 1.05; }
 
 .h3[data-mode="phone"] .h3-radio > .h3-spd-ico { display: flex; }
@@ -59,11 +58,11 @@ body[data-race="phone"] .hp-side { top: calc(max(8px, env(safe-area-inset-top)) 
 .hp-speeds { grid-template-columns: repeat(4, 1fr); }
 .h3[data-after] :is(.hp-manche, .hp-auto) { display: none; }
 
-/* message fort : au-dessus du milieu, sous l'ovale */
-.hp-fort { position: absolute; z-index: 1101; left: 50%; top: clamp(140px, 27vh, 240px); transform: translate(-50%, -8px); display: grid; justify-items: center; gap: 2px; padding: 10px 24px; border-radius: 14px; background: rgba(14, 17, 22, .82); color: #fff; text-align: center; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; }
+/* message fort : en haut au centre, au-dessus des coureurs, derrière les menus ouverts */
+.hp-fort { position: absolute; z-index: 1099; left: 50%; top: clamp(72px, 12vh, 120px); transform: translate(-50%, -8px); display: grid; justify-items: center; gap: 2px; padding: 10px 24px; border-radius: 14px; background: rgba(14, 17, 22, .82); color: #fff; text-align: center; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; }
 .hp-fort.vu { opacity: 1; transform: translate(-50%, 0); }
 .hp-fort b { font-family: var(--titre); font-stretch: 115%; font-weight: 850; font-size: clamp(18px, 2.4vw, 32px); line-height: 1.1; } .hp-fort span { font-size: clamp(13px, 1.3vw, 18px); font-weight: 700; color: #ffd23f; }
-body[data-race="phone"] .hp-fort { top: calc(max(8px, env(safe-area-inset-top)) + 122px); padding: 6px 16px; }
+body[data-race="phone"] .hp-fort { top: calc(max(8px, env(safe-area-inset-top)) + 52px); padding: 6px 16px; }
 
 /* téléphone debout : seulement l'invitation à le tourner */
 @media (orientation: portrait) { body[data-race="phone"] :is(.hp-intro, .hp-fort) { display: none; } }

@@ -233,7 +233,7 @@
     S.at = now; render();
   };
 
-  /** Message fort, en grand sous l'ovale ; les autres dans la colonne de gauche. */
+  /** Message fort, en grand en haut au centre ; les autres dans la colonne de gauche. */
   let fortT = 0;
   H.say = function (m) {
     if (!E.card.hidden) return;                 // la présentation de la course dit déjà ce qu'il faut
