@@ -176,3 +176,75 @@ body { overflow: hidden; }
 /* vélodrome : la piste vue de dessus en vignette */
 .piste-bois { fill: none; stroke: #d9ad74; stroke-width: 8; }
 .piste-marque { font: 800 22px var(--titre); fill: #fff; }
+
+/* parcours : la maquette en relief à la place de la photo, à droite de la liste ; on la tourne au doigt */
+.relief { position: absolute; inset: 0; opacity: 0; transition: opacity .5s ease; background: radial-gradient(90% 80% at 68% 40%, #6d86a6, #3c4a68 60%, #262a45); }
+.maquette-prete .relief { opacity: 1; }
+.relief-vue { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; } .relief-vue:active { cursor: grabbing; }
+.relief-noms { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.relief-noms span { position: absolute; left: 0; top: 0; display: grid; justify-items: center; max-width: 190px; padding: 3px 9px 4px; border-radius: 8px; background: rgba(var(--nuit), .82); text-align: center; line-height: 1.15; opacity: 0; }
+.relief-noms .vu { opacity: 1; }
+.relief-noms span::after { content: ""; position: absolute; left: 50%; bottom: -8px; width: 2px; height: 8px; background: #fff; }
+.relief-noms b { font-size: 13px; font-weight: 800; } .relief-noms small { font-size: 12px; }
+.relief-noms .debut { background: #1d6b35; } .relief-noms .fin { background: #b01f1f; }
+.legende { position: absolute; z-index: 1; right: var(--bord); top: calc(9vh + 6px); display: flex; gap: 4px 12px; font-size: 13px; pointer-events: none; }
+.legende span { display: flex; align-items: center; gap: 5px; white-space: nowrap; } .legende u { width: 14px; height: 6px; border-radius: 3px; box-shadow: 0 0 0 1.5px #fff; }
+.relief.vrai::after { content: "Relief : Terrain Tiles"; position: absolute; z-index: 1; right: var(--bord); top: calc(9vh + 28px); font-size: 12px; color: rgba(255, 255, 255, .8); }
+@media (max-width: 1000px), (max-height: 520px) { .legende { display: none; } }
+.maquette-prete .fond::after { pointer-events: none; background: linear-gradient(90deg, rgba(var(--nuit), .74), rgba(var(--nuit), 0) 46%), linear-gradient(0deg, rgba(var(--nuit), .7), rgba(var(--nuit), 0) 22%); }
+.maquette-prete .ecran { pointer-events: none; }
+.maquette-prete .ecran :is(a, button, input, .op, .rangs) { pointer-events: auto; }
+.place { display: none; }
+@media (max-height: 520px) { .relief.vrai::after { display: none; } .relief-noms b { font-size: 12px; } .relief-noms small { font-size: 11px; } }
+/* téléphone debout : la maquette au-dessus de la liste, à la place du titre */
+@media (max-width: 700px) and (min-height: 521px) {
+  .maquette .place { display: block; flex: none; height: clamp(150px, 27vh, 270px); }
+  .maquette .choix { padding-top: 0; } .maquette .choix h1 { display: none; } .maquette .choix > p { margin: 0 0 8px; }
+  .maquette-prete .fond::after { background: linear-gradient(0deg, rgba(var(--nuit), .94) 22%, rgba(var(--nuit), 0) 56%); }
+  .relief.vrai::after { display: none; }
+  .relief-noms span { padding: 2px 7px 3px; } .relief-noms b { font-size: 12px; } .relief-noms small { font-size: 11px; }
+}
+
+/* coureurs : un carrousel de fiches, celle du milieu en avant */
+.choix.large { width: auto; position: relative; }
+.large .rangs { align-items: center; }
+.choix.large .cherche { flex: 0 1 340px; width: auto; min-width: 150px; margin: 0; }
+.choix.large h1 { font-size: clamp(28px, 3.4vw, 54px); } .choix.large > p { margin: .3em 0 .7em; }
+.op.carrousel { --f: clamp(236px, 23vw, 330px); flex: 1; display: flex; align-items: stretch; gap: 14px; margin: 0 calc(-1 * var(--bord)); padding: 6px calc(50% - var(--f) / 2); overflow: auto hidden; scroll-snap-type: x proximity; scrollbar-width: none; overscroll-behavior-x: contain; }
+.op.carrousel::-webkit-scrollbar { display: none; } .op.carrousel.tire { scroll-snap-type: none; cursor: grabbing; }
+.op.carrousel > :is(button, a) { flex: 0 0 var(--f); min-width: 0; scroll-snap-align: center; transform: scale(.92); filter: brightness(.72); transition: transform .2s ease, filter .2s ease; }
+.op.carrousel > .milieu { transform: none; filter: none; }
+.op.carrousel > a { background: #251f3e; border-radius: 20px; grid-template-columns: 1fr; align-content: center; text-align: center; padding: 18px; } .op.carrousel > a .im { justify-self: center; width: 110px; }
+.op.carrousel > p { margin: auto; }
+.fiche.fiche { display: flex; flex-direction: column; justify-content: space-between; gap: 6px; padding: 14px; background: #251f3e; border-radius: 20px; text-align: left; -webkit-user-select: none; user-select: none; }
+.fiche.fiche:hover { background: #302850; }
+.fiche[aria-pressed=true] { background: #251f3e !important; color: #fff !important; box-shadow: inset 0 0 0 4px var(--feu); }
+.fiche .tete { display: grid; grid-template-columns: clamp(58px, 5.4vw, 80px) 1fr; gap: 12px; align-items: center; }
+.fiche .im { aspect-ratio: 1; border-radius: 14px; } .fiche .nom { font-size: clamp(17px, 1.45vw, 22px); line-height: 1.1; } .fiche small { font-size: 14px; line-height: 1.2; margin-top: 2px; }
+.fiche .niveau { width: fit-content; padding: 1px 8px 2px; margin-top: 5px; border-radius: 6px; background: rgba(255, 255, 255, .16); font-weight: 700; font-size: 13px; }
+.fiche .toile { flex: 1 1 0; min-height: 0; display: block; } .fiche .gs-radar { width: 100%; height: 100%; display: block; overflow: visible; }
+.fiche .chiffres { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; white-space: nowrap; } .fiche .chiffres b { display: inline; font-size: 18px; }
+.gr-ring, .gr-axis { fill: none; stroke: rgba(255, 255, 255, .26); stroke-width: .7; } .gr-out { stroke: rgba(255, 255, 255, .6); }
+.gr-ref { fill: none; stroke: #fff; stroke-width: 1; stroke-dasharray: 3 3; opacity: .75; }
+.gr-area { fill: var(--feu); fill-opacity: .42; stroke: var(--feu); stroke-width: 1.8; stroke-linejoin: round; }
+.gr-dot { fill: var(--feu); } .gr-dot.gr-top { fill: #ffd23f; }
+.gr-lbl { font-size: 10px; fill: #fff; } .gr-lbl.gr-top { font-weight: 800; fill: #ffd23f; } .gr-val { font-weight: 800; }
+.fleche { position: absolute; bottom: 38%; width: 48px; height: 64px; display: grid; place-items: center; border-radius: 14px; background: #fff; color: var(--encre); box-shadow: 0 2px 14px rgba(0, 0, 0, .4); } .fleche.avant { left: 0; } .fleche.apres { right: 0; transform: scaleX(-1); }
+.fleche .ico { width: 26px; height: 26px; } .fleche:disabled { display: none; }
+@media (hover: none) { .fleche { display: none; } }
+/* téléphone couché : la toile à côté du nom ; le titre laisse sa place */
+@media (max-height: 520px) {
+  .choix.large { padding-top: 0; } .choix.large > :is(h1, p) { display: none; }
+  .op.carrousel { --f: clamp(390px, 46vw, 440px); padding-block: 2px; }
+  .large .rangs { flex-wrap: nowrap; } .choix.large .cherche { min-width: 84px; }
+  .fiche.fiche { display: grid; grid-template: "tete toile" 1fr "chiffres toile" auto / 1fr 1.4fr; gap: 4px 8px; padding: 9px 12px; }
+  .fiche .tete { grid-area: tete; grid-template-columns: 46px 1fr; gap: 9px; } .fiche .nom { font-size: 16px; } .fiche small { font-size: 12.5px; } .fiche .niveau { font-size: 12px; margin-top: 3px; }
+  .fiche .toile { grid-area: toile; } .fiche .chiffres { grid-area: chiffres; width: max-content; font-size: 11.5px; gap: 10px; } .fiche .chiffres b { font-size: 15px; }
+}
+@media (max-height: 520px) and (max-width: 700px) { .large .segments button { padding-inline: 8px; font-size: 13px; } }
+/* téléphone debout */
+@media (max-width: 700px) and (min-height: 521px) {
+  .choix.large { padding-top: 6px; } .choix.large > :is(h1, p) { display: none; }
+  .op.carrousel { --f: min(78vw, 340px); gap: 6px; } .choix.large .cherche { flex: 1 1 150px; }
+  .fiche .tete { grid-template-columns: 62px 1fr; }
+}

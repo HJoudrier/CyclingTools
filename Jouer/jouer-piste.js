@@ -2,7 +2,7 @@
 /* Wattlas, écran de jeu — le vélodrome : ce que deviennent les choix de l'écran (Jouer/jouer.js) quand la partie est une épreuve de piste. Le parcours donne
  * l'épreuve et sa durée, le coureur peut être un pistard, les adversaires sont à ton niveau ou ceux d'un championnat du monde, et le vélo est celui de la
  * piste : il ne reste que les couleurs. La partie garde ces choix dans `piste` (Commun/js/jeu/partie.js).
- * J : { S, h, set, open, segments, pelotons, sexe, mine, colors, initials, proRow } prêtés par jouer.js. */
+ * J : { S, h, set, open, segments, sexes, sexe, mine, colors, initials, proRow } prêtés par jouer.js. */
 (function (PYR) {
   'use strict';
 
@@ -43,19 +43,17 @@
     /** Couleur du pays derrière ses trois lettres blanches : la première qui n'est pas trop claire. */
     const flag = (nat) => K.NATIONS[nat].slice(1, 4).find((c) => { const v = parseInt(c.slice(1), 16); return 0.3 * (v >> 16) + 0.59 * (v >> 8 & 255) + 0.11 * (v & 255) < 165; }) || '#3a3357';
     const say = (it) => `${K.nation(it.pro.nat)}, ${it.pro.typeLabel.toLowerCase()}, ${PYR.util.fmt(it.pro.p5)} W sur 5 s`;
-    const row = (it, on) => ({ id: it.id, name: it.name, say: say(it), letters: it.pro.nat, color: flag(it.pro.nat), photo: it.name, on, act: () => { S.sub = null; put({ rider: it.id }); } });
+    const row = (it, on) => ({ id: it.id, name: it.name, say: say(it), letters: it.pro.nat, color: flag(it.pro.nat), photo: it.name, on, fiche: { rider: it.data.rider, wkg: it.pro.wkg, who: `${K.nation(it.pro.nat)}, ${it.pro.typeLabel.toLowerCase()}` }, act: () => put({ rider: it.id }) });
+    const whose = (on, ...more) => J.h('div', { class: 'rangs' }, J.segments([['Mes coureurs', ''], ['Pistards', 'pistards']].map(([name, sub]) => [name, on === sub, () => J.open('coureur', sub)])), ...more);
     function panelPistards() {
       const sex = J.sexe(), first = E().family, all = K.all(sex).slice().sort((a, b) => (K.familyOf(b.pro.type) === first) - (K.familyOf(a.pro.type) === first) || b.pro.level - a.pro.level);
-      const opts = []; let head = '';
-      for (const it of all) { const f = K.familyOf(it.pro.type), t = f === 'vitesse' ? 'Sprint et keirin' : 'Endurance'; if (t !== head) { head = t; opts.push({ head: t }); } opts.push(row(it, cur().rider === it.id)); }
-      return { title: 'Choisis un pistard', say: `${all.length} ${sex === 'f' ? 'coureuses' : 'coureurs'} de la piste, avec leur puissance estimée.`, bg: 'velodrome', back: true, extra: J.pelotons, search: 'Chercher un nom ou un pays', opts };
+      return { title: 'Choisis un pistard', say: `${all.length} ${sex === 'f' ? 'coureuses' : 'coureurs'} de la piste, avec leur puissance estimée.`, bg: 'velodrome', kind: 'carrousel', extra: () => whose('pistards', J.sexes()), search: 'Chercher un nom ou un pays', opts: all.map((it) => row(it, cur().rider === it.id)) };
     }
     function panelCoureur() {
       if (S.sub === 'pistards') return panelPistards();
       const it = rider(), a = P.athlete(S.p), mine = J.mine(!it);
-      return { title: 'Choisis ton coureur', say: it ? `${it.name}. ${say(it)}.` : 'Ton profil, sur un vélo de piste.', bg: 'velodrome',
-        opts: (it ? [row(it, true)] : []).concat(!it && a && a.pro && !mine.some((o) => o.id === a.id) ? [J.proRow(a, true)] : [], mine, [{ id: 'pistards', name: 'Un pistard', say: `${K.RIDERS.length} profils, femmes et hommes`, img: J.IMG('velodrome'), act: () => J.open('coureur', 'pistards') },
-          { id: 'new', name: 'Ajouter un coureur', say: 'Ton poids, ta puissance, ta courbe record', icon: 'coureur', href: PYR.root + 'PaceYourRide/bibliotheque.html' }]) };
+      return { title: 'Choisis ton coureur', say: it ? `${it.name}. ${say(it)}.` : 'Ton profil, sur un vélo de piste.', bg: 'velodrome', kind: 'carrousel', extra: () => whose(''),
+        opts: (it ? [row(it, true)] : []).concat(!it && a && a.pro && !mine.some((o) => o.id === a.id) ? [J.proRow(a, true)] : [], mine, [{ id: 'new', name: 'Ajouter un coureur', say: 'Ton poids, ta puissance, ta courbe record', icon: 'coureur', href: PYR.root + 'PaceYourRide/bibliotheque.html' }]) };
     }
 
     function panelRivaux() {

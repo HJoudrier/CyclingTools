@@ -114,7 +114,7 @@
     const from = final && final * 1000 < L - 1000 ? L - final * 1000 : 0, r3 = (x) => Math.round(x * 1000) / 1000;
     const pts = from ? [pointAt(all, D, from)].concat(all.filter((p, i) => D[i] > from + 1)) : all;
     const km0 = from / 1000, km = (L - from) / 1000;
-    let cps = (raw.cotes || []).map((c) => ({ type: 'kom', km: c[2], startKm: c[1], cat: String(c[3]).toLowerCase() }));
+    let cps = (raw.cotes || []).map((c) => ({ type: 'kom', name: c[0], km: c[2], startKm: c[1], cat: String(c[3]).toLowerCase() }));
     if (!cps.length && !info.stage.c && info.race && isTour(info.race)) cps = findKoms(all, D);
     cps = cps.concat((raw.sprints || []).map((s) => ({ type: 'sprint', km: s })))
       .filter((c) => c.km > km0 + 0.2 && c.km <= L / 1000 + 0.05).sort((a, b) => a.km - b.km)

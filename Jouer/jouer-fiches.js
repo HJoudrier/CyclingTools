@@ -1,0 +1,69 @@
+/* author : Hugo Joudrier-Faure */
+/* Wattlas, écran de jeu — les coureurs en carrousel : une fiche par coureur (photo, équipe, catégorie, toile d'araignée des sept spécialités, chiffres).
+ * La fiche du milieu est en avant ; on fait défiler au doigt, à la molette, avec les flèches de l'écran, du clavier ou de la manette ; toucher une fiche
+ * choisit le coureur. Une fiche n'est remplie qu'en approchant du milieu : 252 toiles d'un coup figeraient un téléphone.
+ *   const F = PYR.jouerFiches({ h, ico, watchPhoto });
+ *   F.card(o) → bouton (o : ligne de l'écran de jeu, avec fiche: { rider, wt }) ; F.start(op, garder) ; F.step(±1) → la fiche suivante, focalisée. */
+(function (PYR) {
+  'use strict';
+
+  const U = PYR.util, NEAR = 5;
+
+  PYR.jouerFiches = function (J) {
+    const { h } = J, todo = new WeakMap();
+    let op = null, cards = [], mid = -1;
+
+    /** Le contenu d'une fiche. */
+    function fill(b) {
+      const o = todo.get(b); if (!o) return;
+      todo.delete(b);
+      const f = o.fiche, r = Object.assign({}, PYR.library.newAthlete().rider, f.rider), im = h('span', { class: 'im visage', 'aria-hidden': 'true' }, o.photoSrc ? null : o.letters);
+      if (o.photoSrc) im.style.backgroundImage = `url("${o.photoSrc}")`;
+      if (o.color) im.style.backgroundColor = o.color;
+      if (o.photo) J.watchPhoto(im, o.photo);
+      let a = null, s = null;
+      try { a = PYR.physio.buildAthlete(r); s = PYR.riderRadar.scores(r, { worldTour: !!f.wt }); } catch (e) { /* profil illisible : l'identité seule */ }
+      const kg = Number(r.weight) || 72, num = (v, u) => h('span', null, h('b', null, v), ' ' + u);
+      b.append(h('span', { class: 'tete' }, im, h('span', null, h('b', { class: 'nom' }, o.name), h('small', null, f.who), s ? h('small', { class: 'niveau' }, s.division.full.replace(/ \(.*/, '')) : null)));
+      const web = s && PYR.libPick.radarSvg(s); if (web) web.setAttribute('viewBox', '-3 12 246 150');      // cadré au plus près de ses noms
+      if (s) b.append(h('span', { class: 'toile' }, web), h('span', { class: 'chiffres' }, num(U.fmt(kg), 'kg'), num(U.fmt(f.wkg || a.ftp / kg, 1), 'W/kg'), num(U.fmt(a.mmp(5)), 'W sur 5 s')));
+    }
+
+    function card(o) {
+      const b = h('button', { type: 'button', class: 'fiche', 'data-o': o.id, 'aria-label': `${o.name}, ${o.fiche.who}`, 'aria-pressed': String(!!o.on), onclick: () => { if (b.dataset.glisse) return; o.act(); } });
+      todo.set(b, o);
+      return b;
+    }
+
+    const center = (c) => c.offsetLeft - op.offsetLeft + c.offsetWidth / 2;
+    /** La fiche du milieu, et le remplissage de celles qui s'en approchent. */
+    function sync() {
+      if (!op || !cards.length) return;
+      const x = op.scrollLeft + op.clientWidth / 2, w = cards.length > 1 ? cards[1].offsetLeft - cards[0].offsetLeft : 1, i = U.clamp(Math.round((x - center(cards[0])) / w), 0, cards.length - 1);
+      for (let k = Math.max(0, i - NEAR); k <= Math.min(cards.length - 1, i + NEAR); k++) fill(cards[k]);
+      if (i !== mid) { if (cards[mid]) cards[mid].classList.remove('milieu'); cards[i].classList.add('milieu'); mid = i; }
+      const [a, b] = op.parentNode.querySelectorAll('.fleche'); if (a) { a.disabled = i === 0; b.disabled = i === cards.length - 1; }
+    }
+    function go(i, soft) { if (cards[i]) op.scrollTo({ left: center(cards[i]) - op.clientWidth / 2, behavior: soft && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'instant' }); }
+
+    return {
+      card,
+      /** Le carrousel vient d'être posé : on le remet où il était (left), ou sur le coureur choisi. */
+      start(el, left) {
+        op = el; cards = Array.from(op.children).filter((c) => c.dataset.o !== undefined); mid = -1;
+        if (left >= 0) op.scrollLeft = left; else go(Math.max(0, cards.findIndex((c) => c.getAttribute('aria-pressed') === 'true')));
+        let wait = 0;
+        op.onscroll = () => { if (!wait) wait = requestAnimationFrame(() => { wait = 0; sync(); }); };
+        op.onwheel = (e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); op.scrollLeft += e.deltaY; } };
+        // à la souris : on tire le carrousel ; un glissé n'est pas un choix
+        let drag = null;
+        op.onpointerdown = (e) => { if (e.pointerType === 'mouse' && e.button === 0) drag = { x: e.clientX, left: op.scrollLeft, far: false }; };
+        op.onpointermove = (e) => { if (!drag || !(e.buttons & 1)) { drag = null; return; } const d = e.clientX - drag.x; if (Math.abs(d) > 6) { drag.far = true; op.classList.add('tire'); } if (drag.far) op.scrollLeft = drag.left - d; };
+        op.onpointerup = op.onpointerleave = () => { if (drag && drag.far) { op.classList.remove('tire'); const c = cards.find((x) => x.matches(':hover')); if (c) { c.dataset.glisse = '1'; setTimeout(() => { delete c.dataset.glisse; }, 60); } } drag = null; };
+        sync();
+      },
+      step(d) { const i = U.clamp(mid + d, 0, cards.length - 1); go(i, true); if (cards[i]) cards[i].focus({ preventScroll: true }); },
+      sync,
+    };
+  };
+})(globalThis.PYR = globalThis.PYR || {});
