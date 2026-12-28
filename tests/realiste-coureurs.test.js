@@ -94,7 +94,7 @@ test('coureurs : boire — la main prend le bidon dans la cage, le porte à la b
 test('coureurs : victoire, bras levés au-dessus de la tête puis mains reposées', async () => {
   const { A, run, rider } = await model(), a = rider();
   run(a, { v: 14, P: 300 }, {}, 2);
-  let top = -1; run(a, { v: 14, P: 300 }, { win: 1, toLine: 20 }, 2.5, (J) => { top = Math.max(top, Math.min(J.hdL.y, J.hdR.y) - J.head.y); });
+  let top = -1; run(a, { v: 14, P: 300 }, { win: 1, toLine: 20, cel: 0 }, 2.5, (J) => { top = Math.max(top, Math.min(J.hdL.y, J.hdR.y) - J.head.y); });
   assert.ok(top > 0.05, 'mains ' + top.toFixed(2) + ' m au-dessus de la tête');
   run(a, { v: 3, P: 0, fin: true }, { toLine: -9 }, A.VICTORY_T + 2);
   assert.ok(Math.abs(a.vic.x) < 0.03);
@@ -189,4 +189,34 @@ test('coureurs : dans les paliers légers, le niveau de détail tient à l\'écr
   assert.equal(pickLod(0, 9, D, true, true, false), 2, 'rendu dès qu\'il n\'y est plus');
   assert.equal(pickLod(0, 3, D, false, true, true), 1, 'la place va au plus proche');
   assert.equal(pickLod(1, 3, D, true, false, true), 1, 'lot plein');
+});
+
+test('roue arrière : une main reste au cintre, le vélo se lève puis se repose, la roue arrière ne quitte pas la route', async () => {
+  const C = await load('celebrations.js'), T = await import('three'), wheels = C.CELEBRATIONS.map((x, i) => i).filter((i) => C.celebrate(i, 0).roue);
+  assert.ok(wheels.length >= 10, `${wheels.length} roues arrière`);
+  for (const sex of ['m', 'f']) {
+    const { M, run, rider, L } = await model(sex);
+    for (const i of wheels) {
+      const n = C.nameOf(i), held = [0, 1].filter((s) => !C.celebrate(i, 0).arms[s]), a = rider(); let top = 0, low = 9;
+      assert.equal(held.length, 1, n); assert.ok(!C.SOBER.includes(i));
+      run(a, { v: 11, P: 0, fin: false }, { toLine: 1e9 }, 3); assert.equal(a.roue.x, 0);
+      run(a, { v: 11, P: 0, fin: true }, { toLine: -5, win: 1, cel: i }, 12, (J, t) => {
+        const s = held[0] ? 'R' : 'L', grip = J['wr' + s].clone().lerp(J['hd' + s], 0.7), d = grip.distanceTo(M.plans.seat.hands[held[0]]);
+        if (a.roue.x > 0.02) assert.ok(d < 0.05, `${n} (${sex}, ${t.toFixed(1)} s) : main à ${d.toFixed(3)} m du cintre`);
+        top = Math.max(top, a.roue.x); if (t > 2 && t < 7.5) low = Math.min(low, a.roue.x);
+      });
+      assert.ok(top > 0.5 && top < 1.1 && low > 0.1, `${n} : de ${low.toFixed(2)} à ${top.toFixed(2)} rad`); assert.ok(a.roue.x < 0.01, `${n} : la roue avant est reposée`);
+      // la vue dans les yeux du coureur ne bascule pas
+      const b = rider(); run(b, { v: 11, P: 0, fin: true }, { toLine: -5, win: 1, cel: i, flat: true }, 2); assert.equal(b.roue.x, 0);
+      // à l'arrêt, il la refait en moins haut
+      let small = 0; run(b, { v: 0, P: 0, fin: true }, { toLine: -90 }, 9); run(b, { v: 0, P: 0, fin: true }, { toLine: -90, win: 1, cel: i, again: true }, 0.01);
+      run(b, { v: 0, P: 0, fin: true }, { toLine: -90, win: 1, cel: i }, 8, () => { small = Math.max(small, b.roue.x); }); assert.ok(small > 0.2 && small < 0.5, `${n} : ${small.toFixed(2)}`);
+    }
+    assert.ok(L.rearAxle.z < 0);
+  }
+  // riders.js : la rotation se fait autour de l'axe de la roue arrière, vers le haut à l'avant
+  const src = require('fs').readFileSync(path.join(__dirname, '..', 'VirtualRide3DRealiste/monde/js/riders.js'), 'utf8'), line = src.split('\n').find((l) => l.includes('makeRotationX(-a.roue.x)'));
+  const axle = new T.Vector3(0, 0.34, -0.41), m = new T.Matrix4().makeTranslation(5, 1, 9);
+  new Function('a', 'M', '_b', line.trim().replaceAll('this._m', 'this.m')).call({ m }, { roue: { x: 0.7 } }, { layout: { rearAxle: axle } }, new T.Matrix4());
+  assert.ok(axle.clone().applyMatrix4(m).distanceTo(new T.Vector3(5, 1.34, 8.59)) < 1e-6, 'l\'axe arrière n\'a pas bougé'); assert.ok(new T.Vector3(0, 0.34, 0.58).applyMatrix4(m).y > 1.9, 'la roue avant est en l\'air');
 });

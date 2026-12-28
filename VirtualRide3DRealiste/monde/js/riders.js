@@ -186,7 +186,7 @@ export class Riders {
     this._m = new THREE.Matrix4(); this._m2 = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._e = new THREE.Euler(0, 0, 0, 'YXZ');
     this._p = new THREE.Vector3(); this._p2 = new THREE.Vector3(); this._s = new THREE.Vector3(1, 1, 1);
     this._pq = {}; this._pq2 = {}; this._near = new Float32Array(16);
-    this._ctx = { cp: 280, grade: 0, kappa: 0, ahead: 0, wet: 0, feed: false, win: 0, toLine: 1e9, cel: undefined, again: false, bottle: true };
+    this._ctx = { cp: 280, grade: 0, kappa: 0, ahead: 0, wet: 0, feed: false, win: 0, toLine: 1e9, cel: undefined, again: false, flat: false, bottle: true };
     // voile des rayons lancés (roues proches)
     this.veil = new Batch(this.group, veilGeometry(), veilMaterial(E), null, 48, [['aSpin', 4]]);
     this.veil.mesh.castShadow = this.veil.mesh.receiveShadow = false;
@@ -378,13 +378,15 @@ export class Riders {
       // course menée par le jeu : la place vient de lui (o.pl) ; avant la ligne, seul un gagnant bien détaché (4 s) célèbre. Sinon (démonstration) : le premier à la ligne
       if (o.fin !== undefined) C.win = o.pl === 1 || (!o.pl && !o.fin && o.id === this._lead && o.kind !== 'ghost' && v > 3 && lead - second > 4 * v) ? 1 : o.pl === 2 || o.pl === 3 ? 2 : 0;
       else if (C.toLine < 60 && C.toLine > -5) { if (!this.winner || this.winner.at < this.U.uTimeR.value - 600) { if (o.id === this._lead) this.winner = { id: o.id, at: this.U.uTimeR.value }; } C.win = this.winner && this.winner.id === o.id ? 1 : isMe ? 2 : 0; }
-      C.cel = this.cel; C.again = !!o.again;
+      C.cel = this.cel; C.again = !!o.again; C.flat = isMe && (this.cameraMode === 'rider' || this.cameraMode === 'headset');
       C.feed = false; if (feeds) for (const f of feeds) if (o.s > f.s0 && o.s < f.s1) C.feed = true;
       advance(a, o, dt, C);
       a.stand = Math.max(0, Math.min(1, a.st.x));
       this._e.set(-Math.atan(grade), yaw0 - a.steer + 0.4 * (a.bar - C.kappa * 1.07) * a.st.x + at.yaw, at.roll + a.sway * (1 - at.down));
       this._q.setFromEuler(this._e);
       this._m.compose(this._p.set(x, y + 0.14 * at.down, z), this._q, this._s);
+      // roue arrière : le vélo et son coureur tournent autour de l'axe de la roue arrière, qui reste posée
+      if (a.roue.x > 1e-4) { const X = M.layout.rearAxle; this._m.multiply(_b.makeTranslation(X.x, X.y, X.z)).multiply(_b.makeRotationX(-a.roue.x)).multiply(_b.makeTranslation(-X.x, -X.y, -X.z)); }
       // pose du corps → texture des os ; au loin, une image sur trois (chacun son tour)
       const base = row * ROW_W * 4, T = this.boneData, P = base + COL.PREV * 16;
       // (la pose de l'image précédente ne sert qu'au flou de mouvement du moteur complet)

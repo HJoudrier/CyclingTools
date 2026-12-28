@@ -16,7 +16,7 @@
   const SUB = 4;                           // pas de calcul par seconde
   const BACK = 2.2;                        // m : entre deux rangs avant le départ (comme peloton.js, grid)
   const PACE_MAX = 60, PACE_ROLL = 8, AROUND = 4; // vitesses du temps ; s à ×1 avant et après chaque arrivée
-  const CELEBRATIONS = 120;                // célébrations du monde 3D (celebrations.js)
+  const CELEBRATIONS = 132;                // célébrations du monde 3D (celebrations.js)
 
   /** n : nombre de coureurs attendus ; hw : demi-largeur utile de la route à l'arrivée (m). */
   function create(n, hw) {

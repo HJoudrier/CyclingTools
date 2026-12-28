@@ -1,4 +1,4 @@
-/* Virtual Ride 3D Réaliste — les célébrations du vainqueur : 120 gestes différents, tous faits sur le vélo, décrits par des données et animés par
+/* Virtual Ride 3D Réaliste — les célébrations du vainqueur : 132 gestes différents, tous faits sur le vélo, décrits par des données et animés par
    rider-anim.js (aucun mouvement enregistré). Une célébration est une suite de poses des bras ; le geste passe de l'une à l'autre en souplesse, en
    boucle ou une seule fois, pendant que le buste et la tête accompagnent.
    Repère : le milieu des épaules, buste redressé ; [écart vers l'extérieur, hauteur, avant] en m pour un bras de 66 cm. Un écart négatif passe de l'autre
@@ -44,6 +44,7 @@ const A = {
 
 /* Suites : « bras de x < 0 | bras de x > 0 », un seul nom : les deux bras ; « > » : pose suivante. T : s par pose ; une : le geste ne se répète pas ;
    buste : inclinaison ajoutée (rad, + vers l'arrière) ; cote : balancement (m) et son rythme ct (s) ; nod : tête (rad, + vers le bas) ; yaw : tête tournée ;
+   roue : roue arrière, angle du vélo (rad) ; bond : la roue avant monte et redescend, à ce rythme (s) ; une main au moins tient toujours le cintre (g) ;
    non : la tête va d'un côté à l'autre ; salut : le buste s'incline puis se relève. */
 export const CELEBRATIONS = [
   /* --- les classiques --- */
@@ -173,17 +174,41 @@ export const CELEBRATIONS = [
   ['Guetter l\'horizon', 'g|visiere', { non: 0.6 }],
   ['Le marteau', 'main|hautdr>main|volant', { T: 0.35, nod: 0.1 }],
   ['Le tour de magie', 'priere>volh>rond>vlarge', { T: 0.8 }],
+  /* --- sur la roue arrière, une main au cintre --- */
+  ['La roue arrière, poing levé', 'g|haut', { roue: 0.68 }],
+  ['La roue arrière, bras à l\'horizontale', 'croix|g', { roue: 0.72 }],
+  ['La roue arrière et le salut au public', 'g|vbas>g|v', { roue: 0.62, T: 0.35 }],
+  ['La roue arrière, main sur le cœur', 'g|coeur', { roue: 0.62, nod: 0.1 }],
+  ['La roue arrière et le baiser', 'bouche|g>baiser|g', { roue: 0.62, T: 0.8 }],
+  ['Le rodéo', 'g|lassoa>g|lassob>g|lassoc>g|lassod', { roue: 0.7, bond: 1.5, T: 0.16 }],
+  ['Le cheval cabré', 'front|g>vlarge|g', { roue: 0.85, bond: 2.6, T: 1.3 }],
+  ['La roue arrière, l\'oreille tendue', 'g|oreille', { roue: 0.6, yaw: 0.35 }],
+  ['La roue arrière au garde-à-vous', 'g|tempe>g|tempe>g|tempeo', { roue: 0.66, T: 0.8 }],
+  ['La très grande roue arrière', 'vlarge|g>ailehaut|g', { roue: 0.92, T: 1.4 }],
+  ['La roue arrière, main dans le dos', 'g|dos', { roue: 0.7, non: 0.25 }],
+  ['La roue arrière et le moulinet du poing', 'hautbas|g>ciel|g>vbas|g', { roue: 0.62, T: 0.24 }],
 ];
 
 const LIST = CELEBRATIONS.map(([name, keys, o]) => {
   const pair = (k) => { const [l, r = l] = k.split('|'); return [A[l], A[r]]; };
-  return Object.assign({ T: 1, buste: 0, cote: 0, ct: 2, nod: 0, yaw: 0, non: 0, salut: 0, une: 0 }, o, { name, keys: keys.split('>').map(pair) });
+  return Object.assign({ T: 1, buste: 0, cote: 0, ct: 2, nod: 0, yaw: 0, non: 0, salut: 0, une: 0, roue: 0, bond: 0 }, o, { name, keys: keys.split('>').map(pair) });
 });
 /** Gestes sobres du 2ᵉ et du 3ᵉ. */
 export const SOBER = ['Le poing levé', 'Le bras vers le ciel', 'Le salut de la main', 'La main sur le cœur', 'Le salut militaire', 'Le poing rageur'].map((n) => LIST.findIndex((c) => c.name === n));
 
 export const nameOf = (i) => (LIST[i] ? LIST[i].name : '');
 export const byName = (name) => LIST.findIndex((c) => c.name === name);
+
+/**
+ * Roue arrière de la célébration i à t secondes : angle voulu du vélo (rad), 0 si elle n'en a pas. v : allure (m/s). À l'arrêt (le gagnant refait son
+ * geste), pas d'élan pour la tenir : la roue avant se lève moins haut et retombe.
+ */
+export function wheelie(i, t, v = 10) {
+  const C = LIST[i] || LIST[0], up = (T) => 0.5 - 0.5 * Math.cos(2 * Math.PI * Math.max(0, t) / T);
+  if (!C.roue) return 0;
+  if (v < 2.5) return 0.4 * up(1.7);
+  return C.bond ? C.roue * (0.3 + 0.7 * up(C.bond)) : C.roue + 0.03 * Math.sin(2.1 * t) + 0.02 * Math.sin(3.7 * t);
+}
 
 /** Tête de la pose de référence, par rapport au milieu des épaules (buste redressé). */
 const HEAD = [0, 0.245, 0.085];
@@ -200,7 +225,7 @@ function outOf(p, c, r) {
 
 /**
  * Le geste i à t secondes de son début. o : {head [x, y, z] (tête du modèle, repère des épaules), size (longueur du bras / 66 cm), half (demi-largeur des
- * épaules)}. Renvoie {arms: [{p, e} | null (au guidon), idem], pitch (rad), side (m), nod, yaw}.
+ * épaules)}. Renvoie {arms: [{p, e} | null (au guidon), idem], pitch (rad), side (m), nod, yaw, roue (vrai : sur la roue arrière)}.
  */
 export function celebrate(i, t, o = {}) {
   const C = LIST[i] || LIST[0], n = C.keys.length, u = Math.max(0, t) / C.T, half = o.half || 0.178, size = o.size || 1, head = o.head || HEAD;
@@ -221,5 +246,5 @@ export function celebrate(i, t, o = {}) {
     return { p, e };
   });
   const turn = Math.sin(2 * Math.PI * t / 2.6), bow = C.salut * Math.max(0, Math.sin(2 * Math.PI * t / 2.8 - 0.6));
-  return { arms, pitch: C.buste - bow, side: C.cote * Math.sin(w), nod: C.nod + 0.5 * bow, yaw: C.yaw + C.non * turn };
+  return { arms, pitch: C.buste - bow, side: C.cote * Math.sin(w), nod: C.nod + 0.5 * bow, yaw: C.yaw + C.non * turn, roue: C.roue > 0 };
 }

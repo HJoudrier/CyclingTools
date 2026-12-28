@@ -33,7 +33,7 @@ test('célébrations : plus de cent, toutes différentes', async () => {
   // écart le plus grand entre deux gestes au même instant : mains, buste, tête (m)
   const gap = (a, b) => { let m = 0; for (let q = 0; q < a.length; q++) { const x = a[q], y = b[q];
     for (const s of [0, 1]) { const u = x.arms[s], v = y.arms[s]; if (!u !== !v) return 9; if (u) m = Math.max(m, Math.hypot(u.p[0] - v.p[0], u.p[1] - v.p[1], u.p[2] - v.p[2])); }
-    m = Math.max(m, Math.abs(x.pitch - y.pitch) / 2, Math.abs(x.side - y.side), Math.abs(x.yaw - y.yaw) / 5, Math.abs(x.nod - y.nod) / 5); } return m; };
+    m = Math.max(m, Math.abs(x.pitch - y.pitch) / 2, Math.abs(x.side - y.side), x.roue !== y.roue ? 1 : 0, Math.abs(x.yaw - y.yaw) / 5, Math.abs(x.nod - y.nod) / 5); } return m; };
   for (let i = 0; i < N; i++) for (let j = 0; j < i; j++) assert.ok(gap(film[i], film[j]) > 0.1, `« ${C.nameOf(i)} » et « ${C.nameOf(j)} » se ressemblent trop`);
 });
 

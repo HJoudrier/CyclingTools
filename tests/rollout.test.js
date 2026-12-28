@@ -82,8 +82,8 @@ test('temps en attendant les derniers : ×1 autour des arrivées, accéléré da
 
 test('célébrations : toutes vues avant d\'en revoir une, jamais deux fois de suite', () => {
   let seen = [], last = -1, a = 7; const rnd = () => { a = (a * 16807) % 2147483647; return a / 2147483647; }, got = [];
-  for (let k = 0; k < 3 * 120; k++) { const p = Ro.pick(seen, 120, rnd); assert.notEqual(p.i, last); last = p.i; seen = p.seen; got.push(p.i); }
-  for (let k = 0; k < 3; k++) assert.equal(new Set(got.slice(k * 120, k * 120 + 120)).size, 120);
+  for (let k = 0; k < 3 * Ro.CELEBRATIONS; k++) { const p = Ro.pick(seen, Ro.CELEBRATIONS, rnd); assert.notEqual(p.i, last); last = p.i; seen = p.seen; got.push(p.i); }
+  for (let k = 0; k < 3; k++) assert.equal(new Set(got.slice(k * Ro.CELEBRATIONS, (k + 1) * Ro.CELEBRATIONS)).size, Ro.CELEBRATIONS);
   assert.ok(Ro.pick('abîmé', 5, () => 0.999).i === 4 && Ro.pick([99, -1, 0, 0], 2, () => 0).i === 1, 'réglage enregistré abîmé');
 });
 
