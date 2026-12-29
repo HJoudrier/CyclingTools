@@ -147,14 +147,14 @@ vec3 bSurface(vec3 col, vec3 V) {
  * Crée le matériau. Les maillages simples et le lot de pièces instanciées (BatchedMesh) prennent chacun le leur : three.js recompile
  * sinon le programme à chaque passage de l'un à l'autre. opt : { textures: {A, B}, atlas, u (uniformes de l'atmosphère) }.
  */
-export function buildMaterial(engine, { textures, atlas, u }) {
+export function buildMaterial(engine, { textures, atlas, u, contact }) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0 });
   const S = engine.shared;
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       uBA: { value: textures.A }, uBB: { value: textures.B }, uAtlasB: { value: atlas }, uNightB: u.uNight, uWetB: u.uWet, uSnowB: u.uSnow, uTimeB: u.uTime,
       uWindB: u.uWind, uLightB: u.uLightColor, uSunEB: u.uSunE, uDtB: S.uDt, uResB: S.uRes, uFrameB: S.uFrame,
-    });
+    }, contact ? contact.u : null);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\n' + VERT_PARS)
       .replace('#include <begin_vertex>', /* glsl */`#include <begin_vertex>
@@ -189,12 +189,12 @@ export function buildMaterial(engine, { textures, atlas, u }) {
         // vitres posées sur un mur lointain : légèrement avancées en profondeur
         if (bKind == 2) gl_Position.z -= 2.0e-6 * gl_Position.w;`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + FRAG_PARS)
+      .replace('#include <common>', '#include <common>\n' + FRAG_PARS + (contact ? contact.glsl.foot : ''))
       .replace('#include <color_fragment>', /* glsl */`
         #ifndef VR_LITE      // câbles plus fins qu'un pixel : la trame change à chaque image, elle clignoterait sans accumulation
         if (int(vBMat.w * 255.0 + 0.5) == 5 && fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * mod(uFrameB, 16.0), vec2(0.06711056, 0.00583715)))) > max(0.3, vBuv.y)) discard;
         #endif
-        diffuseColor.rgb = bSurface(vBCol.rgb, normalize(vBPos - cameraPosition));`)
+        diffuseColor.rgb = bSurface(vBCol.rgb, normalize(vBPos - cameraPosition));${contact ? '\n        if (vBNor.y > 0.94) diffuseColor.rgb *= piedSol(vBPos);      // trottoirs et places' : ''}`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = bRough;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = bMetal;')
       .replace('#include <normal_fragment_maps>', 'if (bTN.z < 0.9999) normal = normalize(bFrame(normal, -vViewPosition, vBuv) * bTN);')

@@ -103,7 +103,7 @@ export class Vegetation {
     this.tiles = new Map(); this.queue = [];
     this.lastPos = new THREE.Vector3(1e9, 0, 0); this.lastDir = new THREE.Vector3();
     this.frustum = new THREE.Frustum(); this._m = new THREE.Matrix4(); this._s = new THREE.Sphere(); this._d = new THREE.Vector3();
-    this.dirty = true;
+    this.dirty = true; this.rev = 0;      // rev : change quand une tuile arrive ou s'en va
     this._masks = new Uint8Array(4096); this._dist = new Float32Array(4096);   // par arbre proche : cascades d'ombre, distance
     // imposteurs : chaque tuile ne va que dans les cascades où son ombre peut se voir
     // (téléphone, soleil assez haut : les ombres des arbres lointains n'atteignent pas la première cascade, serrée autour du coureur)
@@ -265,7 +265,7 @@ export class Vegetation {
       tile.seat = seat(data, FIELDS); tile.seatR = seat(tile.rocks, 9);
       this._reseat(tile, d.x0, d.z0, d.size);
     }
-    this.dirty = true;
+    this.dirty = true; this.rev++;
   }
 
   /** Repose sur le sol affiché les arbres et les rochers d'une tuile moyenne, dans le carré de côté size qui commence en (x0, z0). */
@@ -367,7 +367,23 @@ export class Vegetation {
     const t = this.tiles.get(key);
     if (!t) return;
     if (t.imp) { this.group.remove(t.imp.mesh); t.imp.dispose(); }
-    this.tiles.delete(key); this.dirty = true;
+    this.tiles.delete(key); this.dirty = true; this.rev++;
+  }
+
+  /** Pieds à moins de r (carré) de (x, z), pour l'ombre de contact (js/contact.js) : f(x, z, rayon de la tache, force). */
+  feet(x, z, r, f) {
+    for (const t of this.tiles.values()) {
+      if (Math.abs(t.cx - x) > r + t.half || Math.abs(t.cz - z) > r + t.half) continue;
+      const D = t.data, R = t.rocks;
+      if (D) for (const c of t.cells) {
+        if (Math.abs(c.x - x) > r + c.r || Math.abs(c.z - z) > r + c.r) continue;
+        for (let i = c.a; i < c.b; i++) {
+          const o = i * FIELDS, m = this.list[D[o + 5]], s = D[o + 3], h = m.height * s; if (h < 0.5) continue;
+          if (h > 3.2) f(D[o], D[o + 2], Math.min(2.2, 0.55 + 0.11 * h), 0.75); else f(D[o], D[o + 2], Math.min(1.6, m.radius * s * 1.15), 0.6);      // arbre : autour du tronc ; buisson : toute sa largeur
+        }
+      }
+      for (let i = 0; i < R.length; i += 9) f(R[i], R[i + 2], R[i + 3] * ROCK_R * 1.35, 0.8);
+    }
   }
 
   /* ---------- image ---------- */

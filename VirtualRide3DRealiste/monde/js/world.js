@@ -11,6 +11,7 @@ import { GI } from './gi.js';
 import { Lights } from './lights.js';
 import { Budget } from './perf.js';
 import { doyOfAmbiance, season } from './astro.js';
+import { Contact } from './contact.js';
 import { tier } from './quality.js';
 import { ANIME } from './style.js';
 
@@ -68,9 +69,10 @@ export class World {
     // un paysage d'hiver (ambiance de Bike3D) en saison froide : la neige reste au sol
     this.snowBase = this.season.snowy > 0.5 && L.amb.id === 'hiver' ? 0.85 : 0;
     this.atmo.u.uSnow.value = this.snowBase;
+    this.contact = Contact.make(this); if (this.contact) this.add(this.contact);      // avant les matières du sol, qui la lisent
     prog(0.14, 'Terrain…');
     this.terrain = new Terrain({
-      engine: E, Q: this.Q, tex: this.tex, atmo: this.atmo, landscape: L, route,
+      engine: E, Q: this.Q, tex: this.tex, atmo: this.atmo, landscape: L, route, contact: this.contact,
       workerInit: { base: B3D_BASE, name: route.name, points: c.points, seed, amb: this.opts.amb, dry: this.season.dry * (route.lat0 < 46 ? 1 : 0.6), margin: Math.max(6000, this.Q.terrain[2] + 2500), surfHalf: L.surfHalf, paint: ANIME },
     });
     await this.terrain.start();

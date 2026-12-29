@@ -126,11 +126,11 @@ export function fit(g, t, x, y, size, max, color, weight = 900, align = 'center'
 const BOARDS = [['WATTLAS', '#0f2f86', '#ffffff'], ['LE VÉLODROME', '#f4c31a', '#15161a'], ['ALLEZ !', '#d3122a', '#ffffff'], ['WATTLAS', '#ffffff', '#0f2f86'], ['TOUS EN PISTE', '#12b3a4', '#07203f'], ['LA GRANDE SALLE', '#17181d', '#f4c31a'], ['PLUS HAUT · PLUS VITE', '#1f6fe0', '#ffffff'], ['WATTLAS', '#f4c31a', '#0f2f86']];
 
 /** Toute la piste : un groupe à poser dans la scène ; lod : 0 téléphone, 1 portable, 2 au-delà. */
-export function buildTrack(engine, lod) {
+export function buildTrack(engine, lod, contact) {
   const V = T(), G = new THREE.Group(), n = [250, 375, 500][lod]; G.name = 'piste';
   const word = canvasTexture(1024, 160, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); fit(g, 'WATTLAS', w / 2, h / 2 + 8, 168, w - 20, '#fff'); }, { linear: true });
   const U = { uWord: { value: word } }, add = (g, m, cast) => { const o = new THREE.Mesh(g, m); o.receiveShadow = true; o.castShadow = !!cast; o.matrixAutoUpdate = false; G.add(o); return o; };
-  const wood = drawn(engine, WOOD, U, { id: 'bois', pars: 'uniform sampler2D uWord;\n' });
+  const wood = drawn(engine, WOOD + (contact ? 'diffuseColor.rgb *= roueSol(vTrkW);\n' : ''), Object.assign({}, U, contact && contact.u), { id: 'bois', pars: 'uniform sampler2D uWord;\n' + (contact ? contact.glsl.wheels : '') });
   add(named(strip(n, [0, 1.75, 3.5, 5.25, V.WIDTH].map((h) => at(h)))), wood);
   add(named(strip(n, [at(-V.AZUR), at(-0.0001)])), wood);
   // zone de sécurité et plateau

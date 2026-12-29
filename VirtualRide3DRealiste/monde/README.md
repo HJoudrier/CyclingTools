@@ -191,6 +191,7 @@ Les fichiers sont dans `js/`, sauf mention contraire.
 | `atmosphere.js`, `astro.js`, `sky-lut.js`, `sky-dome.js`, `sky-stars.js`, `sky-air.js` | ciel, astres et saisons, poussières et air chaud |
 | `clouds.js`, `froxels.js` | nuages volumétriques ; brouillard volumétrique |
 | `weather.js` | pluie, neige, sol mouillé ou enneigé |
+| `contact.js` | ombre de contact peinte du moteur léger : sous les pneus, au pied des arbres et des murs |
 | `glsl.js`, `textures.js`, `mat-ground.js`, `mat-road.js`, `mat-lite.js`, `decals.js` | bruits ; textures procédurales ; matière du sol et de la route ; leurs versions pour téléphone et console portable ; décalcomanies |
 | `slopes.js` | versants et accotements : la hauteur du sol près de la route, commune au terrain et à tout ce qui s'y pose (clôtures, murets, glissières, maisons, piles de pont) |
 | `terrain.js`, `terrain-worker.js`, `road.js` | tuiles de terrain et leur calcul ; axe lissé et chaussée |
