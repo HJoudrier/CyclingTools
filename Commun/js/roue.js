@@ -6,7 +6,7 @@
   'use strict';
 
   const ROOT = new URL('../..', document.currentScript.src).href;
-  const NEED = [['kv', 'core/kv.js'], ['util', 'core/util.js'], ['dom', 'core/dom.js'], ['library', 'core/library.js'], ['cloud', 'core/cloud.js'], ['stockage', 'core/stockage.js'], ['slowdown', 'engine/slowdown.js'], ['handling', 'engine/handling.js'], ['partie', 'jeu/partie.js'], ['reglages', 'jeu/reglages.js'], ['reglagesVue', 'jeu/reglages-vue.js']];
+  const NEED = [['kv', 'core/kv.js'], ['util', 'core/util.js'], ['dom', 'core/dom.js'], ['plein', 'core/plein.js'], ['library', 'core/library.js'], ['cloud', 'core/cloud.js'], ['stockage', 'core/stockage.js'], ['slowdown', 'engine/slowdown.js'], ['handling', 'engine/handling.js'], ['partie', 'jeu/partie.js'], ['reglages', 'jeu/reglages.js'], ['reglagesVue', 'jeu/reglages-vue.js']];
   const S = { ready: null, box: null, sub: 'affichage', vrOk: null, refus: '' };
 
   const add = (tag, attrs) => new Promise((ok, no) => { const e = Object.assign(document.createElement(tag), attrs); e.onload = ok; e.onerror = () => { e.remove(); no(new Error('fichier absent')); }; document.head.append(e); });

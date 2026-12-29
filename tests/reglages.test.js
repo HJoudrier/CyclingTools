@@ -95,14 +95,29 @@ test('réglages : mêmes clés, mêmes qualités et mêmes caméras que le monde
   for (const f of ['view3d.js', 'piste-jeu.js']) assert.ok(read('Commun/js/jeu/' + f).includes(`'${K.mute}'`), f);
 });
 
-test('écran de jeu : le casque VR est dans Réglages, Affichage, en premier ; six choix en bas', () => {
+test('écran de jeu : le casque VR est dans Réglages, Affichage, en premier ; le style et le plein écran aussi, et cinq choix en bas', () => {
   const J = read('Jouer/jouer.js'), Re = read('Commun/js/jeu/reglages-vue.js');
-  assert.match(J, /const TILES = \['route', 'coureur', 'materiel', 'rivaux', 'style', 'pedales'\];/);
+  assert.match(J, /const TILES = \['route', 'coureur', 'materiel', 'rivaux', 'pedales'\];/);
+  assert.doesNotMatch(J, /panelStyle/); assert.doesNotMatch(read('Jouer/index.html'), /id="plein"/);
   assert.doesNotMatch(J, /panelVr|'Casque VR'/);
   assert.match(Re, /return \[\s*\{ sec: 'affichage', id: 'vr'/);
   const boot = read('Commun/js/boot.js'), app = (id) => boot.slice(boot.indexOf(`    ${id}: {`)).split('\n    }')[0];
   assert.ok(app('jouer').indexOf('jeu/reglages.js') < app('jouer').indexOf('jeu/reglages-vue.js') && app('jouer').indexOf('jeu/reglages-vue.js') < app('jouer').indexOf('Jouer/jouer-reglages.js'));
   assert.equal(boot.split("'Commun/js/jeu/reglages.js'").length, 4, 'chargé par la route, la piste et l\'écran de jeu');
+});
+
+test('plein écran : une ligne d\'Affichage, qui le prend, le quitte et suit Échap ; absente sans plein écran (iPhone)', () => {
+  const saved = ['dom', 'partie', 'plein', 'reglagesVue'].map((k) => [k, PYR[k]]), win = globalThis.window, nav = Object.getOwnPropertyDescriptor(globalThis, 'navigator'), line = { setAttribute(k, v) { this[k] = v; } };
+  let ok = true, on = false, heard; PYR.dom = { h() {}, $$: () => [line] }; PYR.partie = { STYLES: { anime: { name: 'Animé' } } };
+  PYR.plein = { ok: () => ok, on: () => on, enter: () => { on = true; }, exit: () => { on = false; }, listen: (f) => { heard = f; } };
+  globalThis.window = {}; Object.defineProperty(globalThis, 'navigator', { value: {}, configurable: true });
+  try {
+    new Function(read('Commun/js/jeu/reglages-vue.js'))();
+    const v = PYR.reglagesVue({ p: () => ({ style: 'anime' }), set() {}, vrOk: () => false, render() {} }), it = () => v.view('affichage').list.find((x) => x.id === 'plein');
+    assert.equal(it().value, false); const row = it(); row.set(true); assert.equal(it().value, true); heard(); assert.equal(line['aria-checked'], 'true');
+    row.set(true); assert.equal(it().value, false, 'la ligne déjà à l\'écran le quitte aussi'); heard(); assert.equal(line['aria-checked'], 'false');
+    ok = false; assert.equal(it(), undefined);
+  } finally { for (const [k, x] of saved) { if (x === undefined) delete PYR[k]; else PYR[k] = x; } globalThis.window = win; if (nav) Object.defineProperty(globalThis, 'navigator', nav); }
 });
 
 test('l’engrenage des réglages : une icône nommée, dans la bannière de toutes les pages', () => {
