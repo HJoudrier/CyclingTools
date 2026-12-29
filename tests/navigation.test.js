@@ -61,8 +61,18 @@ test('« Jouer » : plein écran dès l\'accueil, le jeu dans un cadre de la mê
   for (const f of ['Jouer/jouer.js', 'Commun/js/jeu/hud3d.js']) assert.doesNotMatch(read(f), /requestFullscreen|document\.fullscreenElement/, f + ' passe par plein.js');
 });
 
-test('« Tenue, vélo » sur un petit écran : les réglages de la partie s\'effacent, « Retour » les rend', () => {
-  const css = read('Jouer/jouer.css');
-  assert.match(css, /@media \(max-height: 520px\), \(max-width: 700px\) \{\s*\.vitrine \.haut, \.vitrine \.tuiles \{ display: none; \}\s*\.retour\.fin \{ display: inline-flex;/);
-  assert.match(read('Jouer/jouer.js'), /class: 'retour fin'/);
+test('écran de jeu : « Ta course » résume la partie, chaque choix a sa page ; un retour et « Valider » y ramènent, le bouton Retour du téléphone aussi', () => {
+  const J = read('Jouer/jouer.js'), html = read('Jouer/index.html'), css = read('Jouer/jouer.css'), boot = read('Commun/js/boot.js');
+  assert.match(J, /tab: 'partie', sub: null/, 'on arrive sur le résumé'); assert.match(boot, /'Jouer\/jouer-resume\.js'[^\n]*'Jouer\/jouer\.js'/);
+  assert.match(html, /id="retour" hidden/); assert.match(html, /id="valider" type="button" hidden>Valider</); assert.doesNotMatch(html + css + J, /tuiles/, 'plus de rangée de boutons en bas');
+  assert.match(J, /if \(S\.tab === 'partie'\) history\.pushState\(\{ page: 1 \}, ''\);/); assert.match(J, /if \(history\.state && history\.state\.page\) history\.back\(\);/);
+  assert.match(J, /show\('partie'\);\n    \$\('#go'\)\.focus\(\);/, 'la course rend la main au résumé');
+});
+
+test('« Ta course » : un rond numéroté par choix, sur une ligne, avec ce qui est choisi ; ce qui reste à faire se voit ; toucher ouvre la page', () => {
+  require(path.join(ROOT, 'Jouer/jouer-resume.js')); const PYR = globalThis.PYR;
+  const el = (tag, at, ...kids) => ({ tag, at: at || {}, kids: kids.flat().filter((x) => x !== null && x !== undefined) }), text = (n) => (typeof n === 'string' ? n : n.kids.map(text).join('|')), opened = [];
+  const list = PYR.jouerResume({ h: el, open: (k) => opened.push(k), vignette: () => el('i'), steps: () => [{ id: 'route', label: 'Parcours', name: 'Col', say: '13 km' }, { id: 'pedales', label: 'Contrôles', name: 'Home trainer', say: '', todo: true }] }).list();
+  assert.equal(list.tag, 'ol'); assert.deepEqual(list.kids.map(text), ['1||Parcours|Col|13 km', '2||Contrôles|Home trainer']); assert.deepEqual(list.kids.map((x) => x.at.class), [null, 'reste']);
+  const b = list.kids[1].kids[0]; assert.equal(b.tag, 'button'); assert.equal(b.at['aria-label'], 'Contrôles : Home trainer. Changer'); b.at.onclick(); assert.deepEqual(opened, ['pedales']);
 });

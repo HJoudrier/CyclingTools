@@ -45,7 +45,7 @@ test('matériel : la peinture du cadre va jusqu\'au monde 3D, pour le joueur seu
 
 test('écran de jeu : un choix « Tenue, vélo », et la vue 3D seulement tant qu\'il est ouvert', () => {
   const J = read('Jouer/jouer.js');
-  assert.match(J, /const TILES = \['route', 'coureur', 'materiel',/);
+  assert.match(J, /const STEPS = \['route', 'coureur', 'materiel',/);
   assert.match(J, /const on = S\.tab === 'materiel' && !S\.frame;/);
   assert.match(J, /if \(!on\) \{ if \(V3\.box\) closeShowroom\(\)/);
 });

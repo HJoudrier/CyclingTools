@@ -1,5 +1,6 @@
 /* author : Hugo Joudrier-Faure */
-/* Wattlas — l'écran de jeu (Jouer/index.html) : le parcours, le coureur, sa tenue et son vélo, les adversaires et les pédales, puis « C'est parti » ;
+/* Wattlas — l'écran de jeu (Jouer/index.html) : « Ta course », la page principale, résume la partie (parcours, coureur, tenue et vélo, adversaires, contrôles) le long
+ * d'une ligne (jouer-resume.js), puis « C'est parti » ; toucher un choix ouvre sa page, « Valider » ou le retour ramène au résumé.
  * « Réglages », en haut, a tout le reste, dont le style visuel, le casque VR et le plein écran (jouer-reglages.js).
  * Tout tient sur un écran, sans défilement de page ; le fond montre le monde du choix ouvert. La partie (Commun/js/jeu/partie.js) est toujours complète :
  * le départ est possible dès l'ouverture, avec la dernière partie jouée ou, la première fois, un parcours de démonstration.
@@ -10,7 +11,7 @@
  * Le parcours et le coureur se choisissent dans un carrousel : jouer-parcours.js (cartes, épreuves et étapes) et jouer-fiches.js.
  * Au vélodrome (partie.piste), les choix viennent de jouer-piste.js et la course est piste.html.
  *
- * Clavier et manette : ← → d'un réglage à l'autre, ↑ ↓ dans la liste, Entrée ou A pour choisir, Échap ou B pour revenir, Start pour partir. */
+ * Clavier et manette : ↑ ↓ le long de la ligne ou dans une liste, ← → d'une rubrique ou d'une carte à l'autre, Entrée ou A pour choisir, Échap ou B pour revenir, Start pour partir. */
 (function (PYR) {
   'use strict';
 
@@ -26,10 +27,10 @@
     pedales: ['M4 20h16M7 20l2-6h6l2 6', 'M7 9a5 5 0 1 0 10 0A5 5 0 1 0 7 9'], retour: ['M14 5l-7 7 7 7'], meteo: ['M7 10a4 4 0 1 1 7-3', 'M7 19a4 4 0 0 1 0-8 5.5 5.5 0 0 1 10.6 1.5A3.3 3.3 0 0 1 17.5 19z', 'M10 1v1M3.5 3.5l.8.8M1 10h1'], reglage: ['M4 7h10M18 7h2M4 17h2M10 17h10', 'M14 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0', 'M6 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0'],
     direct: ['M10 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0', 'M7 7a7 7 0 0 0 0 10M17 7a7 7 0 0 1 0 10M4 4a11 11 0 0 0 0 16M20 4a11 11 0 0 1 0 16'],
   };
-  const TILES = ['route', 'coureur', 'materiel', 'rivaux', 'pedales'];
+  const STEPS = ['route', 'coureur', 'materiel', 'rivaux', 'pedales'];
   const LEVEL = { weaker: 'moins forts que toi', equal: 'de ton niveau', stronger: 'plus forts que toi', mixed: 'de tous niveaux', worldtour: 'du World Tour', 'worldtour-top': 'les stars du World Tour', 'worldtour-teams': 'du World Tour, en équipes' };
 
-  const S = { p: P.read(), tab: 'route', sub: null, q: '', frame: null, vrOk: null, w: null, help: '', bg: 0, bgKey: '', live: null };
+  const S = { p: P.read(), tab: 'partie', sub: null, q: '', frame: null, vrOk: null, w: null, help: '', bg: 0, bgKey: '', live: null };
   const power = () => PYR.sensors.power;
 
   /* ---------- petits outils ---------- */
@@ -195,16 +196,15 @@
     return [{ id: 'couleur', label: 'Couleur' }].concat(parts, C.items(kind).length ? [{ id: 'biblio', label: of === 'velo' ? 'Mes vélos' : 'Mes tenues' }] : []);
   }
   const gearName = (st, id) => { const o = Kit.options(Kit.PARTS.find((x) => x.id === id)).find((x) => Kit.isOn(st, x)); return o ? o.name : 'Réglage à toi'; };
-  const done = () => h('button', { type: 'button', class: 'retour fin', 'aria-label': 'Retour aux réglages de la partie', onclick: () => open(S.avant || 'route') }, ico('retour'), 'Retour');
   function panelMateriel() {
-    if (Pi.on()) return Pi.panelMateriel(() => h('div', { class: 'rangs' }, done()));
+    if (Pi.on()) return Pi.panelMateriel();
     const of = S.sub === 'velo' ? 'velo' : 'tenue', tabs = gearTabs(of), tab = tabs.find((t) => t.id === S.part) || tabs[0], st = P.kit(S.p), t = team();
     const locked = tab.id === 'couleur' && of === 'tenue' && t;
     const opts = locked ? [] : tab.id === 'couleur' ? colors(of === 'velo' ? 'paint' : 'jersey') : tab.id === 'biblio' ? fromLibrary(of === 'velo' ? 'bike' : 'outfit')
       : Kit.options(tab.part).map((o) => ({ id: `${o.cat}-${o.id}`, name: o.name, say: [o.desc, o.mass ? `${String(o.mass).replace('.', ',')} kg` : ''].filter(Boolean).join(' '), img: thumb(o.cat, o.id, st), on: Kit.isOn(st, o), act: () => setGear({ items: Kit.withItem(S.p.gear.items, o) }) }));
     return { title: 'Ta tenue et ton vélo', say: `${gearName(st, 'clothing')}, ${gearName(st, 'frame')}. Le matériel change ta masse, ton aérodynamisme et ton roulement.`, bg: 'heros', opts, kind: tab.id === 'couleur' ? 'teintes' : tab.part ? 'articles' : 'sobre',
       empty: locked ? `En équipe, tes coureurs portent le maillot de ${t.name}. Tu peux choisir la coupe, le casque et le reste.` : '',
-      extra: () => h('div', { class: 'rangs' }, done(), segments([['Tenue', of === 'tenue', () => open('materiel', 'tenue')], ['Vélo', of === 'velo', () => open('materiel', 'velo')]]),
+      extra: () => h('div', { class: 'rangs' }, segments([['Tenue', of === 'tenue', () => open('materiel', 'tenue')], ['Vélo', of === 'velo', () => open('materiel', 'velo')]]),
         h('div', { class: 'puces', role: 'group', 'aria-label': 'Partie à changer' }, tabs.map((x) => h('button', { type: 'button', 'aria-pressed': String(x === tab), onclick: () => { S.part = x.id; render(); } }, x.label)))) };
   }
 
@@ -284,12 +284,12 @@
   function freeRoom() {
     const v = $('#choix .place'), r = v && v.getBoundingClientRect();
     if (r && r.height) return { x: r.left, y: r.top, w: r.width, h: r.height };
-    const x = $('#choix').getBoundingClientRect().right + 8, y = $('.haut').getBoundingClientRect().bottom, low = $('.bas').getBoundingClientRect().top;
+    const x = $('#choix').getBoundingClientRect().right + 8, y = $('.haut').getBoundingClientRect().bottom, g = $('#go').getBoundingClientRect(), low = g.width && g.right > x ? g.top : innerHeight - 8;
     return { x, y, w: innerWidth - x - 8, h: low - y - 8 };
   }
   /** Le parcours choisi en 3D, tant que ce choix est ouvert ; la liste s'affiche d'abord, le terrain se calcule après. */
   function relief() {
-    const it = S.tab === 'route' && !S.frame && !M3.no && !Pi.on() && S.sub !== 'piste' && !seance() ? P.route(S.p) : null, { it: all, from } = it ? Par.whole(it) : {}, pr = it && C.profileOf(all);
+    const it = (S.tab === 'route' || S.tab === 'partie') && !S.frame && !M3.no && !Pi.on() && S.sub !== 'piste' && !seance() ? P.route(S.p) : null, { it: all, from } = it ? Par.whole(it) : {}, pr = it && C.profileOf(all);
     if (!pr) { if (M3.box) closeRelief(); return; }
     document.body.classList.add('maquette');
     if (!M3.box) { M3.box = h('div', { class: 'relief' }, h('div', { class: 'legende' }, h('span', { class: 'gris' }, h('u'), 'non couru'), h('span', null, 'Pente'), [[-0.05, 'descente'], [0, '0 à 3 %'], [0.05, '3 à 6 %'], [0.08, '6 à 9 %'], [0.1, '9 à 12 %'], [0.15, 'plus']].map(([g, t]) => h('span', null, h('u', { style: { background: `rgb(${PYR.routeThumb.gradeColor(g).map((c) => Math.round(255 * c)).join(',')})` } }), t)))); $('#fond').append(M3.box); }
@@ -303,7 +303,7 @@
         if (!v) { M3.no = true; closeRelief(); return; }
         M3.view = v;
       }
-      if (await M3.view.show(`${all.id}|${all.savedAt || 0}|${pr.n}`, pr, Object.assign({ fiction: !!(all.demo || all.data.route.fiction), from }, PYR.routeRelief.passages(all)))) { document.body.classList.add('maquette-prete'); box.classList.toggle('vrai', M3.view.real); }
+      if (await M3.view.show(`${all.id}|${all.savedAt || 0}|${pr.n}`, pr, Object.assign({ fiction: !!(all.demo || all.data.route.fiction), from }, PYR.routeRelief.passages(all)))) { M3.view.state.dirty = true; document.body.classList.add('maquette-prete'); box.classList.toggle('vrai', M3.view.real); }
     }, 60);
   }
 
@@ -342,7 +342,7 @@
   const rivalSay = (r) => (r.level === 'worldtour-teams' ? grandSay() : fem(r.say));
   const isGrand = () => S.p.team.size === TG.MAX_SIZE && S.p.team.opp === TG.maxOpp(versus(), S.p.team.team);
   function rivals() {
-    if (team()) { if (isGrand()) return { name: 'Le grand départ', say: grandSay() }; const o = S.p.team.opp, r = TEAM_RIVALS.find((x) => x[0] === o); return { name: r ? r[1] : `${o} équipes`, say: r ? r[2] : 'Réglé dans les détails' }; }
+    if (team()) { if (isGrand()) return { name: 'Le grand départ', say: grandSay(), img: 'peloton' }; const o = S.p.team.opp, r = TEAM_RIVALS.find((x) => x[0] === o); return { name: r ? r[1] : `${o} équipes`, say: r ? r[2] : 'Réglé dans les détails', img: r ? r[3] : 'peloton' }; }
     const r = RIVALS.find((x) => x.bots === S.p.bots && (x.level === null || x.level === S.p.level));
     return r || { custom: true, name: `${S.p.bots} ${versus() === 'f' ? 'coureuse' : 'coureur'}${S.p.bots > 1 ? 's' : ''}`, say: LEVEL[S.p.level], img: 'peloton' };
   }
@@ -356,7 +356,7 @@
       extra: isPro() ? () => h('div', { class: 'rangs' }, segments(FIELDS.map(([label, x]) => [label, versus() === x, () => setField(x)]))) : null };
   }
 
-  /* ---------- pédales ---------- */
+  /* ---------- contrôles ---------- */
 
   const SENSOR = { on: 'Relié', connecting: 'Connexion…', reconnecting: 'Connexion perdue, nouvel essai…', lost: 'Connexion perdue' };
   function onPower(v) { if (v && Number.isFinite(v.w)) { S.w = Math.round(v.w); const el = $('#watts'); if (el) el.textContent = `${S.w} W`; } }
@@ -429,12 +429,38 @@
 
   /* ---------- affichage ---------- */
 
-  function tileText(k) {
-    const cur = P.route(S.p), t = team(), a = P.athlete(S.p);
-    const own = { route: seance() ? ['Séance', seance().w.name] : ['Parcours', cur.wt ? cur.name.replace(/ :.*?(, \d+ derniers km)?$/, '$1') : cleanName(cur)], coureur: ['Coureur', t ? t.name : riderName(a)], materiel: ['Tenue, vélo', gearName(P.kit(S.p), 'frame')], rivaux: ['Adversaires', rivals().name],
-      pedales: ['Pédales', S.p.source === 'trainer' ? (power().state === 'on' ? 'Home trainer relié' : 'Home trainer') : 'Écran et boutons'] }[k];
-    return Pi.on() ? Pi.tile(k, own) : own;
-  }
+  const isStage = (cur) => cur.wt && WT && WT.lookup(cur.wt.key);
+  /** Ce qui est choisi, étape par étape : { id, label, name, say, todo } et de quoi faire sa vignette. */
+  const STEP = {
+    route() {
+      if (Pi.on()) return { label: 'Vélodrome', name: Pi.title(), say: Pi.say(), art: Pi.art };
+      if (seance()) { const st = Se.stats(seance().w); return { label: 'Séance', name: seance().w.name, say: `${Se.fmt(st.s)}, charge ${Math.round(st.tss)}`, art: () => seanceArt(seance().w) }; }
+      const cur = P.route(S.p), at = isStage(cur), say = at && !cur.wt.final ? WT.size(at.stage) : routeInfo(cur).say;
+      return { label: 'Parcours', name: cur.wt ? cur.name.replace(/ :.*?(, \d+ derniers km)?$/, '$1') : cleanName(cur), say: at && at.stage.n !== null && at.stage.v ? `${at.stage.v}, ${say}` : say, art: () => Par.art(cur) };
+    },
+    coureur() {
+      const t = team(), k = Pi.on() ? Pi.rider() : null, a = P.athlete(S.p);
+      if (t) return { label: 'Équipe', name: t.name, say: `Tu mènes ${S.p.team.riders.length || 8} ${t.sex === 'f' ? 'coureuses' : 'coureurs'}`, letters: t.id.slice(0, 3), color: t.color, face: true };
+      if (k) return Object.assign({ label: 'Coureur' }, Pi.row(k), { face: true });
+      const own = !a || !a.pro, name = riderName(a);
+      return { label: 'Coureur', name, say: a ? riderSay(a) : '72 kg, 250 W au seuil', letters: a ? initials(name) : 'Toi', face: true, photoSrc: own && a && a.data.rider ? a.data.rider.avatar : '', photo: own ? '' : a.name, color: own ? '' : PYR.pros.TEAM_COLORS[a.pro.team] };
+    },
+    materiel() {
+      if (Pi.on()) return { label: 'Couleurs', name: Pi.rider() ? PYR.pistards.nation(Pi.rider().pro.nat) : 'Tenue de piste', say: 'Pignon fixe, roues pleines, pas de freins', img: PYR.gearArt.thumb('piste', 'tenue', { style: S.p.style, sex: P.pisteSex(S.p) }), clair: true };
+      const st = P.kit(S.p), pick = (id) => { const o = Kit.options(Kit.PARTS.find((x) => x.id === id)); return o.find((x) => Kit.isOn(st, x)) || null; }, on = pick('frame') || Kit.options(Kit.PARTS.find((x) => x.id === 'frame'))[0], hat = pick('helmet');
+      return { label: 'Tenue et vélo', name: gearName(st, 'frame'), say: gearName(st, 'clothing') + (hat ? `, casque ${hat.name.replace(/^Casque /, '').toLowerCase()}` : ''), img: thumb(on.cat, on.id, st), clair: true };
+    },
+    rivaux() {
+      if (Pi.on()) return Object.assign({ label: 'Adversaires', img: IMG('velodrome') }, Pi.rivals());
+      const r = rivals(); return { label: 'Adversaires', name: r.name, say: rivalSay(r), img: IMG(r.img) };
+    },
+    pedales() {
+      if (S.p.source !== 'trainer') return { label: 'Contrôles', name: 'Écran et boutons', say: seance() ? 'La séance se roule toute seule' : 'À l’écran, au clavier ou à la manette', img: IMG('marmottes') };
+      const on = power().state === 'on', hr = cardio().state === 'on';
+      return { label: 'Contrôles', name: 'Home trainer', say: (on ? `${power().name || 'Home trainer'} relié` : 'À relier, ici ou au départ') + (hr ? ', cardio relié' : ''), img: IMG('heros'), todo: !on };
+    },
+  };
+  const Res = PYR.jouerResume({ h, open: (k) => open(k), vignette, steps: () => STEPS.map((k) => Object.assign(STEP[k](), { id: k })) });
 
   function background(name) {
     if (S.bgKey === name) return;
@@ -452,15 +478,21 @@
     el.dataset.nom = name; seen.observe(el);
   }
 
+  /** L'image d'un choix : un dessin, une photo, les lettres d'un coureur ou une vue du monde. */
+  function vignette(o) {
+    const im = h('span', { class: 'im' + (o.photo || o.photoSrc || o.face ? ' visage' : '') + (o.clair ? ' clair' : ''), 'aria-hidden': 'true' }, o.icon ? ico(o.icon) : o.art ? o.art() : o.photoSrc ? null : o.letters && !o.img ? o.letters : null);
+    if (o.img || o.photoSrc) im.style.backgroundImage = `url("${o.img || o.photoSrc}")`;
+    if (o.color) im.style.backgroundColor = o.color;
+    if (o.photo) watchPhoto(im, o.photo);
+    return im;
+  }
+
   function option(o) {
     if (o.head) return h('h2', null, o.head);
     if (o.box) return o.box();
     if (o.reg) return Re.row(o.reg);
     if (o.links) return h('p', { class: 'source' }, o.links.map(([t, u]) => (u ? h('a', { href: u, target: '_blank', rel: 'noopener' }, t) : t)));
-    const im = h('span', { class: 'im' + (o.photo || o.photoSrc ? ' visage' : ''), 'aria-hidden': 'true' }, o.icon ? ico(o.icon) : o.art ? o.art() : o.photoSrc ? null : o.letters && !o.img ? o.letters : null);
-    if (o.img || o.photoSrc) im.style.backgroundImage = `url("${o.img || o.photoSrc}")`;
-    if (o.color) im.style.backgroundColor = o.color;
-    if (o.photo) watchPhoto(im, o.photo);
+    const im = vignette(o);
     const text = h('span', null, h('b', null, o.name), o.say ? h('small', null, o.say) : null);
     if (o.href) return h('a', { href: o.href, 'data-o': o.id }, im, text);
     const b = h('button', { type: 'button', 'data-o': o.id, onclick: () => { if (!o.off) o.act(); } }, im, text);
@@ -469,15 +501,34 @@
     return b;
   }
 
+  /** Le cadre d'une page : « Ta course » a la marque, l'engrenage, la sortie et le départ ; les autres, un retour (d'un seul cran) et « Valider ». */
+  function chrome(v) {
+    const home = S.tab === 'partie', b = $('#retour');
+    document.body.classList.toggle('resume', home); document.body.classList.toggle('page', !home);
+    $('.haut .marque').hidden = $('.haut > div').hidden = $('#go').hidden = !home; $('#valider').hidden = b.hidden = home;
+    if (!home) { D.clear(b); b.append(ico('retour'), v.back === true ? 'Coureur' : v.back ? v.back[0] : 'Ta course'); }
+  }
+  function renderResume() {
+    const box = $('#choix'), k = S.from || (document.activeElement && document.activeElement.dataset.k); S.from = '';
+    S.car = null; S.vu = ''; S.q = '';
+    D.clear(box); box.dataset.vue = 'partie'; box.classList.remove('aide', 'large', 'parcours');
+    chrome({});
+    box.append(h('div', { class: 'place' }), h('h1', null, 'Ta course'), Res.list());
+    background(Pi.on() ? 'velodrome' : seance() ? 'heros' : routeView(P.route(S.p)));
+    showroom(); relief();
+    const b = k && $(`.pas[data-k="${k}"]`); if (b) b.focus({ preventScroll: true });
+  }
+
   function render() {
-    const v = PANELS[S.tab](), box = $('#choix'), act = document.activeElement, keep = act && act.dataset ? { o: act.dataset.o, k: act.dataset.k } : {}, list = $('.op', box), rail = $('.puces', box), railX = rail ? rail.scrollLeft : 0, vue = S.tab + '/' + (v.vue || S.sub), same = list && box.dataset.vue === vue, top = same ? list.scrollTop : -1, left = same ? list.scrollLeft : -1, bande = v.kind === 'bande', car = bande || v.kind === 'carrousel', into = bande ? h('div', { class: 'infos' }) : box;
+    if (S.tab === 'partie') { renderResume(); return; }
+    const v = PANELS[S.tab](), box = $('#choix'), act = document.activeElement, keep = act && act.dataset ? act.dataset.o : undefined, list = $('.op', box), rail = $('.puces', box), railX = rail ? rail.scrollLeft : 0, vue = S.tab + '/' + (v.vue || S.sub), same = list && box.dataset.vue === vue, top = same ? list.scrollTop : -1, left = same ? list.scrollLeft : -1, bande = v.kind === 'bande', car = bande || v.kind === 'carrousel', into = bande ? h('div', { class: 'infos' }) : box;
     // le parcours : ses réglages à gauche, la maquette à droite, les cartes en bande dessous
     S.car = bande ? Par : car ? Fi : null;
     D.clear(box);
     box.dataset.vue = vue;
     box.classList.toggle('aide', !!v.help);
     if (bande) { if (v.rangs) into.append(h('div', { class: 'rangs' }, v.rangs())); box.append(into, h('div', { class: 'place' })); }
-    if (v.back) into.append(h('button', { type: 'button', class: 'retour', id: 'retour', onclick: back }, ico('retour'), v.back === true ? 'Coureur' : v.back[0]));
+    chrome(v);
     into.append(h('h1', null, v.title), h('p', null, v.say));
     const extra = v.extra && v.extra(); if (extra) into.append(extra);
     box.classList.toggle('large', car); box.classList.toggle('parcours', bande);
@@ -506,15 +557,23 @@
     showroom();
     relief();
 
-    const tuiles = $('#tuiles');
-    D.clear(tuiles);
-    for (const k of TILES) { const [name, val] = tileText(k); tuiles.append(h('button', { type: 'button', class: 't', 'data-k': k, 'aria-controls': 'choix', 'aria-expanded': String(k === S.tab), onclick: () => open(k) }, h('span', null, ico(k), name), h('b', null, val))); }
-    $('#reglages').setAttribute('aria-expanded', String(S.tab === 'reglages'));
     // le clavier et la manette reprennent où ils étaient
-    const again = keep.o !== undefined ? $$('[data-o]', box).find((x) => x.dataset.o === keep.o) || on : keep.k ? $(`#tuiles [data-k="${keep.k}"]`) : null;
+    const again = keep !== undefined ? $$('[data-o]', box).find((x) => x.dataset.o === keep) || on : null;
     if (again) again.focus({ preventScroll: true });
   }
-  function open(tab, sub) { if (tab === 'materiel' && S.tab !== tab) S.avant = S.tab; S.tab = tab; S.sub = sub || null; S.q = ''; S.sexe = ''; S.help = ''; S.helpHr = ''; render(); }
+  function show(tab, sub) { S.tab = tab; S.sub = sub || null; S.q = ''; S.sexe = ''; S.help = ''; S.helpHr = ''; render(); }
+  /** Ouvre la page d'un choix ; le bouton « Retour » du téléphone ou du navigateur ramène alors au résumé. */
+  function open(tab, sub) {
+    if (tab === 'partie') { home(); return; }
+    if (S.tab === 'partie') history.pushState({ page: 1 }, '');
+    show(tab, sub);
+  }
+  /** Retour à « Ta course », sur l'étape qu'on vient de voir. */
+  function home() {
+    if (S.tab === 'partie') return;
+    S.from = S.tab; show('partie');
+    if (history.state && history.state.page) history.back();
+  }
 
   /* ---------- la course ---------- */
 
@@ -527,7 +586,7 @@
     if (params) S.p = Object.assign({}, S.p, { seance: null, piste: null });          // une course en direct se court sur un parcours, pas sur une séance
     S.p = P.write(S.p);
     if (S.p.source === 'trainer' && power().state !== 'on') {
-      if (!(await link(power().canReconnect ? 'again' : 'service'))) { S.tab = 'pedales'; S.sub = null; render(); return; }
+      if (!(await link(power().canReconnect ? 'again' : 'service'))) { const why = S.help; open('pedales'); S.help = why; render(); return; }
     }
     // le capteur cardio de la dernière fois revient tout seul, sans retarder le départ
     if (S.p.source === 'trainer' && !S.sansCardio && cardio().state === 'off' && cardio().canReconnect) linkHr('again');
@@ -574,13 +633,13 @@
     PYR.plein.unlock();
     if (history.state && history.state.course) history.back();
     S.p = P.read();
-    render();
+    show('partie');
     $('#go').focus();
   }
 
   /** Bouton « Retour » du téléphone pendant la course : le menu de la course (pause), pas la sortie. */
   function onBack() {
-    if (!S.frame) return;
+    if (!S.frame) { if (S.tab !== 'partie' && !(history.state && history.state.page)) { S.from = S.tab; show('partie'); } return; }
     history.pushState({ course: 1 }, '');
     const w = S.frame.contentWindow, H = w && w.PYR && w.PYR.hud3d;
     if (H && H.on() && w.document.body.dataset.race) H.menu(); else quit('jeu');
@@ -589,21 +648,29 @@
   /* ---------- clavier et manette ---------- */
 
   function move(dx, dy) {
-    // carrousel : gauche et droite changent de coureur ; en bas, les choix de la partie, où elles changent de choix
-    const act = document.activeElement, tiles = !!(act && act.closest('#tuiles')), car = $('.op.carrousel') && !tiles, bar = car && $$(':is(.filtres, .infos) :is(select, button, input)').filter((x) => !x.disabled && x.offsetParent), at = car ? bar.indexOf(act) : -1;
-    // au-dessus des fiches, la rangée des filtres
-    if (at >= 0 && dx) { bar[U.clamp(at + dx, 0, bar.length - 1)].focus(); return; }
-    if (at >= 0) { if (dy > 0) S.car.focus(); return; }
-    if (car && dy < 0) { if (bar[0]) bar[0].focus(); return; }
-    if (car && dx) { S.car.step(dx); return; }
-    if (car && dy > 0) { $(`#tuiles [data-k="${S.tab}"]`).focus(); return; }
-    if (dx && tiles) { open(TILES[(Math.max(TILES.indexOf(S.tab), 0) + dx + TILES.length) % TILES.length]); $(`#tuiles [data-k="${S.tab}"]`).focus(); return; }
-    if (S.tab === 'reglages' && !tiles) { Re.move(dx, dy, act); return; }
-    if (dx) { const i = TILES.indexOf(S.tab); open(TILES[(Math.max(i, 0) + dx + TILES.length) % TILES.length]); const b = $('.op [aria-pressed=true]') || $('.op [data-o]'); if (b) b.focus(); return; }
-    const l = $$('#choix .op [data-o]'), i = l.indexOf(document.activeElement), j = i < 0 ? Math.max(0, l.findIndex((x) => x.getAttribute('aria-pressed') === 'true')) : U.clamp(i + dy, 0, l.length - 1);
+    const act = document.activeElement;
+    // « Ta course » : le long de la ligne, jusqu'au départ
+    if (S.tab === 'partie') {
+      const l = $$('.pas').concat($('#go')), i = l.indexOf(act);
+      if (dy) l[i < 0 ? 0 : U.clamp(i + dy, 0, l.length - 1)].focus();
+      return;
+    }
+    // carrousel : gauche et droite changent de carte ; au-dessus, la rangée des filtres
+    const car = $('.op.carrousel'), bar = car ? $$(':is(.filtres, .infos) :is(select, button, input)').filter((x) => !x.disabled && x.offsetParent) : [], at = bar.indexOf(act);
+    if (at >= 0) { if (dx) bar[U.clamp(at + dx, 0, bar.length - 1)].focus(); else if (dy > 0) S.car.focus(); return; }
+    if (car) { if (dx) S.car.step(dx); else if (dy < 0 && bar[0]) bar[0].focus(); return; }
+    if (S.tab === 'reglages') { Re.move(dx, dy, act); return; }
+    if (dx) { shift(dx); return; }
+    const l = $$('#choix .op [data-o]'), i = l.indexOf(act), j = i < 0 ? Math.max(0, l.findIndex((x) => x.getAttribute('aria-pressed') === 'true')) : U.clamp(i + dy, 0, l.length - 1);
     if (l[j]) { l[j].focus(); l[j].scrollIntoView({ block: 'nearest' }); }
   }
-  const back = () => { const v = PANELS[S.tab](); if (v.back) open(...(v.back === true ? ['coureur'] : v.back.slice(1))); else if (S.sub && S.tab !== 'reglages') open(S.tab); else if (S.tab === 'reglages') open('route'); };
+  /** Rubrique voisine d'une page en liste (couleur, coupe, casque…) ; au bout, l'autre groupe (tenue, vélo). */
+  function shift(dx) {
+    const next = (l) => l[l.findIndex((x) => x.getAttribute('aria-pressed') === 'true') + dx], b = next($$('#choix .puces button')) || next($$('#choix .segments button'));
+    if (b) b.click();
+  }
+  /** Un cran en arrière : d'une étape à la saison, de l'équipe au coureur, d'une page au résumé. */
+  const back = () => { const v = S.tab === 'partie' ? null : PANELS[S.tab](); if (!v) return; if (v.back) open(...(v.back === true ? ['coureur'] : v.back.slice(1))); else home(); };
   function onKey(e) {
     if (S.frame || FT.opened() || e.altKey || e.ctrlKey || e.metaKey) return;
     const typing = e.target.tagName === 'INPUT', pick = e.target.tagName === 'SELECT';
@@ -640,7 +707,9 @@
     if (want === 'pedales' && !S.p.seance) S.p.source = 'trainer';
     S.p = P.write(S.p);
     $('#go').addEventListener('click', () => go());
-    $('#reglages').addEventListener('click', () => open(S.tab === 'reglages' ? 'route' : 'reglages'));
+    $('#reglages').addEventListener('click', () => open('reglages'));
+    $('#retour').addEventListener('click', back);
+    $('#valider').addEventListener('click', home);
     document.addEventListener('keydown', onKey);
     window.addEventListener('message', onShowroom);
     window.addEventListener('resize', () => { showroom(); if (M3.view) M3.view.fit(); if (S.car) S.car.sync(); });

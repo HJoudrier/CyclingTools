@@ -199,7 +199,13 @@
       return m ? tour(Number(m[1]), m[2]) : season();
     }
 
-    return Object.assign({ panel, card, whole }, PYR.carrousel(fill));
+    /** Le profil du parcours choisi, pour le résumé de la partie. */
+    function art(it) {
+      const on = it.wt && WT.lookup(it.wt.key), e = on && on.stage;
+      return e ? trace(WT.spark(e), tone(e), it.wt.final ? 1 - it.wt.final / e.km : 0) : trace(heights(it), TONES[{ col: 'montagne', marmottes: 'vallonne' }[J.view(it)] || 'plat'], 0);
+    }
+
+    return Object.assign({ panel, card, whole, art }, PYR.carrousel(fill));
   };
   PYR.jouerParcours.area = area; PYR.jouerParcours.rows = rows; PYR.jouerParcours.spread = spread;
 })(globalThis.PYR = globalThis.PYR || {});

@@ -61,7 +61,7 @@
     try { if (!localStorage.getItem(SEEN)) { source = { source: 'trainer' }; localStorage.setItem(SEEN, '1'); } } catch (e) { /* stockage indisponible */ }
     const p = P.read(), clean = Se.normalize(w);
     P.write(P.choose(p, Object.assign(source, { seance: { w: clean, seed: S.seed, erg: p.seance ? p.seance.erg : true, plan: planKey || '' } })));
-    PYR.kv.flush().catch(() => {}).then(() => { location.href = PYR.root + 'Jouer/index.html?ouvre=pedales'; });
+    PYR.kv.flush().catch(() => {}).then(() => { location.href = PYR.root + 'Jouer/index.html'; });
   }
 
   /* ---------- séances ---------- */
