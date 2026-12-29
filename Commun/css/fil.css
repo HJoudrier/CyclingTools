@@ -17,6 +17,8 @@
 .pas .dit { display: grid; gap: 1px; } .pas .dit b { font-size: clamp(17px, 1.45vw, 22px); font-weight: 800; line-height: 1.15; } .pas .dit small { font-size: clamp(14px, 1vw, 16px); line-height: 1.25; }
 .pas .dit .sorte { font-weight: 700; color: #ffc49c; } .pas .dit :is(b, .plus) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .reste .plus { color: #ffd9a8; }
+/* plusieurs choix dans la même étape */
+.pas .dit .sorte:not(:first-child) { margin-top: clamp(8px, 1.6vh, 16px); }
 /* pas utilisé pour l'instant : le rond reste creux */
 .libre .rond { background: #251f3e; color: #fff; box-shadow: inset 0 0 0 3px var(--feu), 0 0 0 4px rgba(var(--nuit), .55); }
 
