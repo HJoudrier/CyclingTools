@@ -222,6 +222,8 @@
     setPct(p) { G.pct = PYR.util.clamp(p, 0, 150); G.me.ctl.mode = 'manuel'; G.me.ctl.P = G.pct / 100 * G.me.cp; G.before = 'manuel'; },
     nudge(d) { const now = T.pct(); T.setPct(Math.round((now === null ? G.me.P / G.me.cp * 100 : now) / 5) * 5 + d); H.update(true); },
     setAuto(on) { G.me.ctl.auto = on; },
+    /** Fréquence cardiaque mesurée (sensors.js) ; null sans capteur : la piste n'en estime pas. */
+    pulse: () => (G.me && G.me.measured ? Sx.pulse() : null),
     setSpeed(n) { G.base = n; save({ speed: n }); G.resumed = ''; G.paused = false; }, resume() { G.resumed = G.why; }, setCalm(on) { save({ calm: on ? 1 : 0 }); },
     pause() { if (G.closed) return; G.paused = !G.paused; G.last = performance.now(); if (!G.paused) I.recalibrate(); I.release(); H.update(true); }, hold(on) { if (G.race && !G.closed && G.paused !== on) T.pause(); },
     onKey(e) {

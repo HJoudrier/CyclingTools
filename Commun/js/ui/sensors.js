@@ -276,6 +276,19 @@
   /** Ceinture cardio. */
   const hr = makeBle('hr', [{ service: 'heart_rate', characteristic: 'heart_rate_measurement', parse: parseHr, label: 'une ceinture cardio' }]);
 
+  const PULSE_STALE = 5000;
+  /**
+   * Fréquence cardiaque mesurée du moment, pour les jeux : { bpm, from: 'cardio' | 'trainer' }, celle du capteur cardio, sinon celle que le home-trainer relaie
+   * (FTMS). bpm est null si le capteur cardio relié se tait (coupure, ceinture qui ne touche plus la peau : 0). Sans capteur, null : rien n'est mesuré.
+   */
+  function pulse(now) {
+    const t = now === undefined ? Date.now() : now;
+    const read = (s) => { const x = s.last && t - s.last.ts <= PULSE_STALE ? s.last.v.hr : NaN; return x >= 30 && x <= 240 ? x : null; };
+    if (['on', 'reconnecting', 'lost'].includes(hr.state)) return { bpm: read(hr), from: 'cardio' };
+    const b = power.state === 'on' ? read(power) : null;
+    return b === null ? null : { bpm: b, from: 'trainer' };
+  }
+
   /* ---------- écran allumé ---------- */
   let lock = null, wantLock = false;
   const wake = {
@@ -341,5 +354,5 @@
     warn: { tones: [{ f: 1000, d: 90 }, { f: 1000, d: 90 }, { f: 1000, d: 90 }], vib: [300, 100, 300, 100, 300] },
   };
 
-  PYR.sensors = { gps, power, hr, trainer, wake, alerts, parsePower, parseFtms, parseHr, ftmsSimBytes, makeTrainer, navigator: null, reconnectMs: 0 };
+  PYR.sensors = { gps, power, hr, pulse, trainer, wake, alerts, parsePower, parseFtms, parseHr, ftmsSimBytes, makeTrainer, navigator: null, reconnectMs: 0 };
 })(globalThis.PYR = globalThis.PYR || {});
