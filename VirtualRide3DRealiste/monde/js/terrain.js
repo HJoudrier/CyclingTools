@@ -51,7 +51,8 @@ vLoc = transformed.xz + mod(modelMatrix[3].xz, 480.0);
 vMUv = (uv * (uMacroSize - 1.0) + 0.5) / uMacroSize;
 `;
 
-function patchGround(mat, uniforms, lite) {
+function patchGround(mat, uniforms, lite, contact) {
+  if (contact) Object.assign(uniforms, contact.u);
   if (lite) uniforms.uNz = { value: noiseTexture() };
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
@@ -59,8 +60,8 @@ function patchGround(mat, uniforms, lite) {
       .replace('#include <common>', '#include <common>\n' + TERRAIN_VERT_PARS)
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n' + TERRAIN_VERT);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + (lite ? GROUND_LITE + GROUND_SHADE_LITE : GROUND_SHADE))
-      .replace('#include <map_fragment>', '#include <map_fragment>\ngroundShade();\ndiffuseColor.rgb = gAlb;' + (lite ? ANIME ? animeSolid('gAlb', 'gNorm') : solidLit('gAlb', 'gNorm', 'gRough', '0.0', 'gAO', 'gSun') : ''))
+      .replace('#include <common>', '#include <common>\n' + (lite ? GROUND_LITE + GROUND_SHADE_LITE + (contact ? contact.glsl.foot : '') : GROUND_SHADE))
+      .replace('#include <map_fragment>', '#include <map_fragment>\ngroundShade();' + (contact ? '\ngAlb *= piedSol(vWPos);' : '') + '\ndiffuseColor.rgb = gAlb;' + (lite ? ANIME ? animeSolid('gAlb', 'gNorm') : solidLit('gAlb', 'gNorm', 'gRough', '0.0', 'gAO', 'gSun') : ''))
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gNorm, 0.0)).xyz);')
       .replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\nreflectedLight.directDiffuse *= gSun; reflectedLight.directSpecular *= gSun;')
@@ -97,7 +98,7 @@ export class Terrain {
       uSunDirG: u.uLightDir, uWet: u.uWet, uSnow: u.uSnow, uRainT: u.uRain, uTimeT: u.uTime,
       uTree: { value: L.P.treeLine }, uSnowLine: { value: L.P.snowLine }, uForestFar: { value: this.Q.terrain[1] },
       uRowDir: { value: new THREE.Vector2(L.bio.rowDir[0], L.bio.rowDir[1]) }, uVineRow: { value: C('#2f4a1c') }, uLavender: { value: C('#5d4a8c') },
-    }, this.Q.lite > 0);
+    }, this.Q.lite > 0, world.contact);
     this.engine.prepare(this.material, { air: true, flat: true });
     this.indexCache = new Map();
     this.pending = new Map();

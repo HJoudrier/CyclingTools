@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { HallAtmosphere } from './hall-atmosphere.js';
 import { Lights } from './lights.js';
+import { Contact } from './contact.js';
 import { Budget } from './perf.js';
 import { buildTrack } from './velodrome-track.js';
 import { Hall } from './velodrome-hall.js';
@@ -45,7 +46,8 @@ export class Velodrome {
     this.lights = this.add(new Lights(this));
     this.group = new THREE.Group(); this.group.name = 'vélodrome'; E.scene.add(this.group);
     prog(0.12, 'Piste en bois…'); await wait();
-    this.group.add(buildTrack(E, this.lod));
+    this.contact = Contact.make(this);
+    this.group.add(buildTrack(E, this.lod, this.contact));
     prog(0.2, 'Tribunes et public…'); await wait();
     this.hall = new Hall(this, this.group, { lod: this.lod, fans: this.course.fans });
     this.show = this.add(new Show(this));

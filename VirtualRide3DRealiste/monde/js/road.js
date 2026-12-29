@@ -74,18 +74,18 @@ function roadMaterial(world, uniforms) {
   const { engine, tex } = world, u = world.atmo.u;
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   m.defines = Object.assign(m.defines || {}, matDefines(engine.Q.level), ANIME ? paveDefines(engine.Q.paint) : null);
-  const lite = engine.Q.lite > 0;
+  const lite = engine.Q.lite > 0, contact = world.contact;
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       uRA: { value: tex.road.A }, uRB: { value: tex.road.B }, uGA: { value: tex.ground.A }, uGB: { value: tex.ground.B },
       uSunDirG: u.uLightDir, uWet: u.uWet, uSnow: u.uSnow, uTimeR: u.uTime, uRainR: u.uRain,
-    }, uniforms, lite ? { uNz: { value: noiseTexture() } } : null);
+    }, uniforms, lite ? { uNz: { value: noiseTexture() } } : null, contact ? contact.u : null);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\n' + ROAD_VERT_PARS)
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n' + ROAD_VERT);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + (lite ? ROAD_SHADE_LITE : ROAD_SHADE))
-      .replace('#include <map_fragment>', '#include <map_fragment>\nroadShade();\ndiffuseColor.rgb = rAlb;' + (lite ? ANIME ? animeSolid('rAlb', 'rNorm', ANIME_WET, ANIME_PAVE) : solidLit('rAlb', 'rNorm', 'rRough', 'rMetal', 'rAO', 'rSun') : ''))
+      .replace('#include <common>', '#include <common>\n' + (lite ? ROAD_SHADE_LITE + (contact ? contact.glsl.wheels : '') : ROAD_SHADE))
+      .replace('#include <map_fragment>', '#include <map_fragment>\nroadShade();' + (contact ? '\nrAlb *= roueSol(vRP);' : '') + '\ndiffuseColor.rgb = rAlb;' + (lite ? ANIME ? animeSolid('rAlb', 'rNorm', ANIME_WET, ANIME_PAVE) : solidLit('rAlb', 'rNorm', 'rRough', 'rMetal', 'rAO', 'rSun') : ''))
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rRough;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = rMetal;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(rNorm, 0.0)).xyz);')

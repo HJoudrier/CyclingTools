@@ -40,7 +40,7 @@ export class Roadside {
     this.group = new THREE.Group(); this.group.name = 'bord de route'; E.scene.add(this.group);
     this.crowd = []; this.lamps = []; this.windows = []; this.footprints = []; this.chimneys = [];
     this.textures = bakeBuildTextures(E.renderer, tier(world.Q, [512, 1024, 1024], [256, 512]));
-    const signs = makeSigns(), o = { textures: this.textures, atlas: signs.texture, u: world.atmo.u };
+    const signs = makeSigns(), o = { textures: this.textures, atlas: signs.texture, u: world.atmo.u, contact: world.contact };
     const slopes = new globalThis.VRSlopes(route, L);      // le sol tel que le terrain le dessine : rien ne se pose sur un relief que les versants ont retaillé
     const site = new Site({ L, route, path: world.path, halfAt: (s) => world.halfAt(s), ground: (x, z) => slopes.ground(x, z) });
     this.decor = { site, signs, plans: [], stream: new Stream(E, this.group, buildMaterial(E, o), world.budget), batch: new PropBatch(E, buildMaterial(E, o), signs) };

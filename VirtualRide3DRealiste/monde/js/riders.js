@@ -370,6 +370,7 @@ export class Riders {
     // dans un peloton serré, la moitié des coureurs est derrière la caméra ; ils gardent leur pose et leur ombre, sans être dessinés
     const only = this.onlySeen && !!this.engine.Q, lake = only ? mirrorLevel(this.engine.mirror) : null;
     if (only) { camera.updateMatrixWorld(); FRUSTUM.setFromProjectionMatrix(_f.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); }
+    const contact = W.contact; if (contact) contact.begin();
     let row = 0;
     for (const o of list) {
       if (row >= MAXR) break;
@@ -404,6 +405,11 @@ export class Riders {
       this._m.compose(this._p.set(x, y + 0.14 * at.down, z), this._q, this._s);
       // roue arrière : le vélo et son coureur tournent autour de l'axe de la roue arrière, qui reste posée
       if (a.roue.x > 1e-4) { const X = M.layout.rearAxle; this._m.multiply(_b.makeTranslation(X.x, X.y, X.z)).multiply(_b.makeRotationX(-a.roue.x)).multiply(_b.makeTranslation(-X.x, -X.y, -X.z)); }
+      // ombre de contact sous les deux appuis, sous le seul appui arrière en roue arrière (js/contact.js)
+      if (contact && at.down < 0.2 && o.kind !== 'ghost') {
+        const E = this._m.elements, F = M.layout.frontAxle.z, R = M.layout.rearAxle.z, up = a.roue.x > 0.02, c = up ? R : (F + R) / 2, h = up ? 0.04 : (F - R) / 2;
+        contact.wheels(isMe ? 0 : o._d, E[12] + E[8] * c, E[14] + E[10] * c, E[8] * h, E[10] * h);
+      }
       // pose du corps → texture des os ; au loin, une image sur trois (chacun son tour)
       const base = row * ROW_W * 4, T = this.boneData, P = base + COL.PREV * 16;
       // (la pose de l'image précédente ne sert qu'au flou de mouvement du moteur complet)
@@ -482,6 +488,7 @@ export class Riders {
       row++;
     }
     for (const M of this.models.values()) for (const b of M.batches) b.end();
+    if (contact) contact.end();
     this.kits.build();       // nouvelles équipes : leurs planches, avant l'image
     this.veil.end();
     if (this.crowd) { this.crowd.update(dt, cam); this.crowdNear = this.crowd.near; }
