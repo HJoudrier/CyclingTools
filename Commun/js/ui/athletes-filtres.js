@@ -1,5 +1,5 @@
 /* author : Hugo Joudrier-Faure */
-/* Wattlas, écran de jeu — filtrer et trier les coureurs du carrousel (jouer-fiches.js). La barre du choix n'a qu'un bouton « Filtres » : tout se règle dans une page
+/* Wattlas — filtrer et trier les athlètes du carrousel (athletes.js). La barre du choix n'a qu'un bouton « Filtres » : tout se règle dans une page
  * posée par-dessus, à cases à cocher (sexe, discipline, catégorie, profil) et à curseurs (notes minimales de la toile, puissances minimales, poids, âge).
  *   F = blank() : les filtres, sans effet au départ. F.off[groupe] : les cases décochées ; F.min[critère], F.max[critère] : les seuils posés.
  *   match(fiche, F) → le coureur passe-t-il ? ; active(F) → nombre de réglages posés ; sort(lignes, tri) → les lignes triées.
@@ -28,11 +28,15 @@
   const SORTS = [
     { id: 'niveau', name: 'Niveau', of: (o) => { const p = o.fiche.road || o.fiche.track; return p ? p.pro.level : null; } },
     { id: 'nom', name: 'Nom', up: true, of: (o) => o.name },
-    { id: 'age', name: 'Âge', up: true, of: (o) => ageOf(o.fiche.rider), unit: 'ans', step: 1, show: true },
+    { id: 'age', name: 'Âge', up: true, of: (o) => ageOf(o.fiche.rider), unit: 'ans', step: 1 },
     { id: 'poids', name: 'Poids', of: metric('kg'), unit: 'kg', step: 1 },
-    { id: 'wkg', name: 'W/kg au seuil', of: metric('ftpKg'), unit: 'W/kg', dec: 1, step: 0.1 },
-    { id: 'ftp', name: 'Watts au seuil', of: metric('ftp'), unit: 'W', step: 10, show: 'au seuil' },
-    { id: 'p5', name: 'Watts sur 5 s', of: metric('p5s'), unit: 'W', step: 50 },
+    { id: 'wkg', name: 'CP2 en W/kg', of: metric('cpKg'), unit: 'W/kg', dec: 2, step: 0.1 },
+    { id: 'cda', name: 'CP2 en W/CdA', of: metric('cpCda'), unit: 'W/CdA', step: 50 },
+    { id: 'cp', name: 'CP2', of: metric('cp'), unit: 'W', step: 10 },
+    { id: 'wprime', name: 'W′', of: metric('wPrime'), unit: 'kJ', dec: 1, step: 0.5 },
+    { id: 'pmax', name: 'Pmax', of: metric('pmax'), unit: 'W', step: 50 },
+    { id: 'ftp', name: 'FTP', of: metric('ftp'), unit: 'W', step: 10 },
+    { id: 'p5', name: 'Watts sur 5 s', of: metric('p5s'), unit: 'W', step: 50, show: 'sur 5 s' },
     { id: 'p1', name: 'Watts sur 1 min', of: metric('p1'), unit: 'W', step: 10, show: 'sur 1 min' },
     { id: 'p300', name: 'W/kg sur 5 min', of: metric('p5Kg'), unit: 'W/kg', dec: 1, step: 0.1, show: 'sur 5 min' },
     { id: 'categorie', name: 'Catégorie', of: (o) => { const s = scoresOf(o.fiche); return s ? s.division.rho : null; } },
@@ -123,7 +127,7 @@
   let shown = null;
   const opened = () => !!(shown && shown.open);
 
-  /** Ouvre une page (dialog) par-dessus l'écran de jeu ; done : à appeler quand elle se ferme. */
+  /** Ouvre une page (dialog) par-dessus l'écran ; done : à appeler quand elle se ferme. */
   function show(box, done) {
     shown = box;
     box.addEventListener('click', (e) => { if (e.target === box) box.close(); });
@@ -131,13 +135,14 @@
     document.body.append(box);
     box.showModal();
   }
-  /** Une page à lire : son titre, son contenu, un bouton pour la fermer. */
+  /** Une page à lire : son titre, son contenu, un bouton pour la fermer. Renvoie la page. */
   function sheet(title, content, done) {
     if (opened()) return;
     const { h } = PYR.dom, end = h('button', { type: 'button', class: 'voir', onclick: () => box.close() }, 'Fermer');
     const box = h('dialog', { class: 'page-filtres lecture', 'aria-labelledby': 'titre-lecture' }, h('header', null, h('h2', { id: 'titre-lecture' }, title)), h('div', { class: 'corps', tabindex: '0' }, content), h('footer', null, end));
     show(box, done);
     end.focus({ preventScroll: true });
+    return box;
   }
 
   /** Ouvre la page des filtres. F, tri : l'état, changé sur place ; rows : toutes les lignes de coureurs ; done : à appeler quand elle se ferme. */
@@ -147,7 +152,7 @@
     const box = h('dialog', { class: 'page-filtres', 'aria-labelledby': 'titre-filtres' }, h('header', null, h('h2', { id: 'titre-filtres' }, 'Filtres'), wipe), body, h('footer', null, see));
     const count = () => {
       const n = rows.filter((o) => match(o.fiche, F)).length;
-      see.textContent = n ? `Voir ${n} coureur${n > 1 ? 's' : ''}` : 'Aucun coureur : desserre un filtre'; see.classList.toggle('vide', !n);
+      see.textContent = n ? `Voir ${n} athlète${n > 1 ? 's' : ''}` : 'Aucun athlète : desserre un filtre'; see.classList.toggle('vide', !n);
       wipe.disabled = !active(F) && !tri[1].by;
     };
 
@@ -180,7 +185,7 @@
     function paint() {
       empty(body);
       body.append(h('div', null, GROUPS.map(checks)),
-        h('div', null, h('fieldset', null, h('legend', null, 'Notes minimales'), h('p', null, 'Celles de la toile, sur 100, par rapport à la catégorie du coureur.'), SORTS.filter((x) => x.note).map((x) => slider(x.id)))),
+        h('div', null, h('fieldset', null, h('legend', null, 'Notes minimales'), h('p', null, 'Celles de la toile, sur 100, par rapport à la catégorie de l’athlète.'), SORTS.filter((x) => x.note).map((x) => slider(x.id)))),
         h('div', null, h('fieldset', null, h('legend', null, 'Puissances minimales'), POWERS.map((id) => slider(id))), h('fieldset', null, h('legend', null, 'Gabarit et âge'), SPANS.map((id) => slider(id, true))),
           h('fieldset', null, h('legend', null, 'À égalité, trier ensuite par'), pill(tri, 1, count))));
       count();
@@ -200,5 +205,5 @@
     const n = l[U.clamp(i + (key === 'up' || key === 'left' ? -1 : 1), 0, l.length - 1)]; n.focus(); n.scrollIntoView({ block: 'nearest' });
   }
 
-  PYR.jouerFiltres = { GROUPS, SORTS, POWERS, SPANS, blank, clear, active, match, bounds, sort, pill, page, sheet, opened, pad, scoresOf, division, crit, read, say };
+  PYR.filtres = { GROUPS, SORTS, POWERS, SPANS, blank, clear, active, match, bounds, sort, pill, page, sheet, opened, pad, scoresOf, division, crit, read, say };
 })(globalThis.PYR = globalThis.PYR || {});

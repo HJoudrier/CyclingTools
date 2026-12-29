@@ -40,12 +40,6 @@
         opts: ['keirin', 'tournoi', 'omnium', 'points', 'scratch', 'tempo', 'elimination'].map(row) };
     }
 
-    /** Couleur du pays derrière ses trois lettres blanches : la première qui n'est pas trop claire. */
-    const flag = (nat) => K.NATIONS[nat].slice(1, 4).find((c) => { const v = parseInt(c.slice(1), 16); return 0.3 * (v >> 16) + 0.59 * (v >> 8 & 255) + 0.11 * (v & 255) < 165; }) || '#3a3357';
-    const say = (it) => `${K.nation(it.pro.nat)}, ${it.pro.typeLabel.toLowerCase()}, ${PYR.util.fmt(it.pro.p5)} W sur 5 s`;
-    /** Un pistard dans le carrousel des coureurs. */
-    const row = (it) => ({ id: it.id, name: it.name, say: say(it), letters: it.pro.nat, color: flag(it.pro.nat), photo: it.name, fiche: { rider: it.data.rider, tag: 'Piste', who: `${K.nation(it.pro.nat)}, ${it.pro.typeLabel.toLowerCase()}` } });
-
     function panelRivaux() {
       const c = cur(), sizes = E().family === 'endurance' ? [{ head: 'Au départ' }, ...[[12, 'Une petite course'], [20, 'Le compte d’un championnat'], [24, 'La piste pleine']].map(([x, s]) => ({ id: 'n' + x, name: `${x} ${who()}`, say: s, icon: 'rivaux', on: c.n === x, act: () => put({ n: x }) }))] : [];
       return { title: 'Choisis tes adversaires', say: `${n() - 1} ${who()}, ${c.level === 'monde' ? 'les meilleurs du monde'.replace('meilleurs', fem() ? 'meilleures' : 'meilleurs') : 'à ton niveau'}.`, bg: 'velodrome',
@@ -60,7 +54,7 @@
         empty: it ? `${it.name} porte les couleurs de son pays : ${K.nation(it.pro.nat)}.` : '', extra };
     }
 
-    return { on: () => !!cur(), title: () => E().name, say: () => TEXT[cur().event](), art: () => art(cur().event), panelEpreuve, row, panelRivaux, panelMateriel, rider,
+    return { on: () => !!cur(), title: () => E().name, say: () => TEXT[cur().event](), art: () => art(cur().event), panelEpreuve, row: PYR.athletes.trackRow, panelRivaux, panelMateriel, rider,
       rivals: () => ({ name: cur().level === 'monde' ? 'Championnat du monde' : 'À ton niveau', say: `${n() - 1} ${who()}` }),
       begin: () => J.set({ piste: { event: 'keirin' } }) };
   };

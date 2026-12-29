@@ -44,7 +44,7 @@
 .page-filtres footer { padding: 12px 24px; } .page-filtres .voir { display: grid; place-items: center; width: 100%; min-height: 54px; border-radius: 14px; background: var(--feu); color: var(--encre); font-weight: 800; font-size: 19px; } .page-filtres .voir.vide { background: #fff; }
 .page-filtres fieldset { position: relative; border: 0; margin: 0 0 20px; padding: 0; min-width: 0; } .page-filtres legend { padding: 0; margin-bottom: 8px; font-weight: 800; font-size: 18px; }
 .page-filtres p { margin: 0 0 8px; font-size: 14px; line-height: 1.35; color: rgba(255, 255, 255, .85); }
-.page-filtres .tout { position: absolute; right: 0; top: -39px; min-height: 40px; padding: 0 2px; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.page-filtres :is(.tout, .voir) { border: 0; cursor: pointer; } .page-filtres .tout { background: none; color: inherit; position: absolute; right: 0; top: -39px; min-height: 40px; padding: 0 2px; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .cases { display: flex; flex-wrap: wrap; gap: 8px; }
 .cases label { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 14px 0 11px; border-radius: 12px; background: rgba(255, 255, 255, .1); font-weight: 600; font-size: 15px; cursor: pointer; -webkit-user-select: none; user-select: none; }
 .cases label:has(:checked) { background: rgba(255, 255, 255, .22); } .cases input { width: 20px; height: 20px; margin: 0; accent-color: var(--feu); cursor: pointer; }

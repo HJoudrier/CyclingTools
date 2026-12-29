@@ -227,7 +227,7 @@
   /**
    * Carrousel d'athlètes (accueil) : deux onglets, « Mes athlètes » (la bibliothèque et l'athlète du projet) et « Coureurs World Tour » (pros.js, avec
    * filtres par équipe et par type, tri et recherche) ; chaque carte donne la photo (celle de l'athlète, ou pour un pro celle de Wikipédia, pro-photo.js),
-   * l'identité, la morphologie, FTP, W/kg, PC, W′, Pmax (et W/CdA pour un pro), le niveau, et les actions de actions(it).
+   * l'identité et la catégorie, l'âge et le gabarit, la toile, les puissances (rider-radar.js, facts) et les actions de actions(it).
    * o : { mine: [éléments], pick, onPick(id), actions(it), onAdd, pros (bool), emptyText }. Renvoie { destroy, setPick(id) }.
    */
   /** Choix d'une équipe, femmes et hommes à part ; sex : une seule liste. Et choix du peloton. */
@@ -270,33 +270,27 @@
     const stat = (label, value, cls) => h('span', { class: cls || '' }, h('small', null, label), h('b', null, value));
     function card(it) {
       const r = Object.assign({}, PYR.library.newAthlete().rider, it.data && it.data.rider);
-      let a = null;
-      try { a = PYR.physio.buildAthlete(r); } catch (e) { /* profil illisible : identité seule */ }
-      const kg = Number(r.weight) || 0, ftp = a ? Math.round(a.ftp) : Number(r.ftp) || 0, wkg = kg && ftp ? ftp / kg : 0;
-      const born = PYR.util.ageFrom(r.birthDate), age = born !== null ? born : Number(r.age) || 0;
       const color = it.pro && Pr ? Pr.TEAM_COLORS[it.pro.team] || '#6f6d66' : '#eb6834';
       const photo = h('div', { class: 'gs-ath-photo', style: { '--tc': color }, 'aria-hidden': 'true' });
       const avatar = !it.pro && PYR.avatar ? PYR.avatar.span(64, color, r) : null;
       if (avatar) photo.appendChild(avatar); else photo.appendChild(h('span', { class: 'gs-ath-ini' }, initials(r.name || it.name)));
       if (it.pro && PYR.proPhoto) photo.dataset.pro = it.name;
-      let radar = null, division = null, divisionChosen = false;
+      let radar = null, division = null, divisionChosen = false, rows = [];          // rows : les mêmes valeurs, dans le même ordre, que sur la page « Choisis ton athlète » (athletes.js)
       if (PYR.riderRadar) {
         try {
           const rs = PYR.riderRadar.scores(r, { worldTour: !!it.pro && !it.piste });
           division = rs.division; divisionChosen = rs.chosen;
+          rows = PYR.riderRadar.facts(r, rs.metrics).map((l) => h('div', { class: 'gs-route-stats gs-ath-stats' }, l.map(([, label, v]) => stat(label, v))));
           radar = h('div', { class: 'gs-ath-radar' }, radarSvg(rs), h('div', { class: 'gs-ath-spec', title: `Échelle de la catégorie « ${division.label} » : un score de 100 est le meilleur de cette catégorie. Spécialités qui s'en détachent le plus.` }, 'Profil : ', h('b', null, PYR.riderRadar.CATEGORIES.find((c) => c.id === rs.best[0]).label), ' · ', PYR.riderRadar.CATEGORIES.find((c) => c.id === rs.best[1]).short));
         } catch (e) { radar = null; }
       }
-      const who = it.pro ? `${Pr.TEAMS[it.pro.team] || it.pro.teamName} · ${it.pro.typeLabel}` : [r.sex === 'f' ? 'Femme' : 'Homme', age ? `${age} ans` : ''].filter(Boolean).join(' · ');
+      const who = it.pro ? `${Pr.TEAMS[it.pro.team] || it.pro.teamName} · ${it.pro.typeLabel}` : `Ton athlète · ${r.sex === 'f' ? 'Femme' : 'Homme'}`;
       const on = it.id === pick;
       const el = h('div', { class: 'gs-athc', role: 'option', tabindex: '-1', 'aria-selected': String(on), dataset: { id: it.id } },
         h('div', { class: 'gs-ath-head' }, photo,
           h('div', { class: 'gs-ath-id' }, h('b', { class: 'gs-ath-name', title: r.name || it.name }, (r.name || it.name || 'Athlète sans nom'), it.edited ? h('span', { class: 'gs-pro-edited', title: 'Profil modifié et enregistré dans ta bibliothèque' }, ' · modifié') : null),
             h('small', { class: 'gs-ath-who', title: who }, who), division ? h('span', { class: 'gs-div gs-div-' + division.id, title: divisionChosen ? `Catégorie choisie sur la page Athlète : ${division.full || division.label}` : `Catégorie : ${division.full || division.label} (d'après les watts par kilo à la FTP et sur 5 min)` }, division.label) : null, it.project ? h('small', { class: 'gs-route-tag' }, o.projectLabel || 'Projet en cours') : null)),
-        radar,
-        h('div', { class: 'gs-route-stats gs-ath-stats' }, stat('Poids', kg ? fmt(kg, 1) + ' kg' : '—'), stat('Taille', Number(r.height) ? fmt(Number(r.height)) + ' cm' : '—'), stat('FTP', ftp ? fmt(ftp) + ' W' : '—')),
-        h('div', { class: 'gs-route-stats gs-ath-stats' }, stat('W/kg', wkg ? fmt(wkg, 2) : '—'), stat('PC', a ? fmt(a.cp) + ' W' : '—'), stat("W′", a ? fmt(a.w0 / 1000, 1) + ' kJ' : '—')),
-        h('div', { class: 'gs-route-stats gs-ath-stats' }, stat('Pmax', a ? fmt(a.pmax) + ' W' : '—'), it.pro && Pr ? stat('W/CdA', fmt(Pr.wattsPerCdA(it))) : stat('W/CdA', a ? fmt(PYR.riderRadar ? PYR.riderRadar.metrics(r).wCdaRoad : 0) : '—')),
+        rows[0], radar, rows.slice(1),
         actionsEl(it, o.actions));
       el.addEventListener('click', () => o.onPick(it.id));
       return el;

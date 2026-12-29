@@ -47,11 +47,11 @@
   const readProject = () => { const p = readJSON(PROJECT_KEY); return p && typeof p === 'object' && !Array.isArray(p) ? p : {}; };
   const readLibrary = () => {
     const lib = L.normalize(readJSON(LIBRARY_KEY));
-    if (PYR.pros) PYR.pros.setOverrides(lib.athletes);       // coureurs du World Tour modifiés et enregistrés dans la bibliothèque
+    for (const P of [PYR.pros, PYR.pistards]) if (P) P.setOverrides(lib.athletes);       // professionnels modifiés et enregistrés dans la bibliothèque
     return lib;
   };
-  /** Un élément de la bibliothèque, ou — pour un athlète — un coureur du World Tour (identifiant « pro:nom »). */
-  const findItem = (lib, kind, id) => L.find(lib, kind, id) || (kind === 'athlete' && PYR.pros ? PYR.pros.find(id) : null);
+  /** Un élément de la bibliothèque, ou — pour un athlète — un coureur du World Tour (identifiant « pro:nom ») ou un pistard (« piste:nom »). */
+  const findItem = (lib, kind, id) => L.find(lib, kind, id) || (kind === 'athlete' ? PYR.pros.find(id) || PYR.pistards.find(id) : null);
 
   /** Le projet contient-il quelque chose pour cette rubrique ? (sinon les pages utilisent les valeurs par défaut) */
   function hasData(kind, project) {
@@ -293,8 +293,45 @@
     return mine ? mine.id : 'current';
   }
 
+  /** Ce qu'on peut faire d'un athlète (id : 'current', celui du projet, ou celui d'un élément), ici et sur la page « Choisis ton athlète » de l'accueil (projet.js). */
+  const itemOf = (id) => {
+    if (id !== 'current') return findItem(readLibrary(), 'athlete', id);
+    const p = readProject();
+    return { id, name: (p.rider && p.rider.name) || 'Athlète', data: L.extract('athlete', p) };
+  };
+  /** Met l'athlète dans le projet en cours. Vrai si c'est fait. */
+  function applyAthlete(id) {
+    const p = readProject(), it = id === 'current' ? null : itemOf(id);
+    if (id !== 'current') { if (!it) return false; L.apply('athlete', p, it.data); }
+    return saveProject(p);
+  }
+  function chooseAthlete(id) { if (id !== 'current' && applyAthlete(id)) { play('athlete'); renderProject(); } }
+  const editAthlete = (it) => { if (applyAthlete(it.id)) goTo(PAGE.rider); };
+  function duplicateAthlete(it) {
+    const l = readLibrary(), src = itemOf(it.id);
+    if (!src) return;
+    const taken = new Set(l.athletes.map((a) => a.name.toLowerCase()));
+    let name = `${it.name} (copie)`;
+    for (let k = 2; taken.has(name.toLowerCase()); k++) name = `${it.name} (copie ${k})`;
+    const data = JSON.parse(JSON.stringify(src.data));
+    if (data.rider) data.rider.name = name.slice(0, 30);
+    const added = L.add(l, 'athlete', name, data);
+    if (writeJSON(LIBRARY_KEY, l)) { D.toast(`« ${added.name} » ajouté à ta bibliothèque.`); renderProject(); }
+  }
+  function removeAthlete(it) {
+    if (it.id === 'current') return;
+    const lbl = it.edited ? `Rendre à « ${it.name} » son profil d'origine ? Tes modifications seront perdues.` : `Supprimer « ${it.name} » de ta bibliothèque ?`;
+    if (!confirm(lbl)) return;
+    const l = readLibrary();
+    L.remove(l, 'athlete', it.edited ? it.libId : it.id);
+    if (writeJSON(LIBRARY_KEY, l)) { readLibrary(); renderProject(); }
+  }
+  const athleteActions = (it) => [{ label: '✎ Modifier', title: `Modifier « ${it.name} » sur la page Athlète`, fn: () => editAthlete(it) },
+    { label: '⧉ Dupliquer', title: `Dupliquer « ${it.name} » dans ta bibliothèque`, fn: () => duplicateAthlete(it) }]
+    .concat(it.id === 'current' || (it.pro && !it.edited) ? [] : [{ label: it.edited ? '↺ Rétablir' : '✕ Supprimer', title: it.edited ? `Rendre à « ${it.name} » son profil d'origine` : `Supprimer « ${it.name} »`, fn: () => removeAthlete(it) }]);
+
   /**
-   * Carrousel des athlètes : « Mes athlètes » (bibliothèque, et athlète du projet s'il n'y est pas) et « Coureurs World Tour » (photo, caractéristiques).
+   * Carrousel des athlètes de la page Bibliothèque : « Mes athlètes » (bibliothèque, et athlète du projet s'il n'y est pas) et « Coureurs World Tour » (photo, caractéristiques).
    * Cliquer une carte la met dans le projet en cours ; Modifier ouvre la page Athlète ; Dupliquer range une copie dans la bibliothèque ; Supprimer retire un
    * athlète de la bibliothèque (pour un coureur du World Tour modifié : ↺ Rétablir son profil d'origine).
    */
@@ -308,42 +345,9 @@
       const cur = describeCurrent('athlete', project);
       mine.unshift({ id: 'current', name: (project.rider && project.rider.name) || cur.title, savedAt: 0, data: L.extract('athlete', project), project: true });
     }
-    const itemOf = (id) => (id === 'current' ? { id, name: (project.rider && project.rider.name) || 'Athlète', data: L.extract('athlete', readProject()) } : findItem(readLibrary(), 'athlete', id));
-    const apply = (id) => {
-      const p = readProject(), it = id === 'current' ? null : findItem(readLibrary(), 'athlete', id);
-      if (id !== 'current') { if (!it) return false; L.apply('athlete', p, it.data); }
-      const ok = writeJSON(PROJECT_KEY, p);
-      if (ok) { try { localStorage.setItem(MTIME_KEY, String(Date.now())); } catch (e) { /* stockage indisponible */ } PYR.cloud.syncSoon(); }
-      return ok;
-    };
-    const choose = (id) => { if (id !== 'current' && apply(id)) { play('athlete'); renderProject(); } };
-    const edit = (it) => { if (apply(it.id)) goTo(PAGE.rider); };
-    const duplicate = (it) => {
-      const l = readLibrary(), src = itemOf(it.id);
-      if (!src) return;
-      const taken = new Set(l.athletes.map((a) => a.name.toLowerCase()));
-      let name = `${it.name} (copie)`;
-      for (let k = 2; taken.has(name.toLowerCase()); k++) name = `${it.name} (copie ${k})`;
-      const data = JSON.parse(JSON.stringify(src.data));
-      if (data.rider) data.rider.name = name.slice(0, 30);
-      const added = L.add(l, 'athlete', name, data);
-      if (writeJSON(LIBRARY_KEY, l)) { D.toast(`« ${added.name} » ajouté à ta bibliothèque.`); renderProject(); }
-    };
-    const remove = (it) => {
-      if (it.id === 'current') return;
-      const lbl = it.edited ? `Rendre à « ${it.name} » son profil d'origine ? Tes modifications seront perdues.` : `Supprimer « ${it.name} » de ta bibliothèque ?`;
-      if (!confirm(lbl)) return;
-      const l = readLibrary();
-      L.remove(l, 'athlete', it.edited ? it.libId : it.id);
-      if (writeJSON(LIBRARY_KEY, l)) { readLibrary(); renderProject(); }
-    };
     athCarousel = PYR.libPick.athleteCarousel(host, {
       mine, pros: true, pick: sel, projectLabel: 'Projet en cours', emptyText: "Aucun athlète : ajoute-en un, ou prends un coureur du World Tour.",
-      onAdd: openAddAthlete,
-      onPick: choose,
-      actions: (it) => [{ label: '✎ Modifier', title: `Modifier « ${it.name} » sur la page Athlète`, fn: () => edit(it) },
-        { label: '⧉ Dupliquer', title: `Dupliquer « ${it.name} » dans ta bibliothèque`, fn: () => duplicate(it) }]
-        .concat(it.id === 'current' || (it.pro && !it.edited) ? [] : [{ label: it.edited ? '↺ Rétablir' : '✕ Supprimer', title: it.edited ? `Rendre à « ${it.name} » son profil d'origine` : `Supprimer « ${it.name} »`, fn: () => remove(it) }]),
+      onAdd: openAddAthlete, onPick: chooseAthlete, actions: athleteActions,
     });
   }
 
@@ -464,7 +468,7 @@
   }
 
   /** Pour projet.js : le projet et la bibliothèque, lus et écrits au même endroit. watch(fn) : fn(projet) à chaque changement, tout de suite aussi. */
-  PYR.home = { PAGE, goTo, readProject, saveProject, readLibrary, saveLibrary: (lib) => writeJSON(LIBRARY_KEY, lib), hasData, projectName, setProjectName, render: renderProject, watch(fn) { onProject = fn; renderProject(); } };
+  PYR.home = { PAGE, goTo, readProject, saveProject, readLibrary, saveLibrary: (lib) => writeJSON(LIBRARY_KEY, lib), hasData, projectName, setProjectName, itemOf, chooseAthlete, athleteActions, addAthlete: openAddAthlete, render: renderProject, watch(fn) { onProject = fn; renderProject(); } };
 
   // chargé par Commun/js/boot.js, après le document : le départ est déjà donné
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
