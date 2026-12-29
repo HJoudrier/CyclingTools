@@ -81,6 +81,20 @@
         { sec: 'donnees', id: 'fichiers', kind: 'info', name: 'Ce que Wattlas range dans ton Dropbox', say: 'Dans le dossier de l’application.', value: '', lines: [['Projet en cours, plan et bibliothèque', 'paceyourride.json'], ['Fonds de carte des parcours', 'dossier tiles']] }];
     }
 
+    /* ---------- Données, le projet de Pace Your Ride (ses pages seulement) : le sortir, le reprendre, repartir de zéro ---------- */
+
+    const again = () => { const go = () => location.reload(); PYR.kv.flush().then(go, go); };
+    function project() {
+      const st = PYR.appId === 'pro' ? PYR.store : PYR.home && PYR.home.fichier;           // les pages d'édition ont le projet en main ; l'accueil et la bibliothèque, la sauvegarde
+      if (!st) return [];
+      const geste = (id, name, say, verb, act) => ({ sec: 'donnees', id, kind: 'geste', name, say, verb, act });
+      const take = async (f) => { try { st.importProject(JSON.parse(await D.readFile(f))); again(); } catch (e) { x.tell('Import impossible : ' + e.message); } };
+      return [{ head: 'Projet en cours' },
+        geste('exporter', 'Exporter le projet', 'Un fichier avec le parcours, l’athlète, le matériel et la météo.', 'Exporter', () => { D.download('projet-wattlas.json', st.exportProject(), 'application/json'); }),
+        geste('importer', 'Importer un projet', 'Il remplace le projet en cours. Ta bibliothèque ne change pas.', 'Choisir un fichier', () => { const i = h('input', { type: 'file', accept: '.json,application/json' }); i.addEventListener('change', () => { if (i.files[0]) take(i.files[0]); }); i.click(); }),
+        geste('zero', 'Tout réinitialiser', 'Parcours, athlète et matériel du projet repartent de zéro. Ta bibliothèque ne change pas.', 'Réinitialiser', () => { if (confirm('Tout réinitialiser (parcours, portions, cycliste, vélo) ?')) { st.reset(); again(); } })];
+    }
+
     /** L'inclinaison : sur iPhone, l'autorisation se demande pendant le geste. */
     async function tilt(it, on) {
       const E = window.DeviceOrientationEvent;
@@ -107,7 +121,7 @@
     function view(want) {
       const l = all(), views = VIEWS.filter(([id]) => id === 'partie' || id === 'donnees' || l.some((it) => it.sec === id)), sub = views.some(([id]) => id === want) ? want : 'affichage';
       if (sub === 'donnees') measure();
-      return { sub, views, list: sub === 'donnees' ? [{ head: 'Sur cet appareil' }, ...device(), { head: 'Cloud' }, ...dropbox()] : l.filter((it) => it.sec === sub) };
+      return { sub, views, list: sub === 'donnees' ? [...project(), { head: 'Sur cet appareil' }, ...device(), { head: 'Cloud' }, ...dropbox()] : l.filter((it) => it.sec === sub) };
     }
 
     /** Ce que porte le bouton d'une vue : son icône (un décor, le nom reste écrit et lu) et son nom. */

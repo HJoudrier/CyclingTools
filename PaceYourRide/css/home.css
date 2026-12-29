@@ -4,14 +4,6 @@
 body.home { height: auto; min-height: 100vh; min-height: 100dvh; overflow: visible; }
 a { color: inherit; }
 
-/* ---------- Barre du haut ---------- */
-.hm-top-acts { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; order: 2; flex: 0 1 auto; min-width: 0; margin-left: auto; }
-#hm-cloud.is-on .hm-cloud-ico { color: var(--accent); }
-#hm-cloud.is-err .hm-cloud-ico { color: var(--warning); }
-.cl-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
-.cl-steps a { color: var(--accent); }
-.cl-uri { display: block; margin: 4px 0; padding: 6px 8px; border-radius: 6px; background: var(--surface-2); font-size: 12.5px; overflow-wrap: anywhere; user-select: all; }
-
 /* ---------- Bibliothèque : parcours et athlètes ---------- */
 .hm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
 .hm-hub {
