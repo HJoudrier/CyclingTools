@@ -129,10 +129,11 @@ export function joints(P, crank, BB, morph, opts = {}) {
     // poignet et oriente la main (P.grips, voir gripFrames dans bike.js)
     let W = null, q = null;
     if (free > 0) {
-      // l'épaule n'est pas fixe : l'omoplate monte et se rapproche du cou quand le bras se lève, recule quand il s'écarte, avance quand il croise le buste
+      // l'épaule n'est pas fixe : l'omoplate monte et se rapproche du cou quand le bras se lève, recule quand il s'écarte (elle est
+      // alors au milieu de l'épaisseur du buste, plus en avant comme sur le guidon), avance quand il croise le buste
       const u = (P.elbows ? P.elbows[i] : ik(sh, P.hands[i], morph.upperArm, morph.foreArm, pole)).clone().sub(sh).normalize(), e = u.dot(tdir), cross = ss(0, 0.5, -sx * u.x), rise = ss(-0.35, 0.95, e);
       sh.addScaledVector(tdir, free * (0.058 * rise - 0.012 * ss(0.4, 1, -e))).addScaledVector(LAT, -sx * free * (0.02 * rise + 0.014 * cross))
-        .addScaledVector(dorsal, free * 0.02 * (1 - clamp(-u.dot(dorsal), 0, 1) - cross));
+        .addScaledVector(dorsal, free * (0.028 * (1 - clamp(-u.dot(dorsal), 0, 1)) - 0.03 * cross));
       const hand = P.hands[i], el = P.elbows ? P.elbows[i] : ik(sh, hand, morph.upperArm, morph.foreArm, pole), f = hand.clone().sub(el).normalize();
       W = hand.clone().addScaledVector(f, -WRIST);
       const y = V(sx, 0, 0).addScaledVector(f, -sx * f.x).normalize();
@@ -331,10 +332,10 @@ function bodyModel(J, M, gear, detail, fingers) {
     const sh = J[sx < 0 ? 'shL' : 'shR'];
     const st = T.tangent(1), sd = V(0, st.z, -st.y).normalize();
     trunk.push(cone(J.neck.clone().addScaledVector(X, sx * 0.04).addScaledVector(st, -0.012), sh.clone().addScaledVector(sd, 0.022).addScaledVector(st, 0.012).addScaledVector(X, -sx * 0.004), 0.046, 0.045, 0.06));
-    // grand dorsal : de l'arrière de l'aisselle à la taille, il donne au dos sa forme en V ; omoplate, à plat sous le maillot
+    // grand dorsal : de l'arrière de l'aisselle à la taille, il donne au dos sa forme en V ; omoplate, à plat : de profil, le dos reste d'un seul arc
     const ua = T.f(0.8), ub = T.f(0.42), at = (u, w, q) => { const t = T.tangent(u); return T.at(u).addScaledVector(X, sx * w).addScaledVector(V(0, t.z, -t.y).normalize(), q); };
-    trunk.push(cone(at(ua, M.chestW + M.vee - 0.032, 0.024), at(ub, M.waistW - 0.04, 0.02), 0.043, 0.03, 0.07));
-    trunk.push(elp(ell(at(T.f(0.8), 0.088, T.DD(ua) - 0.034), T.tangent(ua), X, 0.062, 0.08, 0.03), 0.07));
+    trunk.push(cone(at(ua, M.chestW + M.vee - 0.02, 0.012), at(ub, M.waistW - 0.034, 0.014), 0.043, 0.03, 0.05));
+    trunk.push(elp(ell(at(T.f(0.8), 0.088, T.DD(ua) - 0.046), T.tangent(ua), X, 0.062, 0.08, 0.03), 0.03));
   }
   {
     // pectoraux, ou poitrine d'une coureuse

@@ -292,6 +292,9 @@ export function poseRider(M, a, D, base, dt) {
     const H = joints(P, c, L.BB, mo, jo).head.sub(P.shoulder);
     G = celebrate(a.cel, a.vicT, { size, half: mo.shoulderX, bar: bar(), head: [H.x, H.y * cw + H.z * sw, H.z * cw - H.y * sw] });
     P.bends = [null, null]; jo.shRoll -= 0.9 * G.side * k2;
+    // le dos se redresse ; un seul bras levé : le buste s'ouvre de son côté
+    const one = G.arms[0] && G.arms[1] ? 0 : G.arms[1] ? 1 : G.arms[0] ? -1 : 0;
+    jo.round = 1 - (one ? 0.35 : 0.65) * k2; jo.shYaw += 0.14 * one * k2;
     // les deux mains lèvent le vélo ; l'une lâche ensuite
     const lift = G.roue ? ss(0.45, 1.15, a.vicT) : 1, go = clamp(vic, 0, 1.06) * lift, arc = Math.sin(clamp(go, 0, 1) * Math.PI);
     for (const i of [0, 1]) {
@@ -299,8 +302,8 @@ export function poseRider(M, a, D, base, dt) {
       if (!g) continue;
       // les bras passent par l'avant et le côté avant de se lever (pas à travers le buste)
       P.hands[i].lerp(P.shoulder.clone().add(V(g.p[0], g.p[1] * cw - g.p[2] * sw, g.p[2] * cw + g.p[1] * sw)), go); P.hands[i].x += sx * 0.16 * arc; P.hands[i].z += 0.14 * arc;
-      // bras levé vers le ciel : la main monte avec l'omoplate ; une main posée sur la tête, non
-      { const T0 = _v.copy(P.shoulder).sub(P.pelvis).normalize(), e = _ax.copy(P.hands[i]).sub(P.shoulder).normalize().dot(T0); P.hands[i].addScaledVector(T0, 0.055 * go * (1 - g.h) * ss(0.1, 0.7, e)); }
+      // bras levé vers le ciel : la main monte et recule avec l'omoplate ; une main posée sur la tête, non
+      { const T0 = _v.copy(P.shoulder).sub(P.pelvis).normalize(), e = _ax.copy(P.hands[i]).sub(P.shoulder).normalize().dot(T0); P.hands[i].addScaledVector(T0, 0.055 * go * (1 - g.h) * ss(0.1, 0.7, e)).addScaledVector(V(0, T0.z, -T0.y), 0.018 * go * (1 - g.h) * ss(0.1, 0.7, e)); }
       P.free[i] = ss(0, 0.35, go);
       P.bends[i] = elbowPole().lerp(V(g.e[0], g.e[1] * cw - g.e[2] * sw, g.e[2] * cw + g.e[1] * sw).normalize(), Math.min(1, go)).normalize();
     }

@@ -280,3 +280,36 @@ test('coureurs : l\'épaule suit le bras (l\'omoplate monte quand il se lève), 
     }
   }
 });
+
+test('coureurs : de profil, le dos est un seul arc, sans bosse d\'omoplate ; bras levés, l\'épaule est au milieu du buste', async () => {
+  const C = await load('celebrations.js');
+  for (const sex of ['m', 'f']) {
+    const { B, M, D, run, rider, L } = await model(sex);
+    const pose = (c, T) => { let last; run(rider(), { v: 10, P: 150 }, c, T, (J) => { last = J; }); return last; };
+    const g = B.buildBody(B.restJoints(M.plans.seat, L.BB, M.morph), { helmet: 'road', clothing: 'skinsuit', glasses: 'sport', socks: 'classic', shoes: 'road', sex }, 0.016);
+    const P = g.attributes.position, I = g.attributes.skinIndex.array, W = g.attributes.skinWeight.array, loc = g.attributes.aLoc;
+    // silhouette du buste, le long de la droite bassin-cou : bosse (ce que le haut du dos gagne sur le milieu) et place des épaules (0 : poitrine, 1 : dos)
+    const side = (J) => {
+      const t = J.neck.clone().sub(J.pelvis), l = t.length(); t.normalize();
+      const along = (y, z) => (y - J.pelvis.y) * t.y + (z - J.pelvis.z) * t.z, up = (y, z) => (y - J.pelvis.y) * t.z - (z - J.pelvis.z) * t.y;
+      const back = new Array(8).fill(-9); let lo = 9, hi = -9;
+      for (let i = 0; i < P.count; i++) {
+        const x = P.getX(i); if (loc.getW(i) !== 8 || Math.abs(x) > 0.14) continue;
+        let y = 0, z = 0;
+        for (let k = 0; k < 4; k++) { const w = W[i * 4 + k], o = I[i * 4 + k] * 16; y += w * (D[o + 1] * x + D[o + 5] * P.getY(i) + D[o + 9] * P.getZ(i) + D[o + 13]); z += w * (D[o + 2] * x + D[o + 6] * P.getY(i) + D[o + 10] * P.getZ(i) + D[o + 14]); }
+        const s = along(y, z) / l, h = up(y, z), b = Math.floor((s - 0.4) / 0.6 * 8);
+        if (b >= 0 && b < 8) back[b] = Math.max(back[b], h);
+        if (Math.abs(s - 0.84) < 0.06 && Math.abs(x) < 0.1) { lo = Math.min(lo, h); hi = Math.max(hi, h); }
+      }
+      return { hump: Math.max(...back.slice(3)) - back[2], depth: ['shL', 'shR'].map((k) => (up(J[k].y, J[k].z) - lo) / (hi - lo)) };
+    };
+    const road = side(pose({}, 2));
+    assert.ok(road.hump < 0.004, `${sex}, au guidon : bosse de ${(road.hump * 1000).toFixed(0)} mm`);
+    for (const n of ['Les bras en V', 'Le poing levé']) {
+      const r = side(pose({ win: 1, cel: C.byName(n), toLine: 20 }, 2.5));
+      const up = Math.max(...r.depth);
+      assert.ok(r.hump < 0.008, `${sex}, ${n} : bosse de ${(r.hump * 1000).toFixed(0)} mm`);
+      assert.ok(up > 0.45 && up < 0.68, `${sex}, ${n} : épaule à ${up.toFixed(2)} de l'épaisseur du buste`);
+    }
+  }
+});
