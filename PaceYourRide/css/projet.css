@@ -48,13 +48,13 @@
 .pj .detail { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; font-weight: 700; } .op > .detail { background: none; padding: 4px 8px; justify-self: start; text-shadow: 0 1px 6px rgba(0, 0, 0, .7); } .pj .detail:hover { text-decoration: underline; }
 .mien { display: grid; grid-template-columns: 1fr auto auto; gap: 4px; } .mien > button { min-height: 56px; border-radius: 14px; background: var(--carte); padding: 8px 14px; } .mien > .geste { width: 48px; padding: 0; text-align: center; } .mien > [aria-pressed=true] { background: var(--feu); color: var(--encre); }
 
-/* le choix de l'athlète (fiches.css) : le même fond que dans l'écran de jeu, et ce qu'on peut faire d'un athlète */
+/* le choix de l'athlète (fiches.css) : plein écran, sans l'en-tête ni le bas de page du site ; le fond, les marges, le retour et « Valider » aux mêmes places que dans l'écran de jeu (jouer.css) */
+.athletes .topbar { display: none; } .projet.home.athletes { --carte: rgba(28, 24, 48, .78); --bord: max(3vw, env(safe-area-inset-left), env(safe-area-inset-right)); height: 100dvh; min-height: 0; padding: 0; overflow: hidden; line-height: 1.35; }
+.athletes .pj-tete { min-height: 48px; } .athletes .pj .retour { min-height: 44px; gap: 10px; border-radius: 12px; font-size: 16px; line-height: 1.35; white-space: nowrap; } .athletes .pj .retour:hover { background: var(--carte); } .athletes .pj .valider { min-height: 48px; font-size: 18px; line-height: 1.02; }
+.athletes .pj { position: fixed; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 1.6vh; padding: calc(2vh + env(safe-area-inset-top)) var(--bord) calc(3vh + env(safe-area-inset-bottom)); }
+.athletes .choix.large { padding-top: 2vh; } .athletes .choix.large h1 { line-height: 1.02; } .athletes .choix.large > .credit { text-shadow: 0 1px 8px rgba(0, 0, 0, .6); } .athletes .choix.large > .dire { font-size: clamp(15px, 1.4vw, 21px); margin: .3em 0 .7em; }
 .athletes .scene { background: url(../../Commun/img/monde/heros.jpg) center / cover; }
-.athletes .scene::after { background: linear-gradient(90deg, rgba(var(--nuit), .74), rgba(var(--nuit), 0) 50%), linear-gradient(0deg, rgba(var(--nuit), .82), rgba(var(--nuit), 0) 38%), linear-gradient(180deg, rgba(var(--nuit), .6), rgba(var(--nuit), 0) 26%); }
-@media (max-width: 700px) and (min-height: 521px) { .athletes .scene::after { background: linear-gradient(0deg, rgba(var(--nuit), .94) 30%, rgba(var(--nuit), .35) 82%, rgba(var(--nuit), .6)); } }
-/* téléphone couché : la barre des filtres se glisse entre le retour et « Valider » */
-@media (max-height: 520px) { .athletes .pj { gap: 4px; } .athletes .choix.large { margin-top: -48px; } .athletes .large .rangs { margin: 0 128px 6px 40px; } .athletes .pj .retour { font-size: 0; } .athletes .pj .valider { padding: 0 16px; font-size: 16px; } }
- .athletes .choix.large > .dire { font-size: clamp(15px, 1.4vw, 21px); margin: .3em 0 .7em; }
+.athletes .scene::after { background: linear-gradient(90deg, rgba(var(--nuit), .74), rgba(var(--nuit), 0) 50%), linear-gradient(0deg, rgba(var(--nuit), .82), rgba(var(--nuit), 0) 38%), linear-gradient(180deg, rgba(var(--nuit), .6), rgba(var(--nuit), 0) 16%); }
 .gestes { display: grid; gap: 8px; padding: 2px 0 6px; } .gestes button { display: grid; gap: 1px; min-height: 60px; padding: 8px 16px; border: 0; border-radius: 14px; background: rgba(255, 255, 255, .1); color: inherit; font: inherit; text-align: left; cursor: pointer; } .gestes button:hover { background: rgba(255, 255, 255, .2); } .gestes b { font-size: 17px; } .gestes small { font-size: 14px; opacity: .85; }
 
 /* la scène : la maquette du parcours, ou le cycliste */
@@ -102,4 +102,12 @@
   .page .choix h1 { font-size: 20px; margin-bottom: 6px; } .page .choix .dire { display: none; } .vitrine .choix h1 { display: none; }
   .puces { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .puces button { flex: none; white-space: nowrap; padding: 0 11px; }
 }
+/* le choix de l'athlète sur téléphone : couché, tout se resserre ; debout, « Valider » passe sous le pouce */
+@media (max-height: 520px) { .athletes .pj { gap: 6px; padding: calc(4px + env(safe-area-inset-top)) var(--bord) calc(8px + env(safe-area-inset-bottom)); } .athletes .choix.large { padding-top: 0; } .athletes .pj-tete { min-height: 44px; } .athletes .pj .valider { min-height: 44px; border-radius: 11px; font-size: 16px; } }
+@media (max-width: 700px) and (min-height: 521px) {
+  .athletes .scene::after { background: linear-gradient(0deg, rgba(var(--nuit), .94) 30%, rgba(var(--nuit), .35) 82%, rgba(var(--nuit), .6)); }
+  .athletes .pj { grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; } .athletes .choix.large { padding-top: 6px; }
+  .athletes .pj-tete { display: contents; } .athletes .pj :is(.retour, .valider) { position: relative; z-index: 1; } .athletes .pj .retour { justify-self: start; margin: 2px 0; } .athletes .pj .choix { order: 1; } .athletes .pj .valider { order: 2; min-height: 62px; font-size: 24px; }
+}
+@media (max-width: 700px) and (min-height: 521px) and (max-height: 700px) { .athletes .pj .valider { min-height: 52px; font-size: 20px; } }
 @media (prefers-reduced-motion: reduce) { .scene * { transition: none !important; } }

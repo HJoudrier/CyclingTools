@@ -11,11 +11,11 @@
 .tri option, .tri optgroup { background: #251f3e; color: #fff; }
 .ouvre b { display: inline-grid; place-items: center; min-width: 24px; height: 24px; margin-left: 8px; border-radius: 12px; background: var(--feu); color: var(--encre); }
 .carrousel .rien { margin: auto; display: grid; gap: 12px; justify-items: center; font-size: 18px; } .rien p { margin: 0; }
-.choix.large .cherche { flex: 0 1 300px; width: auto; min-width: 150px; margin: 0; padding: 0 14px; border: 2px solid rgba(255, 255, 255, .5); border-radius: 12px; background: var(--carte); color: #fff; font-size: 16px; }
+.choix.large .cherche { flex: 0 1 300px; width: auto; min-width: 150px; min-height: 48px; margin: 0; padding: 0 14px; border: 2px solid rgba(255, 255, 255, .5); border-radius: 12px; background: var(--carte); color: #fff; font-size: 16px; }
 .choix.large h1 { font-size: clamp(28px, 3.4vw, 54px); } .choix.large h1:focus { outline: none; } .choix.large > p { margin: .3em 0 .7em; }
 
 /* la bande : la carte du milieu en avant */
-.op.carrousel { --f: clamp(270px, min(44vw, 44vh), 480px); flex: 1; display: flex; align-items: stretch; gap: 14px; margin: 0 calc(-1 * var(--bord)); padding: 6px calc(50% - var(--f) / 2); overflow: auto hidden; scroll-snap-type: x proximity; scrollbar-width: none; overscroll-behavior-x: contain; }
+.op.carrousel { --f: clamp(270px, min(44vw, 44vh), 480px); flex: 1; display: flex; align-items: stretch; gap: 14px; margin: 0 calc(-1 * var(--bord)); padding: 6px calc(50% + var(--bord) - var(--f) / 2); overflow: auto hidden; scroll-snap-type: x proximity; scrollbar-width: none; overscroll-behavior-x: contain; }
 .op.carrousel::-webkit-scrollbar { display: none; } .op.carrousel.tire { scroll-snap-type: none; cursor: grabbing; }
 .op.carrousel > :is(button, a) { flex: 0 0 var(--f); min-width: 0; scroll-snap-align: center; transform: scale(.92); filter: brightness(.72); transition: transform .2s ease, filter .2s ease; }
 .op.carrousel > .milieu { transform: none; filter: none; }

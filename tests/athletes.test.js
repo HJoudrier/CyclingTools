@@ -71,3 +71,13 @@ test('les deux pages dessinent la même : même composant, même liste, même fe
   assert.match(/const HOME = .*/.exec(boot)[0], /pistards\.js'.*home\.js'/, 'Pace Your Ride connaît aussi les pistards');
   assert.match(read('Commun/js/ui/lib-pick.js'), /riderRadar\.facts\(/, 'la Bibliothèque montre les mêmes valeurs');
 });
+
+test('Pace Your Ride : le choix de l’athlète prend tout l’écran, sans en-tête ni bas de page, dans le même cadre que le jeu', () => {
+  const css = read('PaceYourRide/css/projet.css'), jeu = read('Jouer/jouer.css'), html = read('PaceYourRide/index.html');
+  assert.match(css, /\.athletes \.topbar \{ display: none; \}/);
+  const top = html.slice(html.indexOf('<header class="topbar">'), html.indexOf('</header>'));
+  assert.match(top, /<nav class="pages"/, 'le bas de page du téléphone est dans l’en-tête : il part avec lui');
+  assert.match(read('PaceYourRide/js/projet.js'), /ath = S\.tab === 'athlete';\s+body\.toggle\('athletes', ath\)/, 'seulement sur cette page');
+  const pads = (s, from) => /padding: calc\((\d+vh) .*?var\(--bord\) calc\((\d+vh)/.exec(s.slice(s.indexOf(from))).slice(1, 3);
+  assert.deepEqual(pads(css, '.athletes .pj { position: fixed'), pads(jeu, '.ecran { position: fixed'), 'mêmes marges');
+});
