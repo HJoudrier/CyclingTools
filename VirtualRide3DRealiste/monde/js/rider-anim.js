@@ -9,7 +9,7 @@
    Tout est déterministe par coureur (graine : son identifiant) : chacun a sa cadence, son style et ses habitudes.
    Repère : celui du vélo (y en haut, z vers l'avant) ; côté 0 : x < 0. */
 import * as THREE from 'three';
-import { joints, boneEnds, boneFrame, fitPelvisToLegs, B, BONES } from './body.js';
+import { joints, boneEnds, boneFrame, armSkin, fitPelvisToLegs, B, BONES } from './body.js';
 import { elbowPole } from './rider-arm.js';
 import { WHEEL_R, palmOf } from './bike.js';
 import { headFrame } from './rider-head.js';
@@ -190,6 +190,7 @@ export function advance(a, o, dt, c) {
 
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _v = new THREE.Vector3(), _ax = new THREE.Vector3(), _one = new THREE.Vector3(1, 1, 1);
 const lerpP = (p, q, t) => p.clone().lerp(q, t);
+const _skin = { clav: new THREE.Matrix4(), uarm: new THREE.Matrix4(), farm: new THREE.Matrix4() };
 const DOWN = -0.3;
 /** Sprint : hauteur (m) des épaules au-dessus du cintre. */
 const SPRINT_H = 0.24;
@@ -298,6 +299,8 @@ export function poseRider(M, a, D, base, dt) {
       if (!g) continue;
       // les bras passent par l'avant et le côté avant de se lever (pas à travers le buste)
       P.hands[i].lerp(P.shoulder.clone().add(V(g.p[0], g.p[1] * cw - g.p[2] * sw, g.p[2] * cw + g.p[1] * sw)), go); P.hands[i].x += sx * 0.16 * arc; P.hands[i].z += 0.14 * arc;
+      // bras levé vers le ciel : la main monte avec l'omoplate ; une main posée sur la tête, non
+      { const T0 = _v.copy(P.shoulder).sub(P.pelvis).normalize(), e = _ax.copy(P.hands[i]).sub(P.shoulder).normalize().dot(T0); P.hands[i].addScaledVector(T0, 0.055 * go * (1 - g.h) * ss(0.1, 0.7, e)); }
       P.free[i] = ss(0, 0.35, go);
       P.bends[i] = elbowPole().lerp(V(g.e[0], g.e[1] * cw - g.e[2] * sw, g.e[2] * cw + g.e[1] * sw).normalize(), Math.min(1, go)).normalize();
     }
@@ -335,6 +338,13 @@ export function poseRider(M, a, D, base, dt) {
       _m.premultiply(_m2);
     }
     _m.toArray(D, base + b * 16);
+  }
+  // épaules et bras : l'omoplate entre le thorax et le bras (armSkin, body.js)
+  boneFrame(...ends[B.chest], _m, 0).multiply(M.restInv[B.chest]);
+  for (const i of [0, 1]) {
+    const s = i ? 'R' : 'L';
+    armSkin(J, i, M.restInv.arms[i], _m, _m2.fromArray(D, base + B['hand' + s] * 16), _skin);
+    _skin.clav.toArray(D, base + B['clav' + s] * 16); _skin.uarm.toArray(D, base + B['uarm' + s] * 16); _skin.farm.toArray(D, base + B['farm' + s] * 16);
   }
   let n = NB;
   if (M.hair) {

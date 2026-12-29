@@ -16,7 +16,7 @@ async function model(sex = 'm') {
   const L = K.frameLayout('aero'), morph = B.morphology(sex), seat = K.plan(L, 'hoods', false, morph), J = B.restJoints(seat, L.BB, morph);
   const rest = H.ponytailRest(J, morph);
   const M = { plans: { seat, stand: K.plan(L, 'hoods', true, morph), tops: K.plan(L, 'tops', false, morph) }, morph, layout: L, restInv: B.restInverse(J), hair: sex === 'f' ? { rest, inv: H.ponytailInverse(rest) } : null };
-  const D = new Float32Array(18 * 16), ctx = { cp: 280, grade: 0, kappa: 0, ahead: 0, wet: 0, feed: false, bottle: true, win: 0, toLine: 1e9 };
+  const D = new Float32Array((B.BONES.length + 3) * 16), ctx = { cp: 280, grade: 0, kappa: 0, ahead: 0, wet: 0, feed: false, bottle: true, win: 0, toLine: 1e9 };
   const run = (a, o, c, T, see) => { for (let t = 0; t < T; t += 1 / 60) { A.advance(a, o, 1 / 60, Object.assign({}, ctx, c)); a.v = o.v; const J2 = A.poseRider(M, a, D, 0, 1 / 60); for (const x of D) assert.ok(Number.isFinite(x), 'matrices finies'); if (see) see(J2, t); } };
   const rider = (h = 12345) => { const a = A.newState(h, 0, 0); a.pony = new H.Ponytail(); a.drinkT = 1e9; return a; };
   return { A, K, B, H, L, M, D, run, rider };
@@ -257,4 +257,26 @@ test('coureurs hors champ : ni devant, ni au bord, ni dans un lac miroir, on ne 
   // la caméra regarde l'eau : le coureur sur la berge est au-dessus du cadre, son reflet est dedans
   look(4, -16); assert.ok(!inView(F, 0, 8, -8)); assert.ok(inView(F, 0, 8, -8, 2)); assert.ok(!inView(F, 0, 8, 12, 2));
   assert.equal(mirrorLevel(null), null); assert.equal(mirrorLevel({ on: false }), null); assert.equal(mirrorLevel({ on: true, uniforms: { uMiroir: { value: { x: 412 } } } }), 412);
+});
+
+test('coureurs : l\'épaule suit le bras (l\'omoplate monte quand il se lève), sans torsion du coude ; au guidon, elle ne bouge pas', async () => {
+  const { B, L, M, D, run, rider } = await model(), C = await load('celebrations.js'), T = await import('three');
+  const lift = (J) => { const up = J.neck.clone().sub(J.chest).normalize(); return ['shL', 'shR'].map((k) => J[k].clone().sub(J.neck).dot(up)); };
+  const m = (b) => new T.Matrix4().fromArray(D, B.B[b] * 16), turn = (a, b) => new T.Quaternion().setFromRotationMatrix(m(a)).angleTo(new T.Quaternion().setFromRotationMatrix(m(b)));
+  const pose = (name) => { let last; run(rider(), { v: 10, P: 100 }, name ? { win: 1, toLine: 20, cel: C.byName(name) } : {}, 2.5, (J) => { last = J; }); return last; };
+  const road = lift(pose(null)), rest = lift(B.restJoints(M.plans.seat, L.BB, M.morph));
+  for (const i of [0, 1]) assert.ok(Math.abs(road[i] - rest[i]) < 0.01, 'au guidon, épaule en place');
+  const sky = lift(pose('Les bras au ciel'));
+  for (const i of [0, 1]) assert.ok(sky[i] - road[i] > 0.035 && sky[i] - road[i] < 0.075, `bras au ciel : épaule montée de ${(sky[i] - road[i]).toFixed(3)} m`);
+  for (const name of ['Les bras en V', 'Les bras au ciel', 'Les bras en croix', 'Les biceps', 'Les bras croisés', 'Les mains sur les hanches']) {
+    const J = pose(name);
+    for (const s of ['L', 'R']) {
+      // l'omoplate est à mi-chemin du thorax et du bras ; l'avant-bras ne tourne pas plus que le coude ne plie, à la demi-torsion de la main près
+      assert.ok(turn('chest', 'clav' + s) < turn('chest', 'uarm' + s) + 0.35, name + ' : omoplate entre thorax et bras');
+      for (const [a, b, at] of [['uarm', 'farm', 'el'], ['clav', 'uarm', 'sh']]) {
+        const p = J[at + s].clone().applyMatrix4(m(a + s).invert()).applyMatrix4(m(b + s));
+        assert.ok(p.distanceTo(J[at + s]) < 1e-3, `${name} : ${a} et ${b} se rejoignent (${p.distanceTo(J[at + s]).toFixed(4)} m)`);
+      }
+    }
+  }
 });

@@ -260,7 +260,7 @@ function outOf(p, c, r) {
 
 /**
  * Le geste i à t secondes de son début. o : {head [x, y, z] (tête du modèle, repère des épaules), size (longueur du bras / 66 cm), half (demi-largeur des
- * épaules), bar ([[x, y, z], idem] : les mains à leur prise, au cintre)}. Renvoie {arms: [{p, e} | null (au guidon), idem], pitch (rad), side (m), nod, yaw, roue (vrai : sur la roue arrière)}.
+ * épaules), bar ([[x, y, z], idem] : les mains à leur prise, au cintre)}. Renvoie {arms: [{p, e, h (1 : la main vise la tête)} | null (au guidon), idem], pitch (rad), side (m), nod, yaw, roue (vrai : sur la roue arrière)}.
  */
 export function celebrate(i, t, o = {}) {
   const C = LIST[i] || LIST[0], n = C.keys.length, u = Math.max(0, t) / C.T, half = o.half || 0.178, size = o.size || 1, head = o.head || HEAD, bar = o.bar || BAR;
@@ -278,10 +278,10 @@ export function celebrate(i, t, o = {}) {
     p[0] *= sx; e[0] *= sx;
     outOf(p, [head[0], head[1] + 0.03, head[2]], HEAD_R); outOf(p, TRUNK_C, TRUNK_R);
     // jamais plus loin que le bras (au cintre, la prise est toujours à portée)
-    if (p0.c && p1.c) return { p, e };
+    if (p0.c && p1.c) return { p, e, h: 0 };
     const dx = p[0] - sx * half, l = Math.hypot(dx, p[1], p[2]), m = REACH * size;
     if (l > m) { p[0] = sx * half + dx * m / l; p[1] *= m / l; p[2] *= m / l; }
-    return { p, e };
+    return { p, e, h: hw };
   });
   const turn = Math.sin(2 * Math.PI * t / 2.6), bow = C.salut * Math.max(0, Math.sin(2 * Math.PI * t / 2.8 - 0.6));
   return { arms, pitch: C.buste - bow, side: C.cote * Math.sin(w), nod: C.nod + 0.5 * bow, yaw: C.yaw + C.non * turn, roue: C.roue > 0 };
