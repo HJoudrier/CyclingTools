@@ -63,16 +63,39 @@ test('« Jouer » : plein écran dès l\'accueil, le jeu dans un cadre de la mê
 
 test('écran de jeu : « Ta course » résume la partie, chaque choix a sa page ; un retour et « Valider » y ramènent, le bouton Retour du téléphone aussi', () => {
   const J = read('Jouer/jouer.js'), html = read('Jouer/index.html'), css = read('Jouer/jouer.css'), boot = read('Commun/js/boot.js');
-  assert.match(J, /tab: 'partie', sub: null/, 'on arrive sur le résumé'); assert.match(boot, /'Jouer\/jouer-resume\.js'[^\n]*'Jouer\/jouer\.js'/);
+  assert.match(J, /tab: 'partie', sub: null/, 'on arrive sur le résumé'); assert.match(boot, /'Commun\/js\/ui\/fil\.js'[^\n]*'Jouer\/jouer\.js'/);
   assert.match(html, /id="retour" hidden/); assert.match(html, /id="valider" type="button" hidden>Valider</); assert.doesNotMatch(html + css + J, /tuiles/, 'plus de rangée de boutons en bas');
   assert.match(J, /if \(S\.tab === 'partie'\) history\.pushState\(\{ page: 1 \}, ''\);/); assert.match(J, /if \(history\.state && history\.state\.page\) history\.back\(\);/);
   assert.match(J, /show\('partie'\);\n    \$\('#go'\)\.focus\(\);/, 'la course rend la main au résumé');
 });
 
 test('« Ta course » : un rond numéroté par choix, sur une ligne, avec ce qui est choisi ; ce qui reste à faire se voit ; toucher ouvre la page', () => {
-  require(path.join(ROOT, 'Jouer/jouer-resume.js')); const PYR = globalThis.PYR;
+  require(path.join(ROOT, 'Commun/js/ui/fil.js')); const PYR = globalThis.PYR;
   const el = (tag, at, ...kids) => ({ tag, at: at || {}, kids: kids.flat().filter((x) => x !== null && x !== undefined) }), text = (n) => (typeof n === 'string' ? n : n.kids.map(text).join('|')), opened = [];
-  const list = PYR.jouerResume({ h: el, open: (k) => opened.push(k), vignette: () => el('i'), steps: () => [{ id: 'route', label: 'Parcours', name: 'Col', say: '13 km' }, { id: 'pedales', label: 'Contrôles', name: 'Home trainer', say: '', todo: true }] }).list();
+  const list = PYR.fil({ h: el, open: (k) => opened.push(k), vignette: () => el('i'), steps: () => [{ id: 'route', label: 'Parcours', name: 'Col', say: '13 km' }, { id: 'pedales', label: 'Contrôles', name: 'Home trainer', say: '', todo: true }] }).list();
   assert.equal(list.tag, 'ol'); assert.deepEqual(list.kids.map(text), ['1||Parcours|Col|13 km', '2||Contrôles|Home trainer']); assert.deepEqual(list.kids.map((x) => x.at.class), [null, 'reste']);
   const b = list.kids[1].kids[0]; assert.equal(b.tag, 'button'); assert.equal(b.at['aria-label'], 'Contrôles : Home trainer. Changer'); b.at.onclick(); assert.deepEqual(opened, ['pedales']);
+});
+
+test('la ligne se sépare en deux et se rejoint : les ronds se suivent, une voie pas utilisée reste creuse', () => {
+  require(path.join(ROOT, 'Commun/js/ui/fil.js')); const PYR = globalThis.PYR;
+  const el = (tag, at, ...kids) => ({ tag, at: at || {}, kids: kids.flat().filter((x) => x !== null && x !== undefined) }), all = (n, f) => (typeof n === 'string' ? [] : (f(n) ? [n] : []).concat(n.kids.flatMap((k) => all(k, f))));
+  const s = (id, o) => Object.assign({ id, label: id, name: id, say: '' }, o);
+  const line = (prise) => PYR.fil({ h: el, open() {}, vignette: () => null, steps: () => [s('parcours'), { voies: [{ label: 'Tu choisis', steps: [s('velo'), s('tenue')] }, { label: 'Tu estimes', steps: [s('cda', { libre: !prise })], prise }] }, s('meteo')] });
+  const f = line(false), list = f.list(), pas = (l) => all(l, (n) => n.at.class === 'pas').map((n) => n.at['data-k'] + n.kids[0].kids[0]);
+  assert.deepEqual(pas(list), ['parcours1', 'velo2', 'tenue3', 'cda4', 'meteo5']); assert.deepEqual(pas(f.list()), pas(list), 'la numérotation repart de 1 à chaque dessin');
+  assert.equal(list.kids.length, 3); assert.equal(list.kids[1].at.class, 'fourche'); assert.deepEqual(list.kids[1].kids.map((v) => v.at['aria-label']), ['Tu choisis', 'Tu estimes']); assert.equal(all(list, (n) => n.at.class === 'libre').length, 1);
+  const on = line(true).list(); assert.equal(on.kids[1].at.class, 'fourche prise'); assert.equal(all(on, (n) => n.at.class === 'libre').length, 0);
+});
+
+test('Pace Your Ride : la ligne va du parcours à la météo, le matériel d\'un côté, le CdA et les frottements de l\'autre ; chaque étape a sa page et son adresse', () => {
+  const J = read('PaceYourRide/js/projet.js'), H = read('PaceYourRide/js/home.js'), html = read('PaceYourRide/index.html'), boot = read('Commun/js/boot.js');
+  const pages = /const PAGES = \[([^\]]+)\]/.exec(J)[1].match(/\w+/g);
+  assert.deepEqual(pages, ['parcours', 'athlete', 'velo', 'tenue', 'position', 'frottements', 'cda', 'meteo']);
+  assert.match(J, /\[of\('parcours'\), of\('athlete'\), \{ voies: \[\{ label: 'Tu choisis', steps: \['velo', 'tenue', 'position'\]\.map\(of\) \}, \{ label: 'Tu estimes', steps: \['frottements', 'cda'\]\.map\(of\)/);
+  const step = J.slice(J.indexOf('const STEP = {'), J.indexOf('const steps =')), page = J.slice(J.indexOf('const PAGE = {'), J.indexOf('function render()'));
+  for (const k of pages) { assert.match(step, new RegExp(`\\b${k}\\(\\) \\{`), 'étape ' + k); assert.match(page, new RegExp(`\\b${k}: `), 'page ' + k); }
+  assert.match(boot, /'pro-home': [^\n]*'Commun\/js\/engine\/activity\.js'[^\n]*'Commun\/js\/ui\/fil\.js', 'PaceYourRide\/js\/projet\.js'\]/);
+  for (const f of ['../Commun/css/fil.css', 'css/projet.css']) assert.ok(html.includes(`href="${f}"`), f); assert.match(read('Jouer/index.html'), /Commun\/css\/fil\.css"[\s\S]*jouer\.css"/);
+  assert.match(H, /PYR\.home = \{[^\n]*watch\(fn\)/); assert.doesNotMatch(html + H, /routePreview|id="wiz-steps"/, 'plus d\'assistant en étapes');
 });

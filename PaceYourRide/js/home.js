@@ -1,7 +1,7 @@
 /* author : Hugo Joudrier-Faure */
-/* PaceYourRide — page d'accueil (accueil.html) : le projet en cours, le sélecteur d'un élément (parcours, athlète, vélo, tenue)
- * et l'assistant « plan optimal ». Elle lit et écrit la même sauvegarde que l'application (localStorage, clé de store.js) :
- * choisir un élément ici le recopie dans le projet, que chaque page du site (parcours.html, athlete.html…) retrouve en s'ouvrant. */
+/* PaceYourRide — le projet en cours et la bibliothèque, pour la page d'accueil de Pace Your Ride (index.html ; sa ligne et ses pages : projet.js) et la page
+ * Bibliothèque (bibliotheque.html) : carrousels des parcours et des athlètes, ajout d'un athlète, synchronisation. Lit et écrit la même sauvegarde que
+ * l'application (clé de store.js) : choisir un élément ici le recopie dans le projet, que chaque page du site (parcours.html, athlete.html…) retrouve en s'ouvrant. */
 (function (PYR) {
   'use strict';
 
@@ -20,7 +20,7 @@
   /** Change de page une fois les écritures dans IndexedDB terminées (kv.js) : la page suivante relit le projet et la bibliothèque. */
   const goTo = (url) => { const go = () => { location.href = url; }; PYR.kv.flush().then(go, go); };
 
-  /** Rubriques, dans l'ordre de l'assistant : libellé, page (PAGE) où les modifier. */
+  /** Rubriques du projet : libellé, page (PAGE) où les modifier. */
   const KINDS = [
     { id: 'route', label: 'Parcours', tab: 'route', empty: 'Aucun parcours', emptyHint: 'Trace-en un ou importe un GPX.', pick: 'Choisis le parcours' },
     { id: 'athlete', label: 'Athlète', tab: 'rider', empty: 'Réglages par défaut', emptyHint: 'Profil non renseigné.', pick: "Choisis l'athlète" },
@@ -56,7 +56,8 @@
   /** Le projet contient-il quelque chose pour cette rubrique ? (sinon les pages utilisent les valeurs par défaut) */
   function hasData(kind, project) {
     if (kind === 'route') return L.routeLength(project) > 0;
-    if (kind === 'athlete' || kind === 'outfit') return !!project.rider;
+    if (kind === 'athlete') return !!project.rider && !!(project.rider.name || project.rider.weight || project.rider.ftp);      // (une tenue seule n'est pas un athlète)
+    if (kind === 'outfit') return !!project.rider;
     return !!project.bike;
   }
 
@@ -98,84 +99,22 @@
 
   // ---------- Projet en cours ----------
 
-  let preview;                                          // aperçu du parcours (js/ui/route-preview.js)
+  /** Ce que la page qui l'entoure redessine avec le projet (projet.js : la ligne et la page ouverte), avant les carrousels qu'elle peut contenir. */
+  let onProject = null;
 
-  /** Redessine ce que le projet en cours contient : parcours, météo, athlète, vélo et tenue. */
   function renderProject() {
     const project = readProject();
-    if (preview) preview.update(project);
+    if (onProject) onProject(project);
     renderCarousel(project);
     renderAthleteCarousel(project);
-    renderAthlete(project);
-    renderWeather(project);
-    renderGear(project);
   }
 
-  /** Vélo et tenue du projet (carte Matériel) : nom d'abord, puis résumé. */
-  function renderGear(project) {
-    const box = $('#hm-gear');
-    if (!box) return;       // (la page d'accueil du site ne montre que le parcours et l'athlète)
-    D.clear(box);
-    const row = (label, kind, vue) => {
-      const d = describeCurrent(kind, project), what = kind === 'bike' ? 'le vélo' : 'la tenue';
-      return h('div', { class: 'hm-afull' + (d.empty ? ' is-empty' : '') },
-        h('small', { class: 'hm-slot-label' }, label), h('b', { class: 'hm-aname' }, d.title), h('p', { class: 'hm-arec' }, d.detail),
-        h('div', { class: 'hm-acts' }, h('a', { class: 'btn', href: `${PAGE.bike}#${vue}`, 'aria-label': `Modifier ${what}` }, 'Modifier'),
-          h('button', { class: 'btn', type: 'button', id: `hm-pick-${kind}`, 'aria-label': `Changer ${what}`, onclick: () => openWizard('single', kind) }, 'Changer')));
-    };
-    box.append(row('Vélo', 'bike', 'velo'), row('Tenue & position', 'outfit', 'tenue'));
-  }
-
-  /** Météo du projet (carte Météo) : source, nombre de portions ou jour de départ. */
-  function renderWeather(project) {
-    const box = $('#hm-weather');
-    if (!box) return;
-    D.clear(box);
-    const w = project.weather;
-    if (!w || !w.enabled || !w.snapshot) {
-      box.appendChild(h('div', { class: 'hm-rempty' }, h('b', null, 'Aucune météo'), h('small', null, 'Air calme, température saisie sur la page Allure.')));
-      return;
-    }
-    let title, detail;
-    if (w.source === 'custom') {
-      title = 'Météo du parcours';
-      detail = L.sky(project).text;
-    } else {
-      const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})/.exec(String(w.startAt || ''));
-      title = 'Prévisions Open-Meteo';
-      detail = m ? `Départ le ${m[3]}/${m[2]}/${m[1]} à ${m[4]}` : 'Départ non précisé';
-    }
-    box.appendChild(h('div', { class: 'hm-afull' }, h('b', { class: 'hm-aname' }, title), h('p', { class: 'hm-arec' }, detail)));
-  }
-
-  /** Profil de l'athlète du projet (carte Athlète) : identité, morphologie, FTP, W/kg, puissance critique, W′ et niveau. */
-  function renderAthlete(project) {
-    const box = $('#hm-athlete');
-    if (!box) return;
-    D.clear(box);
-    if (!hasData('athlete', project)) {
-      box.appendChild(h('a', { class: 'hm-rempty hm-alink', href: PAGE.rider, title: "Renseigner l'athlète sur la page Athlète" }, h('b', null, 'Aucun athlète'), h('small', null, "Ajoute-en un, renseigne ton profil sur la page Athlète (touche ici) ou choisis-en un dans ta bibliothèque.")));
-      return;
-    }
-    const r = Object.assign({}, L.newAthlete().rider, project.rider);
-    const fmt = (x, d) => (Math.round(x * Math.pow(10, d || 0)) / Math.pow(10, d || 0)).toLocaleString('fr-FR');
-    const stat = (label, value) => h('span', null, h('small', null, label), h('b', null, value));
-    const kg = Number(r.weight) || 0;
-    const born = PYR.util.ageFrom(r.birthDate), age = born !== null ? born : Number(r.age) || 0;      // l'âge se déduit de la date de naissance
-    let a = null;
-    try { a = PYR.physio.buildAthlete(r); } catch (e) { /* profil illisible : on n'affiche que l'identité */ }
-    const ftp = a ? Math.round(a.ftp) : Number(r.ftp) || 0;
-    const wkg = kg && ftp ? ftp / kg : 0;
-    const level = wkg && PYR.bench ? PYR.bench.classify(r.sex === 'f' ? 'f' : 'm', 'ftp', wkg).level : null;
-    const who = [r.sex === 'f' ? 'Femme' : 'Homme', age ? `${fmt(age)} ans` : '', kg ? `${fmt(kg, 1)} kg` : '', Number(r.height) ? `${fmt(Number(r.height))} cm` : ''].filter(Boolean).join(' · ');
-    box.appendChild(h('a', { class: 'hm-afull hm-alink', href: PAGE.rider, title: "Modifier l'athlète sur la page Athlète" },
-      h('div', { class: 'hm-aid' }, PYR.avatar.span(40, '#eb6834', r), h('div', null, h('b', { class: 'hm-aname' }, r.name || 'Athlète sans nom'), h('p', { class: 'hm-arec' }, who))),
-      h('p', { class: 'hm-rstats' },
-        stat('FTP', ftp ? `${fmt(ftp)} W` : '—'),
-        stat('W/kg', wkg ? fmt(wkg, 2) : '—'),
-        a ? stat('Puissance critique', `${fmt(a.cp)} W`) : null,
-        a ? stat('W′', `${fmt(a.w0 / 1000, 1)} kJ`) : null),
-      level ? h('p', { class: 'hm-alevel' }, h('span', { class: 'hm-adot', style: { background: level.color }, 'aria-hidden': 'true' }), `Niveau : ${level.label}`, h('small', null, ` · ${level.who}`)) : null));
+  /** Enregistre le projet modifié, le date et le synchronise. Vrai si c'est fait. */
+  function saveProject(project) {
+    if (!writeJSON(PROJECT_KEY, project)) return false;
+    try { localStorage.setItem(MTIME_KEY, String(Date.now())); } catch (e) { /* stockage indisponible */ }
+    PYR.cloud.syncSoon();
+    return true;
   }
 
   // ---------- Ajouter un athlète ----------
@@ -210,175 +149,54 @@
     if (!writeJSON(LIBRARY_KEY, lib)) return;
     adlg.close();
     D.toast(`« ${it.name} » ajouté à ta bibliothèque.`);
-    openWizard('single', 'athlete', it.id);
+    if (dlg) openWizard(it.id);
+    else { const p = readProject(); L.apply('athlete', p, it.data); if (saveProject(p)) { play('athlete'); renderProject(); } }      // Pace Your Ride : il devient l'athlète du projet
   }
 
-  // ---------- Fenêtre : sélecteur et assistant ----------
+  // ---------- Fenêtre : choisir l'athlète qu'on vient d'ajouter (bibliotheque.html) ----------
 
-  /** mode : 'plan' (assistant en 5 étapes) ou 'single' (une seule rubrique) ; sel : choix par rubrique ('current' ou id de la bibliothèque). */
-  const W = { mode: 'single', steps: [], i: 0, sel: {}, views: [] };
+  /** pick : l'athlète coché ('current' : celui du projet, ou un identifiant de la bibliothèque) ; view : les cartes affichées. */
+  const W = { pick: 'current', view: null };
   let dlg;
 
-  function openWizard(mode, kind, pick) {
-    W.mode = mode;
-    W.steps = mode === 'plan' ? ['route', 'athlete', 'bike', 'outfit', 'recap'] : [kind];
-    W.i = 0;
-    W.sel = {};
-    const project = readProject(), lib = readLibrary();
-    for (const k of KINDS) {
-      // le projet en cours par défaut ; sans parcours, le premier de la bibliothèque
-      const first = lib[L.KINDS[k.id].list][0];
-      W.sel[k.id] = hasData(k.id, project) || !first ? 'current' : first.id;
-    }
-    if (pick) W.sel[kind] = pick;
+  function openWizard(pick) {
+    W.pick = pick;
     renderWizard();
     if (!dlg.open) dlg.showModal();
   }
 
+  /** Les mêmes cartes que dans les jeux et le compteur (lib-pick.js), avec « Ajouter ». L'athlète du projet en cours est la première. */
   function renderWizard() {
-    const step = W.steps[W.i];
-    const project = readProject(), lib = readLibrary();
-    const plan = W.mode === 'plan';
-    $('#wiz-title').textContent = plan ? 'Calculer la stratégie optimale' : (kindOf(step) || {}).label;
-
-    // fil des étapes
-    const steps = $('#wiz-steps');
-    D.clear(steps);
-    steps.hidden = !plan;
-    W.steps.forEach((s, i) => {
-      const k = kindOf(s);
-      steps.appendChild(h('li', { class: i === W.i ? 'is-current' : i < W.i ? 'is-done' : '', 'aria-current': i === W.i ? 'step' : null },
-        h('span', { class: 'wz-dot' }, i < W.i ? '✓' : String(i + 1)), h('span', { class: 'wz-lbl' }, k ? k.label : 'Calcul')));
-    });
-
-    const body = $('#wiz-body');
+    const project = readProject(), lib = readLibrary(), cur = describeCurrent('athlete', project), body = $('#wiz-body');
+    if (W.pick !== 'current' && !findItem(lib, 'athlete', W.pick)) W.pick = 'current';
+    if (W.view && W.view.destroy) W.view.destroy();
     D.clear(body);
-    let ok = true;
-    if (step === 'recap') ok = renderRecap(body, project, lib);
-    else ok = renderChoices(body, step, project, lib);
-
-    $('#wiz-back').hidden = !plan || W.i === 0;
-    const next = $('#wiz-next');
-    next.disabled = !ok;
-    next.textContent = !plan ? 'Valider' : step === 'recap' ? 'Calculer la stratégie' : 'Suivant';
-  }
-
-  /** Une rubrique : le projet en cours puis la bibliothèque, au choix ; enregistrer le projet en cours ; modifier sur sa page. Renvoie vrai si un choix est possible. */
-  function renderChoices(body, kind, project, lib) {
-    const k = kindOf(kind);
-    const items = lib[L.KINDS[kind].list];
-    const cur = describeCurrent(kind, project);
-    const canCurrent = !(kind === 'route' && cur.empty);
-
-    if (W.sel[kind] !== 'current' && !findItem(lib, kind, W.sel[kind])) W.sel[kind] = canCurrent ? 'current' : (items[0] ? items[0].id : 'current');
-    if (W.sel[kind] === 'current' && !canCurrent) W.sel[kind] = items[0] ? items[0].id : 'current';
-
-    body.appendChild(h('p', { class: 'wz-ask' }, k.pick + ' :'));
-    if (kind === 'route' || kind === 'athlete') return renderPick(body, kind, project, lib, cur, canCurrent, items);     // comme dans les jeux et le compteur
-    const list = h('div', { class: 'wz-list', role: 'radiogroup', 'aria-label': k.label });
-    const option = (id, title, detail, tag, onRemove, onRename, thumb) => {
-      const input = h('input', { type: 'radio', name: 'wz-' + kind, value: id, checked: W.sel[kind] === id, disabled: id === 'current' && !canCurrent });
-      input.addEventListener('change', () => { W.sel[kind] = id; renderWizard(); });
-      return h('div', { class: 'wz-row' },
-        h('label', { class: 'wz-opt' + (W.sel[kind] === id ? ' is-on' : '') + (thumb ? ' has-thumb' : '') }, input,
-          h('span', { class: 'wz-opt-txt' }, h('b', null, title), h('small', null, detail)),
-          thumb || null,
-          tag ? h('span', { class: 'wz-tag' }, tag) : null),
-        onRename ? h('button', { class: 'btn ghost icon', type: 'button', title: 'Renommer', 'aria-label': `Renommer « ${title} »`, onclick: onRename }, '✎') : null,
-        onRemove ? h('button', { class: 'btn ghost icon', type: 'button', title: 'Retirer de la bibliothèque', 'aria-label': `Retirer « ${title} » de la bibliothèque`, onclick: onRemove }, '✕') : null);
-    };
-    list.appendChild(option('current', cur.title, cur.detail, 'Projet en cours', null, null, kind === 'route' && !cur.empty ? routeThumb(project) : null));
-    for (const it of items) {
-      const s = L.summary(kind, it.data) || { title: '', detail: '' };
-      list.appendChild(option(it.id, it.name, [s.title, s.detail].filter(Boolean).join(' · '), null, () => {
-        if (!confirm(`Retirer « ${it.name} » de la bibliothèque ?`)) return;
-        L.remove(lib, kind, it.id);
-        writeJSON(LIBRARY_KEY, lib);
-        if (W.sel[kind] === it.id) W.sel[kind] = 'current';
-        renderWizard();
-      }, () => {
-        const name = prompt('Nouveau nom :', it.name);
-        if (name === null || !name.trim()) return;
-        L.rename(lib, kind, it.id, name);
-        if (writeJSON(LIBRARY_KEY, lib)) renderWizard();
-      }));
-    }
-    body.appendChild(list);
-    if (!items.length) body.appendChild(h('p', { class: 'wz-hint' }, kind === 'route'
-      ? `Ta bibliothèque est vide. Le projet ne garde qu'un seul parcours : utilise « Enregistrer » sur la page Parcours pour en accumuler plusieurs.`
-      : kind === 'athlete' ? `Ta bibliothèque est vide : ferme cette fenêtre et utilise « Ajouter un athlète » pour en créer.`
-      : `Ta bibliothèque est vide : enregistre le projet en cours pour le retrouver ici, et en préparer d'autres sur les pages du site.`));
-
-    if (kind !== 'route' && kind !== 'athlete') {
-      if (!cur.empty) {
-        const name = h('input', { type: 'text', maxlength: '60', 'aria-label': 'Nom à donner', placeholder: 'Nom', value: defaultName(kind, project) });
-        const save = () => {
-          const data = L.extract(kind, project);
-          let r = L.save(lib, kind, name.value, data);
-          if (r.exists) {
-            if (!confirm(`« ${r.exists.name} » existe déjà dans ta bibliothèque. Veux-tu vraiment l'écraser ?`)) return;
-            r = L.save(lib, kind, name.value, data, Date.now(), true);
-          }
-          const it = r.item;
-          if (kind === 'bike' || kind === 'outfit') {         // le projet prend le nom sous lequel il est enregistré
-            setProjectName(kind, project, it.name);
-            if (writeJSON(PROJECT_KEY, project)) { try { localStorage.setItem(MTIME_KEY, String(Date.now())); } catch (e) { /* stockage indisponible */ } }
-          }
-          if (writeJSON(LIBRARY_KEY, lib)) { D.toast(`« ${it.name} » ${r.replaced ? 'mis à jour dans' : 'enregistré dans'} ta bibliothèque.`); renderWizard(); }
-        };
-        name.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
-        body.appendChild(h('div', { class: 'wz-save' },
-          h('span', { class: 'wz-save-lbl' }, 'Enregistrer le projet en cours dans la bibliothèque'),
-          h('div', { class: 'wz-save-row' }, name, h('button', { class: 'btn', type: 'button', onclick: save }, 'Enregistrer'))));
-      }
-      body.appendChild(h('a', { class: 'wz-edit', href: PAGE[k.tab] + (k.focus ? `?focus=${k.focus}` : '') }, `Modifier ${k.label.toLowerCase()} sur sa page ›`));
-    }
-    return canCurrent || items.length > 0;
-  }
-
-  /**
-   * Parcours ou athlète : les mêmes cartes que dans les jeux et le compteur (lib-pick.js) : le carrousel des parcours (tracé sur la carte, distance, D+, D−)
-   * ou les cartes d'athlète, avec « Ajouter » (un fichier GPX, ou un athlète). Le projet en cours est la première carte.
-   */
-  function renderPick(body, kind, project, lib, cur, canCurrent, items) {
-    for (const v of W.views || []) if (v && v.destroy) v.destroy();
-    W.views = [];
-    const list = canCurrent ? [{ id: 'current', name: cur.title, savedAt: Number(localStorage.getItem(MTIME_KEY)) || 0, data: L.extract(kind, project), project: true }] : [];
     // un athlète enregistré sous le nom d'un coureur du World Tour est la version modifiée de ce coureur : il se retrouve dans la catégorie « Coureurs World Tour »
-    list.push(...(kind === 'athlete' && PYR.pros ? items.filter((it) => !PYR.pros.idOfName(it.name)) : items));
+    const list = [{ id: 'current', name: cur.title, savedAt: Number(localStorage.getItem(MTIME_KEY)) || 0, data: L.extract('athlete', project), project: true }]
+      .concat(lib.athletes.filter((it) => !(PYR.pros && PYR.pros.idOfName(it.name))));
     const acts = (it) => (it.project ? [] : [
       { label: '✎', title: `Renommer « ${it.name} »`, fn: () => {
         const name = prompt('Nouveau nom :', it.name);
         if (name === null || !name.trim()) return;
-        L.rename(lib, kind, it.id, name);
+        L.rename(lib, 'athlete', it.id, name);
         if (writeJSON(LIBRARY_KEY, lib)) renderWizard();
       } },
       { label: '✕', title: `Retirer « ${it.name} » de la bibliothèque`, fn: () => {
         if (!confirm(`Retirer « ${it.name} » de la bibliothèque ?`)) return;
-        L.remove(lib, kind, it.id);
+        L.remove(lib, 'athlete', it.id);
         writeJSON(LIBRARY_KEY, lib);
-        if (W.sel[kind] === it.id) W.sel[kind] = 'current';
+        if (W.pick === it.id) W.pick = 'current';
         renderWizard();
       } }]);
-    const addGpx = () => PYR.libPick.chooseGpx((r) => {
-      const it = L.add(lib, 'route', r.name, r.data);
-      if (writeJSON(LIBRARY_KEY, lib)) { D.toast(`« ${it.name} » ajouté à ta bibliothèque` + (r.hasEle === false ? " (le fichier n'a pas d'altitude : pas de dénivelé)." : '.')); W.sel.route = it.id; renderWizard(); }
-    });
     const host = h('div');
-    body.appendChild(host);
-    const common = { items: list, pick: W.sel[kind], projectLabel: 'Projet en cours', actions: acts,
-      onPick: (id) => { W.sel[kind] = id; view.setPick(id); },
-      emptyText: kind === 'route' ? 'Aucun parcours : ajoute un fichier GPX ou trace-en un.' : 'Aucun athlète : ajoute-en un.' };
-    const view = kind === 'route'
-      ? PYR.libPick.routePicker(host, Object.assign(common, { onAdd: addGpx, extra: [{ label: '✎ Tracer un parcours', title: 'Un parcours vide, à tracer sur la carte', fn: createRoute }] }))
-      : PYR.libPick.athletePicker(host, Object.assign(common, { onAdd: openAddAthlete, pros: true, onEdit: editPro, onReset: resetPro }));
-    W.views.push(view);
-    return canCurrent || items.length > 0;
+    body.append(h('p', { class: 'wz-ask' }, "Choisis l'athlète :"), host);
+    W.view = PYR.libPick.athletePicker(host, { items: list, pick: W.pick, projectLabel: 'Projet en cours', actions: acts, onPick: (id) => { W.pick = id; W.view.setPick(id); },
+      emptyText: 'Aucun athlète : ajoute-en un.', onAdd: openAddAthlete, pros: true, onEdit: editPro, onReset: resetPro });
   }
 
   /** ✎ sur un coureur du World Tour : il devient l'athlète du projet et la page Athlète s'ouvre pour le modifier (« Enregistrer » le range dans la bibliothèque). */
   function editPro(it) {
-    W.sel.athlete = it.id;
+    W.pick = it.id;
     if (applySelection()) { dlg.close(); goTo(PAGE.rider); }
   }
 
@@ -388,13 +206,6 @@
     const lib = readLibrary();
     L.remove(lib, 'athlete', it.libId);
     if (writeJSON(LIBRARY_KEY, lib)) { readLibrary(); D.toast(`« ${it.name} » retrouve son profil d'origine.`); renderWizard(); }
-  }
-
-  function defaultName(kind, project) {
-    if (kind === 'athlete') return (project.rider && project.rider.name) || '';
-    if (projectName(kind, project)) return projectName(kind, project);
-    const s = L.summary(kind, L.extract(kind, project));
-    return kind === 'route' ? (s ? s.title.split(' · ')[0] : '') : (s ? s.title : '');
   }
 
   // ---------- Carrousel des parcours (page d'accueil du site) ----------
@@ -550,79 +361,11 @@
     }
   }
 
-  /** Vignette du tracé du projet en cours (SVG sans fond de carte, donc sans réseau) : le trait avec son départ (vert) et son arrivée (rouge). */
-  function routeThumb(project) {
-    const p = L.routeProfile(project);
-    if (!p) return null;
-    const NS = 'http://www.w3.org/2000/svg', W = 150, Hh = 96, pad = 9;
-    const k = Math.cos(p.lat[Math.floor(p.n / 2)] * Math.PI / 180);       // un degré de longitude est plus court que de latitude
-    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    for (let i = 0; i < p.n; i++) { const x = p.lng[i] * k, y = -p.lat[i]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-    const sc = Math.min((W - 2 * pad) / Math.max(x1 - x0, 1e-9), (Hh - 2 * pad) / Math.max(y1 - y0, 1e-9));
-    const ox = (W - (x1 - x0) * sc) / 2, oy = (Hh - (y1 - y0) * sc) / 2;
-    const pt = (i) => [ox + (p.lng[i] * k - x0) * sc, oy + (-p.lat[i] - y0) * sc];
-    const stride = Math.max(1, Math.floor(p.n / 300)), pts = [];
-    for (let i = 0; i < p.n; i += stride) pts.push(pt(i));
-    pts.push(pt(p.n - 1));
-    const el = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const a of Object.keys(attrs)) e.setAttribute(a, attrs[a]); return e; };
-    const svg = el('svg', { class: 'wz-thumb', viewBox: `0 0 ${W} ${Hh}`, role: 'img', 'aria-label': 'Tracé du parcours' });
-    svg.appendChild(el('polyline', { points: pts.map((q) => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' '), fill: 'none', stroke: '#2a78d6', 'stroke-width': 3, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
-    const dot = (q, c) => svg.appendChild(el('circle', { cx: q[0].toFixed(1), cy: q[1].toFixed(1), r: 4.5, fill: c, stroke: '#fff', 'stroke-width': 1.5 }));
-    dot(pts[0], '#1d9a4a'); dot(pts[pts.length - 1], '#d62828');
-    return svg;
-  }
-
-  /** Dernière étape : ce qui sera utilisé. Renvoie vrai si le calcul est possible (il faut un parcours). */
-  function renderRecap(body, project, lib) {
-    body.appendChild(h('p', { class: 'wz-ask' }, 'Le plan sera calculé avec :'));
-    const dl = h('div', { class: 'wz-recap' });
-    let replaced = false, ok = true;
-    for (const k of KINDS) {
-      const id = W.sel[k.id];
-      let title, detail, tag = '';
-      if (id === 'current') {
-        const c = describeCurrent(k.id, project);
-        title = c.title; detail = c.detail; tag = 'Projet en cours';
-        if (k.id === 'route' && c.empty) ok = false;
-      } else {
-        const it = findItem(lib, k.id, id);
-        if (!it) { ok = false; title = k.empty; detail = ''; } else {
-          const s = L.summary(k.id, it.data) || { title: '', detail: '' };
-          title = it.name; detail = [s.title, s.detail].filter(Boolean).join(' · '); tag = 'Bibliothèque'; replaced = true;
-        }
-      }
-      dl.appendChild(h('div', { class: 'wz-recap-row' },
-        h('button', { class: 'wz-recap-edit', type: 'button', onclick: () => { W.i = W.steps.indexOf(k.id); renderWizard(); } }, 'Changer'),
-        h('span', { class: 'wz-recap-lbl' }, k.label),
-        h('b', null, title), h('small', null, detail), tag ? h('span', { class: 'wz-tag' }, tag) : null));
-    }
-    body.appendChild(dl);
-    if (!ok) body.appendChild(h('p', { class: 'wz-warn' }, "Il faut un parcours : reviens à la première étape pour en choisir un, ou trace-en un sur la page Parcours."));
-    else if (replaced) body.appendChild(h('p', { class: 'wz-hint' }, 'Les éléments choisis dans la bibliothèque remplacent ceux du projet en cours. Pense à enregistrer ce dernier avant si tu veux le garder.'));
-    return ok;
-  }
-
-  /** Recopie dans le projet les éléments choisis dans la bibliothèque. */
+  /** Met dans le projet l'athlète choisi dans la fenêtre. */
   function applySelection() {
-    const project = readProject(), lib = readLibrary();
-    for (const k of KINDS) {
-      const id = W.sel[k.id];
-      if (!id || id === 'current' || (W.mode === 'single' && !W.steps.includes(k.id))) continue;
-      const it = findItem(lib, k.id, id);
-      if (it) { L.apply(k.id, project, it.data); setProjectName(k.id, project, it.name); }
-    }
-    const ok = writeJSON(PROJECT_KEY, project);
-    if (ok) { try { localStorage.setItem(MTIME_KEY, String(Date.now())); } catch (e) { /* stockage indisponible */ } PYR.cloud.syncSoon(); }
-    return ok;
-  }
-
-  function onNext() {
-    const step = W.steps[W.i];
-    if (W.mode === 'single') {
-      if (applySelection()) { dlg.close(); renderProject(); D.toast('Projet mis à jour.'); }
-    } else if (step === 'recap') {
-      if (applySelection()) goTo(PAGE.perf + '?do=optimize');
-    } else { W.i++; renderWizard(); }
+    const project = readProject(), it = W.pick === 'current' ? null : findItem(readLibrary(), 'athlete', W.pick);
+    if (it) L.apply('athlete', project, it.data);
+    return saveProject(project);
   }
 
   // ---------- Synchronisation Dropbox ----------
@@ -705,28 +448,23 @@
     if (/^#live=/.test(location.hash)) { location.replace(UP + 'VirtualRide3DRealiste/course.html' + location.hash); return; }
     dlg = $('#wiz');
     const on = (sel, evt, fn) => { const el = $(sel); if (el) el.addEventListener(evt, fn); };      // (chaque page n'a qu'une partie de ces éléments)
-    const pv = $('#hm-route');
-    if (pv) preview = PYR.routePreview.create(pv);
     renderProject();
-    on('#hm-new-route', 'click', createRoute);
-    on('#hm-pick-route', 'click', () => openWizard('single', 'route'));
-    on('#hm-pick-athlete', 'click', () => openWizard('single', 'athlete'));
     adlg = $('#ath-dlg');
-    on('#hm-add-athlete', 'click', openAddAthlete);
     on('#ath-form', 'submit', addAthlete);
     on('#ath-close', 'click', () => adlg.close());
     on('#ath-cancel', 'click', () => adlg.close());
     if (adlg) adlg.addEventListener('click', (e) => { if (e.target === adlg) adlg.close(); });
-    on('#hm-plan', 'click', () => openWizard('plan'));
     on('#wiz-close', 'click', () => dlg.close());
-    on('#wiz-back', 'click', () => { if (W.i > 0) { W.i--; renderWizard(); } });
-    on('#wiz-next', 'click', onNext);
+    on('#wiz-next', 'click', () => { if (applySelection()) { dlg.close(); renderProject(); D.toast('Projet mis à jour.'); } });
     if (dlg) dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });      // clic sur le fond
     // une autre page a pu changer le projet pendant que celle-ci était en arrière-plan
     initCloud();
     window.addEventListener('pageshow', (e) => { const go = () => { renderProject(); PYR.cloud.syncSoon(300); }; if (e.persisted) PYR.kv.refresh().then(go, go); else go(); });
     window.addEventListener('pyr:kv', (e) => { const k = e.detail && e.detail.key; if (k === PROJECT_KEY || k === LIBRARY_KEY) renderProject(); });      // une autre page a écrit (kv.js)
   }
+
+  /** Pour projet.js : le projet et la bibliothèque, lus et écrits au même endroit. watch(fn) : fn(projet) à chaque changement, tout de suite aussi. */
+  PYR.home = { PAGE, goTo, readProject, saveProject, readLibrary, saveLibrary: (lib) => writeJSON(LIBRARY_KEY, lib), hasData, projectName, setProjectName, render: renderProject, watch(fn) { onProject = fn; renderProject(); } };
 
   // chargé par Commun/js/boot.js, après le document : le départ est déjà donné
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

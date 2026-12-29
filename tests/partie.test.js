@@ -116,9 +116,9 @@ test('pages : l\'accueil ouvre l\'écran de jeu, qui ouvre la course du style ch
   const home = read('index.html');
   for (const h of ['Jouer/index.html', 'Entrainer/index.html', 'PaceYourRide/index.html', 'Compteur/index.html', 'documentation.html']) assert.ok(home.includes(`href="${h}"`), h);
   assert.match(read('Jouer/index.html'), /data-app="jouer"/);
-  // Pace Your Ride : la porte de l'accueil, puis les deux calculs avant le projet
+  // Pace Your Ride : la porte de l'accueil, puis la ligne du projet et son bouton
   assert.match(home, /href="PaceYourRide\/index\.html"[^>]*>\s*<h2>Pace Your Ride<\/h2>/); assert.doesNotMatch(home, /Préparer/);
-  const pyr = read('PaceYourRide/index.html'), at = ['<h1 id="hm-titre">Pace Your Ride', 'id="hm-plan"', 'href="equipement.html#calibrer"', 'id="hm-projet-titre"'].map((x) => pyr.indexOf(x));
+  const pyr = read('PaceYourRide/index.html'), at = ['id="scene"', '<h1 id="hm-titre">Pace Your Ride', 'id="hm-plan">Calculer la stratégie<', 'id="ath-dlg"', 'id="cloud-dlg"'].map((x) => pyr.indexOf(x));
   assert.ok(at.every((x, i) => x > (at[i - 1] || 0)), String(at)); assert.match(read('PaceYourRide/equipement.html'), /data-vues="[^"]*calibrer:/);
   for (const s of Object.values(P.STYLES)) assert.ok(fs.existsSync(path.join(__dirname, '..', s.dir, 'course.html')), s.dir);
 });
