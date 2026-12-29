@@ -174,8 +174,6 @@ table.zone-table caption, table.ref-table caption { font-size: 16px; color: var(
 .shop-item .name { font-size: 16px; } .shop-item .price, .shop-item .desc, .shop-item .specs, .shop-item .gain, .shop-cur { font-size: 14px; }
 
 /* ---------- Mise en page ---------- */
-#perf-results:not([hidden]) + .sans-plan { display: none; }
-[data-panel="perf"] > .hint:has(+ .suite), .sans-plan { margin-top: 14px; } #btn-optimize { margin-top: 4px; }
 .equip-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 12px 40px; }
 .equip-title { margin: 0 0 14px !important; padding: 0 !important; border: 0 !important; }
 .side { padding: 20px 20px 48px; border-left: 0; }
@@ -266,10 +264,6 @@ body:not([data-ride="live"]) .rd-top { min-height: 60px; background: var(--page)
   .side > .vues { top: 56px; margin: -20px -20px 14px; } .prep main .gs-vues .vues, body.prep > .vues, .prep .side > .vues { top: 0; }
   .po-main { padding-top: 26px !important; } .gs { padding: 24px 12px 120px; } .hm-hub, .gs-sec { padding: 16px; }
   .route-tools { left: 8px; } select.tool-select { min-width: 96px; min-height: 40px; padding: 0 8px; }
-  /* allure : pas de graphique vide avant le premier calcul (celui de la météo reste, dans sa vue) */
-  body[data-tab="perf"]:has(#perf-results[hidden]) .bottom-view[data-view="perf"], :root:not([data-vue-ouverte="depart"]) body[data-tab="perf"]:has(#perf-results[hidden]) .bottom { display: none; }
-  :root:not([data-vue-ouverte="depart"]) body[data-tab="perf"] .bottom-view[data-view="pweather"] { display: none; }
-  body[data-tab="perf"] .bottom { height: auto; }
   /* athlète : le fichier à importer d'abord, la courbe ensuite */
   :root[data-vue-ouverte="importer"] .side { order: -1; }
   .level-cards { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }

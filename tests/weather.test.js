@@ -418,3 +418,13 @@ test('météo aléatoire : évolue au fil des heures (la pluie n\'est pas consta
 test('météo aléatoire : pas de parcours, pas de météo', () => {
   assert.equal(PYR.weather.randomEvolving(null, 1), null);
 });
+
+test('page Météo de Pace Your Ride : ce que change un temps tout prêt, à puissance égale', () => {
+  PYR.library = PYR.library || {}; require('../PaceYourRide/js/projet-meteo.js');
+  const pr = makeProfile([{ len: 6000, grade: 0 }, { len: 3000, grade: 0.05 }]), { setup } = setupFor(pr), none = { temp: [], rain: [] };
+  const time = (k) => PYR.projetMeteo.ride(pr, setup, 250, k && W.fromCustom(pr, Object.assign({}, none, k), [], {}), 20).t, calm = time(null);
+  const cap = PYR.util.bearing(pr.lat[0], pr.lng[0], pr.lat[pr.n - 1], pr.lng[pr.n - 1]), wind = (dir) => ({ baseT: 20, baseWind: { dir, speed: 30, gust: 30 } });
+  assert.ok(Math.abs(time({ baseT: 20 }) / calm - 1) < 0.01, 'sans vent ni pluie à 20 °C : l\'air calme');
+  assert.ok(time(wind(cap)) > calm * 1.1, 'vent de face'); assert.ok(time(wind((cap + 180) % 360)) < calm * 0.95, 'vent de dos');
+  const sky = Object.fromEntries(W.SKIES); assert.ok(time(sky.Canicule) > calm); assert.equal(W.SKIES.length, 6); assert.equal(W.FROM.length, 8);
+});

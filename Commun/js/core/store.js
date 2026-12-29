@@ -61,6 +61,7 @@
       // (le joueur la pilote : flèches, manette, gyroscope, contrôleurs VR ; il freine lui-même), voir engine/steer.js
       steer: 'auto',
       steerAid: '',            // aide au pilotage en trajectoire manuelle : 'none', 'light', 'full' (handling.AIDS) ; '' : selon l'appareil (légère sur téléphone, aucune sinon)
+      roadGuard: false,        // aide « Rester sur la route », en trajectoire manuelle : freine avant les virages pris trop vite, garde le vélo sur la chaussée
       team: { on: false, team: '', riders: [], plans: {}, opp: 9, size: 8, field: '' }, // mode équipe : l'équipe du World Tour que le joueur gère, ses coureurs et leurs plans (team-game.js)
       strategy: true,         // stratégies des coureurs virtuels : rôles, objectifs, et équipes en mode équipe (strategy.js) ; sans elles, les coureurs d'avant
       source: 'avatar',        // présence dans la course (presence.js) : avatar ou home-trainer (watts mesurés)
@@ -325,6 +326,7 @@
     state.game.grip = true;
     state.game.posture = true;
     if (!['', 'none', 'light', 'full'].includes(state.game.steerAid)) state.game.steerAid = '';
+    state.game.roadGuard = state.game.roadGuard === true;
     if (state.game.source === 'road') state.game.source = 'avatar';
     if (state.game.steer === 'wide') state.game.steer = 'auto';            // Course 3D : la trajectoire « large » n'est plus proposée      // le GPS n'est plus proposé dans les jeux : le Compteur rejoint la partie
     if (state.perf.formRef !== 'form') state.perf.formRef = 'athlete';

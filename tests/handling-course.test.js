@@ -24,8 +24,8 @@ function solo(o) {
   const race = Race.create({ course, rules: { peloton: true, events: o.events, grip: true }, seed: o.seed, gustSeed: 1 });
   const r = Race.addRider(race, { id: 'me', name: 'Moi', human: true, setup, athlete, v0: o.v0 });
   Tac.setMode(r, 'manual', 0);
-  r.tac.cmd = o.P; r.lat.edgeMax = 3; r.lat.manual = o.manual; r.lat.stepY = 0;
-  return { race, r, course, aid: o.aid };
+  r.tac.cmd = o.P; r.lat.edgeMax = 3; r.lat.manual = o.manual; r.lat.stepY = 0; r.lat.guard = !!o.guard;
+  return { race, r, course, aid: o.aid, guard: !!o.guard, over: 0 };
 }
 function drive(x, n, u, brake) {
   const { race, r, course } = x;
@@ -34,7 +34,10 @@ function drive(x, n, u, brake) {
     r.brakeIn = b;
     for (let k = 0; k < 20 && !r.incident && !r.lat.fall; k++) {
       const s = r.st.s + r.st.v * k * 0.05;
-      H.manual(r.lat, 0.05, u ? u(r, H.kappaAt(course, s)) : 0, { v: r.st.v, kappa: H.kappaAt(course, s), mu: r.lat.mu || 0.8, brake: b * r.ctx.aBrake, aid: x.aid });
+      const edge = x.guard ? Math.min(Steer.edgeOf(course, s, 3), Steer.edgeOf(course, s + r.st.v, 3)) : 0;
+      const imposed = x.guard ? Math.max(0, r.prevV - r.st.v) : 0;
+      H.manual(r.lat, 0.05, u ? u(r, H.kappaAt(course, s)) : 0, { v: r.st.v, kappa: H.kappaAt(course, s), mu: r.lat.mu || 0.8, brake: b * r.ctx.aBrake + imposed, aid: x.aid, edge, kappaAhead: x.guard ? H.kappaAt(course, s + 0.25 * r.st.v) : undefined });
+      x.over = Math.max(x.over, Math.abs(r.lat.y) - Steer.edgeOf(course, s, 3));
     }
     Race.step(race);
   }
@@ -114,6 +117,21 @@ test('manuel sans aide : direction lâchée, on sort du virage ; avec l\'aide co
   const ok = solo({ v0: 9, P: 150, aid: 'full' });
   drive(ok, 130);
   assert.ok(ok.r.finished && !ok.race.events.some((e) => ['verge', 'offroad', 'crash'].includes(e.type)));
+});
+
+test('« Rester sur la route » : quoi que fasse le joueur, ni bas-côté, ni sortie, ni glissade, et le vélo ralentit pour les virages', () => {
+  const rnd = PYR.util.mulberry32(7), hands = { lachée: null, droite: () => 1, gauche: () => -1, 'au hasard': (() => { let u = 0, k = 0; return () => { if (k++ % 15 === 0) u = 2 * rnd() - 1; return u; }; })() };
+  for (const surface of [null, 'wet', 'gravel_loose']) for (const aid of ['none', 'light', 'full']) for (const [name, u] of Object.entries(hands)) {
+    const x = solo({ v0: 14, P: 250, g: -0.06, n: 6, surface, aid, guard: true });
+    drive(x, 260, u);
+    const what = `${surface || 'sec'}, aide ${aid}, direction ${name}`;
+    assert.ok(x.r.finished, what + ' : arrive');
+    assert.deepEqual(x.race.events.filter((e) => ['verge', 'offroad', 'crash'].includes(e.type)).map((e) => e.type), [], what);
+    assert.ok(x.over <= 0, `${what} : ${x.over.toFixed(2)} m hors de la chaussée`);
+  }
+  const free = solo({ v0: 14, P: 250, g: -0.06, n: 6 });
+  drive(free, 260);
+  assert.ok(free.race.events.some((e) => ['verge', 'offroad', 'crash'].includes(e.type)), 'sans elle, la même descente finit hors de la route');
 });
 
 test('manuel sans aide : en se penchant ce qu\'il faut, on prend le virage', () => {

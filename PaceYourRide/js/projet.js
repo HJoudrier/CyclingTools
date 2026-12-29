@@ -57,14 +57,17 @@
       const st = full(S.p), s = setupOf(st), a = measured.crr(st), b = measured.cda(st);
       return { label: 'Frottements et CdA', libre: !a && !b, parts: [{ label: 'Frottements', name: fmt(s.crr, 4), say: a ? 'Crr estimé, remplace celui des pneus' : 'Crr déduit de tes pneus' }, { label: 'CdA', name: m2(s.cda), say: b ? 'Estimé, remplace celui du matériel' : 'Déduit de ton matériel' }] };
     },
-    meteo() { const w = sky(); return { label: 'Météo', name: w.name, say: w.say, icon: w.on ? 'nuage' : 'calme' }; },
+    meteo() { const w = Meteo.sky(); return { label: 'Météo', name: w.name, say: w.say, icon: w.icon, todo: w.old }; },
   };
   const steps = () => {
     const of = (k) => Object.assign(STEP[k](), { id: k }), st = full(S.p);
     return [of('athlete'), of('parcours'), { voies: [{ label: 'Tu choisis', steps: ['velo', 'tenue', 'position'].map(of) }, { label: 'Tu estimes', steps: [of('cda')], prise: measured.cda(st) || measured.crr(st) }] }, of('meteo')];
   };
 
-  const ICO = { route: 'M8.5 18H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.5M3.5 18a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M15.5 5a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0', retour: 'M14 5l-7 7 7 7', nuage: 'M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 10.5a3.75 3.75 0 0 1-.5 7.5z', calme: 'M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4M8 12a4 4 0 1 0 8 0 4 4 0 1 0-8 0' };
+  const ICO = { route: 'M8.5 18H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.5M3.5 18a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M15.5 5a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0', retour: 'M14 5l-7 7 7 7', nuage: 'M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 10.5a3.75 3.75 0 0 1-.5 7.5z', calme: 'M3 9h11a3 3 0 1 0-2.6-4.5M3 14h15a3 3 0 1 1-2.6 4.5M4 3l16 18',
+    soleil: 'M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1M7.5 12a4.5 4.5 0 1 0 9 0 4.5 4.5 0 1 0-9 0', chaud: 'M14 14.5V5a2 2 0 0 0-4 0v9.5a4 4 0 1 0 4 0zM12 9v8M18 6h3M18 10h3',
+    vent: 'M3 9h11a3 3 0 1 0-2.6-4.5M3 14h15a3 3 0 1 1-2.6 4.5M3 19h7', pluie: 'M7 15a4 4 0 0 1-.5-7.97A5.5 5.5 0 0 1 17 8.2 3.4 3.4 0 0 1 17 15zM8 18l-1 3M12.5 18l-1 3M17 18l-1 3', orage: 'M7 14a4 4 0 0 1-.5-7.97A5.5 5.5 0 0 1 17 7.2 3.4 3.4 0 0 1 17 14M12.5 11 9.5 16h4L11 21',
+    froid: 'M12 2v20M3.3 7l17.4 10M20.7 7 3.3 17M9.5 3.5 12 6l2.5-2.5M9.5 20.5 12 18l2.5 2.5', date: 'M5 5h14a1.5 1.5 0 0 1 1.5 1.5v12A1.5 1.5 0 0 1 19 20H5a1.5 1.5 0 0 1-1.5-1.5v-12A1.5 1.5 0 0 1 5 5zM3.5 10h17M8 2.5V7M16 2.5V7' };
   const ico = (k) => svg('svg', { viewBox: '0 0 24 24', class: 'ico', 'aria-hidden': 'true' }, svg('path', { d: ICO[k] }));
   /** Profil du parcours du projet, gardé tant que le parcours ne change pas. */
   const PR = { key: '', pr: null };
@@ -223,19 +226,8 @@
 
   /* ---------- météo ---------- */
 
-  function sky() {
-    const w = S.p.weather;
-    if (!w || !w.enabled || !(w.snapshot || w.source === 'custom')) return { on: false, name: 'Air calme', say: 'Ni vent ni pluie' };
-    if (w.source === 'custom') { const t = L.sky(S.p); return { on: true, name: 'Météo du parcours', say: t ? t.text.replace(/^./, (c) => c.toUpperCase()) : '' }; }
-    const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})/.exec(String(w.startAt || ''));
-    return { on: true, name: 'Prévisions', say: m ? `Départ le ${m[3]}/${m[2]}/${m[1]} à ${m[4]}` : 'Départ non précisé' };
-  }
-  function weatherPage() {
-    const now = sky(), w = S.p.weather || {}, has = w.snapshot || (w.source === 'custom' && L.sky(Object.assign({}, S.p, { weather: Object.assign({}, w, { enabled: true }) })));
-    const set = (on) => { const p = H.readProject(); p.weather = Object.assign({}, p.weather, { enabled: on }); if (H.saveProject(p)) H.render(); }, name = w.source === 'custom' ? 'Météo du parcours' : 'Prévisions';
-    return { title: 'La météo', say: 'Le vent, la pluie et la chaleur changent ta vitesse et ton effort.', kind: 'sobre', list: [row({ id: 'calme', name: 'Air calme', say: 'Ni vent ni pluie', on: !now.on, act: () => set(false) }), has ? row({ id: 'meteo', name, say: now.on ? now.say : 'Déjà prête pour ce parcours', on: now.on, act: () => set(true) }) : null,
-      link('Prévisions, pour le jour et l’heure du départ', `${H.PAGE.perf}?focus=w-start-perf`), link('Écrire la météo du parcours à la main', `${H.PAGE.route}#meteo`)] };
-  }
+  /** Sa page et son résumé sur la ligne : projet-meteo.js. */
+  const Meteo = PYR.projetMeteo({ S, H, h, svg, ico, link, vignette, low, full, setupOf, profile, open: (k) => open(k), focus: (id) => { S.focus = id; } });
 
   /* ---------- athlète : la même page que dans l'écran de jeu (athletes.js) ---------- */
 
@@ -311,7 +303,7 @@
 
   const PAGE = {
     parcours: () => ({ title: 'Choisis ton parcours', hosts: 'hm-carousel', links: [['Modifier ce parcours', H.PAGE.route], ['Ma bibliothèque', `${PYR.root}PaceYourRide/bibliotheque.html`]] }),
-    athlete: athletePage, velo: () => gearPage('velo'), tenue: () => gearPage('tenue'), position: () => gearPage('position'), cda: valuePage, meteo: weatherPage,
+    athlete: athletePage, velo: () => gearPage('velo'), tenue: () => gearPage('tenue'), position: () => gearPage('position'), cda: valuePage, meteo: Meteo.page,
   };
 
   function render() {

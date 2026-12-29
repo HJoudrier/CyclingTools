@@ -184,6 +184,8 @@
 
   /* ---------- pilotage du joueur ---------- */
 
+  const EDGE_M = 0.4, EDGE_K = 1.2;   // « Rester sur la route » : distance gardée au bord (m), vitesse d'approche permise par mètre restant (1/s)
+
   /** Aides au pilotage (trajectoire manuelle, réglage game.steerAid). */
   const AIDS = [
     { id: 'none', label: 'Aucune', help: 'Direction lâchée, le vélo file tout droit ; c\'est toi qui doses l\'angle et les freins' },
@@ -193,7 +195,8 @@
 
   /**
    * Une image du pilotage à la main : commande u (−1 à 1, > 0 à droite). Sans aide, u donne l'inclinaison (à fond : la limite de l'asphalte
-   * sec, donc trop sur route mouillée). o : v, kappa, mu, brake (m/s²), aid.
+   * sec, donc trop sur route mouillée). o : v, kappa, mu, brake (m/s²), aid ; edge (m, facultatif) : l'aide « Rester sur la route » est active, le vélo ne
+   * s'approche pas du bord plus vite qu'il ne peut se redresser, quelle que soit la commande ; kappaAhead : la courbure un peu plus loin.
    */
   function manual(B, h, u, o) {
     const n = Math.max(1, Math.ceil(h / 0.05 - 1e-9)), dt = h / n, v = Math.max(0, o.v), cap = SAFE * o.mu * G;
@@ -207,7 +210,15 @@
         ab = Math.min(ab, Math.sqrt(Math.max(0, cap * cap - a * a)));
       } else if (o.aid === 'light') a = clamp(0.6 * turn - 1.2 * side + 0.75 * u * full, -cap, cap);
       else a = u * full;
+      if (o.edge > 0) {
+        const lim = Math.max(0, o.edge - EDGE_M), ahead = o.kappaAhead === undefined ? turn : v * v * o.kappaAhead * Math.cos(B.psi) / (1 - clamp(B.y * o.kappaAhead, -X_MAX, X_MAX));
+        // vitesse de côté permise : nulle au bord, plus grande à mesure qu'on s'en éloigne ; au-delà du bord, on revient
+        const lo = ahead + K_VY * (EDGE_K * (-lim - B.y) - side), hi = ahead + K_VY * (EDGE_K * (lim - B.y) - side);
+        a = clamp(clamp(a, lo, hi), -cap, cap);
+        ab = Math.min(ab, Math.sqrt(Math.max(0, cap * cap - a * a)));
+      }
       step(B, dt, { v, kappa: o.kappa, phiCmd: Math.atan(a / G), mu: o.mu, brake: ab });
+      if (o.edge > 0 && Math.abs(B.y) > o.edge) { B.y = Math.sign(B.y) * o.edge; if (B.y * B.psi > 0) B.psi = 0; }
     }
     return B;
   }

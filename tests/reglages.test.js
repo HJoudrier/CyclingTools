@@ -48,7 +48,7 @@ test('réglages : sans rien d\'enregistré, les valeurs de départ de la course 
   assert.equal(one('vitesse').value, Number(src.match(/timeScale: (\d+)/)[1]));
   assert.match(src, /steer: 'auto',/); assert.equal(one('trajectoire').value, 'auto');
   assert.equal(one('distance').value, 'rest'); assert.equal(one('camera').value, 'chase'); assert.equal(one('qualite').value, '');
-  assert.equal(one('aide').value, 'light'); assert.equal(one('aide', { phone: false }).value, 'none');
+  assert.equal(one('aide').value, 'light'); assert.equal(one('aide', { phone: false }).value, 'none'); assert.equal(one('garde').value, false);
 });
 
 test('réglages : ralentis, selon le niveau de réalisme ; le détail n\'apparaît que s\'ils sont actifs', () => {
@@ -72,7 +72,7 @@ test('réglages : la caméra choisie garde les angles réglés à la main ; rout
 test('réglages : au vélodrome, rien de ce qui n\'existe que sur la route', () => {
   mem.clear();
   const ids = R.list({ piste: true }).map((x) => x.id);
-  for (const id of ['elements', 'distance', 'aide', 'trajectoire', 'creatures', 'inclinaison']) assert.ok(!ids.includes(id), id);
+  for (const id of ['elements', 'distance', 'aide', 'garde', 'trajectoire', 'creatures', 'inclinaison']) assert.ok(!ids.includes(id), id);
   mem.set(R.PISTE, JSON.stringify({ seen: [3] }));
   one('vitesse', { piste: true }).set(5); one('ralentir', { piste: true }).set(false);
   assert.deepEqual(JSON.parse(mem.get(R.PISTE)), { seen: [3], speed: 5, calm: 0 });

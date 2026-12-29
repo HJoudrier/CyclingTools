@@ -453,6 +453,9 @@
       return a || (PYR.gameMobile && PYR.gameMobile.isPhone() ? 'light' : 'none');
     },
 
+    /** Aide « Rester sur la route » (game.roadGuard), en trajectoire manuelle : elle freine avant un virage pris trop vite et garde le vélo sur la chaussée. */
+    roadGuard: () => store.state.game.roadGuard === true,
+
     /** Applique le pilotage choisi au coureur piloté (après une nouvelle course ou un changement de coureur). Vrai si un ordre s'arrête. */
     applySteer() {
       if (!T.steerable()) return false;
@@ -461,6 +464,7 @@
       L.edgeMax = PYR.steer.HALF_3D;
       if (m === 'manual' && !L.manual) { PYR.steer.init(L); L.stepY = L.y; }
       L.manual = m === 'manual';
+      L.guard = L.manual && T.roadGuard();
       if (!L.manual) { PYR.steerInput.keys.left = PYR.steerInput.keys.right = false; PYR.steerInput.keyU = 0; }
       if (L.manual && PYR.gameMobile && PYR.gameMobile.isPhone()) PYR.steerInput.wakeTilt();
       T.steerTime(L.manual);
@@ -486,11 +490,14 @@
       const f = Math.min(1, Math.max(0, G.acc));
       const s = me.prevS + (me.st.s - me.prevS) * f, v = (me.prevV || me.st.v) + (me.st.v - (me.prevV || me.st.v)) * f;
       const course = G.ctx.course;
+      L.guard = T.roadGuard();
+      // la chaussée la plus étroite d'ici à la fin de la seconde
+      const edge = L.guard ? Math.min(...[s, me.st.s, s + v].map((x) => PYR.steer.edgeOf(course, x, L.edgeMax))) : 0;
       if (G.race && G.race.rules.grip) {
         // physique des virages (handling.js) : la commande penche le vélo ; lâchée, il file tout droit (selon l'aide)
         const Hd = PYR.handling, k = Hd.kappaAt(course, s), mu = L.mu > 0 ? L.mu : Hd.mu(course, me.cond.i || 0, me.cond, me.setup);
         const auto = Math.max(0, (me.prevV || me.st.v) - me.st.v - inp.brake * (me.ctx.aBrake || 3.5)); // coup de frein imposé (coureur devant)
-        Hd.manual(L, dtSim, inp.u, { v, kappa: k, mu, brake: inp.brake * (me.ctx.aBrake || 3.5) * (me.cond.brakeK || 1) + auto, aid: T.steerAid() });
+        Hd.manual(L, dtSim, inp.u, { v, kappa: k, mu, brake: inp.brake * (me.ctx.aBrake || 3.5) * (me.cond.brakeK || 1) + auto, aid: T.steerAid(), edge, kappaAhead: edge ? Hd.kappaAt(course, s + 0.25 * v) : undefined });
         const wall = PYR.steer.edgeOf(course, s, L.edgeMax) + PYR.steer.VERGE;
         if (me.st.t < (L.slowUntil || 0) && Math.abs(L.y) > wall) { L.y = Math.sign(L.y) * wall; if (L.y * L.psi > 0) L.psi = 0; } // sorti de la route : le talus le retient
         L.hot = v * v * Math.abs(k) > Hd.SAFE * mu * Hd.G;
@@ -498,6 +505,7 @@
         return;
       }
       PYR.steer.step(L, dtSim, v, PYR.steer.kappaAt(course, s), inp.u, PYR.steer.gripOf(course, me.cond));
+      if (edge && Math.abs(L.y) > edge - 0.3) { L.y = Math.sign(L.y) * Math.max(0, edge - 0.3); if (L.y * L.vy > 0) L.vy = 0; L.drift = 0; }
     },
 
     /**

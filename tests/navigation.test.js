@@ -13,15 +13,18 @@ const SETUP = ['VirtualRide3DRealiste'].map((d) => `${d}/index.html`);
 const WORK = [...PREP, ...SETUP, 'Compteur/index.html'];
 const views = (html) => { const m = /data-vues="([^"]+)"/.exec(html); return m ? m[1].split('|').map((v) => v.split(':')[0]) : []; };
 
+/** Les étapes de Pace Your Ride : chacune a son adresse (index.html#meteo). */
+const STEPS = /const PAGES = \[([^\]]+)\]/.exec(read('PaceYourRide/js/projet.js'))[1].match(/\w+/g);
+
 test('chaque lien mène à une page qui existe, et son ancre à une vue ou à un élément de cette page', () => {
   for (const f of ['index.html', 'Editeur/index.html', ...WORK, 'VirtualRide3DRealiste/course.html']) {
     for (const [, href] of read(f).matchAll(/<a [^>]*href="([^"]+)"/g)) {
       if (/^(https?:|mailto:)/.test(href)) continue;
       const [url, hash] = href.split('#'), target = url ? path.posix.join(path.posix.dirname(f), url.split('?')[0]) : f;
       assert.ok(fs.existsSync(path.join(ROOT, target)), `${f} → ${href}`);
-      if (hash) { const html = read(target); assert.ok(views(html).includes(hash) || html.includes(`id="${hash}"`), `${f} → ${href}`); }
+      if (hash) { const html = read(target); assert.ok(views(html).includes(hash) || html.includes(`id="${hash}"`) || (target === 'PaceYourRide/index.html' && STEPS.includes(hash)), `${f} → ${href}`); }
       const focus = /[?&]focus=([\w-]+)/.exec(href);
-      if (focus) assert.match(read(target), new RegExp(focus[1].startsWith('w-start-') ? 'data-wx-api' : `id="${focus[1]}"`), `${f} → ${href}`);
+      if (focus) assert.match(read(target), new RegExp(`id="${focus[1]}"`), `${f} → ${href}`);
     }
   }
 });
@@ -114,7 +117,15 @@ test('Pace Your Ride : la ligne va de l\'athlète à la météo, le matériel d\
   assert.match(J, /\[of\('athlete'\), of\('parcours'\), \{ voies: \[\{ label: 'Tu choisis', steps: \['velo', 'tenue', 'position'\]\.map\(of\) \}, \{ label: 'Tu estimes', steps: \[of\('cda'\)\]/);
   const step = J.slice(J.indexOf('const STEP = {'), J.indexOf('const steps =')), page = J.slice(J.indexOf('const PAGE = {'), J.indexOf('function render()'));
   for (const k of pages) { assert.match(step, new RegExp(`\\b${k}\\(\\) \\{`), 'étape ' + k); assert.match(page, new RegExp(`\\b${k}: `), 'page ' + k); }
-  assert.match(boot, /'pro-home': [^\n]*'Commun\/js\/engine\/activity\.js'[^\n]*'Commun\/js\/ui\/fil\.js', 'PaceYourRide\/js\/projet\.js'\]/);
+  assert.match(boot, /'pro-home': [^\n]*'Commun\/js\/engine\/activity\.js'[^\n]*'Commun\/js\/ui\/fil\.js', 'Commun\/js\/engine\/weather\.js', 'PaceYourRide\/js\/projet-meteo\.js', 'PaceYourRide\/js\/projet\.js'\]/);
   for (const f of ['../Commun/css/fil.css', 'css/projet.css']) assert.ok(html.includes(`href="${f}"`), f); assert.match(read('Jouer/index.html'), /Commun\/css\/fil\.css"[\s\S]*jouer\.css"/);
   assert.match(H, /PYR\.home = \{[^\n]*watch\(fn\)/); assert.doesNotMatch(html + H, /routePreview|id="wiz-steps"/, 'plus d\'assistant en étapes');
+});
+
+test('stratégie : le résultat et le plan d\'abord, carte et courbes à côté ; la météo se règle sur la page Météo', () => {
+  const html = read('PaceYourRide/pacing.html'), T = read('PaceYourRide/js/tab-perf.js');
+  assert.deepEqual(views(html), ['plan', 'courbes', 'details', 'reglages', 'exporter']);
+  assert.ok(html.indexOf('id="side"') < html.indexOf('class="stage"'), 'le plan avant la carte'); assert.match(html, /href="css\/strategie\.css"/); assert.doesNotMatch(html, /data-wx-api/); assert.match(html, /href="index\.html#meteo"/);
+  for (const [, id] of T.matchAll(/\$\('#((?:res|btn|opt|seg|perf|split)-[\w-]+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);
+  assert.match(T, /planGpx\.sections\(plan, \{ max: /); assert.match(T, /'Recalculer' : 'Calculer la stratégie'/);
 });

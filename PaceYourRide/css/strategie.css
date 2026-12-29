@@ -1,0 +1,65 @@
+/* author : Hugo Joudrier-Faure */
+/* Pace Your Ride : la page de la stratégie (pacing.html), dans la charte de la ligne du projet et de l'écran de jeu : le même fond, le résultat et le plan à gauche,
+ * la carte et les courbes à droite. Sur un téléphone, carte et courbes sont une vue. Se charge après atelier.css. */
+.strategie { --nuit: 24, 20, 40; --carte: rgba(28, 24, 48, .78); --bord: max(3vw, env(safe-area-inset-left), env(safe-area-inset-right)); --surface-2: rgba(255, 255, 255, .1); --ink-2: #dedaea; line-height: 1.35;
+  background: linear-gradient(90deg, rgba(var(--nuit), .74), rgba(var(--nuit), 0) 55%) fixed, linear-gradient(0deg, rgba(var(--nuit), .7), rgba(var(--nuit), 0) 22%) fixed, radial-gradient(90% 80% at 68% 40%, #6d86a6, #3c4a68 60%, #262a45) fixed; }
+.strategie .topbar { padding-top: calc(2vh + env(safe-area-inset-top)); padding-bottom: 0; }
+.strategie :is(.side, .stage) { background: none; border: 0; }
+.strategie .side { padding: 0; } .strategie h1 { font-size: clamp(26px, 3vw, 46px); margin: 0 0 12px; text-shadow: 0 2px 18px rgba(0, 0, 0, .4); }
+
+/* le résultat */
+.bilan-plan { display: grid; gap: 2px; padding: 16px 18px; border-radius: 16px; background: var(--carte); }
+.strategie .hero-label { font-size: 16px; font-weight: 700; color: #ffc49c; } .strategie .hero-value, .strategie .hero-value.long { font-size: clamp(32px, 3.4vw, 50px); line-height: 1.1; } .strategie .hero-sub { font-size: 15px; color: rgba(255, 255, 255, .85); }
+.bilan-plan dl { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 6px 16px; margin: 12px 0 0; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, .2); } .bilan-plan dl div { display: flex; flex-direction: column; justify-content: space-between; } .bilan-plan dt { font-size: 14px; line-height: 1.25; } .bilan-plan dd { margin: 2px 0 0; font-weight: 800; font-size: 20px; font-variant-numeric: tabular-nums; }
+.strategie #btn-optimize { width: 100%; min-height: 62px; margin: 10px 0 0; border: 0; border-radius: 14px; background: var(--feu); color: var(--encre); font-family: var(--titre); font-weight: 850; font-stretch: 115%; font-size: clamp(19px, 1.75vw, 28px); }
+.strategie #btn-optimize:disabled { opacity: 1; background: #57506f; color: #fff; }
+.strategie #btn-optimize.fait:not(:disabled) { width: auto; min-height: 44px; padding: 0 16px; background: none; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .5); color: #fff; font: 800 16px/1.35 'Sofia Sans', sans-serif; } .strategie #btn-optimize.fait:hover { background: var(--carte); }
+/* une fois le plan prêt : le bouton et ce qu'il a fait, sur une ligne */
+.relance:has(.fait) { display: flex; align-items: center; gap: 12px; margin-top: 10px; } .relance:has(.fait) :is(#btn-optimize, .status-line) { margin: 0; } .relance .fait { flex: none; }
+.strategie .progress { height: 8px; margin: 10px 0 0; border-radius: 4px; background: rgba(255, 255, 255, .2); } .strategie .status-line { min-height: 0; margin: 8px 0 0; font-size: 14px; color: rgba(255, 255, 255, .85); } .strategie .status-line:empty { display: none; }
+.strategie .status-line.error, .avec .error { color: #ffd9a8; font-weight: 700; }
+.avec { margin: 6px 0 10px; font-size: 15px; } .avec a { display: inline-block; padding: 6px 0; color: #fff; font-weight: 700; text-underline-offset: 3px; }
+
+/* les vues : les puces de l'écran de jeu */
+.strategie .panel .vues { position: sticky; top: 0; z-index: 5; display: flex; gap: 6px; margin: 0 -4px 12px; padding: 4px; border: 0; background: none; overflow-x: auto; scrollbar-width: none; }
+.strategie .panel .vues button { flex: none; min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: #251f3e; color: #fff; font-size: 16px; font-weight: 800; box-shadow: none; } .strategie .panel .vues button:hover { background: #3a3357; } .strategie .panel .vues button[aria-pressed="true"] { background: #fff; color: var(--encre); }
+.sans-plan { margin: 0; padding: 14px 16px; border-radius: 14px; background: var(--carte); font-size: 16px; } #perf-results:not([hidden]) + .sans-plan { display: none; }
+
+/* le plan : le profil aux couleurs de l'effort, puis un tronçon par ligne */
+#res-profil { padding: 10px 12px 0; border-radius: 14px; background: var(--carte); overflow: hidden; } #res-profil svg { display: block; width: 100%; height: 84px; }
+.troncons { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.troncons button { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 58px; padding: 6px 16px 6px 22px; border: 0; border-radius: 12px; position: relative; overflow: hidden; background: var(--carte); color: #fff; font: inherit; text-align: left; cursor: pointer; } .troncons button:hover { background: rgba(50, 42, 84, .92); }
+.troncons button::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 9px; background: var(--zone); } .troncons span { display: grid; gap: 1px; } .troncons span:last-child { text-align: right; white-space: nowrap; }
+.troncons b { font-size: 16px; font-weight: 800; } .troncons small { font-size: 14px; } .troncons strong { font-size: 22px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.partir { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; } .partir .btn { min-height: 54px; justify-content: center; border: 0; border-radius: 14px; background: #fff; color: var(--encre); font-size: 17px; font-weight: 800; } .partir .btn + .btn { background: none; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .6); color: #fff; }
+
+/* les autres vues */
+.strategie :is([data-vue="details"], [data-vue="reglages"]) { padding: 16px 18px; border-radius: 16px; background: var(--carte); }
+.strategie .panel h3 { margin: 22px 0 8px; padding: 0; border: 0; font-size: 18px; font-weight: 800; } .exports h3:first-child { margin-top: 0; }
+.strategie .field label { color: #fff; } .strategie .hint { color: rgba(255, 255, 255, .85); } .strategie .suite { color: #fff; }
+.strategie .panel :is(input[type="number"], select) { min-height: 48px; border: 2px solid rgba(255, 255, 255, .45); border-radius: 12px; background: rgba(var(--nuit), .7); font-size: 16px; }
+.exports { display: grid; gap: 6px; } .exports > h3 { margin: 14px 0 2px; } .exports > button { display: grid; gap: 1px; min-height: 58px; padding: 8px 16px; border: 0; border-radius: 12px; background: var(--carte); color: #fff; font: inherit; text-align: left; cursor: pointer; } .exports > button:hover { background: rgba(50, 42, 84, .92); } .exports > button b { font-size: 17px; font-weight: 800; } .exports > button small { font-size: 14px; }
+.exports #seg-bar { padding: 14px 16px; border-radius: 12px; background: var(--carte); }
+
+/* la carte et les courbes */
+.strategie .map-wrap { flex: none; border-radius: 20px; background: radial-gradient(90% 80% at 50% 40%, #6d86a6, #3c4a68 60%, #262a45); isolation: isolate; } .strategie #map { background: none; }
+.strategie .bottom { flex: none; height: auto; gap: 12px; padding: 0; border: 0; background: none; } .strategie .bottom-view { padding: 12px 16px 10px; border-radius: 16px; background: #1d1832; } .strategie .bottom-view[data-view="pweather"] { margin: 0; padding-top: 12px; border: 0; } body.strategie .bottom-view[hidden] { display: none; }
+.strategie .chart-head h3 { font-size: 18px; font-weight: 800; }
+.strategie .leaflet-control-zoom, .strategie .leaflet-control-layers { border: 0; border-radius: 14px; overflow: hidden; box-shadow: var(--shadow); }
+
+@media (min-width: 901px) {
+  .strategie .layout { display: grid; grid-template-columns: minmax(380px, min(42vw, 620px)) minmax(0, 1fr); gap: clamp(20px, 3vw, 48px); padding: 8px var(--bord) 0; }
+  .strategie .side { width: auto; min-width: 0; max-width: none; padding: 0 6px 24px 0; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .4) transparent; } .strategie .side-grip { display: none; }
+  .strategie .stage, .strategie .stage.hors-vue { display: flex !important; gap: 12px; padding: 0 0 24px; overflow-y: auto; scrollbar-width: none; }
+  body.strategie .map-wrap { height: clamp(200px, 36vh, 460px); } .strategie .vues [data-v="courbes"] { display: none; }
+  /* fenêtre agrandie pendant qu'on regardait les courbes : le plan à côté */
+  :root[data-vue-ouverte="courbes"] .strategie :is(#perf-results, #perf-results > [data-vue~="plan"], .sans-plan).hors-vue:not([hidden]) { display: block !important; }
+}
+@media (max-width: 900px) {
+  .strategie { --bord: max(12px, env(safe-area-inset-left), env(safe-area-inset-right)); } .strategie .layout { display: block; padding: 6px var(--bord) 28px; }
+  .strategie .side { width: auto; max-width: none; overflow: visible; } .strategie .stage { display: block; height: auto; overflow: visible; } .strategie .stage.hors-vue { display: none; }
+  body.strategie .map-wrap { height: min(40vh, 340px); } .strategie .stage { scroll-margin-top: 64px; } .strategie .bottom { margin-top: 12px; } .strategie .bottom-view { padding-inline: 10px; }
+  .strategie .panel .vues { margin-inline: calc(-1 * var(--bord)); padding-inline: var(--bord); } .strategie .panel .vues button { padding: 0 12px; }
+}
+@media (max-width: 900px) and (max-height: 520px) { body.strategie .map-wrap { height: calc(100dvh - 24px); } }
+@media (max-width: 420px) { .bilan-plan dl { gap: 6px 10px; } .bilan-plan dt { font-size: 13px; } .bilan-plan dd { font-size: 18px; } }
