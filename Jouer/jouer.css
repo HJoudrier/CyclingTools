@@ -1,5 +1,5 @@
 /* author : Hugo Joudrier-Faure */
-/* Wattlas, écran de jeu : le monde en plein cadre, le choix ouvert à gauche, les six choix et le départ en bas. */
+/* Wattlas, écran de jeu : le monde en plein cadre, le choix ouvert à gauche, les cinq choix et le départ en bas. */
 body { overflow: hidden; }
 .fond { position: fixed; inset: 0; background: #23303a center / cover; }
 .fond i { position: absolute; inset: 0; background: center / cover; opacity: 0; transition: opacity .45s ease; }
@@ -38,7 +38,7 @@ body { overflow: hidden; }
 .relier button { min-height: 48px; padding: 0 18px; border-radius: 12px; font-weight: 800; background: #fff; color: var(--encre); }
 .relier button.second { background: transparent; color: #fff; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .6); }
 
-.bas { display: grid; grid-template-columns: repeat(6, 1fr) minmax(170px, 1.5fr); gap: 10px; align-items: stretch; }
+.bas { display: grid; grid-template-columns: repeat(5, 1fr) minmax(170px, 1.5fr); gap: 10px; align-items: stretch; }
 .t { padding: 10px 14px; background: var(--carte); border-radius: 14px; display: grid; gap: 2px; align-content: center; min-height: 78px; }
 .t:hover { background: rgba(50, 42, 84, .9); }
 .t span { display: flex; gap: 8px; align-items: center; font-size: clamp(13px, 1vw, 15px); }
@@ -68,7 +68,7 @@ body { overflow: hidden; }
   .op { gap: 6px; }
   .op > button, .op > a { padding: 4px; min-height: 48px; grid-template-columns: 68px 1fr; gap: 10px; border-radius: 11px; }
   .op b { font-size: 15px; } .op small { font-size: 13px; }
-  .bas { gap: 6px; grid-template-columns: repeat(6, 1fr) minmax(112px, 1.25fr); }
+  .bas { gap: 6px; grid-template-columns: repeat(5, 1fr) minmax(112px, 1.25fr); }
   .t { min-height: 58px; padding: 4px 8px; border-radius: 11px; gap: 1px; }
   .t span { font-size: 12px; gap: 5px; } .t .ico { width: 15px; height: 15px; }
   .t b { font-size: 13px; line-height: 1.05; }
@@ -82,6 +82,7 @@ body { overflow: hidden; }
   .ecran { grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 10px; }
   .bas { display: contents; }
   .tuiles { order: 0; grid-row: 2; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .tuiles > :first-child { grid-column: span 2; }
   .t { min-height: 66px; padding: 7px 10px; }
   .t span { font-size: 13px; gap: 6px; } .t .ico { width: 17px; height: 17px; }
   .t b { font-size: 14px; line-height: 1.05; }

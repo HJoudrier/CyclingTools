@@ -1,6 +1,6 @@
 /* author : Hugo Joudrier-Faure */
-/* Wattlas — l'écran de jeu (Jouer/index.html) : le parcours, le coureur, sa tenue et son vélo, les adversaires, le style visuel et les pédales, puis « C'est parti » ;
- * « Réglages », en haut, a tout le reste, dont le casque VR (jouer-reglages.js).
+/* Wattlas — l'écran de jeu (Jouer/index.html) : le parcours, le coureur, sa tenue et son vélo, les adversaires et les pédales, puis « C'est parti » ;
+ * « Réglages », en haut, a tout le reste, dont le style visuel, le casque VR et le plein écran (jouer-reglages.js).
  * Tout tient sur un écran, sans défilement de page ; le fond montre le monde du choix ouvert. La partie (Commun/js/jeu/partie.js) est toujours complète :
  * le départ est possible dès l'ouverture, avec la dernière partie jouée ou, la première fois, un parcours de démonstration.
  *
@@ -22,15 +22,12 @@
   const ICO = {
     route: ['M2 19 8 8l4 6 4-9 6 14z'], coureur: ['M1.4 17a3.6 3.6 0 1 0 7.2 0 3.6 3.6 0 1 0-7.2 0', 'M15.4 17a3.6 3.6 0 1 0 7.2 0 3.6 3.6 0 1 0-7.2 0', 'M5 17l4-7h6l4 7M9 10l4 7 2-7M8 8h3M14 7h3'],
     materiel: ['M8 3 3 6l2 4 2-1v12h10V9l2 1 2-4-5-3a4 4 0 0 1-8 0z'],
-    rivaux: ['M5 8a3 3 0 1 0 6 0 3 3 0 1 0-6 0', 'M14.6 9a2.4 2.4 0 1 0 4.8 0 2.4 2.4 0 1 0-4.8 0', 'M2 20c0-4 3-6 6-6s6 2 6 6M15 14c4 0 7 2 7 6'], style: ['M4 20c0-3 2-4 4-4 1 2 0 4-4 4z', 'M9 15 19 4l2 2L11 17z'],
+    rivaux: ['M5 8a3 3 0 1 0 6 0 3 3 0 1 0-6 0', 'M14.6 9a2.4 2.4 0 1 0 4.8 0 2.4 2.4 0 1 0-4.8 0', 'M2 20c0-4 3-6 6-6s6 2 6 6M15 14c4 0 7 2 7 6'],
     pedales: ['M4 20h16M7 20l2-6h6l2 6', 'M7 9a5 5 0 1 0 10 0A5 5 0 1 0 7 9'], retour: ['M14 5l-7 7 7 7'], meteo: ['M7 10a4 4 0 1 1 7-3', 'M7 19a4 4 0 0 1 0-8 5.5 5.5 0 0 1 10.6 1.5A3.3 3.3 0 0 1 17.5 19z', 'M10 1v1M3.5 3.5l.8.8M1 10h1'], reglage: ['M4 7h10M18 7h2M4 17h2M10 17h10', 'M14 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0', 'M6 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0'],
     direct: ['M10 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0', 'M7 7a7 7 0 0 0 0 10M17 7a7 7 0 0 1 0 10M4 4a11 11 0 0 0 0 16M20 4a11 11 0 0 1 0 16'],
   };
-  const TILES = ['route', 'coureur', 'materiel', 'rivaux', 'style', 'pedales'];
+  const TILES = ['route', 'coureur', 'materiel', 'rivaux', 'pedales'];
   const LEVEL = { weaker: 'moins forts que toi', equal: 'de ton niveau', stronger: 'plus forts que toi', mixed: 'de tous niveaux', worldtour: 'du World Tour', 'worldtour-top': 'les stars du World Tour', 'worldtour-teams': 'du World Tour, en équipes' };
-  const STYLE_INFO = {
-    anime: { say: 'Le plus fluide au téléphone', img: 'campagne' }, realiste: { say: 'Lumière et matières physiques', img: 'realiste' },
-  };
 
   const S = { p: P.read(), tab: 'route', sub: null, q: '', frame: null, vrOk: null, w: null, help: '', bg: 0, bgKey: '', live: null };
   const power = () => PYR.sensors.power;
@@ -359,13 +356,7 @@
       extra: isPro() ? () => h('div', { class: 'rangs' }, segments(FIELDS.map(([label, x]) => [label, versus() === x, () => setField(x)]))) : null };
   }
 
-  /* ---------- style, pédales ---------- */
-
-  const styleName = () => P.STYLES[S.p.style].name;
-  function panelStyle() {
-    return { title: 'Choisis le style visuel', say: `${styleName()}. ${STYLE_INFO[S.p.style].say}.`, bg: STYLE_INFO[S.p.style].img,
-      opts: Object.keys(P.STYLES).map((k) => ({ id: k, name: P.STYLES[k].name, say: STYLE_INFO[k].say, img: IMG(STYLE_INFO[k].img), on: S.p.style === k, act: () => set({ style: k }) })) };
-  }
+  /* ---------- pédales ---------- */
 
   const SENSOR = { on: 'Relié', connecting: 'Connexion…', reconnecting: 'Connexion perdue, nouvel essai…', lost: 'Connexion perdue' };
   function onPower(v) { if (v && Number.isFinite(v.w)) { S.w = Math.round(v.w); const el = $('#watts'); if (el) el.textContent = `${S.w} W`; } }
@@ -414,13 +405,13 @@
   }
   const Re = PYR.jouerReglages({ S, h, set, open: (a, b) => open(a, b), render: () => render(), segments, partie: partieLinks, bg: () => (Pi.on() ? 'velodrome' : routeView(P.route(S.p))) });
 
-  const PANELS = { route: panelRoute, coureur: panelCoureur, materiel: panelMateriel, rivaux: panelRivaux, style: panelStyle, pedales: panelPedales, reglages: () => Re.panel() };
+  const PANELS = { route: panelRoute, coureur: panelCoureur, materiel: panelMateriel, rivaux: panelRivaux, pedales: panelPedales, reglages: () => Re.panel() };
 
   /* ---------- affichage ---------- */
 
   function tileText(k) {
     const cur = P.route(S.p), t = team(), a = P.athlete(S.p);
-    const own = { route: seance() ? ['Séance', seance().w.name] : ['Parcours', cur.wt ? cur.name.replace(/ :.*?(, \d+ derniers km)?$/, '$1') : cleanName(cur)], coureur: ['Coureur', t ? t.name : riderName(a)], materiel: ['Tenue, vélo', gearName(P.kit(S.p), 'frame')], rivaux: ['Adversaires', rivals().name], style: ['Style', styleName()],
+    const own = { route: seance() ? ['Séance', seance().w.name] : ['Parcours', cur.wt ? cur.name.replace(/ :.*?(, \d+ derniers km)?$/, '$1') : cleanName(cur)], coureur: ['Coureur', t ? t.name : riderName(a)], materiel: ['Tenue, vélo', gearName(P.kit(S.p), 'frame')], rivaux: ['Adversaires', rivals().name],
       pedales: ['Pédales', S.p.source === 'trainer' ? (power().state === 'on' ? 'Home trainer relié' : 'Home trainer') : 'Écran et boutons'] }[k];
     return Pi.on() ? Pi.tile(k, own) : own;
   }
@@ -628,10 +619,6 @@
     $('#go').addEventListener('click', () => go());
     $('#reglages').addEventListener('click', () => open(S.tab === 'reglages' ? 'route' : 'reglages'));
     document.addEventListener('keydown', onKey);
-    const full = $('#plein'), sync = () => { full.setAttribute('aria-pressed', String(PYR.plein.on())); full.title = PYR.plein.on() ? 'Quitter le plein écran' : 'Plein écran'; };
-    full.hidden = !PYR.plein.ok();
-    full.addEventListener('click', () => (PYR.plein.on() ? PYR.plein.exit() : PYR.plein.enter()));
-    PYR.plein.listen(sync); sync();
     window.addEventListener('message', onShowroom);
     window.addEventListener('resize', () => { showroom(); if (M3.view) M3.view.fit(); if (S.car) S.car.sync(); });
     window.addEventListener('popstate', onBack);

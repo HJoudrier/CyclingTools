@@ -1,6 +1,6 @@
 /* author : Hugo Joudrier-Faure */
 /* Wattlas — les réglages du jeu à l'écran : tout ce que règlent les menus de la course se règle aussi ici, avant de partir (reglages.js : une seule valeur pour les deux).
- * Six vues : Affichage (casque VR, style, qualité, caméra, éléments à l'écran), Pilotage, Temps, Son, Partie, propre à chaque page, et Données (la place prise sur
+ * Six vues : Affichage (casque VR, plein écran, style, qualité, caméra, éléments à l'écran), Pilotage, Temps, Son, Partie, propre à chaque page, et Données (la place prise sur
  * cet appareil, core/stockage.js ; le cloud : relier Dropbox, mettre à jour, quitter), la même partout. Commun à l'écran de jeu
  * (Jouer/jouer-reglages.js) et à la fenêtre qu'ouvre l'engrenage des autres pages (Commun/js/roue.js). */
 (function (PYR) {
@@ -22,12 +22,17 @@
 
   /** x : p() (la partie), set(patch) (la change), vrOk() (faux : aucun casque), render(), tell(texte) (un refus à dire), back() (facultatif : l'adresse où revenir une fois Dropbox relié). */
   PYR.reglagesVue = function (x) {
-    /** Ce qui vient de la partie : le casque et le style. */
+    /** Le plein écran (core/plein.js), quand le navigateur l'a (pas Safari sur iPhone). Échap ou le système le quittent aussi : la ligne suit, et un appui part de l'état réel. */
+    const F = PYR.plein;
+    const full = () => (F && F.ok() ? [{ sec: 'affichage', id: 'plein', kind: 'oui', name: 'Plein écran', say: 'Sans les barres du navigateur', value: F.on(), set: () => (F.on() ? F.exit() : F.enter()) }] : []);
+    if (F) F.listen(() => { for (const e of D.$$('.reg[data-o="plein"]')) e.setAttribute('aria-checked', String(F.on())); });
+    /** Ce qui vient de la partie, le casque et le style, et entre les deux le plein écran. */
     function own() {
       const no = x.vrOk() === false, p = x.p(), style = P.STYLES[p.style].name;
       return [
         { sec: 'affichage', id: 'vr', kind: 'choix', name: 'Casque VR', value: !!p.vr, off: (v) => v && no && !p.vr, list: [[false, 'Sans casque'], [true, 'Avec casque VR']], set: (v) => x.set({ vr: v }),
           say: no ? 'Aucun casque ici. Ouvre Wattlas dans le navigateur de ton casque (Meta Quest, par exemple).' : p.vr ? `En style ${style}, en vue cycliste ou en poursuite. Au départ, touche « Mettre le casque ».` : 'La course se joue sur cet écran.' },
+        ...full(),
         { sec: 'affichage', id: 'style', kind: 'choix', name: 'Style', say: '', value: p.style, list: Object.keys(P.STYLES).map((k) => [k, P.STYLES[k].name]), set: (v) => x.set({ style: v }) }];
     }
     const all = () => own().concat(R.list({ piste: !!x.p().piste, phone: is(PHONE), touch: is('(pointer: coarse)'), vibrate: typeof navigator.vibrate === 'function', trainer: x.p().source === 'trainer' }));
