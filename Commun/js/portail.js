@@ -1,7 +1,7 @@
 /* author : Hugo Joudrier-Faure */
-/* Wattlas — l'accueil (index.html, racine du site) : la porte « Jouer » rappelle la dernière partie et ouvre le jeu en plein écran, et le bouton relie Dropbox. La même page sert d'adresse
+/* Wattlas — l'accueil (index.html, racine du site) : la porte « Jouer » rappelle la dernière partie et ouvre le jeu en plein écran. Dropbox se relie dans les réglages (l'engrenage). La même page sert d'adresse
  * de retour à la connexion Dropbox, la seule à déclarer dans la console de l'application Dropbox : elle enregistre la connexion puis renvoie à la page d'où
- * l'on est parti (cloud.js completeLogin). La page « Mes parcours et mes coureurs » (PaceYourRide/bibliotheque.html) reprend le bouton Dropbox et son état. */
+ * l'on est parti (cloud.js completeLogin). La page « Mes parcours et mes coureurs » (PaceYourRide/bibliotheque.html) reprend ce script pour son bouton Dropbox et son état. */
 (function (PYR) {
   'use strict';
 
@@ -9,6 +9,7 @@
 
   function render() {
     const st = PYR.cloud.status(), txt = $('#po-cloud-txt'), btn = $('#po-cloud-btn');
+    if (!btn) return;                                             // l'accueil n'a pas de bouton
     if (txt) {
       txt.textContent = st.connected
         ? 'Dropbox : connecté' + (st.lastSync ? ' (dernière lecture ' + new Date(st.lastSync).toLocaleString('fr-FR') + ').' : '.')
