@@ -9,7 +9,8 @@
 import { HALF_READ } from './sl-common.js';
 import { NOISE_GLSL } from './sl-noise.js';
 
-export const AO_FRAG = HALF_READ + NOISE_GLSL + /* glsl */`
+/** aoTrace() écrit gl_FragColor et oBent. */
+export const AO_GLSL = /* glsl */`
 layout(location = 1) out highp vec4 oBent;
 uniform sampler2D tColor;
 uniform float uRadius, uGiMax;
@@ -24,7 +25,7 @@ uint sector(float a, float b) {
   if (n <= 0) return 0u;
   return (n >= 32 ? 0xFFFFFFFFu : ((1u << uint(n)) - 1u)) << uint(min(i, 31));
 }
-void main() {
+void aoTrace() {
   ivec2 px = ivec2(gl_FragCoord.xy);
   Half h = hRead(px);
   vec3 nw = mat3(uCamWorld) * h.n;
@@ -91,3 +92,5 @@ void main() {
   oBent.xy = octEnc(mat3(uCamWorld) * bent);
 }
 `;
+
+export const AO_FRAG = HALF_READ + NOISE_GLSL + AO_GLSL + 'void main() { aoTrace(); }';

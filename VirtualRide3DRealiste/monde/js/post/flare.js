@@ -28,11 +28,12 @@ void main() {
 /** sunFlare(uv) : lumière à ajouter à l'image (exposée). */
 export const FLARE_GLSL = /* glsl */`
 uniform sampler2D tSunVis;
+uniform vec4 uZSun;       // sa place : un seul pixel (planche.js)
 uniform vec4 uSunPos;     // position (repère de hauteur 1, centré), force, rapport d'image
 uniform vec3 uSunTint;
 float hexa(vec2 p) { p = abs(p); return max(p.x * 0.866 + p.y * 0.5, p.y); }
 vec3 sunFlare(vec2 uv) {
-  float vis = textureLod(tSunVis, vec2(0.5), 0.0).r * uSunPos.z;
+  float vis = texelFetch(tSunVis, ivec2(uZSun.xy), 0).r * uSunPos.z;
   if (vis < 0.002) return vec3(0.0);
   vec2 p = (uv - 0.5) * vec2(uSunPos.w, 1.0), s = uSunPos.xy, d = p - s;
   float r = length(d), a = atan(d.y, d.x);
@@ -55,12 +56,13 @@ vec3 sunFlare(vec2 uv) {
 const _v = new THREE.Vector4();
 
 export class SunFlare {
-  constructor(engine) {
+  /** planche : où garder la visibilité du soleil (zone « soleil », jamais effacée). */
+  constructor(engine, planche) {
     this.engine = engine;
-    this.rt = engine.target(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+    this.planche = planche;
     this.vis = engine.pass(VIS_FRAG, { tColor: { value: null }, uSunUv: { value: new THREE.Vector2() }, uAspect: { value: 1.78 } },
       { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.ConstantAlphaFactor, blendDst: THREE.OneMinusConstantAlphaFactor });
-    this.uniforms = { tSunVis: { value: this.rt.texture }, uSunPos: { value: new THREE.Vector4() }, uSunTint: { value: new THREE.Color(1, 1, 1) } };
+    this.uniforms = { tSunVis: { value: this.planche.texture }, uZSun: this.planche.z.soleil, uSunPos: { value: new THREE.Vector4() }, uSunTint: { value: new THREE.Color(1, 1, 1) } };
     this.seen = false;
   }
 
@@ -79,7 +81,7 @@ export class SunFlare {
     const u = this.vis.uniforms;
     u.tColor.value = tex; u.uSunUv.value.set(x * 0.5 + 0.5, y * 0.5 + 0.5); u.uAspect.value = asp;
     this.vis.blendAlpha = cut || !this.seen ? 1 : 1 - Math.exp(-E.ctx.dt * 14);
-    E.draw(this.vis, this.rt);
+    this.planche.draw(this.vis, 'soleil');
     this.seen = true;
   }
 }

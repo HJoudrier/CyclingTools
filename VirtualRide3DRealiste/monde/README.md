@@ -83,8 +83,8 @@ Une image du moteur complet (`js/engine.js`) :
 1. ombres en cascade ;
 2. passe opaque : couleur HDR et G-buffer (normale, rugosité, vitesse, couleur de base), sans multi-échantillonnage ;
 3. profondeur linéaire ;
-4. éclairage en espace écran (occlusion, lumière indirecte, reflets, ombres de contact) ;
-5. composition : cet éclairage, l'ombre des nuages, puis le brouillard ;
+4. éclairage en espace écran, en demi-résolution (occlusion, lumière indirecte, reflets) ;
+5. composition : cet éclairage remonté en pleine résolution, les ombres de contact, l'ombre des nuages, puis le brouillard ;
 6. passe transparente (eau, pluie, particules) ;
 7. accumulation temporelle et changement d'échelle, exposition ;
 8. objectif et étalonnage (flou de mouvement, profondeur de champ, halo, courbe de tons, couleurs), puis l'écran.
@@ -216,7 +216,7 @@ Les fichiers sont dans `js/`, sauf mention contraire.
 | `post/screenlight.js`, `post/sl-*.js` | éclairage en espace écran et son débruitage |
 | `post/temporal.js`, `post/taa.js`, `post/dynres.js` | accumulation temporelle, changement d'échelle, résolution adaptative |
 | `post/exposure.js`, `post/local.js`, `post/grade.js` | exposition et étalonnage |
-| `post/lens.js`, `post/bloom.js`, `post/dof.js`, `post/motion.js`, `post/flare.js`, `post/photo.js` | objectif et appareil de prise de vue |
+| `post/lens.js`, `post/bloom.js`, `post/dof.js`, `post/motion.js`, `post/flare.js`, `post/photo.js`, `post/planche.js` | objectif et appareil de prise de vue ; petites images rangées dans une même cible |
 | `bridge.js`, `demo.js` | pilotes : PaceYourRide, démonstration |
 | `vr.js` | casque de réalité virtuelle : nacelle, yeux, compteur, commandes |
 | `vitrine.html`, `js/vitrine.js` | vitrine du matériel |

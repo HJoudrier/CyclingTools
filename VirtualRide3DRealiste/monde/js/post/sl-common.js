@@ -17,26 +17,26 @@ vec2 hUv(ivec2 p) { return (vec2(hFull(p)) + 0.5) / uRes; }
 float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 `;
 
-/** Copie du G-buffer en demi-résolution. */
+/** Copie du G-buffer en demi-résolution. FULL : dans la même passe, le niveau 0 de la pyramide de profondeur (le plus proche des 4 pixels). */
 export const HALF_FRAG = GBUFFER_READ + DEPTH_READ + /* glsl */`
+#if FULL
+layout(location = 1) out highp vec4 oZ;
+#endif
 uniform vec2 uHO;
 void main() {
   ivec2 p = min(ivec2(gl_FragCoord.xy) * 2 + ivec2(uHO), ivec2(uRes) - 1);
   vec4 n = texelFetch(tNormal, p, 0);
   float z = texelFetch(tLinZ, p, 0).r;      // bord de silhouette sur le ciel : la nature est moyennée, la profondeur fait foi
   gl_FragColor = vec4(n.xy, (z > SKY_Z ? 0.0 : floor(n.a * 3.0 + 0.5)) + clamp(n.z, 0.0, 0.998), min(z, 6.0e4));
+  #if FULL
+  ivec2 q = ivec2(gl_FragCoord.xy) * 2, m = ivec2(uRes) - 1;
+  oZ = vec4(min(min(texelFetch(tLinZ, min(q, m), 0).r, texelFetch(tLinZ, min(q + ivec2(1, 0), m), 0).r),
+    min(texelFetch(tLinZ, min(q + ivec2(0, 1), m), 0).r, texelFetch(tLinZ, min(q + 1, m), 0).r)), 0.0, 0.0, 1.0);
+  #endif
 }
 `;
 
-/** Pyramide de profondeur : niveau 0 = le plus proche des 4 pixels ; niveaux suivants = le plus proche de chaque bloc. */
-export const HIZ0_FRAG = DEPTH_READ + /* glsl */`
-void main() {
-  ivec2 p = ivec2(gl_FragCoord.xy) * 2, m = ivec2(uRes) - 1;
-  float z = min(min(texelFetch(tLinZ, min(p, m), 0).r, texelFetch(tLinZ, min(p + ivec2(1, 0), m), 0).r),
-    min(texelFetch(tLinZ, min(p + ivec2(0, 1), m), 0).r, texelFetch(tLinZ, min(p + 1, m), 0).r));
-  gl_FragColor = vec4(z, 0.0, 0.0, 1.0);
-}
-`;
+/** Pyramide de profondeur, niveaux suivants : le plus proche de chaque bloc du niveau d'avant. */
 export const HIZN_FRAG = /* glsl */`
 uniform highp sampler2D tHiZ;
 uniform int uLevel;     // niveau lu

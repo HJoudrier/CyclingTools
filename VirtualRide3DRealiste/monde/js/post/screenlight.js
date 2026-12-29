@@ -1,23 +1,21 @@
-/* Virtual Ride 3D Réaliste — éclairage en espace écran, entre la passe opaque et la composition. render(ctx) remplit :
-     ctx.tAO      (r)   : occlusion ambiante ;
-     ctx.tContact (r)   : ombre de contact du soleil ;
-     ctx.tGI      (rgb) : lumière indirecte à ajouter, déjà multipliée par la couleur de base ;
-     ctx.tSSR     (rgb) : correction des reflets à ajouter (reflet trouvé − reflet du ciel, pondéré par Fresnel et la confiance).
+/* Virtual Ride 3D Réaliste — éclairage en espace écran, entre la passe opaque et la composition. render(ctx) calcule, en demi-résolution,
+   l'occlusion ambiante, la lumière indirecte et les reflets ; `composite` est la passe de composition du moteur (engine.js), qui les
+   remonte en pleine résolution et les applique elle-même (sl-resolve.js).
    Entrées : ctx.shared (profondeur linéaire, normales, vitesse, couleur de base, matrices), engine.rtScene.texture (couleur opaque ;
    alpha : part de lumière directe, écrite par l'extension de surface ci-dessous).
-   Enchaînement (demi-résolution sauf la dernière) :
-     copie du G-buffer (sl-common) → occlusion et lumière indirecte (sl-ao) → accumulation, filtre à trous (sl-denoise)
-     → pyramide de profondeur → reflets (sl-ssr) → accumulation, lissage → remontée, ombres de contact, répartition (sl-resolve).
+   Enchaînement ; l'occlusion et les reflets, indépendants l'un de l'autre, avancent ensemble, une étape par passe :
+     copie du G-buffer et niveau 0 de la pyramide de profondeur (sl-common) → pyramide → occlusion et lumière indirecte (sl-ao) + reflets
+     (sl-ssr) → leurs accumulations → premier filtre à trous + lissage des reflets (sl-denoise) → filtres à trous suivants (occlusion).
    Qualité moyenne : occlusion seule. shared.tHiZ et shared.uHiZMax (pyramide, haute et ultra) servent aussi aux passes suivantes (eau). */
 import * as THREE from 'three';
-import { HALF_FRAG, HIZ0_FRAG, HIZN_FRAG } from './sl-common.js';
+import { HALF_FRAG, HIZN_FRAG } from './sl-common.js';
 import { AO_FRAG } from './sl-ao.js';
-import { AO_TEMPORAL_FRAG, ATROUS_FRAG, SSR_TEMPORAL_FRAG, SSR_BLUR_FRAG } from './sl-denoise.js';
-import { SSR_FRAG } from './sl-ssr.js';
-import { RESOLVE_FRAG } from './sl-resolve.js';
+import { AO_TEMPORAL_FRAG, AO_SSR_TEMPORAL_FRAG, ATROUS_FRAG, ATROUS_SSR_FRAG } from './sl-denoise.js';
+import { AO_SSR_FRAG } from './sl-ssr.js';
+import { RESOLVE_GLSL } from './sl-resolve.js';
 import { blueNoiseTexture } from './sl-noise.js';
 
-/** full : tout l'éclairage en espace écran (0 : occlusion, et ombre de contact courte, dans une seule sortie).
+/** full : tout l'éclairage en espace écran (0 : occlusion, et ombre de contact courte).
  *  slices, steps : tranches et pas par côté de la recherche d'horizon ; radius (m) ; atrous : passes du filtre ; ssr : pas Hi-Z ; contact : pas. */
 const TABLE = [
   { full: 0, slices: 1, steps: 4, radius: 2.0, atrous: 2, maxN: 16, contact: 6 },
@@ -52,16 +50,18 @@ function patchOpaque() {
 }
 
 export class ScreenLight {
-  constructor(engine) {
+  /** composite(chunk, uniformes, constantes) : fabrique la passe de composition (engine.js) avec la remontée de cet éclairage. */
+  constructor(engine, composite) {
     const E = this.engine = engine, T = this.T = TABLE[E.Q.level], S = E.shared;
     this.on = !!E.Q.ao;
     if (!this.on) return;
     S.tHiZ = { value: null }; S.uHiZMax = { value: 0 };
     const N = THREE.NearestFilter, near = { minFilter: N, magFilter: N }, val = (v) => ({ value: v });
-    this.rtG = [0, 1].map(() => E.target(4, 4, near));
-    const mrt = (o) => E.target(4, 4, Object.assign({ count: 2 }, near, o));
-    this.rtRaw = mrt(); this.rtAcc = [0, 1].map(() => mrt());
-    this.rtF = [0, 1, 2, 3].map(() => E.target(4, 4, near));
+    const Z = { type: THREE.FloatType, format: THREE.RedFormat }, full = T.full, mrt = (n) => E.target(4, 4, Object.assign({ count: n }, near));
+    // haute et ultra : la deuxième moitié des sorties est celle des reflets
+    this.rtG = [0, 1].map(() => { const t = mrt(full ? 2 : 1); if (full) Object.assign(t.textures[1], Z); return t; });
+    this.rtRaw = mrt(full ? 4 : 2); this.rtAcc = [0, 1].map(() => mrt(full ? 4 : 2));
+    this.rtF = [0, 1, 2, 3].map((k) => mrt(full && k < 2 ? 2 : 1));
     this.i = 0;
     // uniformes communs aux passes en demi-résolution
     const C = this.common = {
@@ -70,25 +70,22 @@ export class ScreenLight {
       uLumRef: val(0.5), uGiMax: val(20), uSunV: val(new THREE.Vector3()), tEnv: val(null), uEnvTexel: val(new THREE.Vector4(1, 1, 7, 0)),
     };
     const P = (f, u, d) => E.pass(f, Object.assign({}, C, u), { defines: d || {} });
-    this.half = P(HALF_FRAG);
-    this.ao = P(AO_FRAG, { uRadius: val(T.radius) }, { SLICES: T.slices, STEPS: T.steps, GI: T.full });
-    this.aoT = P(AO_TEMPORAL_FRAG, { tRaw: val(this.rtRaw.textures[0]), tRaw1: val(this.rtRaw.textures[1]), tHist: val(null), tHist1: val(null), uMaxN: val(T.maxN) });
+    const raw = this.rtRaw.textures;
+    this.half = P(HALF_FRAG, {}, { FULL: full });
+    this.trace = P(full ? AO_SSR_FRAG : AO_FRAG, { uRadius: val(T.radius) }, { SLICES: T.slices, STEPS: T.steps, GI: full, SSR_STEPS: T.ssr || 1 });
+    this.accum = P(full ? AO_SSR_TEMPORAL_FRAG : AO_TEMPORAL_FRAG, { tRaw: val(raw[0]), tRaw1: val(raw[1]), tHist: val(null), tHist1: val(null), uMaxN: val(T.maxN),
+      tSRaw: val(raw[2] || null), tSRaw1: val(raw[3] || null), tSHist: val(null), tSHist1: val(null), uSMaxN: val(T.ssrN || 1) });
     this.atrous = P(ATROUS_FRAG, { tIn: val(null), tAux: val(null), uStep: val(1), uVarK: val(2.5) });
-    this.resolve = P(RESOLVE_FRAG, { tAOd: val(null), tAux: val(null), tSSRd: val(null) }, { FULL: T.full, CONTACT: T.contact || 1 });
-    const U8 = { type: THREE.UnsignedByteType, format: THREE.RedFormat };
-    if (!T.full) { this.rtOut = E.target(4, 4, U8); return; }
-    const o = this.rtOut = E.target(4, 4, { count: 4 });
-    Object.assign(o.textures[0], U8); Object.assign(o.textures[1], U8);
-    this.rtHiZ = E.target(4, 4, Object.assign({ type: THREE.FloatType, format: THREE.RedFormat }, near, { minFilter: THREE.NearestMipmapNearestFilter }));
+    // composition : seules les entrées qu'elle ne partage pas avec le moteur sont à elle
+    this.composite = composite(RESOLVE_GLSL, Object.assign({}, C, { tAOd: val(null), tAux: val(null), tSSRd: val(null) }), { FULL: full, CONTACT: T.contact || 1 });
+    this._frag = this.composite.fragmentShader;
+    if (!full) return;
+    this.filter1 = P(ATROUS_SSR_FRAG, { tIn: val(null), tAux: val(null), uStep: val(1), uVarK: val(2.5), tSIn: val(null), tSAux: val(null) });
+    this.rtHiZ = E.target(4, 4, Object.assign({}, Z, near, { minFilter: THREE.NearestMipmapNearestFilter }));
     this.rtHiZ.texture.mipmaps = new Array(HIZ_LEVELS).fill(null);
-    this.rtHiZTmp = E.target(4, 4, Object.assign({ type: THREE.FloatType, format: THREE.RedFormat }, near));
+    this.rtHiZTmp = E.target(4, 4, Object.assign({}, Z, near));
     S.tHiZ.value = this.rtHiZ.texture;
-    this.hiz0 = P(HIZ0_FRAG);
     this.hizN = P(HIZN_FRAG, { tHiZ: S.tHiZ, uLevel: val(0) });
-    this.rtSRaw = mrt(); this.rtSAcc = [0, 1].map(() => mrt()); this.rtSOut = [0, 1].map(() => E.target(4, 4, near));
-    this.ssr = P(SSR_FRAG, {}, { STEPS: T.ssr });
-    this.ssrT = P(SSR_TEMPORAL_FRAG, { tRaw: val(this.rtSRaw.textures[0]), tRaw1: val(this.rtSRaw.textures[1]), tHist: val(null), tHist1: val(null), uMaxN: val(T.ssrN) });
-    this.ssrB = P(SSR_BLUR_FRAG, { tIn: val(null), tAux: val(null) });
   }
 
   /** Extension des matériaux : à enregistrer avant que le premier ne soit compilé (js/shadows.js, à chaque monde). */
@@ -103,9 +100,7 @@ export class ScreenLight {
     const w = Math.ceil(W / 2), h = Math.ceil(H / 2);
     this.common.uHalf.value.set(w, h);
     for (const rt of [...this.rtG, this.rtRaw, ...this.rtAcc, ...this.rtF]) rt.setSize(w, h);
-    this.rtOut.setSize(W, H);
     if (this.rtHiZ) {
-      for (const rt of [this.rtSRaw, ...this.rtSAcc, ...this.rtSOut]) rt.setSize(w, h);
       this.rtHiZ.setSize(w, h);
       this.rtHiZTmp.setSize(w >> 1, h >> 1);
       this.hizLevels = Math.min(HIZ_LEVELS, Math.floor(Math.log2(Math.max(4, Math.min(w, h)))));
@@ -114,14 +109,16 @@ export class ScreenLight {
     this._reset = true;
   }
 
-  // pyramide de profondeur : chaque niveau est calculé dans une cible à part, d'après le précédent, puis copié à sa place
-  // (WebGL interdit d'écrire un niveau d'une texture qu'on lit)
+  // pyramide de profondeur, d'après la copie du G-buffer qui vient d'être dessinée (niveau 0 : sa deuxième sortie) : chaque niveau est
+  // calculé dans une cible à part, d'après le précédent, puis copié à sa place (WebGL interdit d'écrire un niveau d'une texture qu'on lit)
   _pyramid(r) {
     const E = this.engine, gl = E.gl, T2 = gl.TEXTURE_2D, w = this.rtHiZ.width, h = this.rtHiZ.height, tmp = this.rtHiZTmp;
-    E.draw(this.hiz0, this.rtHiZ);
     const t = r.properties.get(this.rtHiZ.texture).__webglTexture;
     r.state.bindTexture(T2, t);
     gl.texParameteri(T2, gl.TEXTURE_MAX_LEVEL, this.hizLevels - 1);
+    gl.readBuffer(gl.COLOR_ATTACHMENT1);
+    gl.copyTexSubImage2D(T2, 0, 0, 0, 0, 0, w, h);
+    gl.readBuffer(gl.COLOR_ATTACHMENT0);
     for (let l = 1; l < this.hizLevels; l++) {
       this.hizN.uniforms.uLevel.value = l - 1;
       tmp.viewport.set(0, 0, w >> l, h >> l);
@@ -141,8 +138,8 @@ export class ScreenLight {
     const gi = E.surface.list.find((x) => x.id === 'gi');
     if (this.T.full && gi !== this._gi) {
       this._gi = gi;
-      const m = this.resolve, on = gi && /GiSample/.test(gi.pars);
-      m.fragmentShader = on ? '#define SL_PROBES\n' + RESOLVE_FRAG.replace('//PROBES', () => gi.pars) : RESOLVE_FRAG;
+      const m = this.composite, on = gi && /GiSample/.test(gi.pars);
+      m.fragmentShader = on ? '#define SL_PROBES\n' + this._frag.replace('//PROBES', () => gi.pars) : this._frag;
       if (on) Object.assign(m.uniforms, gi.uniforms);
       m.needsUpdate = true;
     }
@@ -161,36 +158,32 @@ export class ScreenLight {
     C.uGiMax.value = 3 * L + 0.05;
     if (atmo) C.uSunV.value.copy(atmo.lightDir).transformDirection(ctx.camera.matrixWorldInverse);
     this._environment();
+    if (T.full) ctx.renderer.initRenderTarget(this.rtHiZ);
     E.draw(this.half, this.rtG[k]);
     C.tG.value = this.rtG[k].texture; C.tGPrev.value = this.rtG[p].texture;
-    // occlusion et lumière indirecte ; la première passe du filtre sert d'historique à l'image suivante
-    E.draw(this.ao, this.rtRaw);
-    const at = this.aoT.uniforms, au = this.atrous.uniforms, acc = this.rtAcc[k];
-    at.tHist.value = this.rtF[p].texture; at.tHist1.value = this.rtAcc[p].textures[1];
-    E.draw(this.aoT, acc);
-    au.tAux.value = acc.textures[1];
-    let src = acc.textures[0];
+    if (T.full) this._pyramid(ctx.renderer);
+    // recherche d'horizon et reflets, puis accumulation ; la première passe du filtre sert d'historique à l'image suivante
+    E.draw(this.trace, this.rtRaw);
+    const at = this.accum.uniforms, au = this.atrous.uniforms, cu = this.composite.uniforms, acc = this.rtAcc[k].textures, old = this.rtAcc[p].textures, hist = this.rtF[p].textures;
+    at.tHist.value = hist[0]; at.tHist1.value = old[1];
+    if (T.full) { at.tSHist.value = hist[1]; at.tSHist1.value = old[3]; }
+    E.draw(this.accum, this.rtAcc[k]);
+    au.tAux.value = cu.tAux.value = acc[1];
+    let src = acc[0];
     for (let n = 0; n < T.atrous; n++) {
       const dst = this.rtF[n === 0 ? k : 2 + (n & 1)];   // rtF[k] : historique ; puis rtF[3], rtF[2]
-      au.tIn.value = src; au.uStep.value = 1 << n;
-      E.draw(this.atrous, dst);
-      src = dst.texture;
+      if (n === 0 && T.full) {
+        const f = this.filter1.uniforms;
+        f.tIn.value = src; f.tAux.value = acc[1]; f.tSIn.value = acc[2]; f.tSAux.value = acc[3];
+        E.draw(this.filter1, dst);
+        cu.tSSRd.value = dst.textures[1];
+      } else {
+        au.tIn.value = src; au.uStep.value = 1 << n;
+        E.draw(this.atrous, dst);
+      }
+      src = dst.textures[0];
     }
-    const ru = this.resolve.uniforms;
-    ru.tAOd.value = src; ru.tAux.value = acc.textures[1];
-    if (T.full) {
-      this._pyramid(ctx.renderer);
-      E.draw(this.ssr, this.rtSRaw);
-      const st = this.ssrT.uniforms, sb = this.ssrB.uniforms, sa = this.rtSAcc[k];
-      st.tHist.value = this.rtSOut[p].texture; st.tHist1.value = this.rtSAcc[p].textures[1];
-      E.draw(this.ssrT, sa);
-      sb.tIn.value = sa.textures[0]; sb.tAux.value = sa.textures[1];
-      E.draw(this.ssrB, this.rtSOut[k]);
-      ru.tSSRd.value = this.rtSOut[k].texture;
-    }
-    E.draw(this.resolve, this.rtOut);
-    ctx.tAO = this.rtOut.textures[0];
-    if (T.full) { ctx.tContact = this.rtOut.textures[1]; ctx.tGI = this.rtOut.textures[2]; ctx.tSSR = this.rtOut.textures[3]; }
+    cu.tAOd.value = src;
     C.uPrevCamWorld.value.copy(E.shared.uCamWorld.value);
     this.i = p;
   }

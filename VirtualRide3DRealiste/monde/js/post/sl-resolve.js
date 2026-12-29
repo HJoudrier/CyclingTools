@@ -5,16 +5,13 @@
                + lumière indirecte de l'écran + (reflet trouvé − reflet du ciel).
    L'ombre de contact est un court rayon vers le soleil dans la profondeur : elle ancre roues, chaussures et herbes au sol, sous la
    taille d'un texel des cartes d'ombres.
-   Sorties, telles que la composition (engine.js) les attend : 0 = occlusion (r), 1 = ombre de contact (r), 2 = lumière à ajouter,
-   3 = correction des reflets. */
+   Ce n'est pas une passe à part : slResolve() est appelée par la composition (engine.js), avant la brume. Elle rend ao1 = occlusion,
+   kc = ombre de contact, gi = lumière à ajouter, refl = correction des reflets. */
 import { HALF_READ, ENV_GLSL } from './sl-common.js';
 import { SSR_TRACE_GLSL } from './sl-trace.js';
 
-export const RESOLVE_FRAG = HALF_READ + ENV_GLSL + SSR_TRACE_GLSL + /* glsl */`
+export const RESOLVE_GLSL = HALF_READ + ENV_GLSL + SSR_TRACE_GLSL + /* glsl */`
 #if FULL
-layout(location = 1) out highp vec4 oContact;
-layout(location = 2) out highp vec4 oGI;
-layout(location = 3) out highp vec4 oSSR;
 uniform sampler2D tSSRd;
 #endif
 uniform sampler2D tColor, tAOd, tAux;
@@ -50,13 +47,10 @@ float contact(vec3 P, vec3 N, float z, float body) {
   return 1.0;
 }
 //PROBES
-void main() {
+void slResolve(out float ao1, out float kc, out vec3 gi, out vec3 refl) {
   ivec2 fp = ivec2(gl_FragCoord.xy);
   float z = texelFetch(tLinZ, fp, 0).r;
-  gl_FragColor = vec4(1.0);
-  #if FULL
-  oContact = vec4(1.0); oGI = vec4(0.0); oSSR = vec4(0.0);
-  #endif
+  ao1 = kc = 1.0; gi = refl = vec3(0.0);
   if (z > SKY_Z) return;
   vec4 gn = texelFetch(tNormal, fp, 0), ga = texelFetch(tAlbedo, fp, 0), col = texelFetch(tColor, fp, 0);
   int kind = int(gn.a * 3.0 + 0.5);
@@ -112,21 +106,21 @@ void main() {
   if (fd > 0.03 && dot(uSunV, uSunV) > 0.5 && z < 220.0 && dot(N, uSunV) > 0.0) K = mix(contact(P, N, z, kind == 3 ? 1.0 : 0.0), 1.0, smoothstep(120.0, 220.0, z));
   if (kind == 2) K = mix(1.0, K, 0.4 * (1.0 - smoothstep(15.0, 50.0, z)));
   float A = fd + (1.0 - fd) * mi;
-  gl_FragColor = vec4(A);
-  oContact = vec4((fd * K + (1.0 - fd) * mi) / max(A, 1e-3));
+  ao1 = clamp(A, 0.0, 1.0);
+  kc = clamp((fd * K + (1.0 - fd) * mi) / max(A, 1e-3), 0.0, 1.0);
   // rebond coloré : la teinte que l'occlusion scalaire a perdue, puis la lumière venue des objets voisins
   vec3 ind = col.rgb * (1.0 - fd) * (1.0 - sp);
-  oGI = vec4(ind * (mb - lum(mb)) + dif * ao.rgb, 1.0);
-  oSSR = vec4(F * (ss.rgb - Ls * ss.a * so), 1.0);
+  gi = ind * (mb - lum(mb)) + dif * ao.rgb;
+  refl = F * (ss.rgb - Ls * ss.a * so);
   // silhouettes sur le ciel : normale et matière moyennées par le multi-échantillonnage, sans valeur
-  if (!(dot(oGI.rgb, oGI.rgb) < 1e8)) oGI = vec4(0.0);
-  if (!(dot(oSSR.rgb, oSSR.rgb) < 1e8)) oSSR = vec4(0.0);
+  if (!(dot(gi, gi) < 1e8)) gi = vec3(0.0);
+  if (!(dot(refl, refl) < 1e8)) refl = vec3(0.0);
   #else
   float fd = kind == 2 ? 0.5 : clamp(col.a, 0.0, 1.0), K = 1.0;
-  // qualité moyenne : l'ombre de contact est plus courte en pas et s'arrête à 45 m ; elle va dans la même sortie que l'occlusion
+  // qualité moyenne : l'ombre de contact est plus courte en pas et s'arrête à 45 m ; elle compte avec l'occlusion
   if (fd > 0.05 && z < 45.0 && dot(uSunV, uSunV) > 0.5 && dot(N, uSunV) > 0.0) K = mix(contact(P, N, z, kind == 3 ? 1.0 : 0.0), 1.0, smoothstep(25.0, 45.0, z));
   if (kind == 2) K = mix(1.0, K, 0.4 * (1.0 - smoothstep(15.0, 45.0, z)));
-  gl_FragColor = vec4(mix(lum(mb), K, fd));
+  ao1 = clamp(mix(lum(mb), K, fd), 0.0, 1.0);
   #endif
 }
 `;

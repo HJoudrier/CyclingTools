@@ -41,6 +41,7 @@ export class LakeMirror {
     this.rtScene = E.target(4, 4, { depthBuffer: true, depthTexture: depth });
     this.rtZ = E.target(4, 4, { type: THREE.FloatType, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     this.rt = E.target(4, 4, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+    this.compo = E.composite(null, { tColor: { value: this.rtScene.texture } });
     /** tMiroir : le reflet ; uMiroirVP : monde → image du miroir ; uMiroir : altitude du lac (m), force. */
     this.uniforms = { tMiroir: { value: this.rt.texture }, uMiroirVP: { value: new THREE.Matrix4() }, uMiroir: { value: new THREE.Vector2(0, 0) } };
     this._f = new THREE.Frustum(); this._m = new THREE.Matrix4(); this._s = new THREE.Sphere(); this._keep = {};
@@ -76,7 +77,7 @@ export class LakeMirror {
     if (this.rt.width !== W || this.rt.height !== H) for (const t of [this.rtScene, this.rtZ, this.rt]) t.setSize(W, H);
     const cam = mirrorCamera(main, lake.level, Math.max(0.3, this.dist * 0.5), this.cam), K = this._keep, off = this.hidden().filter((o) => o && o.visible);
     for (const k of SWAP) K[k].copy(S[k].value);
-    const near = S.uNear.value, far = S.uFar.value, lz = S.tLinZ.value, frox = E.fogUniforms.uFrox.value, fz = frox.z, cu = E.compositeMat.uniforms, src = cu.tColor.value, dz = E.linZMat.uniforms.tDepth;
+    const near = S.uNear.value, far = S.uFar.value, lz = S.tLinZ.value, frox = E.fogUniforms.uFrox.value, fz = frox.z, dz = E.linZMat.uniforms.tDepth;
     const use = (c) => { E.camera = c; if (E.csm) E.csm.eye(c); for (const f of E.frameHooks) if (f.perEye) f(ctx); };
     S.uProj.value.copy(cam.projectionMatrix); S.uInvProj.value.copy(cam.projectionMatrixInverse);
     S.uView.value.copy(cam.matrixWorldInverse); S.uCamWorld.value.copy(cam.matrixWorld);
@@ -94,11 +95,9 @@ export class LakeMirror {
     // profondeur, brume et ombre des nuages : la même composition que l'image, sans l'éclairage en espace écran ni la brume en volume
     const depth = dz.value;
     dz.value = this.rtScene.depthTexture; E.draw(E.linZMat, this.rtZ); dz.value = depth;
-    S.tLinZ.value = this.rtZ.texture; cu.tColor.value = this.rtScene.texture; frox.z = 0;
-    const was = ['uAOOn', 'uGIOn', 'uSSROn', 'uContactOn', 'uDebug'].map((k) => { const v = cu[k].value; cu[k].value = 0; return [k, v]; });
-    E.draw(E.compositeMat, this.rt);
-    for (const [k, v] of was) cu[k].value = v;
-    S.tLinZ.value = lz; cu.tColor.value = src; frox.z = fz;
+    S.tLinZ.value = this.rtZ.texture; frox.z = 0;
+    E.draw(this.compo, this.rt);
+    S.tLinZ.value = lz; frox.z = fz;
     for (const k of SWAP) S[k].value.copy(K[k]);
     S.uNear.value = near; S.uFar.value = far;
     use(main);
@@ -106,6 +105,7 @@ export class LakeMirror {
 
   dispose() {
     this.rtScene.depthTexture.dispose();
+    this.engine.composites.splice(this.engine.composites.indexOf(this.compo), 1); this.compo.dispose();
     for (const t of [this.rtScene, this.rtZ, this.rt]) t.dispose();
   }
 }

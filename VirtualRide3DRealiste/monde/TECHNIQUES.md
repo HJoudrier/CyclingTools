@@ -80,7 +80,7 @@ Fichiers dans `VirtualRide3DRealiste/monde/js/`. « Impossible » : WebGL 2 n'ex
 | Cartes d'ombres virtuelles | équivalent partiel (première cascade à 0,7 cm par texel autour du sujet) ; pas de pages virtuelles | shadows.js |
 | PCF | fait (disque de Vogel fixe de 6, 16 ou 22 prises, sans grain) | shadows.js |
 | PCSS | fait en haute et ultra | shadows.js |
-| Ombres de contact | fait (rayon court dans la profondeur) ; en moyenne, 6 pas, jusqu'à 45 m, dans la même sortie que l'occlusion | post/sl-resolve.js |
+| Ombres de contact | fait (rayon court dans la profondeur) ; en moyenne, 6 pas, jusqu'à 45 m, avec l'occlusion ; appliquée dans la passe de composition | post/sl-resolve.js |
 | Ombres en espace écran | fait (même passe que les ombres de contact) | post/sl-resolve.js |
 | Ombres par champs de distance | non fait (pas de champ de distance du décor) ; au loin : ombre du relief jusqu'à 8 km | shadow-relief.js |
 | Ombres de capsule | non fait (les coureurs ont leur vraie ombre et l'occlusion) | — |
@@ -502,7 +502,7 @@ Vecteurs de mouvement (`gMotion`) écrits pour corps, vélos, roues et drapeaux,
 | Exposition automatique | fait | Histogramme de 64 classes sur la carte graphique, moyenne écrêtée, adaptation asymétrique, immédiate à une coupe | post/exposure.js |
 | EV100 | fait | Exposition exprimée et bornée en EV100 (9,2 à 18) ; la cible baisse au crépuscule pour que la nuit reste sombre ; l'œil accoutumé à l'obscurité relève les seules ombres, dans la table d'étalonnage | post/exposure.js, post/photo.js |
 | Exposition locale | fait (haute, ultra) | Filtre guidé 128 × 72 ; corrige un tiers de l'écart au-delà d'un diaphragme et demi | post/local.js |
-| Bloom | fait | Six étages (cinq en moyenne), sans seuil, énergie répartie (4,5 %) | post/bloom.js |
+| Bloom | fait | Six étages (cinq en moyenne) en quatre passes, sans seuil, énergie répartie (4,5 %) | post/bloom.js |
 | Reflets de lentille | fait | Voile, étoile et fantômes, seulement si le soleil est visible (masquage mesuré sur la profondeur) | post/flare.js |
 | Effets anamorphiques | fait en partie | Traînée horizontale du soleil ; pas de bokeh ovale ni d'image étirée | post/flare.js |
 | Profondeur de champ | fait (haute, ultra) | Lentille mince, demi-résolution, avant-plan et arrière-plan séparés | post/dof.js |
@@ -580,8 +580,8 @@ appels, triangles, passes et octets sont exacts ; **aucun temps de carte graphiq
 Les « avant » comptent ici les niveaux réduits des imposteurs, que la première version de la sonde oubliait (+29, +53 et +82 Mo) : cette
 correction est calculée, pas remesurée. Entre les deux relevés, le travail sur l'image a ajouté deux cibles plein écran (+32 Mo en haute et ultra).
 
-Budget PC (1 500 appels, 12 M triangles, 30 passes, 2 048 Mo, 4 096 px) : tenu partout **sauf les passes** (32 à 34 en moyenne, 50 à 55 en
-haute et ultra). **Visée de 1 Go en haute non atteinte** : environ 1,33 à 1,36 Go.
+Budget PC (1 500 appels, 12 M triangles, 30 passes, 2 048 Mo, 4 096 px) : tenu partout **sauf les passes** au moment de ce relevé
+(32 à 34 en moyenne, 50 à 55 en haute et ultra) ; depuis leur fusion, voir plus bas. **Visée de 1 Go en haute non atteinte** : environ 1,33 à 1,36 Go.
 
 Pointes du processeur, 700 images en roulant en haute (valeurs relatives, machine lente) : mise à jour du monde 5,9 → 4,6 ms en moyenne,
 77,7 → 25,3 ms au pire ; création d'une tuile d'arbres 47 ms d'un bloc, désormais par tranches d'environ 2 ms.
@@ -589,6 +589,36 @@ Audit officiel (tools/audit-rendu.js, cible pc, scène de jour, une caméra, éc
 (33,3 et 55 pour 30). Ultra n'a pas été passée à cet audit : un premier essai à échelle 0,5 a dépassé le délai d'une capture.
 
 Fuites : monde reconstruit trois fois dans la même page, mêmes géométries, textures, programmes et octets dès la première reconstruction (moyenne et haute ; ultra non essayée).
+
+### Fusion des passes (moteur complet)
+
+« Passe » veut dire ici changement de cible, ce que compte l'audit. Relevé sur le parcours « marmottes », même image avant et après.
+
+| Qualité | Avant | Après |
+|---|---|---|
+| Moyenne | 32 à 34 | 24 à 26 |
+| Haute et ultra | 50 à 55 | 30 à 35 |
+
+Le nombre varie avec les calculs des systèmes (ombres du relief, sondes, nuages) et la profondeur de champ. Deux exécutions de l'ancien code
+diffèrent déjà un peu (l'herbe et les arbres n'arrivent pas dans le même ordre) : l'écart entre ancien et nouveau code est du même ordre, sans
+dérive de couleur ni de luminosité.
+
+| Ce qui a changé | Passes gagnées (haute) | Fichier |
+|---|---|---|
+| Occlusion et reflets de l'écran avancent ensemble : recherche, accumulation, premier filtre | 3 | post/sl-ssr.js, post/sl-denoise.js |
+| Niveau 0 de la pyramide de profondeur écrit avec la copie du G-buffer | 1 | post/sl-common.js |
+| Remontée de l'éclairage de l'écran faite par la composition : quatre textures plein écran en moins | 1 | post/sl-resolve.js, engine.js |
+| Image composée directement là où dessine la passe transparente ; copie sur place pour tOpaque | 1 | engine.js |
+| Histogramme de l'exposition tenu dans un tableau du shader d'adaptation | 1 | post/exposure.js |
+| Vitesse du flou de mouvement écrite par la passe de netteté | 1 | post/temporal.js, post/motion.js |
+| Tuiles du flou de mouvement et de la profondeur de champ : maximum et voisines d'un coup | 2 | post/motion.js, post/dof.js |
+| Exposition locale : deux passes au lieu de quatre | 2 | post/local.js |
+| Halo : étages 2 à 5 dans une seule cible, remontée en une passe | 7 | post/bloom.js |
+| Petites images calculées au même moment rangées dans une « planche » (tuiles, exposition locale, soleil, étages du halo) | 2 à 4 | post/planche.js |
+
+Les calculs sont les mêmes, sauf le halo : ses noyaux gaussiens ont la largeur de l'ancienne chaîne, étage par étage (à 12 % près, contrôlé par
+`tests/realiste-passes.test.js`, qui borne aussi le nombre de passes). Il lit un peu plus de texels qu'avant (environ 11 par pixel de sortie au
+lieu de 7). **Le temps gagné n'a pas été mesuré** : il faut une vraie carte graphique.
 
 ### Techniques
 
@@ -618,8 +648,7 @@ Fuites : monde reconstruit trois fois dans la même page, mêmes géométries, t
 
 ### Pistes restantes
 
-- Passes : la plupart viennent du post-traitement et de l'éclairage en espace écran (en haute, relevé en montagne : environ 22 passes en
-  pleine ou demi-résolution, sans compter la scène, et une quinzaine plus petites pour le halo, l'exposition et le flou). Descendre à 30 demande d'en fusionner ou d'en retirer, donc un choix d'image.
+- Passes : 30 à 35 en haute, dont une dizaine pour la scène, les ombres et les systèmes (ciel, brume, sondes, eau). Aller plus bas demande de retirer un calcul, donc un choix d'image.
 - Mémoire en haute : 304 Mo de cibles en demi-flottants. Le format R11G11B10F en gagnerait une partie, au risque de paliers dans le ciel ;
   un partage des cibles entre étapes éviterait ce risque. Imposteurs : 210 Mo.
 

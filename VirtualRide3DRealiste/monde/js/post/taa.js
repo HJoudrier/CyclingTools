@@ -6,7 +6,7 @@
        des voisins (YCoCg) : une couleur qui n'existe plus ne traîne pas ;
      - il est écourté là où il ne vaut rien : zone découverte (la profondeur d'avant était devant, ou l'objet d'avant ne
        bougeait pas de même), pluie, eau et particules (sans vitesse), feuillage.
-   L'historique est rangé en valeurs comprimées c / (1 + max(c)) : les points brillants isolés n'explosent pas. RCAS_FRAG rend
+   L'historique est rangé en valeurs comprimées c / (1 + max(c)) : les points brillants isolés n'explosent pas. rcas() rend
    l'image linéaire, avec une netteté adaptée au contraste local (AMD FSR 1, RCAS). LITE (qualité moyenne) : historique
    bilinéaire, pas d'historique de profondeur ni de vitesse. */
 import { GBUFFER_READ, DEPTH_READ } from '../gbuffer.js';
@@ -104,11 +104,11 @@ void main() {
 }
 `;
 
-export const RCAS_FRAG = /* glsl */`
+export const RCAS_GLSL = /* glsl */`
 uniform sampler2D tColor;
 uniform float uSharp;
 varying vec2 vUv;
-void main() {
+void rcas() {
   ivec2 p = ivec2(gl_FragCoord.xy), l = textureSize(tColor, 0) - 1;
   vec3 e = texelFetch(tColor, p, 0).rgb;
   vec3 b = texelFetch(tColor, clamp(p + ivec2(0, 1), ivec2(0), l), 0).rgb, d = texelFetch(tColor, clamp(p - ivec2(1, 0), ivec2(0), l), 0).rgb;

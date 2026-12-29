@@ -1,6 +1,6 @@
 /* Virtual Ride 3D Réaliste — exposition automatique, comme le posemètre d'une caméra :
      1. luminance de l'image réduite à 256 × 144 (logarithme, pondérée : le centre compte plus, le ciel moins) ;
-     2. histogramme de 64 classes (2 304 points semés par le vertex shader, additionnés dans une texture 64 × 1) ;
+     2. histogramme de 64 classes sur ses 2 304 cases, tenu dans un tableau par le seul pixel de la passe d'adaptation ;
      3. moyenne écrêtée : les 45 % les plus sombres et les 6 % les plus clairs (soleil, reflets, ombres noires) ne comptent pas ;
      4. adaptation dans le temps, en diaphragmes : rapide quand la scène s'éclaire, lente quand elle s'assombrit, immédiate à un
         changement de plan.
@@ -39,30 +39,22 @@ void main() {
 }
 `;
 
-const HIST_VERT = /* glsl */`
-uniform sampler2D tLum;
-varying float vW;
-void main() {
-  vec2 v = texelFetch(tLum, ivec2(gl_VertexID % ${TW}, gl_VertexID / ${TW}), 2).rg;
-  float l = v.r / max(v.g, 1e-4);
-  float b = clamp((l - float(${LMIN})) / float(${LMAX - LMIN}) * ${BINS}.0, 0.0, ${BINS - 1}.0);
-  vW = v.g / 256.0;
-  gl_Position = vec4((floor(b) + 0.5) / ${BINS}.0 * 2.0 - 1.0, 0.0, 0.0, 1.0);
-  gl_PointSize = 1.0;
-}
-`;
-
 const ADAPT_FRAG = /* glsl */`
-uniform sampler2D tHist, tPrev;
+uniform sampler2D tLum, tPrev;
 uniform vec2 uSpeed;     // vitesses d'adaptation (diaphragmes, 1/s) vers le clair, vers le sombre
 uniform float uDt, uCut;
 varying vec2 vUv;
 void main() {
-  float total = 0.0;
-  for (int i = 0; i < ${BINS}; i++) total += texelFetch(tHist, ivec2(i, 0), 0).r;
+  float hist[${BINS}], total = 0.0;
+  for (int i = 0; i < ${BINS}; i++) hist[i] = 0.0;
+  for (int i = 0; i < ${TW * TH}; i++) {
+    vec2 v = texelFetch(tLum, ivec2(i % ${TW}, i / ${TW}), 2).rg;
+    float l = v.r / max(v.g, 1e-4);
+    hist[int(clamp((l - float(${LMIN})) / float(${LMAX - LMIN}) * ${BINS}.0, 0.0, ${BINS - 1}.0))] += v.g; total += v.g;
+  }
   float lo = total * 0.45, hi = total * 0.94, acc = 0.0, s = 0.0, w = 0.0;
   for (int i = 0; i < ${BINS}; i++) {
-    float h = texelFetch(tHist, ivec2(i, 0), 0).r;
+    float h = hist[i];
     float k = max(0.0, min(acc + h, hi) - max(acc, lo));
     s += k * ((float(i) + 0.5) / ${BINS}.0 * float(${LMAX - LMIN}) + float(${LMIN}));
     w += k; acc += h;
@@ -85,36 +77,21 @@ export class Exposure {
     this.uniforms = { tAdapt: engine.shared.tAdapt, uExpComp: { value: 1 }, uEvRange: { value: new THREE.Vector2(9.2, 18) }, uManualExp: { value: 0 } };
     /** Logarithme de la luminance (r / g), avec ses niveaux réduits : sert aussi à l'exposition locale (local.js). */
     this.rtLum = engine.target(TW * 4, TH * 4, { generateMipmaps: true, minFilter: THREE.LinearMipmapNearestFilter });
-    this.rtHist = engine.target(BINS, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     this.rt = [0, 1].map(() => engine.target(1, 1, { type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }));
     this.i = 0;
     this.lum = engine.pass(LUM_FRAG, { tColor: { value: null } });
-    this.adapt = engine.pass(ADAPT_FRAG, { tHist: { value: this.rtHist.texture }, tPrev: { value: null }, uSpeed: { value: new THREE.Vector2(2.6, 1.0) }, uCut: { value: 1 } });
+    this.adapt = engine.pass(ADAPT_FRAG, { tLum: { value: this.rtLum.texture }, tPrev: { value: null }, uSpeed: { value: new THREE.Vector2(2.6, 1.0) }, uCut: { value: 1 } });
     this.adapt.uniforms.uDt = engine.shared.uDt;
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TW * TH * 3), 3));
-    const points = new THREE.Points(g, new THREE.ShaderMaterial({
-      uniforms: { tLum: { value: this.rtLum.texture } }, vertexShader: HIST_VERT, fragmentShader: 'varying float vW; void main() { gl_FragColor = vec4(vW, 0.0, 0.0, 1.0); }',
-      depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
-    }));
-    points.frustumCulled = false;
-    this.histScene = new THREE.Scene(); this.histScene.add(points); this.histScene.matrixWorldAutoUpdate = false;
     engine.shared.tAdapt.value = this.rt[0].texture;
   }
 
   /** Mesure l'image de la scène (ctx.tColor, non exposée) et met à jour shared.tAdapt. */
   render(ctx) {
-    const E = this.engine, r = E.renderer, a = this.rt[this.i], b = this.rt[1 - this.i];
+    const E = this.engine, a = this.rt[this.i], b = this.rt[1 - this.i];
     this.uniforms.uExpComp.value = E.exposureComp;
     this.uniforms.uManualExp.value = E.manualExposure;
     this.lum.uniforms.tColor.value = ctx.tColor;
     E.draw(this.lum, this.rtLum);
-    r.setRenderTarget(this.rtHist);
-    r.setClearColor(0x000000, 0);
-    r.clear(true, false, false);
-    const auto = r.autoClear; r.autoClear = false;
-    r.render(this.histScene, E.fsCam);
-    r.autoClear = auto;
     this.adapt.uniforms.tPrev.value = a.texture;
     this.adapt.uniforms.uCut.value = ctx.cut ? 1 : 0;
     E.draw(this.adapt, b);
