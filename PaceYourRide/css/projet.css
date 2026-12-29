@@ -3,7 +3,7 @@
 .projet { --nuit: 24, 20, 40; --carte: rgba(31, 26, 52, .84); --bord: 40px; }
 .projet.home { background: #262a45; box-sizing: border-box; display: flex; flex-direction: column; height: 100dvh; min-height: 700px; }
 .pj, .pj *, .pj *::before, .pj *::after { box-sizing: border-box; min-width: 0; }
-.pj :where(button, a, input) { margin: 0; font: inherit; color: inherit; } .pj :where(button, a) { border: 0; background: none; text-align: left; text-decoration: none; cursor: pointer; }
+.pj :where(button:not(.filtre), a, input) { margin: 0; font: inherit; color: inherit; } .pj :where(button:not(.filtre), a) { border: 0; background: none; text-align: left; text-decoration: none; cursor: pointer; }
 .pj h1 { font-size: clamp(26px, 3vw, 46px); margin: 0; text-shadow: 0 2px 18px rgba(0, 0, 0, .4); } .pj h1:focus { outline: none; }
 .pj .ico { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
@@ -14,7 +14,7 @@
 .pj > :not(.scene) { position: relative; z-index: 1; }
 .choix { width: min(56vw, 780px); flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
 .page .choix { width: min(44vw, 600px); }
-.page .choix:has(.large) { width: auto; }
+.page .choix:is(.large, :has(.large)) { width: auto; }
 .choix .dire { margin: 8px 0 12px; font-size: 18px; text-shadow: 0 1px 8px rgba(0, 0, 0, .6); }
 .pj .go { min-height: 62px; border-radius: 14px; background: var(--feu); color: var(--encre); font-family: var(--titre); font-weight: 850; font-stretch: 115%; font-size: clamp(19px, 1.75vw, 28px); text-align: center; }
 .pj .go:hover { background: #ff7f39; }
@@ -32,7 +32,7 @@
 .voie + .voie .pas .dit b { font-size: clamp(22px, 2.1vw, 32px); font-variant-numeric: tabular-nums; } .voie + .voie .pas .dit .plus { white-space: normal; }
 
 /* les pages : ce que « Jouer » n'a pas */
-.page .op { flex: 1 1 0; position: relative; } .page .puces { margin-bottom: 10px; }
+.page .op { flex: 1 1 0; } .page .op:not(.carrousel) { position: relative; } .page .puces { margin-bottom: 10px; }
 .op.sobre > button { grid-template-columns: 1fr; } .op > button > span:only-child { grid-column: 1 / -1; padding: 0 8px; }
 .op.large { padding-bottom: 20px; }
 .bloc, .rappel { margin: 0; padding: 14px 16px; border-radius: 14px; background: var(--carte); display: grid; gap: 10px; font-size: 16px; } .bloc p { margin: 0; } .bloc.mis { box-shadow: inset 0 0 0 3px var(--feu); }
@@ -48,6 +48,15 @@
 .pj .detail { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; font-weight: 700; } .op > .detail { background: none; padding: 4px 8px; justify-self: start; text-shadow: 0 1px 6px rgba(0, 0, 0, .7); } .pj .detail:hover { text-decoration: underline; }
 .mien { display: grid; grid-template-columns: 1fr auto auto; gap: 4px; } .mien > button { min-height: 56px; border-radius: 14px; background: var(--carte); padding: 8px 14px; } .mien > .geste { width: 48px; padding: 0; text-align: center; } .mien > [aria-pressed=true] { background: var(--feu); color: var(--encre); }
 
+/* le choix de l'athlète (fiches.css) : plein écran, sans l'en-tête ni le bas de page du site ; le fond, les marges, le retour et « Valider » aux mêmes places que dans l'écran de jeu (jouer.css) */
+.athletes .topbar { display: none; } .projet.home.athletes { --carte: rgba(28, 24, 48, .78); --bord: max(3vw, env(safe-area-inset-left), env(safe-area-inset-right)); height: 100dvh; min-height: 0; padding: 0; overflow: hidden; line-height: 1.35; }
+.athletes .pj-tete { min-height: 48px; } .athletes .pj .retour { min-height: 44px; gap: 10px; border-radius: 12px; font-size: 16px; line-height: 1.35; white-space: nowrap; } .athletes .pj .retour:hover { background: var(--carte); } .athletes .pj .valider { min-height: 48px; font-size: 18px; line-height: 1.02; }
+.athletes .pj { position: fixed; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 1.6vh; padding: calc(2vh + env(safe-area-inset-top)) var(--bord) calc(3vh + env(safe-area-inset-bottom)); }
+.athletes .choix.large { padding-top: 2vh; } .athletes .choix.large h1 { line-height: 1.02; } .athletes .choix.large > .credit { text-shadow: 0 1px 8px rgba(0, 0, 0, .6); } .athletes .choix.large > .dire { font-size: clamp(15px, 1.4vw, 21px); margin: .3em 0 .7em; }
+.athletes .scene { background: url(../../Commun/img/monde/heros.jpg) center / cover; }
+.athletes .scene::after { background: linear-gradient(90deg, rgba(var(--nuit), .74), rgba(var(--nuit), 0) 50%), linear-gradient(0deg, rgba(var(--nuit), .82), rgba(var(--nuit), 0) 38%), linear-gradient(180deg, rgba(var(--nuit), .6), rgba(var(--nuit), 0) 16%); }
+.gestes { display: grid; gap: 8px; padding: 2px 0 6px; } .gestes button { display: grid; gap: 1px; min-height: 60px; padding: 8px 16px; border: 0; border-radius: 14px; background: rgba(255, 255, 255, .1); color: inherit; font: inherit; text-align: left; cursor: pointer; } .gestes button:hover { background: rgba(255, 255, 255, .2); } .gestes b { font-size: 17px; } .gestes small { font-size: 14px; opacity: .85; }
+
 /* la scène : la maquette du parcours, ou le cycliste */
 .scene .relief { position: absolute; inset: 0; opacity: 0; transition: opacity .5s ease; } .scene .relief.vu { opacity: 1; }
 .scene .relief.vrai::after { content: "Relief : Terrain Tiles"; position: absolute; right: 16px; top: 10px; font-size: 12px; color: rgba(255, 255, 255, .8); } .page .scene .relief.vrai::after { top: 74px; }
@@ -55,7 +64,7 @@
 .cycliste img { position: absolute; left: 72%; top: 50%; width: min(46vw, 84vh); aspect-ratio: 4 / 3; object-fit: contain; transform: translate(-50%, -50%); -webkit-mask: radial-gradient(closest-side, #000 82%, transparent); mask: radial-gradient(closest-side, #000 82%, transparent); }
 .cycliste iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; transition: opacity .4s ease; } .cycliste.vu iframe { opacity: 1; } .cycliste.vu img { visibility: hidden; }
 /* la colonne laisse passer le doigt vers la scène, sauf sur ce qui se touche */
-.pj > .choix { pointer-events: none; } .pj > .choix :is(.pas, .op, .puces) { pointer-events: auto; }
+.pj > .choix { pointer-events: none; } .pj > .choix :is(.pas, .op, .puces, .rangs, .fleche) { pointer-events: auto; }
 
 /* fenêtre peu haute : tout se resserre un peu */
 @media (min-width: 701px) and (min-height: 521px) and (max-height: 759px) {
@@ -93,4 +102,12 @@
   .page .choix h1 { font-size: 20px; margin-bottom: 6px; } .page .choix .dire { display: none; } .vitrine .choix h1 { display: none; }
   .puces { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .puces button { flex: none; white-space: nowrap; padding: 0 11px; }
 }
+/* le choix de l'athlète sur téléphone : couché, tout se resserre ; debout, « Valider » passe sous le pouce */
+@media (max-height: 520px) { .athletes .pj { gap: 6px; padding: calc(4px + env(safe-area-inset-top)) var(--bord) calc(8px + env(safe-area-inset-bottom)); } .athletes .choix.large { padding-top: 0; } .athletes .pj-tete { min-height: 44px; } .athletes .pj .valider { min-height: 44px; border-radius: 11px; font-size: 16px; } }
+@media (max-width: 700px) and (min-height: 521px) {
+  .athletes .scene::after { background: linear-gradient(0deg, rgba(var(--nuit), .94) 30%, rgba(var(--nuit), .35) 82%, rgba(var(--nuit), .6)); }
+  .athletes .pj { grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; } .athletes .choix.large { padding-top: 6px; }
+  .athletes .pj-tete { display: contents; } .athletes .pj :is(.retour, .valider) { position: relative; z-index: 1; } .athletes .pj .retour { justify-self: start; margin: 2px 0; } .athletes .pj .choix { order: 1; } .athletes .pj .valider { order: 2; min-height: 62px; font-size: 24px; }
+}
+@media (max-width: 700px) and (min-height: 521px) and (max-height: 700px) { .athletes .pj .valider { min-height: 52px; font-size: 20px; } }
 @media (prefers-reduced-motion: reduce) { .scene * { transition: none !important; } }

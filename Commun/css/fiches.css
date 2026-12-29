@@ -1,0 +1,76 @@
+/* author : Hugo Joudrier-Faure */
+/* Wattlas : les carrousels de choix. La page « Choisis ton athlète » (Commun/js/ui/athletes.js), la même dans l'écran de jeu et dans Pace Your Ride, et la mécanique
+ * des cartes de parcours du jeu. Chargé après fil.css, avant la feuille de la page. */
+
+.rangs { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-bottom: 10px; }
+.choix.large { width: auto; position: relative; }
+.large .rangs { align-items: center; } .filtre { text-align: left; }
+.tri { display: inline-flex; align-items: center; gap: 6px; padding-right: 0; cursor: default; }
+.tri select { appearance: none; flex: 1; min-width: 0; width: 132px; min-height: 0; align-self: stretch; padding: 0 2px; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; text-overflow: ellipsis; cursor: pointer; }
+.tri button { width: 42px; font-size: 20px; font-weight: 800; align-self: stretch; display: grid; place-items: center; border: 0; border-left: 1px solid currentColor; background: none; color: inherit; cursor: pointer; border-radius: 0 10px 10px 0; } .tri button:disabled { opacity: .35; }
+.tri option, .tri optgroup { background: #251f3e; color: #fff; }
+.ouvre b { display: inline-grid; place-items: center; min-width: 24px; height: 24px; margin-left: 8px; border-radius: 12px; background: var(--feu); color: var(--encre); }
+.carrousel .rien { margin: auto; display: grid; gap: 12px; justify-items: center; font-size: 18px; } .rien p { margin: 0; }
+.choix.large .cherche { flex: 0 1 300px; width: auto; min-width: 150px; min-height: 48px; margin: 0; padding: 0 14px; border: 2px solid rgba(255, 255, 255, .5); border-radius: 12px; background: var(--carte); color: #fff; font-size: 16px; }
+.choix.large h1 { font-size: clamp(28px, 3.4vw, 54px); } .choix.large h1:focus { outline: none; } .choix.large > p { margin: .3em 0 .7em; }
+
+/* la bande : la carte du milieu en avant */
+.op.carrousel { --f: clamp(270px, min(44vw, 44vh), 480px); flex: 1; display: flex; align-items: stretch; gap: 14px; margin: 0 calc(-1 * var(--bord)); padding: 6px calc(50% + var(--bord) - var(--f) / 2); overflow: auto hidden; scroll-snap-type: x proximity; scrollbar-width: none; overscroll-behavior-x: contain; }
+.op.carrousel::-webkit-scrollbar { display: none; } .op.carrousel.tire { scroll-snap-type: none; cursor: grabbing; }
+.op.carrousel > :is(button, a) { flex: 0 0 var(--f); min-width: 0; scroll-snap-align: center; transform: scale(.92); filter: brightness(.72); transition: transform .2s ease, filter .2s ease; }
+.op.carrousel > .milieu { transform: none; filter: none; }
+.op.carrousel > a { background: #251f3e; border-radius: 20px; grid-template-columns: 1fr; align-content: center; text-align: center; padding: 18px; } .op.carrousel > a .im { justify-self: center; width: 110px; }
+.op.carrousel > p { margin: auto; }
+.fleche.fleche { position: absolute; bottom: 38%; width: 48px; height: 64px; display: grid; place-items: center; border-radius: 14px; background: #fff; color: var(--encre); box-shadow: 0 2px 14px rgba(0, 0, 0, .4); } .fleche.avant { left: 0; } .fleche.apres { right: 0; transform: scaleX(-1); }
+.fleche .ico { width: 26px; height: 26px; } .fleche:disabled { display: none; }
+@media (hover: none) { .fleche.fleche { display: none; } }
+
+/* une fiche : la personne, son gabarit, sa toile, ses puissances ; elle se resserre d'après sa propre hauteur, pas celle de l'écran */
+.fiche.fiche { container: fiche / size; display: block; align-self: center; height: 100%; max-height: calc(var(--f) * 1.65); padding: 0; background: #251f3e; border-radius: 20px; text-align: left; -webkit-user-select: none; user-select: none; }
+.fiche.fiche:hover { background: #302850; }
+.fiche[aria-pressed=true] { background: #251f3e !important; color: #fff !important; box-shadow: inset 0 0 0 4px var(--feu); }
+.fiche .dedans.dedans { width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; }
+.fiche .tete { display: grid; grid-template-columns: 72px 1fr; gap: 14px; align-items: center; }
+.fiche .im { aspect-ratio: 4 / 5; border-radius: 10px; border: 2px solid #6f6d66; font-size: 22px; } .fiche .im.visage { background-position: 50% 20%; }
+.fiche .nom { font-size: clamp(17px, 1.45vw, 22px); line-height: 1.1; } .fiche .nom i { font-style: normal; font-weight: 600; font-size: 13px; opacity: .8; }
+.fiche .who { text-wrap: balance; font-size: 14px; line-height: 1.2; margin-top: 3px; }
+.fiche .cat { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 6px; font-size: 13px; line-height: 1.2; color: #ffd23f; }
+.niveau { padding: 2px 10px 3px; border-radius: 999px; font-weight: 700; color: #fff; background: #686d76; }
+.niveau-pro { background: #b3261e; } .niveau-elite { background: #b84d1b; } .niveau-cat1 { background: #8f6a0f; } .niveau-cat2 { background: #2f7d3c; } .niveau-cat3 { background: #1f766c; } .niveau-cat4 { background: #2f6ca6; }
+.fiche .toile { flex: 1 1 0; min-height: 0; display: block; } .fiche .gs-radar { width: 100%; height: 100%; display: block; overflow: visible; } .fiche .gr-dot { stroke: none; } .fiche .gr-val { font-size: inherit; fill: inherit; }
+.fiche .puissances { display: grid; gap: 6px; }
+.fiche .rang { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(max-content, 1fr); gap: 10px; }
+.fiche .rang > span { display: grid; white-space: nowrap; font-variant-numeric: tabular-nums; } .fiche .rang small { font-size: 13px; line-height: 1.15; color: rgba(255, 255, 255, .78); } .fiche .rang b { font-size: 18px; line-height: 1.2; overflow-wrap: normal; }
+.fiche .rang .mis :is(b, small) { color: #ffd23f; }
+.choix.large > .credit { margin: 6px 0 0; font-size: 12px; line-height: 1.2; text-align: right; opacity: .8; }
+/* fiche moins haute : chaque valeur sur la ligne de son nom */
+@container fiche (max-height: 470px) {
+  .fiche .dedans.dedans { gap: 7px; padding: 12px 14px; } .fiche .tete { grid-template-columns: 56px 1fr; } .fiche .puissances { gap: 3px; }
+  .fiche .rang > span { display: flex; align-items: baseline; gap: 5px; } .fiche .rang b { font-size: 16px; }
+}
+@container fiche (max-height: 470px) and (max-width: 330px) { .fiche .dedans.dedans { padding: 11px 12px; } .fiche .rang { gap: 6px; } .fiche .rang > span { gap: 4px; } .fiche .rang small { font-size: 12px; } .fiche .rang b { font-size: 14.5px; } }
+@container fiche (max-height: 340px) and (max-width: 400px) { .fiche .dedans.dedans { gap: 4px; } .fiche .tete { grid-template-columns: 46px 1fr; } .fiche .cat { margin-top: 3px; } .fiche .puissances { gap: 0; } }
+/* fiche en largeur (téléphone couché) : la toile à côté */
+@container fiche (max-height: 330px) and (min-width: 401px) {
+  .fiche .dedans.dedans { display: grid; grid-template: "tete toile" auto "corps toile" auto "force toile" auto / minmax(0, 1fr) minmax(0, 1.08fr); align-content: space-evenly; gap: 3px 12px; padding: 7px 12px; }
+  .fiche .tete { grid-area: tete; grid-template-columns: 38px 1fr; gap: 9px; } .fiche .im { font-size: 15px; } .fiche .nom { font-size: 16px; } .fiche .who { font-size: 12px; margin-top: 1px; } .fiche .cat { font-size: 12px; margin-top: 2px; } .niveau { padding: 0 8px 1px; }
+  .dedans > .rang { grid-area: corps; } .fiche .puissances { grid-area: force; gap: 3px; } .fiche .toile { grid-area: toile; align-self: stretch; }
+  .fiche .rang { gap: 6px; } .fiche .rang > span { display: grid; } .fiche .rang small { font-size: 11.5px; line-height: 1.05; } .fiche .rang b { font-size: 14.5px; line-height: 1.1; }
+}
+@container fiche (max-height: 240px) and (min-width: 401px) { .fiche .dedans.dedans { padding-block: 5px; gap: 1px 12px; } .fiche .who { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .fiche .puissances { gap: 1px; } }
+
+/* fenêtre peu haute : la phrase laisse sa place à la fiche */
+@media (min-height: 521px) and (max-height: 720px) { .choix.large > .dire, .choix.large > .credit { display: none; } .choix.large h1 { margin-bottom: 8px; } }
+/* téléphone couché : le titre laisse sa place */
+@media (max-height: 520px) {
+  .rangs { margin-bottom: 6px; gap: 6px; }
+  .choix.large { padding-top: 0; } .choix.large > :is(h1, p) { display: none; }
+  .op.carrousel { --f: clamp(430px, 56vw, 500px); padding-block: 2px; }
+  .large .rangs { flex-wrap: nowrap; overflow: auto hidden; scrollbar-width: none; } .filtre { flex: none; min-height: 42px; padding-left: 10px; font-size: 13px; border-width: 1px; } .choix.large .cherche { flex: 1 0 118px; min-height: 42px; padding: 0 10px; font-size: 14px; }
+}
+/* téléphone debout */
+@media (max-width: 700px) and (min-height: 521px) {
+  .choix.large { padding-top: 6px; } .choix.large > :is(h1, p) { display: none; }
+  .op.carrousel { --f: min(80vw, 350px); gap: 6px; }
+  .filtres { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .filtre { min-height: 44px; } .choix.large .cherche { min-width: 0; min-height: 44px; padding: 0 11px; font-size: 15px; }
+}

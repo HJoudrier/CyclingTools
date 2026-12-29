@@ -1,5 +1,5 @@
 /* author : Hugo Joudrier-Faure */
-/* Tests de la maquette 3D d'un parcours (Commun/js/ui/route-relief.js) et des carrousels de l'écran de jeu : coureurs (Jouer/jouer-fiches.js), parcours (Jouer/jouer-parcours.js). */
+/* Tests de la maquette 3D d'un parcours (Commun/js/ui/route-relief.js) et des carrousels de l'écran de jeu : athlètes (Commun/js/ui/athletes.js), parcours (Jouer/jouer-parcours.js). */
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -13,7 +13,7 @@ require(file('Commun/js/ui/route-thumb.js'));
 require(file('Commun/js/ui/route-relief.js'));
 require('./piste.js');
 require(file('Commun/donnees/world-tour/index.js'));
-for (const f of ['Commun/js/core/library.js', 'Commun/js/core/lib-cache.js', 'Commun/js/engine/gear-kit.js', 'Commun/js/jeu/partie.js', 'Commun/js/jeu/world-tour.js', 'Jouer/jouer-filtres.js', 'Jouer/jouer-fiches.js', 'Jouer/jouer-parcours.js']) require(file(f));
+for (const f of ['Commun/js/core/library.js', 'Commun/js/core/lib-cache.js', 'Commun/js/engine/gear-kit.js', 'Commun/js/jeu/partie.js', 'Commun/js/jeu/world-tour.js', 'Commun/js/ui/athletes-filtres.js', 'Commun/js/ui/athletes.js', 'Jouer/jouer-parcours.js']) require(file(f));
 const R = PYR.routeRelief;
 const profileOf = (seg) => { const p = makeProfile(seg); return { n: p.n, length: p.length, lat: p.lat, lng: p.lng, ele: p.ele, hasEle: true }; };
 const col = profileOf([{ len: 3000, grade: 0.01 }, { len: 9000, grade: 0.08 }, { len: 6000, grade: -0.06 }]);
@@ -57,12 +57,12 @@ test('maquette : au plus neuf tuiles d\'altitude, qui couvrent le cadre', () => 
 });
 
 test('écran de jeu : maquette et carrousel sont chargés et branchés ; quitter le choix rend la carte graphique', () => {
-  const boot = read('Commun/js/boot.js'), J = read('Jouer/jouer.js'), Pi = read('Jouer/jouer-piste.js'), F = read('Jouer/jouer-fiches.js'), V = read('Commun/js/ui/route-relief.js');
+  const boot = read('Commun/js/boot.js'), J = read('Jouer/jouer.js'), Pi = read('Jouer/jouer-piste.js'), F = read('Commun/js/ui/athletes.js'), V = read('Commun/js/ui/route-relief.js');
   const app = boot.slice(boot.indexOf("jouer: { dir: 'Jouer'")).split('\n')[0];
-  assert.ok(app.indexOf('route-relief.js') > 0 && app.indexOf('jouer-fiches.js') < app.indexOf("'Jouer/jouer.js'"));
+  assert.ok(app.indexOf('route-relief.js') > 0 && app.indexOf('ui/athletes.js') < app.indexOf("'Jouer/jouer.js'"));
   assert.match(J, /if \(!pr\) \{ if \(M3\.box\) closeRelief\(\); return; \}/); assert.match(J, /showroom\(\); relief\(\);/);
   assert.match(V, /gl\.dispose\(\); gl\.forceContextLoss\(\)/);
-  assert.equal((J.match(/kind: 'carrousel'/g) || []).length, 1, 'un seul choix de coureurs, sur route comme sur piste'); assert.doesNotMatch(Pi, /carrousel'/);
+  assert.equal((J.match(/kind: 'athletes'/g) || []).length, 1, 'un seul choix de coureurs, sur route comme sur piste'); assert.doesNotMatch(Pi, /athletes'/);
   assert.match(F, /radarSvg\(s\)/); assert.match(F, /NEAR = 5/, 'les fiches lointaines attendent');
 });
 
@@ -110,13 +110,13 @@ test('cartes des parcours : les pastilles ne se touchent pas, restent dans la ca
 
 test('choix du parcours : un carrousel partout, les étapes dans leur épreuve, le dernier choix gagne', () => {
   const J = read('Jouer/jouer.js'), Q = read('Jouer/jouer-parcours.js'), Pi = read('Jouer/jouer-piste.js'), boot = read('Commun/js/boot.js');
-  assert.match(boot, /'Jouer\/jouer-fiches\.js', 'Jouer\/jouer-parcours\.js'/);
+  assert.match(boot, /'Commun\/js\/ui\/athletes\.js', 'Jouer\/jouer-parcours\.js'/);
   assert.equal((Q.match(/kind: 'bande', vue/g) || []).length, 3); assert.match(Pi, /kind: 'bande'/);
   assert.match(Q, /if \(S\.busy !== key\) return;/); assert.match(J, /Par\.whole\(it\)/);
 });
 
 test('éditeur : une page à part, ouverte depuis l’accueil et le menu du site ; le jeu ne crée et ne modifie rien', () => {
-  const boot = read('Commun/js/boot.js'), page = read('Editeur/index.html'), E = read('Editeur/editeur.js'), game = ['jouer', 'jouer-parcours', 'jouer-fiches', 'jouer-reglages'].map((f) => read(`Jouer/${f}.js`)).join('');
+  const boot = read('Commun/js/boot.js'), page = read('Editeur/index.html'), E = read('Editeur/editeur.js'), game = ['Jouer/jouer', 'Jouer/jouer-parcours', 'Jouer/jouer-reglages', 'Commun/js/ui/athletes'].map((f) => read(`${f}.js`)).join('');
   assert.match(boot, /'Commun\/js\/engine\/forge\.js', 'Editeur\/editeur-valeurs\.js', 'Editeur\/editeur-courbes\.js', 'Editeur\/editeur-athlete\.js', 'Commun\/js\/ui\/route-draft\.js', 'Editeur\/editeur\.js'/);
   assert.match(boot, /trace: \{.*'Commun\/js\/ui\/route-draft\.js', \.\.\.TRACE\]/); assert.match(boot, /\n +\.\.\.TRACE, 'PaceYourRide\/js\/rider-physio\.js'/); assert.match(E, /PYR\.routeDraft\.begin\(/);      // une seule page trace les parcours
   const trace = read('PaceYourRide/parcours.html'); assert.match(trace, /atelier\.css[\s\S]*parcours-editeur\.css/); assert.match(trace, /class="nav-editeur"[\s\S]*id="grade-legend"[\s\S]*id="draft-foot"/);      // avec l'habillage de l'Éditeur
@@ -131,7 +131,7 @@ test('éditeur : une page à part, ouverte depuis l’accueil et le menu du site
 });
 
 test('coureurs : les cases décochées se cumulent ; un coureur de la bibliothèque roule sur route et sur piste', () => {
-  const { GROUPS, match, blank, active } = PYR.jouerFiltres, K = PYR.pistards;
+  const { GROUPS, match, blank, active } = PYR.filtres, K = PYR.pistards;
   assert.deepEqual(GROUPS.map((x) => x.id), ['sexe', 'discipline', 'categorie', 'profil']);
   const only = (o) => { const F = blank(); for (const id of Object.keys(o)) F.off[id] = GROUPS.find((g) => g.id === id).opts().map(([v]) => v).filter((v) => ![].concat(o[id]).includes(v)); return F; };
   const road = PYR.pros.all().map((it) => ({ rider: it.data.rider, wt: true, road: it, track: K.twin(it.id) })), track = K.all().filter((k) => !k.road).map((k) => ({ rider: k.data.rider, track: k })), all = road.concat(track);
@@ -151,7 +151,7 @@ test('coureurs : les cases décochées se cumulent ; un coureur de la bibliothè
 });
 
 test('coureurs : les seuils se lisent comme la fiche, et le bout d\'un curseur ne coupe personne', () => {
-  const { SORTS, POWERS, SPANS, match, blank, bounds, crit, read } = PYR.jouerFiltres;
+  const { SORTS, POWERS, SPANS, match, blank, bounds, crit, read } = PYR.filtres;
   const all = PYR.pros.all().map((it) => ({ name: it.name, fiche: { rider: it.data.rider, wt: true, road: it } })), keep = (k, id, v) => all.filter((o) => match(o.fiche, Object.assign(blank(), { [k]: { [id]: v } })));
   const ids = SORTS.filter((x) => x.note).map((x) => x.id).concat(POWERS, SPANS);
   assert.equal(ids.length, 14);
@@ -167,7 +167,7 @@ test('coureurs : les seuils se lisent comme la fiche, et le bout d\'un curseur n
 });
 
 test('coureurs : le tri suit deux critères, chacun dans son sens ; une valeur inconnue passe à la fin', () => {
-  const { SORTS, sort } = PYR.jouerFiltres, K = PYR.pistards;
+  const { SORTS, sort } = PYR.filtres, K = PYR.pistards;
   const all = PYR.pros.all().map((it) => ({ name: it.name, fiche: { rider: it.data.rider, wt: true, road: it } })).concat(K.all().map((k) => ({ name: k.name, fiche: { rider: k.data.rider, track: k } })));
   for (const s of SORTS) for (const up of [true, false]) {
     const l = sort(all, [{ by: s.id, up }]).map(s.of);

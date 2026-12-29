@@ -7,7 +7,7 @@
  *   - une course se montre toujours en entier : quand on n'en court que les 50 ou 20 derniers kilomètres, le reste est gris, sur la carte comme sur la maquette.
  * J : { S, h, svg, ico, set, open, render, segments, sources, profile, info, view, clean, keep, fmt } prêtés par jouer.js.
  *   const Par = PYR.jouerParcours(J) ; Par.panel() → l'écran du choix (kind: 'bande') ; Par.whole(item) → { it, from (m) } : la course entière et le départ choisi ;
- *   Par.card(o), Par.start, Par.step… : le carrousel (PYR.carrousel, jouer-fiches.js). */
+ *   Par.card(o), Par.start, Par.step… : le carrousel (PYR.carrousel, Commun/js/ui/athletes.js). */
 (function (PYR) {
   'use strict';
 
@@ -139,7 +139,7 @@
     function points(it, on) {
       const pr = J.profile(it), cps = pr && PYR.classif.fromList(it.data.checkpoints, pr);
       if (!cps || !PYR.classif.active(cps)) return null;
-      return h('button', { type: 'button', class: 'filtre ouvre', 'aria-haspopup': 'dialog', onclick: (e) => { const b = e.currentTarget; PYR.jouerFiltres.sheet(title(on), [
+      return h('button', { type: 'button', class: 'filtre ouvre', 'aria-haspopup': 'dialog', onclick: (e) => { const b = e.currentTarget; PYR.filtres.sheet(title(on), [
         h('p', null, [cps.some((c) => c.est) ? 'Positions de la vraie course, sauf celles marquées «\u00a0position estimée\u00a0».' : 'Positions de la vraie course.', PYR.classif.hasPurse(cps) ? 'Primes versées aux premiers de chaque passage' + (cps.every((c) => c.eur) ? '.' : ' ; un tiret : montant introuvable.') : 'Montant des primes introuvable pour cette course.',
           cps.every((c) => c.type === 'finish' || c.hors || c.pts) ? '' : 'Barème de points du jeu quand celui de la course n’est pas connu.'].filter(Boolean).join(' ')),
         PYR.classifView.sheet(cps)], () => b.focus({ preventScroll: true })); } }, 'Sprints et côtes');

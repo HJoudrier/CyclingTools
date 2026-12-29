@@ -258,7 +258,7 @@ EGY|Ebtissam Mohamed||||f|40
   function item(r) {
     if (!cache.has(r.id)) {
       const ty = TYPES[r.type], ov = overrides.get(r.id), road = ov ? null : roadOf(r), rider = ov ? ov.data.rider : road ? merge(road.data.rider, r) : build(r);
-      cache.set(r.id, { id: r.id, name: r.name, savedAt: ov ? ov.savedAt : 0, data: { rider }, edited: !!ov, piste: true, road: road ? road.id : '',
+      cache.set(r.id, { id: r.id, name: r.name, savedAt: ov ? ov.savedAt : 0, data: { rider }, edited: !!ov, libId: ov ? ov.id : '', piste: true, road: road ? road.id : '',
         pro: { nat: r.nat, team: r.nat, teamName: NATIONS[r.nat][0], sex: r.sex, type: r.type, typeLabel: ty.label, level: r.level, wkg: round((Number(rider.cp) || Number(rider.ftp)) / rider.weight, 2), p5: Math.round((rider.records && rider.records[5]) || rider.pmax || 0) } });
     }
     return cache.get(r.id);

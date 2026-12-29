@@ -70,15 +70,30 @@
       p5Kg: a.mmp(300) / kg, p1Kg: a.mmp(60) / kg, p1: a.mmp(60), p30s: a.mmp(30), p15s: a.mmp(15), p5s: a.mmp(5),
       pmax: a.pmax, pmaxKg: a.pmax / kg,
       wPrime: a.w0 / 1000, wPrimeKg: a.w0 / 1000 / kg,
-      cp: a.cp,
+      cp: a.cp, cpKg: a.cp / kg, cp1: Math.min(0.95 * a.cp, card ? card.cp1 : 0.75 * a.cp),
       vo2: card ? card.vo2max : 0, slow: card ? card.fI : 55, buffer: card ? card.buffer : 1,
     };
     // CdA du corps seul (taille, poids ; ou valeurs saisies sur la page Athlète), sans vélo ni tenue : route, sprint (hors selle) et chrono
     const c = PYR.physics.bodyCda(r);
     m.cdaRoad = c.road; m.cdaSprint = c.sprint; m.cdaTT = c.tt;
+    m.cpCda = a.cp / m.cdaRoad;                // ce que montre la fiche
     m.wCdaRoad = a.ftp / m.cdaRoad; m.wCdaTT = a.ftp / m.cdaTT;
     m.wCdaSprint = m.p15s / m.cdaSprint;       // la puissance sur 15 s par m² de CdA : à puissance égale, un petit gabarit sprinte plus vite
     return m;
+  }
+
+  /**
+   * Les valeurs écrites sur la fiche d'un athlète, rang par rang : [[clé, nom, valeur], …]. Le gabarit va au-dessus de la toile, les puissances dessous. m : metrics(rider).
+   * CP1 : le premier seuil (saisi, sinon estimé) ; CP2 : la puissance critique, en watts, par kilo et par m² de CdA (corps seul, position route).
+   */
+  function facts(rider, m) {
+    const f = PYR.util.fmt, born = PYR.util.ageFrom(rider.birthDate), age = born !== null ? born : Number(rider.age) || 0, cm = Number(rider.height) || 0;
+    return [
+      [['age', 'Âge', age ? `${age} ans` : '—'], ['taille', 'Taille', cm ? `${f(cm, 0)} cm` : '—'], ['poids', 'Poids', `${f(m.kg, m.kg % 1 ? 1 : 0)} kg`]],
+      [['cp', 'CP2', `${f(m.cp, 0)} W`], ['wprime', 'W′', `${f(m.wPrime, 1)} kJ`], ['pmax', 'Pmax', `${f(m.pmax, 0)} W`]],
+      [['wkg', 'CP2', `${f(m.cpKg, 2)} W/kg`], ['cda', 'CP2', `${f(m.cpCda, 0)} W/CdA`]],
+      [['cp1', 'CP1', `${f(m.cp1, 0)} W`], ['ftp', 'FTP', `${f(m.ftp, 0)} W`]],
+    ];
   }
 
   /**
@@ -134,5 +149,5 @@
     return { scores: out, division: div, chosen: !!chosen, auto: d.division, ratio: d.ratio, metrics: raw, best, profile: CATEGORIES.find((c) => c.id === best[0]).label };
   }
 
-  PYR.riderRadar = { CATEGORIES, DIVISIONS, REF, scores, division, metrics, sc };
+  PYR.riderRadar = { facts, CATEGORIES, DIVISIONS, REF, scores, division, metrics, sc };
 })(globalThis.PYR = globalThis.PYR || {});

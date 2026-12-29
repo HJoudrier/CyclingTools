@@ -48,7 +48,7 @@
     },
     athlete() {
       const on = H.hasData('athlete', S.p), r = full(S.p).rider, name = on ? r.name || 'Athlète sans nom' : 'Profil par défaut';
-      return { label: 'Athlète', name, say: `${fmt(r.weight, r.weight % 1 ? 1 : 0)} kg, ${fmt(r.ftp)} W au seuil`, letters: on ? initials(name) : 'Toi', photoSrc: r.avatar, photo: !r.avatar && PYR.pros && PYR.pros.idOfName(name) ? name : '', face: true, todo: !on };
+      return { label: 'Athlète', name, say: `${fmt(r.weight, r.weight % 1 ? 1 : 0)} kg, ${fmt(r.ftp)} W au seuil`, letters: on ? initials(name) : 'Toi', photoSrc: r.avatar, photo: !r.avatar && PYR.athletes.known(name) ? name : '', face: true, todo: !on };
     },
     velo() { const st = full(S.p), o = mounted(st, 'frame'), w = mounted(st, 'wheels'); return { label: 'Vélo', name: st.bike.name || (o ? o.name : cut(label(Ph.FRAMES, st.bike.frame))), say: [st.bike.name && o ? o.name : w ? w.name : cut(label(Ph.WHEELS, st.bike.wheels)), `${fmt(st.bike.weight, 1)} kg`].join(', '), img: thumb(o || Kit.options(partOf('frame'))[0], st), clair: true }; },
     tenue() { const st = full(S.p), o = mounted(st, 'clothing'), c = mounted(st, 'helmet'); return { label: 'Tenue', name: st.rider.outfitName || (o ? o.name : cut(label(Ph.CLOTHING, st.rider.clothing))), say: c ? (/^casque/i.test(c.name) ? c.name : `Casque ${c.name.toLowerCase()}`) : cut(label(Ph.HELMETS, st.rider.helmet)), img: thumb(o || Kit.options(partOf('clothing'))[0], st), clair: true }; },
@@ -237,6 +237,21 @@
       link('Prévisions, pour le jour et l’heure du départ', `${H.PAGE.perf}?focus=w-start-perf`), link('Écrire la météo du parcours à la main', `${H.PAGE.route}#meteo`)] };
   }
 
+  /* ---------- athlète : la même page que dans l'écran de jeu (athletes.js) ---------- */
+
+  const Ath = PYR.athletes();
+  function athletePage() {
+    const rows = PYR.athletes.rows({ lib: H.readLibrary().athletes, project: H.hasData('athlete', S.p) ? H.itemOf('current') : null, id: H.hasData('athlete', S.p) ? 'current' : '' });
+    return { rows, pick: (id) => { if (id) H.chooseAthlete(id); }, tool: { text: 'Créer ou modifier', on: false, act: () => gestures(rows.find((o) => o.on)) } };
+  }
+  /** Créer un athlète, modifier, dupliquer ou retirer celui qui est choisi. */
+  function gestures(o) {
+    const it = o && o.id && H.itemOf(o.id), go = (url) => () => H.goTo(url), list = [['Nouvel athlète', 'Son nom, son gabarit et sa FTP', H.addAthlete]];
+    if (it) for (const a of H.athleteActions(it)) list.push([a.label.replace(/^\S+ /, '') + ` « ${it.name} »`, { M: 'Son profil complet, sur la page Athlète', D: 'Une copie dans ta bibliothèque', S: 'Il quitte ta bibliothèque', R: 'Son profil d’origine revient' }[a.label.split(' ')[1][0]], a.fn]);
+    list.push(['Importer mes sorties', 'Pour lire tes records de puissance', go(`${H.PAGE.rider}#importer`)]);
+    const box = PYR.filtres.sheet('Créer ou modifier', h('div', { class: 'gestes' }, list.map(([t, s, fn]) => h('button', { type: 'button', onclick: () => { box.close(); fn(); } }, h('b', null, t), h('small', null, s)))), () => { const b = $('.outil'); if (b) b.focus({ preventScroll: true }); });
+  }
+
   /* ---------- la scène, derrière : le parcours en maquette, ou le cycliste équipé ---------- */
 
   /** La place libre : le vide laissé au-dessus de la ligne sur un téléphone debout, la droite de l'écran sinon. */
@@ -295,12 +310,12 @@
 
   const PAGE = {
     parcours: () => ({ title: 'Choisis ton parcours', hosts: 'hm-carousel', links: [['Modifier ce parcours', H.PAGE.route]] }),
-    athlete: () => ({ title: 'Choisis ton athlète', hosts: 'hm-athlete-car', links: [['Modifier cet athlète', H.PAGE.rider], ['Importer mes sorties', `${H.PAGE.rider}#importer`]] }),
-    velo: () => gearPage('velo'), tenue: () => gearPage('tenue'), position: () => gearPage('position'), cda: valuePage, meteo: weatherPage,
+    athlete: athletePage, velo: () => gearPage('velo'), tenue: () => gearPage('tenue'), position: () => gearPage('position'), cda: valuePage, meteo: weatherPage,
   };
 
   function render() {
-    const box = $('#choix'), home = !S.tab, body = document.body.classList;
+    const box = $('#choix'), home = !S.tab, body = document.body.classList, ath = S.tab === 'athlete';
+    body.toggle('athletes', ath); if (!ath) box.classList.remove('large');
     body.toggle('resume', home); body.toggle('page', !home);
     $('#pj-tete').hidden = home; $('#hm-plan').hidden = !home;
     if (home) {
@@ -308,6 +323,10 @@
       D.clear(box); box.dataset.vue = '';
       box.append(h('div', { class: 'place' }), h('h1', { id: 'hm-titre' }, 'Pace Your Ride'), Line.list());
       const b = k && $(`.pas[data-k="${k}"]`); if (b) b.focus({ preventScroll: true });
+    } else if (ath) {
+      const first = box.dataset.vue !== 'athletes';
+      Ath.draw(box, PAGE.athlete());
+      if (first) $('#choix h1').focus({ preventScroll: true });
     } else {
       const v = PAGE[S.tab](), same = box.dataset.vue === S.tab, list = $('#choix .op'), top = same && list ? (S.top === 0 ? 0 : list.scrollTop) : 0, chips = same && $('#choix .puces'), left = chips ? chips.scrollLeft : 0;
       S.top = null;
@@ -341,7 +360,9 @@
   $('#retour').addEventListener('click', home); $('#valider').addEventListener('click', home); $('#hm-plan').addEventListener('click', plan);
   window.addEventListener('hashchange', follow); window.addEventListener('message', onRider);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.tab && !e.defaultPrevented && !document.querySelector('dialog[open]') && document.activeElement.tagName !== 'INPUT') home(); });
-  window.addEventListener('resize', () => { if (R3.view) R3.view.state.dirty = true; rider(); });
+  // les flèches font défiler les athlètes, comme dans l'écran de jeu
+  document.addEventListener('keydown', (e) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!d || S.tab !== 'athlete' || e.altKey || e.ctrlKey || e.metaKey || document.querySelector('dialog[open]') || /^(INPUT|SELECT)$/.test(document.activeElement.tagName)) return; e.preventDefault(); Ath.step(d); });
+  window.addEventListener('resize', () => { if (R3.view) R3.view.state.dirty = true; rider(); if (S.tab === 'athlete') Ath.sync(); });
   S.tab = PAGES.includes(location.hash.slice(1)) ? location.hash.slice(1) : '';
   H.watch((p) => { S.p = p; render(); });
 
