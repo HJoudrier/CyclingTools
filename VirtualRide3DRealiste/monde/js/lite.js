@@ -18,7 +18,8 @@ import { PhotoCamera, NITS } from './post/photo.js';
 import { ScaleGovernor } from './post/dynres.js';
 import { settings } from './quality.js';
 import { ANIME } from './style.js';
-import { ANIME_FAST, ANIME_FINAL, animeExpose } from './anime.js';
+import { ANIME_FAST, ANIME_FINAL, animeExpose, skyNow } from './anime.js';
+import { PaintedLens, PEINT_FINAL } from './post/peint.js';
 import { ENV_LITE, LIGHT_LITE, objectLit } from './mat-lite.js';
 import { RELIEF_GLSL } from './shadow-relief.js';
 
@@ -93,7 +94,7 @@ void main() {
   vGain = uWhite * (textureLod(tEye, vec2(0.5), 0.0).r * 4.0 * (1.0 - uVig * smoothstep(0.35, 1.15, length((uv - 0.5) * vec2(uAspect, 1.0)))));
 }
 `;
-const FINAL_FRAG = GRADE_GLSL + (ANIME ? ANIME_FAST : '') + /* glsl */`
+const FINAL_FRAG = GRADE_GLSL + (ANIME ? ANIME_FAST + '#ifdef PEINT\n' + PEINT_FINAL + '#endif\n' : '') + /* glsl */`
 uniform sampler2D tSrc, tHalo;
 uniform vec2 uTexel;
 uniform float uFrameN, uSharp;
@@ -194,12 +195,13 @@ export class LiteEngine extends Engine {
     this.grade = new Grade(this);
     this.compositeMat = { uniforms: { uDebug: { value: 0 } } };   // les outils de mise au point la cherchent
     const T = () => ({ value: new THREE.Vector2() });
+    this.peint = ANIME && this.Q.paint ? new PaintedLens(this) : null;      // rayons peints et flou du fond : Haute et Ultra du style animé
     this.halo = this.pass(BLOOM_FRAG, { tSrc: { value: this.rtScene.texture }, uTexel: T() });
     this.eye = this.pass(EYE_FRAG, { tSrc: { value: this.rtHalo.texture }, uKey: { value: 0.18 }, uMix: { value: 1 } }, { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
     this.finalMat = this.pass(FINAL_FRAG, {
       tSrc: { value: this.rtScene.texture }, tHalo: { value: this.rtHalo.texture }, tGrade: { value: this.grade.texture }, tEye: { value: this.rtEye.texture },
-      uTexel: T(), uWhite: { value: this.white }, uAspect: { value: 1.78 }, uVig: { value: 0.28 }, uFrameN: { value: 0 }, uSharp: { value: 0.35 }, uFast: { value: 0 },
-    }, { vertexShader: FINAL_VERT });
+      uTexel: T(), uWhite: { value: this.white }, uAspect: { value: 1.78 }, uVig: { value: 0.28 }, uFrameN: { value: 0 }, uSharp: { value: 0.35 }, uFast: { value: 0 }, ...(this.peint && this.peint.u),
+    }, { vertexShader: FINAL_VERT, defines: this.peint ? { PEINT: 1 } : {} });
     this.grid = new THREE.PlaneGeometry(2, 2, 24, 24).deleteAttribute('normal');   // mêmes attributs que le triangle de prepareShaders : un seul programme
   }
 
@@ -288,6 +290,7 @@ export class LiteEngine extends Engine {
     this.shared.uRes.value.set(W, H);
     this.rtScene.setSize(W, H);
     this.rtHalo.setSize(Math.max(2, W >> 2), Math.max(2, H >> 2));
+    if (this.peint) this.peint.setSize(W, H);
     this.haloLost = true;   // taille changée : contenu perdu, à refaire dès cette image (sinon un éclair sombre)
     this.halo.uniforms.uTexel.value.set(1.5 / W, 1.5 / H);
     this.finalMat.uniforms.uTexel.value.set(1 / W, 1 / H);
@@ -325,12 +328,14 @@ export class LiteEngine extends Engine {
     this._expose(dt);
     if (!ANIME) this.grade.update(dt, this.cut);
     if (this.stereo) { this._stereo(dt); return; }
+    if (this.peint) { if (this.atmo) this.peint.prepare(cam, skyNow(), this.atmo.sunDir || this.atmo.lightDir, this.photo); else this.peint.off(); }
     // toute la scène en une passe (les ombres sont dessinées juste avant par three.js)
     r.shadowMap.needsUpdate = true;
     cam.layers.enable(0); cam.layers.enable(1);
     r.setClearColor(0x000000, 0);
     r.setRenderTarget(this.csm ? this.csm.atlas : this.rtScene);
     r.render(this.scene, cam);
+    if (this.peint) this.peint.draw();
     // halo et mesure de l'image : une image sur deux et une sur six ; à cette échelle, le retard ne se voit pas
     if (ctx.cut || this.haloLost || this.frame % 2 === 0) { this.draw(this.halo, this.rtHalo); this.haloLost = false; }
     this._eyeT = (this._eyeT || 0) + dt;
@@ -353,6 +358,7 @@ export class LiteEngine extends Engine {
   setStereo(s) {
     const was = this.stereo;
     this.stereo = s;
+    if (s && this.peint) this.peint.off();
     this.finalMat.uniforms.uFast.value = 0;                 // pas de traits de vitesse dans un casque : ils gêneraient le regard
     this.finalMat.uniforms.uVig.value = s ? 0 : 0.28;      // assombrir les coins de chaque œil se verrait au milieu de l'image
     if (s) {
