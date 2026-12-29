@@ -207,6 +207,7 @@
   }
 
   /* ---------- construction ---------- */
+  const HR_TITLE = { model: 'Fréquence cardiaque, estimée d\'après ton effort', cardio: 'Fréquence cardiaque, mesurée par ton capteur', trainer: 'Fréquence cardiaque, mesurée et relayée par ton home trainer' };
   function build() {
     // en bas au centre, sans cadre : pente, FC, puissance en grand, vitesse, distance ; la pente ouvre le profil, la distance change de sens
     const info = (id, title, ico, unit, onclick) => {
@@ -220,7 +221,7 @@
     E.gradeBtn = info('grade', 'Pente à ta position : afficher ou masquer le profil d\'élévation', icon(ICON.grade), ['pente', icon(ICON.up, 'h3-more-ico')], () => toggleProfile());
     E.togoBtn = info('togo', 'Distance', E.togoIco, [E.togoUnit], () => { store.set('ui.hudDist', distDone() ? 'rest' : 'done'); update(true); });
     E.prof = h('div', { class: 'h3-prof h3-w-grade', hidden: true, role: 'img', 'aria-label': 'Profil d\'élévation du parcours' });
-    E.infos = h('div', { class: 'h3-infos' }, h('div', { class: 'h3-infos-row' }, E.gradeBtn, info('hr', 'Fréquence cardiaque', E.heart, ['bpm']),
+    E.infos = h('div', { class: 'h3-infos' }, h('div', { class: 'h3-infos-row' }, E.gradeBtn, info('hr', HR_TITLE.model, E.heart, ['bpm']),
       info('power', 'Puissance', icon(ICON.bolt, 'h3-bolt'), ['W', E.draft]), info('speed', 'Vitesse', icon(ICON.speed), ['km/h']), E.togoBtn));
     buildDials();
     // en haut à gauche : la place ; en équipe, le coureur piloté ; en option, temps, prochain point, météo
@@ -552,6 +553,8 @@
 
   function renderInfos(s) {
     txt(E.hr, Number.isFinite(s.hrBpm) ? fmt(s.hrBpm, 0) : '–');
+    const said = HR_TITLE[s.hrFrom] || HR_TITLE.model, cell = E.hr.closest('.h3-info');
+    if (cell.title !== said) cell.title = said;
     txt(E.power, fmt(s.p, 0));
     E.power.classList.toggle('cap', !!s.capped);
     E.power.classList.toggle('long', s.p >= 999.5);

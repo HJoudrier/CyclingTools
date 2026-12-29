@@ -79,6 +79,8 @@
 
   /** Comment tu participes (presence.js) : avatar (barre de puissance) ou home-trainer (watts mesurés). Le GPS n'est plus proposé ici : on roule pour de vrai avec le Compteur,
    *  qui rejoint la partie ; un ancien réglage « route » redevient avatar. */
+  /** Fréquence cardiaque mesurée par un capteur (game-source.js), null s'il n'y en a pas. */
+  const pulseOf = () => (source() === 'trainer' && PYR.gameSource ? PYR.gameSource.pulse() : null);
   function source() { if (teamOn()) return 'avatar'; const k = PYR.presence ? PYR.presence.normKind(store.state.game.source) : 'avatar'; return k === 'road' ? 'avatar' : k; }
 
   /** Vitesse du temps choisie : ×1 en direct et pour un cycliste réel (home-trainer, route), qui pédale en temps réel. */
@@ -1251,7 +1253,7 @@
         const fs = me.fuel ? Fu.status(me.fuel) : null;
         const mates = new Map();
         if (G.team) for (const r of G.team.own) mates.set(r.id, { e: r.fuel ? Fu.status(r.fuel).energy : undefined, w: r.st.wbal / Math.max(1, PYR.sim.w0Of(r.ctx, r.st)) });
-        G.feel = { at: nowMs, hr: fs && Number.isFinite(fs.hr) ? fs.hr : undefined, e: fs ? fs.energy : undefined, mates };
+        G.feel = { at: nowMs, hr: (pulseOf() || {}).bpm || (fs && Number.isFinite(fs.hr) ? fs.hr : undefined), e: fs ? fs.energy : undefined, mates };
       }
       const mate = (id) => G.feel.mates.get(id), sex = G.team ? me.sex : store.state.rider.sex === 'f' ? 'f' : 'm';   // en équipe, celui du coureur piloté
       PYR.view3d.publish({
@@ -1479,7 +1481,7 @@
       const x = G.hudx, me = G.me, st = G.st, ctx = G.ctx;
       if (!x || !me || !st || !ctx) return null;
       const kc = st.capK > 0 ? st.capK : 1;
-      const fs = me.fuel ? Fu.status(me.fuel) : null;
+      const fs = me.fuel ? Fu.status(me.fuel) : null; const pulse = pulseOf();
       return {
         v: st.v * 3.6, p: G.lastP || 0, capped: !!st.capped, grade: x.grade, t: st.t, s: st.s, rest: Math.max(0, ctx.course.length - st.s),
         rank: x.sd ? x.sd.rank : 0, total: x.sd ? x.sd.total : 0,
@@ -1518,7 +1520,8 @@
         // vent au cycliste (conditions de la seconde écoulée) : vitesse du vent, direction où il souffle dans le repère du cycliste
         // (0° : vers l'avant, 180° : vers l'arrière, donc vent de face), vitesse du vent apparent, composantes de face et de côté
         wind: windOf(me), hr: fs && fs.phys ? fs.phys : null,
-        hrBpm: fs && Number.isFinite(fs.hr) ? fs.hr : null, // FC (bpm) : modèle physiologique, sinon la FC simple (fuel.js)
+        hrBpm: pulse ? pulse.bpm : fs && Number.isFinite(fs.hr) ? fs.hr : null, // FC (bpm) : mesurée (capteur cardio), sinon le modèle physiologique, sinon la FC simple (fuel.js)
+        hrFrom: pulse ? pulse.from : 'model',
         arcade: !!(G.rules && G.rules.arcade),
         team: G.team ? { i: G.team.own.indexOf(me) + 1, n: G.team.own.length } : null, // mode équipe : place du coureur piloté dans la liste
         northUp: !!store.state.game.northUp, peloton: !!me.lat, closeUp: !!G.closeUp, tiltable: 'DeviceOrientationEvent' in window, tilt: !!G.tiltOn, edge: !!(me.lat && me.draft && me.draft.edge),

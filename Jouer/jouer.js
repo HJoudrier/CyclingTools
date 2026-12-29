@@ -373,6 +373,26 @@
       return false;
     }
   }
+  /* le capteur cardio, à côté du home trainer : la course montre alors la fréquence mesurée */
+  const cardio = () => PYR.sensors.hr;
+  function onHr() { const el = $('#bpm'), p = PYR.sensors.pulse(); if (el) el.textContent = p && p.bpm ? `${p.bpm} bpm` : '– bpm'; }
+  function onHrState() { if (!S.frame) render(); }
+  async function linkHr(mode) {
+    S.helpHr = '';
+    try { await (mode === 'again' ? cardio().reconnect(onHr, onHrState) : cardio().connect(mode, onHr, onHrState)); } catch (e) {
+      S.helpHr = !cardio().supported ? 'Ce navigateur n’a pas le Bluetooth.' : /cancel|annul|User/i.test(e.message || '') ? 'Aucun capteur choisi. Mets ta ceinture, ou active la diffusion cardio de ta montre, puis réessaie.' : e.message || String(e);
+    }
+    onHrState();
+  }
+  function cardioBox() {
+    const st = cardio().state, on = st === 'on', known = cardio().canReconnect && cardio().known, p = PYR.sensors.pulse(), idle = st === 'off' || st === 'lost';
+    return h('section', { class: 'relier', 'aria-label': 'Capteur cardio' },
+      on ? h('p', { class: 'watts', id: 'bpm' }, p && p.bpm ? `${p.bpm} bpm` : '– bpm') : null,
+      h('p', { role: 'status' }, on ? `Relié : ${cardio().name || 'capteur cardio'}. Ta fréquence cardiaque s’affiche pendant la course.` : S.helpHr || SENSOR[st] || 'Capteur cardio (facultatif) : une ceinture, ou une montre qui diffuse ta fréquence cardiaque.'),
+      h('div', { class: 'btns' }, !idle ? h('button', { type: 'button', class: 'second', onclick: () => { S.sansCardio = true; cardio().disconnect(); render(); } }, on ? 'Détacher' : 'Annuler')
+        : [h('button', { type: 'button', onclick: () => { S.sansCardio = false; linkHr('service'); } }, 'Relier le cardio'), known ? h('button', { type: 'button', class: 'second', onclick: () => { S.sansCardio = false; linkHr('again'); } }, `Reprendre ${known.name || 'le dernier'}`) : null,
+          h('button', { type: 'button', class: 'second', onclick: () => { S.sansCardio = false; linkHr('any'); } }, 'Voir tous les appareils')]));
+  }
   const relink = (mode) => link(mode).then(render);
   function trainerBox() {
     const st = power().state, on = st === 'on', known = power().canReconnect && power().known;
@@ -385,10 +405,10 @@
   }
   function panelPedales() {
     const t = S.p.source === 'trainer';
-    return { title: 'Comment roules-tu ?', bg: 'heros', say: t ? 'Tes vrais watts font avancer ton coureur.' : seance() ? 'Sans home trainer, ton coureur suit la séance tout seul : pour la regarder ou l’essayer.' : 'Tu doses l’effort à l’écran, au clavier ou à la manette.', extra: t ? trainerBox : null,
-      opts: [{ id: 'trainer', name: 'Home trainer', say: seance() && seance().erg ? 'La séance règle la résistance' : Pi.on() ? 'L’air et l’abri règlent la résistance' : 'La pente règle la résistance', img: IMG('heros'), on: t, act: () => set({ source: 'trainer' }) },
-        { id: 'avatar', name: 'Écran et boutons', say: seance() ? 'La séance se roule toute seule' : 'Tu doses la puissance au pouce', img: IMG('marmottes'), on: !t, act: () => set({ source: 'avatar' }) }]
-        .concat(t && seance() ? [{ head: 'Résistance pendant la séance' }, { id: 'erg', name: 'Puissance imposée', say: 'Le home trainer te met à la cible (mode ERG)', icon: 'pedales', on: seance().erg, act: () => set({ seance: Object.assign({}, seance(), { erg: true }) }) },
+    return { title: 'Comment roules-tu ?', bg: 'heros', say: t ? 'Tes vrais watts font avancer ton coureur.' : seance() ? 'Sans home trainer, ton coureur suit la séance tout seul : pour la regarder ou l’essayer.' : 'Tu doses l’effort à l’écran, au clavier ou à la manette.',
+      opts: (t ? [{ box: trainerBox }, { box: cardioBox }] : []).concat([{ id: 'trainer', name: 'Home trainer', say: seance() && seance().erg ? 'La séance règle la résistance' : Pi.on() ? 'L’air et l’abri règlent la résistance' : 'La pente règle la résistance', img: IMG('heros'), on: t, act: () => set({ source: 'trainer' }) },
+        { id: 'avatar', name: 'Écran et boutons', say: seance() ? 'La séance se roule toute seule' : 'Tu doses la puissance au pouce', img: IMG('marmottes'), on: !t, act: () => set({ source: 'avatar' }) }],
+        t && seance() ? [{ head: 'Résistance pendant la séance' }, { id: 'erg', name: 'Puissance imposée', say: 'Le home trainer te met à la cible (mode ERG)', icon: 'pedales', on: seance().erg, act: () => set({ seance: Object.assign({}, seance(), { erg: true }) }) },
           { id: 'pente', name: 'Pente réelle', say: 'À toi de tenir la cible, avec tes vitesses', icon: 'route', on: !seance().erg, act: () => set({ seance: Object.assign({}, seance(), { erg: false }) }) }] : []) };
   }
 
@@ -434,6 +454,7 @@
 
   function option(o) {
     if (o.head) return h('h2', null, o.head);
+    if (o.box) return o.box();
     if (o.reg) return Re.row(o.reg);
     if (o.links) return h('p', { class: 'source' }, o.links.map(([t, u]) => (u ? h('a', { href: u, target: '_blank', rel: 'noopener' }, t) : t)));
     const im = h('span', { class: 'im' + (o.photo || o.photoSrc ? ' visage' : ''), 'aria-hidden': 'true' }, o.icon ? ico(o.icon) : o.art ? o.art() : o.photoSrc ? null : o.letters && !o.img ? o.letters : null);
@@ -493,7 +514,7 @@
     const again = keep.o !== undefined ? $$('[data-o]', box).find((x) => x.dataset.o === keep.o) || on : keep.k ? $(`#tuiles [data-k="${keep.k}"]`) : null;
     if (again) again.focus({ preventScroll: true });
   }
-  function open(tab, sub) { if (tab === 'materiel' && S.tab !== tab) S.avant = S.tab; S.tab = tab; S.sub = sub || null; S.q = ''; S.sexe = ''; S.help = ''; render(); }
+  function open(tab, sub) { if (tab === 'materiel' && S.tab !== tab) S.avant = S.tab; S.tab = tab; S.sub = sub || null; S.q = ''; S.sexe = ''; S.help = ''; S.helpHr = ''; render(); }
 
   /* ---------- la course ---------- */
 
@@ -508,6 +529,8 @@
     if (S.p.source === 'trainer' && power().state !== 'on') {
       if (!(await link(power().canReconnect ? 'again' : 'service'))) { S.tab = 'pedales'; S.sub = null; render(); return; }
     }
+    // le capteur cardio de la dernière fois revient tout seul, sans retarder le départ
+    if (S.p.source === 'trainer' && !S.sansCardio && cardio().state === 'off' && cardio().canReconnect) linkHr('again');
     const G = P.game(S.p), q = new URLSearchParams(Object.assign({ partie: 1 }, params || { start: 1 }));
     await PYR.kv.flush().catch(() => {});
     fullscreen();
@@ -545,7 +568,7 @@
     D.clear($('#course'));
     $('#course').hidden = true;
     $('#ecran').inert = false;
-    power().listen(onPower, onPowerState);
+    power().listen(onPower, onPowerState); cardio().listen(onHr, onHrState);
     if (PYR.sensors.trainer) PYR.sensors.trainer.detach();
     if (where === 'accueil') { PYR.plein.exit(); const A = PYR.plein.top().PYR.accueil; if (A) A.fermer(); else location.href = ROOT + 'index.html'; return; }
     PYR.plein.unlock();

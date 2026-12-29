@@ -18,7 +18,7 @@
 
   const ICON = {
     menu: ['M4 6h16', 'M4 12h16', 'M4 18h16'], fast: ['M4 6l7 6-7 6z', 'M13 6l7 6-7 6z'], pause: ['M8 5v14', 'M16 5v14'], minus: ['M5 12h14'], plus: ['M5 12h14', 'M12 5v14'], left: ['M15 6l-6 6 6 6'], right: ['M9 6l6 6-6 6'],
-    bolt: ['M13 2 4 14h7l-1 8 9-12h-7z'], speed: ['M5.6 18.4a9 9 0 1 1 12.8 0', 'M12 13l4-4'], tour: ['M20 12a8 8 0 1 1-3-6.2', 'M20 3v4h-4'], flag: ['M5 21V4', 'M5 4h12l-3 4 3 4H5'], line: ['M4 16c0-7 4-10 8-10s8 3 8 10', 'M8 16c0-4 2-6 4-6s4 2 4 6'],
+    heart: ['M12 21s-7.5-4.6-9.5-9.3C1 8 3.4 4.5 7 4.5c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.6 0 6 3.5 4.5 7.2C19.5 16.4 12 21 12 21z'], bolt: ['M13 2 4 14h7l-1 8 9-12h-7z'], speed: ['M5.6 18.4a9 9 0 1 1 12.8 0', 'M12 13l4-4'], tour: ['M20 12a8 8 0 1 1-3-6.2', 'M20 3v4h-4'], flag: ['M5 21V4', 'M5 4h12l-3 4 3 4H5'], line: ['M4 16c0-7 4-10 8-10s8 3 8 10', 'M8 16c0-4 2-6 4-6s4 2 4 6'],
     tilt: ['M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z', 'M3 9l2 3-2 3', 'M21 9l-2 3 2 3'], son: ['M4 9v6h4l5 4V5L8 9z', 'M16 9a4 4 0 0 1 0 6', 'M18.5 6.5a8 8 0 0 1 0 11'], muet: ['M4 9v6h4l5 4V5L8 9z', 'M17 10l4 4', 'M21 10l-4 4'],
     vr: ['M3 8h18v9h-6l-2-3h-2l-2 3H3z'], reg: ['M4 7h9M17 7h3M4 17h3M11 17h9', 'M15 5a2 2 0 1 0 0 4 2 2 0 1 0 0-4', 'M9 15a2 2 0 1 0 0 4 2 2 0 1 0 0-4'], full: ['M4 9V4h5', 'M20 9V4h-5', 'M4 15v5h5', 'M20 15v5h-5'], again: ['M20 12a8 8 0 1 1-3-6.2', 'M20 3v4h-4'], quit: ['M14 5l-7 7 7 7'],
     rotate: ['M4 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z', 'M16 3a5 5 0 0 1 5 5', 'M19 8l2 0 0-2'], roue: ['M3 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0', 'M15 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0', 'M6 12l6-5 6 5'], remonter: ['M6 13l6-6 6 6', 'M6 19l6-6 6 6'], rouler: ['M4 12h12', 'm11 6 6 6-6 6', 'M21 4v16'],
@@ -103,7 +103,8 @@
     buildOval(); buildDials();
     const info = (id, title, ico, unit, cls) => h('div', { class: 'h3-info ' + (cls || ''), title }, h('span', { class: 'h3-val' }, icon(ico), E[id] = h('b', null, '–')), h('span', { class: 'h3-unit' }, ...unit));
     E.draft = h('span', { class: 'h3-draft', title: 'Part de l’air que t’épargne l’abri des autres' });
-    E.infos = h('div', { class: 'h3-infos' }, h('div', { class: 'h3-infos-row' }, info('rpm', 'Cadence : le pignon est fixe, elle suit la vitesse', 'tour', ['tr/min']), info('power', 'Puissance', 'bolt', ['W', E.draft], 'h3-w-power'), info('v', 'Vitesse', 'speed', ['km/h'])));
+    E.infos = h('div', { class: 'h3-infos' }, h('div', { class: 'h3-infos-row' }, info('rpm', 'Cadence : le pignon est fixe, elle suit la vitesse', 'tour', ['tr/min']), info('hr', 'Fréquence cardiaque, mesurée par ton capteur', 'heart', ['bpm'], 'h3-w-hr'), info('power', 'Puissance', 'bolt', ['W', E.draft], 'h3-w-power'), info('v', 'Vitesse', 'speed', ['km/h'])));
+    E.hrBox = E.hr.closest('.h3-info'); E.hrBox.hidden = true; E.hrBox.querySelector('svg').classList.add('h3-heart');
     E.rankN = h('b'); E.rankT = h('span'); E.pts = h('div', { class: 'hp-pts' }); E.top = h('ol', { class: 'h3-rank-list hp-top', 'aria-hidden': 'true' });
     E.pos = btn('h3-pos h3-opener', 'Ta place : le classement', [E.rankN, E.rankT], () => H.toggle('rank'));
     E.tl = h('div', { class: 'h3-tl' }, h('div', { class: 'h3-tlrow' }, E.pos, E.pts), E.top);
@@ -204,6 +205,7 @@
       const key = list.map((x) => x.r.id + x.rank + value(x)).join();
       if (key !== topKey) { topKey = key; D.clear(E.top).append(...list.map((x) => item(x, x.r.human ? 'Toi' : `${Y.short(x.r)} ${x.r.nat}`))); }
     }
+    const p = T.pulse(); E.hrBox.hidden = !p; txt(E.hr, p && p.bpm ? fmt(p.bpm) : '–');
     txt(E.rpm, fmt(me.rpm)); txt(E.power, fmt(me.P)); E.power.classList.toggle('long', me.P >= 999.5); txt(E.v, fmt(me.v * 3.6, 1));
     E.draft.hidden = me.R < 0.05; txt(E.draft, `abri ${fmt(me.R * 100)} %`);
     const cur = me.P / me.cp * 100, set = T.pct(), val = set === null ? cur : set;

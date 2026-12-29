@@ -3,6 +3,7 @@
  *   - Avatar : la barre de puissance et les tactiques, comme d'habitude ;
  *   - Home-trainer ou capteur de puissance (Bluetooth) : tes watts réels font avancer ton cycliste ; un home-trainer FTMS reçoit la
  *     pente, le vent de face et l'abri du peloton, pour que l'effort se sente dans les jambes ;
+ *     un capteur cardio peut s'y ajouter : la course montre alors ta fréquence cardiaque mesurée, au lieu de celle du modèle ;
  *   - Sur la vraie route : la position vient du GPS du téléphone (projetée sur le tracé), la puissance du capteur s'il y en a un.
  * Le choix est dans les réglages de la partie (#g-source) ; ce module gère les capteurs et donne, à chaque seconde de course, la
  * puissance mesurée (power) ou la position (road) ; tab-game.js les passe au moteur (race.js : coureur measured ou driven). */
@@ -44,6 +45,20 @@
     }
     render();
   }
+
+  /* ---------- capteur cardio ---------- */
+
+  function onHr() { if (Date.now() - lastRender > 1000) render(); }
+  let hrWas = 'off';
+  function onHrState(s) { if (s === 'lost' && hrWas !== s) D.toast('Capteur cardio perdu.', 'error'); hrWas = s; render(); }
+  async function connectHr(mode) {
+    try { await (mode === 'again' ? Sx.hr.reconnect(onHr, onHrState) : Sx.hr.connect(mode, onHr, onHrState)); } catch (e) {
+      if (!/cancel|annul|User/i.test(e.message || '')) D.toast(e.message || String(e), 'error');
+    }
+    render();
+  }
+  /** Fréquence cardiaque mesurée ({ bpm, from }, sensors.js) ; null : aucune mesure, le modèle la prédit. */
+  const pulse = () => (kind() === 'trainer' ? Sx.pulse() : null);
 
   /* ---------- GPS ---------- */
 
@@ -130,6 +145,11 @@
     box.append(btns);
     if (pState) box.append(line(pState));
     if (k === 'trainer') {
+      const H = Sx.hr, p = pulse(), known = H.canReconnect && H.known, b = (txt, f, cls) => h('button', { class: 'btn small' + (cls || ''), type: 'button', onclick: f }, txt);
+      box.append(h('div', { class: 'toolbar' }, H.state === 'off' || H.state === 'lost'
+        ? [b('Connecter un capteur cardio', () => connectHr('service')), known ? b(`Reconnecter ${known.name || 'le capteur cardio'}`, () => connectHr('again')) : null, b('Autre capteur cardio…', () => connectHr('any'), ' ghost')]
+        : b('Déconnecter le capteur cardio', () => { H.disconnect(); render(); }, ' ghost')));
+      if (H.state !== 'off' || p) box.append(line(p && p.from === 'trainer' ? `Cardio relayé par le home-trainer · ${p.bpm} bpm` : H.state === 'on' ? `Cardio relié : ${H.name || 'capteur'} · ${p && p.bpm ? `${p.bpm} bpm` : 'en attente de mesure'}` : H.state === 'lost' ? 'Capteur cardio perdu.' : 'Connexion au capteur cardio…'));
       const cb = h('input', { type: 'checkbox', checked: trainerSim(), onchange: (e) => { store.set('game.trainerSim', e.target.checked); if (!e.target.checked) Sx.trainer.detach(); else if (pwr === 'on' && Sx.power.device) Sx.trainer.attach(Sx.power.device).then(render); render(); } });
       box.append(h('div', { class: 'field checks' }, h('label', null, cb, ' Le home-trainer suit la pente, le vent et l\'abri du peloton (FTMS)')));
       if (pwr === 'on' && trainerSim()) box.append(line(Sx.trainer.state === 'on' ? 'Résistance pilotée par la course.' : 'Cet appareil ne se pilote pas (capteur de puissance seul, ou home-trainer sans FTMS) : la résistance reste la sienne.'));
@@ -150,10 +170,10 @@
     // course ouverte dans l'écran de jeu : le home trainer y est déjà relié, on reprend sa connexion au lieu d'en demander une autre
     const host = PYR.partie && PYR.partie.host();
     Sx = (host && host.sensors) || PYR.sensors;
-    if (host && host.sensors) Sx.power.listen(onPower, onPowerState);
+    if (host && host.sensors) { Sx.power.listen(onPower, onPowerState); Sx.hr.listen(onHr, onHrState); }
     store.on('game', (ev) => { if (!ev || /^game\.(source|trainerSim)$/.test(ev.path)) render(); });
     render();
   }
 
-  PYR.gameSource = { init, render, prepare, power, drive, load, missing, kind, get gps() { return gps; }, get pwr() { return pwr; } };
+  PYR.gameSource = { init, render, prepare, power, pulse, drive, load, missing, kind, get gps() { return gps; }, get pwr() { return pwr; } };
 })(globalThis.PYR = globalThis.PYR || {});

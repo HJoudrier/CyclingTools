@@ -218,3 +218,32 @@ test('connexion : la ceinture cardio se connecte à côté du capteur de puissan
     Sx.power.disconnect(); Sx.hr.disconnect();
   });
 });
+
+test('fréquence cardiaque des jeux : capteur cardio d\'abord, sinon celle du home-trainer, rien d\'inventé quand il se tait', async () => {
+  const t = fakeDevice({ fitness_machine: { indoor_bike_data: true } }, 'Trainer');
+  const c = fakeDevice({ heart_rate: { heart_rate_measurement: true } }, 'Ceinture');
+  Sx.power.last = null; Sx.hr.last = null;
+  await withBluetooth([t, c], async () => {
+    assert.equal(Sx.pulse(), null, 'aucun capteur : le modèle garde la main');
+    await Sx.power.connect('service', () => {}, () => {});
+    const ftms = (hr) => t.chars.indoor_bike_data.emit(dv(...u16(0x01 | 0x40 | 0x200), ...s16(210), hr));
+    ftms(0); assert.equal(Sx.pulse(), null, 'un home-trainer sans cardio envoie 0');
+    ftms(132); assert.deepEqual(Sx.pulse(), { bpm: 132, from: 'trainer' });
+    await Sx.hr.connect('service', () => {}, () => {});
+    assert.deepEqual(Sx.pulse(), { bpm: null, from: 'cardio' }, 'relié, pas encore de mesure');
+    c.chars.heart_rate_measurement.emit(dv(0, 151)); assert.deepEqual(Sx.pulse(), { bpm: 151, from: 'cardio' });
+    assert.equal(Sx.pulse(Date.now() + 6000).bpm, null, 'silencieux depuis plus de cinq secondes');
+    c.chars.heart_rate_measurement.emit(dv(0, 0)); assert.equal(Sx.pulse().bpm, null, 'la ceinture ne touche plus la peau');
+    Sx.hr.disconnect(); assert.deepEqual(Sx.pulse(), { bpm: 132, from: 'trainer' });
+    Sx.power.disconnect(); assert.equal(Sx.pulse(), null);
+  });
+});
+
+test('capteur cardio dans les jeux : relié sur l\'écran de jeu, lu par la course sur route et au vélodrome', () => {
+  const read = (f) => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
+  const J = read('Jouer/jouer.js');
+  assert.match(J, /box: trainerBox \}, \{ box: cardioBox/); assert.match(J, /cardio\(\)\.listen\(onHr, onHrState\)/, 'repris au retour de la course');
+  assert.match(read('Commun/js/jeu/game-source.js'), /Sx\.hr\.listen\(onHr, onHrState\)/);
+  assert.match(read('Commun/js/jeu/tab-game.js'), /hrBpm: pulse \? pulse\.bpm :/);
+  assert.match(read('Commun/js/jeu/hud-piste.js'), /T\.pulse\(\)/);
+});
