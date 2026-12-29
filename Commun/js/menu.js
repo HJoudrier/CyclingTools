@@ -79,7 +79,7 @@
     const side = bar.closest('.side'), top = side && side.scrollHeight > side.clientHeight ? side : null;
     if (top) top.scrollTop = 0;
     // la barre est collée en haut : la vue commence juste dessous
-    else if (bar.getBoundingClientRect().top < 80 && scrollY > 0) { const y = document.querySelector('.topbar'); bar.style.position = 'static'; const at = bar.getBoundingClientRect().top + scrollY - (y ? y.offsetHeight : 0); bar.style.position = ''; scrollTo(0, Math.min(scrollY, at)); }
+    else if (bar.getBoundingClientRect().top < 80 && scrollY > 0) { const y = document.querySelector('.topbar'); bar.style.position = 'static'; const at = bar.getBoundingClientRect().top + scrollY - (y && getComputedStyle(y).position === 'sticky' ? y.offsetHeight : 0); bar.style.position = ''; scrollTo(0, Math.min(scrollY, at)); }
     for (const s of document.querySelectorAll('.stage > *, .side')) s.scrollTop = 0;
   }
   for (const [id, name] of vues) {

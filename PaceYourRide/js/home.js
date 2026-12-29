@@ -374,76 +374,18 @@
 
   // ---------- Synchronisation Dropbox ----------
 
-  let cdlg, seenPulls = 0;
-
-  const when = (t) => (t ? new Date(t).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'jamais');
-
-  function renderCloud() {
-    if (!cdlg) return;       // (la page d'accueil du site a son propre encadré Dropbox : Commun/js/portail.js)
-    const st = PYR.cloud.status();
-    const label = $('#hm-cloud-txt'), btn = $('#hm-cloud');
-    btn.classList.toggle('is-on', st.connected && !st.error);
-    btn.classList.toggle('is-err', !!st.error);
-    label.textContent = st.busy ? 'Synchronisation…' : st.error ? 'Synchro en erreur' : st.connected ? 'Synchronisé ' + when(st.lastSync) : 'Synchroniser mes appareils';
-    if (!cdlg.open) return;
-    const body = $('#cloud-body');
-    D.clear(body);
-    if (st.error) body.appendChild(h('p', { class: 'wz-warn', role: 'alert' }, st.error));
-    const act = (txt, fn, cls) => h('button', { class: 'btn ' + (cls || ''), type: 'button', disabled: st.busy, onclick: fn }, txt);
-    const run = (p) => p.catch((e) => D.toast(e.message, 'error'));
-    if (st.connected) {
-      body.append(
-        h('p', null, "Ton projet en cours et ta bibliothèque sont enregistrés dans ton Dropbox (dossier de l'application). Ouvre cette page sur un autre appareil et connecte-toi au même compte pour les retrouver."),
-        h('p', { class: 'wz-hint' }, "Dernière synchronisation : " + when(st.lastSync) + ". Elle se fait à l'ouverture de l'accueil et après chaque changement ici ; ce que tu modifies sur les autres pages part à ton prochain passage sur l'accueil. Le plus récent des deux projets l'emporte ; l'ancien est gardé en copie sur l'appareil."),
-        h('div', { class: 'modal-actions' }, act('Se déconnecter', () => { PYR.cloud.logout(); }), act('Synchroniser maintenant', () => run(PYR.cloud.sync()), 'primary')));
-      return;
-    }
-    if (st.needsKey) {
-      const input = h('input', { type: 'text', 'aria-label': 'App key Dropbox', placeholder: 'App key', value: st.appKey, autocomplete: 'off', spellcheck: 'false' });
-      const copy = () => (navigator.clipboard ? navigator.clipboard.writeText(st.redirectUri) : Promise.reject(new Error('indisponible')))
-        .then(() => D.toast('Adresse copiée.'), () => D.toast("Copie impossible : sélectionne l'adresse à la main.", 'error'));
-      body.append(
-        h('p', null, "Pour synchroniser, il te faut une petite application Dropbox à toi (gratuite, deux minutes). Les données restent dans ton Dropbox ; personne d'autre n'y a accès."),
-        h('ol', { class: 'cl-steps' },
-          h('li', null, 'Sur ', h('a', { href: 'https://www.dropbox.com/developers/apps', target: '_blank', rel: 'noopener' }, 'dropbox.com/developers/apps'), ' : « Create app » › « Scoped access » › « App folder », avec le nom de ton choix.'),
-          h('li', null, 'Onglet « Permissions » : coche files.content.read et files.content.write, puis « Submit ».'),
-          h('li', null, 'Onglet « Settings », « Redirect URIs » : ajoute exactement cette adresse.', h('code', { class: 'cl-uri' }, st.redirectUri),
-            h('button', { class: 'btn ghost', type: 'button', onclick: copy }, 'Copier')),
-          h('li', null, 'Recopie ici la « App key » (en haut de la page Settings).')),
-        h('div', { class: 'wz-save-row' }, input,
-          act('Se connecter à Dropbox', () => { PYR.cloud.setKey(input.value); run(PYR.cloud.login()); }, 'primary')));
-    } else {
-      body.append(h('p', null, 'Connecte ton compte Dropbox pour retrouver ton projet et ta bibliothèque sur tous tes appareils.'),
-        h('div', { class: 'modal-actions' }, act('Se connecter à Dropbox', () => run(PYR.cloud.login()), 'primary')));
-    }
-  }
+  let seenPulls = 0;
 
   /** Après un changement venu du nuage (autre appareil) : on relit le projet et la bibliothèque. */
   function onCloudChange(st) {
     if (st.pulls !== seenPulls) { seenPulls = st.pulls; renderProject(); D.toast('Projet et bibliothèque mis à jour depuis Dropbox.'); }
-    renderCloud();
   }
 
+  /** Dropbox se relie et se quitte dans les réglages (jeu/reglages-vue.js, « Données ») ; ici, on relit le projet et la bibliothèque qui en viennent. */
   function initCloud() {
-    cdlg = $('#cloud-dlg');
-    if (!cdlg) {
-      // page d'accueil du site : portail.js affiche la connexion et en reçoit le retour ; ici on relit le projet et la bibliothèque venus du nuage
-      seenPulls = PYR.cloud.status().pulls;
-      PYR.cloud.onChange(onCloudChange);
-      if (PYR.cloud.status().connected) PYR.cloud.sync();
-      return;
-    }
-    $('#hm-cloud').addEventListener('click', () => { cdlg.showModal(); renderCloud(); });
-    $('#cloud-close').addEventListener('click', () => cdlg.close());
-    cdlg.addEventListener('click', (e) => { if (e.target === cdlg) cdlg.close(); });
     seenPulls = PYR.cloud.status().pulls;
     PYR.cloud.onChange(onCloudChange);
-    renderCloud();
-    PYR.cloud.completeLogin().then((r) => {
-      if (r === 'connected') D.toast('Dropbox connecté.');
-      if (r === 'error') { cdlg.showModal(); renderCloud(); }
-      if (PYR.cloud.status().connected) PYR.cloud.sync();
-    });
+    if (PYR.cloud.status().connected) PYR.cloud.sync();
   }
 
   function init() {
@@ -467,8 +409,19 @@
     window.addEventListener('pyr:kv', (e) => { const k = e.detail && e.detail.key; if (k === PROJECT_KEY || k === LIBRARY_KEY) renderProject(); });      // une autre page a écrit (kv.js)
   }
 
+  /** Le projet en fichier, pour les réglages (jeu/reglages-vue.js) : les mêmes gestes, et le même fichier, que store.js sur les pages d'édition. */
+  const fichier = {
+    exportProject: () => JSON.stringify(Object.assign({ app: 'PaceYourRide', exportedAt: new Date().toISOString() }, readProject())),
+    importProject(obj) {
+      if (!obj || typeof obj !== 'object' || !obj.route) throw new Error('Fichier de projet invalide');
+      const p = Object.assign({}, obj); delete p.app; delete p.exportedAt;
+      if (!saveProject(p)) throw new Error('enregistrement refusé');
+    },
+    reset() { try { PYR.kv.removeItem(PROJECT_KEY); localStorage.removeItem(MTIME_KEY); } catch (e) { /* stockage indisponible */ } },
+  };
+
   /** Pour projet.js : le projet et la bibliothèque, lus et écrits au même endroit. watch(fn) : fn(projet) à chaque changement, tout de suite aussi. */
-  PYR.home = { PAGE, goTo, readProject, saveProject, readLibrary, saveLibrary: (lib) => writeJSON(LIBRARY_KEY, lib), hasData, projectName, setProjectName, itemOf, chooseAthlete, athleteActions, addAthlete: openAddAthlete, render: renderProject, watch(fn) { onProject = fn; renderProject(); } };
+  PYR.home = { PAGE, fichier, goTo, readProject, saveProject, readLibrary, saveLibrary: (lib) => writeJSON(LIBRARY_KEY, lib), hasData, projectName, setProjectName, itemOf, chooseAthlete, athleteActions, addAthlete: openAddAthlete, render: renderProject, watch(fn) { onProject = fn; renderProject(); } };
 
   // chargé par Commun/js/boot.js, après le document : le départ est déjà donné
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

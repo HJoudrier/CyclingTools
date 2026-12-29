@@ -259,7 +259,8 @@
     const box = $('#scene').getBoundingClientRect(), v = $('#choix .place'), r = v && v.getBoundingClientRect();
     if (r && r.height) return { x: r.left - box.left, y: r.top - box.top, w: r.width, h: r.height };
     const x = $('#choix').getBoundingClientRect().right - box.left + 8;
-    return { x, y: 8, w: Math.max(40, box.width - x - 8), h: box.height - 16 };
+    const y = Math.max(8, $('#projet').getBoundingClientRect().top - box.top);          // sous l'en-tête
+    return { x, y, w: Math.max(40, box.width - x - 8), h: box.height - y - 8 };
   }
   const R3 = { view: null, box: null, timer: 0, no: false };
   function closeRelief() { clearTimeout(R3.timer); if (R3.view) R3.view.destroy(); if (R3.box) R3.box.remove(); Object.assign(R3, { view: null, box: null }); document.body.classList.remove('maquette'); }
@@ -309,7 +310,7 @@
   /* ---------- affichage ---------- */
 
   const PAGE = {
-    parcours: () => ({ title: 'Choisis ton parcours', hosts: 'hm-carousel', links: [['Modifier ce parcours', H.PAGE.route]] }),
+    parcours: () => ({ title: 'Choisis ton parcours', hosts: 'hm-carousel', links: [['Modifier ce parcours', H.PAGE.route], ['Ma bibliothèque', `${PYR.root}PaceYourRide/bibliotheque.html`]] }),
     athlete: athletePage, velo: () => gearPage('velo'), tenue: () => gearPage('tenue'), position: () => gearPage('position'), cda: valuePage, meteo: weatherPage,
   };
 

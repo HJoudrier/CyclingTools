@@ -147,30 +147,6 @@
     }).observe($('#map'));
   }
 
-  /** Projet : export / import / réinitialisation (boutons de l'en-tête, sur toutes les pages). */
-  function bindProject() {
-    const exp = $('#btn-export-project'), imp = $('#input-import-project'), reset = $('#btn-reset');
-    if (exp) exp.addEventListener('click', () => D.download('projet-wattlas.json', store.exportProject(), 'application/json'));
-    if (imp) {
-      imp.addEventListener('change', async (e) => {
-        const f = e.target.files[0];
-        e.target.value = '';
-        if (!f) return;
-        try {
-          store.importProject(JSON.parse(await D.readFile(f)));
-          location.reload();
-        } catch (err) { D.toast('Import impossible : ' + err.message, 'error'); }
-      });
-    }
-    if (reset) {
-      reset.addEventListener('click', () => {
-        if (!confirm('Tout réinitialiser (parcours, portions, cycliste, vélo) ?')) return;
-        store.reset();
-        location.reload();
-      });
-    }
-  }
-
   /**
    * Paramètres de l'adresse : &focus=<id> (met un champ en évidence, lien de l'accueil), &do=<action> (ouvre la fenêtre d'une course en
    * direct, lance le calcul), &start=1 (écran de course : départ dès l'ouverture). L'adresse redevient ensuite celle de la page.
@@ -227,7 +203,6 @@
     if (draft) draft.open();
     if ($('#map')) PYR.map.init();
     bindInputs();
-    bindProject();
     watchMapSize();
     $$('[data-section]').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.section)));
 

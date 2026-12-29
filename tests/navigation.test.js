@@ -26,19 +26,35 @@ test('chaque lien mène à une page qui existe, et son ancre à une vue ou à un
   }
 });
 
-test('la même navigation partout : les autres parties de Wattlas depuis chaque page de travail', () => {
-  for (const f of WORK) {
+test('la même navigation partout : les autres parties de Wattlas depuis le Compteur et les réglages de la course', () => {
+  for (const f of [...SETUP, 'Compteur/index.html']) {
     const html = read(f);
     for (const id of ['btn-menu', 'site-menu']) assert.ok(html.includes(`id="${id}"`), `${f} : ${id}`);
     const nav = /<nav class="sections"[\s\S]*?<\/nav>/.exec(html);
     assert.ok(nav, f);
     for (const to of ['Jouer', 'Entrainer', 'Editeur', 'Compteur']) assert.ok(nav[0].includes(`../${to}/index.html`), `${f} → ${to}`);
   }
-  const pages = PREP.map((f) => /<nav class="pages"[\s\S]*?<\/nav>/.exec(read(f))[0]);
-  for (const [i, nav] of pages.entries()) {
-    assert.equal(nav.replace(' aria-current="page"', ''), pages[0].replace(' aria-current="page"', ''), PREP[i]);
-    assert.match(nav, new RegExp(`href="${path.basename(PREP[i])}" aria-current="page"`));
+});
+
+test('Pace Your Ride : l\'en-tête de Jouer et de l\'Éditeur, sans fond ; ni bas de page, ni nuage, ni menu', () => {
+  for (const f of PREP) {
+    const html = read(f), top = /<header class="topbar">[\s\S]*?<\/header>/.exec(html)[0];
+    assert.match(top, /class="brand" href="\.\.\/index\.html"/, f); assert.match(top, /data-reglages/, f);
+    assert.doesNotMatch(html, /class="pages"|class="sections"|btn-menu|site-menu|hm-cloud|cloud-dlg/, f);
+    if (f.endsWith('/index.html')) assert.match(top, /<a class="lien" href="\.\.\/index\.html">Quitter<\/a>/); else assert.match(top, /class="lien vers-projet" href="index\.html"/, f + ' ramène au projet');
   }
+  const css = read('Commun/css/atelier.css'), plein = read('Commun/css/plein.css');
+  assert.match(css, /\.prep \.topbar \{[^}]*background: none; border: 0; \}/);
+  assert.match(css, /\n\.brand \{[^}]*font-weight: 800; font-size: 16px; line-height: 1\.35;/); assert.doesNotMatch(/\n\.brand \{[^}]*\}/.exec(css)[0], /--titre/, 'la police de .marque');
+  assert.match(plein, /\.haut \{[^}]*font-weight: 800;/); assert.match(plein, /body \{ font: 16px\/1\.35 'Sofia Sans'/);
+});
+
+test('Pace Your Ride : chaque page détaillée s\'ouvre depuis la ligne ou une étape ; exporter, importer et réinitialiser sont dans les réglages', () => {
+  const J = read('PaceYourRide/js/projet.js'), H = read('PaceYourRide/js/home.js'), V = read('Commun/js/jeu/reglages-vue.js');
+  for (const k of ['route', 'rider', 'bike', 'perf']) assert.match(J, new RegExp(`H\\.PAGE\\.${k}\\b`), k);
+  assert.match(J, /bibliotheque\.html/); assert.match(H, /tab: 'rider'|PAGE\.rider/);
+  assert.match(V, /PYR\.appId === 'pro' \? PYR\.store : PYR\.home && PYR\.home\.fichier/, 'seulement dans Pace Your Ride'); for (const src of [H, read('Commun/js/core/store.js')]) for (const k of ['exportProject', 'importProject', 'reset']) assert.match(src, new RegExp(`\\b${k}\\b`), k);
+  for (const id of ['exporter', 'importer', 'zero', 'relier']) assert.ok(V.includes(`geste('${id}'`), id);
 });
 
 test('vues : chaque vue annoncée a un contenu, chaque contenu une vue annoncée', () => {
