@@ -18,7 +18,7 @@ import { PhotoCamera, NITS } from './post/photo.js';
 import { ScaleGovernor } from './post/dynres.js';
 import { settings } from './quality.js';
 import { ANIME } from './style.js';
-import { ANIME_FAST, ANIME_FINAL, animeExpose, skyNow } from './anime.js';
+import { ANIME_FAST, ANIME_FINAL, animeExpose, skyNow, finalU } from './anime.js';
 import { PaintedLens, PEINT_FINAL } from './post/peint.js';
 import { ENV_LITE, LIGHT_LITE, objectLit } from './mat-lite.js';
 import { RELIEF_GLSL } from './shadow-relief.js';
@@ -200,7 +200,7 @@ export class LiteEngine extends Engine {
     this.eye = this.pass(EYE_FRAG, { tSrc: { value: this.rtHalo.texture }, uKey: { value: 0.18 }, uMix: { value: 1 } }, { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
     this.finalMat = this.pass(FINAL_FRAG, {
       tSrc: { value: this.rtScene.texture }, tHalo: { value: this.rtHalo.texture }, tGrade: { value: this.grade.texture }, tEye: { value: this.rtEye.texture },
-      uTexel: T(), uWhite: { value: this.white }, uAspect: { value: 1.78 }, uVig: { value: 0.28 }, uFrameN: { value: 0 }, uSharp: { value: 0.35 }, uFast: { value: 0 }, ...(this.peint && this.peint.u),
+      uTexel: T(), uWhite: { value: this.white }, uAspect: { value: 1.78 }, uVig: { value: 0.28 }, uFrameN: { value: 0 }, uSharp: { value: 0.35 }, uFast: { value: 0 }, ...(ANIME && finalU), ...(this.peint && this.peint.u),
     }, { vertexShader: FINAL_VERT, defines: this.peint ? { PEINT: 1 } : {} });
     this.grid = new THREE.PlaneGeometry(2, 2, 24, 24).deleteAttribute('normal');   // mêmes attributs que le triangle de prepareShaders : un seul programme
   }

@@ -120,3 +120,17 @@ test('paysage de la saison de l’épreuve : jamais la neige, l’été au Tour,
   assert.equal(A(21, -35), 'ete');            // Tour Down Under, 21 janvier
   assert.equal(A(48, 24), 'ete');             // Émirats, février
 });
+
+test('la vue 3D reçoit le nom de l’épreuve courue, quelle que soit l’année, l’étape ou le final ; rien pour un autre parcours', () => {
+  const { read: was } = PYR.partie, store = PYR.store;
+  for (const k of ['pr-2026', 'tdf-2025-16']) { delete require.cache[require.resolve(path.join(DIR, k + '.js'))]; read(k); }
+  try {
+    for (const [route, id] of [['wt:pr-2026', 'pr'], ['wt:tdf-2025-16', 'tdf'], ['wt:tdf-2025-16@20', 'tdf'], ['wt:tdf-2025-99', ''], ['marmottes', ''], [undefined, '']]) {
+      const it = WT.item(route || '');
+      PYR.partie.read = () => ({ route, wx: 'jeu' }); PYR.store = { state: { route: { name: it ? it.name : 'Col' } } };
+      assert.equal(WT.raceId(), id, String(route));
+    }
+    PYR.partie.read = () => ({ route: 'wt:pr-2026' }); PYR.store = { state: { route: { name: 'Mon GPX' } } };
+    assert.equal(WT.raceId(), '', 'parcours remplacé par un autre');
+  } finally { PYR.partie.read = was; PYR.store = store; }
+});

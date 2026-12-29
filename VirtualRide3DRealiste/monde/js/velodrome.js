@@ -3,6 +3,7 @@
    casque, sensations et son s'en servent sans rien savoir d'autre. Une abscisse s n'a pas de fin (elle compte les tours) ; « lat » est l'écart horizontal à la
    ligne noire, vers l'extérieur ; la hauteur suit le relevé (Commun/js/engine/velodrome.js). */
 import * as THREE from 'three';
+import { setTon } from './tons.js';
 import { HallAtmosphere } from './hall-atmosphere.js';
 import { Lights } from './lights.js';
 import { Contact } from './contact.js';
@@ -88,6 +89,8 @@ export class Velodrome {
     const p = this.locate(x, z), h = plankOf(p.s, p.lat);
     return h > 0 ? T().height(p.s, Math.min(h, T().WIDTH)) : 0;
   }
+
+  mood() { setTon(''); }                                 // une salle garde ses propres couleurs
 
   update(dt, camera) {
     if (!this.ready) return;

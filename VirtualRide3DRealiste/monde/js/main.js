@@ -1,7 +1,7 @@
 /* Virtual Ride 3D Réaliste — démarrage de la vue : moteur, monde, caméras, coureurs ; pilotée par PaceYourRide (index.html?pyr, dans le
    cadre de l'écran de course ou une fenêtre à part : js/bridge.js), ou seule en démonstration (index.html : un parcours d'exemple de
    Bike3D et un petit peloton qui roule tout seul). Paramètres de l'adresse : q=mobile|portable|moyenne|haute|ultra (qualité), demo=marmottes|hc|campagne,
-   hud=1 (compteur), stats=1 (images par seconde et temps de chaque passe), bench=1 (banc d'essai de la carte graphique, 10 s après le départ), vr=1 (partie au casque), cam=chase|tv|heli|rider|roadside|drone|auto, hour=14.5, wx=pluie|orage|neige|nuageux. */
+   hud=1 (compteur), stats=1 (images par seconde et temps de chaque passe), bench=1 (banc d'essai de la carte graphique, 10 s après le départ), vr=1 (partie au casque), ton=pr|giro… (couleurs d'une épreuve), cam=chase|tv|heli|rider|roadside|drone|auto, hour=14.5, wx=pluie|orage|neige|nuageux. */
 import * as THREE from 'three';
 import { createEngine } from './lite.js';
 import { QUALITY, chooseQuality, headsetQuality, readDevice } from './quality.js';
@@ -113,7 +113,7 @@ const App = {
     this.ready = false;
     if (this.world) this.disposeWorld();
     if (HALL) return this.buildHall(course);
-    const world = new World(E, course, Object.assign({ onProgress: (f, t) => this.progress(f, t) }, opts));
+    const world = new World(E, course, Object.assign({ onProgress: (f, t) => this.progress(f, t) }, opts, Q.get('ton') ? { epreuve: Q.get('ton') } : {}));
     this.world = world;
     // corps, public et arbres se fabriquent dans un autre fil pendant ce temps (js/figure-store.js)
     const figures = figuresFor(E.Q, (course.me || {}).gear), scenery = [...figures.crowd, TREES];
@@ -229,6 +229,7 @@ const App = {
     this.feel.update(dt, this, focus);
     const mode = this.vr.on ? this.vr.place(dt, focus) : this.director.update(dt, focus);
     if (this.riders) this.riders.cameraMode = this.world.hall && mode === 'rider' ? 'headset' : mode;   // sur la piste, mains en bas du cintre : le buste viendrait devant l'objectif
+    this.world.mood(focus.s);
     this.world.update(dt, E.camera);
     E.render(dt);
     this.sound.update(dt, this);

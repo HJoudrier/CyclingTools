@@ -14,6 +14,7 @@ import { doyOfAmbiance, season } from './astro.js';
 import { Contact } from './contact.js';
 import { tier } from './quality.js';
 import { ANIME } from './style.js';
+import { setTon, finalPart } from './tons.js';
 
 const B3D_BASE = new URL('../../../Commun/js/monde/', import.meta.url).href;
 
@@ -171,6 +172,9 @@ export class World {
     if (E.Q.lite !== 1 || this.loading || E.cut || !this._taken || (o._late = (o._late || 0) + 1) > 3) { this._taken = true; o._late = 0; return true; }
     return false;
   }
+
+  /** Couleurs de l'épreuve (opts.epreuve, js/tons.js) pour un coureur suivi à l'abscisse s ; à appeler avant `update`. */
+  mood(s) { const e = this.opts.epreuve; setTon(e, e ? finalPart(this.route.sEnd - s, this.pyrLen) : 0); }
 
   update(dt, camera) {
     if (!this.ready) return;

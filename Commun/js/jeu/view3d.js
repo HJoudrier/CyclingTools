@@ -140,6 +140,8 @@
     // épreuve World Tour avec sa météo : le paysage est celui de la saison où elle s'est courue (sinon il est tiré de la graine)
     const w = course.weather, wt = PYR.worldTour;
     if (w && Number.isFinite(w.start) && Number.isFinite(w.off) && wt && wt.onRaceDay()) { msg.doy = dayOfYear(w); msg.amb = ambianceOf(msg.doy, lat[0]); }
+    const race = wt && wt.raceId();
+    if (race) msg.epreuve = race;           // ses couleurs (VirtualRide3DRealiste/monde/js/tons.js)
     // empreinte complète (la vue ne se reconstruit que si elle change) : tracé, revêtements, points de passage, ravitaillements
     let x = 2166136261;
     const extra = JSON.stringify([msg.surfaces, msg.roadW, msg.cps, msg.feed]);
