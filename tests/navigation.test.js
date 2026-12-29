@@ -90,11 +90,11 @@ test('la ligne se sépare en deux et se rejoint : les ronds se suivent, une voie
   const on = line(true).list(); assert.equal(on.kids[1].at.class, 'fourche prise'); assert.equal(all(on, (n) => n.at.class === 'libre').length, 0);
 });
 
-test('Pace Your Ride : la ligne va du parcours à la météo, le matériel d\'un côté, les frottements et le CdA de l\'autre, réunis en une étape ; chaque étape a sa page et son adresse', () => {
+test('Pace Your Ride : la ligne va de l\'athlète à la météo, le matériel d\'un côté, les frottements et le CdA de l\'autre, réunis en une étape ; chaque étape a sa page et son adresse', () => {
   const J = read('PaceYourRide/js/projet.js'), H = read('PaceYourRide/js/home.js'), html = read('PaceYourRide/index.html'), boot = read('Commun/js/boot.js');
   const pages = /const PAGES = \[([^\]]+)\]/.exec(J)[1].match(/\w+/g);
-  assert.deepEqual(pages, ['parcours', 'athlete', 'velo', 'tenue', 'position', 'cda', 'meteo']);
-  assert.match(J, /\[of\('parcours'\), of\('athlete'\), \{ voies: \[\{ label: 'Tu choisis', steps: \['velo', 'tenue', 'position'\]\.map\(of\) \}, \{ label: 'Tu estimes', steps: \[of\('cda'\)\]/);
+  assert.deepEqual(pages, ['athlete', 'parcours', 'velo', 'tenue', 'position', 'cda', 'meteo']);
+  assert.match(J, /\[of\('athlete'\), of\('parcours'\), \{ voies: \[\{ label: 'Tu choisis', steps: \['velo', 'tenue', 'position'\]\.map\(of\) \}, \{ label: 'Tu estimes', steps: \[of\('cda'\)\]/);
   const step = J.slice(J.indexOf('const STEP = {'), J.indexOf('const steps =')), page = J.slice(J.indexOf('const PAGE = {'), J.indexOf('function render()'));
   for (const k of pages) { assert.match(step, new RegExp(`\\b${k}\\(\\) \\{`), 'étape ' + k); assert.match(page, new RegExp(`\\b${k}: `), 'page ' + k); }
   assert.match(boot, /'pro-home': [^\n]*'Commun\/js\/engine\/activity\.js'[^\n]*'Commun\/js\/ui\/fil\.js', 'PaceYourRide\/js\/projet\.js'\]/);

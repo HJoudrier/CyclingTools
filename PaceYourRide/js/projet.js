@@ -1,6 +1,6 @@
 /* author : Hugo Joudrier-Faure */
 /* Pace Your Ride, page d'accueil (index.html) : tout ce dont la stratégie a besoin, le long d'une ligne (Commun/js/ui/fil.js), comme « Ta course » dans l'écran de jeu.
- * Après le parcours et l'athlète, la ligne se sépare : à gauche on choisit le matériel (vélo, tenue, position), dont le CdA et les frottements se déduisent ; à droite on
+ * Après l'athlète et le parcours, la ligne se sépare : à gauche on choisit le matériel (vélo, tenue, position), dont le CdA et les frottements se déduisent ; à droite on
  * les estime, d'après une vraie sortie ou à la main, et la valeur remplace alors celle du matériel. Elle se rejoint sur la météo, puis « Calculer la stratégie ».
  * Toucher une étape ouvre sa page (#velo, #cda… dans l'adresse : le bouton Retour ramène à la ligne). Le projet et la bibliothèque sont lus et écrits par home.js. */
 (function (PYR) {
@@ -8,7 +8,7 @@
 
   const D = PYR.dom, L = PYR.library, Ph = PYR.physics, U = PYR.util, Kit = PYR.gearKit, Art = PYR.gearArt, A = PYR.activity, H = PYR.home, P = PYR.partie;
   const { $, h, svg } = D;
-  const PAGES = ['parcours', 'athlete', 'velo', 'tenue', 'position', 'cda', 'meteo'];
+  const PAGES = ['athlete', 'parcours', 'velo', 'tenue', 'position', 'cda', 'meteo'];
   const OUTFIT = ['position', 'helmet', 'clothing', 'glasses', 'socks', 'shave', 'outfitName'];
   const S = { p: {}, tab: '', part: {}, from: '', cda: '', crr: '' };
   const fmt = (x, d) => U.fmt(x, d || 0), clone = (o) => JSON.parse(JSON.stringify(o)), initials = (n) => String(n || '?').split(/\s+/).filter(Boolean).map((w) => w[0]).slice(-2).join('').toUpperCase();
@@ -61,7 +61,7 @@
   };
   const steps = () => {
     const of = (k) => Object.assign(STEP[k](), { id: k }), st = full(S.p);
-    return [of('parcours'), of('athlete'), { voies: [{ label: 'Tu choisis', steps: ['velo', 'tenue', 'position'].map(of) }, { label: 'Tu estimes', steps: [of('cda')], prise: measured.cda(st) || measured.crr(st) }] }, of('meteo')];
+    return [of('athlete'), of('parcours'), { voies: [{ label: 'Tu choisis', steps: ['velo', 'tenue', 'position'].map(of) }, { label: 'Tu estimes', steps: [of('cda')], prise: measured.cda(st) || measured.crr(st) }] }, of('meteo')];
   };
 
   const ICO = { route: 'M8.5 18H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.5M3.5 18a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M15.5 5a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0', retour: 'M14 5l-7 7 7 7', nuage: 'M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 10.5a3.75 3.75 0 0 1-.5 7.5z', calme: 'M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4M8 12a4 4 0 1 0 8 0 4 4 0 1 0-8 0' };
