@@ -296,14 +296,14 @@
     M3.box.classList.toggle('coupee', from > 0);
     clearTimeout(M3.timer);
     M3.timer = setTimeout(async () => {
-      const box = M3.box, koms = (all.data.checkpoints || []).filter((c) => c.type === 'kom');
+      const box = M3.box;
       if (!M3.view) {
         const v = await PYR.routeRelief.mount(box, { region: freeRoom, most: () => (innerWidth < 900 ? 4 : 7), lost: () => { M3.no = true; closeRelief(); } });
         if (M3.box !== box || M3.view) { if (v) v.destroy(); if (M3.box) relief(); return; }
         if (!v) { M3.no = true; closeRelief(); return; }
         M3.view = v;
       }
-      if (await M3.view.show(`${all.id}|${all.savedAt || 0}|${pr.n}`, pr, { fiction: !!(all.demo || all.data.route.fiction), climbs: koms.length ? koms : null, from })) { document.body.classList.add('maquette-prete'); box.classList.toggle('vrai', M3.view.real); }
+      if (await M3.view.show(`${all.id}|${all.savedAt || 0}|${pr.n}`, pr, Object.assign({ fiction: !!(all.demo || all.data.route.fiction), from }, PYR.routeRelief.passages(all)))) { document.body.classList.add('maquette-prete'); box.classList.toggle('vrai', M3.view.real); }
     }, 60);
   }
 
@@ -650,6 +650,7 @@
     window.addEventListener('pageshow', (e) => { if (e.persisted) PYR.kv.refresh().then(reread, reread); });
     window.addEventListener('pyr:kv', (e) => { const k = e.detail && e.detail.key; if (k === 'paceyourride.v1' || k === 'paceyourride.library.v1') reread(); else if (k === PYR.reglages.JEU && S.tab === 'reglages' && !S.frame) render(); });
     render();
+    const kept = WT && WT.parse(S.p.route); if (kept) WT.refresh(kept.key).then((news) => { if (news && !S.frame) render(); });          // l'étape gardée d'une visite d'avant suit la mise à jour du site
     if (navigator.xr && navigator.xr.isSessionSupported) navigator.xr.isSessionSupported('immersive-vr').then((ok) => { S.vrOk = ok; if (S.tab === 'reglages') render(); }, () => { S.vrOk = false; });
     else S.vrOk = false;
     PYR.cloud.onChange(() => { if (S.tab === 'reglages' && S.sub === 'donnees' && !S.frame) render(); });

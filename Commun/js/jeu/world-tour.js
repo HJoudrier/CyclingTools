@@ -53,6 +53,13 @@
   }
   const size = (e) => `${String(Math.round(e.km * 10) / 10).replace('.', ',')} km` + (e.up ? `, ${nb(e.up)} m à grimper` : '');
   /** Altitudes relatives (0 à 1) du petit profil de l'index. */
+  /** Sprints et côtes d'une étape, pour sa carte : [{ kind: 's' | 'hc' | '1'…'4', x (0 à 1) }], sans lire son fichier (champ q du calendrier, écrit par tools/world-tour/reperes.js). */
+  const marks = (e) => String(e.q || '').split(' ').filter(Boolean).map((t) => ({ kind: t[0] === 'h' ? 'hc' : t[0], x: Number(t.slice(1)) / 1000 }));
+  /** Le contraire de marks, d'après le fichier de l'étape ; les lignes à part, sans points, n'y sont pas. */
+  function pack(raw, info) {
+    const d = cumul(decode(raw.pts)), L = d[d.length - 1] / 1000;
+    return build(raw, info).data.checkpoints.filter((c) => c.type !== 'finish' && !c.hors).map((c) => (c.type === 'sprint' ? 's' : c.cat[0]) + Math.round(1000 * Math.min(1, c.km / L))).join(' ');
+  }
   const spark = (e) => Array.from(e.p || '', (c) => (c === ']' ? 44 : c.charCodeAt(0) - 48) / 62);
 
   /* ---------- lecture d'une étape ---------- */
@@ -196,16 +203,30 @@
     return it && r && r.name === it.name ? q.key.replace(/-\d{4}(-\d+)?$/, '') : '';
   }
 
+  /** L'étape gardée sur l'appareil peut dater d'avant une mise à jour du site : relit son fichier. Renvoie vrai s'il a changé (promesse) ; sans réseau, rien ne bouge. */
+  async function refresh(key) {
+    const k = saved();
+    if (!k || k.id !== key || (PYR.wtData && PYR.wtData[key])) return false;
+    const old = JSON.stringify(k);
+    try { await read(key); } catch (e) { return false; }
+    keep(PYR.wtData[key]);
+    return JSON.stringify(PYR.wtData[key]) !== old;
+  }
+
   const wait = {};
   /** Lit le fichier d'une étape et la garde sur l'appareil (look : la regarder sans la choisir, celle de la partie reste gardée). Renvoie l'identifiant du parcours (promesse). */
   function load(key, look) {
     const have = PYR.wtData && PYR.wtData[key], k = saved();
     if (have || (k && k.id === key)) { if (have && !look) keep(have); return Promise.resolve('wt:' + key); }
+    return read(key).then(() => { if (!look) keep(PYR.wtData[key]); return 'wt:' + key; });
+  }
+  /** Le fichier d'une étape, lu une seule fois (promesse). */
+  function read(key) {
     if (!wait[key]) {
       wait[key] = new Promise((ok, no) => {
         const s = document.createElement('script');
         s.src = PYR.root + DIR + key + '.js';
-        s.onload = () => { const raw = PYR.wtData && PYR.wtData[key]; if (raw) { if (!look) keep(raw); ok('wt:' + key); } else no(new Error("Le fichier de l'étape est illisible.")); };
+        s.onload = () => { const raw = PYR.wtData && PYR.wtData[key]; if (raw) ok(raw); else no(new Error("Le fichier de l'étape est illisible.")); };
         s.onerror = () => { delete wait[key]; s.remove(); no(new Error("L'étape n'a pas pu être lue : vérifie ta connexion.")); };
         document.head.appendChild(s);
       });
@@ -213,5 +234,5 @@
     return wait[key];
   }
 
-  PYR.worldTour = { KEY, DIR, FINALS, MOIS, seasons, races, race, stageKey, lookup, playable, isTour, day, dates, kind, stageNo, sky, size, spark, title, decode, build, item, load, keep, parse, onRaceDay, raceId };
+  PYR.worldTour = { KEY, DIR, FINALS, MOIS, seasons, races, race, stageKey, lookup, playable, isTour, day, dates, kind, stageNo, sky, size, spark, marks, pack, title, decode, build, item, load, refresh, keep, parse, onRaceDay, raceId };
 })(globalThis.PYR = globalThis.PYR || {});

@@ -259,6 +259,8 @@ body { overflow: hidden; }
 .carte .texte { padding: 8px 12px 10px; } .carte .nom { font-size: clamp(16px, 1.25vw, 19px); line-height: 1.15; }
 .carte small { font-size: 14px; line-height: 1.25; margin-top: 2px; } .carte .who { font-weight: 600; }
 .carte .passe { fill: #7c7994; } .carte .coupe { stroke: #fff; stroke-width: 1.4; stroke-dasharray: 3 2; vector-effect: non-scaling-stroke; }
+.carte .dessin { position: relative; } .carte .repere { position: absolute; top: 4px; transform: translateX(-50%); } .carte .repere.passe { background: #a5a2b8; color: #251f3e; box-shadow: none; }
+.carte .tige { stroke: rgba(255, 255, 255, .75); stroke-width: 1.2; fill: none; vector-effect: non-scaling-stroke; } .carte .tige.passe { stroke: rgba(255, 255, 255, .3); }
 .carte .case { fill: rgba(255, 255, 255, .06); } .carte .case.ici { fill: rgba(255, 255, 255, .32); stroke: #fff; stroke-width: 2; vector-effect: non-scaling-stroke; } .carte .absent { stroke: rgba(255, 255, 255, .5); stroke-dasharray: 2 2; }
 .carte[aria-disabled=true] { opacity: .6; cursor: default; }
 .lit .dessin { animation: lit 1s ease-in-out infinite alternate; } @keyframes lit { to { opacity: .45; } }
@@ -278,7 +280,7 @@ body { overflow: hidden; }
   .choix.parcours { padding-top: 0; gap: 6px; grid-template-columns: minmax(0, 52vw) minmax(0, 1fr); }
   .infos h1 { font-size: 17px; font-stretch: 100%; margin: 0 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .infos > p { display: none; }
   .infos .rangs { margin-bottom: 5px; } .infos .rangs > * { flex: none; } .infos .segments button { white-space: nowrap; } .infos .retour { min-height: 38px; }
-  .op.bande { --f: 176px; --dessin: 38px; padding-block: 3px; } .carte .texte { padding: 3px 9px 5px; } .carte .nom { font-size: 14px; } .carte small { font-size: 12px; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .op.bande { --f: 176px; --dessin: 38px; padding-block: 3px; } .carte .repere { top: 2px; min-width: 14px; height: 14px; padding: 0 2px; font-size: 10px; } .carte .texte { padding: 3px 9px 5px; } .carte .nom { font-size: 14px; } .carte small { font-size: 12px; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .op.bande > a { flex-direction: row; } .op.bande > a .im { display: none; }
 }
 @media (max-width: 700px) and (min-height: 521px) {

@@ -3,6 +3,7 @@
  *   - Mes parcours : une carte par parcours, avec son profil ;
  *   - World Tour : une carte par épreuve de la saison ; celle d'une course par étapes montre toutes ses étapes, et la toucher ouvre l'épreuve :
  *     le carrousel fait alors défiler ses étapes ;
+ *   - sur chaque profil, une pastille par sprint (S) et par côte classée (4 à 1, HC), à sa place ;
  *   - une course se montre toujours en entier : quand on n'en court que les 50 ou 20 derniers kilomètres, le reste est gris, sur la carte comme sur la maquette.
  * J : { S, h, svg, ico, set, open, render, segments, sources, profile, info, view, clean, keep, fmt } prêtés par jouer.js.
  *   const Par = PYR.jouerParcours(J) ; Par.panel() → l'écran du choix (kind: 'bande') ; Par.whole(item) → { it, from (m) } : la course entière et le départ choisi ;
@@ -23,6 +24,16 @@
     for (let i = 0; i <= n; i++) if (i / n > x0 && i / n < x1) d += `L${X(i / n)} ${y(i / n)}`;
     return `${d}L${X(x1)} ${y(x1)}L${X(x1)} ${h}Z`;
   }
+  /** Écarte des pastilles (0 à 1, dans l'ordre) d'au moins gap, sans sortir de la carte : chacune reste au plus près de sa place. */
+  function spread(xs, gap) {
+    const out = [], g = Math.min(gap, xs.length ? 1 / xs.length : 1);
+    for (const x of xs) out.push(Math.max(x, out.length ? out[out.length - 1] + g : g / 2));
+    for (let i = out.length - 1, max = 1 - g / 2; i >= 0; i--, max = out[i + 1] - g) out[i] = Math.min(out[i], max);
+    return out;
+  }
+  const GAP = 0.082, SOUS = 0.62;          // place d'une pastille ; hauteur du profil quand il a des pastilles au-dessus de lui
+  /** « 1 sprint, 3 côtes », pour qui n'a pas l'image. */
+  const count = (ms) => [['sprint', ms.filter((m) => m.kind === 's').length], ['côte', ms.filter((m) => m.kind !== 's').length]].filter((x) => x[1]).map(([w, n]) => `${n} ${w}${n > 1 ? 's' : ''}`).join(', ');
   /** Rangées de la vue d'ensemble d'une course par étapes. */
   const rows = (n) => (n <= 8 ? 1 : n <= 14 ? 2 : 3);
 
@@ -32,9 +43,16 @@
     /* ---------- les cartes ---------- */
 
     const box = (kids) => svg('svg', { viewBox: '0 0 160 60', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, ...kids);
-    /** Le profil entier ; from (0 à 1) : ce qui est avant ne se court pas, en gris. */
-    function trace(a, color, from) {
+    /** Le profil entier ; from (0 à 1) : ce qui est avant ne se court pas, en gris ; ms : ses sprints et ses côtes [{ kind, x }], une pastille chacun, reliée à sa place. */
+    function trace(a, color, from, ms) {
       if (!a || a.length < 2) return J.ico('route');
+      if (ms && ms.length) {
+        const low = a.map((v) => v * SOUS), at = spread(ms.map((m) => m.x), GAP), past = (m) => (m.x < from ? ' passe' : ''), n = a.length - 1;
+        const y = (x) => { const i = Math.min(n - 1, Math.floor(x * n)); return 57 - 51 * (low[i] + (low[i + 1] - low[i]) * (x * n - i)); };
+        const v = trace(low, color, from);
+        ms.forEach((m, i) => v.append(svg('path', { d: `M${(160 * at[i]).toFixed(1)} 9L${(160 * m.x).toFixed(1)} ${y(m.x).toFixed(1)}`, class: 'tige' + past(m) })));
+        return [v].concat(ms.map((m, i) => h('i', { class: `repere ${m.kind === 's' ? 'sprint' : 'kom'}${past(m)}`, style: { left: (100 * at[i]).toFixed(1) + '%' } }, m.kind === 's' ? 'S' : m.kind.toUpperCase())));
+      }
       return box([from > 0 ? svg('path', { d: area(a, 0, from, 160, 60), class: 'passe' }) : null, svg('path', { d: area(a, from || 0, 1, 160, 60), fill: color }), from > 0 ? svg('path', { d: `M${160 * from} 0V60`, class: 'coupe' }) : null].filter(Boolean));
     }
     /** Toutes les étapes d'une épreuve, chacune avec son profil ; now : l'étape choisie. */
@@ -54,7 +72,7 @@
       b.append(h('span', { class: 'dessin' }, o.art()), h('span', { class: 'texte' }, h('b', { class: 'nom' }, o.name), o.who ? h('small', { class: 'who' }, o.who) : null, h('small', null, o.say)));
     }
     function card(o) {
-      const b = h('button', { type: 'button', class: 'carte' + (o.busy ? ' lit' : ''), 'data-o': o.id, 'aria-label': [o.name, o.who, o.say].filter(Boolean).join(', '), onclick: () => { if (!b.dataset.glisse && !o.off) o.act(); } });
+      const b = h('button', { type: 'button', class: 'carte' + (o.busy ? ' lit' : ''), 'data-o': o.id, 'aria-label': [o.name, o.who, o.say, o.marks && count(o.marks)].filter(Boolean).join(', '), onclick: () => { if (!b.dataset.glisse && !o.off) o.act(); } });
       b.setAttribute('aria-pressed', String(!!o.on));
       if (o.off) b.setAttribute('aria-disabled', 'true');
       todo.set(b, o);
@@ -97,7 +115,7 @@
       const key = WT.stageKey(y, r, e), on = now(), ok = WT.playable(e), f = fits(e, final());
       return { id: key, carte: true, name: e.n === null ? r.nom : full ? `${r.nom}, ${WT.stageNo(e).toLowerCase()}` : WT.stageNo(e), who: e.n === null ? WT.day(e.d) : e.v || WT.day(e.d), find: r.pays + ' ' + (e.v || ''),
         say: S.busy === key ? 'Lecture du parcours…' : !ok ? 'Tracé introuvable' : (e.n === null ? '' : WT.day(e.d) + ', ') + WT.size(e) + (e.c ? ', contre-la-montre' : ''), busy: S.busy === key,
-        art: () => (ok ? trace(WT.spark(e), tone(e), f ? 1 - f / e.km : 0) : J.ico('route')), on: !!on && on.year === y && on.stage === e, off: !ok, act: () => pick(key) };
+        art: () => (ok ? trace(WT.spark(e), tone(e), f ? 1 - f / e.km : 0, WT.marks(e)) : J.ico('route')), marks: WT.marks(e), on: !!on && on.year === y && on.stage === e, off: !ok, act: () => pick(key) };
     }
     /** La carte d'une épreuve : une course d'un jour est son parcours, une course par étapes les montre toutes. */
     function event(y, r) {
@@ -157,11 +175,18 @@
       const n = 64, a = Array.from({ length: n }, (_, i) => pr.ele[Math.round(i * (pr.n - 1) / (n - 1))]), lo = Math.min(...a), k = Math.max(Math.max(...a) - lo, 60);
       return a.map((e) => (e - lo) / k);
     }
+    /** Sprints et côtes d'un de mes parcours : ceux qu'on y a placés ; sans côte placée, celles que le jeu trouve dans son profil, comme sur la maquette. */
+    function marksOf(it) {
+      const pr = J.profile(it); if (!pr) return [];
+      const L = pr.length / 1000, ms = (it.data.checkpoints || []).filter((c) => (c.type === 'sprint' && !c.hors) || c.type === 'kom').map((c) => ({ kind: c.type === 'sprint' ? 's' : c.cat, x: Math.min(1, c.km / L) }));
+      if (!ms.some((m) => m.kind !== 's')) for (const c of PYR.classif.findClimbs(pr.ele, pr.step || pr.length / (pr.n - 1))) if (c.cat) ms.push({ kind: c.cat, x: Math.min(1, c.end / pr.length) });
+      return ms.sort((a, b) => a.x - b.x).slice(0, 12);
+    }
     /** La météo d'un de mes parcours : la sienne, si on lui en a donné une (page Parcours), ou celle du jeu. */
     const sky = (it) => { const k = !it.wt && PYR.library.sky(it.data); return k || null; };
     const weather = (own) => J.segments([[own, S.p.wx !== 'jeu', () => J.set({ wx: 'course' })], ['Météo du jeu', S.p.wx === 'jeu', () => J.set({ wx: 'jeu' })]]);
     function mine(on) {
-      const cur = P.route(S.p), id = on ? cur.id : '', row = (it) => ({ id: it.id, carte: true, name: J.clean(it), who: it.project ? 'Ouvert dans Pace Your Ride' : it.demo ? 'Parcours du jeu' : '', say: J.info(it).say, art: () => trace(heights(it), TONES[{ col: 'montagne', marmottes: 'vallonne' }[J.view(it)] || 'plat'], 0), on: it.id === id, act: () => J.set({ route: it.id }) });
+      const cur = P.route(S.p), id = on ? cur.id : '', row = (it) => { const ms = marksOf(it); return { id: it.id, carte: true, name: J.clean(it), who: it.project ? 'Ouvert dans Pace Your Ride' : it.demo ? 'Parcours du jeu' : '', say: J.info(it).say, art: () => trace(heights(it), TONES[{ col: 'montagne', marmottes: 'vallonne' }[J.view(it)] || 'plat'], 0, ms), marks: ms, on: it.id === id, act: () => J.set({ route: it.id }) }; };
       const own = C.items('route').map(row), k = on ? sky(cur) : null;
       return { kind: 'bande', vue: 'miens', names: NAMES, title: on ? J.clean(cur) : 'Choisis ton parcours', say: on ? `${J.info(cur).say}.` + (k && S.p.wx !== 'jeu' ? ` ${k.text[0].toUpperCase()}${k.text.slice(1)}.` : '') : '', bg: J.view(cur), search: own.length > 8 ? 'Chercher un parcours' : '', rangs: () => [J.sources('')], extra: () => (k ? h('div', { class: 'rangs' }, weather('Météo du parcours')) : null),
         opts: own.concat(P.demos().map(row), [{ id: 'seances', name: 'Suivre une séance d’entraînement', say: 'La course s’écrit à partir de tes intervalles', icon: 'pedales', href: PYR.root + 'Entrainer/index.html' }]) };
@@ -176,5 +201,5 @@
 
     return Object.assign({ panel, card, whole }, PYR.carrousel(fill));
   };
-  PYR.jouerParcours.area = area; PYR.jouerParcours.rows = rows;
+  PYR.jouerParcours.area = area; PYR.jouerParcours.rows = rows; PYR.jouerParcours.spread = spread;
 })(globalThis.PYR = globalThis.PYR || {});
