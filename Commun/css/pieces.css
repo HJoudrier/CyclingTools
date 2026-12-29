@@ -42,6 +42,12 @@
 .seuil { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; padding: 3px 0; font-size: 15px; } .seuil output { font-weight: 700; opacity: .8; } .seuil.mis output { color: #ffd23f; opacity: 1; }
 .seuil input { grid-column: span 2; width: 100%; height: 34px; margin: 0; accent-color: var(--feu); cursor: pointer; touch-action: pan-y; }
 .page-filtres .tri { width: 100%; }
+/* une page à lire : sprints et côtes d'une course */
+.page-filtres.lecture { width: min(760px, 94vw); height: fit-content; max-height: min(780px, 92dvh); } .page-filtres.lecture :is(header, footer) { flex: none; } .page-filtres.lecture .corps { display: block; }
+.lecture .table-wrap { overflow-x: auto; } .cp-sheet { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+.cp-sheet :is(th, td) { padding: 8px 10px; border-bottom: 1px solid rgba(255, 255, 255, .16); text-align: right; white-space: nowrap; vertical-align: top; } .cp-sheet :is(th, td):first-child { padding-left: 0; text-align: left; white-space: normal; }
+.cp-sheet .cp-badge { display: inline-grid; place-items: center; min-width: 26px; height: 22px; padding: 0 5px; border-radius: 11px; background: #6f6d66; font-weight: 800; font-size: 12px; } .cp-sheet .cp-badge.sprint { background: #17803c; } .cp-sheet .cp-badge.kom { background: #fff; color: #c41f1f; } .cp-sheet .cp-badge.hors { background: #7a4b00; }
+.cp-sheet .cp-sub { display: block; color: rgba(255, 255, 255, .8); font-size: 13px; } .cp-sheet td:last-child .cp-sub { color: #ffd27a; font-size: 14px; font-weight: 600; white-space: nowrap; }
 @media (max-width: 1000px) { .page-filtres .corps { grid-template-columns: 1fr 1fr; } .corps > :first-child { grid-row: span 2; } }
 @media (max-width: 1000px), (max-height: 520px) { .page-filtres { width: 100vw; height: 100dvh; border-radius: 0; } }
 @media (max-height: 520px) {

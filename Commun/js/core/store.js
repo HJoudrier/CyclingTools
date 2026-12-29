@@ -22,7 +22,7 @@
     surfaces: [],
     winds: [],
     feedZones: [],     // zones de ravitaillement [{id, startKm, endKm}] (page Parcours)
-    checkpoints: [],   // points en jeu : sprints intermédiaires et côtes classées [{id, type, km, startKm, cat, pts}] (page Parcours)
+    checkpoints: [],   // points en jeu : sprints intermédiaires, côtes classées et barème de l'arrivée [{id, type, km, startKm, cat, pts, name, est, eur, hors}] (page Parcours)
     road: { width: 6 }, // largeur de route par défaut (m), hors portions de revêtement : place du peloton dans le mode jeu (page Parcours)
     rider: {
       name: '', avatar: '',    // avatar : photo carrée en adresse data: (Commun/js/core/avatar.js), '' sans photo
@@ -406,16 +406,15 @@
     const km = (x) => (Number.isFinite(Number(x)) && Number(x) >= 0 ? Math.round(Number(x) * 1000) / 1000 : null);
     const out = [];
     for (const it of Array.isArray(list) ? list.slice(0, 60) : []) {
-      if (!it || (it.type !== 'sprint' && it.type !== 'kom') || km(it.km) === null || km(it.km) === 0) continue;
+      if (!it || (it.type !== 'sprint' && it.type !== 'kom' && it.type !== 'finish') || km(it.km) === null || km(it.km) === 0) continue;
       const cp = { id: String(it.id || PYR.util.uid()).slice(0, 20), type: it.type, km: km(it.km) };
       if (it.type === 'kom') {
         cp.startKm = Math.min(km(it.startKm) || 0, cp.km);
         cp.cat = PYR.classif && PYR.classif.catOf(it.cat) ? String(it.cat) : '4';
-        const name = typeof it.name === 'string' ? it.name.trim().slice(0, 40) : '';
-        if (name) cp.name = name;
       }
       const pts = PYR.classif ? PYR.classif.cleanPts(it.pts) : null;
       if (pts) cp.pts = pts;
+      if (PYR.classif) PYR.classif.extras(cp, it);
       out.push(cp);
     }
     return out;

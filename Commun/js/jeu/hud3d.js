@@ -524,7 +524,7 @@
     const marks = [];
     let free = -1;
     for (const cp of (G.cps || []).filter((x) => x.type !== 'finish')) {
-      const x = cp.s / P.L * 100, name = cp.type === 'sprint' ? 'S' : PYR.classif.catOf(cp.cat).short.replace(' cat.', '');
+      const x = cp.s / P.L * 100, name = cp.hors ? '€' : cp.type === 'sprint' ? 'S' : PYR.classif.catOf(cp.cat).short.replace(' cat.', '');
       const m = h('span', { class: 'h3-prof-mark ' + cp.type }, x >= free && x < 97 ? h('em', null, name) : null);
       m.style.left = x.toFixed(2) + '%';
       if (x >= free) free = x + 7;

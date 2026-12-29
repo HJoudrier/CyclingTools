@@ -87,12 +87,32 @@
     return [0, 1, 2].map((c) => pts[a][c] + (pts[b][c] - pts[a][c]) * k);
   }
 
-  /** Côtes classées par le jeu quand les organisateurs n'ont pas publié les leurs : les plus dures, huit au plus. */
-  function findKoms(pts, d) {
+  /** Côtes et sprints placés par le jeu quand on n'a pas trouvé ceux de la course : les huit côtes les plus dures au plus, `ns` sprints sur du plat. « est » : position estimée. */
+  function guess(pts, d, koms, ns) {
     if (!PYR.classif) return [];
-    const L = d[d.length - 1], step = 25, n = Math.floor(L / step) + 1, ele = Array.from({ length: n }, (_, i) => pointAt(pts, d, i * step)[2]);
-    return PYR.classif.findClimbs(ele, step).filter((c) => c.cat).sort((a, b) => b.fiets - a.fiets).slice(0, 8).sort((a, b) => a.end - b.end)
-      .map((c) => ({ type: 'kom', km: c.end / 1000, startKm: c.start / 1000, cat: c.cat }));
+    const L = d[d.length - 1], step = 25, n = Math.floor(L / step) + 1, ele = Array.from({ length: n }, (_, i) => pointAt(pts, d, i * step)[2]), all = PYR.classif.findClimbs(ele, step);
+    return (koms ? all.filter((c) => c.cat).sort((a, b) => b.fiets - a.fiets).slice(0, 8).map((c) => ({ type: 'kom', km: c.end / 1000, startKm: c.start / 1000, cat: c.cat, est: true })) : [])
+      .concat(PYR.classif.placeSprints(ele, step, all, ns).map((s) => ({ type: 'sprint', km: s / 1000, est: true })));
+  }
+
+  /**
+   * Lignes d'une étape. raw.cotes : [[nom, pied, sommet, catégorie, 1 si la position est estimée, points, primes]…] (vide : pas de côte classée ce jour-là) ;
+   * raw.sprints : [km | [km, nom, 1 si estimée, genre]…] ; raw.bar : barèmes de la course, points (p) et primes en euros (e), par genre de ligne :
+   * s (sprint), rb (sprint qui ne compte pas pour les points), f (arrivée), hc, 1, 2, 3, 4. Ce qui manque reste inconnu : le barème du jeu, et aucune prime.
+   */
+  function linesOf(raw, info, pts, d) {
+    const bar = raw.bar || {}, tour = !info.stage.c && info.race && isTour(info.race);
+    const give = (c, b, p, e) => { if (p || (b && b.p)) c.pts = p || b.p; if (e || (b && b.e)) c.eur = e || b.e; return c; };
+    const koms = (raw.cotes || []).map((c) => { const cat = String(c[3]).toLowerCase(), o = { type: 'kom', name: c[0], km: c[2], startKm: c[1], cat }; if (c[4]) o.est = true; return give(o, bar[cat], c[5], c[6]); });
+    const sprints = (raw.sprints || []).map((x) => {
+      const [km, name, est, k] = Array.isArray(x) ? x : [x], o = { type: 'sprint', km };
+      if (name) o.name = name;
+      if (est) o.est = true;
+      if (k === 'rb') o.hors = true;
+      return give(o, bar[k || 's']);
+    });
+    const more = tour && (!raw.cotes || !raw.sprints) ? guess(pts, d, !raw.cotes, raw.sprints ? 0 : raw.ns || 1).map((c) => give(c, bar[c.type === 'kom' ? c.cat : 's'])) : [];
+    return koms.concat(sprints, more);
   }
 
   /** Relevé météo d'une étape → météo d'un parcours (state.weather), pour le tracé qui commence à `from` m. */
@@ -114,11 +134,11 @@
     const from = final && final * 1000 < L - 1000 ? L - final * 1000 : 0, r3 = (x) => Math.round(x * 1000) / 1000;
     const pts = from ? [pointAt(all, D, from)].concat(all.filter((p, i) => D[i] > from + 1)) : all;
     const km0 = from / 1000, km = (L - from) / 1000;
-    let cps = (raw.cotes || []).map((c) => ({ type: 'kom', name: c[0], km: c[2], startKm: c[1], cat: String(c[3]).toLowerCase() }));
-    if (!cps.length && !info.stage.c && info.race && isTour(info.race)) cps = findKoms(all, D);
-    cps = cps.concat((raw.sprints || []).map((s) => ({ type: 'sprint', km: s })))
+    const cps = linesOf(raw, info, all, D)
       .filter((c) => c.km > km0 + 0.2 && c.km <= L / 1000 + 0.05).sort((a, b) => a.km - b.km)
       .map((c, i) => Object.assign({ id: 'wt' + i }, c, { km: r3(Math.min(km, c.km - km0)) }, c.type === 'kom' ? { startKm: r3(Math.max(0, c.startKm - km0)) } : {}));
+    const f = raw.bar && raw.bar.f;
+    if (f) cps.push(Object.assign({ id: 'wtf', type: 'finish', km: r3(km) }, f.p ? { pts: f.p } : {}, f.e ? { eur: f.e } : {}));
     const surfaces = (raw.secteurs || []).filter((s) => s[1] > km0 + 0.05).map((s) => ({ id: 'wt' + s[0], startKm: r3(Math.max(0, s[0] - km0)), endKm: r3(Math.min(km, s[1] - km0)), surface: s[2] }));
     const name = title(info) + (from ? `, ${final} derniers km` : '');
     const data = Object.assign(PYR.libCache ? PYR.libCache.routeFromPoints(name, pts) : { route: { name, points: pts } }, { surfaces, checkpoints: cps });

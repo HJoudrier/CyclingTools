@@ -29,8 +29,8 @@ passage ; `classif.js` porte nom, « estimé », barème, primes et gains ; les 
 
 ## Tâches
 
-- [ ] 1. `Commun/js/engine/classif.js`, `Commun/js/core/store.js` : nouveaux champs, `purseFor(cp, rang)`, `standings().gains`, libellés. Tests : `tests/classif.test.js`.
-- [ ] 2. `Commun/js/jeu/world-tour.js` : lecture du format, estimation signalée. Tests : `tests/world-tour.test.js`.
-- [ ] 3. `PaceYourRide/tools/world-tour/passages.py` et données livrées. Contrôle : positions sur le tracé, sommets près d'un sommet, étapes repères.
-- [ ] 4. Vues : `classif-view.js`, `tab-game.js`, `course.html`, fiche d'étape de Jouer. Vérification dans le navigateur.
-- [ ] 5. Documentation (`README.md` de l'outil, `documentation.html`), suite de tests complète, publication sur la branche.
+- [x] 1. `Commun/js/engine/classif.js`, `Commun/js/core/store.js` : nouveaux champs, `purseFor(cp, rang)`, `standings().gains`, libellés. Tests : `tests/classif.test.js`.
+- [x] 2. `Commun/js/jeu/world-tour.js` : lecture du format, estimation signalée. Tests : `tests/world-tour.test.js`.
+- [x] 3. `PaceYourRide/tools/world-tour/passages.py` et données livrées. Contrôle : positions sur le tracé, sommets près d'un sommet, étapes repères.
+- [x] 4. Vues : `classif-view.js`, `tab-game.js`, `course.html`, fiche d'étape de Jouer. Vérification dans le navigateur.
+- [x] 5. Documentation (`README.md` de l'outil, `documentation.html`), suite de tests complète, publication sur la branche.

@@ -246,3 +246,56 @@ test('ajout automatique : build puis toItems redonnent les mêmes points de pass
   const k = Cl.catFor(3000, 180, 380);
   assert.equal(k.cat, '3');
 });
+
+/* ---------- lignes d'une vraie course : nom, position estimée, primes ---------- */
+
+const LIGNES = [
+  { type: 'sprint', km: 8, name: 'Venafro', pts: [12, 8, 5], eur: [1500, 1000, 500] },
+  { type: 'sprint', km: 14, name: 'Red Bull KM', eur: [2500, 1500, 1000], hors: true },
+  { type: 'kom', km: 17, startKm: 14.5, cat: '2', name: 'Roccaraso', est: true, eur: [500, 250] },
+  { type: 'finish', km: 20, pts: [50, 35, 25], eur: [11000, 5500, 2800] },
+];
+
+test('lignes d’une vraie course : nom, points, primes et « position estimée » suivent, arrivée comprise', () => {
+  const p = makeProfile([{ len: 20000, grade: 0 }]), cps = Cl.fromList(LIGNES, p);
+  assert.deepEqual(cps.map((c) => c.type), ['sprint', 'sprint', 'kom', 'finish']);
+  assert.deepEqual(cps[0].eur, [1500, 1000, 500]);
+  assert.equal(cps[2].est, true); assert.equal(cps[0].est, undefined);
+  assert.equal(Cl.pointsFor(cps[3], 1), 50); assert.equal(Cl.purseFor(cps[3], 3), 2800);
+  assert.equal(Cl.pointsFor(cps[1], 1), 0, 'Red Bull KM : une prime, pas de points'); assert.equal(Cl.purseFor(cps[1], 1), 2500);
+  assert.equal(Cl.purseFor(cps[0], 4), 0);
+  assert.equal(Cl.longLabel(cps[0], cps), 'Venafro, sprint intermédiaire du km 8,0');
+  assert.equal(Cl.longLabel(cps[2], cps), 'Roccaraso, 2ᵉ catégorie, km 17,0 (position estimée)');
+  assert.deepEqual(Cl.normalize(JSON.parse(JSON.stringify(cps)), p.length), cps, 'relu tel quel après un envoi');
+});
+
+test('gains : la somme des primes de chaque coureur, sans ligne à 0 €', () => {
+  const p = makeProfile([{ len: 20000, grade: 0 }]), cps = Cl.fromList(LIGNES, p);
+  const st = Cl.standings(cps, [{ id: 'a', splits: [100, 210, 300, 400] }, { id: 'b', splits: [101, 200, 299, 401] }, { id: 'c', splits: [102, 220, null, null] }, { id: 'd', splits: [103, 230, 310, 402] }]);
+  assert.deepEqual(st.gains.map((g) => [g.id, g.eur, g.rank]), [['a', 1500 + 1500 + 250 + 11000, 1], ['b', 1000 + 2500 + 500 + 5500, 2], ['d', 2800, 3], ['c', 500 + 1000, 4]]);
+  assert.equal(st.passages[0][0].eur, 1500);
+  assert.ok(!st.points.some((x) => x.id === 'c' && x.pts !== 5), 'le Red Bull KM ne compte pas');
+  const old = Cl.standings(Cl.fromList([{ type: 'sprint', km: 8 }], p), [{ id: 'a', splits: [1, 2] }]);
+  assert.deepEqual(old.gains, []); assert.equal(Cl.hasPurse(cps), true); assert.equal(Cl.hasPurse(Cl.fromList([{ type: 'sprint', km: 8 }], p)), false);
+});
+
+test('primes et champs reçus : vérifiés, l’arrivée ne se perd pas dans une longue liste', () => {
+  const p = makeProfile([{ len: 20000, grade: 0 }]);
+  assert.equal(Cl.cleanEur([0, 'x', -3]), null);
+  assert.deepEqual(Cl.cleanEur([11000, '5500', 2e9]), [11000, 5500]);
+  const many = Array.from({ length: 60 }, (_, i) => ({ type: 'sprint', km: 1 + i * 0.3 })).concat(LIGNES[3]);
+  const cps = Cl.fromList(many, p);
+  assert.equal(cps.length, 41); assert.equal(cps[40].type, 'finish'); assert.deepEqual(cps[40].pts, [50, 35, 25]);
+});
+
+test('noms annoncés : le vrai nom de la côte ou la ville du sprint ; une ligne à part ne compte pas dans les numéros', () => {
+  const cps = Cl.normalize([{ type: 'sprint', s: 2000, name: 'Isaba' }, { type: 'sprint', s: 4000, name: 'Red Bull KM', hors: true, eur: [2500] }, { type: 'sprint', s: 6000 }, { type: 'kom', s: 9000, start: 8000, cat: '2', name: 'Col d’Aspin' }], 10000);
+  assert.deepEqual(cps.map((c) => Cl.callLabel(c, cps)), ['Sprint 1, Isaba', 'Red Bull KM', 'Sprint 2', 'Col d’Aspin', 'Arrivée']);
+  assert.equal(cps[1].n, undefined); assert.equal(cps[2].n, 2);
+});
+
+test('tracé allégé, un peu plus court : le sommet jugé sur la ligne d’arrivée reste en jeu ; au-delà, le point disparaît', () => {
+  const src = { step: 10, ele: Array.from({ length: 4997 }, (_, i) => i * 0.5) }, L = 49960; // 50 km annoncés
+  const kom = (km) => Cl.fromList([{ type: 'kom', km, startKm: 40, cat: 'hc' }], src).filter((c) => c.type === 'kom');
+  assert.equal(kom(50)[0].s, L); assert.equal(kom(50.5).length, 0);
+});

@@ -584,7 +584,7 @@
         note.hidden = !note.textContent;
         return;
       }
-      const parts = list.map((c) => `${Cl.shortLabel(c, cps)} au km ${U.fmt(c.s / 1000, 1)}${c.type === 'kom' && Cl.climbText(c) ? ` (${Cl.climbText(c)})` : ''}`);
+      const parts = list.map((c) => `${c.name && c.type === 'kom' ? `${c.name}, ` : ''}${c.type === 'kom' ? Cl.shortLabel(c, cps) : Cl.callLabel(c, cps)} au km ${U.fmt(c.s / 1000, 1)}${c.type === 'kom' && Cl.climbText(c) ? ` (${Cl.climbText(c)})` : ''}${c.eur ? `, ${CV.euros(c.eur[0])} au premier` : ''}${c.est ? ', position estimée' : ''}`);
       note.textContent = `Points en jeu : ${parts.join(' · ')}, et à l'arrivée.${G.mode === 'solo' ? ' Ils se règlent dans l\'page Parcours.' : ''}`;
       note.hidden = false;
     },
@@ -1702,9 +1702,10 @@
       const dist = (d) => (d >= 1000 ? `${U.fmt(d / 1000, 1)} km` : `${Math.max(0, Math.round(d / 10) * 10)} m`);
       let text;
       if (cp.type === 'finish') text = `Arrivée dans ${dist(cp.s - me.st.s)}`;
-      else if (cp.type === 'sprint') text = `${Cl.shortLabel(cp, cps)} : ligne dans ${dist(cp.s - me.st.s)}`;
-      else if (me.st.s < cp.start) text = `${Cl.shortLabel(cp, cps)} : pied dans ${dist(cp.start - me.st.s)}, ${Cl.climbText(cp)}`;
-      else text = `${Cl.shortLabel(cp, cps)} : sommet dans ${dist(cp.s - me.st.s)}`;
+      else if (cp.type === 'sprint') text = `${Cl.callLabel(cp, cps)} : ligne dans ${dist(cp.s - me.st.s)}`;
+      else if (me.st.s < cp.start) text = `${Cl.callLabel(cp, cps)} : pied dans ${dist(cp.start - me.st.s)}, ${Cl.climbText(cp)}`;
+      else text = `${Cl.callLabel(cp, cps)} : sommet dans ${dist(cp.s - me.st.s)}`;
+      if (cp.eur) text += `, ${CV.euros(cp.eur[0])} au premier`;
       D.clear(el);
       el.append(CV.cpBadge(cp), h('span', { class: 'txt' }, text));
       el.title = text;
@@ -1734,15 +1735,15 @@
       const sd = Cl.standings(cps, riders);
       const name = (id) => (riders.find((x) => x.id === id) || {}).name || '?';
       for (const f of fresh) {
-        const cp = cps[f.k], label = Cl.shortLabel(cp, cps);
+        const cp = cps[f.k], label = Cl.callLabel(cp, cps);
         const ps = sd.passages[f.k], p = ps.find((x) => x.id === f.r.id);
         if (!p) continue;
         if (f.r.me) {
           if (riders.length > 1) {
             const behind = p.gap < 0.05 ? 'juste derrière' : p.gap < 60 ? `${U.fmt(p.gap, 1)} s après` : `${U.fmtDuration(p.gap)} après`;
             D.toast(p.rank === 1
-              ? `${label} : tu passes en tête${p.pts ? ` (+${CV.pts(p.pts)})` : ''} !`
-              : `${label} : tu passes ${CV.ordinal(p.rank)}${p.pts ? ` (+${CV.pts(p.pts)})` : ', sans point'}, ${behind} ${name(ps[0].id)}.`);
+              ? `${label} : tu passes en tête${CV.reward(p) ? ` (+${CV.reward(p)})` : ''} !`
+              : `${label} : tu passes ${CV.ordinal(p.rank)}${CV.reward(p) ? ` (+${CV.reward(p)})` : cp.hors ? '' : ', sans point'}, ${behind} ${name(ps[0].id)}.`);
           } else {
             // seul contre la montre : pointage par rapport au plan optimal
             const pl = plan();
@@ -1752,7 +1753,7 @@
             }
           }
         } else if (p.rank === 1) {
-          D.toast(`${name(f.r.id)} passe en tête ${cp.type === 'sprint' ? 'au sprint' : 'au sommet'} (${label}${p.pts ? `, +${CV.pts(p.pts)}` : ''}).`);
+          D.toast(`${name(f.r.id)} passe en tête ${cp.type === 'sprint' ? 'au sprint' : 'au sommet'} (${label}${CV.reward(p) ? `, +${CV.reward(p)}` : ''}).`);
         }
       }
     },
@@ -2217,6 +2218,7 @@
       if (cps && Cl.active(cps)) {
         tabs.push({ id: 'points', label: 'Points', jersey: 'green' });
         if (cps.some((c) => c.type === 'kom')) tabs.push({ id: 'kom', label: 'Montagne', jersey: 'kom' });
+        if (Cl.hasPurse(cps)) tabs.push({ id: 'primes', label: 'Primes' });
         tabs.push({ id: 'passages', label: 'Passages' });
       }
       return tabs;
@@ -2244,8 +2246,8 @@
       }
       bar.hidden = tabs.length < 2;
       if (!tabs.some((x) => x.id === G.ctab)) G.ctab = 'stage';
-      const leads = $('#classif-leads'), pPoints = $('#pane-points'), pKom = $('#pane-kom'), pPass = $('#pane-passages');
-      D.clear(leads); D.clear(pPoints); D.clear(pKom); D.clear(pPass);
+      const leads = $('#classif-leads'), pPoints = $('#pane-points'), pKom = $('#pane-kom'), pPass = $('#pane-passages'), pEur = $('#pane-primes');
+      D.clear(pEur); D.clear(leads); D.clear(pPoints); D.clear(pKom); D.clear(pPass);
       if (active) {
         const sd = Cl.standings(cps, riders);
         const names = new Map(riders.map((r) => [r.id, r.name]));
@@ -2256,6 +2258,7 @@
         if (fight) leads.appendChild(h('div', { class: 'classif-lead' }, h('span', null, '🔥 Combativité : '), h('strong', null, name(fight.id))));
         pPoints.appendChild(CV.table(sd.points, name, meId(), 'green'));
         if (cps.some((c) => c.type === 'kom')) pKom.appendChild(CV.table(sd.kom, name, meId(), 'kom'));
+        if (Cl.hasPurse(cps)) pEur.appendChild(CV.table(sd.gains, name, meId(), 'eur'));
         pPass.appendChild(CV.passages(cps, sd, name, meId()));
       }
       for (const p of document.querySelectorAll('#game-classif .classif-pane')) p.hidden = p.dataset.pane !== G.ctab;
@@ -2323,8 +2326,9 @@
           box.appendChild(h('div', { style: { marginTop: '6px' } }, `Classement du défi « ${ch.title} » : ${rank}ᵉ sur ${ch.entries.length}.`));
           const cl = PYR.challenges.classif(ch);
           if (cl) {
+            const won = cl.sd.gains.find((y) => y.id === entry.id);
             const place = (list, label) => { const x = list.find((y) => y.id === entry.id); return x ? `${label} : ${CV.ordinal(x.rank)} (${CV.pts(x.pts)})` : `${label} : aucun point`; };
-            box.appendChild(h('div', null, [place(cl.sd.points, 'points'), cl.cps.some((c) => c.type === 'kom') ? place(cl.sd.kom, 'montagne') : null].filter(Boolean).join(' · ') + '.'));
+            box.appendChild(h('div', null, [place(cl.sd.points, 'points'), cl.cps.some((c) => c.type === 'kom') ? place(cl.sd.kom, 'montagne') : null, won ? `primes : ${CV.euros(won.eur)}` : null].filter(Boolean).join(' · ') + '.'));
           }
           box.appendChild(h('div', { class: 'toolbar' }, h('button', { class: 'btn primary', onclick: () => document.querySelector('#challenge-box .btn.primary') && document.querySelector('#challenge-box .btn.primary').click() }, 'Partager le défi')));
         }
@@ -2470,10 +2474,11 @@
       const rank = res.indexOf(G.me) + 1;
       const best = res[0].finished ? res[0].time : NaN;
       if (!G.team) box.appendChild(h('div', { style: { marginTop: '6px', fontWeight: '650' } }, rank === 1 ? `Victoire ! Tu gagnes devant ${res.length - 1} ${T.word(res.length - 1)} ${T.fem() ? 'virtuelle' : 'virtuel'}${res.length > 2 ? 's' : ''}.` : `Tu termines ${rank}ᵉ sur ${res.length}.`));
-      const cps = G.cps, act = Cl.active(cps), hasKom = act && cps.some((c) => c.type === 'kom');
+      const cps = G.cps, act = Cl.active(cps), hasKom = act && cps.some((c) => c.type === 'kom'), paid = act && Cl.hasPurse(cps);
       const sd = act ? Race.standings(G.race) : null;
       const worn = sd ? CV.holders(sd, true) : new Map();
       const ptsOf = (list, id) => { const x = list.find((y) => y.id === id); return x ? String(x.pts) : '–'; };
+      const won = (id) => { const x = sd.gains.find((y) => y.id === id); return x ? CV.euros(x.eur) : '–'; };
       const tb = h('tbody');
       res.forEach((r, i) => {
         tb.appendChild(h('tr', { class: r === G.me ? 'me' : r.own ? 'mate' : '' },
@@ -2482,9 +2487,10 @@
           h('td', null, r.finished ? U.fmtClock(r.time) : 'abandon'),
           h('td', null, r.finished && i > 0 ? U.fmtDelta(r.time - best) : '–'),
           act ? h('td', null, ptsOf(sd.points, r.id)) : null,
-          hasKom ? h('td', null, ptsOf(sd.kom, r.id)) : null));
+          hasKom ? h('td', null, ptsOf(sd.kom, r.id)) : null,
+          paid ? h('td', null, won(r.id)) : null));
       });
-      const head = ['#', 'Cycliste', 'Temps', 'Écart'].concat(act ? ['Points'] : [], hasKom ? ['Montagne'] : []);
+      const head = ['#', 'Cycliste', 'Temps', 'Écart'].concat(act ? ['Points'] : [], hasKom ? ['Montagne'] : [], paid ? ['Primes'] : []);
       box.appendChild(CV.scrollable(h('div', { class: 'table-wrap' }, h('table', { class: 'simple num leaderboard race-results' },
         h('thead', null, h('tr', null, ...head.map((x) => h('th', null, x)))), tb)), res.length));
       T.render(1);

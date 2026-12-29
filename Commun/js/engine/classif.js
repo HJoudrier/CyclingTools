@@ -41,6 +41,24 @@
     return out.length ? out : null;
   }
 
+  /** Primes vérifiées (euros, du premier au dernier payé), ou null : aucune prime connue. */
+  function cleanEur(a) {
+    if (!Array.isArray(a)) return null;
+    const out = [];
+    for (const x of a.slice(0, MAX_PTS)) { const v = Math.round(Number(x)); if (!(v > 0 && v <= 1e6)) break; out.push(v); }
+    return out.length ? out : null;
+  }
+
+  /** Ce qu'une vraie course ajoute à une ligne : nom, position estimée, primes, hors classement (une prime, pas de points). */
+  function extras(cp, x) {
+    const name = typeof x.name === 'string' ? x.name.trim().slice(0, 40) : '', eur = cleanEur(x.eur);
+    if (name && cp.type !== 'finish') cp.name = name;
+    if (eur) cp.eur = eur;
+    if (x.est === true) cp.est = true;
+    if (x.hors === true) cp.hors = true;
+    return cp;
+  }
+
   /** Indice FIETS d'une côte (dénivelé² / (10 × longueur), plus un bonus d'altitude au-delà de 1 000 m) et catégorie qui en découle (null : non classée). */
   function fiets(len, gain, top) {
     return len > 0 ? (gain * gain) / (10 * len) + Math.max(0, (top - 1000) / 1000) : 0;
@@ -196,9 +214,9 @@
    * l'arrivée (longueur L du parcours) en dernier.
    */
   function normalize(list, L) {
-    const out = [];
-    for (const x of Array.isArray(list) ? list.slice(0, MAX_CPS) : []) {
-      if (!x || (x.type !== 'sprint' && x.type !== 'kom')) continue;
+    const out = [], all = Array.isArray(list) ? list : [];
+    for (const x of all.filter((y) => y && y.type !== 'finish').slice(0, MAX_CPS)) {
+      if (x.type !== 'sprint' && x.type !== 'kom') continue;
       const s0 = Number(x.s);
       if (!(s0 > 0) || !(L > 0)) continue;
       const s = s0 > L - 0.05 ? L : r1(s0);
@@ -213,13 +231,15 @@
         cp.len = r1(U.clamp(Number(x.len) || s - cp.start, 0, s));
         cp.gain = r1(Math.max(0, Number(x.gain) || 0));
       } else if (s >= L) continue; // pas de sprint intermédiaire sur la ligne d'arrivée
-      out.push(cp);
+      out.push(extras(cp, x));
     }
-    out.push({ type: 'finish', s: L });
+    const fin = { type: 'finish', s: L }, given = all.find((x) => x && x.type === 'finish'), finPts = given && cleanPts(given.pts);
+    if (finPts) fin.pts = finPts;
+    out.push(given ? extras(fin, { eur: given.eur }) : fin);
     out.sort((a, b) => a.s - b.s || TYPE_ORDER[a.type] - TYPE_ORDER[b.type]);
     let ns = 0, nk = 0;
     for (const cp of out) {
-      if (cp.type === 'sprint') cp.n = ++ns;
+      if (cp.type === 'sprint') { if (!cp.hors) cp.n = ++ns; }
       else if (cp.type === 'kom') cp.n = ++nk;
     }
     return out;
@@ -227,7 +247,8 @@
 
   /**
    * Points de passage d'une liste choisie sur la page Parcours : [{ id, type: 'sprint' | 'kom', km, startKm (pied de la
-   * côte), cat, pts (barème personnalisé, facultatif) }], vérifiée et complétée (longueur et dénivelé de chaque côte
+   * côte), cat, pts (barème personnalisé, facultatif), name, est (position estimée), eur (primes), hors (sans points) }] ou
+   * { type: 'finish', pts, eur } pour l'arrivée, vérifiée et complétée (longueur et dénivelé de chaque côte
    * d'après le profil src = {ele, step}), puis l'arrivée.
    */
   function fromList(items, src) {
@@ -238,10 +259,12 @@
     };
     const list = [];
     for (const it of Array.isArray(items) ? items : []) {
+      if (it && it.type === 'finish') { list.push(it); continue; }
       if (!it || (it.type !== 'sprint' && it.type !== 'kom')) continue;
       const s = Number(it.km) * 1000;
-      if (!(s > 0) || s > L + 1) continue; // le parcours a pu être raccourci depuis
-      const cp = { type: it.type, s: s > L - 0.05 ? L : s, cat: it.cat, pts: it.pts };
+      // le parcours a pu être raccourci depuis ; mais un tracé allégé (util.thinCoords) perd jusqu'à 0,5 % : un sommet à l'arrivée y reste
+      if (!(s > 0) || s > L * 1.005 + 1) continue;
+      const cp = { type: it.type, s: s > L - 0.05 ? L : s, cat: it.cat, pts: it.pts, name: it.name, est: it.est, eur: it.eur, hors: it.hors };
       if (it.type === 'kom') {
         const a = U.clamp(Number(it.startKm) * 1000 || 0, 0, cp.s);
         cp.start = a; cp.len = cp.s - a; cp.gain = Math.max(0, at(cp.s) - at(a));
@@ -262,24 +285,32 @@
   function active(cps) { return !!cps && cps.some((c) => c.type !== 'finish'); }
 
   /* ---------- Noms ---------- */
-  const sprintCount = (cps) => (cps ? cps.filter((c) => c.type === 'sprint').length : 0);
+  const sprintCount = (cps) => (cps ? cps.filter((c) => c.type === 'sprint' && !c.hors).length : 0);
 
   /** Nom court : « Sprint », « Sprint 2 », « GPM 3ᵉ cat. », « Arrivée ». */
   function shortLabel(cp, cps) {
     if (cp.type === 'finish') return 'Arrivée';
+    if (cp.hors) return cp.name || 'Prime';
     if (cp.type === 'sprint') return sprintCount(cps) > 1 ? `Sprint ${cp.n}` : 'Sprint';
     return `GPM ${catOf(cp.cat).short}`;
   }
 
+  /** Nom annoncé en course : le vrai nom de la côte (« Col du Tourmalet »), sinon le nom court, avec la ville du sprint. */
+  function callLabel(cp, cps) {
+    const short = shortLabel(cp, cps);
+    return !cp.name || cp.hors ? short : cp.type === 'kom' ? cp.name : `${short}, ${cp.name}`;
+  }
+
   /** Nom complet : « Sprint intermédiaire du km 12,4 », « Côte du km 18,2 (4ᵉ catégorie) »… */
   function longLabel(cp, cps) {
-    const km = U.fmt(cp.s / 1000, 1);
+    const km = U.fmt(cp.s / 1000, 1), est = cp.est ? ' (position estimée)' : '';
     if (cp.type === 'finish') return `Arrivée (km ${km})`;
-    if (cp.type === 'sprint') return `Sprint intermédiaire du km ${km}`;
+    if (cp.name) return `${cp.name}, ${cp.hors ? 'sprint à part, sans points, du' : cp.type === 'sprint' ? 'sprint intermédiaire du' : catOf(cp.cat).name + ','} km ${km}${est}`;
+    if (cp.type === 'sprint') return `Sprint intermédiaire du km ${km}${est}`;
     const cat = catOf(cp.cat);
     const L = cps && cps.length ? cps[cps.length - 1].s : Infinity;
     const what = cp.s >= L ? 'Arrivée au sommet' : `${cat.id === 'hc' || cat.id === '1' || cat.id === '2' ? 'Col' : 'Côte'} du km ${km}`;
-    return `${what} (${cat.name})`;
+    return `${what} (${cat.name}${cp.est ? ', position estimée' : ''})`;
   }
 
   /** Profil d'une côte : « 2,4 km à 6,1 % ». */
@@ -298,11 +329,17 @@
 
   /** Points distribués à un point de passage : son barème personnalisé, sinon celui par défaut. */
   function scale(cp) {
+    if (cp.hors) return [];
     return cleanPts(cp.pts) || defaultScale(cp.type, cp.cat);
   }
 
   /** Points du coureur classé `rank` (1 = premier) au point de passage cp. */
   function pointsFor(cp, rank) { return scale(cp)[rank - 1] || 0; }
+
+  /** Prime (€) du coureur classé `rank` au point de passage cp ; 0 si elle n'est pas connue. */
+  function purseFor(cp, rank) { return (cp.eur && cp.eur[rank - 1]) || 0; }
+  /** Des primes sont-elles en jeu sur ce parcours ? */
+  function hasPurse(cps) { return !!cps && cps.some((c) => c.eur); }
 
   /** Importance d'un point de passage pour départager les ex æquo (0 = le plus important). */
   function importance(cp) {
@@ -338,9 +375,10 @@
   /**
    * Classements à partir des temps de passage.
    * riders : [{id, splits: [t | null, …] (un par point de passage), s (distance, pour les non-arrivés)}]
-   * Renvoie {passages, points, kom, general} :
-   *   passages[k] : [{id, t, rank, gap, pts}] dans l'ordre de passage au point k ;
+   * Renvoie {passages, points, kom, gains, general} :
+   *   passages[k] : [{id, t, rank, gap, pts, eur}] dans l'ordre de passage au point k ;
    *   points, kom : [{id, pts, rank}] coureurs ayant marqué, du premier au dernier ;
+   *   gains       : [{id, eur, rank}] coureurs ayant gagné des primes, du plus riche au moins riche ;
    *   general     : [{id, time (ou null), s, rank}] arrivés au temps, puis les autres à la distance.
    */
   function standings(cps, riders) {
@@ -350,7 +388,7 @@
       const list = [];
       for (const r of riders) { const t = split(r, k); if (t !== null) list.push({ id: r.id, t }); }
       list.sort((a, b) => a.t - b.t || cmpId(a.id, b.id));
-      list.forEach((p, i) => { p.rank = i + 1; p.gap = p.t - list[0].t; p.pts = pointsFor(cp, i + 1); });
+      list.forEach((p, i) => { p.rank = i + 1; p.gap = p.t - list[0].t; p.pts = pointsFor(cp, i + 1); p.eur = purseFor(cp, i + 1); });
       return list;
     });
     const general = riders.map((r) => ({ id: r.id, time: split(r, fin), s: Number(r.s) || 0 }));
@@ -362,7 +400,11 @@
     });
     general.forEach((g, i) => { g.rank = i + 1; });
     const gc = new Map(general.map((g) => [g.id, g.rank]));
-    return { passages, points: tally(cps, passages, ['finish', 'sprint'], gc), kom: tally(cps, passages, ['kom'], gc), general };
+    const won = new Map();
+    if (hasPurse(cps)) for (const list of passages) for (const p of list) if (p.eur) won.set(p.id, (won.get(p.id) || 0) + p.eur);
+    const gains = [...won].map(([id, eur]) => ({ id, eur })).sort((a, b) => b.eur - a.eur || gc.get(a.id) - gc.get(b.id));
+    gains.forEach((x, i) => { x.rank = i + 1; });
+    return { passages, gains, points: tally(cps, passages, ['finish', 'sprint'], gc), kom: tally(cps, passages, ['kom'], gc), general };
   }
 
   /* ---------- Temps de passage d'un résultat enregistré ---------- */
@@ -399,8 +441,8 @@
 
   PYR.classif = {
     CATS, SPRINT_PTS, FINISH_PTS, MAX_SPRINTS, MAX_PTS,
-    catOf, catFor, cleanPts, defaultScale, findClimbs, placeSprints, nextSprint, nextClimb, build, fromList, toItems, normalize, active,
-    shortLabel, longLabel, climbText, pointsFor, standings,
+    catOf, catFor, cleanPts, cleanEur, extras, defaultScale, findClimbs, placeSprints, nextSprint, nextClimb, build, fromList, toItems, normalize, active,
+    shortLabel, callLabel, longLabel, scale, climbText, pointsFor, purseFor, hasPurse, standings,
     traceTime, entrySplits, cleanSplits, packSplits,
   };
 })(globalThis.PYR = globalThis.PYR || {});

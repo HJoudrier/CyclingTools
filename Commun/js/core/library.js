@@ -323,7 +323,8 @@
       const up = routeAscent(data);
       const extras = [];
       const n = (a) => (Array.isArray(a) ? a.length : 0);
-      if (n(data.checkpoints)) extras.push(n(data.checkpoints) + ' point' + (n(data.checkpoints) > 1 ? 's' : '') + ' en jeu');
+      const cps = n(data.checkpoints) && data.checkpoints.filter((c) => c && c.type !== 'finish').length;
+      if (cps) extras.push(cps + ' point' + (cps > 1 ? 's' : '') + ' en jeu');
       if (n(data.feedZones)) extras.push(n(data.feedZones) + ' ravito' + (n(data.feedZones) > 1 ? 's' : ''));
       if (data.weather && data.weather.enabled && (data.weather.snapshot || sky(data))) extras.push('météo');
       if (n(data.surfaces)) extras.push('revêtements');
