@@ -86,6 +86,7 @@
     line += 'L' + X(km).toFixed(1) + ' ' + Y(p.ele[p.n - 1]).toFixed(1);
     const cps = Array.isArray(data && data.checkpoints) ? data.checkpoints : [], feeds = Array.isArray(data && data.feedZones) ? data.feedZones : [];
     const kom = cps.filter((c) => c && c.type === 'kom' && Number(c.km) > 0), spr = cps.filter((c) => c && c.type === 'sprint' && Number(c.km) > 0);
+    const est = (c) => (c.est ? ' (position estimée)' : '');
     // côtes : du pied au sommet, sous la courbe
     for (const c of kom) {
       const a = Math.max(0, Number(c.startKm) || 0), b = Math.min(km, Number(c.km));
@@ -119,12 +120,12 @@
       const x = X(Number(c.km)), y = Y(eleAt(Number(c.km)));
       el('line', { x1: x, x2: x, y1: y, y2: Hh - bot, class: 'gp-stem' }, svg);
       const g = el('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: 3.6, class: 'gp-sprint' }, svg);
-      g.appendChild(Object.assign(document.createElementNS(NS, 'title'), { textContent: `Sprint km ${fmt(Number(c.km), 1)}` }));
+      g.appendChild(Object.assign(document.createElementNS(NS, 'title'), { textContent: `Sprint${c.name ? ` ${c.name} :` : ''} km ${fmt(Number(c.km), 1)}${est(c)}` }));
     }
     for (const c of kom) {
       const x = X(Number(c.km)), y = Y(eleAt(Number(c.km))), cat = PYR.classif && PYR.classif.catOf ? PYR.classif.catOf(c.cat) : null;
       const t = el('path', { d: `M${(x - 4.5).toFixed(1)} ${(y - 1).toFixed(1)}L${x.toFixed(1)} ${(y - 8).toFixed(1)}L${(x + 4.5).toFixed(1)} ${(y - 1).toFixed(1)}Z`, class: 'gp-summit' }, svg);
-      t.appendChild(Object.assign(document.createElementNS(NS, 'title'), { textContent: `Côte ${cat ? cat.name : ''} : sommet km ${fmt(Number(c.km), 1)}` }));
+      t.appendChild(Object.assign(document.createElementNS(NS, 'title'), { textContent: `${c.name || 'Côte'} ${cat ? cat.name : ''} : sommet km ${fmt(Number(c.km), 1)}${est(c)}` }));
       const lbl = el('text', { x: x.toFixed(1), y: Math.max(8, y - 10).toFixed(1), class: 'gp-cat', 'text-anchor': 'middle' }, svg);
       lbl.textContent = cat ? (cat.id === 'hc' ? 'HC' : cat.id) : '';
     }

@@ -642,7 +642,7 @@
     for (const cp of cps) {
       const pos = M.latLngAt(cp.s);
       if (!pos) continue;
-      const text = cp.type === 'sprint' ? 'S' : cp.type === 'kom' ? (cp.cat === 'hc' ? 'HC' : cp.cat) : 'A';
+      const text = cp.hors ? '€' : cp.type === 'sprint' ? 'S' : cp.type === 'kom' ? (cp.cat === 'hc' ? 'HC' : cp.cat) : 'A';
       const el = D.h('div', { class: 'cp-icon ' + cp.type }, text);
       g.addLayer(L.marker(pos, {
         icon: L.divIcon({ className: '', html: el, iconSize: [24, 24], iconAnchor: [12, 12] }),

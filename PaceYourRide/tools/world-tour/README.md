@@ -9,16 +9,20 @@ python3 -I lire.py $D             # etapes.json : dates, villes, départs, côte
 python3 altitudes.py $D           # tracés simplifiés, altitudes relues sur le relief public
 python3 meteo.py $D               # météo du jour de course (≈ 25 min : service gratuit, quatre demandes à la fois)
 python3 ecrire.py $D ../../../Commun/donnees/world-tour
+PYTHONDONTWRITEBYTECODE=1 python3 passages.py $D ../../../Commun/donnees/world-tour   # sprints, côtes, points et primes
 ```
 
-Il faut Python 3 avec numpy et Pillow. Chaque étape reprend où elle s'était arrêtée ; `altitudes.py $D '^tdf-2025-16$' --refaire` n'en refait qu'une.
+Il faut Python 3 avec numpy et Pillow. Chaque étape reprend où elle s'était arrêtée ; `altitudes.py $D '^tdf-2025-16$' --refaire` n'en refait qu'une. `passages.py` complète les fichiers d'étape sur place : il se relance seul, sans les tracés d'origine. Il écrit ce qui lui paraît douteux (pente loin de celle annoncée) et le bilan par course.
 
 ## Sources
 
 | Donnée | Source |
 |---|---|
 | Calendrier, vainqueurs | Wikipédia, « 2025 » et « 2026 UCI World Tour » (CC BY-SA) |
-| Dates, villes, côtes, sprints, secteurs, horaires et tracés | [cyclingstage.com](https://www.cyclingstage.com/) (GPX en libre téléchargement) |
+| Sprints et côtes du Tour, du Giro et de la Vuelta 2025 | fiches d'étape de Wikipédia en français (CC BY-SA) |
+| Autres sprints et côtes | profils et horaires officiels publiés par cyclingstage.com, et lavuelta.es ; relevés à la main dans `releves.py` |
+| Points et primes | règlements et presse, course par course : `BAREMES` dans `releves.py` |
+| Dates, villes, secteurs, horaires et tracés | [cyclingstage.com](https://www.cyclingstage.com/) (GPX en libre téléchargement) |
 | Altitudes | [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (AWS) |
 | Météo | [Open-Meteo, archives](https://open-meteo.com/en/docs/historical-weather-api) (CC BY 4.0) |
 
@@ -31,4 +35,8 @@ Les fichiers GPX d'origine ne sont pas recopiés : on en garde un tracé simplif
 - **Étapes raccourcies le jour même** : le tracé est celui qui était prévu ; la fiche le dit.
 - **Heure de départ** : celle du tableau de marche quand il existe (une étape sur quatre), sinon calculée pour arriver vers 17 h.
 - **Paris – Roubaix 2026** et **Strade Bianche 2026** : les secteurs de 2025 retrouvés sur le nouveau tracé ; ceux qui sont nouveaux manquent.
-- **Côtes** : celles des organisateurs quand elles sont publiées avec leur catégorie, sinon les huit plus dures d'après le profil.
+- **Sprints et côtes** : ceux de la vraie course, ramenés sur notre tracé (son sommet le plus proche du kilomètre annoncé, puisque les longueurs diffèrent un peu). Trois étapes seulement ont une position estimée, et le jeu le dit : Giro 2025, 21ᵉ (sprint et côtes) ; Giro 2026, 4ᵉ (Cozzo Tunno) ; Tour Down Under 2025, 6ᵉ (côte et sprints). Dauphiné 2026, 2ᵉ : deux côtes manquent, le tracé n'y passe pas.
+- **Points** : ceux de la course pour le Tour, le Giro, la Vuelta et Paris – Nice. Ailleurs, le barème du jeu.
+- **Primes** : complètes pour le Tour 2025 et 2026, la Vuelta 2025 et Paris – Nice 2025 ; l'arrivée seule pour Paris – Nice 2026 et le Dauphiné 2025 ; l'arrivée et le Red Bull KM pour le Giro 2025 ; les côtes seules pour la Vuelta 2026 (liste publiée en 2026, qui cite le règlement de 2025). Un montant introuvable n'est jamais affiché.
+- **Lignes à part** (Red Bull KM, Sprint Chicco d'Oro, Sprint Flandrien) : montrées, sans points pour le maillot vert.
+- **Classiques d'un jour** : ni sprint ni côte classée, comme dans la réalité.

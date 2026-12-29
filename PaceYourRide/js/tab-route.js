@@ -762,9 +762,10 @@
     if (!box) return;
     D.clear(box);
     const list = store.state.checkpoints;
-    if (!list.length) { box.appendChild(h('div', { class: 'empty-list' }, 'Aucun point en jeu : seule l\'arrivée donne des points.')); return; }
+    if (!list.some((x) => x.type !== 'finish')) { box.appendChild(h('div', { class: 'empty-list' }, 'Aucun point en jeu : seule l\'arrivée donne des points.')); return; }
     const L = store.profile ? store.profile.length / 1000 : 9999;
     for (const it of list) {
+      if (it.type === 'finish') continue;                 // barème de l'arrivée d'une vraie course : rien à régler ici
       const isKom = it.type === 'kom';
       const color = isKom ? KOM_COLOR : SPRINT_COLOR;
       const effect = h('p', { class: 'effect' });
@@ -775,7 +776,7 @@
         if (moved) { list.sort((a, b) => a.km - b.km); renderCpList(); } else updateEffect();
       };
       const km = h('input', { type: 'number', step: '0.1', min: '0', max: L.toFixed(2), value: it.km, 'aria-label': isKom ? 'Sommet (km)' : 'Position (km)' });
-      km.addEventListener('change', () => { const x = Number(km.value); if (!isFinite(x)) return; it.km = +U.clamp(x, 0.1, L).toFixed(3); if (isKom) it.startKm = Math.min(it.startKm, it.km); changed(); if (isKom) foot.value = it.startKm; });
+      km.addEventListener('change', () => { const x = Number(km.value); if (!isFinite(x)) return; it.km = +U.clamp(x, 0.1, L).toFixed(3); delete it.est; if (isKom) it.startKm = Math.min(it.startKm, it.km); changed(); if (isKom) foot.value = it.startKm; });
       const foot = isKom ? h('input', { type: 'number', step: '0.1', min: '0', max: L.toFixed(2), value: it.startKm, 'aria-label': 'Pied de la côte (km)' }) : null;
       if (foot) foot.addEventListener('change', () => { const x = Number(foot.value); if (!isFinite(x)) return; it.startKm = +U.clamp(x, 0, it.km).toFixed(3); foot.value = it.startKm; changed(); });
       const pts = h('input', { type: 'text', inputmode: 'numeric', 'aria-label': 'Points distribués, du premier au dernier', value: it.pts ? ptsText(it.pts) : '' });

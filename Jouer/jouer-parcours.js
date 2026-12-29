@@ -112,13 +112,24 @@
       const cut = (f) => { S.final = f; J.set({ route: `wt:${it.wt.key}` + (f ? '@' + f : '') }); };
       return h('div', { class: 'rangs' },
         J.segments([[on.stage.n === null ? 'Course entière' : 'Étape entière', !it.wt.final, () => cut(0)]].concat(WT.FINALS.filter((f) => fits(on.stage, f)).map((f) => [`${f} derniers km`, it.wt.final === f, () => cut(f)]))),
+        points(it, on),
         weather('Météo de la course'),
         h('button', { type: 'button', class: 'filtre', onclick: () => J.keep(it) }, 'Garder dans mes parcours'));
     }
+    const marks = (it, type) => (it.data.checkpoints || []).filter((c) => c.type === type && !c.hors);
+    /** Sprints et côtes de la course : où ils sont, leurs points et leurs primes. */
+    function points(it, on) {
+      const pr = J.profile(it), cps = pr && PYR.classif.fromList(it.data.checkpoints, pr);
+      if (!cps || !PYR.classif.active(cps)) return null;
+      return h('button', { type: 'button', class: 'filtre ouvre', 'aria-haspopup': 'dialog', onclick: (e) => { const b = e.currentTarget; PYR.jouerFiltres.sheet(title(on), [
+        h('p', null, [cps.some((c) => c.est) ? 'Positions de la vraie course, sauf celles marquées «\u00a0position estimée\u00a0».' : 'Positions de la vraie course.', PYR.classif.hasPurse(cps) ? 'Primes versées aux premiers de chaque passage' + (cps.every((c) => c.eur) ? '.' : ' ; un tiret : montant introuvable.') : 'Montant des primes introuvable pour cette course.',
+          cps.every((c) => c.type === 'finish' || c.hors || c.pts) ? '' : 'Barème de points du jeu quand celui de la course n’est pas connu.'].filter(Boolean).join(' ')),
+        PYR.classifView.sheet(cps)], () => b.focus({ preventScroll: true })); } }, 'Sprints et côtes');
+    }
     function about(it, on) {
-      const e = on.stage, sh = (it.data.surfaces || []).length, kom = (it.data.checkpoints || []).filter((c) => c.type === 'kom').length;
+      const e = on.stage, sh = (it.data.surfaces || []).length, kom = marks(it, 'kom').length, spr = marks(it, 'sprint').length;
       return [e.v && e.n !== null ? e.v + '.' : '', `${WT.day(e.d, true)}, ${WT.size(e)}.`, it.wt.final ? `Tu cours la fin : ${J.info(it).say}.` : e.c ? `Un ${WT.kind(e)}.` : '', sh ? `${one(sh, 'secteur')} de pavés ou de terre.` : '',
-        kom ? `${one(kom, 'côte')} classée${kom > 1 ? 's' : ''}.` : '', S.p.wx !== 'jeu' && WT.sky(e) ? `Ce jour-là : ${WT.sky(e)}.` : '', e.r ? `Raccourcie à ${J.fmt(e.r, 1)} km ce jour-là : voici le parcours prévu.` : ''].filter(Boolean).join(' ');
+        kom || spr ? `${[kom ? `${one(kom, 'côte')} classée${kom > 1 ? 's' : ''}` : '', spr ? `${one(spr, 'sprint')} intermédiaire${spr > 1 ? 's' : ''}` : ''].filter(Boolean).join(' et ')}.` : '', S.p.wx !== 'jeu' && WT.sky(e) ? `Ce jour-là : ${WT.sky(e)}.` : '', e.r ? `Raccourcie à ${J.fmt(e.r, 1)} km ce jour-là : voici le parcours prévu.` : ''].filter(Boolean).join(' ');
     }
     const CREDIT = { links: [['Tracés d’après '], ['cyclingstage.com', 'https://www.cyclingstage.com/'], [', relief '], ['Terrain Tiles', 'https://registry.opendata.aws/terrain-tiles/'], [', météo '], ['Open-Meteo.com', 'https://open-meteo.com/'], [' (CC BY 4.0), calendrier '], ['Wikipédia', 'https://en.wikipedia.org/wiki/2026_UCI_World_Tour'], [' (CC BY-SA).']] };
     const NAMES = ['Parcours précédent', 'Parcours suivant'];

@@ -123,11 +123,28 @@
   let shown = null;
   const opened = () => !!(shown && shown.open);
 
+  /** Ouvre une page (dialog) par-dessus l'écran de jeu ; done : à appeler quand elle se ferme. */
+  function show(box, done) {
+    shown = box;
+    box.addEventListener('click', (e) => { if (e.target === box) box.close(); });
+    box.addEventListener('close', () => { box.remove(); shown = null; done(); });
+    document.body.append(box);
+    box.showModal();
+  }
+  /** Une page à lire : son titre, son contenu, un bouton pour la fermer. */
+  function sheet(title, content, done) {
+    if (opened()) return;
+    const { h } = PYR.dom, end = h('button', { type: 'button', class: 'voir', onclick: () => box.close() }, 'Fermer');
+    const box = h('dialog', { class: 'page-filtres lecture', 'aria-labelledby': 'titre-lecture' }, h('header', null, h('h2', { id: 'titre-lecture' }, title)), h('div', { class: 'corps', tabindex: '0' }, content), h('footer', null, end));
+    show(box, done);
+    end.focus({ preventScroll: true });
+  }
+
   /** Ouvre la page des filtres. F, tri : l'état, changé sur place ; rows : toutes les lignes de coureurs ; done : à appeler quand elle se ferme. */
   function page({ F, tri, rows, done }) {
     if (opened()) return;
     const { h, clear: empty } = PYR.dom, body = h('div', { class: 'corps' }), see = h('button', { type: 'button', class: 'voir', onclick: () => box.close() }), wipe = h('button', { type: 'button', class: 'filtre', onclick: () => { clear(F); tri[1].by = ''; paint(); see.focus(); } }, 'Tout effacer');
-    const box = shown = h('dialog', { class: 'page-filtres', 'aria-labelledby': 'titre-filtres' }, h('header', null, h('h2', { id: 'titre-filtres' }, 'Filtres'), wipe), body, h('footer', null, see));
+    const box = h('dialog', { class: 'page-filtres', 'aria-labelledby': 'titre-filtres' }, h('header', null, h('h2', { id: 'titre-filtres' }, 'Filtres'), wipe), body, h('footer', null, see));
     const count = () => {
       const n = rows.filter((o) => match(o.fiche, F)).length;
       see.textContent = n ? `Voir ${n} coureur${n > 1 ? 's' : ''}` : 'Aucun coureur : desserre un filtre'; see.classList.toggle('vide', !n);
@@ -168,11 +185,8 @@
           h('fieldset', null, h('legend', null, 'À égalité, trier ensuite par'), pill(tri, 1, count))));
       count();
     }
-    box.addEventListener('click', (e) => { if (e.target === box) box.close(); });
-    box.addEventListener('close', () => { box.remove(); shown = null; done(); });
     paint();
-    document.body.append(box);
-    box.showModal();
+    show(box, done);
     body.querySelector('input').focus({ preventScroll: true });      // sinon le navigateur prend toute la page défilante, et l'entoure
   }
 
@@ -181,9 +195,10 @@
     const l = Array.from(shown.querySelectorAll('button, input, select')).filter((x) => !x.disabled), act = document.activeElement, i = l.indexOf(act);
     if (key === 'B') { shown.close(); return; }
     if (key === 'A') { press(act); return; }
+    if (shown.classList.contains('lecture')) { if (key === 'up' || key === 'down') shown.querySelector('.corps').scrollBy({ top: key === 'up' ? -120 : 120 }); return; }
     if ((key === 'left' || key === 'right') && act && act.type === 'range') { if (key === 'left') act.stepDown(); else act.stepUp(); act.dispatchEvent(new Event('input')); return; }
     const n = l[U.clamp(i + (key === 'up' || key === 'left' ? -1 : 1), 0, l.length - 1)]; n.focus(); n.scrollIntoView({ block: 'nearest' });
   }
 
-  PYR.jouerFiltres = { GROUPS, SORTS, POWERS, SPANS, blank, clear, active, match, bounds, sort, pill, page, opened, pad, scoresOf, division, crit, read, say };
+  PYR.jouerFiltres = { GROUPS, SORTS, POWERS, SPANS, blank, clear, active, match, bounds, sort, pill, page, sheet, opened, pad, scoresOf, division, crit, read, say };
 })(globalThis.PYR = globalThis.PYR || {});

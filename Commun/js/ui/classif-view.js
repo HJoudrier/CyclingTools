@@ -15,6 +15,9 @@
 
   const ordinal = (r) => (r === 1 ? '1ᵉʳ' : `${r}ᵉ`);
   const pts = (n) => `${n} pt${n > 1 ? 's' : ''}`;
+  const euros = (n) => `${U.fmt(n, 0)}\u00a0€`;
+  /** Ce que rapporte un passage : « 20 pts, 1 500 € » ('' s'il ne rapporte rien ; une prime inconnue n'est pas dite). */
+  const reward = (p) => [p.pts ? pts(p.pts) : '', p.eur ? euros(p.eur) : ''].filter(Boolean).join(', ');
   /** Écart de passage : au dixième sous 10 s, puis en minutes. */
   const gapText = (g) => (g < 0.05 ? '' : g < 10 ? `+${U.fmt(g, 1)} s` : U.fmtDelta(g));
 
@@ -25,8 +28,8 @@
 
   /** Pastille d'un point de passage : S (sprint), 4…1 ou HC (côte), A (arrivée). */
   function cpBadge(cp) {
-    const text = cp.type === 'sprint' ? 'S' : cp.type === 'kom' ? (cp.cat === 'hc' ? 'HC' : cp.cat) : 'A';
-    return h('span', { class: 'cp-badge ' + cp.type, 'aria-hidden': 'true' }, text);
+    const text = cp.hors ? '€' : cp.type === 'sprint' ? 'S' : cp.type === 'kom' ? (cp.cat === 'hc' ? 'HC' : cp.cat) : 'A';
+    return h('span', { class: 'cp-badge ' + cp.type + (cp.hors ? ' hors' : ''), 'aria-hidden': 'true' }, text);
   }
 
   /** Maillots portés : id → ['yellow', 'green', 'kom'] (le jaune au premier du général, si demandé). */
@@ -44,15 +47,37 @@
 
   /** Leaders des classements par points et de la montagne, et ta place. name(id) → nom. */
   function leaders(cps, sd, name, meId) {
-    const part = (list, kind, label) => {
+    const part = (list, kind, label, say = (x) => pts(x.pts)) => {
       const lead = list[0], me = list.find((x) => x.id === meId);
-      return h('div', { class: 'classif-lead' }, jersey(kind), h('span', null, `${label} : `),
-        lead ? h('strong', null, `${name(lead.id)}, ${pts(lead.pts)}`) : h('span', { class: 'muted' }, 'personne pour l\'instant'),
-        me && me !== lead ? h('span', { class: 'muted' }, ` · toi ${ordinal(me.rank)}, ${pts(me.pts)}`) : null);
+      return h('div', { class: 'classif-lead' }, kind ? jersey(kind) : null, h('span', null, `${label} : `),
+        lead ? h('strong', null, `${name(lead.id)}, ${say(lead)}`) : h('span', { class: 'muted' }, 'personne pour l\'instant'),
+        me && me !== lead ? h('span', { class: 'muted' }, ` · toi ${ordinal(me.rank)}, ${say(me)}`) : null);
     };
     return h('div', { class: 'classif-leads' },
       part(sd.points, 'green', 'Points'),
-      cps.some((c) => c.type === 'kom') ? part(sd.kom, 'kom', 'Montagne') : null);
+      cps.some((c) => c.type === 'kom') ? part(sd.kom, 'kom', 'Montagne') : null,
+      Cl.hasPurse(cps) ? part(sd.gains, null, 'Primes', (x) => euros(x.eur)) : null);
+  }
+
+  /** Sous le nom court d'un point : son vrai nom, et si sa position est estimée. */
+  function sub(cp) {
+    const t = [cp.hors || cp.type === 'finish' ? '' : cp.name, cp.est ? 'position estimée' : ''].filter(Boolean).join(', ');
+    return t ? h('small', { class: 'cp-sub' }, t) : null;
+  }
+
+  /**
+   * Points de passage d'un parcours, avant la course : où ils sont, ce qu'ils rapportent aux premiers (points et primes de la vraie course).
+   * Une prime inconnue n'est pas affichée ; une position estimée est signalée.
+   */
+  function sheet(cps) {
+    const paid = Cl.hasPurse(cps), first = (l, unit) => l.slice(0, 3).map((x) => U.fmt(x, 0)).join(' / ') + (l.length > 3 ? '…' : '') + '\u00a0' + unit;
+    const tb = h('tbody', null, ...cps.map((cp) => h('tr', { title: Cl.longLabel(cp, cps) },
+      h('td', null, cpBadge(cp), ' ', cp.type === 'finish' ? 'Arrivée' : cp.name || Cl.shortLabel(cp, cps),
+        h('small', { class: 'cp-sub' }, [cp.type === 'kom' ? `${Cl.catOf(cp.cat).name}, ${Cl.climbText(cp)}` : cp.hors ? 'sprint à part' : cp.type === 'sprint' ? 'sprint intermédiaire' : '', cp.est ? 'position estimée' : ''].filter(Boolean).join(', '))),
+      h('td', null, U.fmt(cp.s / 1000, 1)),
+      h('td', null, cp.hors ? 'sans points' : first(Cl.scale(cp), 'pts'), paid ? h('small', { class: 'cp-sub' }, cp.eur ? first(cp.eur, '€') : '–') : null))));
+    return h('div', { class: 'table-wrap' }, h('table', { class: 'simple num classif-table cp-sheet' },
+      h('thead', null, h('tr', null, ...['Sprints et côtes', 'km', paid ? 'Points et primes' : 'Points'].map((x) => h('th', null, x)))), tb));
   }
 
   /**
@@ -61,33 +86,34 @@
    */
   function passages(cps, sd, name, meId) {
     const withMe = meId !== undefined && meId !== null;
-    const tb = h('tbody');
+    const tb = h('tbody'), won = (p) => (p && reward(p) ? h('small', { class: 'cp-sub' }, reward(p)) : null);
     cps.forEach((cp, k) => {
       const ps = sd.passages[k], first = ps[0];
       const other = withMe ? ps.find((p) => p.id === meId) : ps[1];
-      const cell = other ? [withMe ? ordinal(other.rank) : name(other.id), gapText(other.gap), withMe && other.pts ? pts(other.pts) : ''].filter(Boolean).join(' · ') : '–';
+      const cell = other ? [withMe ? ordinal(other.rank) : name(other.id), gapText(other.gap)].filter(Boolean).join(' · ') : '–';
       tb.appendChild(h('tr', { title: Cl.longLabel(cp, cps) + (cp.type === 'kom' ? ' : ' + Cl.climbText(cp) : '') },
-        h('td', null, cpBadge(cp), ' ', Cl.shortLabel(cp, cps)),
+        h('td', null, cpBadge(cp), ' ', Cl.shortLabel(cp, cps), sub(cp)),
         h('td', null, U.fmt(cp.s / 1000, 1)),
-        h('td', null, first ? `${name(first.id)}${first.pts ? ` (${first.pts})` : ''}` : '–'),
-        h('td', null, cell)));
+        h('td', null, first ? name(first.id) : '–', won(first)),
+        h('td', null, cell, withMe ? won(other) : null)));
     });
     return h('div', { class: 'table-wrap' }, h('table', { class: 'simple num classif-table' },
       h('thead', null, h('tr', null, ...['Point', 'km', 'En tête', withMe ? 'Toi' : '2ᵉ'].map((x) => h('th', null, x)))), tb));
   }
 
-  /** Classement complet (points ou montagne). */
+  /** Classement complet (points ou montagne ; kind 'eur' : les primes gagnées, sans maillot). */
   function table(list, name, meId, kind) {
-    if (!list.length) return h('p', { class: 'hint' }, 'Aucun point marqué.');
+    const paid = kind === 'eur';
+    if (!list.length) return h('p', { class: 'hint' }, paid ? 'Aucune prime gagnée.' : 'Aucun point marqué.');
     const tb = h('tbody');
     for (const x of list) {
       tb.appendChild(h('tr', { class: x.id === meId ? 'me' : '' },
         h('td', null, String(x.rank)),
-        h('td', null, x.rank === 1 ? jersey(kind) : null, name(x.id), x.id === meId ? ' (toi)' : ''),
-        h('td', null, String(x.pts))));
+        h('td', null, x.rank === 1 && !paid ? jersey(kind) : null, name(x.id), x.id === meId ? ' (toi)' : ''),
+        h('td', null, paid ? euros(x.eur) : String(x.pts))));
     }
     return scrollable(h('div', { class: 'table-wrap' }, h('table', { class: 'simple num leaderboard' },
-      h('thead', null, h('tr', null, ...['#', 'Cycliste', 'Points'].map((x) => h('th', null, x)))), tb)), list.length);
+      h('thead', null, h('tr', null, ...['#', 'Cycliste', paid ? 'Primes' : 'Points'].map((x) => h('th', null, x)))), tb)), list.length);
   }
 
   /** Longue liste (gros peloton) : le tableau défile dans son cadre ; la ligne « toi » est amenée en vue. */
@@ -116,6 +142,10 @@
         wrap.appendChild(h('h4', null, jersey('kom'), ' Grand prix de la montagne'));
         wrap.appendChild(table(sd.kom, opts.name, opts.meId, 'kom'));
       }
+      if (Cl.hasPurse(cps)) {
+        wrap.appendChild(h('h4', null, 'Primes gagnées'));
+        wrap.appendChild(table(sd.gains, opts.name, opts.meId, 'eur'));
+      }
     }
     return wrap;
   }
@@ -127,5 +157,5 @@
     return [ns && `${ns} sprint${ns > 1 ? 's' : ''}`, nk && `${nk} côte${nk > 1 ? 's' : ''}`].filter(Boolean).join(', ');
   }
 
-  PYR.classifView = { scrollable, ordinal, pts, gapText, jersey, cpBadge, holders, jerseysOf, leaders, passages, table, block, cpsText };
+  PYR.classifView = { scrollable, ordinal, pts, euros, reward, gapText, jersey, cpBadge, holders, jerseysOf, leaders, passages, sheet, table, block, cpsText };
 })(globalThis.PYR = globalThis.PYR || {});

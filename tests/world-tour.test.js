@@ -134,3 +134,75 @@ test('la vue 3D reçoit le nom de l’épreuve courue, quelle que soit l’anné
     assert.equal(WT.raceId(), '', 'parcours remplacé par un autre');
   } finally { PYR.partie.read = was; PYR.store = store; }
 });
+
+/* ---------- sprints et grimpeurs réels ---------- */
+
+const jouee = (key) => { const x = all.find((q) => q.key === key), f = require.resolve(path.join(DIR, key + '.js')); delete require.cache[f]; return { x, raw: read(key), info: { year: x.y, race: x.r, stage: x.e } }; };
+
+test('format : lignes réelles nommées, points et primes de la course, ligne sans points, arrivée ; anciens fichiers relus', () => {
+  const { raw, info } = jouee('tdf-2025-16');
+  const r = Object.assign({}, raw, { cotes: [['Mont Ventoux', 155, 170.8, 'HC'], ['Bosse', 10, 12, '4', 1]], sprints: [112.11, [120, 'Bédoin', 1], [125, 'Red Bull KM', 0, 'rb']],
+    bar: { s: { p: [20, 17], e: [1500, 1000] }, rb: { e: [2500] }, f: { p: [20, 17], e: [11000] }, hc: { p: [20, 15], e: [800] } } });
+  const c = WT.build(r, info).data.checkpoints, by = (n) => c.find((q) => q.name === n);
+  assert.deepEqual(by('Mont Ventoux').eur, [800]); assert.equal(by('Mont Ventoux').est, undefined);
+  assert.equal(by('Bosse').est, true); assert.equal(by('Bosse').eur, undefined, 'prime inconnue : rien');
+  assert.deepEqual(by('Bédoin').pts, [20, 17]); assert.equal(by('Bédoin').est, true);
+  assert.ok(by('Red Bull KM').hors && by('Red Bull KM').eur[0] === 2500 && !by('Red Bull KM').pts);
+  const f = c[c.length - 1]; assert.equal(f.type, 'finish'); assert.deepEqual(f.eur, [11000]);
+  const last = WT.build(r, info, 20).data.checkpoints;
+  assert.ok(last.every((q) => q.km <= 20.1) && !last.some((q) => q.name === 'Bosse') && last.some((q) => q.type === 'finish'));
+});
+
+test('positions introuvables : estimées et signalées dans une course par étapes ; rien d’ajouté à une classique, à un chrono, ni quand la course n’avait pas de côte', () => {
+  const { raw, info } = jouee('tdf-2025-16'), nu = Object.assign({}, raw); delete nu.cotes; delete nu.sprints; delete nu.bar;
+  const c = WT.build(nu, info).data.checkpoints;
+  assert.ok(c.some((q) => q.type === 'sprint') && c.some((q) => q.type === 'kom') && c.every((q) => q.est === true));
+  assert.ok(!WT.build(Object.assign({}, nu, { cotes: [], sprints: [50] }), info).data.checkpoints.some((q) => q.type === 'kom'));
+  assert.deepEqual(WT.build(Object.assign({}, nu), Object.assign({}, info, { stage: Object.assign({}, info.stage, { c: 'ind' }) })).data.checkpoints, []);
+  const pr = jouee('pr-2025'); assert.deepEqual(WT.build(pr.raw, pr.info).data.checkpoints, []);
+});
+
+/* Repères pris dans les feuilles de route, les profils officiels et les fiches des courses. */
+const passages = (key) => { const { raw, info } = jouee(key); return WT.build(raw, info).data.checkpoints; };
+const REPERES = {
+  'tdf-2025-14': [['kom', 'Col du Tourmalet', 89.2, 'hc'], ['kom', 'Col de Peyresourde', 149.9, '1'], ['sprint', 'Esquièze-Sère', 69.9]],
+  'tdf-2025-16': [['kom', 'Mont Ventoux', 171, 'hc'], ['sprint', 'Châteauneuf-du-Pape', 112]],
+  'tdf-2026-20': [['kom', 'Col du Galibier', 111, 'hc'], ['kom', 'Col de Sarenne', 157, 'hc']],
+  'giro-2026-7': [['sprint', 'Venafro', 113], ['kom', 'Roccaraso', 167, '2'], ['kom', 'Blockhaus', 245, '1']],
+  'vuelta-2025-10': [['sprint', 'Isaba', 153], ['kom', 'El Ferial Larra Belagua', 175, '1']],
+  'vuelta-2025-20': [['kom', 'Bola del Mundo', 165, 'hc']],
+  'cat-2026-1': [['kom', 'Alt de Romanyà', 8, '3'], ['sprint', 'Salt', 36], ['sprint', 'Hostalric', 102.7]],
+};
+test('repères : les sprints et les côtes sont où la vraie course les avait', () => {
+  for (const [key, L0] of Object.entries(REPERES)) {
+    const c = passages(key);
+    for (const [type, name, km, cat] of L0) {
+      const p = c.find((q) => q.type === type && q.name === name);
+      assert.ok(p, `${key} ${name} : ${c.map((q) => q.name).join(', ')}`);
+      assert.ok(Math.abs(p.km - km) < 1.2, `${key} ${name} : km ${p.km} pour ${km}`);
+      if (cat) assert.equal(p.cat, cat, `${key} ${name}`);
+      assert.ok(!p.est);
+    }
+  }
+});
+
+test('primes : celles du Tour, de la Vuelta 2025 et de Paris-Nice 2025 ; rien d’affiché quand le montant n’est pas connu', () => {
+  const t = passages('tdf-2025-14'), by = (n) => t.find((q) => q.name === n);
+  assert.deepEqual(by('Esquièze-Sère').eur, [1500, 1000, 500]); assert.deepEqual(by('Col du Tourmalet').eur, [800, 450, 300]);
+  assert.deepEqual(by('Col du Tourmalet').pts, [20, 15, 12, 10, 8, 6, 4, 2]); assert.equal(t.find((q) => q.type === 'finish').eur[0], 11000);
+  assert.ok(passages('vuelta-2025-20').every((q) => q.eur)); assert.ok(passages('pn-2025-7').every((q) => q.eur));
+  assert.ok(passages('cat-2026-1').every((q) => !q.eur));
+});
+
+test('chaque étape en ligne d’une course par étapes a ses lignes ; seules trois étapes sont estimées ; les courses d’un jour n’en ont pas', () => {
+  const est = new Set();
+  for (const x of playable) {
+    const c = passages(x.key);
+    if (!WT.isTour(x.r)) { assert.deepEqual(c, [], x.key); continue; }
+    if (x.e.c) continue;
+    assert.ok(c.some((q) => q.type === 'sprint' && !q.hors), `${x.key} : pas de sprint`);
+    for (const q of c) if (q.type === 'kom') assert.ok(q.km > q.startKm, `${x.key} ${q.name}`);
+    if (c.some((q) => q.est)) est.add(x.key);
+  }
+  assert.deepEqual([...est].sort(), ['giro-2025-21', 'giro-2026-4', 'tdu-2025-6']);
+});

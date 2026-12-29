@@ -166,10 +166,11 @@ Une seule page, en plein écran, sans défilement : cinq choix en bas (Parcours,
 
 ### Les épreuves World Tour (écran de jeu, « Parcours »)
 
-À côté de « Mes parcours », « World Tour » ouvre le calendrier des saisons **2025** et **2026** : 36 épreuves par an, 274 parcours jouables (les trois grands tours entiers, les monuments, les courses par étapes), cherchés par épreuve ou par ville. Une étape apporte son tracé, ses secteurs pavés ou de terre, ses sprints, ses côtes classées et **la météo relevée le jour de la course**, à l'heure du départ et le long du parcours ; elle se roule entière ou sur ses 50 ou 20 derniers kilomètres, avec cette météo ou celle du jeu. « Garder dans mes parcours » la range dans la bibliothèque, pour la préparer dans Plan.
+À côté de « Mes parcours », « World Tour » ouvre le calendrier des saisons **2025** et **2026** : 36 épreuves par an, 274 parcours jouables (les trois grands tours entiers, les monuments, les courses par étapes), cherchés par épreuve ou par ville. Une étape apporte son tracé, ses secteurs pavés ou de terre, ses **sprints et côtes classées aux endroits de la vraie course** et **la météo relevée le jour de la course**, à l'heure du départ et le long du parcours ; elle se roule entière ou sur ses 50 ou 20 derniers kilomètres, avec cette météo ou celle du jeu. « Garder dans mes parcours » la range dans la bibliothèque, pour la préparer dans Plan.
 
+- **Sprints et côtes** : le bouton du même nom liste, avant le départ, chaque passage avec son kilomètre, ses points et ses primes. En course, les annonces et l'affichage donnent le vrai nom et la prime ; l'onglet « Primes » et le tableau final donnent les gains de chacun. Une position introuvable est placée par le jeu et marquée « position estimée » ; une prime introuvable n'est pas affichée. Les primes ne changent pas la façon de courir des coureurs virtuels.
 - Données : `Commun/donnees/world-tour/` (`index.js`, puis un fichier par étape, lu quand on la choisit et gardé sur l'appareil). Module : `Commun/js/jeu/world-tour.js` (sans DOM) ; tests : `tests/world-tour.test.js`, qui vérifie chaque étape livrée.
-- Fabrication, sources et limites (épreuves sans tracé, heures estimées) : [`PaceYourRide/tools/world-tour/README.md`](PaceYourRide/tools/world-tour/README.md).
+- Fabrication, sources et limites (épreuves sans tracé, heures et positions estimées, primes connues) : [`PaceYourRide/tools/world-tour/README.md`](PaceYourRide/tools/world-tour/README.md).
 
 ### Le vélodrome (écran de jeu, « Parcours » → « Vélodrome »)
 
