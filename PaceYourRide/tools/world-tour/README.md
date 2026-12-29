@@ -10,9 +10,10 @@ python3 altitudes.py $D           # tracés simplifiés, altitudes relues sur le
 python3 meteo.py $D               # météo du jour de course (≈ 25 min : service gratuit, quatre demandes à la fois)
 python3 ecrire.py $D ../../../Commun/donnees/world-tour
 PYTHONDONTWRITEBYTECODE=1 python3 passages.py $D ../../../Commun/donnees/world-tour   # sprints, côtes, points et primes
+node reperes.js                   # les mêmes sprints et côtes dans index.js (champ q), pour les cartes de l'écran de jeu
 ```
 
-Il faut Python 3 avec numpy et Pillow. Chaque étape reprend où elle s'était arrêtée ; `altitudes.py $D '^tdf-2025-16$' --refaire` n'en refait qu'une. `passages.py` complète les fichiers d'étape sur place : il se relance seul, sans les tracés d'origine. Il écrit ce qui lui paraît douteux (pente loin de celle annoncée) et le bilan par course.
+Il faut Python 3 avec numpy et Pillow. Chaque étape reprend où elle s'était arrêtée ; `altitudes.py $D '^tdf-2025-16$' --refaire` n'en refait qu'une. `passages.py` complète les fichiers d'étape sur place : il se relance seul, sans les tracés d'origine. Il écrit ce qui lui paraît douteux (pente loin de celle annoncée) et le bilan par course. Relancer `reperes.js` après chaque `ecrire.py` ou `passages.py` : un test vérifie que les cartes et les étapes disent la même chose.
 
 ## Sources
 

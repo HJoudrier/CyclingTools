@@ -135,8 +135,7 @@
       M.view = v; relief(); return;
     }
     M.view.fit();
-    const koms = (it.data.checkpoints || []).filter((c) => c.type === 'kom');
-    M.view.show(`${it.id}|${it.savedAt || 0}|${pr.n}`, pr, { fiction: !!(it.demo || it.data.route.fiction), climbs: koms.length ? koms : null });
+    M.view.show(`${it.id}|${it.savedAt || 0}|${pr.n}`, pr, Object.assign({ fiction: !!(it.demo || it.data.route.fiction) }, PYR.routeRelief.passages(it)));
   }
 
   /* ---------- actions ---------- */

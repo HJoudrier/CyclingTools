@@ -2,7 +2,7 @@
 /* Wattlas — un parcours en maquette 3D (écran de jeu) : un morceau de terrain en relief, la route posée dessus et colorée selon la pente, le départ,
  * l'arrivée et les côtes. Elle tourne doucement ; un doigt la tourne et l'incline, deux doigts ou la molette la rapprochent.
  *   const v = PYR.routeRelief.mount(box, { region: () => ({ x, y, w, h }) });     // null sans WebGL (promesse) ; region : la place libre dans box (px)
- *   v.show(key, profile, { fiction, climbs: [{ km, name, cat }], from });     // sans climbs : les côtes trouvées dans le profil ; from (m) : on ne court que la suite, le début est gris
+ *   v.show(key, profile, { fiction, climbs: [{ km, name, cat }], sprints: [{ km, name }], from });     // sans climbs : les côtes trouvées dans le profil ; from (m) : on ne court que la suite, le début est gris
  *    v.fit();  v.destroy();
  * Relief : le vrai, lu dans les tuiles d'altitude Terrarium (Terrain Tiles, AWS), ou inventé autour des altitudes de la route (parcours du jeu, sans réseau).
  * Dans les deux cas le terrain est ramené à l'altitude de la route le long de celle-ci : elle repose toujours dessus.
@@ -144,7 +144,7 @@
   const GREY = [0.42, 0.43, 0.48];
   const roadColor = (R, i, from) => (from > 0 && i * R.step < from ? GREY : PYR.routeThumb.gradeColor(R.grade[i]));
 
-  PYR.routeRelief = { frame, trace, invent, soften, settle, exaggerate, paint, tiles, at, mount, roadColor, marks, GREY };
+  PYR.routeRelief = { frame, trace, invent, soften, settle, exaggerate, paint, tiles, at, mount, roadColor, marks, passages, GREY };
 
   /* ---------- le vrai relief ---------- */
 
@@ -217,6 +217,15 @@
     root.add(ghost);
     const ball = (i, color) => { const m = new T.Mesh(new T.SphereGeometry(0.13, 18, 12), new T.MeshBasicMaterial({ color })); m.position.set(P[i][0], P[i][1] + 0.08, P[i][2]); root.add(m); return m; };
     const go = ball(0, 0x2e9e4f); ball(R.n - 1, 0xd62828);
+    /** Une boule par sprint (verte) ou côte (blanche à cœur rouge), même quand son nom n'a pas la place de s'afficher. */
+    const pins = new T.Group(); root.add(pins);
+    function pin(ms) {
+      pins.traverse((x) => { if (x.geometry) x.geometry.dispose(); if (x.material) x.material.dispose(); }); pins.clear();
+      for (const m of ms) if (/cote|sprint/.test(m.cls)) {
+        const past = /passe/.test(m.cls), s = /sprint/.test(m.cls), dot = (r, up, color) => { const b = new T.Mesh(new T.SphereGeometry(r, 14, 10), new T.MeshBasicMaterial({ color })); b.position.set(P[m.i][0], P[m.i][1] + up, P[m.i][2]); pins.add(b); };
+        dot(0.1, 0.07, past ? 0x8b8996 : s ? TINT.s : TINT.kom); if (!s && !past) dot(0.078, 0.105, 0xd62828);
+      }
+    }
     /** Colorie la route pour un départ à `from` mètres, et y pose la boule verte. */
     function cut(from) {
       for (const [g, of] of [[top, (i) => roadColor(R, i, from)], [rim, (i) => (from > 0 && i * R.step < from ? [0.72, 0.73, 0.78] : [1, 1, 1])]]) {
@@ -226,17 +235,28 @@
       }
       const p = P[clamp(Math.round(from / R.step), 0, R.n - 1)]; go.position.set(p[0], p[1] + 0.08, p[2]);
     }
-    return { root, tex, P, cut, G, w: F.w * K, d: F.d * K, h: y(G.hi) };
+    return { root, tex, P, cut, pin, G, w: F.w * K, d: F.d * K, h: y(G.hi) };
   }
 
-  /** Les noms posés sur la maquette, les plus importants d'abord : arrivée, départ, puis les côtes les plus dures ; from (m) : ton départ, et ce qui est avant passe à la fin, en gris. */
-  const RANK = { hc: 0, 1: 1, 2: 2, 3: 3, 4: 4 };
-  function marks(G, given, from = 0) {
+  /** Passages d'un parcours pour la maquette : { climbs, sprints, bare }. Une étape d'une course par étapes n'a que ses vraies côtes, même s'il n'y en a pas ; ailleurs, sans côte placée, celles du profil (null) ; bare : une course d'un jour ne classe pas ses côtes, elles restent sans pastille. */
+  function passages(it) {
+    const cps = it.data.checkpoints || [], climbs = cps.filter((c) => c.type === 'kom'), sprints = cps.filter((c) => c.type === 'sprint' && !c.hors), x = it.wt && PYR.worldTour.lookup(it.wt.key);
+    const tour = !!x && PYR.worldTour.isTour(x.race);
+    return { climbs: climbs.length || tour ? climbs : null, sprints, bare: !!it.wt && !tour && !climbs.length };
+  }
+
+  /** Les noms posés sur la maquette, les plus importants d'abord : arrivée, départ, puis les côtes les plus dures et les sprints ; tag : la pastille (S, 4 à 1, HC) ; from (m) : ton départ, et ce qui est avant passe à la fin, en gris. */
+  const RANK = { hc: 0, 1: 1, s: 1.5, 2: 2, 3: 3, 4: 4 }, TINT = { s: 0x1d9a4a, kom: 0xffffff };
+  function marks(G, given, from = 0, sprints = []) {
     const { R } = G, climbs = given || PYR.classif.findClimbs(R.alt, R.step).filter((c) => c.cat).map((c) => ({ km: c.end / 1000, cat: c.cat })), last = R.n - 1, at_ = (km) => clamp(Math.round(km * 1000 / R.step), 0, last), m = (i) => `${PYR.util.fmt(R.alt[i])} m`, out = [];
     if (from > 0) out.push({ i: last, name: 'Arrivée', say: m(last), cls: 'fin' }, { i: at_(from / 1000), name: 'Ton départ', say: `à ${PYR.util.fmt((R.length - from) / 1000)} km de l’arrivée`, cls: 'debut' });
     else if (Math.hypot(R.x[0] - R.x[last], R.z[0] - R.z[last]) < 0.02 * R.length) out.push({ i: 0, name: 'Départ et arrivée', say: m(0), cls: 'fin' });
     else out.push({ i: last, name: 'Arrivée', say: m(last), cls: 'fin' }, { i: 0, name: 'Départ', say: m(0), cls: 'debut' });
-    for (const c of climbs.slice().sort((a, b) => RANK[a.cat] - RANK[b.cat])) { const i = at_(c.km); if (i < last * 0.985) out.push({ i, name: c.name || PYR.classif.catOf(c.cat).name.replace(/^h/, 'H'), say: m(i), cls: i * R.step < from ? 'cote passe' : 'cote' }); }
+    for (const c of climbs.concat(sprints.map((s) => Object.assign({}, s, { cat: 's' }))).sort((a, b) => RANK[a.cat] - RANK[b.cat])) {
+      const i = at_(c.km), s = c.cat === 's', tag = s ? 'S' : String(c.cat).toUpperCase();
+      if (i >= last * 0.985) { if (!s && !out[0].tag) out[0].tag = tag; continue; }          // un sommet à l'arrivée : sa catégorie se lit sur l'arrivée
+      out.push({ i, tag, name: c.name || (s ? 'Sprint' : PYR.classif.catOf(c.cat).name.replace(/^h/, 'H')), say: s ? `sprint, km ${PYR.util.fmt(c.km)}` : m(i), cls: (s ? 'sprint' : 'cote') + (i * R.step < from ? ' passe' : '') });
+    }
     if (from > 0) { out.sort((a, b) => /passe/.test(a.cls) - /passe/.test(b.cls)); out.push({ i: 0, name: 'Départ de la course', say: m(0), cls: 'passe' }); }
     return out;
   }
@@ -256,8 +276,12 @@
     function start() {
       const N = V.now, from = (V.x.from || 0) * N.G.R.length / N.km;
       if (N.from === from) return;
-      N.from = from; N.cut(from); names.replaceChildren(); N.marks = marks(N.G, V.x.climbs, from); V.dirty = true;
-      for (const m of N.marks) { const s = m.el = document.createElement('span'), b = document.createElement('b'), i = document.createElement('small'); s.className = m.cls; b.textContent = m.name; i.textContent = m.say; s.append(b, i); names.append(s); }
+      N.from = from; N.cut(from); names.replaceChildren(); N.marks = marks(N.G, V.x.climbs, from, V.x.sprints); if (V.x.bare) for (const m of N.marks) m.tag = ''; N.pin(N.marks); V.dirty = true;
+      for (const m of N.marks) {
+        const s = m.el = document.createElement('span'), b = document.createElement('b'), i = document.createElement('small'); s.className = m.cls; b.textContent = m.name; i.textContent = m.say;
+        if (m.tag) { const t = document.createElement('em'); t.className = 'repere ' + (m.tag === 'S' ? 'sprint' : 'kom'); t.textContent = m.tag; b.prepend(t); }
+        s.append(b, i); names.append(s);
+      }
     }
     const drop = () => { if (!V.now) return; scene.remove(V.now.root); V.now.root.traverse((x) => { if (x.geometry) x.geometry.dispose(); if (x.material) x.material.dispose(); }); V.now.tex.dispose(); V.now = null; names.replaceChildren(); };
     function look() {
@@ -269,14 +293,25 @@
       cam.position.set(Math.sin(V.az) * Math.cos(V.el) * dist, up + Math.sin(V.el) * dist, Math.cos(V.az) * Math.cos(V.el) * dist); cam.lookAt(0, up, 0); cam.updateMatrixWorld();
       return true;
     }
-    /** Chaque nom au-dessus de son point ; un nom qui en toucherait un plus important, ou sortirait de la place libre, attend. */
+    /** Au-dessus de leur point, sans se toucher ni sortir de la place libre : le départ et l'arrivée, puis la pastille de chaque sprint et de chaque côte (au bout d'une tige s'il le faut), puis leurs noms, les plus importants d'abord. */
     function label() {
-      const W = box.clientWidth, H = box.clientHeight, r = o.region(), used = [];
-      for (const m of V.now.marks) {
-        const p = V.now.P[m.i]; v3.set(p[0], (p[1] + 0.12) * V.up, p[2]).project(cam);
-        const x = (v3.x + 1) / 2 * W, y = (1 - v3.y) / 2 * H, w = m.w || (m.w = m.el.offsetWidth), t = m.h || (m.h = m.el.offsetHeight), b = [x - w / 2, y - t - 14, x + w / 2, y - 4];
-        const ok = b[0] > r.x - 8 && b[2] < r.x + r.w + 8 && b[1] > r.y - 6 && b[3] < r.y + r.h + 8 && used.length < o.most() && !used.some((u) => b[0] < u[2] + 4 && b[2] > u[0] - 4 && b[1] < u[3] + 2 && b[3] > u[1] - 2);
-        m.el.classList.toggle('vu', ok); if (ok) { used.push(b); m.el.style.transform = `translate(${(x - w / 2).toFixed(1)}px, ${(y - t - 14).toFixed(1)}px)`; }
+      const W = box.clientWidth, H = box.clientHeight, r = o.region(), used = new Map(), all = V.now.marks, ends = (m) => /debut|fin/.test(m.cls);
+      const place = (m, short, lift = 0) => {
+        const k = short ? 'court' : 'long', d = m[k] || (m.el.classList.toggle('court', short), m[k] = [m.el.offsetWidth, m.el.offsetHeight]), up = (short ? 9 : 14) + lift;
+        const b = [m.x - d[0] / 2, m.y - d[1] - up, m.x + d[0] / 2, m.y - 4 - lift];
+        if (!(b[0] > r.x - 8 && b[2] < r.x + r.w + 8 && b[1] > r.y - 6 && b[3] < r.y + r.h + 8)) return false;
+        for (const [n, u] of used) if (n !== m && b[0] < u[2] + 3 && b[2] > u[0] - 3 && b[1] < u[3] + 2 && b[3] > u[1] - 2) return false;
+        used.set(m, b); m.short = short; m.up = up;
+        return true;
+      };
+      for (const m of all) { const p = V.now.P[m.i]; v3.set(p[0], (p[1] + 0.12) * V.up, p[2]).project(cam); m.x = (v3.x + 1) / 2 * W; m.y = (1 - v3.y) / 2 * H; }
+      for (const m of all) if (ends(m)) place(m, false);
+      for (const m of all) if (m.tag && !used.has(m)) [0, 14, 28, 42, 56, 70].some((lift) => place(m, true, lift));
+      let full = all.filter((m) => used.has(m) && !m.short).length;
+      for (const m of all) if (full < o.most() && !(used.has(m) && !m.short) && place(m, false)) full++;
+      for (const m of all) {
+        const b = used.get(m); m.el.classList.toggle('vu', !!b); if (!b) continue;
+        m.el.classList.toggle('court', m.short); m.el.style.setProperty('--tige', m.up + 'px'); m.el.style.transform = `translate(${b[0].toFixed(1)}px, ${b[1].toFixed(1)}px)`;
       }
     }
     function draw(t) {

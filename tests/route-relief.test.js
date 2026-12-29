@@ -12,6 +12,7 @@ const file = (f) => path.join(__dirname, '..', f), read = (f) => fs.readFileSync
 require(file('Commun/js/ui/route-thumb.js'));
 require(file('Commun/js/ui/route-relief.js'));
 require('./piste.js');
+require(file('Commun/donnees/world-tour/index.js'));
 for (const f of ['Commun/js/core/library.js', 'Commun/js/core/lib-cache.js', 'Commun/js/engine/gear-kit.js', 'Commun/js/jeu/partie.js', 'Commun/js/jeu/world-tour.js', 'Jouer/jouer-filtres.js', 'Jouer/jouer-fiches.js', 'Jouer/jouer-parcours.js']) require(file(f));
 const R = PYR.routeRelief;
 const profileOf = (seg) => { const p = makeProfile(seg); return { n: p.n, length: p.length, lat: p.lat, lng: p.lng, ele: p.ele, hasEle: true }; };
@@ -82,6 +83,28 @@ test('cartes des parcours : le profil gris et la suite se rejoignent, sans trou 
     for (const p of [l, r]) for (let i = 1; i < p.length; i++) { assert.ok(p[i][0] >= p[i - 1][0]); assert.ok(p[i][1] > 0 && p[i][1] <= 60); }
   }
   for (let n = 2; n <= 23; n++) assert.ok(Math.ceil(n / rows(n)) <= 8, `${n} étapes`);
+});
+
+test('maquette : chaque sprint et chaque côte a sa pastille ; un sommet à l\'arrivée la donne à l\'arrivée', () => {
+  const p = profileOf([{ len: 60000, grade: 0 }, { len: 10000, grade: 0.08 }, { len: 30000, grade: 0 }]), T = R.trace(p, R.frame(p)), G = { R: T };
+  const climbs = [{ km: 40, cat: '4', name: 'Bosse' }, { km: 70, cat: 'hc', name: 'Col' }, { km: 100, cat: '1', name: 'Sommet' }], ms = R.marks(G, climbs, 0, [{ km: 55, name: 'Bourg' }, { km: 80 }]);
+  assert.deepEqual(ms.map((m) => [m.name, m.tag || '']), [['Arrivée', '1'], ['Départ', ''], ['Col', 'HC'], ['Bourg', 'S'], ['Sprint', 'S'], ['Bosse', '4']]);
+  assert.ok(Math.abs(ms[3].i * T.step - 55000) <= T.step); assert.match(ms[3].say, /^sprint, km 55/);
+  const WT = PYR.worldTour, day = { data: { checkpoints: [] }, wt: { key: 'pr-2025' } }, tour = { data: { checkpoints: [] }, wt: { key: 'tdf-2025-3' } };
+  assert.ok(WT.lookup(tour.wt.key)); assert.deepEqual(R.passages(tour), { climbs: [], sprints: [], bare: false }, 'étape sans côte : on n\'en invente pas');
+  assert.equal(R.passages(day).climbs, null); assert.equal(R.passages(day).bare, true);
+  assert.deepEqual(R.passages({ data: { checkpoints: [{ type: 'sprint', km: 3 }, { type: 'sprint', km: 5, hors: true }] } }), { climbs: null, sprints: [{ type: 'sprint', km: 3 }], bare: false });
+});
+
+test('cartes des parcours : les pastilles ne se touchent pas, restent dans la carte et près de leur place', () => {
+  const { spread } = PYR.jouerParcours, WT = PYR.worldTour;
+  assert.deepEqual(spread([], 0.08), []); assert.deepEqual(spread([0.3, 0.6], 0.08), [0.3, 0.6]);
+  let n = 0;
+  for (const y of WT.seasons()) for (const r of WT.races(y)) for (const e of r.etapes) {
+    const xs = WT.marks(e).map((m) => m.x), at = spread(xs, 0.082);
+    at.forEach((x, i) => { assert.ok(x >= 0.04 && x <= 0.96, `${r.id} ${e.n}`); if (i) assert.ok(x - at[i - 1] > 0.0819, `${r.id} ${e.n}`); }); n += xs.length;
+  }
+  assert.ok(n > 900, `${n} passages`);
 });
 
 test('choix du parcours : un carrousel partout, les étapes dans leur épreuve, le dernier choix gagne', () => {

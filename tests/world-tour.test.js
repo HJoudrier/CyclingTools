@@ -206,3 +206,15 @@ test('chaque étape en ligne d’une course par étapes a ses lignes ; seules tr
   }
   assert.deepEqual([...est].sort(), ['giro-2025-21', 'giro-2026-4', 'tdu-2025-6']);
 });
+
+test('cartes : le calendrier porte les sprints et les côtes de chaque étape, les mêmes que dans la course (tools/world-tour/reperes.js)', () => {
+  let n = 0;
+  for (const y of WT.seasons()) for (const r of WT.races(y)) for (const e of r.etapes) if (WT.playable(e)) {
+    const key = WT.stageKey(y, r, e); require(path.join(DIR, key + '.js'));
+    assert.equal(e.q || '', WT.pack(PYR.wtData[key], { year: y, race: r, stage: e }), key); if (e.q) n++;
+    const xs = WT.marks(e).map((m) => m.x); assert.ok(xs.every((x, i) => x > 0 && x <= 1 && (!i || x >= xs[i - 1])), key);
+    if (!WT.isTour(r)) assert.equal(e.q, undefined, key);
+  }
+  assert.ok(n > 200);
+  assert.deepEqual(WT.marks({ q: 's383 h490 2653' }), [{ kind: 's', x: 0.383 }, { kind: 'hc', x: 0.49 }, { kind: '2', x: 0.653 }]); assert.deepEqual(WT.marks({}), []);
+});
