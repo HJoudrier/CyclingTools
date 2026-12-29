@@ -125,11 +125,14 @@
     const algo = store.state.perf.algo;
     inputs.algo = algo === 'analytic' || algo === 'gradient' || algo === 'hybrid' ? algo : 'analytic';
     run.busy = true;
-    V.planBtn.disabled = true; V.planProg.hidden = false; V.planFill.style.width = '2%';
+    V.planBtn.disabled = true; V.planProg.hidden = false;
+    const seen = (f) => { V.planFill.style.width = Math.round(f * 100) + '%'; V.R.progress(f); };
+    seen(0.02);
     setTxt(V.planBtn, 'Calcul en cours…');
+    renderPrep();
     await U.sleep(20);
     try {
-      const res = await PYR.optimizer.optimize(inputs, (f) => { V.planFill.style.width = Math.round(Math.max(2, f * 100)) + '%'; });
+      const res = await PYR.optimizer.optimize(inputs, (f) => seen(Math.max(0.02, f)));
       if (!res.ok) { D.toast(res.error, 'error'); return; }
       savePlan(R.planFromResult(res, inputs.course.length, planRef(inputs.athlete, inputs.margin)), 'ride');
       D.toast(`Plan calculé en ${U.fmt(res.elapsedMs / 1000, 1)} s : ${U.fmtDuration(res.tFinish)}.`);
@@ -137,7 +140,7 @@
       console.error(e);
       D.toast('Erreur pendant le calcul : ' + e.message, 'error');
     } finally {
-      run.busy = false; V.planBtn.disabled = false; setTxt(V.planBtn, 'Calculer le plan');
+      run.busy = false; V.planBtn.disabled = false; V.R.progress(null);
       setTimeout(() => { V.planProg.hidden = true; }, 400);
       renderPrep();
     }
@@ -197,129 +200,211 @@
     return n;
   }
 
-  function buildPrep() {
-    const rs = store.state.ride;
-    V.prep = h('section', { class: 'rd-prep' });
+  /** Un bloc d'une page de la préparation. */
+  const bloc = (title, ...kids) => h('section', { class: 'bloc' }, title ? h('b', { class: 'rl-titre' }, title) : null, ...kids);
+  /** Quitte la page une fois tout enregistré : la suivante relit le projet et la bibliothèque. */
+  const goTo = (path) => { store.saveNow(); const go = () => { location.href = (PYR.root || '') + path; }; PYR.kv.flush().then(go, go); };
+  const linkTo = (text, path) => h('a', { class: 'detail', href: (PYR.root || '') + path, onclick: (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); goTo(path); } }, text, h('span', { 'aria-hidden': 'true' }, ' ›'));
+  const figure = (label) => { const v = h('b'); return { el: h('div', null, h('small', null, label), v), v }; };
+  const demoOn = () => V.demoChk.querySelector('input').checked;
+  function setDemo(on) { V.demoChk.querySelector('input').checked = on; V.demoOpts.hidden = !on; renderPrep(); }
 
-    // reprise d'une sortie interrompue
-    V.resume = h('div', { class: 'rd-card rd-resume', hidden: true },
-      h('h3', null, 'Une sortie est en cours'), V.resumeTxt = h('p', null),
+  /** Les pages de la préparation : leur contenu, gardé d'une ouverture à l'autre. La ligne, les pages et la scène : rouler.js. */
+  function buildPrep() {
+    const rs = store.state.ride, c = rs.cfg, page = (cls, ...kids) => h('div', { class: 'op ' + cls }, ...kids);
+
+    // une sortie interrompue : au-dessus de la ligne
+    V.resumeTxt = h('p', null);
+    V.resume = h('div', { class: 'bloc mis rl-reprise', role: 'status' }, h('div', null, h('b', { class: 'rl-titre' }, 'Une sortie t’attend'), V.resumeTxt),
       h('div', { class: 'rd-btns' },
         h('button', { class: 'btn primary', type: 'button', onclick: () => resumeSession() }, 'Reprendre'),
-        h('button', { class: 'btn', type: 'button', onclick: () => { clearSaved(); renderPrep(); } }, 'Abandonner')));
+        h('button', { class: 'btn', type: 'button', onclick: () => D.modal({ title: 'Abandonner cette sortie ?', body: [h('p', null, 'Ce qui a été enregistré sera effacé.')], actions: [{ label: 'La garder' }, { label: 'Abandonner', primary: true, onClick: () => { clearSaved(); renderPrep(); } }] }) }, 'Abandonner')));
 
+    // ---------- parcours : ceux de la bibliothèque, puis celui qui est choisi, avec ses sprints et ses côtes classées
+    V.pickRoutes = h('div', { class: 'gs-pick-routes' });
+    V.routeLine = h('p', { class: 'rappel', hidden: true }, 'Tu es dans une partie : le parcours est le sien. Quitte la partie pour en changer.');
     V.pmapBox = h('div', { class: 'rd-pmap' });
-    V.distLine = h('p', { class: 'rd-line' });
-    V.mapCard = h('div', { class: 'rd-pblock' }, V.distLine, V.pmapBox);
-    V.pprof = h('canvas', { class: 'rd-pprof' });
-    V.pprofAuto = h('button', { class: 'btn', type: 'button', onclick: () => autoCheckpoints() }, 'Placer sprints et côtes automatiquement');
+    V.mapCard = h('div', { class: 'rd-pblock' }, V.pmapBox);
+    V.pprof = h('canvas', { class: 'rd-pprof', role: 'img', 'aria-label': 'Profil du parcours, avec ses sprints et ses côtes classées' });
+    V.pprofAuto = h('button', { class: 'btn', type: 'button', onclick: () => autoCheckpoints() }, 'Placer sprints et côtes');
     V.upLine = h('p', { class: 'rd-line' });
     V.pprofCard = h('div', { class: 'rd-pblock' }, V.upLine, V.pprof, h('div', { class: 'rd-btns' }, V.pprofAuto));
-    // parcours et plan
-    V.routeLine = h('p', { class: 'rd-line' });
-    V.planLine = h('p', { class: 'rd-line' });
-    V.planWarn = h('p', { class: 'rd-warn', hidden: true });
+    V.routeCard = h('section', { class: 'bloc rl-choisi', 'aria-label': 'Le parcours choisi' }, V.pprofCard, V.mapCard);
+    V.cloudLine = h('p', { class: 'rd-note' });
+    V.cloudBtn = h('button', { class: 'btn', type: 'button', onclick: () => cloudAction() }, 'Actualiser');
+    V.cloudCard = h('section', { class: 'bloc rl-nuage' }, V.cloudLine, V.cloudBtn);
+    const parcours = page('large', V.routeLine, V.pickRoutes, V.routeCard, h('div', { class: 'ligne' }, linkTo('Modifier ce parcours', 'PaceYourRide/parcours.html'), linkTo('Ma bibliothèque', 'PaceYourRide/bibliotheque.html')), V.cloudCard);
+
+    // ---------- vélo et tenue
+    const velo = V.gear = page('sobre');
+
+    // ---------- plan
+    V.fTime = figure('Temps'); V.fSpeed = figure('Vitesse'); V.fPow = figure('Puissance');
+    V.planStats = h('div', { class: 'rl-chiffres' }, V.fTime.el, V.fSpeed.el, V.fPow.el);
+    V.planLine = h('p', null, 'Pas encore de plan. Il donne la puissance à tenir sur chaque tronçon pour aller au bout le plus vite possible.');
+    V.planWarn = h('p', { class: 'rappel', hidden: true });
     V.planBtn = h('button', { class: 'btn primary', type: 'button', onclick: () => computePlan() }, 'Calculer le plan');
-    V.perfBtn = h('button', { class: 'btn', type: 'button', onclick: () => { adoptPerfPlan(true); renderPrep(); D.toast('Plan repris.'); } }, 'Reprendre le plan calculé ici');
+    V.perfBtn = h('button', { class: 'btn', type: 'button', onclick: () => { adoptPerfPlan(true); renderPrep(); D.toast('Plan repris.'); } }, 'Reprendre le plan de la page Stratégie');
     V.planFill = h('div', { class: 'progress-fill' });
     V.planProg = h('div', { class: 'progress', hidden: true }, V.planFill);
     V.segTable = h('table', { class: 'rd-table' });
+    V.segDetails = h('details', { class: 'rd-details' }, h('summary', null, 'Voir les tronçons du plan'), h('div', { class: 'rd-scroll-x' }, V.segTable));
     V.margin = marginEl();
-    // choix du parcours et de l'athlète dans la bibliothèque de PaceYourRide (Dropbox), comme dans les jeux ; on peut en ajouter
-    V.cloudLine = h('p', { class: 'rd-line' });
-    V.cloudBtn = h('button', { class: 'btn', type: 'button', onclick: () => cloudAction() }, '↻ Actualiser');
-    V.pickRoutes = h('div', { class: 'gs-pick-routes' });
-    V.pickAth = h('div', { class: 'gs-pick-ath' });
-    V.pickBike = h('select', { 'aria-label': 'Vélo', onchange: () => pickItem('bike', V.pickBike.value) });
-    V.pickOutfit = h('select', { 'aria-label': 'Tenue et position', onchange: () => pickItem('outfit', V.pickOutfit.value) });
-    V.cloudCard = card('Parcours et athlète', V.cloudLine, h('div', { class: 'rd-btns' }, V.cloudBtn),
-    V.pickRoutes, V.pickAth,
-    h('div', { class: 'grid2' }, rowEl('Vélo', V.pickBike), rowEl('Tenue et position', V.pickOutfit)),
-    h('p', { class: 'rd-note' }, 'Les parcours, athlètes, vélos et tenues sont ceux de Wattlas, lus dans ton Dropbox ; le plan optimal vient avec le projet en cours de Plan (ou calcule-le ici).'));
-    V.routeCard = card('Parcours', V.routeLine, V.mapCard, V.pprofCard);
     V.formRef = selectEl([['athlete', 'Profil de l\'athlète à 100 %'], ['form', 'Profil ajusté à la forme']], store.state.perf.formRef, (v) => store.set('perf.formRef', v));
     V.formRefRow = rowEl('W′bal et temps tenable sur', V.formRef);
     V.formRefRow.hidden = true;
-    V.planCard = card('Plan', V.planLine, V.planWarn,
-      rowEl('Forme du plan (% de mes capacités)', h('span', { class: 'rd-inline' }, V.margin, ' %')), V.formRefRow,
-      h('div', { class: 'rd-btns' }, V.planBtn, V.perfBtn), V.planProg,
-      h('details', { class: 'rd-details' }, h('summary', null, 'Voir les tronçons du plan'), h('div', { class: 'rd-scroll-x' }, V.segTable)));
+    const plan = page('sobre',
+      bloc(null, V.planStats, V.planLine, V.planWarn, h('div', { class: 'rd-btns' }, V.planBtn, V.perfBtn), V.planProg),
+      bloc('Ta forme du jour', h('p', { class: 'rd-note' }, '100 % : tout ce dont ton profil te dit capable. Baisse-la pour garder de la marge.'), rowEl('Part de mes capacités', h('span', { class: 'rd-inline' }, V.margin, ' %')), V.formRefRow),
+      V.segDetails, linkTo('Régler la stratégie au détail', 'PaceYourRide/pacing.html'));
 
-    // parcours en intégralité (carte) et profil avec les sprints et les côtes classées
+    // ---------- défi contre des coureurs virtuels : réglages du mode jeu (nombre, niveau) et points de passage du parcours
+    V.mixSum = h('p', null);
+    V.mixWarn = h('p', { class: 'rappel', hidden: true });
+    V.mixAuto = h('button', { class: 'btn', type: 'button', onclick: () => autoCheckpoints() }, 'Placer sprints et côtes');
+    const defi = page('sobre', bloc(null, checkEl('Rouler contre des coureurs virtuels', c.mixed, (v) => { store.set('ride.cfg.mixed', v); renderPrep(); }),
+      h('p', { class: 'rd-note' }, 'Ils partent quand tu franchis la ligne. Tu vois ton classement et leur position sur la carte ; personne n\'abrite personne.'), V.mixSum, V.mixWarn, h('div', { class: 'rd-btns' }, V.mixAuto)));
 
-    // défi contre des coureurs virtuels : réglages du mode jeu (nombre, niveau) et points de passage de la page Parcours
-    V.mixSum = h('p', { class: 'rd-line' });
-    V.mixWarn = h('p', { class: 'rd-warn', hidden: true });
-    V.mixAuto = h('button', { class: 'btn', type: 'button', onclick: () => autoCheckpoints() }, 'Placer sprints et côtes automatiquement');
-    V.mixCard = card('Défi contre des coureurs virtuels',
-      checkEl('Rouler contre des coureurs virtuels', rs.cfg.mixed, (v) => { store.set('ride.cfg.mixed', v); renderPrep(); }),
-      h('p', { class: 'rd-note' }, 'Des coureurs de ton niveau parcourent le même tracé, sans aspiration : sprints et côtes classées, classement et position de chacun sur la carte. Ils partent quand tu franchis la ligne.'),
-      V.mixSum, V.mixWarn, h('div', { class: 'rd-btns' }, V.mixAuto));
-
-    // capteurs
+    // ---------- capteurs
     V.sens = sensorPanel();
     V.sens.keep = true;
-    V.pwrNote = h('p', { class: 'rd-note' }, Sx.power.supported
-      ? 'Capteurs de puissance (pédales, manivelle, moyeu) et home-trainers, en Bluetooth basse consommation. Réveille le capteur (quelques tours de pédale) ; il ne se connecte qu\'à un appareil à la fois (coupe-le sur ton compteur). Si ton capteur n\'apparaît pas, « Autre appareil… » liste tout ce qui émet. L\'ANT+ n\'est pas accessible depuis un navigateur : la plupart des capteurs sont aussi en Bluetooth.'
-      : 'Ce navigateur n\'a pas de Bluetooth : la puissance sera estimée d\'après la vitesse et la pente (moins précis). Sur iPhone, le navigateur Bluefy permet le Bluetooth ; sur Android, Chrome.');
+    V.pwrNote = Sx.power.supported
+      ? h('details', { class: 'rd-details' }, h('summary', null, 'Mon capteur n\'apparaît pas'), h('ul', { class: 'rl-liste' },
+        h('li', null, 'Réveille-le : quelques tours de pédale.'), h('li', null, 'Coupe-le sur ton autre compteur : il ne se connecte qu\'à un appareil à la fois.'),
+        h('li', null, '« Autre appareil… » liste tout ce qui émet en Bluetooth.'), h('li', null, 'L\'ANT+ n\'est pas accessible depuis un navigateur ; la plupart des capteurs parlent aussi le Bluetooth.')))
+      : h('p', { class: 'rd-note' }, 'Ce navigateur n\'a pas de Bluetooth : la puissance sera estimée d\'après la vitesse et la pente (moins précis). Sur iPhone, le navigateur Bluefy permet le Bluetooth ; sur Android, Chrome.');
     const dm = rs.demo;
-    V.demoChk = checkEl('Mode démo : un cycliste simulé roule à ta place', false, (v) => { V.demoOpts.hidden = !v; renderPrep(); });
+    V.demoChk = checkEl('Un cycliste simulé roule à ta place', false, setDemo);
     V.replayFile = h('input', { type: 'file', accept: '.gpx,.tcx,.fit,application/gpx+xml,application/xml,text/xml,application/octet-stream', hidden: true, onchange: onReplayFile });
     V.replayPick = h('button', { class: 'btn', type: 'button', onclick: () => V.replayFile.click() }, 'Choisir une sortie…');
     V.replayClear = h('button', { class: 'btn', type: 'button', hidden: true, onclick: () => { run.replayAct = null; run.replayName = ''; run.replayInfo = null; renderReplay(); renderPrep(); } }, 'Retirer');
     V.replaySt = h('p', { class: 'rd-note' });
     V.biasRow = rowEl('Il suit la consigne à', h('span', { class: 'rd-inline' }, numEl(dm.bias, -40, 40, 1, (v) => store.set('ride.demo.bias', v)), ' % près'));
     V.demoOpts = h('div', { class: 'rd-demo-opts', hidden: true },
-      rowEl('Rejouer une sortie enregistrée', V.replayPick, V.replayClear, V.replayFile),
-      V.replaySt,
-      rowEl('Vitesse du temps', selectEl(SPEEDS.map((x) => [x, '×' + x]), dm.speed, (v) => store.set('ride.demo.speed', Number(v)))),
-      V.biasRow);
+      rowEl('Vitesse du temps', selectEl(SPEEDS.map((x) => [x, '×' + x]), dm.speed, (v) => store.set('ride.demo.speed', Number(v)))), V.biasRow,
+      rowEl('Rejouer une sortie enregistrée', V.replayPick, V.replayClear, V.replayFile), V.replaySt);
     renderReplay();
-    V.sensCard = card('Capteurs',
-      V.sens.gps, ...V.sens.pwr, V.pwrNote, V.sens.avg, V.sens.alt, ...V.sens.hr,
-      h('div', { class: 'rd-sep' }), V.demoChk, V.demoOpts);
+    const capteurs = page('sobre',
+      bloc(null, V.sens.gps), bloc(null, ...V.sens.pwr, V.pwrNote, V.sens.avg, V.sens.alt), bloc(null, ...V.sens.hr),
+      bloc('Mode démo', V.demoChk, V.demoOpts));
 
-    // alimentation
+    // ---------- ravitaillement
     V.kitBox = h('div', { class: 'rd-kit' });
     V.nutSum = h('div', { class: 'rd-nutsum' });
     V.nutList = h('ol', { class: 'rd-events' });
-    V.nutCard = card('Alimentation et boisson',
-      h('p', { class: 'rd-note' }, 'Ce que tu emportes. Le plan d\'alimentation en découle : combien de glucides par heure, quand boire, quand manger.'),
-      V.kitBox, V.nutSum, h('details', { class: 'rd-details' }, h('summary', null, 'Voir le calendrier prévu'), V.nutList));
+    const ravito = page('sobre', bloc('Ce qu\'il te faut', V.nutSum, h('details', { class: 'rd-details' }, h('summary', null, 'Voir le calendrier prévu'), V.nutList)), bloc('Ce que tu emportes', V.kitBox));
 
-    // réglages
-    const c = rs.cfg;
-    V.setCard = card('Réglages',
-      checkEl('Recalculer le plan automatiquement', c.auto, (v) => store.set('ride.cfg.auto', v)),
-      rowEl('Sensibilité du recalcul', selectEl(Object.entries(SENS_LABEL), c.sens, (v) => store.set('ride.cfg.sens', v))),
-      rowEl('Lissage de l\'écart', selectEl([[5, '5 s'], [8, '8 s'], [12, '12 s'], [20, '20 s']], c.gapTau, (v) => store.set('ride.cfg.gapTau', Number(v)))),
-      rowEl('Annoncer un changement de consigne', selectEl([[0, 'jamais'], [5, '5 s avant'], [10, '10 s avant'], [15, '15 s avant'], [20, '20 s avant']], c.lookahead, (v) => store.set('ride.cfg.lookahead', Number(v)))),
-      rowEl('Mises à jour météo', selectEl([[5, 'toutes les 5 min'], [15, 'toutes les 15 min'], [30, 'toutes les 30 min'], [60, 'toutes les 60 min']], c.weatherMin, (v) => { store.set('ride.cfg.weatherMin', Number(v)); }), h('span', { class: 'rd-st' }, 'si la météo est activée')),
-      rowEl('Consigne (vue Puissance)', selectEl(POWER_VIEWS, c.powerView === 'dial' ? 'dial' : 'gauge', (v) => store.set('ride.cfg.powerView', v))),
-      rowEl('Fond de carte', selectEl(baseOptions(), baseMapId(), (v) => setBaseMap(v))),
-      h('div', { class: 'rd-checks' },
-        checkEl('Bips', c.sound, (v) => { store.set('ride.cfg.sound', v); if (v) Sx.alerts.unlock(); }),
-        checkEl('Vibrations', c.vibrate, (v) => store.set('ride.cfg.vibrate', v)),
-        checkEl('Voix', c.voice, (v) => { store.set('ride.cfg.voice', v); if (v) { Sx.alerts.unlock(); Sx.alerts.speak('Voix activée'); } })),
-      h('div', { class: 'rd-checks' },
-        checkEl('Profil d\'élévation sur la carte', c.mapProfile, (v) => store.set('ride.cfg.mapProfile', v)),
+    // ---------- alertes et écran
+    const ecran = page('sobre',
+      bloc('Alertes',
+        checkEl('Bips', c.sound, (v) => { store.set('ride.cfg.sound', v); if (v) Sx.alerts.unlock(); renderPrep(); }),
+        checkEl('Vibrations', c.vibrate, (v) => { store.set('ride.cfg.vibrate', v); renderPrep(); }),
+        checkEl('Voix', c.voice, (v) => { store.set('ride.cfg.voice', v); if (v) { Sx.alerts.unlock(); Sx.alerts.speak('Voix activée'); } renderPrep(); }),
+        rowEl('Annoncer un changement de consigne', selectEl([[0, 'jamais'], [5, '5 s avant'], [10, '10 s avant'], [15, '15 s avant'], [20, '20 s avant']], c.lookahead, (v) => store.set('ride.cfg.lookahead', Number(v))))),
+      bloc('Plan en route',
+        checkEl('Recalculer le plan automatiquement', c.auto, (v) => { store.set('ride.cfg.auto', v); renderPrep(); }),
+        rowEl('Sensibilité du recalcul', selectEl(Object.entries(SENS_LABEL), c.sens, (v) => store.set('ride.cfg.sens', v))),
+        rowEl('Lissage de l\'écart', selectEl([[5, '5 s'], [8, '8 s'], [12, '12 s'], [20, '20 s']], c.gapTau, (v) => store.set('ride.cfg.gapTau', Number(v)))),
+        rowEl('Mises à jour météo', selectEl([[5, 'toutes les 5 min'], [15, 'toutes les 15 min'], [30, 'toutes les 30 min'], [60, 'toutes les 60 min']], c.weatherMin, (v) => { store.set('ride.cfg.weatherMin', Number(v)); })),
         // réserves du modèle physiologique (carte athlète de la page Athlète) : glycogène par fibres, glycémie, température, eau, FC prévue
-        checkEl('Modèle physiologique (carte athlète)', c.physio !== false, (v) => store.set('ride.cfg.physio', v)),
-        ));
+        checkEl('Modèle physiologique (carte athlète)', c.physio !== false, (v) => store.set('ride.cfg.physio', v))),
+      bloc('Écran',
+        rowEl('Consigne de puissance', selectEl(POWER_VIEWS, c.powerView === 'dial' ? 'dial' : 'gauge', (v) => store.set('ride.cfg.powerView', v))),
+        rowEl('Fond de carte', selectEl(baseOptions(), baseMapId(), (v) => setBaseMap(v))),
+        checkEl('Profil d\'élévation sur la carte', c.mapProfile, (v) => store.set('ride.cfg.mapProfile', v))));
 
-    V.startBtn = h('button', { class: 'btn primary big', type: 'button', onclick: () => startLive() }, 'Démarrer la sortie');
-    V.startHint = h('p', { class: 'rd-note center' });
+    // ---------- partie en direct (live.js remplit #live-box)
     V.liveBox = h('div', { id: 'live-box' });
-    V.liveCard = card('Partie de Course', V.liveBox);
-    V.prep.append(V.resume, V.liveCard, V.cloudCard, V.routeCard, V.planCard, V.mixCard, V.sensCard, V.nutCard, V.setCard, V.startBtn, V.startHint);
+    const partie = page('sobre', h('section', { class: 'bloc' }, V.liveBox));
+
+    V.R = PYR.rouler({
+      steps, next: nextStep, profile: () => store.profile, checkpoints: () => store.state.checkpoints || [], athletes: athletePage,
+      pages: {
+        parcours: { title: 'Choisis ton parcours', say: 'Celui que tu vas rouler.', box: parcours, shown: () => { renderRoutes(); renderPrepMap(); renderPrepProfile(); } },
+        velo: { title: 'Ton vélo et ta tenue', say: 'Ils comptent dans le plan : poids, pneus et prise à l’air.', box: velo },
+        plan: { title: 'Ton plan', say: 'La puissance à tenir, tronçon par tronçon.', box: plan },
+        ravito: { title: 'Ton ravitaillement', say: 'Le compteur te dit quand manger et quand boire.', box: ravito },
+        capteurs: { title: 'Tes capteurs', say: 'Le GPS suffit pour partir. Un capteur de puissance rend tout plus précis.', box: capteurs, shown: () => renderSensors() },
+        defi: { title: 'Un défi', say: 'Des coureurs de ton niveau, sur la même route que toi.', box: defi },
+        partie: { title: 'Une partie en direct', say: 'Roule en même temps que d’autres joueurs, chacun chez soi ou dehors.', box: partie },
+        ecran: { title: 'Alertes et écran', say: 'Ce que le compteur te dit, et comment.', box: ecran },
+      },
+    });
     buildKit();
+  }
+
+  /* ---------- la ligne : ce qui est prêt, ce qui manque ---------- */
+
+  const Kit = PYR.gearKit;
+  const initials = (n) => String(n || '?').split(/\s+/).filter(Boolean).map((w) => w[0]).slice(-2).join('').toUpperCase();
+  const bare = (n) => String(n || '').replace(/( · )?projet en cours$/, '').trim();
+  const many = (n, one) => `${n} ${one}${n > 1 ? 's' : ''}`;
+  const planState = () => {
+    const plan = run.plan, p = store.profile, info = store.state.ride.planInfo;
+    if (!plan) return 'none';
+    if (p && Math.abs(plan.length - p.length) > 50) return 'autre';
+    return info && info.fp !== fingerprint() ? 'vieux' : 'ok';
+  };
+  const planFigures = (plan) => { const dur = plan.tFinish - plan.t0; return { time: U.fmtDuration(dur), speed: `${U.fmt(plan.length / Math.max(1, dur) * 3.6, 1)} km/h`, pow: `${U.fmt(plan.P.length ? plan.P.reduce((a, b) => a + b, 0) / plan.P.length : 0)} W` }; };
+
+  const STEP = {
+    parcours() {
+      const p = store.profile, st = store.state;
+      if (!p) return { label: 'Parcours', name: 'Aucun parcours', say: 'À choisir pour partir', icon: 'route', todo: true };
+      return { label: 'Parcours', name: (st.route && st.route.name) || 'Parcours sans nom', say: `${km(p.length)} km, ${U.fmt((p.stats || {}).up || 0)} m à grimper` + (inGame() ? ', celui de la partie' : ''), route: p };
+    },
+    athlete() {
+      const r = store.state.rider, on = !!chosen('athlete'), name = on ? r.name || 'Athlète sans nom' : 'Profil par défaut';
+      return { label: 'Athlète', name, say: `${U.fmt(Number(r.weight) || 72, Number(r.weight) % 1 ? 1 : 0)} kg, ${U.fmt(Number(r.ftp) || 250)} W au seuil`, letters: on ? initials(name) : 'Toi', photoSrc: r.avatar, photo: !r.avatar && PYR.athletes.known(name) ? name : '', face: true, todo: !on };
+    },
+    velo() {
+      const st = store.state, frame = Kit.PARTS.find((x) => x.id === 'frame'), o = Kit.options(frame).find((x) => Kit.isOn(st, x));
+      const of = (kind) => { const pick = pickOf()[kind], it = pick === 'none' ? null : LC.find(kind, LC.pickId(kind, pick)); return it ? bare(it.name) : ''; };
+      return { label: 'Vélo et tenue', name: of('bike') || (o ? o.name : 'Vélo par défaut'), say: [`${U.fmt(Number(st.bike.weight) || 0, 1)} kg`, of('outfit')].filter(Boolean).join(', '),
+        img: o ? PYR.gearArt.thumb(o.cat, o.id, { sex: st.rider.sex }) : '', icon: o ? '' : 'velo', clair: !!o };
+    },
+    plan() {
+      const state = planState();
+      if (state === 'none') return { label: 'Plan', name: run.busy ? 'Calcul en cours…' : 'À calculer', say: 'La puissance à tenir', icon: 'plan', todo: true };
+      const f = planFigures(run.plan);
+      return { label: 'Plan', name: state === 'ok' ? f.time : 'À recalculer', say: state === 'ok' ? `${f.speed}, ${f.pow}` : 'Quelque chose a changé depuis', icon: 'plan', todo: state !== 'ok' };
+    },
+    ravito() {
+      const k = store.state.ride.kit, drinks = k.slots.filter(Boolean).length, foods = Object.values(k.items).reduce((a, b) => a + (Number(b) || 0), 0), nut = run.plan && run.nutPreview;
+      const say = `${many(drinks, 'bidon')}, ${many(foods, 'ravito')}`;
+      return { label: 'Ravitaillement', name: !nut ? 'Ce que tu emportes' : nut.mode === 'none' ? 'De l’eau suffit' : `${nut.carbsPerH} g par heure`, say: say + (nut && nut.warnings.length ? ' : il en manque' : ''), icon: 'gourde', todo: !!(nut && nut.warnings.length) };
+    },
+    capteurs() {
+      const pw = Sx.power.state === 'on', demo = demoOn();
+      return { label: 'Capteurs', name: demo ? 'Mode démo' : run.gpsOn ? run.lastFix ? 'GPS actif' : 'GPS : recherche…' : 'GPS coupé', say: demo ? 'Rien n’est mesuré' : pw ? Sx.power.name || 'Puissance connectée' : 'Puissance estimée', icon: 'capteur', todo: !demo && !run.gpsOn };
+    },
+    defi() { const on = !!cfg().mixed, n = botCount(); return { label: 'Défi', name: on ? many(n, 'adversaire') : 'Sans adversaire', say: on ? 'Virtuels, sur ta route' : 'Coureurs virtuels', icon: 'defi', libre: !on }; },
+    partie() { const on = inGame(); return { label: 'Partie en direct', name: on ? 'Partie rejointe' : 'Tu roules seul', say: on ? 'Départ avec les autres' : 'Avec d’autres joueurs', icon: 'partie', libre: !on }; },
+    ecran() { const c = cfg(), l = [c.sound && 'bips', c.vibrate && 'vibrations', c.voice && 'voix'].filter(Boolean).join(', '); return { label: 'Alertes et écran', name: l ? l[0].toUpperCase() + l.slice(1) : 'Silencieux', say: c.auto ? 'Plan recalculé en route' : 'Plan figé', icon: 'cloche' }; },
+  };
+  function steps() {
+    const of = (k) => Object.assign(STEP[k](), { id: k });
+    return [of('parcours'), of('athlete'), of('velo'), { voies: [{ label: 'Pour partir', steps: ['plan', 'ravito', 'capteurs'].map(of) }, { label: 'Si tu veux', steps: ['defi', 'partie', 'ecran'].map(of), prise: !!cfg().mixed || inGame() }] }];
+  }
+
+  /** Le bouton du bout de la ligne : la prochaine chose à faire, et pourquoi. */
+  function nextStep() {
+    const p = store.profile, state = planState(), demo = demoOn();
+    if (!p) return { label: 'Choisir un parcours', hint: 'Il en faut un pour calculer ton plan et te guider.', run: () => V.R.open('parcours') };
+    if (run.busy) return { label: 'Calcul du plan…', hint: 'Quelques secondes.', off: true, run() {} };
+    if (state === 'none' || state === 'autre') return { label: 'Calculer le plan', hint: state === 'autre' ? 'Le plan enregistré est celui d’un autre parcours.' : 'La puissance à tenir du départ à l’arrivée.', run: () => computePlan() };
+    if (!demo && !run.gpsOn && !run.lastFix) return { label: 'Activer le GPS', hint: run.gpsErr ? `GPS : ${run.gpsErr}.` : 'Il te situe sur le parcours.', run: () => toggleGps(), alt: { label: 'Essayer en démo', run: () => setDemo(true) } };
+    const old = state === 'vieux' ? 'Le plan date d’avant tes derniers changements. ' : '';
+    return { label: 'Démarrer la sortie', run: () => startLive(), alt: old ? { label: 'Recalculer le plan', run: () => computePlan() } : demo ? { label: 'Quitter la démo', run: () => setDemo(false) } : null,
+      hint: old || (demo ? (run.replayAct ? `Démo : la sortie « ${run.replayName} » est rejouée.` : 'Démo : un cycliste simulé suit la consigne.')
+        : Sx.power.state === 'on' ? 'GPS et capteur de puissance prêts.' : 'Sans capteur, la puissance est estimée d’après ta vitesse et la pente.') };
   }
 
   function buildKit() {
     const rs = store.state.ride;
     D.clear(V.kitBox);
     // 'kit' : le plan de la page Pacing optimal vérifié sur le modèle physiologique dépend du matériel emporté
-    const save = () => { store.save(); renderNutrition(); store.emit('kit'); };
+    const save = () => { store.save(); renderPrep(); store.emit('kit'); };
     SLOT_LABEL.forEach((lbl, i) => {
       V.kitBox.append(rowEl(lbl, selectEl(MIXES, rs.kit.slots[i] || '', (v) => { rs.kit.slots[i] = v; save(); })));
     });
@@ -336,49 +421,35 @@
     adoptPerfPlan(false);
     if (!run.plan) loadStoredPlan();
     // parcours
-    V.routeLine.hidden = !!p;                                    // sans parcours : seul ce message s'affiche
-    setTxt(V.routeLine, 'Aucun parcours : crée-le dans Plan, puis récupère-le ici depuis Dropbox.');
-    if (p) {
-      const st = p.stats || {};
-      setTxt(V.distLine, `Distance : ${km(p.length)} km`);
-      setTxt(V.upLine, `Dénivelé positif : ${U.fmt(st.up || 0)} m / Dénivelé négatif : ${U.fmt(st.down || 0)} m`);
-    }
+    V.routeCard.hidden = !p;
+    V.routeLine.hidden = !inGame(); V.pickRoutes.hidden = inGame();
+    if (p) { const st = p.stats || {}; setTxt(V.upLine, `${km(p.length)} km, ${U.fmt(st.up || 0)} m de montée, ${U.fmt(st.down || 0)} m de descente`); }
     const plan = run.plan;
     if (document.activeElement !== V.margin) V.margin.value = store.state.perf.formPct;   // modifiée sur la page Pacing optimal
     V.formRef.value = store.state.perf.formRef;
     V.formRefRow.hidden = Number(store.state.perf.formPct) === 100;                        // sans effet à 100 % de forme
     V.planBtn.disabled = !p || run.busy;
     V.perfBtn.hidden = !(store.plan && !store.planStale);
+    setTxt(V.planBtn, run.busy ? 'Calcul en cours…' : plan ? 'Recalculer le plan' : 'Calculer le plan');
+    V.planStats.hidden = V.segDetails.hidden = !plan; V.planLine.hidden = !!plan;
+    const state = planState();
+    V.planWarn.hidden = state === 'none' || state === 'ok';
+    setTxt(V.planWarn, state === 'autre' ? 'Ce plan est celui d\'un autre parcours : recalcule-le.' : 'Le parcours, le cycliste ou le vélo ont changé depuis le calcul : recalcule le plan.');
     if (plan) {
-      const avg = plan.P.length ? plan.P.reduce((a, b) => a + b, 0) / plan.P.length : 0;
-      const dur = plan.tFinish - plan.t0;
-      setTxt(V.planLine, `Plan : ${U.fmtDuration(dur)} · ${U.fmt(plan.length / Math.max(1, dur) * 3.6, 1)} km/h · ${U.fmt(avg)} W en moyenne`);
-      const stale = rs.planInfo && rs.planInfo.fp !== fingerprint();
-      const diffLen = p && Math.abs(plan.length - p.length) > 50;
-      V.planWarn.hidden = !(stale || diffLen);
-      setTxt(V.planWarn, diffLen ? 'Ce plan ne correspond plus au parcours : recalcule-le.' : 'Le parcours, le cycliste ou le vélo ont changé depuis le calcul : recalcule le plan.');
+      const f = planFigures(plan);
+      setTxt(V.fTime.v, f.time); setTxt(V.fSpeed.v, f.speed); setTxt(V.fPow.v, f.pow);
       renderSegTable(plan);
-    } else {
-      setTxt(V.planLine, 'Pas encore de plan. Calcule-le ici, ou dans Plan (page Pacing optimal) puis récupère-le depuis Dropbox.');
-      V.planWarn.hidden = true;
-      D.clear(V.segTable);
-    }
+    } else D.clear(V.segTable);
     renderCloud();
     V.cloudCard.hidden = inGame();
-    renderPrepMap();
-    renderPrepProfile();
+    if (V.R.tab() === 'parcours') { renderPrepMap(); renderPrepProfile(); }
     // défi contre des coureurs virtuels
     renderMixPrep();
     // capteurs
     renderSensors();
-    // départ
-    const demo = V.demoChk.querySelector('input').checked;
-    const can = !!p && !!plan && (demo || run.gpsOn || run.lastFix);
-    V.startBtn.disabled = !can;
-    setTxt(V.startHint, !p ? 'Il faut un parcours.' : !plan ? 'Il faut un plan.' : !(demo || run.gpsOn) ? 'Active le GPS (ou le mode démo) pour démarrer.' : demo ? (run.replayAct ? `Mode démo : la sortie « ${run.replayName} » est rejouée, rien n'est mesuré.` : 'Mode démo : rien n\'est mesuré, un cycliste simulé suit la consigne.')
-      : Sx.power.state === 'on' ? 'Prêt : GPS et capteur de puissance.' : 'Sans capteur de puissance, elle sera estimée d\'après la vitesse, la météo et la pente.');
     renderNutrition();
     renderResume();
+    V.R.render();
   }
 
   /* ---------- parcours et athlète : la bibliothèque de PaceYourRide, lue dans Dropbox (lib-cache.js), propre à cette application ---------- */
@@ -390,31 +461,54 @@
     const st = PYR.cloud.status(), c = LC.state, n = (k) => c.lib[PYR.library.KINDS[k].list].length;
     const when = c.pulledAt ? new Date(c.pulledAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '';
     setTxt(V.cloudLine, run.cloudBusy ? 'Échange avec Dropbox…' : run.cloudMsg ? run.cloudMsg
-      : !st.connected ? 'Dropbox non connecté : connecte-le pour retrouver les parcours et athlètes de Wattlas.'
+      : !st.connected ? 'Relie Dropbox pour retrouver ici les parcours et les athlètes de tes autres appareils.'
         : `Dropbox connecté · ${n('route')} parcours, ${n('athlete')} athlète${n('athlete') > 1 ? 's' : ''}${when ? ' · lu le ' + when : ''}`);
     V.cloudBtn.disabled = !!run.cloudBusy;
-    setTxt(V.cloudBtn, st.connected ? '↻ Actualiser' : 'Se connecter à Dropbox');
+    setTxt(V.cloudBtn, st.connected ? 'Actualiser' : 'Relier Dropbox');
   }
 
-  /** Le parcours et l'athlète se choisissent (et se créent, ou se modifient) sur la page d'accueil du site, pour toutes les applications. */
-  const goHome = () => { store.saveNow(); const go = () => { location.href = (PYR.root || '') + 'PaceYourRide/bibliotheque.html'; }; PYR.kv.flush().then(go, go); };
   const chosen = (kind) => LC.find(kind, LC.pickId(kind, LC.PROJECT_ID));
 
-  function renderPickers() {
-    const pick = pickOf();
+  /** Le parcours choisi parmi ceux qu'on propose : celui du projet en cours, ou le même dans la bibliothèque (nom et longueur). */
+  function routePick(list) {
+    const cur = chosen('route'), len = (it) => PYR.library.routeLength(it.data, true);
+    if (!cur) return '';
+    const same = list.find((x) => x.id === cur.id) || list.find((x) => x.name === bare(cur.name) && Math.abs(len(x) - len(cur)) < 2);
+    return same ? same.id : '';
+  }
+  /** Le carrousel des parcours de la bibliothèque : il n'est fait que sur sa page, il dessine une carte par parcours. */
+  function renderRoutes() {
     for (const v of pickViews) v.destroy();
-    const route = chosen('route'), ath = chosen('athlete');
-    pickViews = [PYR.libPick.routePicker(V.pickRoutes, { items: route ? [route] : [], pick: route ? route.id : '', onPick: () => {}, projectLabel: "Choisi dans Mes parcours",
-      extra: [{ label: "Changer de parcours", title: "Le parcours se choisit, se crée ou se modifie dans la Bibliothèque", fn: goHome }],
-      emptyText: "Aucun parcours choisi : choisis ou crée un parcours dans la Bibliothèque." })];
-    PYR.libPick.athletePicker(V.pickAth, { items: ath ? [ath] : [], pick: ath ? ath.id : '', onPick: () => {}, actions: () => [], emptyText: "Aucun athlète choisi : l'athlète par défaut est utilisé. Choisis-en un dans la Bibliothèque." });
-    V.pickAth.querySelector('.gs-add').appendChild(h('button', { class: 'btn', type: 'button', onclick: goHome }, "Changer d'athlète"));
-    for (const [kind, sel] of [['bike', V.pickBike], ['outfit', V.pickOutfit]]) {
-      D.clear(sel);
-      sel.appendChild(h('option', { value: 'none' }, 'Réglages par défaut'));
-      for (const it of LC.items(kind)) sel.appendChild(h('option', { value: it.id }, it.name));
-      sel.value = pick[kind] === 'none' ? 'none' : (LC.pickId(kind, pick[kind]) || 'none');
-    }
+    pickViews = [];
+    if (V.R.tab() !== 'parcours' || inGame()) return;
+    const list = LC.items('route');
+    const add = () => PYR.libPick.chooseGpx(async (r) => { const { item, error } = await LC.store('route', r.name, r.data); D.toast(error ? `« ${item.name} » gardé sur cet appareil. Dropbox : ${error}` : `« ${item.name} » ajouté à ta bibliothèque.`); choose('route', item.id); renderRoutes(); });
+    pickViews = [PYR.libPick.routePicker(V.pickRoutes, { items: list, pick: routePick(list), projectLabel: 'Projet en cours', onAdd: add,
+      onPick: (id) => { if (choose('route', id)) pickViews[0].setPick(id); }, emptyText: 'Aucun parcours pour le moment : ajoute un fichier GPX, ou trace-le dans ta bibliothèque.' })];
+  }
+  /** Un choix fait ici vaut pour tout Wattlas : il entre dans le projet en cours, comme sur Pace Your Ride. */
+  function choose(kind, id) {
+    if (inGame()) { D.toast('Tu es dans une partie : quitte-la pour changer.'); return false; }
+    if (!LC.choose(kind, id)) return false;
+    composeSelection(); renderPickers(); renderPrep(); V.R.render(true);
+    return true;
+  }
+  function athletePage() {
+    const cur = LC.current('athlete');
+    return { rows: PYR.athletes.rows({ lib: LC.state.lib.athletes, project: cur, id: cur ? cur.id : '' }), pick: (id) => { if (id) choose('athlete', id); },
+      tool: { text: 'Créer ou modifier', on: false, act: () => goTo('PaceYourRide/index.html#athlete') } };
+  }
+
+  /** La page du vélo et de la tenue : ceux de la bibliothèque. */
+  function renderPickers() {
+    const pick = pickOf(), row = (kind, id, name, say, on) => h('button', { type: 'button', 'aria-pressed': String(on), onclick: () => pickItem(kind, id) }, h('span', null, h('b', null, name), say ? h('small', null, say) : null));
+    const list = (kind) => {
+      const now = pick[kind] === 'none' ? 'none' : LC.pickId(kind, pick[kind]) || 'none';
+      return LC.items(kind).map((it) => { const s = PYR.library.summary(kind, it.data) || {}; const name = bare(it.name); return row(kind, it.id, name || 'Projet en cours', [it.project && name ? 'Projet en cours' : '', s.title, s.detail].filter(Boolean).join(', '), it.id === now); })
+        .concat(row(kind, 'none', 'Réglages par défaut', kind === 'bike' ? 'Un vélo de route en aluminium' : 'Maillot et cuissard, mains sur les cocottes', now === 'none'));
+    };
+    D.clear(V.gear);
+    V.gear.append(h('h2', null, 'Vélo'), ...list('bike'), h('h2', null, 'Tenue et position'), ...list('outfit'), linkTo('Changer mon matériel dans Pace Your Ride', 'PaceYourRide/index.html#velo'));
   }
 
   /** Recopie le choix dans l'état du compteur (les réglages propres au téléphone, alertes et mode démo, sont gardés), puis recharge le plan enregistré. */
@@ -450,12 +544,12 @@
     run.cloudBusy = true; run.cloudMsg = ''; renderCloud();
     try {
       const r = await LC.refresh();
-      if (r === 'vide') run.cloudMsg = 'Ton Dropbox ne contient encore rien : ajoute un parcours et un athlète ici, ou ouvre Plan.';
+      if (r === 'vide') run.cloudMsg = 'Ton Dropbox ne contient encore rien : ajoute un parcours ici, ou ouvre Pace Your Ride.';
       else if (force) D.toast('Bibliothèque lue dans Dropbox.');
     } catch (e) { run.cloudMsg = e.message; if (force) D.toast(e.message, 'error'); }
     run.cloudBusy = false;
     composeSelection();
-    renderPickers(); renderCloud(); renderPrep();
+    renderPickers(); renderRoutes(); renderCloud(); renderPrep(); V.R.render(true);
   }
 
   /* ---------- partie Virtual Ride rejointe avec le GPS (live.js) ---------- */
@@ -644,12 +738,14 @@
     return p ? PYR.classif.fromList(store.state.checkpoints, p) : null;
   }
 
+  const botCount = () => Math.max(0, Math.min(PYR.race.MAX_BOTS, Math.floor(Number(store.state.game.bots) || 0)));
+
   function renderMixPrep() {
     const on = !!cfg().mixed, g = store.state.game;
     V.mixSum.hidden = V.mixWarn.hidden = !on;
     V.mixAuto.parentNode.hidden = !on;
     if (!on) return;
-    const n = Math.max(0, Math.min(PYR.race.MAX_BOTS, Math.floor(Number(g.bots) || 0))), cps = mixCps(), txt = cps ? PYR.classifView.cpsText(cps) : '';
+    const n = botCount(), cps = mixCps(), txt = cps ? PYR.classifView.cpsText(cps) : '';
     setTxt(V.mixSum, `${n} coureur${n > 1 ? 's' : ''} virtuel${n > 1 ? 's' : ''}, ${LEVEL_TXT[g.botLevel] || LEVEL_TXT.equal} (réglages du mode jeu)${txt ? ' · ' + txt : ''}.`);
     const warn = !n ? 'Aucun coureur virtuel : règle leur nombre dans le mode jeu.' : cps && !PYR.classif.active(cps) ? 'Pas de sprint ni de côte classée sur ce parcours : seule l\'arrivée compte.' : '';
     V.mixWarn.hidden = !warn;
@@ -1245,14 +1341,22 @@
 
   /* ======================================================================
    * Affichage de la sortie : un en-tête fixe (écart au plan, capteurs, puis vitesse · puissance · FC) et des vues entre lesquelles on
-   * balaie l'écran — carte, puissance cible, corps et sortie, classement du défi —, signalées par des points en bas. Thème sombre.
+   * balaie l'écran — carte, puissance cible, corps et sortie, classement du défi —, nommées dans une barre d'onglets. Thème sombre.
    * ====================================================================== */
-  const VIEWS = [['map', 'Carte'], ['pow', 'Puissance cible'], ['body', 'Corps et sortie'], ['mix', 'Classement']];
+  const VIEWS = [['map', 'Carte'], ['pow', 'Puissance'], ['body', 'Corps'], ['mix', 'Course']];
   const viewList = () => VIEWS.filter(([k]) => k !== 'mix' || !!run.mix).map(([k]) => k);
   const viewName = () => viewList()[run.view] || 'map';
   const viewOn = (k) => run.mode === 'live' && viewName() === k;
   const round5 = (p) => Math.round(p / 5) * 5;
   const svgOf = (html) => { const b = document.createElement('span'); b.innerHTML = html; return b.firstChild; };
+
+  const icon = (d) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+  const ICON = {
+    retour: icon('M14 5l-7 7 7 7'), menu: icon('M5 12h.01M12 12h.01M19 12h.01'), relief: icon('M2 19 9 7l4 6 3-4 6 10z'),
+    gps: icon('M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11zM12 12.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4z'), pwr: icon('M13 2 5 14h6l-1 8 8-12h-6z'), hr: icon('M12 20S4 15 4 9.2A4.2 4.2 0 0 1 12 7a4.2 4.2 0 0 1 8 2.2C20 15 12 20 12 20z'),
+    map: icon('M3 6l6-2.5 6 2.5 6-2.5V18l-6 2.5L9 18l-6 2.5zM9 3.5V18M15 6v14.5'), pow: icon('M4 17a8.5 8.5 0 1 1 16 0M12 15l4-5'), body: icon('M3 12h4l2.5-6 4 12 2.5-6h5'), mix: icon('M4 20v-6h5v6M9.5 20V8h5v12M15 20v-8h5v8M3 20h18'),
+    eat: icon('M8 3h8l1 3-1 1v13a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V7L7 6zM8 10h8M8 16h8'), drink: icon('M12 3s6.5 7 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 10 12 3 12 3z'),
+  };
 
   function buildLive() {
     V.live = h('section', { class: 'rd-live rd-dark', hidden: true });
@@ -1263,21 +1367,23 @@
     V.gapVal = h('b', { class: 'num' });
     V.gap = h('span', { class: 'rd-gap', 'data-state': 'even' }, V.gapLbl, V.gapVal);
     V.nutPill = h('button', { class: 'rd-nutpill', type: 'button', hidden: true, title: 'Poches : manger ou boire', onclick: () => togglePockets() });
-    V.chGps = h('span', { class: 'rd-chip' }, 'GPS');
-    V.chPwr = h('span', { class: 'rd-chip' }, 'PUISS.');
-    V.chHr = h('span', { class: 'rd-chip' }, 'FC');
+    const sensor = (k, name) => { const el = h('span', { class: 'rd-capt' }, svgOf(ICON[k])); el._name = name; return el; };
+    V.chGps = sensor('gps', 'GPS'); V.chPwr = sensor('pwr', 'Puissance'); V.chHr = sensor('hr', 'Cœur');
+    V.sensBtn = h('button', { class: 'rd-capts', type: 'button', onclick: () => openMenu() }, V.chGps, V.chPwr, V.chHr);
     V.chPlan = h('span', { class: 'rd-chip plan', hidden: true }, 'Recalcul…');
     V.chRank = h('span', { class: 'rd-chip rank', hidden: true, title: 'Ta place parmi les coureurs virtuels' });
-    V.menuBtn = h('button', { class: 'rd-icon', type: 'button', 'aria-label': 'Réglages et actions', onclick: () => openMenu() }, '⋯');
-    V.status = h('div', { class: 'rd-status' }, V.gap, V.nutPill, h('span', { class: 'rd-chips' }, V.chRank, V.chPlan, V.chGps, V.chPwr, V.chHr), V.menuBtn);
+    V.menuBtn = h('button', { class: 'rd-icon', type: 'button', 'aria-label': 'Réglages et actions', onclick: () => openMenu() }, svgOf(ICON.menu));
+    V.status = h('div', { class: 'rd-status' }, V.gap, V.nutPill, h('span', { class: 'rd-chips' }, V.chRank, V.chPlan, V.sensBtn), V.menuBtn);
+    // ce qui ne va pas, écrit en toutes lettres : hors du tracé, signal perdu, sortie en pause (toucher : reprendre)
+    V.etat = h('button', { class: 'rd-etat', type: 'button', hidden: true, onclick: () => { if (run.paused) togglePause(); else openMenu(); } });
     const tile = (cls, label) => {
       const val = h('div', { class: 'v num' }), sub = h('div', { class: 's' });
-      return { el: h('div', { class: 'rd-tile ' + cls }, h('div', { class: 'l' }, label), val, sub), val, sub };
+      return { el: h('div', { class: 'rd-tile ' + cls }, h('div', { class: 'l' }, label[0], h('i', null, label[1])), val, sub), val, sub };
     };
-    V.hSpeed = tile('speed', 'Vitesse'); V.hPow = tile('pow', 'Puissance'); V.hHr = tile('hr', 'FC');
+    V.hSpeed = tile('speed', ['Vitesse', 'km/h']); V.hPow = tile('pow', ['Puissance', 'W']); V.hHr = tile('hr', ['Cœur', 'bpm']);
     V.hud = h('div', { class: 'rd-hud' }, V.hSpeed.el, V.hPow.el, V.hHr.el);
     V.liveBar = h('div', { class: 'rd-livebar', hidden: true });
-    V.head = h('header', { class: 'rd-head' }, V.status, V.liveBar, V.hud);
+    V.head = h('header', { class: 'rd-head' }, V.status, V.hud, V.etat, V.liveBar);
 
     // ---------- vue Carte : l'élément #map de la page y est déplacé le temps de la sortie (attachMap)
     V.mTurnArrow = h('span', { class: 'a' }); V.mTurnTxt = h('span', { class: 't' });
@@ -1287,7 +1393,7 @@
     V.mapProf = h('canvas', { class: 'rd-map-prof', hidden: true, onclick: () => { run.profNear = !run.profNear; if (run.sess) drawProfile(run.sess.guidance()); } });
     V.profBtn = h('button', { class: 'rd-mbtn rd-prof-btn', type: 'button', 'aria-label': 'Profil d\'élévation', title: 'Afficher ou masquer le profil d\'élévation',
       onclick: () => { store.set('ride.cfg.mapProfile', !cfg().mapProfile); if (run.sess) render(run.sess.guidance()); } },
-    svgOf('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 20 9 8l4 6 3-4 6 10z"/></svg>'));
+    svgOf(ICON.relief));
     V.segT = h('b', { class: 'num' }); V.segN = h('span');
     V.segLeft = h('div', { class: 'rd-segpill', title: 'Temps et distance restants sur le tronçon, puis la consigne suivante' }, V.segT, V.segN);
     V.mapBox = h('div', { class: 'rd-map', hidden: true }, V.mapTurn, V.mapNorth, V.mapAttr, V.segLeft, V.profBtn, V.mapProf);
@@ -1344,20 +1450,20 @@
     V.stats = h('div', { class: 'rd-card rd-stats' }, h('div', { class: 'rd-lbl0' }, h('span', null, 'Sortie en cours')),
       h('div', { class: 'rd-stat-grid' }, V.sTime.el, V.sDist.el, V.sUp.el, V.sAvg.el, V.sNp.el, V.sWork.el));
     // rappels : manger, boire
-    const slot = (icon, name) => {
+    const slot = (ic, name) => {
       const txt = h('span', { class: 'txt' }), btn = h('button', { class: 'btn', type: 'button' }, 'Pris');
-      const el = h('div', { class: 'rd-nut-item', 'data-state': 'later' }, h('span', { class: 'ic' }, icon), h('span', { class: 'nm' }, name), txt, btn);
+      const el = h('div', { class: 'rd-nut-item', 'data-state': 'later' }, h('span', { class: 'ic' }, svgOf(ICON[ic])), h('span', { class: 'nm' }, name), txt, btn);
       return { el, txt, btn };
     };
-    V.nEat = slot('🍌', 'Manger'); V.nDrink = slot('💧', 'Boire');
+    V.nEat = slot('eat', 'Manger'); V.nDrink = slot('drink', 'Boire');
     V.nEat.btn.addEventListener('click', () => { const r = run.rem && run.rem.eat; takeFood(r && r.kind ? r.kind : defaultFood()); });
     V.nDrink.btn.addEventListener('click', () => takeDrink());
     V.stock = h('div', { class: 'rd-stock' });
     V.nutQuick = h('div', { class: 'rd-quick' },
-      h('button', { class: 'btn small', type: 'button', onclick: () => takeFood('gel') }, '+ Gel'),
-      h('button', { class: 'btn small', type: 'button', onclick: () => takeFood('bar') }, '+ Barre'),
-      h('button', { class: 'btn small', type: 'button', onclick: () => takeDrink() }, '+ Gorgée'),
-      h('button', { class: 'btn small', type: 'button', onclick: () => openFood() }, 'Autre…'));
+      h('button', { class: 'btn', type: 'button', onclick: () => takeFood('gel') }, '+ Gel'),
+      h('button', { class: 'btn', type: 'button', onclick: () => takeFood('bar') }, '+ Barre'),
+      h('button', { class: 'btn', type: 'button', onclick: () => takeDrink() }, '+ Gorgée'),
+      h('button', { class: 'btn', type: 'button', onclick: () => openFood() }, 'Autre…'));
     V.nut = h('div', { class: 'rd-card rd-nut' }, V.nEat.el, V.nDrink.el, V.nutQuick, V.stock);
     V.body = h('div', { class: 'rd-view body' }, V.wCard, V.resCard, V.tCard, V.stats, V.nut);
 
@@ -1365,14 +1471,14 @@
     V.mixHead = h('div', { class: 'rd-mix-head' });
     V.mixTabBtn = {};
     for (const [k, label] of [['course', 'Course'], ['points', 'Points'], ['kom', 'Montagne']]) {
-      V.mixTabBtn[k] = h('button', { class: 'rd-mbtn small', type: 'button', onclick: () => { run.mixTab = k; run.mixSig = ''; if (run.sess) renderMix(); } }, label);
+      V.mixTabBtn[k] = h('button', { class: 'rd-mbtn', type: 'button', onclick: () => { run.mixTab = k; run.mixSig = ''; if (run.sess) renderMix(); } }, label);
     }
     V.mixTabs = h('div', { class: 'rd-mix-tabs', hidden: true }, V.mixTabBtn.course, V.mixTabBtn.points, V.mixTabBtn.kom);
     V.mixBody = h('div', { class: 'rd-mix-body' });
     V.mix = h('div', { class: 'rd-card rd-mix', hidden: true }, h('h3', null, 'Classement'), V.mixHead, V.mixTabs, V.mixBody);
     V.mixView = h('div', { class: 'rd-view mixv', hidden: true }, V.mix);
 
-    // ---------- vues, points de navigation, poches
+    // ---------- vues, onglets, poches
     V.pager = h('div', { class: 'rd-pager' }, V.mapView, V.pow, V.body, V.mixView);
     V.pager.addEventListener('scroll', onPagerScroll, { passive: true });
     V.dots = h('nav', { class: 'rd-dots', 'aria-label': 'Vues du compteur' });
@@ -1400,7 +1506,7 @@
   function togglePause() {
     run.paused = !run.paused;
     V.live.classList.toggle('paused', run.paused);
-    if (run.sess) { run.sess.cfg.auto = run.paused ? false : cfg().auto; }
+    if (run.sess) { run.sess.cfg.auto = run.paused ? false : cfg().auto; render(run.sess.guidance()); }
   }
 
   function confirmEnd() {
@@ -1449,9 +1555,8 @@
     run.dotSig = sig;
     D.clear(V.dots);
     list.forEach((k, i) => V.dots.append(h('button', {
-      class: 'dot', type: 'button', 'aria-label': (VIEWS.find((x) => x[0] === k) || [k, k])[1], 'aria-current': i === run.view ? 'page' : 'false',
-      onclick: () => setView(i, 'smooth'),
-    })));
+      class: 'dot', type: 'button', 'aria-current': i === run.view ? 'page' : 'false', onclick: () => setView(i, 'smooth'),
+    }, svgOf(ICON[k]), h('span', null, (VIEWS.find((x) => x[0] === k) || [k, k])[1]))));
   }
 
   /** Mise à jour de l'écran (4 fois par seconde au plus) : l'en-tête toujours, puis la vue visible. */
@@ -1470,27 +1575,30 @@
 
   function renderHead(g) {
     const sess = run.sess;
-    setAttr(V.chGps, 'data-ok', g.offCourse ? 'off' : g.gpsLost ? 'no' : run.demo || run.lastFix ? 'yes' : 'no');
-    setTxt(V.chGps, g.offCourse ? 'HORS TRACÉ' : 'GPS');
-    setAttr(V.chPwr, 'data-ok', run.demo || run.powerOn ? 'yes' : g.powerEstimated ? 'est' : 'no');
-    setTxt(V.chPwr, g.powerEstimated ? 'PUISS. ~' : 'PUISS.');
+    const sensor = (el, ok, say) => { setAttr(el, 'data-ok', ok); el._say = `${el._name} : ${say}`; };
+    sensor(V.chGps, g.offCourse ? 'off' : g.gpsLost ? 'no' : run.demo || run.lastFix ? 'yes' : 'no', g.offCourse ? 'hors du tracé' : g.gpsLost || !(run.demo || run.lastFix) ? 'pas de signal' : 'reçu');
+    sensor(V.chPwr, run.demo || run.powerOn ? 'yes' : g.powerEstimated ? 'est' : 'no', run.demo || run.powerOn ? 'mesurée' : g.powerEstimated ? 'estimée' : 'aucune');
     const hrIn = run.hrOn || (run.demo && run.demo.replay && sess.hr > 0);
-    setAttr(V.chHr, 'data-ok', hrIn ? 'yes' : 'none');
+    sensor(V.chHr, hrIn ? 'yes' : 'none', hrIn ? 'mesuré' : 'pas de ceinture');
+    setAttr(V.sensBtn, 'aria-label', `Capteurs. ${V.chGps._say}. ${V.chPwr._say}. ${V.chHr._say}`);
+    const bad = run.paused ? 'En pause : toucher pour reprendre' : g.offCourse ? 'Hors du tracé' : g.gpsLost ? 'Signal GPS perdu' : '';
+    V.etat.hidden = !bad; setTxt(V.etat, bad); setAttr(V.etat, 'data-k', run.paused ? 'pause' : 'alerte');
     V.chPlan.hidden = !run.replanning;
     // vitesse, et celle du tronçon dans le plan
     setTxt(V.hSpeed.val, U.fmt(g.v * 3.6, 1));
-    setTxt(V.hSpeed.sub, g.seg ? `cible ${U.fmt(g.seg.kmh, 1)}` : 'km/h');
+    setTxt(V.hSpeed.sub, g.seg ? `cible ${U.fmt(g.seg.kmh, 1)}` : '');
     // puissance : la vignette prend la couleur de la consigne
     const tg = g.target;
     setAttr(V.hPow.el, 'data-cue', g.cue);
     setTxt(V.hPow.val, Math.round(g.pDisp) + '');
-    setTxt(V.hPow.sub, tg < 15 ? 'roue libre' : `cible ${tg}`);
+    const way = { under: '▲ ', way_under: '▲ ', over: '▼ ', way_over: '▼ ' }[g.cue] || '';      // monter ou relâcher : la couleur ne le dit pas seule
+    setTxt(V.hPow.sub, tg < 15 ? 'roue libre' : `${way}cible ${tg}`);
     setAttr(V.hPow.el, 'title', g.pDispN === 1 ? 'Puissance instantanée (W)' : `Puissance moyenne sur ${g.pDispN} s (W)`);
     // FC : ceinture, ou cœur de la sortie rejouée ; modèle physiologique : FC prévue
     const hr = hrIn && sess.hr > 0 ? Math.round(sess.hr) : 0;
     const ph = g.fuelStatus && g.fuelStatus.phys, hf = ph && ph.hrFit;
     setTxt(V.hHr.val, hr ? hr + '' : '–');
-    setTxt(V.hHr.sub, hr ? (ph ? `prévue ${Math.round(ph.HR)}` : 'bpm') : ph ? `prévue ${Math.round(ph.HR)}` : run.hrOn ? 'en attente' : 'pas de ceinture');
+    setTxt(V.hHr.sub, hr ? (ph ? `prévue ${Math.round(ph.HR)}` : 'mesurée') : ph ? `prévue ${Math.round(ph.HR)}` : run.hrOn ? 'en attente' : 'sans ceinture');
     setAttr(V.hHr.el, 'title', hf ? `FC prévue par le modèle physiologique, recalé sur ta FC depuis ${hmm(hf.n)}.` : '');
     // écart au plan
     const gap = g.gap, state = Math.abs(gap) < 3 ? 'even' : gap > 0 ? 'ahead' : 'behind';
@@ -1501,7 +1609,7 @@
     setAttr(V.gap, 'title', `${m >= 0 ? '+' : '−'}${Math.abs(m)} m · arrivée ${hmm(g.finishProj)}${Math.abs(g.finishDelta0) >= 1 ? ` (${U.fmtDelta(g.finishDelta0)} sur le plan de départ)` : ''}`);
     // hauteur de l'en-tête : les vues se placent dessous, la carte passe dessous
     const hh = V.head.offsetHeight;
-    if (hh && hh !== run.headH) { run.headH = hh; V.live.style.setProperty('--head-h', hh + 'px'); }
+    if (hh && hh !== run.headH) { run.headH = hh; V.live.style.setProperty('--head-h', hh + 'px'); document.body.style.setProperty('--tete-sortie', hh + 'px'); }
   }
 
   function renderPower(g) {
@@ -1670,7 +1778,7 @@
     const due = (x) => (x && !x.deferred && x.inS <= 0 ? (x.urgent ? 2 : 1) : 0);
     const dEat = due(r && r.eat), dDrink = due(r && r.drink), need = Math.max(dEat, dDrink);
     V.nutPill.hidden = !need;
-    setTxt(V.nutPill, dEat && dDrink ? '🍌💧 Manger, boire' : dEat ? '🍌 Manger' : '💧 Boire');
+    setTxt(V.nutPill, dEat && dDrink ? 'Manger, boire' : dEat ? 'Manger' : 'Boire');
     setAttr(V.nutPill, 'data-urgent', need === 2 ? '1' : '');
     renderPockets(g);
     const st = g.fuelStatus;
@@ -1759,7 +1867,7 @@
     let pmax = cp * 1.25;
     for (const b of bars) pmax = Math.max(pmax, b.P * 1.1);
     const top = 16, bot = hgt - 16, X = (t) => t / horizon * w, Y = (p) => bot - Math.max(0, p) / pmax * (bot - top);
-    ctx.font = '700 11px "Sofia Sans", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.font = '700 12px "Sofia Sans", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
     let t = 0, lastLbl = -99;
     for (const b of bars) {
       if (t >= horizon) break;
@@ -1775,15 +1883,16 @@
     // puissance critique
     const yc = Y(cp);
     ctx.strokeStyle = col.ink2; ctx.lineWidth = 1; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(0, yc); ctx.lineTo(w, yc); ctx.stroke(); ctx.setLineDash([]);
-    ctx.textAlign = 'right'; ctx.textBaseline = 'top'; ctx.font = '700 10px "Sofia Sans", system-ui, sans-serif';
+    ctx.textAlign = 'right'; ctx.textBaseline = 'top'; ctx.font = '700 12px "Sofia Sans", system-ui, sans-serif';
     ctx.lineWidth = 3; ctx.strokeStyle = col.surface; ctx.strokeText('PC', w - 2, yc + 2); ctx.fillStyle = col.ink2; ctx.fillText('PC', w - 2, yc + 2);
     // maintenant
     const nx = X(past);
     ctx.strokeStyle = col.ink; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(nx, top - 2); ctx.lineTo(nx, bot + 1); ctx.stroke();
     ctx.fillStyle = col.ink; ctx.beginPath(); ctx.moveTo(nx - 5, top - 8); ctx.lineTo(nx + 5, top - 8); ctx.lineTo(nx, top - 2); ctx.closePath(); ctx.fill();
-    // graduations : toutes les 5 min
-    ctx.font = '10px "Sofia Sans", system-ui, sans-serif'; ctx.fillStyle = col.ink2; ctx.textBaseline = 'alphabetic';
-    for (let m = 0; m <= FRISE_MIN; m += 5) {
+    // graduations : toutes les 5 ou 10 min
+    ctx.font = '12px "Sofia Sans", system-ui, sans-serif'; ctx.fillStyle = col.ink2; ctx.textBaseline = 'alphabetic';
+    const every = w < 420 && FRISE_MIN > 20 ? 10 : 5;                 // étroit : une sur deux, pour qu'elles ne se touchent pas
+    for (let m = 0; m <= FRISE_MIN; m += every) {
       const x = X(past + m * 60);
       ctx.textAlign = m === 0 ? (x < 20 ? 'left' : 'center') : x > w - 24 ? 'right' : 'center';
       ctx.fillText(m === 0 ? 'maint.' : `+${m} min`, Math.min(w - 1, x), hgt - 3);
@@ -1802,9 +1911,9 @@
     const X = (s) => left + U.clamp(s / L, 0, 1) * (w - left - right), Y = (f) => bot - U.clamp(f, 0, 1) * (bot - top);
     // fringale, grille et axes
     ctx.fillStyle = col.badBg; ctx.fillRect(left, Y(0.2), w - left - right, bot - Y(0.2));
-    ctx.font = '700 10px "Sofia Sans", system-ui, sans-serif'; ctx.fillStyle = col.bad; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillText('fringale', left + 4, bot - 4);
+    ctx.font = '700 12px "Sofia Sans", system-ui, sans-serif'; ctx.fillStyle = col.bad; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillText('fringale', left + 4, bot - 4);
     ctx.strokeStyle = col.border; ctx.lineWidth = 1;
-    ctx.font = '10px "Sofia Sans", system-ui, sans-serif'; ctx.fillStyle = col.ink2; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    ctx.font = '12px "Sofia Sans", system-ui, sans-serif'; ctx.fillStyle = col.ink2; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
     for (const f of [0, 0.5, 1]) { ctx.beginPath(); ctx.moveTo(left, Y(f)); ctx.lineTo(w - right, Y(f)); ctx.stroke(); ctx.fillText(Math.round(f * 100) + '', left - 4, Y(f)); }
     ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
     const stepKm = L > 120000 ? 50 : L > 50000 ? 25 : L > 20000 ? 10 : 5;
@@ -1836,7 +1945,7 @@
     if (fc) {
       path(fc.s, fc.hyd, fc.s.length, col.low, 2, [6, 4]); path(fc.s, fc.G, fc.s.length, col.gly, 2.5, [6, 4]);
       const at = (s) => { let i = 1; while (i < fc.s.length - 1 && fc.s[i] < s) i++; const a = fc.s[i - 1], b = fc.s[i], q = b > a ? U.clamp((s - a) / (b - a), 0, 1) : 0; return fc.G[i - 1] + (fc.G[i] - fc.G[i - 1]) * q; };
-      ctx.font = '800 10px "Sofia Sans", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '800 12px "Sofia Sans", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       for (const mk of run.fcMarks || []) {
         if (mk.s < g.s || mk.s > L) continue;
         const x = X(mk.s), y = Math.max(top + 8, Y(at(mk.s)) - 12);
@@ -1844,7 +1953,7 @@
         ctx.fillStyle = '#000'; ctx.fillText(Fu.FOODS[mk.kind] && Fu.FOODS[mk.kind].cat === 'bar' ? 'B' : 'G', x, y + 0.5);
       }
       const last = fc.s.length - 1;
-      ctx.font = '800 11px "Sofia Sans", system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+      ctx.font = '800 12px "Sofia Sans", system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
       const yG = Y(fc.G[last]), yH = Y(fc.hyd[last]), lab = (y, other) => Math.max(top + 12, Math.abs(y - other) < 13 && y <= other ? Math.min(y, other - 13) : y - 3);
       ctx.fillStyle = col.gly; ctx.fillText(Math.round(fc.G[last] * 100) + ' %', w - right - 2, lab(yG, yH));
       ctx.fillStyle = col.low; ctx.fillText(Math.round(fc.hyd[last] * 100) + ' %', w - right - 2, lab(yH, yG));
@@ -1914,7 +2023,7 @@
     for (let i = 0; i <= cols; i++) { const x = X(a + (b - a) * i / cols), y = Y(el[i]); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
     ctx.stroke();
     // limites de tronçons (mode proche) et étiquettes de puissance
-    ctx.font = '11px "Sofia Sans", system-ui, sans-serif'; ctx.textBaseline = 'top';
+    ctx.font = '12px "Sofia Sans", system-ui, sans-serif'; ctx.textBaseline = 'top';
     if (near) {
       ctx.fillStyle = ink; ctx.strokeStyle = 'rgba(128,128,128,0.5)'; ctx.lineWidth = 1;
       let lastX = -99;
@@ -1927,7 +2036,7 @@
     }
     // défi : lignes des sprints et des sommets, puis les coureurs virtuels
     if (run.mix) {
-      ctx.lineWidth = 2; ctx.font = '700 10px "Sofia Sans", system-ui, sans-serif'; ctx.textBaseline = 'top'; ctx.textAlign = 'center';
+      ctx.lineWidth = 2; ctx.font = '700 12px "Sofia Sans", system-ui, sans-serif'; ctx.textBaseline = 'top'; ctx.textAlign = 'center';
       for (const cp of run.mix.cps) {
         if (cp.type === 'finish' || cp.s < a || cp.s > b) continue;
         const x = X(cp.s), col = cp.type === 'sprint' ? '#1d9a4a' : '#d62828';
@@ -2041,7 +2150,7 @@
       setTxt(V.segN, `fin du tronçon, puis ${g.next ? (g.next.P < 15 ? 'roue libre' : round5(g.next.P) + ' W') : 'l\'arrivée'}`);
     }
     // la carte passe sous l'en-tête et sous les pastilles du bas : le cycliste est placé dans la partie visible (mapFrame)
-    run.mapPad = { top: run.headH || 0, bottom: (prof ? 84 : 0) + 76 };
+    run.mapPad = { top: run.headH || 0, bottom: (prof ? 84 : 0) + (V.dots.offsetWidth > V.dots.offsetHeight ? V.dots.offsetHeight : 0) + 64 };
     if (!run.mapOn) return;
     const map = M.map, now = Date.now();
     if (run.segFor !== run.sess.segs) drawSegLayer();
@@ -2391,8 +2500,9 @@
 
   function renderResume() {
     const d = readSaved();
-    V.resume.hidden = !(d && d.session && !d.demo && run.mode === 'prep');
-    if (!V.resume.hidden) setTxt(V.resumeTxt, `Interrompue à ${hmm(d.session.t)} (${km(d.session.S[0] !== undefined ? d.session.S.reduce((a, b) => a + b, 0) / 10 : 0)} km), enregistrée à ${new Date(d.savedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}.`);
+    const on = !!(d && d.session && !d.demo && run.mode === 'prep');
+    V.R.notice(on ? V.resume : null);
+    if (on) setTxt(V.resumeTxt, `Interrompue à ${hmm(d.session.t)} (${km(d.session.S[0] !== undefined ? d.session.S.reduce((a, b) => a + b, 0) / 10 : 0)} km), enregistrée à ${new Date(d.savedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}.`);
   }
 
   function resumeSession() {
@@ -2508,7 +2618,7 @@
       h('div', { class: 'rd-btns' }, ...PYR.activityExport.FORMATS.map((fm, i) => h('button', { class: 'btn' + (i === 0 ? ' primary' : ''), type: 'button', title: fm.hint, onclick: () => exportActivity(fm.id) }, fm.label))),
       h('ul', { class: 'rd-export-hints' }, ...PYR.activityExport.FORMATS.map((fm) => h('li', null, h('strong', null, fm.label), ' : ' + fm.hint))),
       h('div', { class: 'rd-btns' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { run.mode = 'prep'; run.sess = null; run.demo = null; run.mix = null; setMode('prep'); renderPrep(); } }, 'Nouvelle sortie'))));
+        h('button', { class: 'btn', type: 'button', onclick: () => newRide() }, 'Nouvelle sortie'))));
     V.doneMix = h('div', { class: 'rd-card rd-done-mix', hidden: !run.mix }, h('p', { class: 'rd-note' }, 'Calcul des arrivées des coureurs virtuels…'));
     V.done.append(V.doneMix);
   }
@@ -2531,26 +2641,22 @@
    * Page
    * ====================================================================== */
   function setMode(m) {
-    V.prep.hidden = m !== 'prep'; V.live.hidden = m !== 'live'; V.done.hidden = m !== 'done';
-    document.body.dataset.ride = m;
-    V.back.hidden = m === 'live';
-    setTxt(V.title, m === 'live' ? 'Sortie en cours' : m === 'done' ? 'Bilan' : 'Compteur');
-    if (V.scroll) V.scroll.scrollTop = 0;
+    V.live.hidden = m !== 'live'; V.done.hidden = m !== 'done';
+    document.body.dataset.ride = m;                              // « prep » : la ligne (rouler.js) ; sinon la sortie ou son bilan, plein écran
+    V.R.rest(m !== 'prep');
+    V.scroll.scrollTop = 0;
   }
+  /** Du bilan à la ligne. */
+  function newRide() { run.mode = 'prep'; run.sess = null; run.demo = null; run.mix = null; setMode('prep'); renderPrep(); }
 
   function build() {
     const root = $('#ride');
     D.clear(root);
     V.root = root;
-    V.back = h('button', { class: 'btn ghost', type: 'button', onclick: () => PYR.app.back() }, '‹ Retour');
-    V.title = h('strong', { class: 'rd-title' }, 'Compteur');
-    V.top = h('header', { class: 'rd-top' }, V.back, V.title);
-    // la page est recouverte par le compteur plein écran : le menu des pages du site (js/menu.js) passe dans son bandeau, à droite
-    const menu = document.querySelector('.burger-wrap');
-    if (menu) { menu.classList.add('rd-menu'); V.top.append(menu); }
+    V.top = h('header', { class: 'rd-top' }, h('button', { class: 'btn ghost', type: 'button', onclick: () => newRide() }, svgOf(ICON.retour), 'Rouler'));
     buildPrep(); buildLive();
     V.done = h('section', { class: 'rd-done', hidden: true });
-    V.col = h('div', { class: 'rd-col' }, V.prep, V.live, V.done);
+    V.col = h('div', { class: 'rd-col' }, V.live, V.done);
     V.scroll = h('div', { class: 'rd-scroll' }, V.col);
     root.append(V.top, V.scroll);
   }
@@ -2565,8 +2671,8 @@
       composeSelection();
       renderPickers(); renderCloud();
       pullFromCloud(false);                                       // la bibliothèque est relue dans Dropbox à l'ouverture
-      // le parcours et l'athlète se choisissent sur la page d'accueil : on les relit au retour sur cette page
-      const again = () => { if (run.mode !== 'prep') return; LC.load(); composeSelection(); renderPickers(); renderCloud(); renderPrep(); };
+      // le parcours, l'athlète et le vélo se créent et se modifient sur d'autres pages : on les relit au retour sur celle-ci
+      const again = () => { if (run.mode !== 'prep') return; LC.load(); composeSelection(); renderPickers(); renderRoutes(); renderCloud(); renderPrep(); V.R.render(true); };
       window.addEventListener('pageshow', (e) => { if (e.persisted && run.mode === 'prep') PYR.kv.refresh().then(again, again); });
       window.addEventListener('pyr:kv', (e) => { if (e.detail && e.detail.key === 'paceyourride.library.v1') again(); });      // relue depuis les réglages, ou écrite par une autre page
       ['profile', 'rider', 'bike', 'env', 'perf', 'weather', 'surfaces', 'winds'].forEach((e) => store.on(e, () => { if (run.mode === 'prep' && document.body.dataset.tab === 'ride') renderPrep(); }));

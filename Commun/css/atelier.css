@@ -250,9 +250,8 @@ body.gs-page .topbar { background: rgba(24, 20, 40, .92); }
 .gs-g3-chip { min-height: 40px; border: 0; background: var(--surface-2); color: var(--ink); font-size: 15px; }
 .po-cloud { border: 0 !important; background: var(--surface); }
 
-/* ---------- Compteur : préparation et bilan (ride.css) ; la sortie en cours garde ses propres couleurs ---------- */
-body:not([data-ride="live"]) .rd-top { min-height: 60px; background: var(--page); }
-.rd-title { font-family: var(--titre); font-stretch: 120%; font-weight: 850; font-size: 20px; }
+/* ---------- Rouler : le bilan (ride.css) ; la sortie en cours a ses propres couleurs, la préparation sa feuille (Compteur/css/rouler.css) ---------- */
+.rd-top { min-height: 60px; background: var(--page); border: 0; }
 .rd-col { max-width: 720px; }
 .rd-card { border: 0; border-radius: 18px; padding: 18px 20px; }
 .rd-food, .rd-st, .rd-warn, .rd-slider .val { font-size: 15px; }

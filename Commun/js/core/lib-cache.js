@@ -135,6 +135,17 @@
     if (linked) project(kind, item.data);
     return Object.assign({ item }, await publish());
   }
+  /** L'élément choisi devient celui du projet en cours, que Pace Your Ride, les jeux et le compteur suivent. Vrai si c'est fait. */
+  function choose(kind, id) {
+    const it = id === PROJECT_ID ? null : find(kind, id);
+    if (!it) return false;
+    const p = localProject() || {};
+    L.apply(kind, p, JSON.parse(JSON.stringify(it.data)));
+    if (kind === 'route' && p.route) p.route.name = it.name;
+    try { PYR.kv.setItem(SHARED_PROJECT, JSON.stringify(p)); C.localAt = Date.now(); localStorage.setItem(SHARED_MTIME, String(C.localAt)); } catch (e) { return false; }
+    C.memo = {}; C.local = localProject();
+    return true;
+  }
   /** Retire un élément de la bibliothèque (ou du projet en cours). Renvoie { sent, error }. */
   async function remove(kind, id) {
     const old = L.find(C.lib, kind, id);
@@ -190,5 +201,5 @@
     return route;
   }
 
-  PYR.libCache = { PROJECT_ID, localProject, current: projectItem, state: C, load, save, items, find, pickId, profileOf, refresh, store, put, remove, freeName, routeFromGpx, routeFromPoints, compose };
+  PYR.libCache = { PROJECT_ID, localProject, current: projectItem, state: C, load, save, items, find, pickId, profileOf, refresh, store, put, choose, remove, freeName, routeFromGpx, routeFromPoints, compose };
 })(globalThis.PYR = globalThis.PYR || {});

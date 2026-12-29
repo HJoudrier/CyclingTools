@@ -1,0 +1,65 @@
+/* author : Hugo Joudrier-Faure */
+/* Wattlas — Rouler, page principale (Compteur/js/rouler.js) : la ligne de la sortie et ses pages. Tout vient de Commun/css/fil.css et de la feuille de Pace Your Ride
+ * (PaceYourRide/css/projet.css) ; ici, ce que Rouler a de plus. La sortie en cours et son bilan : Commun/css/ride.css. */
+
+/* la carte de la sortie attend derrière, sans se voir ni se toucher */
+#reserve-carte { position: fixed; inset: 0; z-index: -1; visibility: hidden; pointer-events: none; }
+body.rouler:not([data-ride="prep"]) { overflow: hidden; } body.rouler:not([data-ride="prep"]) > :is(.topbar, .pj) { display: none; }
+
+/* la ligne : trois rangs, puis les deux voies ; à droite, des étapes comme les autres */
+.rouler .pj > .choix > .fil { grid-template-rows: repeat(3, minmax(0, 1fr)) minmax(0, 3.75fr); }
+.rouler .fil > .fourche { padding-bottom: 14px; }
+.rouler .voie + .voie .pas .dit b { font-size: clamp(16px, 1.25vw, 19px); } .rouler .voie .pas .dit .plus { white-space: nowrap; }
+.rouler .im .ico { color: #fff; }
+
+/* le bout de la ligne : la prochaine chose à faire, et pourquoi */
+.depart { flex: none; width: min(56vw, 780px); display: grid; gap: 4px; } .pj .depart[hidden] { display: none; }
+.depart .go { position: relative; overflow: hidden; width: 100%; touch-action: manipulation; } .depart .go > span { position: relative; }
+.pj .depart .go:disabled { opacity: 1; background: #a8501f; color: #fff; } .depart .go.calcul::before { content: ""; position: absolute; inset: 0; width: var(--fait, 0%); background: rgba(0, 0, 0, .28); transition: width .2s linear; }
+.suite-go { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; min-height: 44px; margin: 0; font-size: 16px; text-shadow: 0 1px 8px rgba(0, 0, 0, .6); }
+.pj .suite-go button { min-height: 44px; padding: 0 4px; font-weight: 800; text-decoration: underline; text-underline-offset: 4px; text-shadow: inherit; } .pj .suite-go button[hidden] { display: none; }
+/* une sortie interrompue */
+.avis { width: min(56vw, 780px); flex: none; } .avis[hidden] { display: none; }
+.rl-reprise { grid-template-columns: minmax(0, 1fr) auto; align-items: center; } .rl-reprise .rd-btns { margin: 0; }
+
+/* les pages */
+.rl-titre { font-size: 18px; font-weight: 800; }
+.page.rouler .op.large { display: block; } .op.large > * + * { margin-top: 14px; }
+.op.sobre { gap: 10px; }
+.pj :is(.rd-note, .rd-line, .rd-st, .rd-lbl, .rd-check, .rd-food, .rd-details summary) { font-size: 16px; line-height: 1.4; color: inherit; } .pj .rd-note { margin: 0; color: #d9d5ea; }
+.pj .bloc > .rd-line { margin: 0; }
+.pj .rd-row { padding: 0; min-height: 48px; flex-wrap: wrap; gap: 6px 14px; } .pj .rd-lbl { font-weight: 700; flex: 1 1 150px; }
+.pj :is(select, input[type="number"]) { min-height: 48px; padding: 0 12px; border: 2px solid rgba(255, 255, 255, .5); border-radius: 12px; background-color: rgba(var(--nuit), .6); color: #fff; font-size: 17px; font-weight: 700; } .pj select { padding-right: 34px; } .pj .rd-ctl input[type="number"] { width: 92px; }
+.pj option { background: #251f3e; color: #fff; }
+.pj .rd-check { min-height: 48px; padding: 0; gap: 14px; font-weight: 700; cursor: pointer; } .pj .rd-check input:not(:checked) { appearance: none; border: 2px solid rgba(255, 255, 255, .7); border-radius: 6px; background: rgba(var(--nuit), .6); } .pj .rd-check input { flex: none; width: 26px; height: 26px; margin: 0; accent-color: var(--feu); }
+.pj .rd-btns { margin: 0; gap: 10px; } .pj .rd-btns:not(:has(> :not([hidden]))) { display: none; } .pj .rd-btns .btn { flex: 0 1 auto; }
+.pj .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 18px; border-radius: 12px; background: rgba(255, 255, 255, .12); color: #fff; font-weight: 800; font-size: 16px; text-align: center; touch-action: manipulation; } .pj .btn:hover { background: rgba(255, 255, 255, .22); } .pj .btn.primary { background: #fff; color: var(--encre); } .pj .btn.primary:hover { background: #ece8f8; } .pj .btn[hidden] { display: none; }
+.pj .rd-live-st { margin: 0; text-align: left; } .pj .rd-sep { margin: 4px 0; }
+.pj .rd-slider { flex: 1 1 220px; } .pj .rd-slider input { flex: 1; min-height: 44px; accent-color: var(--feu); } .pj .rd-slider .val { font-size: 16px; }
+.pj .rd-details { margin: 0; } .pj .rd-details summary { min-height: 44px; display: flex; align-items: center; padding: 0; font-weight: 700; } .pj .rd-details summary::before { content: "›"; width: 20px; font-size: 22px; transition: transform .15s ease; } .pj .rd-details[open] summary::before { transform: rotate(90deg) translateX(2px); }
+.op > .rd-details { padding: 4px 16px; border-radius: 14px; background: var(--carte); }
+.rl-liste { margin: 4px 0; padding-left: 20px; display: grid; gap: 6px; }
+.pj .rd-table { font-size: 15px; } .pj .rd-events { font-size: 15px; line-height: 1.5; } .rd-nutsum { display: grid; gap: 8px; } .rd-nutsum .rd-warn { margin: 0; font-size: 16px; }
+.pj .rd-foods { display: grid; gap: 6px; margin-top: 4px; } .pj .rd-food { min-height: 48px; padding: 0; font-weight: 700; } .pj .rd-food input { width: 76px; }
+.pj .rd-demo-opts { display: grid; gap: 6px; } .pj .rd-demo-opts[hidden] { display: none; }
+.pj .rd-kit { display: grid; gap: 8px; }
+.rl-chiffres { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 6px 16px; } .rl-chiffres[hidden] { display: none; } .rl-chiffres small { display: block; font-size: 15px; font-weight: 700; color: #ffc49c; } .rl-chiffres b { font-size: clamp(22px, 2.1vw, 30px); font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.pj .progress { height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .18); overflow: hidden; } .pj .progress-fill { height: 100%; background: var(--feu); }
+#live-box { display: grid; gap: 12px; } #live-box .hint { font-size: 16px; color: inherit; margin: 0; }
+/* le parcours choisi : son profil et sa carte, côte à côte s'il y a la place */
+.rl-choisi { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; } .rl-choisi[hidden] { display: none; } .rl-choisi .rd-pblock { display: grid; gap: 10px; align-content: start; margin: 0; } .rl-choisi .rd-pmap { height: 230px; border: 0; }
+.rl-nuage { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.rouler .gs-pick-routes .gs-route { background: var(--carte); } .rouler .gs-add { margin-bottom: 10px; }
+
+@media (min-width: 1000px) and (max-width: 1200px) { .depart, .avis { width: 62vw; } }
+@media (max-width: 999px) { .depart, .avis { width: 60vw; } }
+@media (min-width: 701px) and (max-width: 999px) and (min-height: 700px) { .resume .depart, .avis { width: auto; } }
+@media (min-width: 701px) and (min-height: 521px) and (max-height: 759px) { .rouler .voie + .voie .pas .dit b { font-size: 16px; } }
+@media (max-width: 700px) {
+  .depart, .avis { width: auto; } .rl-reprise { grid-template-columns: 1fr; } .suite-go { justify-content: center; text-align: center; font-size: 15px; }
+  .rouler .pj > .choix > .fil { grid-template-rows: repeat(3, 64px) auto; } .rouler .voie + .voie .pas .dit b { font-size: 15px; }
+  .rouler .voie .pas .dit .plus { display: -webkit-box; white-space: normal; -webkit-line-clamp: 1; }
+  .rl-nuage { grid-template-columns: 1fr; } .rl-chiffres b { font-size: 21px; } .pj .rd-events { columns: 1; }
+}
+@media (max-height: 520px) { .rouler .pj > .choix > .fil { grid-template-rows: repeat(3, 58px) 236px; } .rouler .voie + .voie .pas .dit b { font-size: 15px; } .depart .suite-go { font-size: 15px; } }
+@media (prefers-reduced-motion: reduce) { .depart .go::before, .pj .rd-details summary::before { transition: none !important; } }
