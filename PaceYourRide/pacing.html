@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="referrer" content="strict-origin-when-cross-origin"> <!-- requis par la politique d'usage des tuiles OSM -->
   <meta name="theme-color" content="#181428">
-  <title>Allure — Wattlas</title>
+  <title>Ta stratégie — Wattlas</title>
   <meta name="description" content="La puissance à développer à chaque seconde pour boucler ton parcours le plus vite possible, et ses exports.">
   <link rel="icon" href="../Commun/img/marque/plan.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../Commun/vendor/leaflet/leaflet.css">
@@ -15,8 +15,10 @@
   <link rel="stylesheet" href="../Commun/css/ride.css">
   <link rel="preload" href="../Commun/polices/sofia-sans.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../Commun/css/atelier.css">
+  <link rel="stylesheet" href="css/strategie.css">
+  <link rel="preload" href="../Commun/polices/anybody.woff2" as="font" type="font/woff2" crossorigin>
 </head>
-<body class="prep" data-page="perf" data-tab="perf">
+<body class="prep strategie" data-page="perf" data-tab="perf">
   <header class="topbar">
     <a class="brand" href="../index.html" title="Retour à l’accueil"><span>Wattlas</span></a>
     <a class="lien vers-projet" href="index.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l-7 7 7 7"/></svg>Pace Your Ride</a>
@@ -24,56 +26,77 @@
   </header>
 
   <main class="layout">
-    <section class="stage">
-      <div class="map-wrap">
-        <div id="map" aria-label="Carte"></div>
+    <aside class="side" id="side">
+      <section class="panel" data-panel="perf">
+        <h1>Ta stratégie</h1>
+        <!-- le résultat, toujours en vue -->
+        <div class="bilan-plan" id="perf-hero" hidden>
+          <span class="hero-label">Ton meilleur temps</span>
+          <strong class="hero-value" id="res-time">–</strong>
+          <span class="hero-sub" id="res-compare"></span>
+          <dl id="res-cles"></dl>
+        </div>
+        <div class="relance">
+          <button type="button" class="btn primary big" id="btn-optimize">Calculer la stratégie</button>
+          <div class="progress" id="opt-progress" hidden><div class="progress-fill" id="opt-progress-fill"></div></div>
+          <div class="status-line" id="perf-status" role="status" aria-live="polite"></div>
+        </div>
+        <p class="avec"><span id="p-weather-note"></span> <a href="index.html#meteo">Changer la météo</a></p>
 
-        <!-- alerte de course (incident, fringale, arrivée…) : seul élément du jeu qui reste sur la carte -->
-        <div class="hud-banner" id="hud-banner" hidden></div>
-        <!-- mode jeu : décompte avant le départ (réglage « Décompte avant le départ »), au centre de l'écran de course -->
-        <div class="game-countdown" id="game-countdown" role="status" aria-live="polite" hidden></div>
+        <div data-vues="plan:Plan|courbes:Courbes|details:Détails|reglages:Réglages|exporter:Exporter"></div>
 
-        <div class="map-status" id="map-status" hidden></div>
-        <!-- course en direct : demandes d'accès à valider (organisateur) -->
-        <div class="live-requests" id="live-requests" hidden aria-live="polite"></div>
-      </div>
-
-      <div class="bottom" id="bottom">
-        <div class="bottom-view" data-view="perf">
-          <div class="chart-head">
-            <h3>Stratégie seconde par seconde</h3>
-            <div class="seg-control" role="radiogroup" aria-label="Axe horizontal">
-              <button data-xaxis="dist" aria-pressed="true">Distance</button>
-              <button data-xaxis="time" aria-pressed="false">Temps</button>
+        <div id="perf-results" data-vue="plan details exporter" hidden>
+          <div data-vue="plan">
+            <div id="res-profil"></div>
+            <ol class="troncons" id="res-plan" aria-label="Le plan, tronçon par tronçon"></ol>
+            <div class="partir">
+              <button type="button" class="btn" id="btn-ride-plan" title="Avec le GPS et un capteur de puissance : le compteur du téléphone">Le suivre en sortie</button>
+              <button type="button" class="btn" id="btn-play-plan">Jouer contre lui</button>
             </div>
           </div>
-          <div class="chart-box tall" id="perf-chart"></div>
-        </div>
-        <div class="bottom-view" data-view="pweather">
-          <div class="chart-head">
-            <h3>Météo le long du parcours</h3>
-            <span class="hint">Aux heures de passage de la stratégie calculée (sinon à 30 km/h) : température, sens et vitesse du vent, pluie.</span>
+          <div data-vue="details">
+          <div class="tiles" id="res-tiles"></div>
+          <h3>Temps par zone de puissance</h3>
+          <div class="zones-bar" id="res-zones"></div>
+          <div class="zones-legend" id="res-zones-legend"></div>
+          <h3>Temps intermédiaires</h3>
+          <div class="table-wrap"><table class="simple num" id="res-splits"></table></div>
+          <h3>Puissance seconde par seconde</h3>
+          <div class="pager">
+            <button class="btn small" id="sec-prev">◀</button>
+            <input type="range" id="sec-range" min="0" max="0" step="1" value="0" aria-label="Minute affichée">
+            <button class="btn small" id="sec-next">▶</button>
+            <span id="sec-label"></span>
           </div>
-          <div class="chart-box tall" id="weather-chart-perf"></div>
+          <div class="table-wrap"><table class="simple num" id="res-seconds"></table></div>
+          </div>
+          <div class="exports" data-vue="exporter">
+            <h3>Pour ton compteur</h3>
+            <button type="button" id="btn-export-plan-gpx"><b>Parcours GPX</b><small>La trace, avec la puissance à tenir à chaque changement d’allure</small></button>
+            <button type="button" id="btn-export-plan-tcx"><b>Parcours TCX</b><small>Un tour par tronçon : puissance, vitesse moyenne et temps</small></button>
+            <button type="button" id="btn-export-plan-fit"><b>Entraînement FIT</b><small>Garmin, Wahoo, Karoo : une étape par tronçon, en mètres et en watts</small></button>
+            <h3>Pour ton home trainer</h3>
+            <button type="button" id="btn-export-plan-zwo"><b>Entraînement ZWO</b><small>Zwift, Rouvy</small></button>
+            <button type="button" id="btn-export-plan-mrc"><b>Entraînement MRC</b><small>TrainerRoad, Golden Cheetah</small></button>
+            <h3>Pour un tableur</h3>
+            <button type="button" id="btn-export-csv"><b>Tableau CSV</b><small>Chaque seconde du plan</small></button>
+            <h3>Les tronçons</h3>
+            <button type="button" id="btn-split"><b>Découper à ma façon</b><small>Déplace les limites sur la carte et le profil, avant d’exporter</small></button>
+          <div class="toolbar" id="seg-bar" hidden>
+            <span class="hint" id="seg-note"></span>
+            <button class="btn small" id="btn-seg-edit">Modifier le découpage</button>
+            <button class="btn small ghost" id="btn-seg-auto" hidden title="Recalcule un découpage automatique et abandonne les limites modifiées">Découpage automatique</button>
+            <button class="btn small ghost" id="btn-hide-segments">Masquer les tronçons</button>
+            <div class="table-wrap seg-table-wrap" id="seg-table-wrap" hidden><table class="simple num" id="seg-table"></table></div>
+          </div>
+          </div>
         </div>
-      </div>
-    </section>
+        <p class="sans-plan" data-vue="plan details exporter"><span id="perf-sans-route" hidden>Choisis d'abord un <a href="index.html#parcours">parcours</a>. </span>Lance le calcul pour savoir quelle puissance tenir, et où. Ton plan part ensuite vers ton compteur ou ton home trainer.</p>
 
-    <aside class="side" id="side" data-vues="plan:Plan|reglages:Réglages|depart:Météo|exporter:Exporter">
-      <!-- ============ PERFORMANCE ============ -->
-      <section class="panel" data-panel="perf">
-        <h2>Ta stratégie</h2>
-        <!-- toujours en vue : le calcul se lance d'où qu'on soit ; les réglages ont tous une valeur par défaut -->
-        <button class="btn primary big" id="btn-optimize">Calculer la stratégie</button>
-        <div class="progress" id="opt-progress" hidden><div class="progress-fill" id="opt-progress-fill"></div></div>
-        <div class="status-line" id="perf-status" role="status" aria-live="polite"></div>
-        <p class="hint" id="p-weather-note" hidden></p>
-
-        <p class="hint" data-vue="plan">L'algorithme calcule la puissance à développer à chaque seconde pour boucler le parcours le plus vite possible, sans dépasser ta courbe record, ton W′ (HIE) ni ton endurance.</p>
-        <h3 data-vue="reglages">Réglages du calcul</h3>
+        <div data-vue="reglages">
         <div class="grid2">
           <div class="field"><label for="p-v0">Vitesse de départ (km/h)</label><input type="number" id="p-v0" min="0" max="80" step="1" data-bind="perf.startSpeedKmh"></div>
-          <div class="field"><label for="p-temp">Température (°C)</label><input type="number" id="p-temp" min="-20" max="45" step="1" data-bind="env.temperature"><small class="hint" id="p-temp-note" hidden>Remplacée par la météo (onglet Météo).</small></div>
+          <div class="field"><label for="p-temp">Température (°C)</label><input type="number" id="p-temp" min="-20" max="45" step="1" data-bind="env.temperature"><small class="hint" id="p-temp-note" hidden>Remplacée par la météo de ton projet.</small></div>
         </div>
         <div class="grid2">
           <div class="field"><label for="p-corner">Virages</label>
@@ -106,55 +129,45 @@
           <label><input type="checkbox" id="p-physio" data-bind="perf.physio"> Tenir compte du modèle physiologique (glycogène, chaleur, eau, fatigue)</label>
           <small class="hint">Chaque plan est rejoué seconde par seconde avec le modèle physiologique (carte athlète de la page Athlète), la météo et le plan d'alimentation du matériel du compteur. Si la PC effective passe sous la puissance du plan (le W′ se viderait), l'endurance du jour est réduite et la capacité suit le modèle le long du parcours, puis le plan est recalculé (quelques calculs de plus). La chaleur n'est alors plus appliquée en moyenne. Les graphiques montrent la PC effective prévue et la température centrale.</small>
         </div>
-
-        <h3 data-vue="depart">Météo du départ</h3>
-        <div data-wx-api></div>
-
-        <div id="perf-results" data-vue="plan exporter" hidden>
-          <div class="hero" data-vue="plan">
-            <span class="hero-label">Temps optimal</span>
-            <strong class="hero-value" id="res-time">–</strong>
-            <span class="hero-sub" id="res-compare"></span>
-          </div>
-          <div class="toolbar">
-            <button class="btn" id="btn-play-plan">Jouer contre ce plan</button>
-            <button class="btn" id="btn-ride-plan" title="Suivre ce plan pendant une vraie sortie, avec le GPS et un capteur de puissance : compteur du téléphone">Suivre ce plan en sortie</button>
-          </div>
-          <div class="tiles" id="res-tiles"></div>
-          <h3>Temps par zone de puissance</h3>
-          <div class="zones-bar" id="res-zones"></div>
-          <div class="zones-legend" id="res-zones-legend"></div>
-          <h3>Temps intermédiaires</h3>
-          <div class="table-wrap"><table class="simple num" id="res-splits"></table></div>
-          <h3>Puissance seconde par seconde</h3>
-          <div class="pager">
-            <button class="btn small" id="sec-prev">◀</button>
-            <input type="range" id="sec-range" min="0" max="0" step="1" value="0" aria-label="Minute affichée">
-            <button class="btn small" id="sec-next">▶</button>
-            <span id="sec-label"></span>
-          </div>
-          <div class="table-wrap"><table class="simple num" id="res-seconds"></table></div>
-          <h3 data-vue="exporter">Emporter le plan</h3>
-          <div class="toolbar">
-            <button class="btn" id="btn-export-csv">Exporter le plan (CSV, chaque seconde)</button>
-            <button class="btn" id="btn-split" title="Découpe le plan en tronçons à puissance constante ; les limites se modifient ensuite sur le profil d'élévation et sur la carte, avant l'export">Découper en tronçons</button>
-            <button class="btn" id="btn-export-plan-gpx" title="Trace du parcours avec un repère de puissance à chaque changement d'allure, à charger sur un compteur vélo">Exporter le plan (GPX, compteur vélo)</button>
-            <button class="btn" id="btn-export-plan-tcx" title="Parcours TCX : un tour par tronçon avec son temps et sa distance, et un point de parcours donnant la puissance cible, la vitesse moyenne et le temps du tronçon, pour suivre le plan sur le vélo">Exporter le plan (TCX, tronçons)</button>
-            <button class="btn" id="btn-export-plan-fit" title="Entraînement structuré FIT (Garmin Edge, Wahoo, Karoo…) : une étape par tronçon, longueur en mètres et plage de puissance cible en watts">Entraînement (FIT)</button>
-            <button class="btn" id="btn-export-plan-zwo" title="Entraînement ZWO (Zwift, Rouvy…) : étapes de durée donnée, puissance en % de la PMA">Entraînement (ZWO)</button>
-            <button class="btn" id="btn-export-plan-mrc" title="Entraînement MRC (TrainerRoad, Golden Cheetah…) : minutes et % de la PMA">Entraînement (MRC)</button>
-          </div>
-          <div class="toolbar" id="seg-bar" hidden>
-            <span class="hint" id="seg-note"></span>
-            <button class="btn small" id="btn-seg-edit">Modifier le découpage</button>
-            <button class="btn small ghost" id="btn-seg-auto" hidden title="Recalcule un découpage automatique et abandonne les limites modifiées">Découpage automatique</button>
-            <button class="btn small ghost" id="btn-hide-segments">Masquer les tronçons</button>
-            <div class="table-wrap seg-table-wrap" id="seg-table-wrap" hidden><table class="simple num" id="seg-table"></table></div>
-          </div>
         </div>
-        <p class="hint sans-plan" data-vue="exporter">Calcule d'abord la stratégie : elle s'exporte ensuite pour ton compteur (GPX, TCX, FIT) ou ton home trainer (ZWO, MRC).</p>
       </section>
     </aside>
+
+    <!-- à droite sur un ordinateur ; sur un téléphone, la vue « Courbes » -->
+    <section class="stage" data-vue="courbes">
+      <div class="map-wrap">
+        <div id="map" aria-label="Carte"></div>
+
+        <!-- alerte de course (incident, fringale, arrivée…) : seul élément du jeu qui reste sur la carte -->
+        <div class="hud-banner" id="hud-banner" hidden></div>
+        <!-- mode jeu : décompte avant le départ (réglage « Décompte avant le départ »), au centre de l'écran de course -->
+        <div class="game-countdown" id="game-countdown" role="status" aria-live="polite" hidden></div>
+
+        <div class="map-status" id="map-status" hidden></div>
+        <!-- course en direct : demandes d'accès à valider (organisateur) -->
+        <div class="live-requests" id="live-requests" hidden aria-live="polite"></div>
+      </div>
+
+      <div class="bottom" id="bottom">
+        <div class="bottom-view" data-view="perf">
+          <div class="chart-head">
+            <h3>Seconde par seconde</h3>
+            <div class="seg-control" role="radiogroup" aria-label="Axe horizontal">
+              <button data-xaxis="dist" aria-pressed="true">Distance</button>
+              <button data-xaxis="time" aria-pressed="false">Temps</button>
+            </div>
+          </div>
+          <div class="chart-box tall" id="perf-chart"></div>
+        </div>
+        <div class="bottom-view" data-view="pweather" hidden>
+          <div class="chart-head">
+            <h3>La météo sur ta route</h3>
+            <span class="hint">À l'heure où tu passes.</span>
+          </div>
+          <div class="chart-box tall" id="weather-chart-perf"></div>
+        </div>
+      </div>
+    </section>
   </main>
 
 

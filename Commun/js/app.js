@@ -29,6 +29,7 @@
   const PAGES = {
     home: 'index.html',
     jouer: 'Jouer/index.html',
+    reglages: 'Jouer/index.html?ouvre=reglages',
     route: 'PaceYourRide/parcours.html',
     rider: 'PaceYourRide/athlete.html',
     bike: 'PaceYourRide/equipement.html',
@@ -53,7 +54,7 @@
     store.saveNow();
     // course ouverte dans l'écran de jeu : on lui rend la main, il ferme la course sans quitter le plein écran
     const host = PYR.partie && PYR.partie.host();
-    if (host && (page === 'jouer' || page === 'game' || page === 'home')) { host.quit(page === 'home' ? 'accueil' : 'jeu'); return; }
+    if (host && ['jouer', 'reglages', 'game', 'home'].includes(page)) { host.quit({ home: 'accueil', reglages: 'reglages' }[page] || 'jeu'); return; }
     location.href = url(page, params);
   }
 
@@ -143,7 +144,11 @@
     let raf = 0;
     new ResizeObserver(() => {
       cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => PYR.map.map.invalidateSize());
+      raf = requestAnimationFrame(() => {
+        const was = PYR.map.map.getSize().x;
+        PYR.map.map.invalidateSize();
+        if (!was && PYR.map.map.getSize().x && store.profile) PYR.map.fit();      // la carte était dans une vue fermée (menu.js) : cadrée à sa première ouverture
+      });
     }).observe($('#map'));
   }
 

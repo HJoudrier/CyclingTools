@@ -25,6 +25,7 @@
     materiel: ['M8 3 3 6l2 4 2-1v12h10V9l2 1 2-4-5-3a4 4 0 0 1-8 0z'],
     rivaux: ['M5 8a3 3 0 1 0 6 0 3 3 0 1 0-6 0', 'M14.6 9a2.4 2.4 0 1 0 4.8 0 2.4 2.4 0 1 0-4.8 0', 'M2 20c0-4 3-6 6-6s6 2 6 6M15 14c4 0 7 2 7 6'],
     pedales: ['M4 20h16M7 20l2-6h6l2 6', 'M7 9a5 5 0 1 0 10 0A5 5 0 1 0 7 9'], retour: ['M14 5l-7 7 7 7'], meteo: ['M7 10a4 4 0 1 1 7-3', 'M7 19a4 4 0 0 1 0-8 5.5 5.5 0 0 1 10.6 1.5A3.3 3.3 0 0 1 17.5 19z', 'M10 1v1M3.5 3.5l.8.8M1 10h1'], reglage: ['M4 7h10M18 7h2M4 17h2M10 17h10', 'M14 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0', 'M6 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0'],
+    maison: ['M4 11l8-7 8 7', 'M6 9.5V20h12V9.5'],
     direct: ['M10 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0', 'M7 7a7 7 0 0 0 0 10M17 7a7 7 0 0 1 0 10M4 4a11 11 0 0 0 0 16M20 4a11 11 0 0 1 0 16'],
   };
   const STEPS = ['route', 'coureur', 'materiel', 'rivaux', 'pedales'];
@@ -384,7 +385,8 @@
       Pi.on() ? null : { id: 'details', name: 'Météo, départ et règles', say: 'Temps, décompte, alimentation, aides', icon: 'reglage', href: page },
       team() ? { id: 'effectif', name: 'Effectif et rôles', say: 'Qui part, et qui roule pour qui', icon: 'rivaux', href: page + '#gs-team-sec' } : null,
       { id: 'creer', name: 'Créer une course en direct', say: 'Tes amis te rejoignent avec un lien', icon: 'direct', act: () => go({ do: 'live-create' }) },
-      { id: 'joindre', name: 'Rejoindre une course en direct', say: 'Avec le lien ou le code reçu', icon: 'direct', act: () => go({ do: 'live-join' }) }].filter(Boolean);
+      { id: 'joindre', name: 'Rejoindre une course en direct', say: 'Avec le lien ou le code reçu', icon: 'direct', act: () => go({ do: 'live-join' }) },
+      { id: 'accueil', name: 'Menu principal de Wattlas', say: 'Jouer, S’entraîner, Éditeur, Pace Your Ride', icon: 'maison', href: ROOT + 'index.html' }].filter(Boolean);
   }
   const Re = PYR.jouerReglages({ S, h, set, open: (a, b) => open(a, b), render: () => render(), segments, partie: partieLinks, bg: () => (Pi.on() ? 'velodrome' : routeView(P.route(S.p))) });
 
@@ -582,7 +584,7 @@
     }, 250);
   }
 
-  /** L'écran de course rend la main : retour au choix de la partie ('jeu') ou à l'accueil ('accueil'). */
+  /** L'écran de course rend la main : retour à « Ta course » ('jeu'), à la page des réglages ('reglages') ou à l'accueil ('accueil'). */
   function quit(where) {
     if (!S.frame) return;
     clearInterval(S.timer);
@@ -595,14 +597,16 @@
     if (PYR.sensors.trainer) PYR.sensors.trainer.detach();
     if (where === 'accueil') { PYR.plein.exit(); const A = PYR.plein.top().PYR.accueil; if (A) A.fermer(); else location.href = ROOT + 'index.html'; return; }
     PYR.plein.unlock();
-    if (history.state && history.state.course) history.back();
     S.p = P.read();
     show('partie');
     $('#go').focus();
+    const next = where === 'reglages' ? () => open('reglages') : null;
+    if (history.state && history.state.course) { S.next = next; history.back(); } else if (next) next();      // la page suivante attend que l'historique soit revenu (onBack)
   }
 
   /** Bouton « Retour » du téléphone pendant la course : le menu de la course (pause), pas la sortie. */
   function onBack() {
+    if (S.next) { const f = S.next; S.next = null; f(); return; }
     if (!S.frame) { if (S.tab !== 'partie' && !(history.state && history.state.page)) { S.from = S.tab; show('partie'); } return; }
     history.pushState({ course: 1 }, '');
     const w = S.frame.contentWindow, H = w && w.PYR && w.PYR.hud3d;

@@ -439,8 +439,20 @@
     };
   }
 
+  /** Temps tout prêts d'un parcours (page Parcours, page Météo de Pace Your Ride) : température (°C), pluie (mm/h), vent (km/h) partout. */
+  const SKIES = [
+    ['Beau temps', { baseT: 22, baseRain: 0, baseWind: { dir: 225, speed: 8, gust: 8 } }],
+    ['Canicule', { baseT: 36, baseRain: 0, baseWind: { dir: 180, speed: 5, gust: 5 } }],
+    ['Grand vent', { baseT: 15, baseRain: 0, baseWind: { dir: 270, speed: 35, gust: 55 } }],
+    ['Pluie', { baseT: 13, baseRain: 2, baseWind: { dir: 225, speed: 18, gust: 30 } }],
+    ['Orage', { baseT: 21, baseRain: 10, baseWind: { dir: 225, speed: 25, gust: 60 } }],
+    ['Froid', { baseT: 2, baseRain: 0, baseWind: { dir: 45, speed: 12, gust: 20 } }],
+  ];
+  /** D'où vient le vent : [degrés, en mots]. */
+  const FROM = [[0, 'du nord'], [45, 'du nord-est'], [90, 'de l’est'], [135, 'du sud-est'], [180, 'du sud'], [225, 'du sud-ouest'], [270, 'de l’ouest'], [315, 'du nord-ouest']];
+
   PYR.weather = {
-    WIND_K, MAX_STATIONS, MAX_HOURS, FIELDS,
+    SKIES, FROM, WIND_K, MAX_STATIONS, MAX_HOURS, FIELDS,
     stationsFor, fromCustom, everywhere, randomEvolving, normalize, localToEpoch, epochToLocal, routeKey, freshKey, fromApi, at, compass, alongRoute, heatIndex, heatFactor, roadEffects, summary,
   };
 })(globalThis.PYR = globalThis.PYR || {});

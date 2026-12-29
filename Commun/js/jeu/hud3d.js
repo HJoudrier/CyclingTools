@@ -68,6 +68,7 @@
     win: ['M4 8h11v11H4z', 'M9 8V4h11v11h-5'],
     ranks: ['M5 20v-6h4v6', 'M10 20V8h4v12', 'M15 20v-9h4v9'],
     reg: ['M4 7h9M17 7h3M4 17h3M11 17h9', 'M15 5a2 2 0 1 0 0 4 2 2 0 1 0 0-4', 'M9 15a2 2 0 1 0 0 4 2 2 0 1 0 0-4'],
+    gear: ['M12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6', 'M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1'], home: ['M4 11l8-7 8 7', 'M6 9.5V20h12V9.5'],
     accel: ['M5 13l7-7 7 7', 'M5 20l7-7 7 7'],
     // radio d'équipe : un casque à micro (les consignes du directeur sportif)
     radio: ['M4 14v-2a8 8 0 0 1 16 0v2', 'M4 14a2 2 0 0 0 2 2h1v-5H6a2 2 0 0 0-2 2', 'M20 14a2 2 0 0 1-2 2h-1v-5h1a2 2 0 0 1 2 2', 'M18 16v1a4 4 0 0 1-4 4h-2'],
@@ -419,6 +420,8 @@
         if (S.pop === 'menu') renderMenu();
       }));
     }
+    if (manual && T.steerable() && !seance) box.append(row(ICON.route, 'Rester sur la route', tag(T.roadGuard() ? 'Oui' : 'Non', T.roadGuard()), () => { store.set('game.roadGuard', !T.roadGuard(), true); renderMenu(); update(true); },
+      'Freine tout seul avant un virage pris trop vite, et garde le vélo sur la chaussée'));
     // en pilotage manuel, la liste des ordres n'est plus là : manger se fait d'ici (ou touche M)
     if (T.handsOn() && G.me && G.me.fuel && !G.finished) {
       const eat = ACTIONS.find((a) => a.id === 'eat');
@@ -431,6 +434,8 @@
     if (phone) { const f = row(fsOn() ? ICON.unfull : ICON.full, fsOn() ? 'Quitter le plein écran' : 'Plein écran', null, go(toggleFullscreen)); f.classList.add('h3-fsrow'); box.append(f); }
     box.append(row(ICON.ranks, 'Profil et classements', kbd('P'), go(() => H.menu('profile'))));
     box.append(row(ICON.reg, 'Pause et réglages', kbd('Échap'), go(() => H.menu())));
+    box.append(row(ICON.gear, 'Tous les réglages', null, go(() => quitTo('reglages')), 'La page des réglages du jeu ; la course s’arrête'),
+      row(ICON.home, 'Menu principal', null, go(() => quitTo('jouer')), '« Ta course » : parcours, coureur, adversaires ; la course s’arrête'));
   }
 
   /* ---------- vitesse du temps ---------- */
@@ -711,8 +716,11 @@
       const zn = Steer.zone(L.y, Steer.edgeOf(G.ctx.course, me.st.s, L.edgeMax));
       if (zn !== 'road') warn = zn === 'verge' ? 'Bas-côté : reviens sur la route !' : 'Hors de la route !';
       else if (L.slip > 0.05) warn = 'Ça glisse : redresse le vélo et lâche les freins !';
-      else if (L.hot || Math.abs(L.drift || 0) > 0.3) warn = 'Trop vite pour le virage : freine !';
+      else if (!L.guard && (L.hot || Math.abs(L.drift || 0) > 0.3)) warn = 'Trop vite pour le virage : freine !';
     }
+    const helps = !warn && L && L.manual && L.guard && !me.incident && me.st.braking && !(G.steerIn && G.steerIn.brake > 0) && !(me.cond.vCap < me.st.v + 0.5);
+    if (helps) warn = 'L’aide freine pour le virage';
+    E.warn.classList.toggle('calme', !!helps);
     E.warn.hidden = !warn;
     if (warn) txt(E.warn, warn);
   }
@@ -790,8 +798,9 @@
     if (panes.result) park($('#game-result'), panes.result);
     const actions = [];
     if (G.mode !== 'live') actions.push({ label: 'Recommencer', onClick: () => { T.reset(); T.start(); } });
-    actions.push({ label: 'Changer la partie', onClick: () => quitTo('jouer') });
-    actions.push({ label: 'Quitter vers l\'accueil', danger: true, onClick: () => quitTo('home') });
+    actions.push({ label: 'Tous les réglages', onClick: () => quitTo('reglages') });
+    actions.push({ label: 'Menu principal', onClick: () => quitTo('jouer') });
+    actions.push({ label: 'Accueil', onClick: () => quitTo('home') });
     actions.push({ label: G.finished ? 'Fermer' : 'Reprendre', primary: true });
     S.menu = D.modal({
       title: G.after ? 'Menu (la course continue)' : G.finished ? 'Arrivée' : G.mode === 'live' ? 'Menu (la course continue)' : 'Pause',
@@ -893,6 +902,10 @@
     sel.addEventListener('change', () => { store.set('game.steerAid', sel.value, true); showAid(); });
     showAid();
     const aid = h('div', { class: 'field' }, h('label', null, 'Aide au pilotage (trajectoire manuelle) ', sel), help);
+    const keep = h('input', { type: 'checkbox' });
+    keep.checked = T.roadGuard();
+    keep.addEventListener('change', () => { store.set('game.roadGuard', keep.checked, true); update(true); });
+    aid.append(h('label', { class: 'h3-garde' }, keep, ' Rester sur la route : freine tout seul avant un virage pris trop vite, et garde le vélo sur la chaussée'));
     // réalité virtuelle : le casque se lance d'ici (la vue n'a plus de bouton VR)
     const vr = PYR.view3d && PYR.view3d.vrSupported()
       ? h('button', { class: 'btn primary h3-vr-go', type: 'button', onclick: () => { if (S.menu && !S.menu.closed) S.menu.close(); PYR.view3d.enterVR(); } }, '🥽 Passer dans le casque')

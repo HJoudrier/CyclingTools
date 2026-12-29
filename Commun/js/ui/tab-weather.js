@@ -58,7 +58,9 @@
   /** Les prévisions récupérées correspondent-elles au tracé et à l'heure de départ actuels ? */
   function isFresh() {
     const w = store.state.weather;
-    return !!(w.snapshot && w.fetchedFor === currentKey());
+    if (!w.snapshot || !store.profile) return false;
+    // celle du jour de la course (World Tour) vient avec le parcours, sans date de récupération ; changer le tracé l'efface (route-model.js)
+    return w.fetchedFor === currentKey() || (w.source === 'api' && !w.fetchedFor);
   }
 
   /** La météo est-elle utilisée par les simulations ? */
@@ -114,16 +116,7 @@
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
 
-  /** Temps tout prêts de la météo par défaut d'un parcours (page Parcours) : température, pluie, vent partout. */
-  const SKIES = [
-    ['Beau temps', { baseT: 22, baseRain: 0, baseWind: { dir: 225, speed: 8, gust: 8 } }],
-    ['Canicule', { baseT: 36, baseRain: 0, baseWind: { dir: 180, speed: 5, gust: 5 } }],
-    ['Grand vent', { baseT: 15, baseRain: 0, baseWind: { dir: 270, speed: 35, gust: 55 } }],
-    ['Pluie', { baseT: 13, baseRain: 2, baseWind: { dir: 225, speed: 18, gust: 30 } }],
-    ['Orage', { baseT: 21, baseRain: 10, baseWind: { dir: 225, speed: 25, gust: 60 } }],
-    ['Froid', { baseT: 2, baseRain: 0, baseWind: { dir: 45, speed: 12, gust: 20 } }],
-  ];
-  const FROM = [[0, 'du nord'], [45, 'du nord-est'], [90, 'de l’est'], [135, 'du sud-est'], [180, 'du sud'], [225, 'du sud-ouest'], [270, 'de l’ouest'], [315, 'du nord-ouest']];
+  const { SKIES, FROM } = We;      // temps tout prêts et provenances du vent : les mêmes que sur la page Météo de Pace Your Ride
 
   const T = {
     snapshotForSim, active, isFresh,
@@ -176,7 +169,7 @@
       store.on('profile', () => { T.syncCustom(); T.renderCustomLists(); });
       store.on('weather', () => T.syncCustom());
       store.on('winds', () => T.customChanged());
-      ['weather', 'profile', 'plan'].forEach((e) => store.on(e, () => T.render()));
+      ['weather', 'profile', 'plan', 'env'].forEach((e) => store.on(e, () => T.render()));
       T.renderCustomLists();
       T.showBottom(document.body.dataset.rbottom || 'profile');
       T.ready = true;
@@ -434,9 +427,12 @@
     renderRideNote(r) {
       const el = $('#p-weather-note');
       if (!el) return;
-      el.hidden = !(active() && r);
-      if (el.hidden) return;
-      el.textContent = `Météo prise en compte : ${U.fmt(r.Tmin, 0)}–${U.fmt(r.Tmax, 0)} °C, vent ${r.head >= 0 ? 'de face' : 'de dos'} moyen ${U.fmt(Math.abs(r.head) * 3.6, 0)} km/h, ${r.rainMm >= 0.1 ? `pluie ${U.fmt(r.rainMin, 0)} min (${U.fmt(r.rainMm, 1)} mm)` : 'pas de pluie'}.`;
+      const w = store.state.weather, view = $('[data-view="pweather"]'), on = !!(active() && r);
+      if (view) view.hidden = !on;
+      const old = !!(w.enabled && w.snapshot && store.profile && !isFresh());
+      el.classList.toggle('error', old);
+      if (!on) { el.textContent = old ? 'Ton parcours a changé depuis les prévisions : elles ne comptent plus.' : `Air calme, ${U.fmt(Number(store.state.env.temperature), 0)} °C.`; return; }
+      el.textContent = `Avec la météo : ${[...new Set([U.fmt(r.Tmin, 0), U.fmt(r.Tmax, 0)])].join(' à ')} °C, ${Math.abs(r.head) * 3.6 < 1 ? 'autant de vent de face que de dos' : `vent ${r.head >= 0 ? 'de face' : 'de dos'}, ${U.fmt(Math.abs(r.head) * 3.6, 0)} km/h en moyenne`}, ${r.rainMm >= 0.1 ? `pluie ${U.fmt(r.rainMin, 0)} min (${U.fmt(r.rainMm, 1)} mm)` : 'pas de pluie'}.`;
     },
 
     /** Repères sur la carte : vent (flèche), température et pluie à chaque station, à l'heure estimée de passage. */

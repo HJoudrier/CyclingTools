@@ -30,6 +30,7 @@
     return [
       PYR.partie.read().piste || location.href.startsWith(ROOT + setup) ? null : ['Météo, départ et règles', 'Temps, décompte, alimentation, aides', setup],
       ['Course en direct', 'En créer une, ou en rejoindre une, depuis l’écran de jeu', 'Jouer/index.html?ouvre=reglages&vue=partie'],
+      PYR.appId === 'portail' ? null : ['Menu principal de Wattlas', 'Jouer, S’entraîner, Éditeur, Pace Your Ride', 'index.html'],
     ].filter(Boolean).map(([name, say, to]) => h('a', { class: 'lien', href: ROOT + to, 'data-o': name }, h('span', null, h('b', null, name), h('small', null, say)), icon('M9 5l7 7-7 7')));
   }
   const icon = (d) => { const { svg } = PYR.dom; return svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d })); };

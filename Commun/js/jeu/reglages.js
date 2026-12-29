@@ -114,6 +114,7 @@
       const steer = get('game.steer', 'auto') === 'manual' ? 'manual' : 'auto', aid = get('game.steerAid', '') || (o.phone ? 'light' : 'none'), A = PYR.handling.AIDS;
       choix('pilotage', 'trajectoire', 'Trajectoire', steer === 'manual' ? 'Tu accélères, tu pilotes et tu freines ; le temps reste à ×1' : 'Le pilote prend les virages et freine pour toi ; tu donnes des ordres', steer, [['auto', 'Automatique'], ['manual', 'Manuelle']], (v) => set('game.steer', v));
       choix('pilotage', 'aide', 'Aide au pilotage', `${(A.find((a) => a.id === aid) || A[0]).help}. Pour la trajectoire manuelle.`, aid, A.map((a) => [a.id, a.label]), (v) => set('game.steerAid', v));
+      oui('pilotage', 'garde', 'Rester sur la route', 'Freine tout seul avant un virage pris trop vite, et garde le vélo sur la chaussée. Pour la trajectoire manuelle.', get('game.roadGuard', false) === true, (v) => set('game.roadGuard', v));
     }
     if (o.phone && o.touch) oui('pilotage', 'inclinaison', 'Incliner le téléphone', piste ? 'Pour monter et descendre sur la piste' : 'Pour diriger, en trajectoire manuelle', tilt(), (v) => tilt(v));
 

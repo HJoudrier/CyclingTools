@@ -195,10 +195,12 @@
   /** Course suivante de l'omnium ou du tournoi. */
   function go() { H.closeCard(); if (!next()) { D.toast('Le concours est terminé.'); restart(); } }
   function restart() { G.seed = 1 + Math.floor(Math.random() * 1e6); H.closeCard(); setup(); const key = W.course && W.course.key; W.course = Object.assign(courseMessage(), { key }); next(); }
-  function quit() {
+  /** Rend la main à l'écran de jeu : « Ta course », ou sa page des réglages (where : 'reglages'). */
+  function quit(where) {
+    const page = where === 'reglages' ? where : 'jeu';
     const host = P.host();
     I.release();
-    if (host) host.quit('jeu'); else location.href = PYR.root + 'Jouer/index.html';
+    if (host) host.quit(page); else location.href = PYR.root + 'Jouer/index.html' + (page === 'reglages' ? '?ouvre=reglages' : '');
   }
 
   /* ---------- commandes ---------- */

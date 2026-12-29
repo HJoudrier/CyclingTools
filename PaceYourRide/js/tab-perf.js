@@ -65,7 +65,7 @@
 
   /** Envoie le projet et son plan à Dropbox, puis ouvre l'application (jeu ou compteur) qui le lira. */
   async function openApp(page) {
-    if (!PYR.cloud.status().connected) { D.toast("Connecte Dropbox depuis l'accueil de Wattlas : c'est par lui que le plan arrive dans le jeu et le compteur.", 'error', 7000); return; }
+    if (!PYR.cloud.status().connected) { D.toast("Relie Dropbox dans les réglages (l'engrenage, onglet Données) : c'est par lui que le plan arrive dans le jeu et le compteur.", 'error', 7000); return; }
     D.toast('Envoi du plan à Dropbox…');
     store.saveNow();
     await PYR.cloud.sync(true);
@@ -100,6 +100,8 @@
       syncRef();
       refSel.addEventListener('change', () => store.set('perf.formRef', refSel.value));
       store.on('perf', syncRef);
+      store.on('profile', () => T.button());
+      T.button();
       store.on('formref', () => {
         syncRef();
         if (store.plan && !store.planStale) { T.refreshCurves(store.plan); T.render(); }
@@ -177,7 +179,7 @@
         T.render();
         // le résultat, d'où qu'on ait lancé le calcul : sa vue (menu.js), puis à l'écran (sur téléphone, les graphiques viennent de s'ouvrir au-dessus)
         const time = $('#res-time');
-        time.dispatchEvent(new CustomEvent('wattlas:montre', { bubbles: true }));
+        $('#res-plan').dispatchEvent(new CustomEvent('wattlas:montre', { bubbles: true }));
         const at = time.getBoundingClientRect();
         if (at.top < 0 || at.bottom > window.innerHeight) time.scrollIntoView({ block: 'center' });
         store.emit('plan', res);
@@ -187,7 +189,7 @@
       } finally {
         running = false;
         btn.disabled = false;
-        btn.textContent = 'Calculer la stratégie';
+        T.button();
         setTimeout(() => { bar.hidden = true; }, 400);
       }
     },
@@ -221,7 +223,17 @@
       return `Modèle physiologique : plan vérifié seconde par seconde (${calcs}, ${red} ; PC effective prévue à l'arrivée ${Math.round(ph.endCpK * 100)} % de la PC, température centrale jusqu'à ${U.fmt(ph.maxTc, 1)} °C).`;
     },
 
+    /** Le bouton du calcul : en avant tant qu'il manque un plan à jour, discret ensuite. */
+    button() {
+      $('#perf-sans-route').hidden = !!store.profile;
+      const btn = $('#btn-optimize'), done = !!store.plan && !store.planStale;
+      if (running) return;
+      btn.textContent = done ? 'Recalculer' : 'Calculer la stratégie';
+      btn.classList.toggle('fait', done);
+    },
+
     renderStale() {
+      T.button();
       const el = $('#perf-status');
       if (store.plan && store.planStale) {
         el.textContent = 'Les paramètres ont changé depuis le calcul : relance-le pour mettre la stratégie à jour.';
@@ -231,7 +243,8 @@
 
     render() {
       const plan = store.plan;
-      $('#perf-results').hidden = !plan;
+      $('#perf-results').hidden = $('#perf-hero').hidden = !plan;
+      T.button();
       if (!plan) { chart.setData(null); return; }
       const S = plan.series, st = plan.stats;
       const timeEl = $('#res-time');
@@ -244,11 +257,14 @@
         if (plan.strategy === 'constant') {
           cmp.append('Sur ce parcours très régulier, l\'allure constante est optimale : ', h('strong', null, `${Math.round(plan.baseline.power)} W`), ' tout du long.');
         } else {
-          cmp.append(`À puissance constante (${Math.round(plan.baseline.power)} W, le maximum tenable) : ${U.fmtDuration(plan.baseline.time)} — soit `,
+          cmp.append(`À puissance constante (${Math.round(plan.baseline.power)} W, le maximum tenable) : ${U.fmtDuration(plan.baseline.time)}, soit `,
             h('span', { class: 'good' }, gain >= 0.5 ? `${U.fmtDuration(gain)} gagnées` : 'un temps équivalent'), ' grâce à la gestion de l\'effort.');
         }
-        if (plan.strategy === 'gradient') cmp.append(h('span', { class: 'hint' }, ` Plan obtenu par ${ALGO_LABEL.gradient}.`));
       }
+      const w0 = plan.w0Ref || 1;
+      D.clear($('#res-cles')).append(...[['Puissance moyenne', `${U.fmt(st.avgPower, 0)} W`], ['Vitesse moyenne', `${U.fmt(st.avgSpeed * 3.6, 1)} km/h`], ['Réserve (W′) au plus bas', `${Math.max(0, Math.round(plan.wbalMinRef / w0 * 100))} %`]]
+        .map(([l, v]) => h('div', null, h('dt', null, l), h('dd', null, v))));
+      T.renderPlan();
       const tiles = $('#res-tiles');
       D.clear(tiles);
       const tile = (l, v, u) => tiles.appendChild(D.stat(l, v, u));
@@ -347,6 +363,23 @@
           return rows;
         },
       });
+    },
+
+    /** Le plan à retenir : une dizaine de tronçons au plus, sur le profil puis en liste. Toucher un tronçon le montre sur la carte et les courbes. */
+    renderPlan() {
+      const plan = store.plan, L = plan.inputs.length, ftp = plan.inputs.ftp || plan.cpRef, secs = PYR.planGpx.sections(plan, { max: L < 40000 ? 8 : 12 });
+      const zone = (P) => PYR.physio.zoneIndex(P, ftp), ele = (s) => PYR.course.eleAt(plan.course, s);
+      const n = 200, E = Array.from({ length: n + 1 }, (_, i) => ele(L * i / n)), lo = Math.min(...E), span = Math.max(Math.max(...E) - lo, 60), y = (e) => (92 - 74 * (e - lo) / span).toFixed(1), x = (s) => (1000 * s / L).toFixed(1);
+      const area = (g) => { const pts = [g.a, ...Array.from({ length: n + 1 }, (_, i) => L * i / n).filter((s) => s > g.a && s < g.b), g.b]; return `M${x(g.a)} 100 ` + pts.map((s) => `L${x(s)} ${y(ele(s))}`).join(' ') + ` L${x(g.b)} 100Z`; };
+      D.clear($('#res-profil')).append(D.svg('svg', { viewBox: '0 0 1000 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, ...secs.map((g) => D.svg('path', { d: area(g), fill: PYR.map.HEAT[zone(g.P)] }))));
+      const list = D.clear($('#res-plan'));
+      for (const g of secs) {
+        const pct = g.grade * 100, dt = g.t1 - g.t0, z = zone(g.P), mid = Math.round((g.t0 + g.t1) / 2);
+        const go = () => { if (chart) chart.setHover(U.clamp(mid, 0, plan.n)); PYR.map.showHover((g.a + g.b) / 2); };
+        list.append(h('li', null, h('button', { type: 'button', style: { '--zone': PYR.map.HEAT[z] }, onmouseenter: go, onfocus: go, onclick: () => { const box = $('.stage'); if (!box.offsetParent) box.dispatchEvent(new CustomEvent('wattlas:montre', { bubbles: true })); requestAnimationFrame(() => { go(); if (window.matchMedia('(max-width: 900px)').matches) box.scrollIntoView({ block: 'start', behavior: 'smooth' }); }); } },
+          h('span', null, h('b', null, `Km ${U.fmt(g.a / 1000, 1)} à ${U.fmt(g.b / 1000, 1)}`), h('small', null, `${pct > 1.5 ? `montée à ${U.fmt(pct, 1)} %` : pct < -1.5 ? `descente à ${U.fmt(-pct, 1)} %` : 'plat'}, ${U.fmt((g.b - g.a) / Math.max(1, dt) * 3.6, 0)} km/h`)),
+          h('span', null, h('strong', null, `${Math.round(g.P / 5) * 5} W`), h('small', null, U.fmtDuration(dt))))));
+      }
     },
 
     renderSplits() {

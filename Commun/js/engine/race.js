@@ -424,14 +424,14 @@
     c.stopped = !!r.incident;
     // trajectoire : manuelle (le frein du joueur, pas de freinage automatique ; roulement ×3 hors de la chaussée), ou large (Course 3D)
     const man = !!(r.lat && r.lat.manual && !r.incident && !r.driven);
-    c.manual = man;
+    c.manual = man && !r.lat.guard;   // aide « Rester sur la route » (lat.guard) : le freinage automatique avant les virages, comme en trajectoire automatique
     c.brakeIn = r.human && !r.incident ? Math.min(1, Math.max(0, Number(r.brakeIn) || 0)) : 0; // le frein du joueur (Course 3D : bouton Freiner, F)
     c.vlimMul = 1;
     c.vLimArr = null;
     if (race.rules.grip && r.lat && !r.driven) tyres(race, r, c, d, man);
     if (r.lat && !man && !r.driven && st.t < (r.lat.slowUntil || 0)) c.vCap = Math.min(c.vCap, 8 / 3.6);
     if (man) {
-      if (Steer.zone(r.lat.y, Steer.edgeOf(race.course, st.s, r.lat.edgeMax)) !== 'road') c.crr *= 3;
+      if (!r.lat.guard && Steer.zone(r.lat.y, Steer.edgeOf(race.course, st.s, r.lat.edgeMax)) !== 'road') c.crr *= 3;
       if (st.t < (r.lat.slowUntil || 0)) c.vCap = Math.min(c.vCap, 8 / 3.6);
     } else if (r.lat && r.lat.linePref === 'wide' && !race.rules.grip) {
       // à l'extérieur du virage, le rayon est plus grand : on y passe un peu plus vite (le chemin est plus long, pathFactor)
@@ -525,6 +525,7 @@
       if (Math.min(Math.abs(o.lat.y - L.y), Math.abs(oy0 - py), Math.abs(oy0 - L.y), Math.abs(o.lat.y - py)) > 0.6) continue;
       if (race.rnd() < Steer.pileupRisk(v)) { incident(race, r, 'crash', 'pileup'); return; }
     }
+    if (man && L.guard && zn !== 'road') { L.y = Math.sign(L.y) * edge; L.vy = 0; if (L.y * L.psi > 0) L.psi = 0; L.offT = 0; return; }   // la route s'est rétrécie : l'aide y garde le vélo
     if (zn === 'road') { L.offT = 0; return; }
     if (zn === 'verge') {
       if (!r.staged && race.rnd() < Steer.vergeRisk(v)) { incident(race, r, 'crash', 'verge'); return; }
@@ -547,7 +548,7 @@
    */
   function tyres(race, r, c, d, man) {
     const L = r.lat, C = race.course, i = c.i, st = r.st;
-    const verge = man && Steer.zone(L.y, Steer.edgeOf(C, st.s, L.edgeMax)) !== 'road';
+    const verge = man && !L.guard && Steer.zone(L.y, Steer.edgeOf(C, st.s, L.edgeMax)) !== 'road';
     L.mu = Hd.mu(C, i, c, r.setup, verge);
     const dry = Hd.mu(C, i, null, null), k = Math.min(1, L.mu / dry);
     c.vLimArr = Hd.speedLimit(C);
