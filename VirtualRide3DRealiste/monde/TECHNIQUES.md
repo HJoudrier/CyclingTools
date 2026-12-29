@@ -497,6 +497,7 @@ Vecteurs de mouvement (`gMotion`) écrits pour corps, vélos, roues et drapeaux,
 | AgX | fait | | post/grade.js |
 | Courbe tonale cinématographique | fait | Pied et épaule de la courbe AgX, contraste propre à chaque ambiance | post/grade.js |
 | Étalonnage | fait | Huit ambiances (matin, midi, soir, nuit, couvert, pluie, orage, neige) mêlées sans rupture | post/grade.js |
+| Couleurs de l'épreuve | fait | Les 36 épreuves du World Tour ont chacune les leurs (Roubaix froide et terreuse, Giro doré…), réchauffées dans le dernier huitième de la course (2 à 10 km) ; posées sur l'ambiance de l'heure, sans la remplacer. Réaliste : la même table d'étalonnage, refaite une fois sur cinquante au long du final ; animé : la palette et la saturation. Rien de plus par image. Parcours personnel : image inchangée ; `ton=pr` dans l'adresse pour l'essayer | tons.js, post/grade.js, anime.js |
 | LUT | fait | 32 × 32 × 32, calculée par la carte graphique ; aucun fichier | post/grade.js |
 | Balance des blancs | fait | En kelvins, adaptation de Bradford | post/grade.js |
 | Exposition automatique | fait | Histogramme de 64 classes sur la carte graphique, moyenne écrêtée, adaptation asymétrique, immédiate à une coupe | post/exposure.js |

@@ -6,6 +6,7 @@
    Le sol et la route n'ont plus de textures : leurs plaques de couleur viennent de la carte des bruits (js/mat-lite.js), ce qui rend ce style
    plus rapide que le réaliste. Ciel : js/anime-sky.js ; coureurs : js/rider-facets.js. Moteur : le moteur léger, à toutes les qualités. */
 import * as THREE from 'three';
+import { tint, ton } from './tons.js';
 
 /* ---- palette */
 
@@ -54,15 +55,17 @@ const V3 = () => ({ value: new THREE.Vector3(1, 1, 1) });
 /** Uniformes communs du style, en unités de la scène. Les matériaux lisent les six premiers (avec le brouillard, js/atmosphere.js), le ciel tous. */
 export const animeU = { uAnSun: V3(), uAnAmb: V3(), uAnHaz: V3(), uAnGlow: V3(), uAnRim: V3(), uAnK: { value: 1 / 2500 } };
 export const skyU = { uAnTop: V3(), uAnLow: V3(), uAnGap: V3(), uAnCl: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, uAnNight: { value: 0 }, uAnE: { value: 1 } };
+/** Lu par l'image finale : saturation, avec celle de l'épreuve (js/tons.js). */
+export const finalU = { uSatA: { value: 1.16 } };
 let pal = paletteFor();
 
 /** Prend la palette du moment (js/atmosphere.js, à chaque image). */
-export function setPalette(s) { pal = paletteFor(s); pal.sky = s; return pal; }
+export function setPalette(s) { pal = tint(paletteFor(s)); pal.sky = s; finalU.uSatA.value = 1.16 * ton().sat; return pal; }
 /** Ce que l'image finale en lit (js/post/peint.js) : le ciel du moment et la lueur du soleil ; null dans une salle. */
 export const skyNow = () => (pal.sky ? Object.assign({ glow: pal.glow }, pal.sky) : null);
 
 /** Palette toute faite (js/hall-atmosphere.js : une salle n'a ni soleil ni météo). */
-export function usePalette(p) { pal = p; }
+export function usePalette(p) { pal = p; finalU.uSatA.value = 1.16; }
 
 /** Range la palette dans les uniformes, divisée par l'exposition k de l'image. */
 export function animeExpose(k) {
@@ -386,7 +389,7 @@ export const ANIME_WATER = /* glsl */`
 /** Traits de vitesse (sprint, descente rapide) : des coups de pinceau clairs qui rentrent du bord de l'image vers la route, redessinés douze fois
  *  par seconde ; le milieu de l'image reste vide. uFast : leur force (js/feel-core.js, speedLines) ; à 0, une comparaison par pixel. */
 export const ANIME_FAST = /* glsl */`
-uniform float uFast, uAspect, uTimeE;
+uniform float uFast, uAspect, uTimeE, uSatA;
 vec3 fastLines(vec3 c, vec2 uv) {
   vec2 p = (uv - vec2(0.5, 0.52)) * vec2(uAspect, 1.0); float r = length(p) / (0.5 * length(vec2(uAspect, 1.0)));
   if (r < 0.56) return c;
@@ -404,7 +407,7 @@ export const ANIME_FINAL = /* glsl */`
   c = peint(c, vUv);
   #endif
   c = 0.96 * c + 0.05 * texture(tHalo, vUv).rgb + 1.5 * vWide;
-  c = max(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.16), 0.0);
+  c = max(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, uSatA), 0.0);
   c = mix(c, 1.0 - 0.18 * exp(-(c - 0.82) / 0.18), step(0.82, c)); c = mix(c * 12.92, 1.055 * pow(max(c, 1e-5), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
   if (uFast > 0.01) c = fastLines(c, vUv);
 `;

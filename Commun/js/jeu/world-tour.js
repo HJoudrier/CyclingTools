@@ -170,6 +170,12 @@
     return !!(it && r && r.name === it.name);
   }
 
+  /** Épreuve de la partie en cours (« pr », « tdf »…), avec sa météo ou non : la vue 3D lui donne ses couleurs ; '' : un autre parcours. */
+  function raceId() {
+    const p = PYR.partie && PYR.partie.read(), q = p && parse(p.route), it = q && item(p.route), r = PYR.store && PYR.store.state && PYR.store.state.route;
+    return it && r && r.name === it.name ? q.key.replace(/-\d{4}(-\d+)?$/, '') : '';
+  }
+
   const wait = {};
   /** Lit le fichier d'une étape et la garde sur l'appareil (look : la regarder sans la choisir, celle de la partie reste gardée). Renvoie l'identifiant du parcours (promesse). */
   function load(key, look) {
@@ -187,5 +193,5 @@
     return wait[key];
   }
 
-  PYR.worldTour = { KEY, DIR, FINALS, MOIS, seasons, races, race, stageKey, lookup, playable, isTour, day, dates, kind, stageNo, sky, size, spark, title, decode, build, item, load, keep, parse, onRaceDay };
+  PYR.worldTour = { KEY, DIR, FINALS, MOIS, seasons, races, race, stageKey, lookup, playable, isTour, day, dates, kind, stageNo, sky, size, spark, title, decode, build, item, load, keep, parse, onRaceDay, raceId };
 })(globalThis.PYR = globalThis.PYR || {});

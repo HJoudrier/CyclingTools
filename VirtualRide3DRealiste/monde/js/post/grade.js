@@ -4,8 +4,9 @@
      - Courbe AgX (Troy Sobotka) : à luminance égale, une couleur très éclairée va doucement vers le blanc au lieu de virer (le maillot
        orange reste orange, le ciel garde son dégradé), là où ACES sature, durcit les ombres et tire l'orange vers le jaune.
      - Étalonnage : scénario des couleurs de la journée (GRADES), mêlé d'après la hauteur du soleil, le matin ou le soir, la couverture
-       nuageuse, la pluie et la neige. */
+       nuageuse, la pluie et la neige ; les couleurs de l'épreuve (js/tons.js) s'y ajoutent. */
 import * as THREE from 'three';
+import { ton, tonRev } from '../tons.js';
 
 const N = 32, EPS = 0.0014, MAX = 20;
 const LOG0 = Math.log2(EPS), LOGR = Math.log2(MAX + EPS) - LOG0;
@@ -131,10 +132,11 @@ export class Grade {
     const A = this.engine.atmo, c = this.cond;
     if (A) { c.sunY = A.sunDir.y; c.am = A.sunDir.x > 0; c.cover = A.cur.cover; c.storm = A.cur.storm || 0; c.rain = A.u.uRain.value; c.snow = A.u.uSnow.value; }
     gradeWeights(c, this.w);
-    let moved = false;
+    const race = ton();
+    let moved = this.rev !== tonRev();
     for (const k in GRADES) if (!(Math.abs(this.w[k] - this.last[k]) < 0.005)) moved = true;
     if (!moved) return;
-    Object.assign(this.last, this.w);
+    Object.assign(this.last, this.w); this.rev = tonRev();
     let K = 0, ev = 0, contrast = 0, sat = 0, eye = 0;
     const sh = this.u.uShadows.value.set(0, 0, 0), li = this.u.uLights.value.set(0, 0, 0);
     for (const k in GRADES) {
@@ -143,8 +145,9 @@ export class Grade {
       sh.x += w * g.shadows[0]; sh.y += w * g.shadows[1]; sh.z += w * g.shadows[2];
       li.x += w * g.lights[0]; li.y += w * g.lights[1]; li.z += w * g.lights[2];
     }
-    whiteBalance(K, this.u.uWB.value);
-    this.u.uLook.value.set(Math.pow(2, ev), contrast, sat, eye * EYE_GAIN[this.engine.Q.level]);
+    sh.set(sh.x * race.sh[0], sh.y * race.sh[1], sh.z * race.sh[2]); li.set(li.x * race.li[0], li.y * race.li[1], li.z * race.li[2]);
+    whiteBalance(K + race.k, this.u.uWB.value);
+    this.u.uLook.value.set(Math.pow(2, ev), contrast * race.con, sat * race.sat, eye * EYE_GAIN[this.engine.Q.level]);
     this.engine.draw(this.mat, this.rt);
   }
 }
