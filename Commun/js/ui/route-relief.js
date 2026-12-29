@@ -242,13 +242,13 @@
     return { climbs: climbs.length || tour ? climbs : null, sprints, bare: !!it.wt && !tour && !climbs.length };
   }
 
-  /** Drapeau planté au point (3, 45) : à damier pour l'arrivée, vert uni pour le départ. */
+  /** Drapeau planté au point (3, 45) : à damier pour l'arrivée, un fanion vert triangulaire pour le départ. */
   function flagSvg(kind) {
     const COLS = 6, ROWS = 4, cw = 28 / COLS, rh = 20 / ROWS, wave = (c) => 1.6 * Math.sin(c / COLS * Math.PI * 1.7), pt = (c, r) => `${(3 + c * cw).toFixed(1)} ${(3 + r * rh + wave(c)).toFixed(1)}`;
     const line = (r, back) => { const l = Array.from({ length: COLS + 1 }, (_, c) => pt(c, r)); return (back ? l.reverse() : l).join('L'); };
     let dark = '';
     if (kind === 'fin') for (let c = 0; c < COLS; c++) for (let r = 0; r < ROWS; r++) if ((c + r) % 2 === 0) dark += `M${pt(c, r)}L${pt(c + 1, r)}L${pt(c + 1, r + 1)}L${pt(c, r + 1)}Z`;
-    return `<svg viewBox="0 0 34 46" aria-hidden="true"><path class="hampe" d="M3 2V45"/><path class="toile ${kind}" d="M${line(0)}L${line(ROWS, true)}Z"/>${dark ? `<path class="damier" d="${dark}"/>` : ''}</svg>`;
+    return `<svg viewBox="0 0 34 46" aria-hidden="true"><path class="hampe" d="M3 2V45"/><path class="toile ${kind}" d="${kind === 'fin' ? `M${line(0)}L${line(ROWS, true)}Z` : 'M3 3Q17 6 31 13Q17 20 3 23Z'}"/>${dark ? `<path class="damier" d="${dark}"/>` : ''}</svg>`;
   }
 
   /** Ce qui est posé sur la maquette, le plus important d'abord : arrivée et départ (flag : un drapeau, sans texte), puis les côtes les plus dures et les sprints ; tag : la pastille (S, 4 à 1, HC) ; from (m) : ton départ, et ce qui est avant passe à la fin, en gris. */
