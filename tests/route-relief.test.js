@@ -72,7 +72,8 @@ test('course raccourcie : la maquette reste entière, grise avant le départ cho
   const climbs = [{ km: 70, cat: 1, name: 'Avant' }, { km: 90, cat: 3, name: 'Après' }], names = (f) => R.marks(G, climbs, f).map((m) => m.name + (/passe/.test(m.cls) ? '*' : ''));
   assert.deepEqual(names(0).filter((n) => !/épart|Arr/.test(n)), ['Avant', 'Après']);
   assert.deepEqual(names(from), ['Arrivée', 'Ton départ', 'Après', 'Avant*', 'Départ de la course*']);
-  const go = R.marks(G, climbs, from)[1]; assert.ok(Math.abs(go.i * T.step - from) <= T.step); assert.match(go.say, /^à 20 km/);
+  assert.deepEqual(R.marks(G, climbs, from).filter((m) => m.flag).map((m) => m.flag), ['fin', 'debut', 'debut']); assert.ok(R.marks(G, climbs, 0).every((m) => !m.flag === !!m.say), 'un drapeau n’a pas de texte');
+  const go = R.marks(G, climbs, from)[1]; assert.ok(Math.abs(go.i * T.step - from) <= T.step);
 });
 
 test('cartes des parcours : le profil gris et la suite se rejoignent, sans trou ni chevauchement ; toutes les étapes tiennent dans la carte', () => {

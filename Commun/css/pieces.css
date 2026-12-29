@@ -28,7 +28,12 @@
 .repere.sprint { background: #1d7f40; color: #fff; } .repere.kom { background: #fff; color: #c81e1e; box-shadow: inset 0 0 0 1.5px #d62828; }
 .relief-noms .repere { margin-right: 5px; vertical-align: 1px; } .relief-noms span { z-index: 1; } .relief-noms .court { z-index: 0; padding: 0; background: none; } .relief-noms .court .repere { margin: 0; } .relief-noms .court b { font-size: 0; } .relief-noms .court small { display: none; } .relief-noms .court::after { top: 100%; bottom: auto; width: 1.5px; height: var(--tige, 8px); }
 .relief-noms .passe .repere { background: #a5a2b8; color: #251f3e; box-shadow: none; }
-.relief-noms .debut { background: #1d6b35; } .relief-noms .fin { background: #b01f1f; }
+/* départ et arrivée : un drapeau planté sur la route, triangulaire et vert ou à damier ; la catégorie d'une arrivée au sommet se met sous la toile */
+.relief-noms .drapeau.drapeau { z-index: 2; display: block; width: 38px; padding: 0; background: none; } .relief-noms .drapeau::after { display: none; }
+.drapeau svg { display: block; width: 100%; overflow: visible; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .6)); } .drapeau.gauche svg { transform: scaleX(-1); }
+.drapeau .hampe { stroke: #fff; stroke-width: 2.2; stroke-linecap: round; } .drapeau .toile { stroke: #fff; stroke-width: 1.2; stroke-linejoin: round; } .drapeau .debut { fill: #1fa34a; } .drapeau .fin { fill: #fff; } .drapeau .damier { fill: #14121f; }
+.drapeau.passe .debut { fill: #8b8996; } .drapeau.passe :is(.hampe, .toile) { stroke: #d5d3df; }
+.relief-noms .drapeau .repere { position: absolute; left: 8px; bottom: 0; margin: 0; } .relief-noms .drapeau.gauche .repere { left: auto; right: 8px; }
 
 /* une page par-dessus l'écran : trois colonnes, deux sur un téléphone couché, une debout */
 .page-filtres { width: min(1180px, 94vw); height: min(780px, 92dvh); max-width: none; max-height: none; margin: auto; padding: 0; border: 0; border-radius: 22px; background: #251f3e; color: #fff; font: inherit; overflow: hidden; }

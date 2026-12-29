@@ -215,8 +215,6 @@
     root.add(new T.Mesh(rim, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })), new T.Mesh(top, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })));
     const ghost = new T.Mesh(top, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, transparent: true, opacity: 0.4, depthWrite: false, depthFunc: T.GreaterDepth })); ghost.renderOrder = 2;
     root.add(ghost);
-    const ball = (i, color) => { const m = new T.Mesh(new T.SphereGeometry(0.13, 18, 12), new T.MeshBasicMaterial({ color })); m.position.set(P[i][0], P[i][1] + 0.08, P[i][2]); root.add(m); return m; };
-    const go = ball(0, 0x2e9e4f); ball(R.n - 1, 0xd62828);
     /** Une boule par sprint (verte) ou côte (blanche à cœur rouge), même quand son nom n'a pas la place de s'afficher. */
     const pins = new T.Group(); root.add(pins);
     function pin(ms) {
@@ -226,14 +224,13 @@
         dot(0.1, 0.07, past ? 0x8b8996 : s ? TINT.s : TINT.kom); if (!s && !past) dot(0.078, 0.105, 0xd62828);
       }
     }
-    /** Colorie la route pour un départ à `from` mètres, et y pose la boule verte. */
+    /** Colorie la route pour un départ à `from` mètres. */
     function cut(from) {
       for (const [g, of] of [[top, (i) => roadColor(R, i, from)], [rim, (i) => (from > 0 && i * R.step < from ? [0.72, 0.73, 0.78] : [1, 1, 1])]]) {
         const a = g.attributes.color, SIDE = a.count / R.n;
         for (let i = 0; i < R.n; i++) { const c = of(i); C.setRGB(c[0], c[1], c[2]); if (T.SRGBColorSpace && C.convertSRGBToLinear) C.convertSRGBToLinear(); for (let k = 0; k < SIDE; k++) a.setXYZ(i * SIDE + k, C.r, C.g, C.b); }
         a.needsUpdate = true;
       }
-      const p = P[clamp(Math.round(from / R.step), 0, R.n - 1)]; go.position.set(p[0], p[1] + 0.08, p[2]);
     }
     return { root, tex, P, cut, pin, G, w: F.w * K, d: F.d * K, h: y(G.hi) };
   }
@@ -245,19 +242,26 @@
     return { climbs: climbs.length || tour ? climbs : null, sprints, bare: !!it.wt && !tour && !climbs.length };
   }
 
-  /** Les noms posés sur la maquette, les plus importants d'abord : arrivée, départ, puis les côtes les plus dures et les sprints ; tag : la pastille (S, 4 à 1, HC) ; from (m) : ton départ, et ce qui est avant passe à la fin, en gris. */
+  /** Drapeau planté au point (3, 45) : à damier pour l'arrivée, un fanion vert triangulaire pour le départ. */
+  function flagSvg(kind) {
+    const COLS = 6, ROWS = 4, cw = 28 / COLS, rh = 20 / ROWS, wave = (c) => 1.6 * Math.sin(c / COLS * Math.PI * 1.7), pt = (c, r) => `${(3 + c * cw).toFixed(1)} ${(3 + r * rh + wave(c)).toFixed(1)}`;
+    const line = (r, back) => { const l = Array.from({ length: COLS + 1 }, (_, c) => pt(c, r)); return (back ? l.reverse() : l).join('L'); };
+    let dark = '';
+    if (kind === 'fin') for (let c = 0; c < COLS; c++) for (let r = 0; r < ROWS; r++) if ((c + r) % 2 === 0) dark += `M${pt(c, r)}L${pt(c + 1, r)}L${pt(c + 1, r + 1)}L${pt(c, r + 1)}Z`;
+    return `<svg viewBox="0 0 34 46" aria-hidden="true"><path class="hampe" d="M3 2V45"/><path class="toile ${kind}" d="${kind === 'fin' ? `M${line(0)}L${line(ROWS, true)}Z` : 'M3 3Q17 6 31 13Q17 20 3 23Z'}"/>${dark ? `<path class="damier" d="${dark}"/>` : ''}</svg>`;
+  }
+
+  /** Ce qui est posé sur la maquette, le plus important d'abord : arrivée et départ (flag : un drapeau, sans texte), puis les côtes les plus dures et les sprints ; tag : la pastille (S, 4 à 1, HC) ; from (m) : ton départ, et ce qui est avant passe à la fin, en gris. */
   const RANK = { hc: 0, 1: 1, s: 1.5, 2: 2, 3: 3, 4: 4 }, TINT = { s: 0x1d9a4a, kom: 0xffffff };
   function marks(G, given, from = 0, sprints = []) {
     const { R } = G, climbs = given || PYR.classif.findClimbs(R.alt, R.step).filter((c) => c.cat).map((c) => ({ km: c.end / 1000, cat: c.cat })), last = R.n - 1, at_ = (km) => clamp(Math.round(km * 1000 / R.step), 0, last), m = (i) => `${PYR.util.fmt(R.alt[i])} m`, out = [];
-    if (from > 0) out.push({ i: last, name: 'Arrivée', say: m(last), cls: 'fin' }, { i: at_(from / 1000), name: 'Ton départ', say: `à ${PYR.util.fmt((R.length - from) / 1000)} km de l’arrivée`, cls: 'debut' });
-    else if (Math.hypot(R.x[0] - R.x[last], R.z[0] - R.z[last]) < 0.02 * R.length) out.push({ i: 0, name: 'Départ et arrivée', say: m(0), cls: 'fin' });
-    else out.push({ i: last, name: 'Arrivée', say: m(last), cls: 'fin' }, { i: 0, name: 'Départ', say: m(0), cls: 'debut' });
+    out.push({ i: last, name: 'Arrivée', flag: 'fin', cls: 'drapeau' }, { i: at_(from / 1000), name: from > 0 ? 'Ton départ' : 'Départ', flag: 'debut', cls: 'drapeau' });
     for (const c of climbs.concat(sprints.map((s) => Object.assign({}, s, { cat: 's' }))).sort((a, b) => RANK[a.cat] - RANK[b.cat])) {
       const i = at_(c.km), s = c.cat === 's', tag = s ? 'S' : String(c.cat).toUpperCase();
-      if (i >= last * 0.985) { if (!s && !out[0].tag) out[0].tag = tag; continue; }          // un sommet à l'arrivée : sa catégorie se lit sur l'arrivée
+      if (i >= last * 0.985) { if (!s && !out[0].tag) out[0].tag = tag; continue; }          // un sommet à l'arrivée : sa pastille se met sous le drapeau
       out.push({ i, tag, name: c.name || (s ? 'Sprint' : PYR.classif.catOf(c.cat).name.replace(/^h/, 'H')), say: s ? `sprint, km ${PYR.util.fmt(c.km)}` : m(i), cls: (s ? 'sprint' : 'cote') + (i * R.step < from ? ' passe' : '') });
     }
-    if (from > 0) { out.sort((a, b) => /passe/.test(a.cls) - /passe/.test(b.cls)); out.push({ i: 0, name: 'Départ de la course', say: m(0), cls: 'passe' }); }
+    if (from > 0) { out.sort((a, b) => /passe/.test(a.cls) - /passe/.test(b.cls)); out.push({ i: 0, name: 'Départ de la course', flag: 'debut', cls: 'drapeau passe' }); }
     return out;
   }
 
@@ -278,9 +282,10 @@
       if (N.from === from) return;
       N.from = from; N.cut(from); names.replaceChildren(); N.marks = marks(N.G, V.x.climbs, from, V.x.sprints); if (V.x.bare) for (const m of N.marks) m.tag = ''; N.pin(N.marks); V.dirty = true;
       for (const m of N.marks) {
-        const s = m.el = document.createElement('span'), b = document.createElement('b'), i = document.createElement('small'); s.className = m.cls; b.textContent = m.name; i.textContent = m.say;
-        if (m.tag) { const t = document.createElement('em'); t.className = 'repere ' + (m.tag === 'S' ? 'sprint' : 'kom'); t.textContent = m.tag; b.prepend(t); }
-        s.append(b, i); names.append(s);
+        const s = m.el = document.createElement('span'), t = m.tag ? document.createElement('em') : ''; s.className = m.cls; names.append(s);
+        if (t) { t.className = 'repere ' + (m.tag === 'S' ? 'sprint' : 'kom'); t.textContent = m.tag; }
+        if (m.flag) { s.setAttribute('role', 'img'); s.setAttribute('aria-label', m.name); s.innerHTML = flagSvg(m.flag); s.append(t); continue; }
+        const b = document.createElement('b'), i = document.createElement('small'); b.append(t, m.name); i.textContent = m.say; s.append(b, i);
       }
     }
     const drop = () => { if (!V.now) return; scene.remove(V.now.root); V.now.root.traverse((x) => { if (x.geometry) x.geometry.dispose(); if (x.material) x.material.dispose(); }); V.now.tex.dispose(); V.now = null; names.replaceChildren(); };
@@ -293,25 +298,40 @@
       cam.position.set(Math.sin(V.az) * Math.cos(V.el) * dist, up + Math.sin(V.el) * dist, Math.cos(V.az) * Math.cos(V.el) * dist); cam.lookAt(0, up, 0); cam.updateMatrixWorld();
       return true;
     }
-    /** Au-dessus de leur point, sans se toucher ni sortir de la place libre : le départ et l'arrivée, puis la pastille de chaque sprint et de chaque côte (au bout d'une tige s'il le faut), puis leurs noms, les plus importants d'abord. */
+    /** Au-dessus de leur point, sans se toucher ni sortir de la place libre : le départ et l'arrivée, par leur drapeau, puis la pastille de chaque sprint et de chaque côte (au bout d'une tige s'il le faut), puis leurs noms, les plus importants d'abord. */
     function label() {
-      const W = box.clientWidth, H = box.clientHeight, r = o.region(), used = new Map(), all = V.now.marks, ends = (m) => /debut|fin/.test(m.cls);
+      const W = box.clientWidth, H = box.clientHeight, r = o.region(), used = new Map(), all = V.now.marks, touch = (m, b) => [...used].some(([n, u]) => n !== m && b[0] < u[2] + 3 && b[2] > u[0] - 3 && b[1] < u[3] + 2 && b[3] > u[1] - 2),
+        free = (b) => b[0] > r.x - 8 && b[2] < r.x + r.w + 8 && b[1] > r.y - 6 && b[3] < r.y + r.h + 8;
       const place = (m, short, lift = 0) => {
         const k = short ? 'court' : 'long', d = m[k] || (m.el.classList.toggle('court', short), m[k] = [m.el.offsetWidth, m.el.offsetHeight]), up = (short ? 9 : 14) + lift;
         const b = [m.x - d[0] / 2, m.y - d[1] - up, m.x + d[0] / 2, m.y - 4 - lift];
-        if (!(b[0] > r.x - 8 && b[2] < r.x + r.w + 8 && b[1] > r.y - 6 && b[3] < r.y + r.h + 8)) return false;
-        for (const [n, u] of used) if (n !== m && b[0] < u[2] + 3 && b[2] > u[0] - 3 && b[1] < u[3] + 2 && b[3] > u[1] - 2) return false;
+        if (!free(b) || touch(m, b)) return false;
         used.set(m, b); m.short = short; m.up = up;
         return true;
       };
-      for (const m of all) { const p = V.now.P[m.i]; v3.set(p[0], (p[1] + 0.12) * V.up, p[2]).project(cam); m.x = (v3.x + 1) / 2 * W; m.y = (1 - v3.y) / 2 * H; }
-      for (const m of all) if (ends(m)) place(m, false);
-      for (const m of all) if (m.tag && !used.has(m)) [0, 14, 28, 42, 56, 70].some((lift) => place(m, true, lift));
-      let full = all.filter((m) => used.has(m) && !m.short).length;
-      for (const m of all) if (full < o.most() && !(used.has(m) && !m.short) && place(m, false)) full++;
+      /** Un drapeau a le pied sur son point et flotte à droite, ou à gauche s'il gêne. Rend sa place : la toile, et la pastille qu'elle abrite ; le bas de la hampe ne gêne personne. */
+      const cloth = (m, left) => {
+        const w = m.w || (m.w = m.el.offsetWidth), t = m.h || (m.h = m.el.offsetHeight), foot = w * 3 / 34, x = left ? m.x - w + foot : m.x - foot, y = m.y - t;
+        return { left, at: [x, y], b: [x, y, x + w, m.tag ? m.y : y + t * 0.55] };
+      };
+      const plant = (m, q) => { used.set(m, q.b); m.left = q.left; m.at = q.at; }, sides = (m) => [cloth(m, false), cloth(m, true)].filter((q) => free(q.b));
+      /** Arrivée et départ, toujours là tous les deux : trop proches, ils se tournent le dos. */
+      const pair = (a, z) => {
+        const p = sides(a)[0], q = p && (used.set(a, p.b), sides(z).find((s) => !touch(z, s.b)));
+        if (p && q) { plant(a, p); plant(z, q); return; }
+        used.clear();
+        for (const [m, left] of [[a, a.x < z.x], [z, a.x >= z.x]]) { const s = cloth(m, left), o = sides(m); if (free(s.b)) plant(m, s); else if (o.length) plant(m, o[0]); }
+      };
+      for (const m of all) { const p = V.now.P[m.i]; v3.set(p[0], (p[1] + (m.flag ? 0.05 : 0.12)) * V.up, p[2]).project(cam); m.x = (v3.x + 1) / 2 * W; m.y = (1 - v3.y) / 2 * H; }
+      pair(all[0], all[1]);
+      for (const m of all) if (m.tag && !m.flag) [0, 14, 28, 42, 56, 70].some((lift) => place(m, true, lift));
+      for (const m of all) if (m.flag && /passe/.test(m.cls)) { const q = sides(m).find((s) => !touch(m, s.b)); if (q) plant(m, q); }
+      let full = 0;
+      for (const m of all) if (!m.flag && full < o.most() && place(m, false)) full++;
       for (const m of all) {
-        const b = used.get(m); m.el.classList.toggle('vu', !!b); if (!b) continue;
-        m.el.classList.toggle('court', m.short); m.el.style.setProperty('--tige', m.up + 'px'); m.el.style.transform = `translate(${b[0].toFixed(1)}px, ${b[1].toFixed(1)}px)`;
+        const b = used.get(m), at = m.flag ? m.at : b; m.el.classList.toggle('vu', !!b); if (!b) continue;
+        if (m.flag) m.el.classList.toggle('gauche', m.left); else { m.el.classList.toggle('court', m.short); m.el.style.setProperty('--tige', m.up + 'px'); }
+        m.el.style.transform = `translate(${at[0].toFixed(1)}px, ${at[1].toFixed(1)}px)`;
       }
     }
     function draw(t) {

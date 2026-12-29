@@ -193,7 +193,7 @@ body { overflow: hidden; }
   .maquette .choix { padding-top: 0; } .maquette .choix h1 { display: none; } .maquette .choix > p { margin: 0 0 8px; }
   .maquette-prete .fond::after { background: linear-gradient(0deg, rgba(var(--nuit), .94) 22%, rgba(var(--nuit), 0) 56%); }
   .relief.vrai::after { display: none; }
-  .relief-noms span { padding: 2px 7px 3px; } .relief-noms b { font-size: 12px; } .relief-noms small { font-size: 11px; }
+  .relief-noms span { padding: 2px 7px 3px; } .relief-noms .drapeau.drapeau { width: 32px; } .relief-noms b { font-size: 12px; } .relief-noms small { font-size: 11px; }
 }
 
 /* coureurs : un carrousel de fiches, celle du milieu en avant */
