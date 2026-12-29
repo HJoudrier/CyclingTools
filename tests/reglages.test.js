@@ -116,11 +116,14 @@ test('l’engrenage des réglages : une icône nommée, dans la bannière de tou
   for (const [, file] of read('Commun/js/roue.js').matchAll(/\['\w+', '([\w/-]+\.js)'\]/g)) assert.ok(fs.existsSync(path.join(ROOT, 'Commun/js', file)), file);
 });
 
-test('Dropbox : un onglet à part, le même dans l\'écran de jeu et sur les autres pages, et plus rien dans « Partie »', async () => {
-  const saved = ['dom', 'partie', 'cloud', 'libCache', 'reglagesVue', 'storageNs', 'appId'].map((k) => [k, PYR[k]]), calls = [], told = [], sent = [];
+test('Données : un onglet à part, cet appareil puis le cloud (Dropbox), le même dans l\'écran de jeu et sur les autres pages, et plus rien dans « Partie »', async () => {
+  const saved = ['dom', 'partie', 'cloud', 'libCache', 'reglagesVue', 'stockage', 'storageNs', 'appId'].map((k) => [k, PYR[k]]), calls = [], told = [], sent = [];
   const h = (tag, attrs, ...kids) => ({ tag, attrs: attrs || {}, kids: kids.flat().filter(Boolean) });
   const st = { connected: false, busy: false, error: '', lastSync: 0 };
-  PYR.dom = { h }; PYR.partie = { STYLES: { anime: { name: 'Animé' } } };
+  const screen = { kids: null, replaceChildren(...k) { this.kids = k; } };
+  PYR.dom = { h: (...a) => { const e = h(...a); e.childNodes = e.kids; return e; }, $$: (q) => (q.includes('"bases"') ? [screen] : []) };
+  PYR.stockage = { size: (n) => n + ' o', measure: async () => ({ local: { count: 2, bytes: 30 }, bases: [{ say: 'Cartes', read: true, count: 3, bytes: 500 }, { say: 'Photos', read: true, count: 0, bytes: 0 }, { say: 'Figures', read: false }], usage: 900, quota: 5000, kept: false }) };
+  PYR.partie = { STYLES: { anime: { name: 'Animé' } } };
   PYR.cloud = { status: () => Object.assign({}, st), login: async (back) => { calls.push('login ' + back); }, logout: () => { calls.push('logout'); st.connected = false; }, sync: async (only) => { calls.push('sync ' + only); } };
   PYR.libCache = { refresh: async () => { calls.push('refresh'); return 'ok'; } };
   const win = globalThis.window, nav = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
@@ -128,25 +131,47 @@ test('Dropbox : un onglet à part, le même dans l\'écran de jeu et sur les aut
   try {
     new Function(read('Commun/js/jeu/reglages-vue.js'))();
     const v = PYR.reglagesVue({ p: () => ({ style: 'anime' }), set() {}, vrOk: () => false, render() {}, tell: (t) => told.push(t), back: () => 'ici' });
-    const at = v.view('dropbox'); assert.equal(at.sub, 'dropbox'); assert.deepEqual(at.views.at(-1), ['dropbox', 'Dropbox']);
-    assert.deepEqual(at.list.map((x) => x.id), ['relier']); await at.list[0].act(); assert.equal(calls.pop(), 'login ici');
-    st.error = 'Connexion refusée.'; assert.equal(v.view('dropbox').list[0].say, 'Connexion refusée.');
+    const at = v.view('donnees'), cloud = (l) => l.slice(l.findIndex((x) => x.head === 'Cloud') + 1); assert.equal(at.sub, 'donnees'); assert.deepEqual(at.views.at(-1), ['donnees', 'Données']);
+    assert.deepEqual(at.list.map((x) => x.head || x.id), ['Sur cet appareil', 'place', 'local', 'bases', 'Cloud', 'relier']); assert.match(at.list[1].say, /Mesure/);
+    await new Promise((ok) => setTimeout(ok, 0)); assert.equal(screen.kids[1].kids[0], '500 o');      // la ligne à l'écran se complète sur place
+    const on = v.view('donnees').list; assert.equal(on[1].value, '900 o'); assert.match(on[1].say, /5000 o.*peut effacer ces données/); assert.deepEqual(on[3].lines, [['Cartes', '3 éléments · 500 o'], ['Photos', 'vide'], ['Figures', 'illisible']]);
+    await cloud(at.list)[0].act(); assert.equal(calls.pop(), 'login ici');
+    st.error = 'Connexion refusée.'; assert.equal(cloud(v.view('donnees').list)[0].say, 'Connexion refusée.');
     Object.assign(st, { connected: true, error: '', lastSync: Date.UTC(2026, 11, 28, 12) });
-    let l = v.view('dropbox').list; assert.deepEqual(l.map((x) => x.id), ['actualiser', 'quitter']); assert.match(l[0].say, /Dernière mise à jour : 28 décembre/);
+    let l = cloud(v.view('donnees').list); assert.deepEqual(l.map((x) => x.id), ['actualiser', 'quitter', 'fichiers']); assert.match(l[0].say, /Dernière mise à jour : 28 décembre/);
     // qui envoie, qui relit : Pace Your Ride dans les deux sens, ses pages d'édition envoient seulement, les autres relisent et préviennent la page
     PYR.storageNs = 'paceyourride'; PYR.appId = 'pro-home'; await l[0].act(); assert.equal(calls.pop(), 'sync false');
     PYR.appId = 'pro'; await l[0].act(); assert.equal(calls.pop(), 'sync true'); assert.equal(sent.length, 0);
     PYR.storageNs = 'paceyourride.jouer'; PYR.appId = 'jouer'; await l[0].act(); assert.equal(calls.pop(), 'refresh'); assert.deepEqual(sent, ['pyr:kv paceyourride.library.v1']);
     PYR.libCache.refresh = async () => 'vide'; await l[0].act(); assert.match(told.pop(), /rien/);
     // pendant un échange, le bouton ne relance rien
-    st.busy = true; l = v.view('dropbox').list; const b = v.row(l[0]).kids[1].kids[0]; calls.length = 0; b.attrs.onclick(); assert.equal(b.attrs['aria-disabled'], 'true'); assert.equal(calls.length, 0);
-    st.busy = false; v.view('dropbox').list[1].act(); assert.equal(calls.pop(), 'logout');
+    st.busy = true; l = cloud(v.view('donnees').list); const b = v.row(l[0]).kids[1].kids[0]; calls.length = 0; b.attrs.onclick(); assert.equal(b.attrs['aria-disabled'], 'true'); assert.equal(calls.length, 0);
+    st.busy = false; cloud(v.view('donnees').list)[1].act(); assert.equal(calls.pop(), 'logout');
   } finally { for (const [k, x] of saved) { if (x === undefined) delete PYR[k]; else PYR[k] = x; } globalThis.window = win; if (nav) Object.defineProperty(globalThis, 'navigator', nav); }
   assert.doesNotMatch(read('Jouer/jouer.js'), /Relier Dropbox|id: 'dropbox'/);
   assert.doesNotMatch(read('Commun/js/roue.js'), /\['Dropbox'/);
 });
 
+test('onglets des réglages : une icône devant chaque nom, le même dessin dans l\'écran de jeu et sur les autres pages', () => {
+  const src = read('Commun/js/jeu/reglages-vue.js'), list = (re) => [...src.match(re)[1].matchAll(/(?:^|\[|\n\s*)'?(\w+)'?(?:, '|: \[')/g)].map((m) => m[1]);
+  assert.deepEqual(list(/const ICONS = \{([\s\S]*?)\n {2}\};/), list(/const VIEWS = \[(.*)\];/));
+  assert.match(src, /'aria-hidden': 'true'[\s\S]*?h\('span', null, name\)/);
+  assert.match(read('Commun/js/roue.js'), /S\.vue\.tab\(id, name\)/); assert.match(read('Jouer/jouer-reglages.js'), /V\.tab\(id, name\)/);
+});
+
 test('page de la course : les réglages passent par son propre état', () => {
   mem.clear(); const seen = []; PYR.storageNs = 'paceyourride.jeu3dr'; PYR.store = { state: { ui: { hudDist: 'done' } }, set: (...a) => seen.push(a) };
   try { assert.equal(R.get('ui.hudDist'), 'done'); R.set('ui.hudDist', 'rest'); assert.deepEqual(seen, [['ui.hudDist', 'rest']]); PYR.storageNs = 'paceyourride'; assert.notEqual(R.get('ui.hudDist'), 'done', 'une autre page lit l’enregistrement'); } finally { delete PYR.store; delete PYR.storageNs; }
+});
+
+test('stockage : une base absente n\'est pas créée, les tailles se lisent', async () => {
+  const { size, weight, BASES } = (new Function(read('Commun/js/core/stockage.js'))(), PYR.stockage);
+  assert.equal(size(0), '0\u00a0octet'); assert.equal(size(12345), '12\u00a0Ko'); assert.equal(size(3.44e6), '3,4\u00a0Mo'); assert.equal(size(2e9), '2\u00a0Go');
+  assert.equal(weight({ a: 'xyz', b: new Float32Array(4), c: [1, 2] }), 3 + 3 + 16 + 16);
+  // chaque base ouverte par le site est dans la liste
+  for (const [f, name] of [['Commun/js/core/kv.js', 'pyr-kv'], ['Commun/js/ui/map-tile.js', 'paceyourride-tiles'], ['Commun/js/ui/pro-photo.js', 'paceyourride-photos'], ['VirtualRide3DRealiste/monde/js/figure-store.js', 'pyr.realiste.figures']]) { assert.ok(read(f).includes(`'${name}'`), f); assert.ok(BASES.some((b) => b[0] === name), name); }
+  let aborted = 0; const saved = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
+  Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: { open() { const r = { transaction: { abort() { aborted++; r.onerror(); } } }; setTimeout(() => r.onupgradeneeded(), 0); return r; } } });
+  try { const m = await PYR.stockage.measure(); assert.equal(aborted, BASES.length); assert.ok(m.bases.every((b) => b.read && b.count === 0)); }
+  finally { if (saved) Object.defineProperty(globalThis, 'indexedDB', saved); else delete globalThis.indexedDB; }
 });

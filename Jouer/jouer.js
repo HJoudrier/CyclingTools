@@ -642,7 +642,7 @@
     render();
     if (navigator.xr && navigator.xr.isSessionSupported) navigator.xr.isSessionSupported('immersive-vr').then((ok) => { S.vrOk = ok; if (S.tab === 'reglages') render(); }, () => { S.vrOk = false; });
     else S.vrOk = false;
-    PYR.cloud.onChange(() => { if (S.tab === 'reglages' && S.sub === 'dropbox' && !S.frame) render(); });
+    PYR.cloud.onChange(() => { if (S.tab === 'reglages' && S.sub === 'donnees' && !S.frame) render(); });
     if (PYR.cloud.status().connected) C.refresh().then(reread, () => {});
     if (new URLSearchParams(location.search).get('ouvre')) history.replaceState(null, '', location.pathname);
   }

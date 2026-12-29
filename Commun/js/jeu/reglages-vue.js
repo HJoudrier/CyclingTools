@@ -1,13 +1,22 @@
 /* author : Hugo Joudrier-Faure */
 /* Wattlas — les réglages du jeu à l'écran : tout ce que règlent les menus de la course se règle aussi ici, avant de partir (reglages.js : une seule valeur pour les deux).
- * Six vues : Affichage (casque VR, style, qualité, caméra, éléments à l'écran), Pilotage, Temps, Son, Partie, propre à chaque page, et Dropbox (relier, mettre à
- * jour, quitter), la même partout. Commun à l'écran de jeu
+ * Six vues : Affichage (casque VR, style, qualité, caméra, éléments à l'écran), Pilotage, Temps, Son, Partie, propre à chaque page, et Données (la place prise sur
+ * cet appareil, core/stockage.js ; le cloud : relier Dropbox, mettre à jour, quitter), la même partout. Commun à l'écran de jeu
  * (Jouer/jouer-reglages.js) et à la fenêtre qu'ouvre l'engrenage des autres pages (Commun/js/roue.js). */
 (function (PYR) {
   'use strict';
 
   const D = PYR.dom, { h } = D, R = PYR.reglages, P = PYR.partie;
-  const VIEWS = [['affichage', 'Affichage'], ['pilotage', 'Pilotage'], ['temps', 'Temps'], ['son', 'Son'], ['partie', 'Partie'], ['dropbox', 'Dropbox']];
+  const VIEWS = [['affichage', 'Affichage'], ['pilotage', 'Pilotage'], ['temps', 'Temps'], ['son', 'Son'], ['partie', 'Partie'], ['donnees', 'Données']];
+  /** Le dessin de chaque onglet, au trait comme les autres icônes : écran, guidon de route, horloge, haut-parleur (celui de la course), drapeau, et le cylindre des bases de données. */
+  const ICONS = {
+    affichage: ['M3 4h18v12H3z', 'M12 16v4M8 20h8'],
+    pilotage: ['M12 4v4M5.5 8h13', 'M5.5 8A3.5 3.5 0 0 0 2 11.5V16a2.5 2.5 0 0 0 5 0', 'M18.5 8a3.5 3.5 0 0 1 3.5 3.5V16a2.5 2.5 0 0 1-5 0'],
+    temps: ['M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18', 'M12 7v5l3.5 2'],
+    son: ['M4 9v6h4l5 4V5L8 9z', 'M16 9a4 4 0 0 1 0 6', 'M18.5 6.5a8 8 0 0 1 0 11'],
+    partie: ['M5 21V4', 'M5 4h13l-3 4 3 4H5'],
+    donnees: ['M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3z', 'M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6', 'M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3'],
+  };
   const PHONE = '(max-width: 900px), (max-width: 950px) and (max-height: 520px) and (orientation: landscape)';       // le même écran de téléphone que dans la course (hud-piste.js)
   const is = (q) => !!(window.matchMedia && window.matchMedia(q).matches);
 
@@ -23,7 +32,28 @@
     }
     const all = () => own().concat(R.list({ piste: !!x.p().piste, phone: is(PHONE), touch: is('(pointer: coarse)'), vibrate: typeof navigator.vibrate === 'function', trainer: x.p().source === 'trainer' }));
 
-    /* ---------- Dropbox (core/cloud.js) ---------- */
+    /* ---------- Données, sur cet appareil (core/stockage.js) ---------- */
+
+    const T = PYR.stockage, M = { got: null, busy: false }, many = (n, mot) => `${n.toLocaleString('fr-FR')} ${mot}${n > 1 ? 's' : ''}`;
+    function device() {
+      const m = M.got, wait = 'Mesure en cours…', info = (id, name, say, value, lines) => ({ sec: 'donnees', id, kind: 'info', name, say, value, lines });
+      const place = !m ? wait : (m.quota ? `Le navigateur accorde jusqu’à ${T.size(m.quota)}. ` : '') + (m.kept ? 'Il n’effacera pas ces données de lui-même.' : m.kept === false ? 'Il peut effacer ces données si l’appareil manque de place.' : '');
+      const l = m && m.local, b = m && m.bases;
+      return [
+        info('place', 'Place prise par le site', place, m && m.usage ? T.size(m.usage) : ''),
+        info('local', 'Stockage local (localStorage)', !m ? wait : l ? `Réglages, dernière partie et connexion Dropbox : ${many(l.count, 'élément')}, sur environ 5 Mo possibles.` : 'Refusé par ce navigateur : les réglages ne sont pas gardés.', l ? T.size(l.bytes) : ''),
+        info('bases', 'Bases de données (IndexedDB)', !m ? wait : b ? 'Tailles approchées, avant que le navigateur ne les compresse.' : 'Indisponible dans ce navigateur : tout va dans le stockage local.', b ? T.size(b.reduce((s, x) => s + (x.bytes || 0), 0)) : '',
+          b && b.map((x) => [x.say, !x.read ? 'illisible' : x.count ? `${many(x.count, 'élément')} · ${T.size(x.bytes)}` : 'vide']))];
+    }
+    /** Mesure à chaque ouverture de l'onglet, puis complète les lignes déjà à l'écran, sans refaire la page (le défilement et le choix en cours restent). */
+    async function measure() {
+      if (M.busy) return;
+      M.busy = true;
+      try { M.got = await T.measure(); } finally { M.busy = false; }
+      for (const it of device()) for (const e of D.$$(`.reg[data-info="${it.id}"]`)) e.replaceChildren(...row(it).childNodes);
+    }
+
+    /* ---------- Données, dans le cloud : Dropbox (core/cloud.js) ---------- */
 
     const LIB = 'paceyourride.library.v1';
     /** Met à jour : Pace Your Ride envoie et reçoit (ses pages d'édition, ouvertes sur un projet, envoient seulement) ; les autres applications relisent (lib-cache.js). */
@@ -37,12 +67,13 @@
       x.render();
     }
     function dropbox() {
-      const st = PYR.cloud.status(), geste = (id, name, say, verb, act, main) => ({ sec: 'dropbox', id, kind: 'geste', name, say, verb, act, main, busy: st.busy });
+      const st = PYR.cloud.status(), geste = (id, name, say, verb, act, main) => ({ sec: 'donnees', id, kind: 'geste', name, say, verb, act, main, busy: st.busy });
       if (!st.connected) return [geste('relier', 'Dropbox n’est pas relié', st.error || 'Relie ton compte pour retrouver tes parcours et tes coureurs sur tous tes appareils. Sans lui, ils restent sur celui-ci.', 'Relier Dropbox', () => PYR.cloud.login(x.back && x.back()).catch((e) => x.tell(e.message)), true)];
       const when = st.lastSync ? `Dernière mise à jour : ${new Date(st.lastSync).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}.` : 'Pas encore mis à jour sur cet appareil.';
       const does = !sends() ? 'Reprend ce qui vient de tes autres appareils.' : editing() ? 'Envoie ce que tu as changé ici.' : 'Envoie et reprend ce qui a changé.';
       return [geste('actualiser', 'Dropbox est relié', st.busy ? 'Échange avec ton Dropbox…' : st.error || `${when} ${does}`, 'Mettre à jour', update, true),
-        geste('quitter', 'Quitter Dropbox sur cet appareil', 'Tes parcours et tes coureurs restent ici et dans ton Dropbox.', 'Quitter', () => { PYR.cloud.logout(); x.render(); })];
+        geste('quitter', 'Quitter Dropbox sur cet appareil', 'Tes parcours et tes coureurs restent ici et dans ton Dropbox.', 'Quitter', () => { PYR.cloud.logout(); x.render(); }),
+        { sec: 'donnees', id: 'fichiers', kind: 'info', name: 'Ce que Wattlas range dans ton Dropbox', say: 'Dans le dossier de l’application.', value: '', lines: [['Projet en cours, plan et bibliothèque', 'paceyourride.json'], ['Fonds de carte des parcours', 'dossier tiles']] }];
     }
 
     /** L'inclinaison : sur iPhone, l'autorisation se demande pendant le geste. */
@@ -58,6 +89,8 @@
       if (it.kind === 'oui') return h('button', { type: 'button', class: 'reg oui', role: 'switch', 'aria-checked': String(it.value), 'data-o': it.id, onclick: () => act(!it.value) }, text, h('i', { 'aria-hidden': 'true' }));
       if (it.kind === 'geste') return h('div', { class: 'reg geste', role: 'group', 'aria-label': it.name, 'aria-busy': String(!!it.busy) }, text, h('div', { class: 'pastilles' },
         h('button', { type: 'button', class: it.main ? 'fort' : null, 'data-o': it.id, 'aria-disabled': it.busy ? 'true' : null, onclick: () => { if (!it.busy) it.act(); } }, it.verb)));
+      if (it.kind === 'info') return h('div', { class: 'reg info', role: 'group', 'aria-label': it.name, 'data-info': it.id, tabindex: '-1' }, text, it.value ? h('b', { class: 'taille' }, it.value) : null,
+        it.lines ? h('dl', null, it.lines.map(([k, v]) => h('div', null, h('dt', null, k), h('dd', null, v)))) : null);
       const many = it.kind === 'cases';
       return h('div', { class: 'reg' + (it.id.startsWith('cas-') ? ' serre' : ''), role: 'group', 'aria-label': it.name }, text, h('div', { class: 'pastilles' + (many ? ' plusieurs' : '') }, it.list.map(([id, name, lit]) => {
         const on = many ? lit : id === it.value, off = !!(it.off && it.off(id));
@@ -65,11 +98,15 @@
       })));
     }
 
-    /** Les réglages d'une vue, et les vues qui en ont (« Partie » et « Dropbox » toujours) : { sub (celle à montrer), views, list }. */
+    /** Les réglages d'une vue, et les vues qui en ont (« Partie » et « Données » toujours) : { sub (celle à montrer), views, list }. */
     function view(want) {
-      const l = all(), views = VIEWS.filter(([id]) => id === 'partie' || id === 'dropbox' || l.some((it) => it.sec === id)), sub = views.some(([id]) => id === want) ? want : 'affichage';
-      return { sub, views, list: sub === 'dropbox' ? dropbox() : l.filter((it) => it.sec === sub) };
+      const l = all(), views = VIEWS.filter(([id]) => id === 'partie' || id === 'donnees' || l.some((it) => it.sec === id)), sub = views.some(([id]) => id === want) ? want : 'affichage';
+      if (sub === 'donnees') measure();
+      return { sub, views, list: sub === 'donnees' ? [{ head: 'Sur cet appareil' }, ...device(), { head: 'Cloud' }, ...dropbox()] : l.filter((it) => it.sec === sub) };
     }
+
+    /** Ce que porte le bouton d'une vue : son icône (un décor, le nom reste écrit et lu) et son nom. */
+    const tab = (id, name) => [D.svg('svg', { viewBox: '0 0 24 24', class: 'ico', 'aria-hidden': 'true' }, ICONS[id].map((d) => D.svg('path', { d }))), h('span', null, name)];
 
     /** Clavier et manette : ↑ ↓ d'un réglage à l'autre, ← → dans ses pastilles, sinon d'une vue à l'autre. */
     function move(box, dx, dy, act) {
@@ -78,10 +115,10 @@
       if (dx) { const l = D.$$('.segments button', box), i = l.findIndex((b) => b.getAttribute('aria-pressed') === 'true'), n = l[(i + dx + l.length) % l.length]; n.focus(); n.click(); return; }
       const rows = D.$$('.segments, :is(.op, .regs) > :is(.reg, a, button)', box), i = rows.findIndex((r) => r.contains(act)), r = rows[i < 0 ? 1 : Math.max(0, Math.min(rows.length - 1, i + dy))];
       if (!r) return;
-      (r.matches('a, button') ? r : D.$('[aria-pressed=true]', r) || D.$('button', r)).focus();
+      (r.matches('a, button') ? r : D.$('[aria-pressed=true]', r) || D.$('button', r) || r).focus();
       r.scrollIntoView({ block: 'nearest' });
     }
 
-    return { view, row, move };
+    return { view, tab, row, move };
   };
 })(globalThis.PYR = globalThis.PYR || {});
