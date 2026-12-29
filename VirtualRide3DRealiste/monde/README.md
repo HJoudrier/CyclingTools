@@ -219,6 +219,7 @@ Les fichiers sont dans `js/`, sauf mention contraire.
 | `post/exposure.js`, `post/local.js`, `post/grade.js` | exposition et étalonnage |
 | `post/lens.js`, `post/bloom.js`, `post/dof.js`, `post/motion.js`, `post/flare.js`, `post/photo.js`, `post/planche.js` | objectif et appareil de prise de vue ; petites images rangées dans une même cible |
 | `bridge.js`, `demo.js` | pilotes : PaceYourRide, démonstration |
+| `post/peint.js` | rayons de lumière peints et flou du fond du style animé (Haute, Ultra) |
 | `vr.js` | casque de réalité virtuelle : nacelle, yeux, compteur, commandes |
 | `vitrine.html`, `js/vitrine.js` | vitrine du matériel |
 | `tools/` | outils de développement (voir ci-dessous) |

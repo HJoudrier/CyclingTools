@@ -57,7 +57,9 @@ export const skyU = { uAnTop: V3(), uAnLow: V3(), uAnGap: V3(), uAnCl: { value: 
 let pal = paletteFor();
 
 /** Prend la palette du moment (js/atmosphere.js, à chaque image). */
-export function setPalette(s) { pal = paletteFor(s); return pal; }
+export function setPalette(s) { pal = paletteFor(s); pal.sky = s; return pal; }
+/** Ce que l'image finale en lit (js/post/peint.js) : le ciel du moment et la lueur du soleil ; null dans une salle. */
+export const skyNow = () => (pal.sky ? Object.assign({ glow: pal.glow }, pal.sky) : null);
 
 /** Palette toute faite (js/hall-atmosphere.js : une salle n'a ni soleil ni météo). */
 export function usePalette(p) { pal = p; }
@@ -397,7 +399,11 @@ vec3 fastLines(vec3 c, vec2 uv) {
 
 /** Fin de l'image : halo léger, couleurs un peu soutenues, hautes lumières adoucies, sRGB. */
 export const ANIME_FINAL = /* glsl */`
-  vec3 c = 0.96 * liteDec(e) + 0.05 * texture(tHalo, vUv).rgb + 1.5 * vWide;
+  vec3 c = liteDec(e);
+  #ifdef PEINT
+  c = peint(c, vUv);
+  #endif
+  c = 0.96 * c + 0.05 * texture(tHalo, vUv).rgb + 1.5 * vWide;
   c = max(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.16), 0.0);
   c = mix(c, 1.0 - 0.18 * exp(-(c - 0.82) / 0.18), step(0.82, c)); c = mix(c * 12.92, 1.055 * pow(max(c, 1e-5), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
   if (uFast > 0.01) c = fastLines(c, vUv);
