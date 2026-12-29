@@ -16,6 +16,10 @@
 .pastilles [aria-disabled=true] { opacity: .5; cursor: default; }
 .pastilles.plusieurs button::before { content: "+ "; } .pastilles.plusieurs [aria-pressed=true]::before { content: "✓ "; }
 .serre .pastilles { flex-wrap: nowrap; }
+/* une information (Données) : le texte, sa taille à droite, et son détail dessous, une ligne par base */
+:is(.op, .regs) > .reg.info { grid-template-columns: 1fr auto; gap: 8px 18px; } .reg.info .taille { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.reg.info dl { grid-column: 1 / -1; margin: 0; font-size: 15px; } .reg.info dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; padding: 7px 0; border-top: 1px solid rgba(255, 255, 255, .16); }
+.reg.info dt, .reg.info dd { margin: 0; } .reg.info dd { font-weight: 700; font-variant-numeric: tabular-nums; }
 /* un geste (Dropbox) : le texte, et son bouton à droite ; dessous sur un écran étroit */
 :is(.op, .regs) > .reg.geste { grid-template-columns: 1fr auto; gap: 8px 18px; }
 .pastilles .fort, .page-reglages .pastilles .fort { background: var(--feu); color: var(--encre); } .pastilles .fort:hover, .page-reglages .pastilles .fort:hover { background: #ff8440; }
@@ -25,7 +29,7 @@
 /* les onglets : une icône devant chaque nom ; au-dessus quand leur panneau (et non l'écran) est étroit, et sur deux rangs s'il l'est vraiment */
 .rangs:has(> .segments > [data-o^="vue:"]) { container-type: inline-size; }
 .rangs .segments > [data-o^="vue:"] { display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; }
-.rangs .segments > [data-o^="vue:"] .ico { width: 20px; height: 20px; } .rangs .segments .ico.plein { fill: currentColor; stroke: none; }
+.rangs .segments > [data-o^="vue:"] .ico { width: 20px; height: 20px; }
 @container (max-width: 720px) {
   .rangs .segments:has(> [data-o^="vue:"]) { display: flex; width: 100%; }
   .rangs .segments > [data-o^="vue:"] { flex: 1 1 auto; flex-direction: column; gap: 3px; min-height: 48px; padding: 6px 4px; font-size: 14px; line-height: 1.15; }

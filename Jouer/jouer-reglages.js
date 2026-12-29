@@ -8,8 +8,8 @@
 
   /** x : S, h, set (change la partie), open, render, segments, partie() (les entrées de la vue « Partie »), bg() (le fond). */
   PYR.jouerReglages = function (x) {
-    const { S, h } = x, V = PYR.reglagesVue({ p: () => S.p, set: x.set, vrOk: () => S.vrOk, render: x.render, tell: (t) => D.toast(t, 'error'), back: () => PYR.root + 'Jouer/index.html?ouvre=reglages&vue=dropbox' });
-    const SAY = { partie: 'Météo, règles et course en direct.', dropbox: 'Le même compte pour toutes les pages de Wattlas.' };
+    const { S, h } = x, V = PYR.reglagesVue({ p: () => S.p, set: x.set, vrOk: () => S.vrOk, render: x.render, tell: (t) => D.toast(t, 'error'), back: () => PYR.root + 'Jouer/index.html?ouvre=reglages&vue=donnees' });
+    const SAY = { partie: 'Météo, règles et course en direct.', donnees: 'Ce que Wattlas garde sur cet appareil et dans ton cloud.' };
 
     function panel() {
       const { sub, views, list } = V.view(S.sub);
