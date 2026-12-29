@@ -132,7 +132,7 @@
       const rank = (l) => h('span', { class: 'rang' }, l.map(([k, name, v]) => h('span', { class: by.includes(k) ? 'mis' : '' }, h('small', null, name), h('b', null, v))));
       const web = s && PYR.libPick.radarSvg(s); if (web) web.setAttribute('viewBox', '-3 12 246 150');      // cadré au plus près de ses noms
       b.append(h('span', { class: 'dedans' },
-        h('span', { class: 'tete' }, im, h('span', null, h('b', { class: 'nom' }, o.name, o.edited ? h('i', { title: 'Profil modifié, gardé dans ta bibliothèque' }, ' modifié') : null), h('small', { class: 'who' }, f.who),
+        h('span', { class: 'tete' }, im, h('span', null, h('b', { class: 'nom' }, o.name, o.edited ? h('i', { title: 'Profil modifié, gardé dans ta bibliothèque' }, ' modifié') : null), h('small', { class: 'who' }, f.who.replace(' · ', '\u00a0· ')),
           s ? h('small', { class: 'cat' }, h('span', { class: 'niveau niveau-' + s.division.id }, FT.division(s.division)), more.join(' · ')) : null)),
         s ? [rank(facts[0]), h('span', { class: 'toile' }, web), h('span', { class: 'puissances' }, facts.slice(1).map(rank))] : null));
       if (s) b.setAttribute('aria-label', [`${o.name}, ${f.who}, ${FT.division(s.division)}`].concat(facts.flat().map(([, name, v]) => `${name} ${v}`)).join(', '));
