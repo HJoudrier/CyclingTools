@@ -39,9 +39,10 @@ test('la même navigation partout : les autres parties de Wattlas depuis le Comp
 test('Pace Your Ride : l\'en-tête de Jouer et de l\'Éditeur, sans fond ; ni bas de page, ni nuage, ni menu', () => {
   for (const f of PREP) {
     const html = read(f), top = /<header class="topbar">[\s\S]*?<\/header>/.exec(html)[0];
-    assert.match(top, /class="brand" href="\.\.\/index\.html"/, f); assert.match(top, /data-reglages/, f);
+    assert.match(top, /data-reglages/, f);
     assert.doesNotMatch(html, /class="pages"|class="sections"|btn-menu|site-menu|hm-cloud|cloud-dlg/, f);
-    if (f.endsWith('/index.html')) assert.match(top, /<a class="lien" href="\.\.\/index\.html">Quitter<\/a>/); else assert.match(top, /class="lien vers-projet" href="index\.html"/, f + ' ramène au projet');
+    if (f.endsWith('/index.html')) { assert.match(top, /<h1 class="titre"><a href="\.\.\/index\.html"[^>]*>Pace Your Ride<\/a><\/h1>/); assert.doesNotMatch(top, /Quitter|Wattlas</); }
+    else { assert.match(top, /class="brand" href="\.\.\/index\.html"/, f); assert.match(top, /class="lien vers-projet" href="index\.html"/, f + ' ramène au projet'); }
   }
   const css = read('Commun/css/atelier.css'), plein = read('Commun/css/plein.css');
   assert.match(css, /\.prep \.topbar \{[^}]*background: none; border: 0; \}/);

@@ -322,7 +322,7 @@
     if (home) {
       const k = S.from || (document.activeElement && document.activeElement.dataset.k); S.from = '';
       D.clear(box); box.dataset.vue = '';
-      box.append(h('div', { class: 'place' }), h('h1', { id: 'hm-titre' }, 'Pace Your Ride'), Line.list());
+      box.append(h('div', { class: 'place' }), Line.list());
       const b = k && $(`.pas[data-k="${k}"]`); if (b) b.focus({ preventScroll: true });
     } else if (ath) {
       const first = box.dataset.vue !== 'athletes';
