@@ -28,11 +28,13 @@ import { headFrame, headForms, headgear, helmetRim, helmetMesh, eyeMesh, faceMes
 import { handFrame, handForms, gloveEdge } from './rider-hands.js';
 import { armForms, elbowPole } from './rider-arm.js';
 
-export const BONES = ['pelvis', 'chest', 'head', 'uarmL', 'farmL', 'handL', 'uarmR', 'farmR', 'handR', 'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR'];
+export const BONES = ['pelvis', 'chest', 'head', 'uarmL', 'farmL', 'handL', 'uarmR', 'farmR', 'handR', 'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR', 'clavL', 'clavR'];
 export const B = Object.fromEntries(BONES.map((b, i) => [b, i]));
 export const REGION = { SKIN: 0, JERSEY: 1, SHORTS: 2, SOCK: 3, SHOE: 4, HELMET: 5, LENS: 6, GLOVE: 7, HAIR: 8, SOLE: 9, STRAP: 10, EYE: 11, FRAME: 12, DIAL: 13 };
 
 const NB = BONES.length;
+/** Rayon (m), autour de l'épaule, de la part du buste qui suit l'omoplate. */
+const GIRDLE = 0.08;
 /** Portée (m) de la distance au bord d'une zone de la tenue, portée par les poids des zones (aRegW). */
 export const EDGE = 0.028;
 const LEG_L = [B.thighL, B.shinL, B.footL], LEG_R = [B.thighR, B.shinR, B.footR];
@@ -127,6 +129,11 @@ export function joints(P, crank, BB, morph, opts = {}) {
     // poignet et oriente la main (P.grips, voir gripFrames dans bike.js)
     let W = null, q = null;
     if (free > 0) {
+      // l'épaule n'est pas fixe : l'omoplate monte et se rapproche du cou quand le bras se lève, recule quand il s'écarte (elle est
+      // alors au milieu de l'épaisseur du buste, plus en avant comme sur le guidon), avance quand il croise le buste
+      const u = (P.elbows ? P.elbows[i] : ik(sh, P.hands[i], morph.upperArm, morph.foreArm, pole)).clone().sub(sh).normalize(), e = u.dot(tdir), cross = ss(0, 0.5, -sx * u.x), rise = ss(-0.35, 0.95, e);
+      sh.addScaledVector(tdir, free * (0.058 * rise - 0.012 * ss(0.4, 1, -e))).addScaledVector(LAT, -sx * free * (0.02 * rise + 0.014 * cross))
+        .addScaledVector(dorsal, free * (0.028 * (1 - clamp(-u.dot(dorsal), 0, 1)) - 0.03 * cross));
       const hand = P.hands[i], el = P.elbows ? P.elbows[i] : ik(sh, hand, morph.upperArm, morph.foreArm, pole), f = hand.clone().sub(el).normalize();
       W = hand.clone().addScaledVector(f, -WRIST);
       const y = V(sx, 0, 0).addScaledVector(f, -sx * f.x).normalize();
@@ -185,6 +192,8 @@ function ik(a, b, l1, l2, bend) {
 }
 
 const LAT = V(1, 0, 0);
+/** Omoplate au repos : à l'épaule, orientée comme le thorax. */
+const along = (p, J) => J.neck.clone().sub(J.chest).add(p);
 /** Os : [origine, extrémité, vecteur latéral de référence] dans les articulations J. */
 export function boneEnds(J) {
   const lat = LAT;
@@ -194,6 +203,7 @@ export function boneEnds(J) {
     [J.shR, J.elR, lat], [J.elR, J.wrR, lat], [J.wrR, J.hdR, J.hxR || lat],
     [J.hipL, J.knL, lat], [J.knL, J.anL, lat], [J.anL, J.toeL, lat],
     [J.hipR, J.knR, lat], [J.knR, J.anR, lat], [J.anR, J.toeR, lat],
+    [J.shL, along(J.shL, J), J.latC || lat], [J.shR, along(J.shR, J), J.latC || lat],
   ];
 }
 
@@ -221,7 +231,7 @@ export function morphology(sex) {
     f, shoulderX: f ? 0.16 : 0.178, hipX: f ? 0.09 : 0.088, torso: f ? 0.49 : 0.52, neck: f ? 0.156 : 0.165, pelvisLen: f ? 0.056 : 0.058,
     upperArm: f ? 0.312 : 0.333, foreArm: f ? 0.312 : 0.327, thigh: f ? 0.428 : 0.435, shin: f ? 0.425 : 0.435,
     chestW: f ? 0.14 : 0.158, chestD: f ? 0.098 : 0.106, waistW: f ? 0.116 : 0.129, hipW: f ? 0.15 : 0.144, glute: f ? 0.074 : 0.069,
-    armR: f ? 0.036 : 0.042, thighR: f ? 0.079 : 0.08, calfR: f ? 0.051 : 0.055, neckR: f ? 0.048 : 0.056, headS: f ? 0.94 : 1,
+    armR: f ? 0.036 : 0.042, thighR: f ? 0.079 : 0.08, calfR: f ? 0.051 : 0.055, neckR: f ? 0.048 : 0.056, headS: f ? 0.94 : 1, vee: f ? 0.0036 : 0.006,
   };
 }
 
@@ -241,8 +251,8 @@ function makeTrunk(J, M) {
   const cx = P2.x - P0.x, cy = P2.y - P0.y, cz = P2.z - P0.z, cc = cx * cx + cy * cy + cz * cz;
   // repères le long de l'arc : hanches en fH, puis part k du trajet des hanches au cou
   const fH = M.pelvisLen / L, f = (k) => fH + (1 - fH) * k;
-  const W = profile([[0, 0.072], [fH * 0.5, 0.118], [fH, M.hipW], [f(0.14), M.hipW - 0.008], [f(0.33), M.waistW], [f(0.55), (M.waistW + M.chestW) / 2 + 0.004],
-    [f(0.74), M.chestW + 0.004], [f(0.87), M.chestW + 0.008], [f(0.95), M.chestW - 0.006], [1, 0.1]]);
+  const W = profile([[0, 0.072], [fH * 0.5, 0.118], [fH, M.hipW], [f(0.14), M.hipW - 0.008], [f(0.33), M.waistW], [f(0.55), (M.waistW + M.chestW) / 2 + 0.004 + 0.4 * M.vee],
+    [f(0.74), M.chestW + 0.004 + M.vee], [f(0.87), M.chestW + 0.008 + 1.1 * M.vee], [f(0.95), M.chestW - 0.006 + 0.7 * M.vee], [1, 0.1]]);
   const DV = profile([[0, 0.05], [fH, 0.082], [f(0.14), 0.088], [f(0.33), 0.09], [f(0.55), 0.096], [f(0.74), M.chestD], [f(0.87), M.chestD - 0.012], [f(0.95), 0.075], [1, 0.06]]);
   const DD = profile([[0, 0.05], [fH, 0.084], [f(0.14), 0.087], [f(0.33), 0.088], [f(0.55), 0.094], [f(0.74), 0.101], [f(0.87), 0.1], [f(0.95), 0.09], [1, 0.072]]);
   const capA = 0.045, capB = 0.045;
@@ -321,7 +331,11 @@ function bodyModel(J, M, gear, detail, fingers) {
     // trapèze et clavicule : du cou à la pointe de l'épaule
     const sh = J[sx < 0 ? 'shL' : 'shR'];
     const st = T.tangent(1), sd = V(0, st.z, -st.y).normalize();
-    trunk.push(cone(J.neck.clone().addScaledVector(X, sx * 0.04).addScaledVector(st, -0.012), sh.clone().addScaledVector(sd, 0.022).addScaledVector(st, 0.012).addScaledVector(X, -sx * 0.012), 0.046, 0.041, 0.06));
+    trunk.push(cone(J.neck.clone().addScaledVector(X, sx * 0.04).addScaledVector(st, -0.012), sh.clone().addScaledVector(sd, 0.022).addScaledVector(st, 0.012).addScaledVector(X, -sx * 0.004), 0.046, 0.045, 0.06));
+    // grand dorsal : de l'arrière de l'aisselle à la taille, il donne au dos sa forme en V ; omoplate, à plat : de profil, le dos reste d'un seul arc
+    const ua = T.f(0.8), ub = T.f(0.42), at = (u, w, q) => { const t = T.tangent(u); return T.at(u).addScaledVector(X, sx * w).addScaledVector(V(0, t.z, -t.y).normalize(), q); };
+    trunk.push(cone(at(ua, M.chestW + M.vee - 0.02, 0.012), at(ub, M.waistW - 0.034, 0.014), 0.043, 0.03, 0.05));
+    trunk.push(elp(ell(at(T.f(0.8), 0.088, T.DD(ua) - 0.046), T.tangent(ua), X, 0.062, 0.08, 0.03), 0.03));
   }
   {
     // pectoraux, ou poitrine d'une coureuse
@@ -347,7 +361,7 @@ function bodyModel(J, M, gear, detail, fingers) {
     const H = handFrame(wr, hd, J['hx' + s], sx), hf = handForms(H, J.grip, fingers);
     for (const p of hf.list) L.push(p);
     const bis = dU.clone().add(dF).normalize();
-    arms.push({ list: L, joint: sh, k: 0.055, r0: 0.1, r1: 0.2, path: [sh, el, wr, hd], R: 0.09, s, sx, sh, el, wr, hd, H, dU, LU, dF, LF, bis, bend, fingers: hf.fingers, bones: [B['uarm' + s], B['farm' + s], B['hand' + s]] });
+    arms.push({ list: L, joint: sh, k: 0.08, r0: 0.1, r1: 0.2, path: [sh, el, wr, hd], R: 0.09, s, sx, sh, el, wr, hd, H, dU, LU, dF, LF, bis, bend, fingers: hf.fingers, bones: [B['uarm' + s], B['farm' + s], B['hand' + s]], clav: B['clav' + s] });
   }
   /* --- jambes --- */
   const legs = [];
@@ -495,8 +509,8 @@ function bodyModel(J, M, gear, detail, fingers) {
     const p = past ? G.kn : G.hip, d = past ? G.dS : G.dT, a = past ? G.aS : G.aT, t = (x - p.x) * d.x + (y - p.y) * d.y + (z - p.z) * d.z;
     o[0] = past ? t - (G.LS - sockH) : t - hemT * G.LT; o[1] = (x - p.x - d.x * t) * G.sx; o[2] = (y - p.y) * a.y + (z - p.z) * a.z; o[3] = past ? (t > G.LS + 0.02 ? 7 : 6) : 5;
   }
-  /** m au-delà de l'emmanchure : une ligne à 88 mm de l'axe du bras, lisse d'une maille à l'autre (la couture des manches d'équipe). */
-  const armhole = (x, y, z) => { let m = 1; for (const A of arms) m = Math.min(m, distSeg(x, y, z, A.sh, A.el)); return m - 0.088; };
+  /** m au-delà de l'emmanchure : une ligne à 94 mm de l'axe du bras, lisse d'une maille à l'autre (la couture des manches d'équipe). */
+  const armhole = (x, y, z) => { let m = 1; for (const A of arms) m = Math.min(m, distSeg(x, y, z, A.sh, A.el)); return m - 0.094; };
   /** Ampleur du tissu (0 : collé à la peau, 1 : libre, il frémit au vent) : bas du dos entre les épaules et les poches, flancs, manches. */
   function ease(g, x, y, z) {
     const k = suit || cl === 'aero' ? 0.12 : loose ? 1.6 : 0.6;
@@ -530,9 +544,14 @@ function bodyModel(J, M, gear, detail, fingers) {
       // cou et tête : ce qui est plus proche du cou ou de la tête que du reste du buste
       if (headish(x, y, z)) return ((x - J.neck.x) * nd.x + (y - J.neck.y) * nd.y + (z - J.neck.z) * nd.z) > 0.035 ? B.head : B.chest;
       T.coord(x, y, z, tc);
-      return tc.u < T.uc ? B.pelvis : B.chest;
+      if (tc.u < T.uc) return B.pelvis;
+      // (devant, l'omoplate ne prend que le bord de la poitrine : le milieu du maillot et ses lettres restent avec le thorax)
+      const A = arms[x < 0 ? 0 : 1], front = tc.ld < 0;
+      return Math.hypot(x - A.sh.x, y - A.sh.y, z - A.sh.z) < (front ? GIRDLE * 0.8 : GIRDLE) && (!front || Math.abs(x - J.neck.x) > 0.13) ? A.clav : B.chest;
     }
     const G = limbs[g - 1], j = G.path;
+    // le deltoïde est à l'épaule, pas au bras : il ne tourne que de moitié avec lui
+    if (g <= 2 && (x - G.sh.x) * G.dU.x + (y - G.sh.y) * G.dU.y + (z - G.sh.z) * G.dU.z < 0.04) return G.clav;
     if (g >= 3) {
       // (l'arrière de la racine de la cuisse est à la cuisse : s'il restait avec le bassin, la cuisse qui s'ouvre, en danseuse, glisserait
       // dessous et creuserait un pli profond sous la fesse ; le raccord du fessier à la cuisse l'adoucit, voir buttock)
@@ -549,6 +568,8 @@ function bodyModel(J, M, gear, detail, fingers) {
     let m = 0;
     for (const G of legs) m = Math.max(m, 1 - ss(0.13, 0.24, Math.hypot(x - G.hip.x, y - G.hip.y, z - G.hip.z)));
     if (g === 0) { T.coord(x, y, z, tc); m = Math.max(m, 1 - ss(0.1, 0.2, Math.abs(tc.s - T.uc * T.L))); }
+    // épaule : thorax, omoplate et bras se partagent une large bande de peau
+    if (g <= 2) for (const A of arms) m = Math.max(m, ss(tc.ld < 0 && g === 0 ? 0.1 : 0.06, tc.ld < 0 && g === 0 ? 0.16 : 0.13, Math.abs(x - J.neck.x)) * 0.8 * (1 - ss(0.12, 0.2, Math.hypot(x - A.sh.x, y - A.sh.y, z - A.sh.z))));
     // entrejambe et haut de l'intérieur des cuisses : le raccord de chaque cuisse au bassin y est large
     const cx = x - J.pelvis.x, cy = y - (J.pelvis.y - 0.15), cz = z - (J.pelvis.z + 0.05);
     m = Math.max(m, 1 - ss(0.07, 0.15, Math.sqrt(cx * cx + cy * cy + cz * cz)));
@@ -969,6 +990,43 @@ function tightBox(f, box, h) {
 
 /** Inverse des repères de référence des os (pour la texture des os). */
 export function restInverse(J) {
-  const ends = boneEnds(J);
-  return ends.map(([a, b, lat]) => boneFrame(a, b, lat, new THREE.Matrix4()).invert());
+  const inv = boneEnds(J).map(([a, b, lat]) => boneFrame(a, b, lat, new THREE.Matrix4()).invert());
+  inv.arms = ['L', 'R'].map((s) => {
+    const u = J['el' + s].clone().sub(J['sh' + s]).normalize(), f = J['wr' + s].clone().sub(J['el' + s]).normalize();
+    return { sh: J['sh' + s].clone(), el: J['el' + s].clone(), u, f, bend: f.clone().addScaledVector(u, -f.dot(u)).normalize() };
+  });
+  return inv;
+}
+
+const _qc = new THREE.Quaternion(), _qu = new THREE.Quaternion(), _qf = new THREE.Quaternion(), _qh = new THREE.Quaternion(), _qs = new THREE.Quaternion();
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _u = new THREE.Vector3(), _f = new THREE.Vector3();
+const turnOf = (m, q) => q.setFromRotationMatrix(m);
+/** Déplacement de la peau : tourne de q et amène p0 (repos) en p. */
+const about = (q, p0, p, out) => { _a.copy(p0).applyQuaternion(q); return out.makeRotationFromQuaternion(q).setPosition(p.x - _a.x, p.y - _a.y, p.z - _a.z); };
+/** Un angle près du demi-tour n'a plus de sens : on y renonce en douceur. */
+const sane = (a) => a * (1 - ss(2.2, 3, Math.abs(a)));
+
+/**
+ * Peau de l'épaule et du bras i, sans torsion parasite : le bras va de sa direction de repos (portée par le thorax) à la nouvelle par le plus court
+ * chemin, puis tourne sur lui-même pour présenter le biceps du côté où le coude plie ; l'avant-bras suit, et prend la moitié du tour de la main ;
+ * l'omoplate et le deltoïde tournent de la moitié du chemin du thorax au bras. chest, hand : déplacements du thorax et de la main ; out :
+ * {clav, uarm, farm} (matrices). R : restInverse().arms[i].
+ */
+export function armSkin(J, i, R, chest, hand, out) {
+  const s = i ? 'R' : 'L', sh = J['sh' + s], el = J['el' + s];
+  _u.copy(el).sub(sh).normalize(); _f.copy(J['wr' + s]).sub(el).normalize();
+  turnOf(chest, _qc);
+  _qu.setFromUnitVectors(_b.copy(R.u).applyQuaternion(_qc), _u).multiply(_qc);
+  about(_qs.copy(_qc).slerp(_qu, 0.5), R.sh, sh, out.clav);
+  _b.copy(R.bend).applyQuaternion(_qu); _c.copy(_f).addScaledVector(_u, -_f.dot(_u));
+  const bent = _c.length();
+  if (bent > 1e-4) { _c.divideScalar(bent); const a = Math.atan2(_a.crossVectors(_b, _c).dot(_u), _b.dot(_c)); _qu.premultiply(_qs.setFromAxisAngle(_u, 0.6 * sane(a) * ss(0.1, 0.5, bent))); }
+  about(_qu, R.sh, sh, out.uarm);
+  _qf.setFromUnitVectors(_b.copy(R.f).applyQuaternion(_qu), _f).multiply(_qu);
+  turnOf(hand, _qh).multiply(_qs.copy(_qf).invert());
+  let t = 2 * Math.atan2(_qh.x * _f.x + _qh.y * _f.y + _qh.z * _f.z, _qh.w);
+  if (t > Math.PI) t -= 2 * Math.PI; else if (t < -Math.PI) t += 2 * Math.PI;
+  _qf.premultiply(_qs.setFromAxisAngle(_f, 0.5 * sane(t)));
+  about(_qf, R.el, el, out.farm);
+  return out;
 }

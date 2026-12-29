@@ -4,7 +4,7 @@
    maillages et même matériau que les coureurs (riders.js), trois niveaux de détail ; seuls ceux qui sont dans le champ sont dessinés, et leur
    ombre ne va que dans les cascades où elle peut se voir (js/shadows.js). */
 import * as THREE from 'three';
-import { restInverse, boneEnds, boneFrame, B, BONES } from './body.js';
+import { restInverse, boneEnds, boneFrame, armSkin, B, BONES } from './body.js';
 import { crowdRecipes, standing, LIGHT_BODY } from './figures.js';
 import { take } from './figure-store.js';
 import { Flags } from './cloth.js';
@@ -75,6 +75,7 @@ export function crowdJoints(k, t) {
   return J;
 }
 
+const _chest = new THREE.Matrix4(), _skin = { clav: new THREE.Matrix4(), uarm: new THREE.Matrix4(), farm: new THREE.Matrix4() };
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _f = new THREE.Frustum(), _b = new THREE.Sphere();
 const hash = (i) => { let h = Math.imul(i + 1, 2654435761) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; return (h ^ (h >>> 13)) >>> 0; };
 
@@ -111,8 +112,9 @@ export class Crowd {
         if (tel && this.posed && (k + this.beat) % 3) continue;      // téléphone : un tiers des poses par image
         const base = (this.rows.first + k) * W;
         if (this.posed) D.copyWithin(base + P, base, base + NB);
-        const ends = boneEnds(crowdJoints(k, this.t));
+        const J = crowdJoints(k, this.t), ends = boneEnds(J);
         for (let b = 0; b < BONES.length; b++) boneFrame(ends[b][0], ends[b][1], ends[b][2], _m).multiply(this.inv[b]).toArray(D, base + b * 16);
+        for (const i of [0, 1]) { const s = i ? 'R' : 'L'; armSkin(J, i, this.inv.arms[i], _chest.fromArray(D, base + B.chest * 16), _m.fromArray(D, base + B['hand' + s] * 16), _skin); for (const [b, m] of [['clav', _skin.clav], ['uarm', _skin.uarm], ['farm', _skin.farm]]) m.toArray(D, base + B[b + s] * 16); }
         if (!this.posed) D.copyWithin(base + P, base, base + NB);
       }
       this.posed = true;
