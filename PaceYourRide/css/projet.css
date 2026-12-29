@@ -1,0 +1,96 @@
+/* author : Hugo Joudrier-Faure */
+/* Pace Your Ride, accueil : la ligne du projet, ou la page d'une de ses étapes (js/projet.js). La ligne et les listes viennent de Commun/css/fil.css, comme dans l'écran de jeu. */
+.projet { --nuit: 24, 20, 40; --carte: rgba(31, 26, 52, .84); --bord: 40px; }
+.projet.home { background: #262a45; box-sizing: border-box; display: flex; flex-direction: column; height: 100dvh; min-height: 700px; }
+.pj, .pj *, .pj *::before, .pj *::after { box-sizing: border-box; min-width: 0; }
+.pj :where(button, a, input) { margin: 0; font: inherit; color: inherit; } .pj :where(button, a) { border: 0; background: none; text-align: left; text-decoration: none; cursor: pointer; }
+.pj h1 { font-size: clamp(26px, 3vw, 46px); margin: 0; text-shadow: 0 2px 18px rgba(0, 0, 0, .4); } .pj h1:focus { outline: none; }
+.pj .ico { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* tout tient sous la barre du site : la colonne à gauche, la scène derrière et à droite */
+.pj { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 14px; width: 100%; padding: 18px var(--bord) 24px; }
+.scene { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(90% 80% at 68% 40%, #6d86a6, #3c4a68 60%, #262a45); }
+.scene::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(var(--nuit), .74), rgba(var(--nuit), 0) 55%), linear-gradient(0deg, rgba(var(--nuit), .7), rgba(var(--nuit), 0) 22%); }
+.pj > :not(.scene) { position: relative; z-index: 1; }
+.choix { width: min(56vw, 780px); flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+.page .choix { width: min(44vw, 600px); }
+.page .choix:has(.large) { width: auto; }
+.choix .dire { margin: 8px 0 12px; font-size: 18px; text-shadow: 0 1px 8px rgba(0, 0, 0, .6); }
+.pj .go { min-height: 62px; border-radius: 14px; background: var(--feu); color: var(--encre); font-family: var(--titre); font-weight: 850; font-stretch: 115%; font-size: clamp(19px, 1.75vw, 28px); text-align: center; }
+.pj .go:hover { background: #ff7f39; }
+#hm-plan { flex: none; width: min(56vw, 780px); }
+.pj-tete { display: flex; justify-content: space-between; align-items: center; } .pj-tete[hidden] { display: none; }
+.pj .retour { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 12px 0 0; font-weight: 800; font-size: 17px; }
+.pj .valider { min-height: 48px; padding: 0 26px; font-size: 18px; }
+
+/* la ligne : cinq rangs, et les deux voies sur trois rangs */
+.pj > .choix > .fil { flex: 1 1 0; margin-top: 12px; --vide: 10px; grid-auto-rows: auto; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 3.75fr) minmax(0, 1fr); }
+.pj .fil .fil { --vide: 8px; --creux: 12px; }
+.pj .pas .quoi .im { aspect-ratio: 4 / 3; } .pj .pas .quoi .im .ico { width: 34px; height: 34px; }
+.pj .pas .quoi > .dit:only-child { grid-column: 1 / -1; padding-left: 10px; }
+.voie .pas .quoi { gap: 12px; padding-right: 10px; } .pj .voie .pas .quoi .im { width: 5.4vw; height: auto; } .voie .pas .dit b { font-size: clamp(16px, 1.25vw, 19px); }
+.voie + .voie .pas .dit b { font-size: clamp(22px, 2.1vw, 32px); font-variant-numeric: tabular-nums; } .voie + .voie .pas .dit .plus { white-space: normal; }
+
+/* les pages : ce que « Jouer » n'a pas */
+.page .op { flex: 1 1 0; position: relative; } .page .puces { margin-bottom: 10px; }
+.op.sobre > button { grid-template-columns: 1fr; } .op > button > span:only-child { grid-column: 1 / -1; padding: 0 8px; }
+.op.large { padding-bottom: 20px; }
+.bloc, .rappel { margin: 0; padding: 14px 16px; border-radius: 14px; background: var(--carte); display: grid; gap: 10px; font-size: 16px; } .bloc p { margin: 0; } .bloc.mis { box-shadow: inset 0 0 0 3px var(--feu); }
+.bloc .detail { min-height: 32px; } .bloc > :is(button, .segments) { justify-self: start; }
+.rappel { display: block; background: #4b3320; } .rappel button { display: inline; padding: 6px 0; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
+.ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; } .ligne .nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pj input[type=text] { min-height: 48px; padding: 0 14px; border: 2px solid rgba(255, 255, 255, .5); border-radius: 12px; background: rgba(var(--nuit), .6); } .ligne input[type=text] { flex: 1 1 130px; max-width: 260px; }
+.pj :is(.blanc, .second) { display: inline-flex; align-items: center; min-height: 48px; padding: 0 18px; border-radius: 12px; font-weight: 800; cursor: pointer; } .pj .blanc { background: #fff; color: var(--encre); } .pj .second { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .6); }
+.cache { position: absolute; opacity: 0; width: 1px; height: 1px; } .cache:focus-visible + label { outline: 3px solid #fff; outline-offset: 2px; }
+.champs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .champ { display: grid; gap: 4px; align-content: end; font-size: 15px; } .champ input { width: 100%; font-size: 17px; }
+.pj dl { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; font-variant-numeric: tabular-nums; } .pj dd { margin: 0; font-weight: 800; text-align: right; }
+.resultat { display: grid; gap: 12px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, .25); } .resultat dl { font-size: 18px; } .resultat ul { margin: 0; padding-left: 20px; font-size: 15px; }
+.pj .detail { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; font-weight: 700; } .op > .detail { background: none; padding: 4px 8px; justify-self: start; text-shadow: 0 1px 6px rgba(0, 0, 0, .7); } .pj .detail:hover { text-decoration: underline; }
+.mien { display: grid; grid-template-columns: 1fr auto auto; gap: 4px; } .mien > button { min-height: 56px; border-radius: 14px; background: var(--carte); padding: 8px 14px; } .mien > .geste { width: 48px; padding: 0; text-align: center; } .mien > [aria-pressed=true] { background: var(--feu); color: var(--encre); }
+
+/* la scène : la maquette du parcours, ou le cycliste */
+.scene .relief { position: absolute; inset: 0; opacity: 0; transition: opacity .5s ease; } .scene .relief.vu { opacity: 1; }
+.scene .relief.vrai::after { content: "Relief : Terrain Tiles"; position: absolute; right: 16px; top: 10px; font-size: 12px; color: rgba(255, 255, 255, .8); } .page .scene .relief.vrai::after { top: 74px; }
+.cycliste { position: absolute; inset: 0; background: linear-gradient(180deg, #4a5568 42%, #93a4bd 46%, #a3b2ca 75%); }
+.cycliste img { position: absolute; left: 72%; top: 50%; width: min(46vw, 84vh); aspect-ratio: 4 / 3; object-fit: contain; transform: translate(-50%, -50%); -webkit-mask: radial-gradient(closest-side, #000 82%, transparent); mask: radial-gradient(closest-side, #000 82%, transparent); }
+.cycliste iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; transition: opacity .4s ease; } .cycliste.vu iframe { opacity: 1; } .cycliste.vu img { visibility: hidden; }
+/* la colonne laisse passer le doigt vers la scène, sauf sur ce qui se touche */
+.pj > .choix { pointer-events: none; } .pj > .choix :is(.pas, .op, .puces) { pointer-events: auto; }
+
+/* fenêtre peu haute : tout se resserre un peu */
+@media (min-width: 701px) and (min-height: 521px) and (max-height: 759px) {
+  .projet.home { min-height: 660px; } .pj { gap: 10px; padding: 10px var(--bord) 12px; } .pj h1 { font-size: 28px; } .pj .go { min-height: 52px; font-size: 21px; } .pj > .choix > .fil { margin-top: 8px; --vide: 7px; } .pj .fil .fil { --vide: 6px; }
+  .fil > .fourche { --bande: 26px; padding-bottom: 12px; } .pj .pas .quoi { padding-block: 4px; } .pj .pas .dit { gap: 0; } .pj .pas .dit b { font-size: 16px; } .pj .pas .dit small { font-size: 13px; line-height: 1.2; } .pj .voie + .voie .pas .dit b { font-size: 21px; }
+}
+@media (min-width: 1000px) and (max-width: 1200px) { .choix, #hm-plan { width: 62vw; } .voie .pas .dit b { font-size: 15px; } }
+@media (max-width: 999px) { .projet { --bord: 24px; } .choix, #hm-plan { width: 60vw; } .page .choix { width: 50vw; } }
+/* tablette debout : la maquette au-dessus, la ligne sur toute la largeur */
+@media (min-width: 701px) and (max-width: 999px) and (min-height: 700px) { .resume .choix, #hm-plan { width: auto; } .maquette .place { flex: 0 0 27%; } .pj .voie .pas .quoi .im { width: 9vw; } .voie .pas .dit b { font-size: 18px; } }
+/* téléphone debout : la maquette, puis la ligne ; la page défile si elle est plus haute que l'écran */
+@media (max-width: 700px) {
+  .projet { --bord: 14px; } .projet.home { min-height: 0; } .pj { gap: 10px; padding: 10px var(--bord) 12px; } .choix, .page .choix, #hm-plan { width: auto; }
+  .scene::after { background: linear-gradient(0deg, rgba(var(--nuit), .94) 40%, rgba(var(--nuit), .2) 90%); }
+  .projet.home.resume { height: auto; min-height: 100dvh; } .resume .pj { flex: 1 0 auto; } .resume .choix { flex: 1 0 auto; }
+  .resume:not(.maquette) .choix { flex: none; } .maquette .place { flex: 1 0 140px; } .maquette.resume .choix h1 { position: absolute; clip-path: inset(50%); }
+  .pj > .choix > .fil { flex: none; grid-template-rows: 68px 68px auto 68px; margin-top: 6px; --rond: 28px; --creux: 10px; --vide: 8px; } .rond { font-size: 15px; }
+  .fil > .fourche { --entre: 8px; --bande: 28px; padding-bottom: 14px; } .pj .fil .fil { --creux: 7px; --rond: 28px; } .pj .fil .fil { grid-auto-rows: minmax(62px, 1fr); }
+  .pj .pas .quoi { gap: 10px; padding: 6px 8px 6px 6px; } .voie .pas .quoi { padding: 6px 8px; } .voie .pas .quoi .im { display: none; } .pj .voie .pas .quoi > .dit { grid-column: 1 / -1; padding: 0 2px; }
+  .pj .pas .dit b { font-size: 16px; } .voie .pas .dit :is(b, .plus) { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; } .voie .pas .dit b { font-size: 15px; } .pj .voie .pas .dit small { font-size: 13px; }
+  .voie + .voie .pas .dit b { font-size: 21px; } .voie:first-child .pas .dit .plus { display: none; } .voie + .voie .pas .dit .plus { -webkit-line-clamp: 3; }
+  .scene .relief.vrai::after { display: none; } .relief-vue { touch-action: pan-y; }
+  .pj .go { min-height: 56px; font-size: 20px; } .pj .valider { min-height: 44px; font-size: 17px; }
+  .page .choix .dire { font-size: 16px; margin: 4px 0 8px; } .vitrine .choix { padding-top: 34vh; } .vitrine .choix :is(h1, .dire) { display: none; }
+  .puces { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .puces button { flex: none; white-space: nowrap; } .op > button { grid-template-columns: 84px 1fr; }
+  .cycliste img { left: 50%; top: 24%; width: min(86vw, 40vh); }
+}
+/* téléphone couché : la ligne défile, la scène reste à droite */
+@media (max-height: 520px) {
+  .projet.home { min-height: 0; } .projet.home.resume { height: auto; min-height: 100dvh; } .pj { gap: 8px; padding: 8px var(--bord) 10px; } .resume .pj { flex: none; } .resume .choix { flex: none; } .resume .choix h1 { display: none; }
+  .resume .scene { position: fixed; top: 48px; bottom: calc(50px + env(safe-area-inset-bottom)); }
+  .pj > .choix > .fil { flex: none; margin: 0; grid-template-rows: 58px 58px 236px 58px; --rond: 28px; --creux: 10px; --vide: 7px; } .rond { font-size: 15px; }
+  .pj .pas .quoi { padding: 5px 8px 5px 5px; gap: 10px; } .pj .pas .dit b { font-size: 15px; } .pj .pas .dit small { font-size: 13px; } .voie .pas .quoi .im { display: none; }
+  .voie + .voie .pas .dit b { font-size: 21px; } .pj .go { min-height: 48px; font-size: 18px; } .pj .valider, .pj .retour { min-height: 44px; }
+  .page .choix h1 { font-size: 20px; margin-bottom: 6px; } .page .choix .dire { display: none; } .vitrine .choix h1 { display: none; }
+  .puces { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .puces button { flex: none; white-space: nowrap; padding: 0 11px; }
+}
+@media (prefers-reduced-motion: reduce) { .scene * { transition: none !important; } }

@@ -1,6 +1,6 @@
 /* author : Hugo Joudrier-Faure */
 /* Wattlas — l'écran de jeu (Jouer/index.html) : « Ta course », la page principale, résume la partie (parcours, coureur, tenue et vélo, adversaires, contrôles) le long
- * d'une ligne (jouer-resume.js), puis « C'est parti » ; toucher un choix ouvre sa page, « Valider » ou le retour ramène au résumé.
+ * d'une ligne (Commun/js/ui/fil.js), puis « C'est parti » ; toucher un choix ouvre sa page, « Valider » ou le retour ramène au résumé.
  * « Réglages », en haut, a tout le reste, dont le style visuel, le casque VR et le plein écran (jouer-reglages.js).
  * Tout tient sur un écran, sans défilement de page ; le fond montre le monde du choix ouvert. La partie (Commun/js/jeu/partie.js) est toujours complète :
  * le départ est possible dès l'ouverture, avec la dernière partie jouée ou, la première fois, un parcours de démonstration.
@@ -460,7 +460,7 @@
       return { label: 'Contrôles', name: 'Home trainer', say: (on ? `${power().name || 'Home trainer'} relié` : 'À relier, ici ou au départ') + (hr ? ', cardio relié' : ''), img: IMG('heros'), todo: !on };
     },
   };
-  const Res = PYR.jouerResume({ h, open: (k) => open(k), vignette, steps: () => STEPS.map((k) => Object.assign(STEP[k](), { id: k })) });
+  const Res = PYR.fil({ h, open: (k) => open(k), vignette, steps: () => STEPS.map((k) => Object.assign(STEP[k](), { id: k })) });
 
   function background(name) {
     if (S.bgKey === name) return;

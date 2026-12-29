@@ -14,8 +14,12 @@
   <link rel="stylesheet" href="../Commun/css/select.css">
   <link rel="preload" href="../Commun/polices/sofia-sans.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../Commun/css/atelier.css">
+  <link rel="stylesheet" href="../Commun/css/pieces.css">
+  <link rel="stylesheet" href="../Commun/css/fil.css">
+  <link rel="stylesheet" href="css/projet.css">
+  <link rel="preload" href="../Commun/polices/anybody.woff2" as="font" type="font/woff2" crossorigin>
 </head>
-<body class="home prep">
+<body class="home prep projet resume">
   <header class="topbar">
     <a class="brand" href="../index.html" title="Retour à l’accueil"><span>Wattlas</span></a>
     <!-- les pages de Pace Your Ride ; au bas de l’écran sur téléphone (atelier.css) -->
@@ -51,96 +55,43 @@
     </div>
   </header>
 
-  <main class="hm-main">
-    <!-- ce qu'on vient faire ici, tout de suite : la stratégie (l'assistant, js/home.js) et les mesures (page Équipement, vue Calibrer) -->
-    <section class="hm-hero" aria-labelledby="hm-titre">
-      <h1 id="hm-titre">Pace Your Ride</h1>
-      <div class="hm-calculs">
-        <article class="hm-calcul">
-          <h2>Calculer la stratégie optimale</h2>
-          <p>Les watts à tenir, kilomètre par kilomètre, pour finir le plus vite possible sans exploser.</p>
-          <div class="hm-acts">
-            <button class="btn primary big" type="button" id="hm-plan">Calculer la stratégie</button>
-            <a class="btn" href="pacing.html">Ouvrir la page Allure</a>
-          </div>
-        </article>
-        <article class="hm-calcul">
-          <h2>Calculer ton CdA et tes frottements</h2>
-          <p>D’après une vraie sortie avec capteur de puissance&nbsp;: la traînée de l’air (CdA) et le roulement des pneus (Crr).</p>
-          <div class="hm-acts">
-            <a class="btn primary big" href="equipement.html#calibrer">Calculer depuis une sortie</a>
-            <a class="btn" href="equipement.html">Estimer sans sortie</a>
-          </div>
-        </article>
-      </div>
-    </section>
-
-    <section class="hm-projet" aria-labelledby="hm-projet-titre">
-      <h2 id="hm-projet-titre">Ton projet</h2>
-      <p>Les calculs partent de ce parcours, de ce coureur et de ce vélo. <a href="../Jouer/index.html">Jouer</a> et <a href="../Compteur/index.html">Rouler</a> s’en servent aussi.</p>
-    </section>
-
-    <div class="hm-grid">
-      <div class="hm-col">
-        <!-- ============ PARCOURS : distance, D+/D-, carte et profil (js/route-preview.js) ============ -->
-        <article class="hm-hub" aria-labelledby="hub-route">
-          <header class="hm-hub-head"><svg class="hm-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.5"/></svg><h2 id="hub-route">Parcours</h2></header>
-          <div class="hm-route" id="hm-route" aria-live="polite"></div>
-          <div class="hm-acts">
-            <a class="btn" href="parcours.html">Modifier</a>
-            <a class="btn" href="bibliotheque.html">Changer de parcours</a>
-          </div>
-        </article>
-
-        <!-- ============ MÉTÉO ============ -->
-        <article class="hm-hub" aria-labelledby="hub-weather">
-          <header class="hm-hub-head"><svg class="hm-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 10.5a3.75 3.75 0 0 1-.5 7.5z"/><path d="M9 21l1-2M13 21l1-2"/></svg><h2 id="hub-weather">Météo</h2></header>
-          <div class="hm-athlete" id="hm-weather" aria-live="polite"></div>
-          <div class="hm-acts">
-            <a class="btn" href="pacing.html?focus=w-start-perf">Prévisions du jour</a>
-            <a class="btn" href="parcours.html#meteo">Météo à la main</a>
-          </div>
-        </article>
-      </div>
-
-      <div class="hm-col">
-        <!-- ============ ATHLÈTE (rempli par js/home.js) ============ -->
-        <article class="hm-hub" aria-labelledby="hub-athlete">
-          <header class="hm-hub-head"><svg class="hm-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.5-6 4 12 2.5-6H21"/></svg><h2 id="hub-athlete">Athlète</h2></header>
-          <div class="hm-athlete" id="hm-athlete" aria-live="polite"></div>
-          <div class="hm-acts">
-            <a class="btn" href="athlete.html">Modifier</a>
-            <a class="btn" href="bibliotheque.html#hub-athlete">Changer d'athlète</a>
-            <a class="btn" href="athlete.html#importer">Importer mes sorties</a>
-          </div>
-        </article>
-
-        <!-- ============ MATÉRIEL (rempli par js/home.js) ============ -->
-        <article class="hm-hub" aria-labelledby="hub-gear">
-          <header class="hm-hub-head"><svg class="hm-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="16" r="3.5"/><circle cx="18" cy="16" r="3.5"/><path d="M6 16l4-8h5l3 8M10 8l3 8"/></svg><h2 id="hub-gear">Matériel</h2></header>
-          <div class="hm-athlete" id="hm-gear" aria-live="polite"></div>
-          <div class="hm-acts">
-            <a class="btn" href="equipement.html?vue=magasin">Magasin 3D</a>
-            <a class="btn" href="equipement.html#calibrer">Calculer le CdA</a>
-          </div>
-        </article>
-      </div>
+  <!-- la ligne du projet, ou la page d'une de ses étapes : js/projet.js -->
+  <main class="pj" id="projet">
+    <div class="scene" id="scene"></div>
+    <div class="pj-tete" id="pj-tete" hidden>
+      <button type="button" class="retour" id="retour">Pace Your Ride</button>
+      <button type="button" class="go valider" id="valider">Valider</button>
     </div>
+    <div class="choix" id="choix"><h1 id="hm-titre">Pace Your Ride</h1></div>
+    <button type="button" class="go" id="hm-plan">Calculer la stratégie</button>
   </main>
 
-
-  <!-- sélecteur d'un élément du projet, et assistant « plan optimal » (js/home.js) -->
-  <dialog class="modal wide hm-dialog" id="wiz" aria-labelledby="wiz-title">
-    <header class="wz-head">
-      <h3 id="wiz-title"></h3>
-      <button class="btn ghost icon" type="button" id="wiz-close" aria-label="Fermer">✕</button>
-    </header>
-    <ol class="wz-steps" id="wiz-steps" aria-label="Étapes"></ol>
-    <div class="wz-body" id="wiz-body"></div>
-    <div class="modal-actions wz-foot">
-      <button class="btn" type="button" id="wiz-back">Retour</button>
-      <button class="btn primary" type="button" id="wiz-next">Suivant</button>
-    </div>
+  <!-- ajout d'un athlète à la bibliothèque (js/home.js) -->
+  <dialog class="modal hm-dialog" id="ath-dlg" aria-labelledby="ath-title">
+    <form method="dialog" id="ath-form" novalidate>
+      <header class="wz-head">
+        <h3 id="ath-title">Ajouter un athlète</h3>
+        <button class="btn ghost icon" type="button" id="ath-close" aria-label="Fermer">✕</button>
+      </header>
+      <div class="wz-body ath-body">
+        <div class="field"><label for="ath-name">Nom</label><input type="text" id="ath-name" maxlength="30" autocomplete="off" placeholder="Athlète #aaaammjjhhmmss (par défaut)"></div>
+        <div class="grid2">
+          <div class="field"><label for="ath-sex">Sexe (références de niveau)</label><select id="ath-sex"><option value="m">Homme</option><option value="f">Femme</option></select></div>
+          <div class="field"><label for="ath-birth">Date de naissance</label><input type="date" id="ath-birth" min="1900-01-01"></div>
+        </div>
+        <div class="grid3">
+          <div class="field"><label for="ath-weight">Poids (kg)</label><input type="number" id="ath-weight" min="25" max="200" step="0.1" value="72"></div>
+          <div class="field"><label for="ath-height">Taille (cm)</label><input type="number" id="ath-height" min="120" max="230" step="1" value="178"></div>
+          <div class="field"><label for="ath-ftp">FTP (W)</label><input type="number" id="ath-ftp" min="50" max="600" step="1" value="250"></div>
+        </div>
+        <p class="wz-hint">La puissance critique, le W′ et la courbe de puissance record se règlent ensuite dans le profil physiologique.</p>
+        <p class="wz-warn" id="ath-err" role="alert" hidden></p>
+      </div>
+      <div class="modal-actions wz-foot">
+        <button class="btn" type="button" id="ath-cancel">Annuler</button>
+        <button class="btn primary" type="submit">Ajouter à ma bibliothèque</button>
+      </div>
+    </form>
   </dialog>
   <!-- synchronisation avec Dropbox (js/core/cloud.js) -->
   <dialog class="modal hm-dialog" id="cloud-dlg" aria-labelledby="cloud-title">

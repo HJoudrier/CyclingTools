@@ -101,17 +101,15 @@
 
   <div class="toasts" id="toasts" aria-live="polite"></div>
 
-  <!-- sélecteur d'un élément du projet, et assistant « plan optimal » (js/home.js) -->
+  <!-- choisir l'athlète qu'on vient d'ajouter (js/home.js) -->
   <dialog class="modal wide hm-dialog" id="wiz" aria-labelledby="wiz-title">
     <header class="wz-head">
-      <h3 id="wiz-title"></h3>
+      <h3 id="wiz-title">Athlète</h3>
       <button class="btn ghost icon" type="button" id="wiz-close" aria-label="Fermer">✕</button>
     </header>
-    <ol class="wz-steps" id="wiz-steps" aria-label="Étapes"></ol>
     <div class="wz-body" id="wiz-body"></div>
     <div class="modal-actions wz-foot">
-      <button class="btn" type="button" id="wiz-back">Retour</button>
-      <button class="btn primary" type="button" id="wiz-next">Suivant</button>
+      <button class="btn primary" type="button" id="wiz-next">Valider</button>
     </div>
   </dialog>
   <!-- ajout d'un athlète à la bibliothèque (js/home.js) -->

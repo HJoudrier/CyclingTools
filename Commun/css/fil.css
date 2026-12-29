@@ -1,0 +1,51 @@
+/* author : Hugo Joudrier-Faure */
+/* Wattlas : la ligne à ronds (Commun/js/ui/fil.js) et les listes de choix de ses pages. Partagée par l'écran de jeu (Jouer/) et Pace Your Ride (PaceYourRide/index.html),
+ * chargée avant leur feuille, qui en règle les tailles. Couleurs : --feu, --encre, --nuit, --carte et --titre, de la page. */
+
+/* une ligne verticale, un rond par choix */
+.fil { --rond: 34px; --vide: 10px; --creux: 16px; list-style: none; margin: 1.6vh 0 0; padding: 0; flex: 0 1 auto; min-height: 0; display: grid; grid-auto-rows: minmax(0, 14.5vh); gap: var(--vide); }
+.fil li { position: relative; display: grid; min-height: 0; }
+.fil li::before { content: ""; position: absolute; left: calc(var(--rond) / 2 - 1.5px); top: 50%; bottom: calc(-50% - var(--vide)); width: 3px; background: var(--feu); }
+.fil li:last-child::before { bottom: calc(-1 * var(--fin, 30px)); }
+.pas { position: relative; display: grid; grid-template-columns: var(--rond) minmax(0, 1fr); gap: var(--creux); align-items: center; min-height: 0; border-radius: 16px; }
+.rond { width: var(--rond); height: var(--rond); border-radius: 50%; display: grid; place-items: center; background: var(--feu); color: var(--encre); font-weight: 800; font-size: 17px; box-shadow: 0 0 0 4px rgba(var(--nuit), .55); }
+.reste .rond { background: #fff; box-shadow: 0 0 0 3px var(--feu), 0 0 0 7px rgba(var(--nuit), .55); }
+.pas .quoi { height: 100%; min-height: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: center; padding: 8px 16px 8px 8px; border-radius: 14px; background: var(--carte); }
+.pas:hover .quoi { background: rgba(50, 42, 84, .92); }
+.pas .quoi .im { height: 100%; min-height: 0; aspect-ratio: 16 / 9; border-radius: 9px; background: center / cover #3a3357; overflow: hidden; display: grid; place-items: center; font-family: var(--titre); font-weight: 800; font-size: 20px; }
+.pas .quoi .im.visage { background-position: 50% 20%; } .pas .quoi .im.clair { background-color: #b9c4d6; } .pas .quoi .im svg { width: 100%; height: 100%; display: block; min-height: 0; }
+.pas .dit { display: grid; gap: 1px; } .pas .dit b { font-size: clamp(17px, 1.45vw, 22px); font-weight: 800; line-height: 1.15; } .pas .dit small { font-size: clamp(14px, 1vw, 16px); line-height: 1.25; }
+.pas .dit .sorte { font-weight: 700; color: #ffc49c; } .pas .dit :is(b, .plus) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reste .plus { color: #ffd9a8; }
+/* pas utilisé pour l'instant : le rond reste creux */
+.libre .rond { background: #251f3e; color: #fff; box-shadow: inset 0 0 0 3px var(--feu), 0 0 0 4px rgba(var(--nuit), .55); }
+
+/* la ligne se sépare en deux, puis se rejoint : la voie de gauche continue le trait, celle de droite part en haut et revient en bas */
+.fil > .fourche { --bande: 30px; --entre: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--entre); padding: var(--bande) 0 18px; }
+.fil > .fourche::before { top: 0; bottom: calc(-1 * var(--vide) - 34px); }
+.fil > .fourche::after { content: ""; position: absolute; left: calc(var(--rond) / 2 - 1.5px); top: 0; bottom: 0; width: calc(50% + var(--entre) / 2 + 3px); border: 3px dashed rgba(255, 138, 72, .75); border-left: 0; border-radius: 0 20px 20px 0; pointer-events: none; }
+.fil > .fourche.prise::after { border-style: solid; border-color: var(--feu); }
+.voie { position: relative; z-index: 1; display: grid; min-height: 0; }
+.voie > p { position: absolute; top: calc(6px - var(--bande)); left: calc(var(--rond) + var(--creux)); margin: 0; font-weight: 800; font-size: 16px; line-height: 20px; white-space: nowrap; }
+.voie .fil { margin: 0; height: 100%; grid-auto-rows: minmax(0, 1fr); } .voie .fil li::before { display: none; }
+
+/* les possibilités d'un choix : une liste qui défile, et ses rubriques */
+.op { display: grid; grid-auto-rows: max-content; gap: 8px; align-content: start; overflow-y: auto; min-height: 0; padding: 4px; margin: 0 -4px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .5) transparent; overscroll-behavior: contain; }
+.op > button, .op > a { display: grid; grid-template-columns: clamp(74px, 8.4vw, 132px) 1fr; gap: 14px; align-items: center; padding: 6px; min-height: 56px; background: var(--carte); border-radius: 14px; }
+.op > :where(button, a):hover { background: rgba(50, 42, 84, .9); }
+.op .im { aspect-ratio: 16 / 9; border-radius: 9px; background: center / cover #3a3357; overflow: hidden; display: grid; place-items: center; font-family: var(--titre); font-weight: 800; font-size: clamp(15px, 1.5vw, 22px); }
+.op .im svg { width: 100%; height: 100%; display: block; }
+.op .im .ico { width: 34px; height: 34px; }
+.op .im.visage { background-position: 50% 20%; }
+.op b { display: block; font-size: clamp(15px, 1.35vw, 20px); font-weight: 800; overflow-wrap: anywhere; }
+.op small { display: block; font-size: clamp(13px, 1vw, 16px); }
+.op > [aria-pressed=true] { background: var(--feu); color: var(--encre); }
+.op > [aria-disabled=true] { cursor: default; }
+.op > [aria-disabled=true] .im { filter: grayscale(1) brightness(.7); }
+.op h2 { font-size: clamp(14px, 1.1vw, 17px); font-stretch: 100%; margin: 10px 4px 2px; }
+.puces { display: flex; flex-wrap: wrap; gap: 6px; }
+.puces button { min-height: 44px; padding: 0 14px; border-radius: 12px; background: var(--carte); font-weight: 800; font-size: clamp(14px, 1.1vw, 17px); }
+.puces [aria-pressed=true] { background: #fff; color: var(--encre); }
+.op.sobre > button { grid-template-columns: 1fr; padding: 8px 14px; } .op.sobre .im { display: none; }
+/* articles : leur image, détourée, sur un fond clair qui laisse voir le carbone noir */
+.op.articles .im { aspect-ratio: 4 / 3; background-color: #b9c4d6; background-size: cover; }

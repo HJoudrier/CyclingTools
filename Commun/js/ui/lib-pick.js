@@ -234,12 +234,13 @@
   const teamOptions = (Pr, sex, now) => [h('option', { value: '' }, 'Toutes les équipes')].concat([['f', 'Équipes féminines'], ['m', 'Équipes masculines']].filter(([x]) => !sex || x === sex)
     .map(([x, label]) => h('optgroup', { label }, Object.keys(Pr.TEAMS).filter((k) => Pr.teamSex(k) === x).map((k) => h('option', { value: k, selected: now === k }, Pr.TEAMS[k])))));
   const SEXES = [['', 'Femmes et hommes'], ['f', 'Femmes'], ['m', 'Hommes']];
-  const ATH = { tab: 'mine', sex: '', team: '', type: '', sort: 'team', q: '' };       // l'état des filtres survit aux redessins
+  const ATH = { tab: '', sex: '', team: '', type: '', sort: 'team', q: '' };       // l'état des filtres survit aux redessins
 
   function athleteCarousel(host, o) {
     D.clear(host);
     const Pr = o.pros && PYR.pros ? PYR.pros : null;
     if (!Pr) ATH.tab = 'mine';
+    if (!ATH.tab) ATH.tab = o.mine.some((it) => it.id === o.pick) || (!o.pick && o.mine.length) ? 'mine' : 'pro';      // à l'ouverture, l'onglet de l'athlète choisi
     let pick = o.pick, io = null;
     const norm = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const initials = (name) => String(name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
