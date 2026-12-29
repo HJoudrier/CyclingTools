@@ -60,8 +60,8 @@
         empty: it ? `${it.name} porte les couleurs de son pays : ${K.nation(it.pro.nat)}.` : '', extra };
     }
 
-    return { on: () => !!cur(), title: () => E().name, panelEpreuve, row, panelRivaux, panelMateriel, rider,
-      tile: (k, own) => ({ route: ['Vélodrome', E().name], coureur: rider() ? ['Coureur', rider().name] : own, materiel: ['Couleurs', rider() ? K.nation(rider().pro.nat) : 'Tenue de piste'], rivaux: ['Adversaires', cur().level === 'monde' ? 'Championnat du monde' : 'À ton niveau'] }[k] || own),
+    return { on: () => !!cur(), title: () => E().name, say: () => TEXT[cur().event](), art: () => art(cur().event), panelEpreuve, row, panelRivaux, panelMateriel, rider,
+      rivals: () => ({ name: cur().level === 'monde' ? 'Championnat du monde' : 'À ton niveau', say: `${n() - 1} ${who()}` }),
       begin: () => J.set({ piste: { event: 'keirin' } }) };
   };
 })(globalThis.PYR = globalThis.PYR || {});

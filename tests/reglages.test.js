@@ -95,9 +95,9 @@ test('réglages : mêmes clés, mêmes qualités et mêmes caméras que le monde
   for (const f of ['view3d.js', 'piste-jeu.js']) assert.ok(read('Commun/js/jeu/' + f).includes(`'${K.mute}'`), f);
 });
 
-test('écran de jeu : le casque VR est dans Réglages, Affichage, en premier ; le style et le plein écran aussi, et cinq choix en bas', () => {
+test('écran de jeu : le casque VR est dans Réglages, Affichage, en premier ; le style et le plein écran aussi, et cinq choix sur la ligne de la partie', () => {
   const J = read('Jouer/jouer.js'), Re = read('Commun/js/jeu/reglages-vue.js');
-  assert.match(J, /const TILES = \['route', 'coureur', 'materiel', 'rivaux', 'pedales'\];/);
+  assert.match(J, /const STEPS = \['route', 'coureur', 'materiel', 'rivaux', 'pedales'\];/);
   assert.doesNotMatch(J, /panelStyle/); assert.doesNotMatch(read('Jouer/index.html'), /id="plein"/);
   assert.doesNotMatch(J, /panelVr|'Casque VR'/);
   assert.match(Re, /return \[\s*\{ sec: 'affichage', id: 'vr'/);

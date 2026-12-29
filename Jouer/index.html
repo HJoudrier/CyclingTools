@@ -22,20 +22,19 @@
 <body>
   <div class="fond" id="fond" aria-hidden="true"><i></i><i></i></div>
 
-  <!-- rempli par jouer.js : le choix ouvert, les cinq choix, le départ -->
+  <!-- rempli par jouer.js : « Ta course » et son départ, ou la page d'un de ses choix -->
   <div class="ecran" id="ecran">
     <header class="haut">
       <a class="marque" href="../index.html">Wattlas</a>
+      <button type="button" class="retour" id="retour" hidden></button>
       <div>
-        <button type="button" class="roue" id="reglages" aria-label="Réglages" title="Réglages" aria-controls="choix" aria-expanded="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.1 5.1L10.3 2.1L13.7 2.1L13.9 5.1L15.5 5.7L17.8 3.8L20.2 6.2L18.3 8.5L18.9 10.1L21.9 10.3L21.9 13.7L18.9 13.9L18.3 15.5L20.2 17.8L17.8 20.2L15.5 18.3L13.9 18.9L13.7 21.9L10.3 21.9L10.1 18.9L8.5 18.3L6.2 20.2L3.8 17.8L5.7 15.5L5.1 13.9L2.1 13.7L2.1 10.3L5.1 10.1L5.7 8.5L3.8 6.2L6.2 3.8L8.5 5.7z"/><circle cx="12" cy="12" r="3.2"/></svg></button>
+        <button type="button" class="roue" id="reglages" aria-label="Réglages" title="Réglages" aria-controls="choix"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.1 5.1L10.3 2.1L13.7 2.1L13.9 5.1L15.5 5.7L17.8 3.8L20.2 6.2L18.3 8.5L18.9 10.1L21.9 10.3L21.9 13.7L18.9 13.9L18.3 15.5L20.2 17.8L17.8 20.2L15.5 18.3L13.9 18.9L13.7 21.9L10.3 21.9L10.1 18.9L8.5 18.3L6.2 20.2L3.8 17.8L5.7 15.5L5.1 13.9L2.1 13.7L2.1 10.3L5.1 10.1L5.7 8.5L3.8 6.2L6.2 3.8L8.5 5.7z"/><circle cx="12" cy="12" r="3.2"/></svg></button>
         <a href="../index.html">Quitter le jeu</a>
       </div>
     </header>
     <main class="choix" id="choix" aria-live="polite"></main>
-    <div class="bas">
-      <div class="tuiles" id="tuiles" role="group" aria-label="Réglages de la partie"></div>
-      <button class="go" id="go" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>C’est parti</button>
-    </div>
+    <button class="go valider" id="valider" type="button" hidden>Valider</button>
+    <button class="go" id="go" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>C’est parti</button>
   </div>
 
   <!-- la course s'ouvre ici, dans la même page : le plein écran et le home trainer relié ne se perdent pas -->

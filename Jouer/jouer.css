@@ -1,5 +1,5 @@
 /* author : Hugo Joudrier-Faure */
-/* Wattlas, écran de jeu : le monde en plein cadre, le choix ouvert à gauche, les cinq choix et le départ en bas. */
+/* Wattlas, écran de jeu : le monde en plein cadre ; « Ta course », la ligne de la partie et son départ, ou la page d'un de ses choix. */
 body { overflow: hidden; }
 .fond { position: fixed; inset: 0; background: #23303a center / cover; }
 .fond i { position: absolute; inset: 0; background: center / cover; opacity: 0; transition: opacity .45s ease; }
@@ -15,7 +15,6 @@ body { overflow: hidden; }
 .choix { width: min(40vw, 580px); display: flex; flex-direction: column; min-height: 0; padding-top: 2vh; }
 .choix h1 { font-size: clamp(28px, 4.4vw, 70px); text-shadow: 0 2px 18px rgba(0, 0, 0, .4); }
 .choix > p { font-size: clamp(15px, 1.4vw, 21px); margin: .5em 0 .9em; text-shadow: 0 1px 8px rgba(0, 0, 0, .6); text-wrap: pretty; }
-.retour { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 800; align-self: flex-start; padding: 0 12px 0 0; }
 
 .op { display: grid; grid-auto-rows: max-content; gap: 8px; align-content: start; overflow-y: auto; min-height: 0; padding: 4px; margin: 0 -4px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .5) transparent; overscroll-behavior: contain; }
 .op > button, .op > a { display: grid; grid-template-columns: clamp(74px, 8.4vw, 132px) 1fr; gap: 14px; align-items: center; padding: 6px; min-height: 56px; background: var(--carte); border-radius: 14px; }
@@ -42,13 +41,29 @@ body { overflow: hidden; }
 .op .relier:has(.watts) { grid-template-columns: 1fr auto; align-items: center; gap: 4px 12px; }
 .op .relier:has(.watts) .watts { font-size: clamp(26px, 2.6vw, 40px); } .op .relier:has(.watts) .btns { grid-area: 1 / 2; } .op .relier:has(.watts) [role=status] { grid-column: span 2; }
 
-.bas { display: grid; grid-template-columns: repeat(5, 1fr) minmax(170px, 1.5fr); gap: 10px; align-items: stretch; }
-.t { padding: 10px 14px; background: var(--carte); border-radius: 14px; display: grid; gap: 2px; align-content: center; min-height: 78px; }
-.t:hover { background: rgba(50, 42, 84, .9); }
-.t span { display: flex; gap: 8px; align-items: center; font-size: clamp(13px, 1vw, 15px); }
-.t .ico { width: 20px; height: 20px; }
-.t b { font-weight: 800; font-size: clamp(14px, 1.15vw, 18px); line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.t[aria-expanded=true] { background: #fff; color: var(--encre); }
+/* la page principale : une ligne verticale, un rond par choix, le départ au bout */
+.fil { --rond: 34px; --vide: 10px; --creux: 16px; list-style: none; margin: 1.6vh 0 0; padding: 0; flex: 0 1 auto; min-height: 0; display: grid; grid-auto-rows: minmax(0, 14.5vh); gap: var(--vide); }
+.fil li { position: relative; display: grid; min-height: 0; }
+.fil li::before { content: ""; position: absolute; left: calc(var(--rond) / 2 - 1.5px); top: 50%; bottom: calc(-50% - var(--vide)); width: 3px; background: var(--feu); }
+.fil li:last-child::before { bottom: calc(-1 * var(--fin, 30px)); }
+.pas { position: relative; display: grid; grid-template-columns: var(--rond) minmax(0, 1fr); gap: var(--creux); align-items: center; min-height: 0; border-radius: 16px; }
+.rond { width: var(--rond); height: var(--rond); border-radius: 50%; display: grid; place-items: center; background: var(--feu); color: var(--encre); font-weight: 800; font-size: 17px; box-shadow: 0 0 0 4px rgba(var(--nuit), .55); }
+.reste .rond { background: #fff; box-shadow: 0 0 0 3px var(--feu), 0 0 0 7px rgba(var(--nuit), .55); }
+.quoi { height: 100%; min-height: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: center; padding: 8px 16px 8px 8px; border-radius: 14px; background: var(--carte); }
+.pas:hover .quoi { background: rgba(50, 42, 84, .92); }
+.quoi .im { height: 100%; min-height: 0; aspect-ratio: 16 / 9; border-radius: 9px; background: center / cover #3a3357; overflow: hidden; display: grid; place-items: center; font-family: var(--titre); font-weight: 800; font-size: 20px; }
+.quoi .im.visage { background-position: 50% 20%; } .quoi .im.clair { background-color: #b9c4d6; } .quoi .im svg { width: 100%; height: 100%; display: block; min-height: 0; }
+.dit { display: grid; gap: 1px; } .dit b { font-size: clamp(17px, 1.45vw, 22px); font-weight: 800; line-height: 1.15; } .dit small { font-size: clamp(14px, 1vw, 16px); line-height: 1.25; }
+.dit .sorte { font-weight: 700; color: #ffc49c; } .dit :is(b, .plus) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reste .plus { color: #ffd9a8; }
+.resume .choix { width: min(47vw, 660px); padding-top: 1vh; }
+.resume .choix h1 { font-size: clamp(26px, 3vw, 46px); }
+#go { width: min(47vw, 660px); min-height: 66px; }
+/* la page d'un choix : le retour à gauche, « Valider » à droite ; le reste de l'écran est à elle */
+.page .ecran { grid-template-rows: auto minmax(0, 1fr); }
+.haut { min-height: 48px; }
+.haut .retour { padding: 0 12px 0 0; }
+.valider { position: absolute; top: calc(2vh + max(env(safe-area-inset-top), var(--sat, 0px))); right: var(--bord); min-height: 48px; padding: 0 26px; font-size: 18px; pointer-events: auto; }
 
 /* la course, dans l'écran de jeu : elle le remplit, sans changer de page (plein écran et capteurs restent) */
 .course { position: fixed; inset: 0; background: #191428; z-index: 10; }
@@ -72,36 +87,29 @@ body { overflow: hidden; }
   .op { gap: 6px; }
   .op > button, .op > a { padding: 4px; min-height: 48px; grid-template-columns: 68px 1fr; gap: 10px; border-radius: 11px; }
   .op b { font-size: 15px; } .op small { font-size: 13px; }
-  .bas { gap: 6px; grid-template-columns: repeat(5, 1fr) minmax(112px, 1.25fr); }
-  .t { min-height: 58px; padding: 4px 8px; border-radius: 11px; gap: 1px; }
-  .t span { font-size: 12px; gap: 5px; } .t .ico { width: 15px; height: 15px; }
-  .t b { font-size: 13px; line-height: 1.05; }
   .go { font-size: 18px; gap: 8px; border-radius: 11px; } .go .ico { width: 20px; height: 20px; }
+  .resume .ecran { grid-template-rows: auto minmax(0, 1fr); }
+  .resume .choix { width: 56vw; } .resume .choix h1 { display: none; }
+  .fil { --rond: 26px; --vide: 6px; --creux: 10px; margin: 0; height: 100%; grid-auto-rows: minmax(0, 1fr); } .fil li:last-child::before { display: none; }
+  .rond { font-size: 14px; } .quoi { padding: 4px 10px 4px 4px; gap: 10px; border-radius: 11px; }
+  .dit b { font-size: 15px; } .dit small { font-size: 12.5px; line-height: 1.15; } .dit .sorte { position: absolute; clip-path: inset(50%); }
+  #go { position: absolute; right: var(--bord); bottom: calc(8px + max(env(safe-area-inset-bottom), var(--sab, 0px))); width: 30vw; min-height: 52px; pointer-events: auto; }
+  .haut { min-height: 44px; } .valider { top: calc(4px + max(env(safe-area-inset-top), var(--sat, 0px))); min-height: 44px; font-size: 16px; }
   .relier { padding: 8px 12px; gap: 6px; } .relier button { min-height: 44px; }
 }
 
-/* téléphone debout : les réglages en haut, le choix dessous, le départ toujours sous le pouce */
+/* téléphone debout : le départ et « Valider » sous le pouce */
 @media (max-width: 700px) and (min-height: 521px) {
   .fond::after { background: linear-gradient(0deg, rgba(var(--nuit), .94) 30%, rgba(var(--nuit), .35) 82%, rgba(var(--nuit), .6)); }
-  .ecran { grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 10px; }
-  .bas { display: contents; }
-  .tuiles { order: 0; grid-row: 2; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .tuiles > :first-child { grid-column: span 2; }
-  .t { min-height: 66px; padding: 7px 10px; }
-  .t span { font-size: 13px; gap: 6px; } .t .ico { width: 17px; height: 17px; }
-  .t b { font-size: 14px; line-height: 1.05; }
-  .choix { grid-row: 3; width: auto; }
+  .ecran, .page .ecran { grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; }
+  .choix, .resume .choix { width: auto; }
   .choix h1 { font-size: clamp(26px, 8.4vw, 38px); }
   .op > button, .op > a { grid-template-columns: 96px 1fr; }
   .op b { font-size: 16px; } .op small { font-size: 14px; }
-  #go { grid-row: 4; min-height: 62px; font-size: 24px; }
+  #go, .valider { position: static; width: auto; min-height: 62px; font-size: 24px; }
+  .fil { --rond: 30px; --creux: 10px; --vide: 8px; margin: 0; grid-auto-rows: minmax(0, 82px); } .resume .place { flex: 1 1 0 !important; height: auto !important; min-height: 0; } .resume:not(.maquette) .choix { justify-content: flex-end; } .resume .choix h1 { margin-bottom: 10px; }
+  .quoi { gap: 10px; padding: 7px 8px 7px 7px; } .quoi .im { aspect-ratio: 1; } .dit b { font-size: 16px; }
 }
-@media not all and (max-width: 700px) and (min-height: 521px) { .tuiles { display: contents; } }
-@media (max-width: 700px) and (max-height: 520px) { .tuiles { display: contents; } }
-/* petit téléphone couché : les noms des choix sans leur dessin */
-@media (max-width: 960px) and (max-height: 520px) { .t .ico { display: none; } .t span { white-space: nowrap; } }
-@media (max-width: 780px) and (max-height: 520px) { .t .ico { display: none; } .t { padding: 4px 7px; } .t span { font-size: 11.5px; } }
-
 /* parcours : « Mes parcours » ou « World Tour », et la saison */
 .rangs { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-bottom: 10px; }
 @media (max-height: 520px) { .rangs { margin-bottom: 6px; gap: 6px; } .segments { border-width: 1px; } .segments button { min-height: 38px; font-size: 13.5px; } .cherche { min-height: 42px; } }
@@ -119,7 +127,7 @@ body { overflow: hidden; }
 /* le petit vélo : la 3D n'a pas encore monté le dernier choix */
 .patience { position: fixed; right: var(--bord); top: 13vh; padding: 9px 13px; border-radius: 12px; background: rgba(var(--nuit), .82); font-size: 10px; --velo: #c3c8ce; pointer-events: none; opacity: 0; transition: opacity .2s ease; }
 .patience.vu { opacity: 1; }
-@media (max-height: 520px) { .patience { top: 12px; } .apercu img { left: 75%; width: 46vw; } }
+@media (max-height: 520px) { .patience { top: 62px; } .apercu img { left: 75%; width: 46vw; } }
 @media (max-width: 700px) and (min-height: 521px) { .patience { top: 12px; } .apercu img { left: 50%; top: 21%; width: min(92vw, 46vh); } }
 .vitrine .fond::after { pointer-events: none; background: linear-gradient(90deg, rgba(var(--nuit), .74), rgba(var(--nuit), 0) 50%), linear-gradient(0deg, rgba(var(--nuit), .82), rgba(var(--nuit), 0) 30%); }
 .vitrine .ecran { pointer-events: none; }
@@ -134,42 +142,29 @@ body { overflow: hidden; }
 .op.teintes > button { grid-template-columns: 44px 1fr; } .op.teintes .im { aspect-ratio: 1; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .55); }
 @media (max-height: 520px) { .vitrine .choix h1 { display: none; } .puces { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .puces button { padding: 0 11px; font-size: 13.5px; white-space: nowrap; flex: none; }
   .op.sobre > button, .op.teintes > button { grid-template-columns: 1fr; padding: 5px 12px; } .op.teintes > button { grid-template-columns: 36px 1fr; padding: 4px 6px; } }
-@media (max-width: 700px) and (min-height: 521px) { .t { padding: 8px 10px; } .t .ico { display: none; } .t span { white-space: nowrap; } .vitrine .choix h1, .vitrine .choix > p { display: none; } .puces { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .puces button { flex: none; white-space: nowrap; }
+@media (max-width: 700px) and (min-height: 521px) { .vitrine .choix h1, .vitrine .choix > p { display: none; } .puces { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .puces button { flex: none; white-space: nowrap; }
   .vitrine .fond::after { background: linear-gradient(0deg, rgba(var(--nuit), .94) 30%, rgba(var(--nuit), 0) 62%); } }
 
-/* tenue et vélo sur un petit écran : un atelier. Les réglages de la partie et l'en-tête laissent la place à la liste et au cycliste ; « Retour » les rend. */
-.retour.fin { display: none; }
+/* tenue et vélo sur un petit écran : la liste et le cycliste se partagent la page */
 @media (max-height: 520px), (max-width: 700px) {
-  .vitrine .haut, .vitrine .tuiles { display: none; }
-  .retour.fin { display: inline-flex; padding: 0 16px 0 8px; margin: 0; border-radius: 12px; background: var(--carte); font-size: 15px; }
   .vitrine .rangs { flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-bottom: 6px; }
   .vitrine .puces { flex: 1 0 100%; width: 100%; padding: 1px 26px 1px 0; -webkit-mask: linear-gradient(270deg, transparent, #000 30px); mask: linear-gradient(270deg, transparent, #000 30px); }
   .vitrine .segments button { min-height: 38px; }
   .vitrine .op { flex: 1; }
 }
-/* couché : la liste sur toute la hauteur à gauche, le cycliste à droite, le départ dans son coin */
-@media (max-height: 520px) {
-  .vitrine .ecran { grid-template-rows: minmax(0, 1fr); }
-  .vitrine .choix { width: clamp(290px, 47vw, 440px); }
-  .vitrine .bas { display: block; position: absolute; right: var(--bord); bottom: calc(8px + max(env(safe-area-inset-bottom), var(--sab, 0px))); }
-  .vitrine #go { min-height: 46px; padding: 0 18px; font-size: 16px; }
-}
+/* couché : la liste sur toute la hauteur à gauche, le cycliste à droite */
+@media (max-height: 520px) { .vitrine .choix { width: clamp(290px, 47vw, 440px); } }
 /* debout : le cycliste dans la moitié du haut, la liste dans celle du bas */
-@media (max-width: 700px) and (min-height: 521px) {
-  .vitrine .ecran { grid-template-rows: minmax(0, 1fr) auto; }
-  .vitrine .choix { grid-row: 1; padding-top: clamp(150px, 38vh, 380px); }
-  .vitrine #go { grid-row: 2; min-height: 52px; font-size: 20px; }
-  .op.teintes > button { min-height: 52px; }
-}
+@media (max-width: 700px) and (min-height: 521px) { .vitrine .choix { padding-top: clamp(130px, 32vh, 330px); } .op.teintes > button { min-height: 52px; } }
 /* ordinateur aux fenêtres basses : un titre plus petit, pour garder la liste */
 @media (min-width: 701px) and (min-height: 521px) and (max-height: 760px) { .vitrine .choix h1 { font-size: 26px; margin-bottom: 10px; } .vitrine .choix > p { display: none; } }
 /* petit téléphone debout : tous les choix y gagnent de la place */
 @media (max-width: 700px) and (min-height: 521px) and (max-height: 700px) {
-  .ecran { gap: 8px; } .t { min-height: 54px; padding: 4px 8px; }
+  .ecran { gap: 8px; } .fil { grid-auto-rows: minmax(0, 68px); --vide: 6px; } .dit b { font-size: 14.5px; } .dit small { font-size: 13px; }
   .choix { padding-top: 0; } .choix h1 { font-size: 22px; margin-bottom: 8px; } .choix:not(.aide) > p { display: none; }
-  #go { min-height: 52px; font-size: 20px; }
+  #go, .valider { min-height: 52px; font-size: 20px; }
 }
-@media (max-width: 340px) { .t span { font-size: 11.5px; } .haut, .haut > div { gap: 2px; } .haut a, .haut button { padding: 0 7px; font-size: 15px; } }
+@media (max-width: 340px) { .haut, .haut > div { gap: 2px; } .haut a, .haut button { padding: 0 7px; font-size: 15px; } }
 
 /* vélodrome : la piste vue de dessus en vignette */
 .piste-bois { fill: none; stroke: #d9ad74; stroke-width: 8; }
@@ -258,7 +253,7 @@ body { overflow: hidden; }
 .carte .dessin { flex: none; height: var(--dessin); background: #38305a; display: grid; place-items: center; } .carte .dessin svg { width: 100%; height: 100%; display: block; min-height: 0; } .carte .dessin .ico { width: 34px; height: 34px; opacity: .7; }
 .carte .texte { padding: 8px 12px 10px; } .carte .nom { font-size: clamp(16px, 1.25vw, 19px); line-height: 1.15; }
 .carte small { font-size: 14px; line-height: 1.25; margin-top: 2px; } .carte .who { font-weight: 600; }
-.carte .passe { fill: #7c7994; } .carte .coupe { stroke: #fff; stroke-width: 1.4; stroke-dasharray: 3 2; vector-effect: non-scaling-stroke; }
+:is(.carte, .quoi) .passe { fill: #7c7994; } :is(.carte, .quoi) .coupe { stroke: #fff; stroke-width: 1.4; stroke-dasharray: 3 2; vector-effect: non-scaling-stroke; }
 .carte .dessin { position: relative; } .carte .repere { position: absolute; top: 4px; transform: translateX(-50%); } .carte .repere.passe { background: #a5a2b8; color: #251f3e; box-shadow: none; }
 .carte .tige { stroke: rgba(255, 255, 255, .75); stroke-width: 1.2; fill: none; vector-effect: non-scaling-stroke; } .carte .tige.passe { stroke: rgba(255, 255, 255, .3); }
 .carte .case { fill: rgba(255, 255, 255, .06); } .carte .case.ici { fill: rgba(255, 255, 255, .32); stroke: #fff; stroke-width: 2; vector-effect: non-scaling-stroke; } .carte .absent { stroke: rgba(255, 255, 255, .5); stroke-dasharray: 2 2; }
@@ -270,7 +265,7 @@ body { overflow: hidden; }
 .parcours .cherche { flex: 0 1 220px; width: auto; min-width: 130px; margin: 0; }
 @media (min-width: 701px) and (min-height: 521px) and (max-width: 1180px), (min-width: 701px) and (min-height: 521px) and (max-height: 780px) {
   .infos .rangs { gap: 6px; margin-bottom: 8px; } .infos :is(.segments button, .filtre, .cherche) { min-height: 38px; padding: 6px 10px; font-size: 14px; } .infos .segments { padding: 2px; } .choix.large.parcours .cherche { flex: 0 1 150px; width: auto; }
-  .choix.parcours .infos h1 { font-size: 24px; } .infos > p { font-size: 14px; line-height: 1.3; margin: .3em 0 .6em; } .infos .retour { min-height: 38px; }
+  .choix.parcours .infos h1 { font-size: 24px; } .infos > p { font-size: 14px; line-height: 1.3; margin: .3em 0 .6em; }
   .op.bande { --f: 208px; --dessin: 9.5vh; } .carte .texte { padding: 5px 10px 7px; } .carte .nom { font-size: 15px; } .carte small { font-size: 13px; margin-top: 0; }
 }
 @media (max-width: 1180px) { .legende { gap: 4px 8px; font-size: 12px; } .legende > span:not(:has(u)) { display: none; } }
@@ -279,14 +274,14 @@ body { overflow: hidden; }
 @media (max-height: 520px) {
   .choix.parcours { padding-top: 0; gap: 6px; grid-template-columns: minmax(0, 52vw) minmax(0, 1fr); }
   .infos h1 { font-size: 17px; font-stretch: 100%; margin: 0 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .infos > p { display: none; }
-  .infos .rangs { margin-bottom: 5px; } .infos .rangs > * { flex: none; } .infos .segments button { white-space: nowrap; } .infos .retour { min-height: 38px; }
+  .infos .rangs { margin-bottom: 5px; } .infos .rangs > * { flex: none; } .infos .segments button { white-space: nowrap; }
   .op.bande { --f: 176px; --dessin: 38px; padding-block: 3px; } .carte .repere { top: 2px; min-width: 14px; height: 14px; padding: 0 2px; font-size: 10px; } .carte .texte { padding: 3px 9px 5px; } .carte .nom { font-size: 14px; } .carte small { font-size: 12px; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .op.bande > a { flex-direction: row; } .op.bande > a .im { display: none; }
 }
 @media (max-width: 700px) and (min-height: 521px) {
   .choix.parcours { grid-template: "place" minmax(0, 1fr) "infos" auto "bande" auto / minmax(0, 1fr); gap: 6px; padding-top: 0; }
   .maquette .parcours .place { height: auto; }
-  .infos h1, .maquette .choix .infos h1 { display: block; font-size: 19px; font-stretch: 100%; margin-bottom: 4px; } .infos > p { font-size: 13.5px; line-height: 1.3; margin: 0 0 8px; } .infos .retour { min-height: 38px; }
+  .infos h1, .maquette .choix .infos h1 { display: block; font-size: 19px; font-stretch: 100%; margin-bottom: 4px; } .infos > p { font-size: 13.5px; line-height: 1.3; margin: 0 0 8px; }
   .infos .rangs { flex-wrap: nowrap; overflow: auto hidden; scrollbar-width: none; margin: 0 calc(-1 * var(--bord)) 8px; padding: 0 var(--bord); } .infos .rangs > * { flex: none; } .infos .segments button { white-space: nowrap; }
   .op.bande { --f: min(62vw, 270px); --dessin: clamp(44px, 7vh, 70px); }
 }
@@ -295,3 +290,5 @@ body { overflow: hidden; }
 /* réglages : les lignes sont dans Commun/css/reglages.css */
 .op.reglages > :is(.reg, a, button) { max-width: 760px; }
 @media (max-height: 520px) { .choix:has(> .op.reglages) h1 { display: none; } }
+/* grand écran : des vignettes moins larges, pour laisser la phrase entière */
+@media (min-width: 701px) and (min-height: 900px) { .quoi .im { aspect-ratio: 4 / 3; } }
