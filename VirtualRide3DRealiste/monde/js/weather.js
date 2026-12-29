@@ -103,13 +103,26 @@ void main() {
 }
 `;
 
+/** Plein écran ; le regard se tire de la matrice de projection, qui dépend de l'œil dans le casque (js/multiview.js). */
+const CURTAIN_VERT = /* glsl */`
+uniform mat4 uCamWorld;
+varying vec2 vUv;
+varying vec3 vRay;
+void main() {
+  vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0);
+  mat4 M = projectionMatrix;
+  vRay = mat3(uCamWorld) * (inverse(mat3(M[0].xyw, M[1].xyw, M[2].xyw)) * vec3(position.xy, 1.0));
+}
+`;
+
 /* Pluie et neige lointaines : trois nappes de traînées (ou de flocons) à 16, 34 et 70 m, et de grands voiles à 250 et 900 m. */
 const CURTAIN_FRAG = NOISE + DEPTH_READ + SKY_LOOKUP + /* glsl */`
 uniform vec3 uColP, uDrift, uVelRel;${ANIME ? '\nuniform vec3 uAnHaz;' : ''}
 uniform float uSnowMode, uAmount, uSunE, uTimeP, uPx;
 varying vec2 vUv;
+varying vec3 vRay;
 void main() {
-  vec3 rd = normalize(worldPos(vUv, 1.0) - uCamPos);
+  vec3 rd = normalize(vRay);
   float z = linZ(vUv), hz = max(length(rd.xz), 0.05), dist = z >= SKY_Z ? 1e5 : z / max(-(uView * vec4(rd, 0.0)).z, 0.1);
   float az = atan(rd.x, -rd.z), tn = rd.y / hz, a = 0.0;
   // inclinaison apparente des traînées : vitesse vue du coureur, de côté
@@ -183,7 +196,7 @@ export class Weather {
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false }));
     this.mesh.renderOrder = 11;
     this.curtain = new THREE.Mesh(E._fsMesh.geometry, new THREE.ShaderMaterial({
-      uniforms: this.uniforms, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: CURTAIN_FRAG, transparent: true, depthWrite: false, depthTest: false,
+      uniforms: this.uniforms, vertexShader: CURTAIN_VERT, fragmentShader: CURTAIN_FRAG, transparent: true, depthWrite: false, depthTest: false,
     }));
     this.curtain.renderOrder = 10;
     for (const m of [this.mesh, this.curtain]) { m.frustumCulled = false; m.visible = false; E.addTransparent(m); }

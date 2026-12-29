@@ -523,7 +523,10 @@ test('téléphone : coureurs, vélos, murets et rochers par un éclairage court 
 
 test('passe finale : lectures aux coordonnées préparées par le vertex shader', () => {
   const s = require('fs').readFileSync(path.join(MONDE, 'lite.js'), 'utf8'), frag = s.slice(s.indexOf('const FINAL_FRAG'), s.indexOf('const EYE_FRAG'));
-  assert.equal((frag.match(/texture\(t(Src|Halo), v(Uv|NS\.xy|NS\.zw|EW\.xy|EW\.zw)\)/g) || []).length, 6);
+  // SRC(p) : la lecture simple de la scène, hors du casque à deux yeux en une passe (js/multiview.js)
+  assert.match(s, /#else\nuniform sampler2D tSrc;\n#define SRC\(p\) texture\(tSrc, p\)\n/);
+  assert.equal((frag.match(/(SRC\(|texture\(tHalo, )v(Uv|NS\.xy|NS\.zw|EW\.xy|EW\.zw)\)/g) || []).length, 6);
+  assert.equal((frag.match(/SRC0?\(|texture\(t(Src|Halo)/g) || []).length, 6, 'aucune autre lecture');
   assert.doesNotMatch(frag, /textureLod\(t(Src|Halo)/);
 });
 

@@ -48,7 +48,7 @@ void main() {
   float vis = smoothstep(0.35, 0.95, uNight) * exp(-0.13 * air) * step(0.0, d.y) * (1.0 - skyPano(d).a);
   float px = uRes.y / 1080.0, size = clamp(1.6 * pow(aStar.w, 0.18), 1.5, 4.2) * max(px, 0.55);
   vC = aStar.rgb * aStar.w * tw * vis / max(size * size / (px * px), 0.6) * 0.75;
-  gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * d, 1.0);
+  gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * d, 0.0);     // une direction, sans place : à l'infini pour les deux yeux (js/multiview.js)
   gl_Position.z = gl_Position.w * 0.9999999;
   gl_PointSize = size + 0.5;
   if (vis * aStar.w < 0.002) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);

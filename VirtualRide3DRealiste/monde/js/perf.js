@@ -29,15 +29,20 @@ export class Budget {
   spent(t0) { this.left -= performance.now() - t0; }
 }
 
+/** Met de côté les maillages encore vides : sans les attributs de leur forme finale, leur programme ne servirait à rien. Rend la fonction qui les remet. */
+export function setAsideEmpty(scene) {
+  const empty = [];
+  scene.traverse((o) => { if (o.material && o.geometry && !o.geometry.attributes.position && !o.isPoints) { empty.push([o, o.material]); o.material = null; } });
+  return () => { for (const [o, m] of empty) o.material = m; };
+}
+
 /** Compile les programmes de toute la scène sans bloquer ; résout quand la carte graphique les a prêts. shade : une cible quelconque, quand la scène se dessine
  *  droit à l'écran (vitrine.js) : les programmes des ombres, eux, écrivent toujours dans une texture, et leurs couleurs de sortie en dépendent. */
 export function prepareShaders(engine, shade) {
   const r = engine.renderer, S = engine.scene, cam = engine.camera, jobs = [];
   // sans l'extension, la compilation reste au pilote : rien à attendre
   const go = r.extensions.has('KHR_parallel_shader_compile') ? (s, c) => jobs.push(r.compileAsync(s, c)) : (s, c) => { r.compile(s, c); };
-  // un maillage encore vide n'a pas les attributs de sa forme finale : son programme ne servirait à rien
-  const empty = [];
-  S.traverse((o) => { if (o.material && o.geometry && !o.geometry.attributes.position && !o.isPoints) { empty.push([o, o.material]); o.material = null; } });
+  const restore = setAsideEmpty(S);
   go(S, cam);
   // ombres : mêmes objets, avec leur matériau de profondeur
   const swap = [], back = { [FrontSide]: BackSide, [BackSide]: FrontSide, [DoubleSide]: DoubleSide };
@@ -51,7 +56,7 @@ export function prepareShaders(engine, shade) {
   go(S, cam);
   if (shade) r.setRenderTarget(null);
   for (const [o, m] of swap) o.material = m;
-  for (const [o, m] of empty) o.material = m;
+  restore();
   // passes plein écran du moteur et des systèmes (engine.passMats) : un triangle chacune, dans une scène à part
   if (engine.passMats) {
     const T = new Scene();

@@ -128,7 +128,7 @@ export const animeLamps = ({ tx, ty, slices, per, near, scale }) => /* glsl */`
 vec3 anLamps(vec3 P, vec3 N) {
   vec3 s = vec3(0.0); if (uLtN < 0.5) return s;
   int sl = int(log2(max(-P.z, ${near}) / ${near}) * ${scale}); if (sl >= ${slices}) return s;
-  ivec2 t = clamp(ivec2(gl_FragCoord.xy / uLtRes * vec2(${tx}.0, ${ty}.0)), ivec2(0), ivec2(${tx - 1}, ${ty - 1}));
+  ivec2 t = clamp(ivec2(ltUv(P) * vec2(${tx}.0, ${ty}.0)), ivec2(0), ivec2(${tx - 1}, ${ty - 1}));
   uvec4 q = texelFetch(tLc, ivec2(t.y * ${tx} + t.x, sl), 0);
   for (int k = 0; k < ${per}; k++) {
     int id = int((q[k >> 2] >> uint(8 * (k & 3))) & 255u) - 1; if (id < 0) break;

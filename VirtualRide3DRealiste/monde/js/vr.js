@@ -1,7 +1,7 @@
 /* Virtual Ride 3D Réaliste — casque de réalité virtuelle (WebXR), dans les styles Réaliste et Animé.
    Une « nacelle » suit le vélo : vue cycliste (à la place des yeux) ou poursuite ; le casque y ajoute les mouvements de la tête. L'horizon reste
-   droit : ni roulis, ni secousses, ni changement de focale. Le moteur léger (js/lite.js) dessine la scène une fois par œil, les ombres une
-   seule fois pour les deux ; le moteur complet, qui garde l'historique de l'image, n'a pas de casque (js/quality.js, headsetQuality).
+   droit : ni roulis, ni secousses, ni changement de focale. Le moteur léger (js/lite.js) dessine la scène des deux yeux en une passe
+   quand le navigateur le permet (js/multiview.js), sinon une fois par œil ; les ombres, une seule fois pour les deux ; le moteur complet, qui garde l'historique de l'image, n'a pas de casque (js/quality.js, headsetQuality).
    Compteur, annonces et effet tunnel sont posés dans la nacelle et dessinés après l'image finale, à leur vraie couleur.
    Les manettes sont relayées à Wattlas (bridge.vrPad) : R3 change de vue ; sans manette, un
    pincement des doigts fait de même. */

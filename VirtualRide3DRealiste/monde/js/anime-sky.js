@@ -92,7 +92,7 @@ void main() {
 `;
 
 // la rotation de la caméra seule : la position du dôme a une image de retard, et un dôme de 1 m décalé de quelques décimètres fait sauter le ciel
-export const DOME_VERT = 'varying vec3 vDir; void main() { vDir = position; gl_Position = (projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0)).xyww; }';
+export const DOME_VERT = 'varying vec3 vDir; void main() { vDir = position; gl_Position = (projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 0.0)).xyww; }';
 const TILES = 32;
 
 export class AnimeSky {

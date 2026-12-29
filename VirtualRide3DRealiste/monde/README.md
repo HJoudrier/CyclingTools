@@ -102,11 +102,12 @@ Une image du **moteur léger** (`js/lite.js`), faite pour les cartes graphiques 
 
 `js/vr.js` (WebXR, `immersive-vr`), dans les deux styles, avec le moteur léger seulement : tout le style Animé, et les qualités Mobile et Portable du style Réaliste. Avec `vr=1` dans l'adresse (partie lancée « Avec casque VR »), une qualité du moteur complet devient Portable ; le navigateur d'un casque autonome (Quest, Pico) reçoit Mobile.
 
-- **Image** : ombres, exposition et systèmes une seule fois, avec une caméra qui voit ce que voient les deux yeux (`unionTan`) ; puis la scène, le halo et l'image finale pour chaque œil (`LiteEngine._stereo`). Les crochets d'image marqués `perEye` (lumières de la nuit) sont refaits pour chaque œil. La résolution adaptative vise la cadence du casque (72 images par seconde), sous le plafond `vrPx` de `js/quality.js` par œil.
+- **Image** : ombres, exposition et systèmes une seule fois, avec une caméra qui voit ce que voient les deux yeux (`unionTan`) ; puis la scène, le halo et l'image finale pour chaque œil (`LiteEngine._stereo`). Les crochets d'image marqués `perEye` (lumières de la nuit) sont refaits pour chaque œil. Quand le navigateur le permet, la scène des deux yeux tient en une seule passe (ci-dessous). La résolution adaptative vise la cadence du casque (72 images par seconde), sous le plafond `vrPx` de `js/quality.js` par œil.
+- **Deux yeux en une passe** (`js/multiview.js`, extensions `OVR_multiview2` et `OCULUS_multiview`, navigateur des Quest et Pico) : la scène est envoyée une fois et dessinée dans deux couches, 40 % d'appels et 45 % de triangles en moins par image. L'éclairage se calcule dans le repère de la tête et seule la place à l'écran dépend de l'œil : dans les shaders de cette passe, `projectionMatrix` devient la matrice de l'œil. **Toute place à l'écran doit donc passer par `projectionMatrix`**, et une direction (ciel, étoiles) s'écrire avec w = 0. Les programmes se compilent pendant que deux passes servent encore ; sans l'extension d'antialiasage, ou au moindre refus du pilote, les deux passes restent. `mv=0` dans l'adresse : jamais ; `mv=1` : même sans antialiasage (essais).
 - **Vues** : cycliste (les yeux à la place de ceux du coureur, dont on voit les bras, les jambes et le vélo ; la tête est repliée sur le cou par `js/rider-shading.js`) ou poursuite. La nacelle avance avec le vélo sans retard, l'horizon reste droit, et un effet tunnel assombrit les bords dans les virages serrés et à grande vitesse.
 - **Affichage** : compteur (puissance, vitesse, pente, distance restante, réserve, temps, place) et annonces, dessinés après l'image finale.
 - **Commandes** : contrôleurs relayés à la page comme une manette (`bridge.vrPad`) ; stick droit appuyé, ou pincement des doigts sans contrôleur : changer de vue.
-- **Tests** : `tests/realiste-vr.test.js`. Le rendu a été vérifié avec un casque simulé dans Chromium (deux yeux décentrés) ; sa fluidité n'a pas été mesurée sur un vrai casque.
+- **Tests** : `tests/realiste-vr.test.js`. Le rendu a été vérifié avec un casque simulé dans Chromium (deux yeux décentrés) ; sa fluidité n'a pas été mesurée sur un vrai casque. La passe unique a été comparée aux deux passes sans antialiasage (seule forme disponible dans Chromium sur ordinateur) : écart moyen de 0,003 à 0,05 sur 255 de jour, de nuit et au vélodrome, un peu plus sous la pluie, dont les gouttes tombent entre deux images ; sa forme antialiasée n'a jamais tourné sur un vrai casque.
 
 ## Qualités
 
@@ -220,6 +221,7 @@ Les fichiers sont dans `js/`, sauf mention contraire.
 | `post/lens.js`, `post/bloom.js`, `post/dof.js`, `post/motion.js`, `post/flare.js`, `post/photo.js`, `post/planche.js` | objectif et appareil de prise de vue ; petites images rangées dans une même cible |
 | `bridge.js`, `demo.js` | pilotes : PaceYourRide, démonstration |
 | `post/peint.js` | rayons de lumière peints et flou du fond du style animé (Haute, Ultra) |
+| `multiview.js` | casque : les deux yeux en une seule passe |
 | `tons.js` | couleurs de chaque épreuve du World Tour, et de son final, dans les deux styles |
 | `vr.js` | casque de réalité virtuelle : nacelle, yeux, compteur, commandes |
 | `vitrine.html`, `js/vitrine.js` | vitrine du matériel |
