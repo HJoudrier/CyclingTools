@@ -29,6 +29,13 @@ uniform highp sampler2D tLt;
 uniform highp usampler2D tLc;
 uniform float uLtN;
 uniform vec2 uLtRes;
+#ifdef MULTIVIEW
+// casque, deux yeux d'un coup (js/multiview.js) : les tuiles sont celles de la tête, pas de l'œil
+uniform vec4 uLtP;
+vec2 ltUv(vec3 p) { return (uLtP.xy * p.xy / max(-p.z, 1e-3) - uLtP.zw) * 0.5 + 0.5; }
+#else
+vec2 ltUv(vec3 p) { return gl_FragCoord.xy / uLtRes; }
+#endif
 uniform vec3 uLtCam;
 vec4 ltTexel(int i, int row) { return texelFetch(tLt, ivec2(i, row), 0); }
 float ltIes(float ca, int k) {
@@ -69,7 +76,7 @@ const DIRECT = /* glsl */`
 if (uLtN > 0.5 && dot(cameraPosition - uLtCam, cameraPosition - uLtCam) < 0.01) {
   int ltS = int(log2(max(vViewPosition.z, ${Z_NEAR.toFixed(1)}) / ${Z_NEAR.toFixed(1)}) * ${Z_SCALE.toFixed(6)});
   if (ltS < ${SLICES}) {
-    ivec2 ltT = clamp(ivec2(gl_FragCoord.xy / uLtRes * vec2(${TILES_X}.0, ${TILES_Y}.0)), ivec2(0), ivec2(${TILES_X - 1}, ${TILES_Y - 1}));
+    ivec2 ltT = clamp(ivec2(ltUv(-vViewPosition) * vec2(${TILES_X}.0, ${TILES_Y}.0)), ivec2(0), ivec2(${TILES_X - 1}, ${TILES_Y - 1}));
     uvec4 ltL = texelFetch(tLc, ivec2(ltT.y * ${TILES_X} + ltT.x, ltS), 0);
     IncidentLight lt; lt.visible = true;
     for (int k = 0; k < ${PER_CLUSTER}; k++) {
@@ -162,7 +169,7 @@ export class Lights {
     this.texC = new THREE.DataTexture(this.clusters.data, TILES_X * TILES_Y, SLICES, THREE.RGBAIntegerFormat, THREE.UnsignedIntType);
     this.texC.internalFormat = 'RGBA32UI';
     this.texC.needsUpdate = true;
-    this.uniforms = { tLt: { value: this.tex }, tLc: { value: this.texC }, uLtN: { value: 0 }, uLtRes: E.shared.uRes, uLtCam: { value: new THREE.Vector3() } };
+    this.uniforms = { tLt: { value: this.tex }, tLc: { value: this.texC }, uLtN: { value: 0 }, uLtRes: E.shared.uRes, uLtP: { value: new THREE.Vector4(1, 1, 0, 0) }, uLtCam: { value: new THREE.Vector3() } };
     E.surface.add({ id: 'lt', uniforms: this.uniforms, pars: PARS + (ANIME ? ANIME_LAMPS : ''), direct: ANIME ? '' : DIRECT });
     this.flat = new Float32Array(MAX * 5);
     this.pick = [];
@@ -211,7 +218,7 @@ export class Lights {
     const n = this.count = P.length;
     this.uniforms.uLtN.value = n;
     if (!n) return;
-    this.uniforms.uLtCam.value.copy(cam.position);
+    this.uniforms.uLtCam.value.copy(cam.position); this.uniforms.uLtP.value.set(e[0], e[5], e[8], e[9]);
     for (let i = 0; i < n; i++) {
       const l = P[i], a = i * 4, b = a + W * 4, c = b + W * 4, d = c + W * 4, s = l.cd * l.on * k;
       _w.copy(l.position).applyMatrix4(M);

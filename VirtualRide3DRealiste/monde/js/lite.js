@@ -22,6 +22,7 @@ import { ANIME_FAST, ANIME_FINAL, animeExpose, skyNow, finalU } from './anime.js
 import { PaintedLens, PEINT_FINAL } from './post/peint.js';
 import { ENV_LITE, LIGHT_LITE, objectLit } from './mat-lite.js';
 import { RELIEF_GLSL } from './shadow-relief.js';
+import { Multiview } from './multiview.js';
 
 /** Plus grande luminance exposée représentable. */
 export const LMAX = 64;
@@ -58,8 +59,22 @@ export function exposureFor(L) {
   return { k: key * NITS * 8 * Math.pow(2, -ev), key: key * Math.min(1, L * NITS * 8 / Math.pow(2, 9.2)) };
 }
 
-const BLOOM_FRAG = /* glsl */`
+/** Lecture de la scène : une image, ou la couche d'un œil (js/multiview.js). */
+const SRC_GLSL = /* glsl */`
+#ifdef MV_SRC
+uniform sampler2DArray tSrc;
+uniform float uEye;
+#define SRC(p) texture(tSrc, vec3(p, uEye))
+#define SRC0(p) textureLod(tSrc, vec3(p, uEye), 0.0)
+#else
 uniform sampler2D tSrc;
+#define SRC(p) texture(tSrc, p)
+#define SRC0(p) textureLod(tSrc, p, 0.0)
+#endif
+`;
+
+const BLOOM_FRAG = /* glsl */`
+${SRC_GLSL}
 uniform vec2 uTexel;
 varying vec2 vUv;
 ${DECODE_GLSL}
@@ -67,7 +82,7 @@ void main() {
   vec3 s = vec3(0.0); float w = 0.0;
   for (int i = 0; i < 9; i++) {
     vec2 o = vec2(float(i % 3) - 1.0, float(i / 3) - 1.0);
-    vec3 c = min(liteDec(textureLod(tSrc, vUv + o * uTexel, 0.0).rgb), vec3(24.0));
+    vec3 c = min(liteDec(SRC0(vUv + o * uTexel).rgb), vec3(24.0));
     float k = (2.0 - abs(o.x)) * (2.0 - abs(o.y)) / (1.0 + 0.5 * max(c.r, max(c.g, c.b)));
     s += c * k; w += k;
   }
@@ -95,7 +110,8 @@ void main() {
 }
 `;
 const FINAL_FRAG = GRADE_GLSL + (ANIME ? ANIME_FAST + '#ifdef PEINT\n' + PEINT_FINAL + '#endif\n' : '') + /* glsl */`
-uniform sampler2D tSrc, tHalo;
+${SRC_GLSL}
+uniform sampler2D tHalo;
 uniform vec2 uTexel;
 uniform float uFrameN, uSharp;
 varying vec2 vUv;
@@ -104,9 +120,9 @@ varying vec4 vNS, vEW;
 ${DECODE_GLSL}
 void main() {
   // netteté dans l'espace codé (perceptif), bornée par les voisins : pas de liseré
-  mediump vec3 e = texture(tSrc, vUv).rgb;
-  mediump vec3 n = texture(tSrc, vNS.xy).rgb, s = texture(tSrc, vNS.zw).rgb;
-  mediump vec3 a = texture(tSrc, vEW.xy).rgb, b = texture(tSrc, vEW.zw).rgb;
+  mediump vec3 e = SRC(vUv).rgb;
+  mediump vec3 n = SRC(vNS.xy).rgb, s = SRC(vNS.zw).rgb;
+  mediump vec3 a = SRC(vEW.xy).rgb, b = SRC(vEW.zw).rgb;
   mediump vec3 lo = min(min(n, s), min(a, b)), hi = max(max(n, s), max(a, b));
   e = clamp(e + (e - 0.25 * (n + s + a + b)) * uSharp, min(lo, e), max(hi, e));
 ${ANIME ? ANIME_FINAL : '  vec3 c = grade(max((0.95 * liteDec(e) + 0.03 * texture(tHalo, vUv).rgb + vWide) * vGain, 0.0));'}
@@ -175,7 +191,7 @@ export class LiteEngine extends Engine {
     const S = this.renderer.shadowMap, shadows = S.render;
     S.render = (lights, scene, camera) => {
       shadows.call(S, lights, scene, camera);
-      if (scene === this.scene && this.csm && this.renderer.getRenderTarget() === this.csm.atlas) this.renderer.setRenderTarget(this.rtScene);
+      if (scene === this.scene && this.csm && this.renderer.getRenderTarget() === this.csm.atlas) this.renderer.setRenderTarget(this._both ? this.mv.rt : this.rtScene);
     };
   }
 
@@ -291,6 +307,7 @@ export class LiteEngine extends Engine {
     this.rtScene.setSize(W, H);
     this.rtHalo.setSize(Math.max(2, W >> 2), Math.max(2, H >> 2));
     if (this.peint) this.peint.setSize(W, H);
+    if (this.mv && this.stereo) this.mv.setSize(W, H);
     this.haloLost = true;   // taille changée : contenu perdu, à refaire dès cette image (sinon un éclair sombre)
     this.halo.uniforms.uTexel.value.set(1.5 / W, 1.5 / H);
     this.finalMat.uniforms.uTexel.value.set(1 / W, 1 / H);
@@ -365,11 +382,41 @@ export class LiteEngine extends Engine {
       if (!was) { this._screen = this.dynres.gov; this.dynres.gov = new ScaleGovernor(1000 / s.rate, 0.5); this.scale = 1; }
       this.outW = s.w; this.outH = s.h;
       this._applyScale(true);
+      if (!was) this._startMultiview();
     } else if (was) {
+      if (this.mv) this.mv.stop();
+      this.dynres.blind = false;
       this.dynres.gov = this._screen; this.dynres.gov.reset(); this.scale = 1;
       this.renderer.setRenderTarget(null);
       this.resize();
     }
+  }
+
+  /** Les deux yeux en une passe, si le navigateur sait faire (js/multiview.js) ; mv=0 dans l'adresse : jamais, mv=1 : même sans antialiasage. */
+  _startMultiview() {
+    const q = globalThis.location ? new URLSearchParams(location.search).get('mv') : null;
+    if (this.mv === undefined) {
+      this.mv = q === '0' ? null : Multiview.make(this, q === '1');
+      if (this.mv) {
+        // halo et image finale : les mêmes, qui lisent une couche. Uniformes partagés : un réglage vaut pour les deux
+        const two = (m, frag, opts) => { const c = this.pass(frag, {}, Object.assign({ defines: { MV_SRC: 1 } }, opts)); Object.assign(c.uniforms, m.uniforms, { tSrc: { value: this.mv.texture }, uEye: { value: 0 } }); return c; };
+        this.halo2 = two(this.halo, BLOOM_FRAG); this.final2 = two(this.finalMat, FINAL_FRAG, { vertexShader: FINAL_VERT });
+      }
+    }
+    if (this.mv) this.mv.start(this.W, this.H);
+  }
+
+  /** Casque : dessine la scène des deux yeux d'un coup, avec les ombres ; faux : à faire œil par œil. */
+  _bothEyes() {
+    const M = this.mv, V = this.stereo.view, r = this.renderer;
+    if (!M || V.eyes.length !== 2 || !M.ready()) return false;
+    // une mesure de temps en cours interdit ce genre de dessin : la cadence du casque fait foi
+    if (!this.dynres.blind) { this.dynres.end(); this.dynres.blind = true; }
+    this.camera.layers.enable(0); this.camera.layers.enable(1);
+    r.shadowMap.needsUpdate = true;
+    for (const f of this.frameHooks) if (f.perEye) f(this.ctx);      // une seule fois, pour la tête
+    this._both = true; const ok = M.draw(this.scene, this.camera, V.eyes, this.csm && this.csm.atlas); this._both = false;
+    return ok;
   }
 
   /** La même image pour chaque œil : ombres, exposition et systèmes sont communs, la scène et l'image finale sont dessinées deux fois. */
@@ -378,20 +425,24 @@ export class LiteEngine extends Engine {
     r.setClearColor(0x000000, 0);
     this._eyeT = (this._eyeT || 0) + dt;
     this.finalMat.uniforms.uFrameN.value = this.frame;
+    const both = this._bothEyes(), halo = both ? this.halo2 : this.halo, last = both ? this.final2 : this.finalMat;
     V.eyes.forEach((eye, i) => {
       const cam = eye.cam;
-      this.camera = cam;                                    // les systèmes « par œil » (lumières) lisent la caméra du moteur
-      S.uProj.value.copy(cam.projectionMatrix); S.uInvProj.value.copy(cam.projectionMatrixInverse);
-      S.uView.value.copy(cam.matrixWorldInverse); S.uCamWorld.value.copy(cam.matrixWorld);
-      S.uViewProjNJ.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); S.uViewProj.value.copy(S.uViewProjNJ.value);
-      S.uCamPos.value.setFromMatrixPosition(cam.matrixWorld);
-      if (this.csm) this.csm.eye(cam);
-      for (const f of this.frameHooks) if (f.perEye) f(ctx);
-      cam.layers.enable(0); cam.layers.enable(1);
-      r.shadowMap.needsUpdate = i === 0;
-      r.setRenderTarget(i === 0 && this.csm ? this.csm.atlas : this.rtScene);
-      r.render(this.scene, cam);
-      this.draw(this.halo, this.rtHalo);
+      if (both) halo.uniforms.uEye.value = last.uniforms.uEye.value = i;
+      else {
+        this.camera = cam;                                    // les systèmes « par œil » (lumières) lisent la caméra du moteur
+        S.uProj.value.copy(cam.projectionMatrix); S.uInvProj.value.copy(cam.projectionMatrixInverse);
+        S.uView.value.copy(cam.matrixWorldInverse); S.uCamWorld.value.copy(cam.matrixWorld);
+        S.uViewProjNJ.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); S.uViewProj.value.copy(S.uViewProjNJ.value);
+        S.uCamPos.value.setFromMatrixPosition(cam.matrixWorld);
+        if (this.csm) this.csm.eye(cam);
+        for (const f of this.frameHooks) if (f.perEye) f(ctx);
+        cam.layers.enable(0); cam.layers.enable(1);
+        r.shadowMap.needsUpdate = i === 0;
+        r.setRenderTarget(i === 0 && this.csm ? this.csm.atlas : this.rtScene);
+        r.render(this.scene, cam);
+      }
+      this.draw(halo, this.rtHalo);
       if (i === 0 && !ANIME && (ctx.cut || this.frame % 6 === 0)) {
         this.eye.uniforms.uMix.value = ctx.cut ? 1 : 1 - Math.exp(-this._eyeT * 1.6);
         this._eyeT = 0;
@@ -399,7 +450,7 @@ export class LiteEngine extends Engine {
       }
       const T = V.target, q = eye.rect;
       T.viewport.set(q.x, q.y, q.width, q.height);
-      M.geometry = this.grid; this.draw(this.finalMat, T); M.geometry = tri;
+      M.geometry = this.grid; this.draw(last, T); M.geometry = tri;
       // compteur et annonces : après l'image finale, ni exposés ni étalonnés
       const auto = r.autoClear; r.autoClear = false;
       r.render(V.scene, cam);

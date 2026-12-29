@@ -59,11 +59,12 @@ export class DynamicResolution {
     this.gov = new ScaleGovernor();
     this.free = []; this.wait = []; this.cur = null;
     this.ms = 0;
+    this.blind = false;      // mesure impossible (js/multiview.js) : l'intervalle entre les images fait foi
   }
 
   /** Autour de toute l'image. */
   begin() {
-    if (!this.ext || this.wait.length > 3) return;
+    if (!this.ext || this.blind || this.wait.length > 3) return;
     this.cur = this.free.pop() || this.gl.createQuery();
     this.gl.beginQuery(this.ext.TIME_ELAPSED_EXT, this.cur);
   }
@@ -83,7 +84,7 @@ export class DynamicResolution {
       if (!gl.getParameter(this.ext.GPU_DISJOINT_EXT)) ms = gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6;
       this.free.push(q);
     }
-    if (this.ext) { if (!ms) return null; this.ms = ms; return this.gov.update(ms, dt, false); }
+    if (this.ext && !this.blind) { if (!ms) return null; this.ms = ms; return this.gov.update(ms, dt, false); }
     this.ms = dt * 1000;
     return this.gov.update(this.ms, dt, true);
   }

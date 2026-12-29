@@ -90,3 +90,61 @@ test('casque : une lumière vue par un œil décentré est rangée dans la tuile
     assert.equal(C.count[(sliceOf(-z) * TILES_Y + ty) * TILES_X + tx], 1, `${x},${y},${z}`);
   }
 });
+
+test('casque, une seule passe : la place à l\'écran de chaque œil est celle des deux passes, même loin de l\'origine', async () => {
+  const THREE = await import('three');
+  const { eyeMatrix } = await imp('multiview.js');
+  const head = new THREE.PerspectiveCamera(100, 1, 0.12, 30000); head.position.set(48210.4, 1328.7, -73112.9); head.rotation.set(0.1, 2.2, 0.05); head.updateMatrixWorld();
+  for (const [x, p] of [[-0.032, LEFT], [0.032, RIGHT]]) {
+    const cam = new THREE.PerspectiveCamera(); cam.projectionMatrix.fromArray(p); head.matrixWorld.clone().multiply(new THREE.Matrix4().makeTranslation(x, 0, 0)).decompose(cam.position, cam.quaternion, new THREE.Vector3()); cam.updateMatrixWorld();
+    const M = eyeMatrix(head, cam);
+    for (const [a, b, c] of [[0.2, -0.3, -0.8], [5, 1, -20], [-300, 40, -900]]) {
+      const w = new THREE.Vector3(a, b, c).applyMatrix4(head.matrixWorld), two = w.clone().project(cam), one = new THREE.Vector4(a, b, c, 1).applyMatrix4(M);
+      assert.ok(Math.abs(one.x / one.w - two.x) < 1e-6 && Math.abs(one.y / one.w - two.y) < 1e-6 && Math.abs(one.z / one.w - two.z) < 1e-6, `${a},${b},${c}`);
+    }
+    // le ciel est une direction : le même endroit pour un œil déplacé
+    const far = new THREE.Vector4(0.3, 0.4, -0.86, 0).applyMatrix4(M), one = new THREE.Vector4(0.3, 0.4, -0.86, 0).applyMatrix4(cam.projectionMatrix);
+    assert.ok(Math.abs(far.x / far.w - one.x / one.w) < 1e-6 && Math.abs(far.y / far.w - one.y / one.w) < 1e-6);
+  }
+});
+
+test('casque, une seule passe : le texte des shaders est retouché sans rien perdre, et le ciel reste à l\'infini', async () => {
+  const { eyeSource } = await imp('multiview.js');
+  const v = eyeSource('#version 300 es\n#extension GL_ANGLE_multi_draw : require\nprecision highp float;\nuniform mat4 modelViewMatrix;\nuniform mat4 projectionMatrix;\nuniform mat4 viewMatrix;\nvoid main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(1.0); }', true);
+  assert.ok(v.startsWith('#version 300 es\n#extension GL_OVR_multiview2 : require\n#extension GL_ANGLE_multi_draw'));
+  assert.ok(v.indexOf('layout(num_views = 2) in;') > v.lastIndexOf('#extension') && v.indexOf('layout(num_views = 2) in;') < v.indexOf('precision highp'));
+  assert.doesNotMatch(v, /uniform mat4 projectionMatrix/); assert.match(v, /uniform mat4 viewMatrix;/); assert.match(v, /#define projectionMatrix mvEye\[gl_ViewID_OVR\]/); assert.match(v, /gl_Position = projectionMatrix \* modelViewMatrix/);
+  assert.equal(eyeSource('#version 300 es\nvoid main() {}', false), '#version 300 es\n#define MULTIVIEW\nvoid main() {}');
+  assert.equal(eyeSource('void main() {}', true), 'void main() {}');
+  const fs = require('fs'), src = (f) => fs.readFileSync(path.join(MONDE, f), 'utf8');
+  for (const f of ['sky-dome.js', 'anime-sky.js']) { assert.match(src(f), /mat4\(mat3\(viewMatrix\)\) \* vec4\(position, 0\.0\)/, f); assert.doesNotMatch(src(f), /mat3\(viewMatrix\)\) \* vec4\(position, 1\.0\)/, f); }
+  assert.match(src('sky-stars.js'), /vec4\(mat3\(viewMatrix\) \* d, 0\.0\)/);
+});
+
+test('casque, une seule passe : seulement avec antialiasage, sauf demande ; un shader que cette passe abîme fait revenir aux deux passes', async () => {
+  const THREE = await import('three');
+  const { Multiview } = await imp('multiview.js');
+  const make = (ext, force) => {
+    const gl = { VERTEX_SHADER: 1, SHADER_TYPE: 2, LINK_STATUS: 3, shaderSource() {}, getExtension: (n) => ext[n] || null, getProgramParameter: (p) => p.ok, getProgramInfoLog: () => 'faute', getAttachedShaders: () => [], deleteFramebuffer() {}, deleteTexture() {} };
+    const E = { gl, Q: { msaa: 4 }, renderer: { getRenderTarget: () => null, info: { programs: [] } }, rtScene: { dispose() { E.freed = true; } } };
+    return [Multiview.make(E, force), E];
+  };
+  const ovr = { OVR_multiview2: {} }, quest = { ...ovr, OCULUS_multiview: { framebufferTextureMultisampleMultiviewOVR() {} } };
+  assert.equal(make({})[0], null); assert.equal(make({}, true)[0], null); assert.equal(make(ovr)[0], null); assert.equal(make(ovr, true)[0].level, 'brut');
+  const [M, E] = make(quest), P = E.renderer.info.programs, prog = (cs, ok, ready = true) => ({ cacheKey: 'x,' + cs, program: { ok }, isReady: () => ready }), two = M.rt.texture.colorSpace, one = THREE.LinearSRGBColorSpace;
+  const poll = () => { M.state = 'build'; M.wait = 0; return M.ready(); };
+  assert.equal(M.level, 'net'); assert.equal(THREE.ColorManagement.getTransfer(two), THREE.ColorManagement.getTransfer(one));
+  assert.equal(poll(), false, 'rien de compilé');
+  P.push(prog(two, true, false)); assert.equal(poll(), false, 'compilation en cours'); assert.ok(!E.freed);
+  P.length = 0; P.push(prog(one, false), prog(two, false)); assert.equal(poll(), true, 'fautif à une vue aussi : jamais dessiné'); assert.ok(E.freed);
+  P.length = 0; P.push(prog(one, true), prog(two, false));
+  const warn = console.warn; console.warn = () => {}; try { assert.equal(poll(), false); } finally { console.warn = warn; }
+  assert.equal(M.state, 'lost'); M.start(10, 10); assert.equal(M.state, 'lost', 'on n\'insiste pas'); assert.equal(M.ready(), false);
+});
+
+test('casque : la mesure du temps de la carte graphique se tait quand elle est interdite', async () => {
+  const { DynamicResolution } = await imp('post/dynres.js');
+  let q = 0; const D = new DynamicResolution({ getExtension: () => ({}), createQuery: () => ({}), beginQuery: () => q++, endQuery() {} });
+  D.begin(); assert.equal(q, 1); D.end(); D.wait.length = 0;
+  D.blind = true; D.begin(); assert.equal(q, 1); D.update(0.0139); assert.ok(Math.abs(D.ms - 13.9) < 1e-9);
+});
