@@ -42,7 +42,7 @@
     clear(box);
     box.append(h('header', null, h('h2', { id: 'reglages-titre' }, 'Réglages'), h('button', { type: 'button', class: 'fermer', 'aria-label': 'Fermer', title: 'Fermer', 'data-o': 'fermer', onclick: () => box.close() }, icon('M6 6l12 12M18 6 6 18'))),
       h('p', { class: 'dit' + (S.refus ? ' refus' : ''), role: 'status' }, S.refus || (sub === 'dropbox' ? 'Le même compte pour toutes les pages de Wattlas.' : 'Ceux du jeu, gardés sur cet appareil. Les mêmes que dans le menu de la course.')),
-      h('div', { class: 'rangs' }, h('div', { class: 'segments', role: 'group', 'aria-label': 'Vues des réglages' }, views.map(([id, name]) => h('button', { type: 'button', 'data-o': 'vue:' + id, 'aria-pressed': String(id === sub), onclick: () => { S.sub = id; S.refus = ''; render(); } }, name)))),
+      h('div', { class: 'rangs' }, h('div', { class: 'segments', role: 'group', 'aria-label': 'Vues des réglages' }, views.map(([id, name]) => h('button', { type: 'button', 'data-o': 'vue:' + id, 'aria-pressed': String(id === sub), onclick: () => { S.sub = id; S.refus = ''; render(); } }, S.vue.tab(id, name))))),
       regs);
     regs.scrollTop = top;
     const again = $$('[data-o]', box).find((e) => e.dataset.o === (keep || 'vue:' + sub));

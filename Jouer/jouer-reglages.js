@@ -14,7 +14,7 @@
     function panel() {
       const { sub, views, list } = V.view(S.sub);
       return { title: 'Réglages', say: SAY[sub] || 'Les mêmes que dans le menu de la course.', bg: x.bg(), vue: sub, kind: 'reglages',
-        extra: () => { const s = x.segments(views.map(([id, name]) => [name, id === sub, () => x.open('reglages', id)])); views.forEach(([id], i) => { s.children[i].dataset.o = 'vue:' + id; }); return h('div', { class: 'rangs' }, s); },
+        extra: () => { const s = x.segments(views.map(([id, name]) => [V.tab(id, name), id === sub, () => x.open('reglages', id)])); views.forEach(([id], i) => { s.children[i].dataset.o = 'vue:' + id; }); return h('div', { class: 'rangs' }, s); },
         opts: sub === 'partie' ? x.partie() : list.map((it) => (it.head ? it : { reg: it, id: it.id, name: it.name, say: it.say })) };
     }
 

@@ -146,6 +146,13 @@ test('Dropbox : un onglet à part, le même dans l\'écran de jeu et sur les aut
   assert.doesNotMatch(read('Commun/js/roue.js'), /\['Dropbox'/);
 });
 
+test('onglets des réglages : une icône devant chaque nom, le même dessin dans l\'écran de jeu et sur les autres pages', () => {
+  const src = read('Commun/js/jeu/reglages-vue.js'), list = (re) => [...src.match(re)[1].matchAll(/(?:^|\[|\n\s*)'?(\w+)'?(?:, '|: \[')/g)].map((m) => m[1]);
+  assert.deepEqual(list(/const ICONS = \{([\s\S]*?)\n {2}\};/), list(/const VIEWS = \[(.*)\];/));
+  assert.match(src, /'aria-hidden': 'true'[\s\S]*?h\('span', null, name\)/);
+  assert.match(read('Commun/js/roue.js'), /S\.vue\.tab\(id, name\)/); assert.match(read('Jouer/jouer-reglages.js'), /V\.tab\(id, name\)/);
+});
+
 test('page de la course : les réglages passent par son propre état', () => {
   mem.clear(); const seen = []; PYR.storageNs = 'paceyourride.jeu3dr'; PYR.store = { state: { ui: { hudDist: 'done' } }, set: (...a) => seen.push(a) };
   try { assert.equal(R.get('ui.hudDist'), 'done'); R.set('ui.hudDist', 'rest'); assert.deepEqual(seen, [['ui.hudDist', 'rest']]); PYR.storageNs = 'paceyourride'; assert.notEqual(R.get('ui.hudDist'), 'done', 'une autre page lit l’enregistrement'); } finally { delete PYR.store; delete PYR.storageNs; }

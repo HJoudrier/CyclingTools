@@ -21,8 +21,16 @@
 .pastilles .fort, .page-reglages .pastilles .fort { background: var(--feu); color: var(--encre); } .pastilles .fort:hover, .page-reglages .pastilles .fort:hover { background: #ff8440; }
 @media (max-width: 560px) { :is(.op, .regs) > .reg.geste { grid-template-columns: 1fr; } }
 @media (max-height: 520px) { :is(.op, .regs) > .reg, :is(.op, .regs) > button.reg { padding: 7px 10px; gap: 6px; min-height: 48px; } .pastilles { gap: 5px; } .pastilles button { min-height: 40px; padding: 0 10px; font-size: 13.5px; } }
-@media (max-width: 700px) and (min-height: 521px) { :is(.op, .regs) > .reg.serre { gap: 8px; } .serre .pastilles button { padding: 0 10px; } .segments:has(> [data-o^="vue:"]) { width: 100%; } .segments [data-o^="vue:"] { flex: 1 1 auto; padding: 0 4px; font-size: 14px; } }
-.segments [data-o^="vue:"] { text-align: center; }
+@media (max-width: 700px) and (min-height: 521px) { :is(.op, .regs) > .reg.serre { gap: 8px; } .serre .pastilles button { padding: 0 10px; } }
+/* les onglets : une icône devant chaque nom ; au-dessus quand leur panneau (et non l'écran) est étroit, et sur deux rangs s'il l'est vraiment */
+.rangs:has(> .segments > [data-o^="vue:"]) { container-type: inline-size; }
+.rangs .segments > [data-o^="vue:"] { display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; }
+.rangs .segments > [data-o^="vue:"] .ico { width: 20px; height: 20px; } .rangs .segments .ico.plein { fill: currentColor; stroke: none; }
+@container (max-width: 720px) {
+  .rangs .segments:has(> [data-o^="vue:"]) { display: flex; width: 100%; }
+  .rangs .segments > [data-o^="vue:"] { flex: 1 1 auto; flex-direction: column; gap: 3px; min-height: 48px; padding: 6px 4px; font-size: 14px; line-height: 1.15; }
+}
+@container (max-width: 345px) { .rangs .segments:has(> [data-o^="vue:"]) { flex-wrap: wrap; } .rangs .segments > [data-o^="vue:"] { flex: 1 1 30%; } }
 
 /* la fenêtre ; ses polices, pour les pages qui n'ont pas plein.css */
 @font-face { font-family: Anybody; src: url(../polices/anybody.woff2) format('woff2'); font-weight: 500 900; font-stretch: 50% 150%; font-display: swap; }
@@ -44,15 +52,13 @@
 .page-reglages .rangs { padding: 0 var(--marge) 12px; }
 .page-reglages .segments { display: inline-flex; max-width: 100%; padding: 3px; border: 2px solid var(--trait); border-radius: 14px; }
 .page-reglages .segments button { min-height: 44px; padding: 0 18px; border-radius: 10px; font-weight: 800; }
-.page-reglages .segments button:hover { background: var(--carte); } .page-reglages .segments [aria-pressed=true] { background: #fff; color: var(--encre); }
+.page-reglages .segments button:where(:not([aria-pressed=true])):hover { background: var(--carte); } .page-reglages .segments [aria-pressed=true] { background: #fff; color: var(--encre); }
 .regs { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; display: grid; grid-auto-rows: max-content; gap: 8px; align-content: start; padding: 4px var(--marge) calc(20px + env(safe-area-inset-bottom)); scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .5) transparent; }
 .regs h3 { margin: 12px 4px 2px; font: 800 17px/1.2 inherit; font-family: inherit; color: #fff; } .regs b { display: block; font-size: 17px; font-weight: 800; } .regs small { display: block; font-size: 15px; color: rgba(255, 255, 255, .85); }
 .page-reglages .regs > :is(.reg, .lien) { background: var(--carte); } .page-reglages .regs > :is(button.reg, .lien):hover { background: rgba(255, 255, 255, .13); }
 .page-reglages .regs > .lien { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 60px; padding: 10px 14px; border-radius: 14px; }
-.page-reglages .pastilles button { text-align: center; background: rgba(255, 255, 255, .14); font-weight: 800; font-size: 15px; } .page-reglages .pastilles button:hover { background: rgba(255, 255, 255, .26); } .page-reglages .pastilles [aria-pressed=true] { background: #fff; color: var(--encre); }
+.page-reglages .pastilles button { text-align: center; background: rgba(255, 255, 255, .14); font-weight: 800; font-size: 15px; } .page-reglages .pastilles button:where(:not([aria-pressed=true])):hover { background: rgba(255, 255, 255, .26); } .page-reglages .pastilles [aria-pressed=true] { background: #fff; color: var(--encre); }
 @media (max-width: 700px), (max-height: 520px) { .page-reglages { --marge: max(16px, env(safe-area-inset-left), env(safe-area-inset-right), var(--sal, 0px), var(--sar, 0px)); width: 100vw; height: 100dvh; border-radius: 0; } }
 @media (max-width: 700px) { .page-reglages .segments button { flex: 1 1 auto; padding: 0 2px; text-align: center; font-size: 14.5px; } }
-/* petit téléphone en portrait : les six vues sur deux rangs */
-@media (max-width: 385px) { .segments:has(> [data-o^="vue:"]) { flex-wrap: wrap; } .segments [data-o^="vue:"], .page-reglages .segments [data-o^="vue:"] { flex: 1 1 30%; } }
 @media (max-height: 520px) { .page-reglages header { padding-top: env(safe-area-inset-top); } .page-reglages h2 { font-size: 21px; } .page-reglages .dit:not(.refus) { display: none; } .page-reglages .rangs { padding-bottom: 6px; } }
 @media (prefers-reduced-motion: reduce) { .page-reglages * { transition: none !important; } }

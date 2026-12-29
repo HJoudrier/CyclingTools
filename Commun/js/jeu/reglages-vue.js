@@ -8,6 +8,15 @@
 
   const D = PYR.dom, { h } = D, R = PYR.reglages, P = PYR.partie;
   const VIEWS = [['affichage', 'Affichage'], ['pilotage', 'Pilotage'], ['temps', 'Temps'], ['son', 'Son'], ['partie', 'Partie'], ['dropbox', 'Dropbox']];
+  /** Le dessin de chaque onglet, au trait comme les autres icônes : écran, guidon de route, horloge, haut-parleur (celui de la course), drapeau, et les losanges de Dropbox (pleins). */
+  const ICONS = {
+    affichage: ['M3 4h18v12H3z', 'M12 16v4M8 20h8'],
+    pilotage: ['M12 4v4M5.5 8h13', 'M5.5 8A3.5 3.5 0 0 0 2 11.5V16a2.5 2.5 0 0 0 5 0', 'M18.5 8a3.5 3.5 0 0 1 3.5 3.5V16a2.5 2.5 0 0 1-5 0'],
+    temps: ['M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18', 'M12 7v5l3.5 2'],
+    son: ['M4 9v6h4l5 4V5L8 9z', 'M16 9a4 4 0 0 1 0 6', 'M18.5 6.5a8 8 0 0 1 0 11'],
+    partie: ['M5 21V4', 'M5 4h13l-3 4 3 4H5'],
+    dropbox: ['M7 3l5 3.3-5 3.3-5-3.3zM17 3l5 3.3-5 3.3-5-3.3zM7 9.6l5 3.3-5 3.3-5-3.3zM17 9.6l5 3.3-5 3.3-5-3.3zM12 14.7l5 3.3-5 3.3-5-3.3z'],
+  };
   const PHONE = '(max-width: 900px), (max-width: 950px) and (max-height: 520px) and (orientation: landscape)';       // le même écran de téléphone que dans la course (hud-piste.js)
   const is = (q) => !!(window.matchMedia && window.matchMedia(q).matches);
 
@@ -71,6 +80,9 @@
       return { sub, views, list: sub === 'dropbox' ? dropbox() : l.filter((it) => it.sec === sub) };
     }
 
+    /** Ce que porte le bouton d'une vue : son icône (un décor, le nom reste écrit et lu) et son nom. */
+    const tab = (id, name) => [D.svg('svg', { viewBox: '0 0 24 24', class: 'ico' + (id === 'dropbox' ? ' plein' : ''), 'aria-hidden': 'true' }, ICONS[id].map((d) => D.svg('path', { d }))), h('span', null, name)];
+
     /** Clavier et manette : ↑ ↓ d'un réglage à l'autre, ← → dans ses pastilles, sinon d'une vue à l'autre. */
     function move(box, dx, dy, act) {
       const chips = act && act.closest('.pastilles');
@@ -82,6 +94,6 @@
       r.scrollIntoView({ block: 'nearest' });
     }
 
-    return { view, row, move };
+    return { view, tab, row, move };
   };
 })(globalThis.PYR = globalThis.PYR || {});
