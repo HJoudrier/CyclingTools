@@ -32,12 +32,12 @@ float history(vec2 p, vec3 nw, float zExp, float tol, sampler2D h0, sampler2D h1
 `;
 
 /** Occlusion et lumière indirecte. Sorties : 0 = signal accumulé ; 1 = normale inclinée (xy), second moment (z), âge (w, images). */
-export const AO_TEMPORAL_FRAG = HALF_READ + HISTORY + /* glsl */`
+const AO_TEMPORAL = HALF_READ + HISTORY + /* glsl */`
 layout(location = 1) out highp vec4 oAux;
 uniform sampler2D tRaw, tRaw1, tHist, tHist1;
 uniform float uLumRef, uMaxN;
 float sig(vec4 c) { float y = lum(c.rgb); return c.a * 0.7 + y / (y + uLumRef); }
-void main() {
+void aoAccum() {
   ivec2 px = ivec2(gl_FragCoord.xy);
   Half h = hRead(px);
   vec4 c = texelFetch(tRaw, px, 0), b = texelFetch(tRaw1, px, 0);
@@ -79,12 +79,14 @@ void main() {
 }
 `;
 
+export const AO_TEMPORAL_FRAG = AO_TEMPORAL + 'void main() { aoAccum(); }';
+
 /** Une passe du filtre à trous (uStep : écart des prises, en pixels de demi-résolution). */
-export const ATROUS_FRAG = HALF_READ + /* glsl */`
+const ATROUS = /* glsl */`
 uniform sampler2D tIn, tAux;
 uniform float uStep, uLumRef, uVarK;
 float sig(vec4 c) { float y = lum(c.rgb); return c.a * 0.7 + y / (y + uLumRef); }
-void main() {
+void atrous() {
   ivec2 px = ivec2(gl_FragCoord.xy);
   Half h = hRead(px);
   vec4 c = texelFetch(tIn, px, 0);
@@ -117,24 +119,26 @@ void main() {
   gl_FragColor = sum / ws;
 }
 `;
+export const ATROUS_FRAG = HALF_READ + ATROUS + 'void main() { atrous(); }';
 
 /** Reflets : accumulation. Un reflet net se déplace comme son image derrière le miroir : l'historique est relu au point virtuel. */
-export const SSR_TEMPORAL_FRAG = HALF_READ + HISTORY + /* glsl */`
-layout(location = 1) out highp vec4 oAux;
-uniform sampler2D tRaw, tRaw1, tHist, tHist1;
-uniform float uMaxN;
-void main() {
+const SSR_TEMPORAL = /* glsl */`
+layout(location = 2) out highp vec4 oRefl;
+layout(location = 3) out highp vec4 oRAux;
+uniform sampler2D tSRaw, tSRaw1, tSHist, tSHist1;
+uniform float uSMaxN;
+void reflAccum() {
   ivec2 px = ivec2(gl_FragCoord.xy);
   Half h = hRead(px);
-  vec4 c = texelFetch(tRaw, px, 0), a = texelFetch(tRaw1, px, 0);
-  gl_FragColor = c; oAux = vec4(a.x, 1.0, 0.0, 1.0);
+  vec4 c = texelFetch(tSRaw, px, 0), a = texelFetch(tSRaw1, px, 0);
+  oRefl = c; oRAux = vec4(a.x, 1.0, 0.0, 1.0);
   if (h.kind == 0 || a.y < 0.5) return;
   vec4 m1 = vec4(0.0), m2 = vec4(0.0); float dist = 0.0, dw = 0.0;
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
     ivec2 q = clamp(px + ivec2(x, y), ivec2(0), ivec2(uHalf) - 1);
-    vec4 v = texelFetch(tRaw, q, 0);
+    vec4 v = texelFetch(tSRaw, q, 0);
     m1 += v; m2 += v * v;
-    if (v.a > 0.05) { dist += texelFetch(tRaw1, q, 0).x; dw += 1.0; }
+    if (v.a > 0.05) { dist += texelFetch(tSRaw1, q, 0).x; dw += 1.0; }
   }
   dist = dw > 0.0 ? dist / dw : 0.0;
   vec2 uv = hUv(px);
@@ -149,24 +153,27 @@ void main() {
     p = mix(p, v.xy / v.w * 0.5 + 0.5, mir);
   }
   vec4 h0, h1;
-  float s = history(p, nw, zE, (h.kind == 3 ? 0.25 : 0.0) + h.z * (0.02 + 10.0 / (uHalf.y * nv)), tHist, tHist1, h0, h1);
+  float s = history(p, nw, zE, (h.kind == 3 ? 0.25 : 0.0) + h.z * (0.02 + 10.0 / (uHalf.y * nv)), tSHist, tSHist1, h0, h1);
   if (s <= 0.0) return;
   m1 /= 9.0;
   vec4 sd = 1.25 * sqrt(max(m2 / 9.0 - m1 * m1, 0.0)) + 0.01;
-  float n = min(h1.y + 1.0, uMaxN);
-  gl_FragColor = mix(clamp(h0, m1 - sd, m1 + sd), c, 1.0 / n);
-  oAux = vec4(mix(h1.x, a.x, 1.0 / n), n, 0.0, 1.0);
+  float n = min(h1.y + 1.0, uSMaxN);
+  oRefl = mix(clamp(h0, m1 - sd, m1 + sd), c, 1.0 / n);
+  oRAux = vec4(mix(h1.x, a.x, 1.0 / n), n, 0.0, 1.0);
 }
 `;
+/** Les deux accumulations dans la même passe : sorties 0 et 1 comme AO_TEMPORAL_FRAG, 2 = reflets, 3 = leurs distance et âge. */
+export const AO_SSR_TEMPORAL_FRAG = AO_TEMPORAL + SSR_TEMPORAL + 'void main() { aoAccum(); reflAccum(); }';
 
 /** Reflets : lissage spatial, large si la surface est rugueuse, l'objet reflété loin ou l'historique court. */
-export const SSR_BLUR_FRAG = HALF_READ + NOISE_GLSL + /* glsl */`
-uniform sampler2D tIn, tAux;
-void main() {
+const SSR_BLUR = /* glsl */`
+layout(location = 1) out highp vec4 oRefl;
+uniform sampler2D tSIn, tSAux;
+void reflBlur() {
   ivec2 px = ivec2(gl_FragCoord.xy);
   Half h = hRead(px);
-  vec4 c = texelFetch(tIn, px, 0), a = texelFetch(tAux, px, 0);
-  gl_FragColor = c;
+  vec4 c = texelFetch(tSIn, px, 0), a = texelFetch(tSAux, px, 0);
+  oRefl = c;
   if (h.kind == 0 || h.rough > 0.6) return;
   vec3 P = viewPos(hUv(px), h.z);
   float al = h.rough * h.rough;
@@ -182,10 +189,12 @@ void main() {
     Half g = hRead(i);
     if (g.kind == 0) continue;
     float w = exp(-2.0 * q * q) * pow(max(dot(h.n, g.n), 0.0), mix(256.0, 24.0, h.rough)) * exp(-abs(dot(h.n, viewPos(hUv(i), g.z) - P)) * tol - abs(g.rough - h.rough) * 12.0);
-    vec4 v = texelFetch(tIn, i, 0);
+    vec4 v = texelFetch(tSIn, i, 0);
     w /= 1.0 + 0.3 * lum(v.rgb);
     sum += v * w; ws += w;
   }
-  gl_FragColor = sum / ws;
+  oRefl = sum / ws;
 }
 `;
+/** Premier filtre à trous de l'occlusion (sortie 0) et lissage des reflets (sortie 1), dans la même passe. */
+export const ATROUS_SSR_FRAG = HALF_READ + NOISE_GLSL + ATROUS + SSR_BLUR + 'void main() { atrous(); reflBlur(); }';

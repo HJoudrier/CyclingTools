@@ -6,6 +6,7 @@
      4. mélange avec l'image nette, en pleine résolution.
    Rien n'est dessiné quand l'optique donne une image nette partout (focale courte, diaphragme fermé : la poursuite). */
 import * as THREE from 'three';
+import { PLANCHE_GLSL } from './planche.js';
 import { DEPTH_READ } from '../gbuffer.js';
 
 const TILE = 12, BLADES = 8;
@@ -33,37 +34,32 @@ void main() {
 }
 `;
 
+// plus grand cercle de confusion d'une tuile et de ses huit voisines
 const TILE_FRAG = /* glsl */`
 uniform sampler2D tHalf;
+uniform vec4 uZNear;
 varying vec2 vUv;
 void main() {
-  ivec2 b = ivec2(gl_FragCoord.xy) * ${TILE}, l = textureSize(tHalf, 0) - 1;
+  ivec2 p = ivec2(vUv * uZNear.zw), l = textureSize(tHalf, 0) - 1, lt = ivec2(uZNear.zw) - 1;
   float m = 0.0;
-  for (int y = 0; y < ${TILE}; y += 2) for (int x = 0; x < ${TILE}; x += 2) m = max(m, -texelFetch(tHalf, min(b + ivec2(x, y), l), 0).a);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    ivec2 b = clamp(p + ivec2(i, j), ivec2(0), lt) * ${TILE};
+    for (int y = 0; y < ${TILE}; y += 2) for (int x = 0; x < ${TILE}; x += 2) m = max(m, -texelFetch(tHalf, min(b + ivec2(x, y), l), 0).a);
+  }
   gl_FragColor = vec4(m, 0.0, 0.0, 1.0);
 }
 `;
 
-const NEIGHBOR_FRAG = /* glsl */`
-uniform sampler2D tTile;
-varying vec2 vUv;
-void main() {
-  ivec2 p = ivec2(gl_FragCoord.xy), l = textureSize(tTile, 0) - 1;
-  float m = 0.0;
-  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) m = max(m, texelFetch(tTile, clamp(p + ivec2(x, y), ivec2(0), l), 0).r);
-  gl_FragColor = vec4(m, 0.0, 0.0, 1.0);
-}
-`;
-
-const GATHER_FRAG = /* glsl */`
+const GATHER_FRAG = PLANCHE_GLSL + /* glsl */`
 layout(location = 1) out highp vec4 oNear;
 uniform sampler2D tHalf, tNear;
+uniform vec4 uZNear;
 uniform vec2 uHalf;
 uniform vec3 uKern[TAPS];   // décalage dans le disque unité, distance au centre
 varying vec2 vUv;
 void main() {
   vec4 c = textureLod(tHalf, vUv, 0.0);
-  float rf = max(c.a, 0.0), rn = max(textureLod(tNear, vUv, 0.0).r, max(-c.a, 0.0));
+  float rf = max(c.a, 0.0), rn = max(zUv(tNear, uZNear, vUv).r, max(-c.a, 0.0));
   vec4 far = vec4(c.rgb, 1.0) * step(0.0, c.a) * 0.6, near = vec4(c.rgb, 1.0) * clamp(-c.a, 0.0, 1.0);
   if (rf > 0.6) for (int i = 0; i < TAPS; i++) {
     vec4 s = textureLod(tHalf, vUv + uKern[i].xy * rf / uHalf, 0.0);
@@ -107,7 +103,8 @@ export function apertureKernel(rings, round) {
 }
 
 export class DepthOfField {
-  constructor(engine) {
+  /** planche : où ranger les tuiles de l'avant-plan (zone « proche »), dessinées avec `tile` entre start() et finish(). */
+  constructor(engine, planche) {
     this.engine = engine;
     const rings = this.rings = engine.Q.level >= 2 ? 4 : 3, n = apertureKernel(rings, 1).length;
     const T = () => ({ value: null });
@@ -115,35 +112,31 @@ export class DepthOfField {
     this.uHalf = { value: new THREE.Vector2() };
     const coc = this.coc = { uCoc: { value: new THREE.Vector2() }, uMaxR: { value: 10 } };
     this.rtHalf = engine.target(4, 4);
-    const near = { type: THREE.HalfFloatType, format: THREE.RedFormat };
-    this.rtTile = engine.target(4, 4, Object.assign({ minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }, near));
-    this.rtNear = engine.target(4, 4, near);
     this.rtOut = engine.target(4, 4, { count: 2 });
     this.rt = engine.target(4, 4);
     this.half = engine.pass(HALF_FRAG, Object.assign({ tColor: T(), uTexel: { value: new THREE.Vector2() } }, coc));
-    this.tile = engine.pass(TILE_FRAG, { tHalf: { value: this.rtHalf.texture } });
-    this.neighbor = engine.pass(NEIGHBOR_FRAG, { tTile: { value: this.rtTile.texture } });
-    this.gather = engine.pass(GATHER_FRAG, { tHalf: { value: this.rtHalf.texture }, tNear: { value: this.rtNear.texture }, uHalf: this.uHalf, uKern: this.kern }, { defines: { TAPS: n } });
+    this.tile = engine.pass(TILE_FRAG, { tHalf: { value: this.rtHalf.texture }, uZNear: planche.z.proche });
+    this.gather = engine.pass(GATHER_FRAG, { tHalf: { value: this.rtHalf.texture }, tNear: { value: planche.texture }, uZNear: planche.z.proche, uHalf: this.uHalf, uKern: this.kern }, { defines: { TAPS: n } });
     this.mix = engine.pass(MIX_FRAG, Object.assign({ tColor: T(), tFar: { value: this.rtOut.textures[0] }, tNearC: { value: this.rtOut.textures[1] }, uHalf: this.uHalf }, coc));
     this._round = -1;
   }
 
+  /** Rend le nombre de tuiles [colonnes, rangées]. */
   setSize(w, h) {
     const hw = Math.ceil(w / 2), hh = Math.ceil(h / 2);
     this.h = hh;
     this.uHalf.value.set(hw, hh);
     this.half.uniforms.uTexel.value.set(1 / w, 1 / h);
     this.rtHalf.setSize(hw, hh); this.rtOut.setSize(hw, hh);
-    const tw = Math.ceil(hw / TILE), th = Math.ceil(hh / TILE);
-    this.rtTile.setSize(tw, th); this.rtNear.setSize(tw, th);
     this.rt.setSize(w, h);
+    return [Math.ceil(hw / TILE), Math.ceil(hh / TILE)];
   }
 
-  /** Texture en entrée → texture floutée, ou la même si tout est net. */
-  render(tex, photo) {
+  /** Réglages et réduction ; `active` : faux si tout est net. */
+  start(tex, photo) {
     const E = this.engine, [a, b] = photo.cocTerms(), k = this.h / 2;
     this.active = Math.max(a, b / (photo.focus * 0.35) - a) * k > 0.45;   // rayon à l'infini, ou au tiers de la distance de mise au point
-    if (!this.active) return tex;
+    if (!this.active) return;
     this.coc.uCoc.value.set(a * k, b * k);
     this.coc.uMaxR.value = Math.min(TILE, 0.0185 * this.h);
     const round = Math.round(Math.max(0, Math.min(1, (5.6 - photo.aperture) / 3.6)) * 20) / 20;
@@ -152,10 +145,13 @@ export class DepthOfField {
       apertureKernel(this.rings, round).forEach((p, i) => this.kern.value[i].set(p[0], p[1], p[2]));
     }
     this.half.uniforms.tColor.value = tex;
-    this.mix.uniforms.tColor.value = tex;
     E.draw(this.half, this.rtHalf);
-    E.draw(this.tile, this.rtTile);
-    E.draw(this.neighbor, this.rtNear);
+  }
+
+  /** Texture en entrée → texture floutée. */
+  finish(tex) {
+    const E = this.engine;
+    this.mix.uniforms.tColor.value = tex;
     E.draw(this.gather, this.rtOut);
     E.draw(this.mix, this.rt);
     return this.rt.texture;

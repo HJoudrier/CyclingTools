@@ -7,45 +7,36 @@ import { GBUFFER_READ, DEPTH_READ } from '../gbuffer.js';
 
 const TILE = 32;
 
-const VEL_FRAG = GBUFFER_READ + DEPTH_READ + /* glsl */`
+/** Vitesse à l'écran, écrite par la passe de netteté (temporal.js), à la même résolution : une cible de moins à remplir. */
+export const VELOCITY_GLSL = GBUFFER_READ + DEPTH_READ + /* glsl */`
 uniform vec2 uOut;
 uniform float uShutter, uMaxPx;   // part de l'intervalle entre deux images pendant laquelle l'obturateur est ouvert ; étalement maximal (px)
-varying vec2 vUv;
-void main() {
-  vec2 uv = vUv + uJitter * 0.5;
+vec4 blurVelocity(vec2 sv) {
+  vec2 uv = sv + uJitter * 0.5;
   float z = linZ(uv);
   vec2 v;
   if (z < SKY_Z && gKind(uv) != 0) v = textureLod(tVelocity, uv, 0.0).xy;
-  else { vec4 p = uPrevViewProj * vec4(worldPos(uv, z), 1.0); v = vUv - (p.xy / p.w * 0.5 + 0.5); }
+  else { vec4 p = uPrevViewProj * vec4(worldPos(uv, z), 1.0); v = sv - (p.xy / p.w * 0.5 + 0.5); }
   v *= uOut * uShutter;
   float l = length(v);
-  gl_FragColor = vec4(v * min(1.0, uMaxPx / max(l, 1e-4)), z, 1.0);
+  return vec4(v * min(1.0, uMaxPx / max(l, 1e-4)), z, 1.0);
 }
 `;
 
+// plus grande vitesse d'une tuile et de ses huit voisines, 64 prises par tuile
 const TILE_FRAG = /* glsl */`
 uniform sampler2D tVel;
+uniform vec4 uZTile;
 varying vec2 vUv;
 void main() {
-  ivec2 b = ivec2(gl_FragCoord.xy) * ${TILE}, l = textureSize(tVel, 0) - 1;
+  ivec2 p = ivec2(vUv * uZTile.zw), lt = ivec2(uZTile.zw) - 1, l = textureSize(tVel, 0) - 1;
   vec2 m = vec2(0.0); float mm = 0.0;
-  for (int y = 0; y < ${TILE}; y += 4) for (int x = 0; x < ${TILE}; x += 4) {
-    vec2 v = texelFetch(tVel, min(b + ivec2(x, y) + ivec2(y & 4, x & 4) / 2, l), 0).xy; float d = dot(v, v);
-    if (d > mm) { mm = d; m = v; }
-  }
-  gl_FragColor = vec4(m, 0.0, 1.0);
-}
-`;
-
-const NEIGHBOR_FRAG = /* glsl */`
-uniform sampler2D tTile;
-varying vec2 vUv;
-void main() {
-  ivec2 p = ivec2(gl_FragCoord.xy), l = textureSize(tTile, 0) - 1;
-  vec2 m = vec2(0.0); float mm = 0.0;
-  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-    vec2 v = texelFetch(tTile, clamp(p + ivec2(x, y), ivec2(0), l), 0).xy; float d = dot(v, v);
-    if (d > mm) { mm = d; m = v; }
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    ivec2 b = clamp(p + ivec2(i, j), ivec2(0), lt) * ${TILE};
+    for (int y = 0; y < ${TILE}; y += 4) for (int x = 0; x < ${TILE}; x += 4) {
+      vec2 v = texelFetch(tVel, min(b + ivec2(x, y) + ivec2(y & 4, x & 4) / 2, l), 0).xy; float d = dot(v, v);
+      if (d > mm) { mm = d; m = v; }
+    }
   }
   gl_FragColor = vec4(m, 0.0, 1.0);
 }
@@ -54,13 +45,14 @@ void main() {
 const BLUR_FRAG = DEPTH_READ + /* glsl */`
 uniform sampler2D tColor, tVel, tMax;
 uniform vec2 uOut;
+uniform vec4 uZTile;
 varying vec2 vUv;
-vec2 tileMax(ivec2 p, ivec2 l) { return texelFetch(tMax, clamp(p, ivec2(0), l), 0).xy; }
+vec2 tileMax(ivec2 p, ivec2 l) { return texelFetch(tMax, ivec2(uZTile.xy) + clamp(p, ivec2(0), l), 0).xy; }
 void main() {
   vec3 c = textureLod(tColor, vUv, 0.0).rgb;
   // vitesse dominante, interpolée entre les quatre tuiles voisines (sens accordés : l'étalement est centré, v et −v se valent)
   vec2 g = gl_FragCoord.xy / ${TILE}.0 - 0.5, gi = floor(g), gf = g - gi;
-  ivec2 t0 = ivec2(gi), tl = textureSize(tMax, 0) - 1;
+  ivec2 t0 = ivec2(gi), tl = ivec2(uZTile.zw) - 1;
   vec2 ref = tileMax(ivec2(gl_FragCoord.xy) / ${TILE}, tl), vm = vec2(0.0);
   for (int k = 0; k < 4; k++) {
     ivec2 o = ivec2(k & 1, k >> 1);
@@ -91,37 +83,28 @@ void main() {
 `;
 
 export class MotionBlur {
-  constructor(engine) {
+  /** vel : texture des vitesses (temporal.js) ; planche : où ranger les tuiles (zone « tuiles »). */
+  constructor(engine, vel, planche) {
     this.engine = engine;
-    const T = () => ({ value: null }), near = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter };
-    this.uOut = { value: new THREE.Vector2() };
-    this.rtVel = engine.target(4, 4, near);
-    this.rtTile = engine.target(4, 4, near);
-    this.rtMax = engine.target(4, 4, near);
     this.rt = engine.target(4, 4);
-    this.vel = engine.pass(VEL_FRAG, { uOut: this.uOut, uShutter: { value: 0.5 }, uMaxPx: { value: 32 } });
-    this.tile = engine.pass(TILE_FRAG, { tVel: { value: this.rtVel.texture } });
-    this.neighbor = engine.pass(NEIGHBOR_FRAG, { tTile: { value: this.rtTile.texture } });
-    this.blur = engine.pass(BLUR_FRAG, { tColor: T(), tVel: { value: this.rtVel.texture }, tMax: { value: this.rtMax.texture }, uOut: this.uOut }, { defines: { TAPS: engine.Q.level >= 2 ? 24 : 18 } });
+    this.tile = engine.pass(TILE_FRAG, { tVel: { value: vel }, uZTile: planche.z.tuiles });
+    this.blur = engine.pass(BLUR_FRAG, { tColor: { value: null }, tVel: { value: vel }, tMax: { value: planche.texture }, uZTile: planche.z.tuiles, uOut: { value: new THREE.Vector2() } }, { defines: { TAPS: engine.Q.level >= 2 ? 24 : 18 } });
   }
 
+  /** Rend le nombre de tuiles [colonnes, rangées]. */
   setSize(w, h) {
-    this.uOut.value.set(w, h);
-    this.vel.uniforms.uMaxPx.value = Math.min(TILE, h * 0.03);
-    this.rtVel.setSize(w, h);
-    const tw = Math.ceil(w / TILE), th = Math.ceil(h / TILE);
-    this.rtTile.setSize(tw, th); this.rtMax.setSize(tw, th);
+    this.blur.uniforms.uOut.value.set(w, h);
     this.rt.setSize(w, h);
+    return [Math.ceil(w / TILE), Math.ceil(h / TILE)];
   }
 
-  render(tex, photo, dt) {
-    const E = this.engine;
-    this.vel.uniforms.uShutter.value = Math.min(1, photo.shutter / Math.max(dt, 1e-3));
+  render(tex) {
     this.blur.uniforms.tColor.value = tex;
-    E.draw(this.vel, this.rtVel);
-    E.draw(this.tile, this.rtTile);
-    E.draw(this.neighbor, this.rtMax);
-    E.draw(this.blur, this.rt);
+    this.engine.draw(this.blur, this.rt);
     return this.rt.texture;
   }
 }
+
+/** Uniformes de VELOCITY_GLSL pour une image outW × outH. */
+export const velocityMax = (h) => Math.min(TILE, h * 0.03);
+export const shutterPart = (photo, dt) => Math.min(1, photo.shutter / Math.max(dt, 1e-3));

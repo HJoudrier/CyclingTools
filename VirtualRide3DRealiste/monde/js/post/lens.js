@@ -8,9 +8,10 @@ import { Bloom } from './bloom.js';
 import { DepthOfField } from './dof.js';
 import { MotionBlur } from './motion.js';
 import { Grade, GRADE_GLSL } from './grade.js';
-import { LocalExposure, LOCAL_GLSL } from './local.js';
+import { LocalExposure, LOCAL_GLSL, LOCAL_SIZE } from './local.js';
 import { SunFlare, FLARE_GLSL } from './flare.js';
 import { SENSOR_H } from './photo.js';
+import { Planche } from './planche.js';
 
 const FINAL_FRAG = EXPOSURE_GLSL + GRADE_GLSL + FLARE_GLSL + /* glsl */`
 #ifdef FULL
@@ -57,23 +58,29 @@ export class Lens {
   constructor(engine) {
     this.engine = engine;
     const full = engine.Q.level >= 1, expo = engine.temporal.exposure;
-    this.bloom = new Bloom(engine);
+    // petites images calculées au même moment, chacune dans sa zone : mesures de l'image nette, puis étages flous du halo
+    const mesures = this.mesures = full ? new Planche(engine, ['tuiles', 'local', 'soleil', 'proche']) : null;
+    this.flous = new Planche(engine, [...Array.from({ length: Bloom.levels(engine) - 2 }, (_, i) => 'halo' + (i + 2)), full ? 'local' : 'soleil']);
+    this.bloom = new Bloom(engine, this.flous);
     this.grade = new Grade(engine);
-    this.flare = new SunFlare(engine);
+    this.flare = new SunFlare(engine, mesures || this.flous);
     if (full) {
-      this.dof = new DepthOfField(engine);
-      this.motion = new MotionBlur(engine);
-      this.local = new LocalExposure(engine, expo);
+      this.dof = new DepthOfField(engine, mesures);
+      this.motion = new MotionBlur(engine, engine.temporal.rt.textures[1], mesures);
+      this.local = new LocalExposure(engine, expo, mesures, this.flous);
     }
     this.final = engine.pass(FINAL_FRAG, Object.assign({
-      tColor: { value: null }, tBloom: { value: this.bloom.texture }, tGrade: { value: this.grade.texture }, tLocal: { value: full ? this.local.texture : null },
+      tColor: { value: null }, tBloom: { value: this.bloom.texture }, tGrade: { value: this.grade.texture },
       uDistort: { value: 0 }, uTan: { value: 0.5 }, uAspect: { value: 1.78 }, uIso: { value: 1 }, uBloom: { value: 0.045 }, uWhite: { value: engine.white },
-    }, expo.uniforms, this.flare.uniforms), full ? { defines: { FULL: 1 } } : {});
+    }, full ? this.local.uniforms : {}, expo.uniforms, this.flare.uniforms), full ? { defines: { FULL: 1 } } : {});
   }
 
   setSize(outW, outH) {
-    this.bloom.setSize(outW, outH);
-    if (this.dof) { this.dof.setSize(outW, outH); this.motion.setSize(outW, outH); }
+    this.flous.setSize(Object.assign(this.bloom.setSize(outW, outH), this.local ? { local: LOCAL_SIZE } : { soleil: [1, 1] }));
+    if (this.mesures) {
+      this.mesures.setSize({ tuiles: this.motion.setSize(outW, outH), proche: this.dof.setSize(outW, outH), local: LOCAL_SIZE, soleil: [1, 1] });
+    }
+    this.flare.seen = false;   // sa planche est neuve : la visibilité du soleil n'a plus de passé
     this.final.uniforms.uAspect.value = outW / outH;
   }
 
@@ -81,13 +88,21 @@ export class Lens {
     const E = this.engine, P = E.photo, u = this.final.uniforms;
     this.grade.update(ctx.dt, ctx.cut);
     let tex = ctx.tColor;
-    if (this.dof) {
-      tex = this.dof.render(tex, P);
-      if (!ctx.cut) tex = this.motion.render(tex, P, ctx.dt);
-      this.local.render();
+    if (this.mesures) {
+      this.dof.start(tex, P);
+      if (this.dof.active) this.mesures.draw(this.dof.tile, 'proche');
+      this.mesures.draw(this.motion.tile, 'tuiles');
+      this.mesures.draw(this.local.coef, 'local');
+      this.flare.render(ctx.tColor, ctx.cut);
     }
-    this.bloom.render(tex);
-    this.flare.render(ctx.tColor, ctx.cut);
+    if (this.dof) {
+      if (this.dof.active) tex = this.dof.finish(tex);
+      if (!ctx.cut) tex = this.motion.render(tex);
+    }
+    this.bloom.start(tex);
+    this.bloom.reduce();
+    if (this.local) this.flous.draw(this.local.smooth, 'local'); else this.flare.render(ctx.tColor, ctx.cut);
+    this.bloom.finish();
     u.tColor.value = tex;
     u.uDistort.value = P.distort;
     u.uTan.value = SENSOR_H / (2 * P.focal);

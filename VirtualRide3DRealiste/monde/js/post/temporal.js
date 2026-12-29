@@ -4,7 +4,8 @@
 import * as THREE from 'three';
 import { Exposure } from './exposure.js';
 import { PhotoCamera } from './photo.js';
-import { TAA_FRAG, RCAS_FRAG } from './taa.js';
+import { TAA_FRAG, RCAS_GLSL } from './taa.js';
+import { VELOCITY_GLSL, velocityMax, shutterPart } from './motion.js';
 
 /** Terme i (à partir de 1) de la suite de Halton de base b. */
 export function halton(i, b) {
@@ -31,11 +32,14 @@ export class Temporal {
     this.snowfall = 0;   // il neige (weather.js) : les flocons ne sont pas moyennés avec le passé
     this.i = 0;
     this.ratio = 1;
-    this.rt = engine.target(4, 4);
+    // image nette et, en haute et ultra, vitesse de chaque pixel pour le flou de mouvement (motion.js)
+    this.rt = engine.target(4, 4, lite ? {} : { count: 2 });
+    if (!lite) { const v = this.rt.textures[1]; v.minFilter = v.magFilter = THREE.NearestFilter; }
     this.taa = engine.pass(TAA_FRAG, Object.assign({
       tColor: { value: null }, tHist: { value: null }, tHistZ: { value: null }, uOut: { value: new THREE.Vector2() }, uReset: { value: 1 }, uRatio: { value: 1 }, uFall: { value: 0 },
     }, this.exposure.uniforms), lite ? { defines: { LITE: 1 } } : {});
-    this.rcas = engine.pass(RCAS_FRAG, { tColor: { value: null }, uSharp: { value: 0.95 } });
+    this.rcas = engine.pass((lite ? '' : 'layout(location = 1) out highp vec4 oVel;\n' + VELOCITY_GLSL) + RCAS_GLSL + `void main() { rcas(); ${lite ? '' : 'oVel = blurVelocity(vUv); '}}`,
+      { tColor: { value: null }, uSharp: { value: 0.95 }, uOut: this.taa.uniforms.uOut, uShutter: { value: 0.5 }, uMaxPx: { value: 32 } });
   }
 
   /** Gigue de l'image (pixels de rendu, −0,5 à 0,5) dans v ; false : pas de gigue. */
@@ -51,6 +55,7 @@ export class Temporal {
     this.taa.uniforms.uOut.value.set(outW, outH);
     for (const rt of this.hist) rt.setSize(outW, outH);
     this.rt.setSize(outW, outH);
+    this.rcas.uniforms.uMaxPx.value = velocityMax(outH);
   }
 
   render(ctx) {
@@ -64,6 +69,7 @@ export class Temporal {
     E.draw(this.taa, b);
     this.i = 1 - this.i;
     this.rcas.uniforms.tColor.value = b.textures[0];
+    this.rcas.uniforms.uShutter.value = shutterPart(E.photo, ctx.dt);
     E.draw(this.rcas, this.rt);
     return this.rt.texture;
   }

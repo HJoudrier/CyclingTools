@@ -41,36 +41,42 @@ void main() {
 `;
 
 const COMPOSITE_FRAG = GBUFFER_READ + DEPTH_READ + SKY_LOOKUP + CLOUDS_GLSL + FOG_GLSL + /* glsl */`
-uniform sampler2D tColor, tAO, tGI, tSSR, tContact;
-uniform float uAOOn, uGIOn, uSSROn, uContactOn, uDebug;
+#ifndef SL
+uniform sampler2D tColor;
 varying vec2 vUv;
+#endif
+uniform float uDebug;
+//REMONTEE
 void main() {
   vec3 c = texture2D(tColor, vUv).rgb;
   float z = linZ(vUv);
+  // éclairage en espace écran (js/post/sl-resolve.js), remonté ici même : occlusion ambiante ; ombre de contact ; lumière indirecte à
+  // ajouter (déjà × couleur de base) ; correction des reflets à ajouter (reflet trouvé − reflet du ciel, déjà pondéré)
+  float sAO = 1.0, sK = 1.0;
+  vec3 sGI = vec3(0.0), sRefl = vec3(0.0);
+  #ifdef SL
+  slResolve(sAO, sK, sGI, sRefl);
+  #endif
   if (z < SKY_Z) {
     vec3 wp = worldPos(vUv, z);
     float dist = length(wp - uCamPos);
-    // tAO : occlusion ambiante (r) ; tContact : ombre de contact (r) ; tGI : lumière indirecte à ajouter (rgb, déjà × couleur de base) ;
-    // tSSR : correction des reflets à ajouter (rgb : reflet trouvé − reflet du ciel, déjà pondéré par Fresnel et la confiance)
     // un miroir (vitre, chrome) n'est pas assombri par l'occlusion : ce qui lui cache le ciel se voit dans son reflet
     float mir = gMetal(vUv) * (1.0 - smoothstep(0.06, 0.25, gRoughness(vUv)));
-    if (uAOOn > 0.5) c *= mix(1.0, texture2D(tAO, vUv).r, (1.0 - smoothstep(150.0, 600.0, dist)) * (1.0 - mir));
-    if (uContactOn > 0.5) c *= texture2D(tContact, vUv).r;
-    if (uGIOn > 0.5) c += texture2D(tGI, vUv).rgb;
-    if (uSSROn > 0.5) c = max(c + texture2D(tSSR, vUv).rgb, vec3(0.0));
+    c *= mix(1.0, sAO, (1.0 - smoothstep(150.0, 600.0, dist)) * (1.0 - mir)) * sK;
+    c = max(c + sGI + sRefl, vec3(0.0));
     c *= cloudShadow(wp);
     c = applyFog(c, uCamPos, wp, vUv);
   }
   if (uDebug > 0.5) {
     if (uDebug < 1.5) c = vec3(fract(z / 100.0), z / 3000.0, z / 30000.0);
-    else if (uDebug < 2.5) c = vec3(texture2D(tAO, vUv).r);
+    else if (uDebug < 2.5) c = vec3(sAO);
     else if (uDebug < 3.5) c = gNormalView(vUv) * 0.5 + 0.5;
     else if (uDebug < 4.5) c = vec3(gRoughness(vUv), gMetal(vUv), float(gKind(vUv)) / 3.0);
     else if (uDebug < 5.5) c = vec3(abs(texture2D(tVelocity, vUv).xy) * 20.0, 0.0);
     else if (uDebug < 6.5) c = gBaseColor(vUv);
-    else if (uDebug < 7.5) c = texture2D(tGI, vUv).rgb;
-    else if (uDebug < 8.5) c = abs(texture2D(tSSR, vUv).rgb);
-    else c = vec3(texture2D(tContact, vUv).r);
+    else if (uDebug < 7.5) c = sGI;
+    else if (uDebug < 8.5) c = abs(sRefl);
+    else c = vec3(sK);
   }
   if (c != c) c = vec3(0.0);
   gl_FragColor = vec4(min(c, vec3(6.0e4)), 1.0);
@@ -121,7 +127,7 @@ export class Engine {
       tLinZ: T(), tNormal: T(), tVelocity: T(), tAlbedo: T(), tOpaque: T(), tAdapt: T(),
     };
     /** Contexte de l'image : ce que les passes se transmettent. */
-    this.ctx = { engine: this, renderer: r, camera: this.camera, shared: this.shared, W: 4, H: 4, outW: 4, outH: 4, dt: 1 / 60, frame: 0, cut: true, tAO: null, tGI: null, tSSR: null, tContact: null };
+    this.ctx = { engine: this, renderer: r, camera: this.camera, shared: this.shared, W: 4, H: 4, outW: 4, outH: 4, dt: 1 / 60, frame: 0, cut: true };
     this.fsCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this._fsMesh = new THREE.Mesh(FS_GEO, null); this._fsMesh.frustumCulled = false;
     this._fsScene = new THREE.Scene(); this._fsScene.add(this._fsMesh); this._fsScene.matrixWorldAutoUpdate = false;
@@ -223,14 +229,19 @@ export class Engine {
 
   _buildPasses() {
     this.linZMat = this.pass(LINZ_FRAG, { tDepth: { value: this.rtScene.depthTexture } });
-    this.copyMat = this.pass('uniform sampler2D tColor; varying vec2 vUv; void main() { gl_FragColor = texture2D(tColor, vUv); }', { tColor: { value: this.rtOpaque.texture } });
-    this.compositeMat = this.pass(COMPOSITE_FRAG, {
-      tColor: { value: this.rtScene.texture }, tAO: { value: null }, tGI: { value: null }, tSSR: { value: null }, tContact: { value: null },
-      uAOOn: { value: 0 }, uGIOn: { value: 0 }, uSSROn: { value: 0 }, uContactOn: { value: 0 }, uDebug: { value: 0 },
-    });
-    this.screenLight = new ScreenLight(this);
+    this.composites = [];
+    this.screenLight = new ScreenLight(this, (chunk, uniforms, defines) => this.composite(chunk, uniforms, defines));
+    this.compositeMat = this.screenLight.composite || this.composite();
     this.temporal = new Temporal(this);
     this.lens = new Lens(this);
+  }
+
+  /** Passe de composition : occlusion, lumière indirecte et reflets de l'écran si `chunk` les calcule (screenlight.js), ombre des nuages, brume. */
+  composite(chunk, uniforms, defines) {
+    const m = this.pass(chunk ? COMPOSITE_FRAG.replace('//REMONTEE', () => chunk) : COMPOSITE_FRAG,
+      Object.assign({ tColor: { value: this.rtScene.texture }, uDebug: { value: 0 } }, uniforms, this.fogUniforms), { defines: Object.assign(chunk ? { SL: 1 } : {}, defines) });
+    this.composites.push(m);
+    return m;
   }
 
   /** Raccorde les uniformes de l'atmosphère (ciel, nuages, brouillard) au post-traitement et aux matériaux transparents. */
@@ -238,8 +249,7 @@ export class Engine {
     this.atmo = atmo;
     this.ctx.atmo = atmo;
     this.fogUniforms = atmo.fogUniforms();
-    Object.assign(this.compositeMat.uniforms, this.fogUniforms);
-    this.compositeMat.needsUpdate = true;
+    for (const m of this.composites) { Object.assign(m.uniforms, this.fogUniforms); m.needsUpdate = true; }
     this.scene.add(atmo.dome);
   }
 
@@ -308,7 +318,6 @@ export class Engine {
     if (this.csm) this.csm.update();
     this._camera(dt);
     ctx.dt = dt; ctx.frame = this.frame; ctx.cut = this.cut;
-    ctx.tAO = ctx.tGI = ctx.tSSR = ctx.tContact = null;
     for (const f of this.frameHooks) f(ctx);
     // ombres et passe opaque
     r.shadowMap.needsUpdate = true;
@@ -320,10 +329,11 @@ export class Engine {
     this.draw(this.linZMat, this.rtLinZ);
     // éclairage en espace écran et composition
     this.screenLight.render(ctx);
-    const cu = this.compositeMat.uniforms;
-    for (const [t, on] of [['tAO', 'uAOOn'], ['tGI', 'uGIOn'], ['tSSR', 'uSSROn'], ['tContact', 'uContactOn']]) { cu[t].value = ctx[t]; cu[on].value = ctx[t] ? 1 : 0; }
-    this.draw(this.compositeMat, this.rtOpaque);
-    this.draw(this.copyMat, this.rtHDR);
+    // composée là où la passe transparente continuera ; ses matériaux en lisent une copie (tOpaque), prise sans changer de cible
+    r.initRenderTarget(this.rtOpaque);
+    this.draw(this.compositeMat, this.rtHDR);
+    r.state.bindTexture(this.gl.TEXTURE_2D, r.properties.get(this.rtOpaque.texture).__webglTexture);
+    this.gl.copyTexSubImage2D(this.gl.TEXTURE_2D, 0, 0, 0, 0, 0, this.W, this.H);
     if (this.mirror) this.mirror.render(ctx);      // miroir d'un lac calme (js/mirror.js, Ultra)
     // passe transparente : lit tOpaque et tLinZ, teste la profondeur de la scène
     cam.layers.set(LAYER.TRANSPARENT);
