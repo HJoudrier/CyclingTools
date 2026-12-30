@@ -668,7 +668,7 @@
       T.applyFollowLimits();
       const nBots = G.mode === 'solo' && !teamRun ? Math.max(coach() ? 12 : 0, Math.min(coach() ? 40 : Race.MAX_BOTS, Math.floor(Number(store.state.game.bots) || 0))) : 0; // une séance a besoin d'acteurs
       if (nBots > 0) {
-        Race.addBots(race, { n: nBots, level: store.state.game.botLevel, field: store.state.game.field, rider: store.state.rider, bike: store.state.bike, v0: inputs.v0, colors: Race.palette(PYR.challenges.COLORS, nBots) });
+        Race.addBots(race, { n: nBots, level: store.state.game.botLevel, field: store.state.game.field, rider: store.state.rider, bike: store.state.bike, v0: inputs.v0, sizes: true, colors: Race.palette(PYR.challenges.COLORS, nBots) });
       }
       // peloton en deux dimensions : grille de départ (le joueur au premier rang, les autres derrière, côte à côte) ; en direct,
       // une voie tirée de l'identifiant (les autres joueurs envoient la leur)

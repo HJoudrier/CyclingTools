@@ -131,3 +131,23 @@ test('gabarit : pas un triangle, pas un sommet, pas un appel de dessin de plus, 
     }
   } finally { globalThis.document = had; }
 });
+
+test('gabarit : les adversaires « de ton niveau » ont chacun leur taille, autour de la tienne, sans rien changer à leur poids ni à leur puissance', () => {
+  const { PYR: P, makeProfile, setupFor, DEFAULT_RIDER, DEFAULT_BIKE } = require('./helpers'), { course } = setupFor(makeProfile([{ len: 5000, grade: 0 }]));
+  const field = (rider, level = 'equal', seed = 7, sizes = true) => P.race.addBots(P.race.create({ course, rules: {}, seed, gustSeed: 1 }), { n: 179, level, rider: Object.assign({}, DEFAULT_RIDER, rider), bike: DEFAULT_BIKE, v0: 5, sizes });
+  const mean = (l) => l.reduce((a, b) => a + b, 0) / l.length, bmi = (b) => b[1] / (b[0] / 100) ** 2;
+  for (const [cm, kg] of [[178, 72], [160, 50], [195, 92], [175, 100]]) for (const level of ['weaker', 'equal', 'mixed']) {
+    const bots = field({ height: cm, weight: kg }, level), h = bots.map((r) => r.body[0]), who = `${cm}/${kg} ${level}`;
+    near(mean(h), cm, 0.012 * cm, who + ' : taille moyenne'); assert.ok(new Set(h).size >= 12, who + ' : tailles variées');
+    assert.ok(Math.min(...h) >= cm * 0.92 && Math.max(...h) <= cm * 1.08, who + ' : ' + Math.min(...h) + '–' + Math.max(...h));
+    for (const r of bots) { near(bmi(r.body) / (kg / (cm / 100) ** 2), 1, 0.09, who + ' : corpulence proche de la tienne'); near(r.setup.aRef, P.physics.frontalRef(r.body[0], r.setup.mRider), 1e-9, who + ' : la même taille pour la prise au vent et pour la vue'); }
+    const by = bots.slice().sort((a, b) => a.setup.mRider - b.setup.mRider); assert.ok(mean(by.slice(-60).map((r) => r.body[0])) > mean(by.slice(0, 60).map((r) => r.body[0])) + 0.03 * cm, who + ' : les plus lourds sont plus grands');
+  }
+  // tirage à part : poids et puissance d'avant ; même graine, mêmes tailles
+  const a = field({}), b = field({}); assert.deepEqual(a.map((r) => r.body), b.map((r) => r.body)); assert.notDeepEqual(a.map((r) => r.body[0]), field({}, 'equal', 8).map((r) => r.body[0]));
+  const plain = field({}, 'equal', 7, false), pw = (l) => l.map((r) => [r.setup.mRider, r.athlete.cp, r.bot.sprint, r.bot.climb]); assert.deepEqual(pw(a), pw(plain));
+  assert.ok(plain.every((r) => r.body[0] === DEFAULT_RIDER.height), 'sans « sizes » : la taille du joueur');
+  assert.match(require('fs').readFileSync(path.join(__dirname, '..', 'Commun/js/jeu/tab-game.js'), 'utf8'), /addBots\(race, \{[^}]*sizes: true/, 'le jeu le demande');
+  // le joueur porte le nom d'un pro : ses adversaires n'en prennent pas le type
+  assert.ok(field({ name: 'Tadej Pogačar' }).every((r) => r.body[2] === ''));
+});

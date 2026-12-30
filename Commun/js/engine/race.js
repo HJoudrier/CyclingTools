@@ -171,7 +171,8 @@
   /**
    * Coureurs virtuels, construits à partir du profil du joueur.
    * opts : {n, level ('weaker' | 'equal' | 'stronger' | 'mixed' | 'worldtour' | 'worldtour-top' | 'worldtour-teams'), rider, bike, v0, colors,
-   *  field (peloton du World Tour : 'f' femmes, 'm' hommes, 'x' mixte ; sans lui, celui du joueur)}.
+   *  field (peloton du World Tour : 'f' femmes, 'm' hommes, 'x' mixte ; sans lui, celui du joueur),
+   *  sizes (vrai : chacun sa taille, autour de celle du joueur ; elle compte dans sa prise au vent. Le jeu le demande ; sinon tous ont celle du joueur)}.
    * Niveau « worldtour » : de vrais coureurs du World Tour tirés au hasard (graine de la course), « worldtour-top » : les meilleurs de la liste,
    * « worldtour-teams » : des équipes entières de neuf, qui courent en équipe (la sienne d'abord quand le joueur est l'un de ces coureurs) ;
    * chacun avec son profil physiologique (pros.js) et son goût des sprints et des côtes d'après son type de coureur.
@@ -183,17 +184,22 @@
     const taste = PYR.util.mulberry32((race.seed ^ 0x2545f491) >>> 0);
     const gutRnd = PYR.util.mulberry32((race.seed ^ 0x7f4a7c15) >>> 0); // entraînement de l'intestin : tirage à part aussi
     const phyRnd = PYR.util.mulberry32((race.seed ^ 0x51ed270b) >>> 0); // carte athlète (modèle physiologique) : tirage à part
+    const tallRnd = PYR.util.mulberry32((race.seed ^ 0x1b873593) >>> 0); // taille : tirage à part
+    const w0 = Number(opts.rider.weight) || 72, h0 = Number(opts.rider.height) || 178;
     const n = Math.max(0, Math.min(MAX_BOTS, opts.n | 0));
     for (let i = 0; i < n; i++) {
       const lvl = opts.level === 'mixed' ? 0.9 + 0.18 * (n > 1 ? i / (n - 1) : 0.5) : (BOT_LEVELS[opts.level] || 1);
       const f = lvl * (opts.levelK > 0 ? opts.levelK : 1) * (0.97 + 0.06 * rnd());   // levelK : étalonnage du niveau « égal » (ride-mixed.js)
-      const mass = (Number(opts.rider.weight) || 72) * (0.92 + 0.16 * rnd());
-      const rider = Object.assign({}, opts.rider, { weight: Math.round(mass * 10) / 10 });
+      const mass = w0 * (0.92 + 0.16 * rnd());
+      // opts.sizes : chacun sa taille ; les plus lourds sont plus grands, avec un écart propre à chacun (± 3 %) : la corpulence reste proche de celle du joueur
+      const tall = h0 * (1 + 0.5 * (mass / w0 - 1) + 0.03 * (2 * tallRnd() - 1));
+      const height = opts.sizes ? Math.round(PYR.util.clamp(tall, Math.min(h0, 130), Math.max(h0, 215))) : opts.rider.height;   // 130 à 215 cm : ce que la vue sait dessiner (rider-build.js)
+      const rider = Object.assign({}, opts.rider, { name: BOT_NAMES[i], weight: Math.round(mass * 10) / 10, height });
       const setup = PYR.physics.buildSetup(rider, opts.bike);
       // même profil de puissance que le joueur, à l'échelle du niveau et du poids
-      const massK = Math.pow(mass / (Number(opts.rider.weight) || 72), 0.6);
+      const massK = Math.pow(mass / w0, 0.6);
       const athlete = Ph.scaleAthlete(Ph.buildAthlete(opts.rider), f * massK, f * massK);
-      const light = 3 * (1 - mass / (Number(opts.rider.weight) || 72)); // les légers grimpent, les lourds sprintent
+      const light = 3 * (1 - mass / w0); // les légers grimpent, les lourds sprintent
       // modèle physiologique : chacun sa carte athlète, autour de celle du joueur (fibres, lipides, glycogène, sueur)
       const physio = physioOn(race) ? botCard(rider, athlete, phyRnd) : null;
       out.push(addRider(race, {
