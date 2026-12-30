@@ -14,6 +14,7 @@ import { elbowPole } from './rider-arm.js';
 import { WHEEL_R, palmOf } from './bike.js';
 import { headFrame } from './rider-head.js';
 import { V, clamp, ss } from './rider-sdf.js';
+import { stretch } from './rider-build.js';
 import { celebrate, wheelie, heldSide, isSad, podiumGesture, CELEBRATIONS } from './celebrations.js';
 
 const TAU = Math.PI * 2;
@@ -226,7 +227,8 @@ export function drinkPath(u, L, mouth, face, sx) {
 
 /**
  * Pose complète d'un coureur : articulations et matrices de ses os, écrites dans D à partir de `base` (matrices 4 × 4 en colonnes : BONES,
- * puis la queue de cheval si le modèle en a une, puis le bidon). M : modèle {plans, morph, layout, restInv, hair}.
+ * puis la queue de cheval si le modèle en a une, puis le bidon). M : modèle {plans, morph, layout, restInv, hair,
+ * scale (échelles des os, au gabarit du coureur : rider-build.js)}.
  */
 export function poseRider(M, a, D, base, dt) {
   // en course, sur un cintre de route : position de base aux cocottes, puis celles que l'allure demande ; sinon, celle de la tenue
@@ -325,12 +327,13 @@ export function poseRider(M, a, D, base, dt) {
   } else a.headBack = 0;
   // en danseuse, le bassin se lève de ce que la jambe permet (jamais jambe tendue ni pied décollé de la pédale)
   if (st > 0.01) fitPelvisToLegs(P, c, L.BB, mo, jo);
-  const J = joints(P, c, L.BB, mo, jo), ends = boneEnds(J), NB = BONES.length;
+  const J = joints(P, c, L.BB, mo, jo), ends = boneEnds(J), NB = BONES.length, K = M.scale;
   for (let b = 0; b < NB; b++) {
     const [p, q, lat] = ends[b];
     boneFrame(p, q, lat, _m, 0);
     // cage thoracique qui se gonfle, surtout vers l'avant
     if (b === B.chest) { const k = (a.breath - 0.4) * (0.012 + 0.03 * eff); _m.multiply(_m2.makeScale(1, 1 + 0.45 * k, 1 + k)); }
+    if (K) _m.multiply(_m2.makeScale(K[b][0], K[b][1], K[b][2]));      // gabarit du coureur (rider-build.js)
     _m.multiply(M.restInv[b]);
     if (b === B.head) {
       // la tête tourne, s'incline et reste droite quand le vélo penche ; pivot à la base du crâne
@@ -347,6 +350,10 @@ export function poseRider(M, a, D, base, dt) {
   for (const i of [0, 1]) {
     const s = i ? 'R' : 'L';
     armSkin(J, i, M.restInv.arms[i], _m, _m2.fromArray(D, base + B['hand' + s] * 16), _skin);
+    if (K) {
+      const sh = J['sh' + s], el = J['el' + s], u = K[B['uarm' + s]], f = K[B['farm' + s]], c0 = K[B['clav' + s]][0];
+      stretch(_skin.clav, sh, _v.set(1, 0, 0), c0, c0); stretch(_skin.uarm, sh, _v.copy(el).sub(sh).normalize(), u[0], u[1]); stretch(_skin.farm, el, _v.copy(J['wr' + s]).sub(el).normalize(), f[0], f[1]);
+    }
     _skin.clav.toArray(D, base + B['clav' + s] * 16); _skin.uarm.toArray(D, base + B['uarm' + s] * 16); _skin.farm.toArray(D, base + B['farm' + s] * 16);
   }
   let n = NB;

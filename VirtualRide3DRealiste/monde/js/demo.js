@@ -52,6 +52,7 @@ export class Demo {
   }
 
   _spawn(n, at) {
+    const BODIES = [[167, 58, 'climber'], [194, 82, 'sprinter'], [178, 58, 'climber'], [177, 76, 'sprinter'], [186, 78, 'classic'], [180, 69, 'stage']];      // gabarits : rider-build.js
     const W = this.world, s0 = W.route.sStart + at;
     const list = [];
     this.me = { id: 'me', name: 'Toi', color: '#eb6834', kind: 'avatar', s: s0, lat: 0.4, laneT: 0.4, v: 9, P: 230, cp: 300 };
@@ -59,7 +60,7 @@ export class Demo {
     for (let i = 0; i < n; i++) {
       const row = Math.floor((i + 1) / 3), col = (i + 1) % 3;
       list.push({
-        id: 'b' + i, name: NAMES[i % NAMES.length], color: TEAMS[i % TEAMS.length], kind: 'bot',
+        id: 'b' + i, name: NAMES[i % NAMES.length], color: TEAMS[i % TEAMS.length], kind: 'bot', body: BODIES[i % BODIES.length],
         s: s0 + 6 + row * 1.9 - (i % 2) * 0.4, lat: (col - 1) * 0.75 + (Math.random() - 0.5) * 0.2, laneT: 0, v: 9,
         P: 200 + Math.random() * 60, cp: 280 + Math.random() * 60,
       });
@@ -148,6 +149,6 @@ export class Demo {
     const W = this.world || this.app.world;
     const at = +(new URLSearchParams(location.search).get('at') || 600);
     const m = this.me || { s: W && W.route ? W.route.sStart + at : at, lat: 0.4, v: 0 };
-    return { s: m.s, lat: m.lat || 0, v: m.v || 0, head: 1.55, stand: m._stand || 0, shake: W && W.ready ? (W.surfaceAt(m.s).startsWith('cobbles') ? 1 : 0) : 0 };
+    return { s: m.s, lat: m.lat || 0, v: m.v || 0, head: 1.55 + (m._eye || 0), stand: m._stand || 0, shake: W && W.ready ? (W.surfaceAt(m.s).startsWith('cobbles') ? 1 : 0) : 0 };
   }
 }

@@ -148,7 +148,7 @@
     };
     for (const r of race.riders) {
       if (r.gone) continue;
-      const fin = !Number.isNaN(r.fin), x = { name: r.name, color: r.color, nat: r.nat, sex: r.sex, kind: r.human ? 'avatar' : 'bot', P: Math.round(r.P), w: r2(r.w / r.w0), dr: r2(r.R), cp: Math.round(r.cp), num: r.num, po: fin || r.out ? 'tops' : r.v > 7 && r.P > Math.max(1.75 * r.cp, 0.5 * r.pmax) ? 'sprint' : 'drops' };
+      const fin = !Number.isNaN(r.fin), x = { name: r.name, color: r.color, nat: r.nat, sex: r.sex, bd: r.body, kind: r.human ? 'avatar' : 'bot', P: Math.round(r.P), w: r2(r.w / r.w0), dr: r2(r.R), cp: Math.round(r.cp), num: r.num, po: fin || r.out ? 'tops' : r.v > 7 && r.P > Math.max(1.75 * r.cp, 0.5 * r.pmax) ? 'sprint' : 'drops' };
       if (fin) { x.fin = true; x.ft = r3(r.fin); if (pl[r.id]) x.pl = pl[r.id]; if (x.pl > 1 && r.nat && r.nat === rk[0].r.nat) x.al = 1; }      // al : le gagnant est de son pays
       add(r, x);
     }

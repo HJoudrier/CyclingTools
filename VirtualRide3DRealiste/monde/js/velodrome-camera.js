@@ -76,7 +76,7 @@ export class TrackDirector {
     const me = this._at(f.s, h, 0.95, _m, 0.85); _l.copy(me);
     if (m === 'rider') {
       // les yeux du coureur : la tête penche avec le vélo, un peu moins
-      const lean = f.lean === undefined ? S.roll.x : f.lean, q = V.at(f.s, h, _p), ahead = 0.3 + 0.13 * (f.stand || 0), head = 1.4 + 0.08 * (f.stand || 0);
+      const lean = f.lean === undefined ? S.roll.x : f.lean, q = V.at(f.s, h, _p), ahead = 0.3 + 0.13 * (f.stand || 0), head = 1.4 + (f.eye || 0) + 0.08 * (f.stand || 0);
       _c.set(q.x + q.rx * Math.sin(lean) * head + q.tx * ahead, q.y + Math.cos(lean) * head, q.z + q.rz * Math.sin(lean) * head + q.tz * ahead);
       this._at(f.s + 2.7 + v * 0.04, h, 0.22, _l, 0.8); roll = lean * 0.55; near = 0.3;     // rien du buste ni des manches, tout près de l'objectif
     } else if (m === 'chase') {

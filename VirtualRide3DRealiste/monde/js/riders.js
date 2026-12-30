@@ -12,6 +12,7 @@ import { take } from './figure-store.js';
 import { packGeometry } from './geo-pack.js';
 import { restJoints, restInverse, morphology } from './body.js';
 import { buildBike, plan, normGear } from './bike.js';
+import { buildOf, fitModel, plansOf, SIZE } from './rider-build.js';
 import { bodyMaterial, faceTraits, FACE_F, kitAtlas, packTint, COL, ST, ROW_W } from './rider-shading.js';
 import { bikeMaterial, veilGeometry, veilMaterial, PIECE } from './rider-bike.js';
 import { newState, advance, poseRider } from './rider-anim.js';
@@ -101,6 +102,7 @@ class Casters {
 
 const TEAM_PATTERNS = [1, 2, 3, 4, 5, 6, 0, 2];
 const hex = (c) => { const col = new THREE.Color(c); return [col.r, col.g, col.b]; };
+const PLAIN = new Float32Array(SIZE);     // sans gabarit : le corps et le vélo modelés
 const NO_LOOK = [0, 0, 0, 0];      // cheveux, barbe, iris, sourcils au hasard
 const SKINS = ['#dba383', '#cf9571', '#b97f5c', '#9a6644', '#74462b', '#e2b091'].map((c) => hex(c));   // teints hâlés des coureurs
 
@@ -230,10 +232,7 @@ export class Riders {
       let hair = null;
       if (G.sex === 'f' && G.helmet !== 'none' && G.helmet !== 'tt') { const rest = ponytailRest(J, morph); hair = { rest, inv: ponytailInverse(rest) }; }
       const speckGeo = D.speck && !me ? simplify(coarseGeo, D.speck[1]) : null;
-      const racing = ['tops', 'hoods', 'hoods_bent', 'drops'].includes(G.position), drop = racing && !!bike.layout.cockpit.dropBar;
-      BD = { morph, P, fineGeo, midGeo, coarseGeo, speckGeo, hair, restInv: restInverse(J), neck: J.neck, stand: plan(bike.layout, 'hoods', true, morph), tops: racing && bike.layout.F.bar !== 'flat' ? plan(bike.layout, 'tops', false, morph) : null,
-        // sur un cintre de route, la position change en roulant (rider-anim.js) ; sinon elle reste celle de la tenue
-        ride: drop ? Object.fromEntries(['neutral', 'cruise', 'tops', 'aero', 'drops'].map((k) => [k, plan(bike.layout, k, false, morph)])) : null };
+      BD = { morph, fineGeo, midGeo, coarseGeo, speckGeo, hair, restInv: restInverse(J), neck: J.neck, plans: plansOf(bike.layout, G.position, morph) };
       this.bodies.set(bodyKey, BD);
     }
     const { morph, neck, fineGeo, midGeo, coarseGeo, speckGeo } = BD;
@@ -242,7 +241,7 @@ export class Riders {
     const bodyLot = (geo, n) => new Batch(this.group, geo, this.bodyMat, this.bodyDepth, n, BODY_ATTRS), bikeLot = (geo, n) => new Batch(this.group, geo, this.bikeMat, this.bikeDepth, n, BIKE_ATTRS);
     const M = {
       key, G, layout: bike.layout, morph, neck, restInv: BD.restInv, hair: BD.hair, spokes: bike.spokes,
-      plans: { seat: BD.P, stand: BD.stand, tops: BD.tops, ride: BD.ride },
+      plans: BD.plans,
       fine: bodyLot(fineGeo, me ? 1 : D.near * 2),
       mid: midGeo ? bodyLot(midGeo, cap) : null,
       coarse: bodyLot(coarseGeo, cap),
@@ -260,6 +259,16 @@ export class Riders {
     M.batches = [M.fine, M.mid, M.coarse, M.speck, M.bike, M.bikeFar, M.bikeSpeck, M.front, M.rear, M.crank, M.shBody, M.shBike, ...M.shPart].filter(Boolean);
     this.models.set(key, M);
     return M;
+  }
+
+  /** Le modèle M au gabarit du coureur (o.body : [taille, poids, type] ; rider-build.js) : gardé d'une image à l'autre, refait si son corps ou son équipement change. */
+  _fit(a, M, body) {
+    if (a.fitOf !== M || a.fitBody !== body) {
+      const key = body ? String(body) : '';
+      if (a.fitOf !== M || a.fitKey !== key) { const b = body ? buildOf(body, M.G.sex) : null; a.fit = b ? fitModel(M, b) : M; a.fitOf = M; a.fitKey = key; }
+      a.fitBody = body;
+    }
+    return a.fit;
   }
 
   // vélos des coureurs virtuels : aéro ou grimpeur, selon le coureur ; même sexe que le joueur (une course de femmes)
@@ -384,6 +393,7 @@ export class Riders {
       if (o.name !== a.faceOf || a.sex !== M.G.sex) this._face(a, o.name, M.G.sex);
       if (o.nat !== undefined && a.natOf !== o.nat) this._nation(a, o);
       this._paint(a, o, isMe, M.G.sex);
+      const fit = this._fit(a, M, o.body);
       // cap, inclinaison dans les virages, pente
       const yaw0 = Math.atan2(tx, tz), turn = (s) => { const p = path.sample(s, this._pq2), d = Math.atan2(p.tx, p.tz) - yaw0; return d > Math.PI ? d - 2 * Math.PI : d < -Math.PI ? d + 2 * Math.PI : d; };
       const kappa = turn(o.s + 2) / 2;
@@ -416,7 +426,7 @@ export class Riders {
       const fresh = a.age !== stamp - 1, rel = fresh || cull ? _a.identity() : _a.multiplyMatrices(_inv.copy(this._m).invert(), a.M);
       const R = rel.elements;
       if (!fresh && !cull) for (let b = 0; b < COL.N; b++) mulInto(R, a.B, b * 16, T, P + b * 16);
-      if (isMe || fresh || (row + stamp) % paceOf(o._d, D.pace) === 0) { poseRider(M, a, T, base, dt); a.B.set(T.subarray(base, base + COL.N * 16)); } else T.set(a.B, base);
+      if (isMe || fresh || (row + stamp) % paceOf(o._d, D.pace) === 0) { poseRider(fit, a, T, base, dt); a.B.set(T.subarray(base, base + COL.N * 16)); } else T.set(a.B, base);
       if (fresh) T.copyWithin(P, base, base + COL.N * 16);
       a.M.copy(this._m); a.age = stamp;
       const S = a.out, o4 = base + COL.STATE * 4, L = M.layout, hide = !isMe ? 0 : this.cameraMode === 'rider' ? 1 : this.cameraMode === 'headset' ? 2 : 0;
@@ -427,7 +437,7 @@ export class Riders {
       T[o4 + ST.dirt] = a.dirt; T[o4 + ST.hide] = hide; T[o4 + ST.spin] = v; T[o4 + ST.number] = isMe ? 1 : a.number;
       T[o4 + ST.gazeX] = S.gazeX; T[o4 + ST.gazeY] = S.gazeY; T[o4 + ST.wet] = wet; T[o4 + ST.squint] = S.squint;
       const ax = this._p.copy(L.htTop).sub(L.htBot).normalize();
-      T[o4 + ST.headY] = L.htBot.y; T[o4 + ST.headZ] = L.htBot.z; T[o4 + ST.axisY] = ax.y; T[o4 + ST.axisZ] = ax.z;
+      T[o4 + ST.headY] = L.htBot.y; T[o4 + ST.headZ] = L.htBot.z; T[o4 + ST.axisY] = ax.y; T[o4 + ST.axisZ] = ax.z; T.set(fit.state || PLAIN, o4 + ST.build);
       T[o4 + ST.cadence] += ((S.cadence * 9.5493) - T[o4 + ST.cadence]) * (fresh ? 1 : 1 - Math.exp(-dt * 2));
       // cascades où l'ombre du coureur peut se voir (js/shadows.js)
       const sun = this.engine.csm && !(o._d > D.shade && !isMe) && this.engine.csm.mask(x, y + 0.9, z, 1.2);
@@ -478,7 +488,7 @@ export class Riders {
         rel.toArray(parts, pb);
         a.parts[0].copy(this._m); a.parts[1].copy(this._m); a.parts[2].copy(this._m); a.parts[3].copy(this._m);
       }
-      o._lean = a.roll; o._stand = a.stand;
+      o._lean = a.roll; o._stand = a.stand; o._eye = fit.eye || 0;
       if (isMe) {
         const night = this.world.atmo && this.world.atmo.night !== undefined ? this.world.atmo.night : 0;
         this.lamp.intensity = 45 * night;

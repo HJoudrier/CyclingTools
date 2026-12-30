@@ -41,7 +41,7 @@
    */
   function addRider(race, o) {
     const r = {
-      id: o.id, name: o.name, nat: o.nat || '', color: o.color || '#8a8a8a', sex: o.sex || 'm', human: !!o.human, measured: !!o.measured, num: o.num || 0, look: o.look || null,
+      id: o.id, name: o.name, nat: o.nat || '', color: o.color || '#8a8a8a', sex: o.sex || 'm', human: !!o.human, measured: !!o.measured, num: o.num || 0, look: o.look || null, body: o.body,
       sprint: o.sprint === undefined ? 0.5 : o.sprint, aggr: o.aggr === undefined ? 0.3 : o.aggr,
       cp: o.cp, w0: o.w0, pmax: o.pmax, recF: o.recF || 0.75, mass: o.mass, mEff: o.mass + 1.4, cda: o.cda, gear: o.gear, cad: o.cad || 125,
       s: o.s || 0, h: o.h === undefined ? 0.35 : o.h, v: o.v || 0, vh: 0, w: o.w0 * (o.w === undefined ? 1 : o.w), P: 0, rpm: 0, want: 0,

@@ -45,8 +45,8 @@
     if (me && o.level === 'toi') ph = level(ph, me);
     const day = (p) => { const f = 1 + 0.02 * (rnd() - 0.5) * 2; return Object.assign({}, p, { cp: p.cp * f, w0: p.w0 * (1 + 0.08 * (rnd() - 0.5)), pmax: p.pmax * f }); };   // la forme du jour
     const k = ph.reduce((s, p) => s + P.paceOf(p, E.family), 0) / Math.max(1, ph.length);
-    const list = picked.map((it, i) => ({ id: it.id, name: it.name, nat: it.pro.nat, sex: it.pro.sex, color: P.NATIONS[it.pro.nat][1], human: false, phys: day(ph[i]) }));
-    if (o.me) list.unshift({ id: 'me', name: o.me.name, nat: o.me.nat || '', sex: o.sex, color: o.me.color || '#ff6a13', human: true, measured: !!o.me.measured, phys: me });
+    const list = picked.map((it, i) => ({ id: it.id, name: it.name, nat: it.pro.nat, sex: it.pro.sex, color: P.NATIONS[it.pro.nat][1], human: false, phys: day(ph[i]), body: PYR.physics.bodyShape(it.data.rider, it.pro.type) }));
+    if (o.me) list.unshift({ id: 'me', name: o.me.name, nat: o.me.nat || '', sex: o.sex, color: o.me.color || '#ff6a13', human: true, measured: !!o.me.measured, phys: me, body: PYR.physics.bodyShape(o.me.rider, o.me.type) });
     list.forEach((x, i) => { x.dot = x.human ? x.color : COLORS[i % COLORS.length]; x.num = i + 1; });
     return { list, k: Math.max(0.5, Math.min(1.06, k)), family: E.family };
   }
@@ -62,7 +62,7 @@
     shuffle(o.list, race.rnd).forEach((x, i) => {
       const p = x.phys, gear = (keirin ? 8.9 : 8.6) * Math.max(0.62, o.k);
       const sprint = Math.max(0, Math.min(1, p.sprint + 0.24 * (race.rnd() - 0.5)));
-      const r = C.addRider(race, { id: x.id, name: x.name, nat: x.nat, sex: x.sex, color: x.color, human: x.human, measured: x.measured, num: x.num, sprint, aggr: 0.15 + 0.7 * race.rnd(), look: x.look,
+      const r = C.addRider(race, { id: x.id, name: x.name, nat: x.nat, sex: x.sex, color: x.color, human: x.human, measured: x.measured, num: x.num, sprint, aggr: 0.15 + 0.7 * race.rnd(), look: x.look, body: x.body,
         cp: p.cp, w0: p.w0, pmax: p.pmax, recF: p.recF, mass: p.mass, cda: p.cda, cad: p.cad, gear, w: o.w && o.w[x.id],
         s: keirin ? -0.6 - i * 2.35 : -L - 1 - i * 2.35, v: keirin ? R.DERNY.v0 * o.k : 10.8 * o.k, h: 0.35 });
       r.dot = x.dot;

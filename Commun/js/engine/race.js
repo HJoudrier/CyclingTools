@@ -149,6 +149,7 @@
     }
     const r = {
       id: o.id, name: o.name, color: o.color, sex: o.rider && o.rider.sex === 'f' ? 'f' : 'm', human: !!o.human, bot: o.bot || null,
+      body: PYR.physics.bodyShape(o.rider, o.type),   // taille, poids et type : son corps dans la vue 3D
       measured: !!o.measured, driven: !!o.driven, drive: null,
       setup: o.setup, athlete, form: o.form || null, ctx, st, cond: {},
       fuel: race.rules.fuel ? Fu.create(o.setup.mRider, Object.assign({}, o.kit, { gutTraining: o.gut, physio: card, physioOpts: o.physioOpts, arcade }, hrOf(o.rider))) : null,
@@ -226,7 +227,7 @@
         aggr: 0.1 + 0.35 * rnd() + (it.pro.level > 85 ? 0.1 : 0), team: 0.2 + 0.8 * rnd(), level: 1, pro: it.id, proTeam: Pr.TEAMS[it.pro.team], proTeamId: it.pro.team,
         sprint: PYR.util.clamp(ty.sprint + 0.1 * (rnd() - 0.5), 0, 1), climb: PYR.util.clamp(ty.climb + 0.1 * (rnd() - 0.5), 0, 1),
       }, opts.bot || {}),
-      setup, athlete, v0: opts.v0 || 0, form: race.rules.form ? Ph.drawForm(rnd) : null, gut: rider.gut, rider, physio,
+      setup, athlete, v0: opts.v0 || 0, form: race.rules.form ? Ph.drawForm(rnd) : null, gut: rider.gut, rider, physio, type: it.pro.type,
     });
   }
 

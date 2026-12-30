@@ -1188,7 +1188,7 @@
           const s = r.finished ? L : Math.min(L, ext === undefined ? r.prevS + (r.st.s - r.prevS) * f : r.st.s + r.st.v * ext);
           const at = T.pose(r, f, ext);
           const y = at ? at.y : r.lat ? (ext === undefined ? r.lat.prevY + (r.lat.y - r.lat.prevY) * f : r.lat.y) : undefined;
-          out.push({ roll: Ro.at(G.roll, r.id, f, ext), id: r.id, name: r.name, color: r.color, sex: r.sex, s, y, at, v: r.st.v, P: r.lastP, po: r.posture.id, time: r.finished ? r.time : null, bot: true, stopped: !!r.incident, strat: r.strat || undefined, own: !!r.own });
+          out.push({ roll: Ro.at(G.roll, r.id, f, ext), id: r.id, name: r.name, color: r.color, sex: r.sex, body: r.body, s, y, at, v: r.st.v, P: r.lastP, po: r.posture.id, time: r.finished ? r.time : null, bot: true, stopped: !!r.incident, strat: r.strat || undefined, own: !!r.own });
         }
       }
       if (G.mode === 'live' && PYR.live) {
@@ -1270,7 +1270,7 @@
         run: G.running && !T.filming() && (!!G.after || (!G.finished && performance.now() >= G.slow.holdUntil)),
         cel: G.cel ? G.cel.i : undefined,
         me: {
-          id: meId(), name: myName(), color: G.team ? G.me.color : myColor(), sex, bc: store.state.game.paint || undefined, kind: source(), s, y, v: mine ? mine.v : at && at.roll ? at.roll : me.incident ? 0 : me.st.v, P: mine ? 0 : G.lastP, w: me.st.wbal / G.ctx.w0,
+          id: meId(), name: myName(), color: G.team ? G.me.color : myColor(), sex, body: me.body, bc: store.state.game.paint || undefined, kind: source(), s, y, v: mine ? mine.v : at && at.roll ? at.roll : me.incident ? 0 : me.st.v, P: mine ? 0 : G.lastP, w: me.st.wbal / G.ctx.w0,
           hr: G.feel.hr, e: G.feel.e, own: !!G.team,
           dr: me.draft && me.draft.k > 0 && me.draft.k < 1 ? 1 - me.draft.k : 0, po: me.posture ? me.posture.id : undefined, st: !!me.incident && !(at && at.roll), fin: !!me.finished, ft: me.finished ? me.time : undefined, pl: podium(meId()), al: al(meId()), cp: G.ctx.cp,
           h: at ? at.h : undefined, b: at ? at.b : undefined, fl: at ? at.fl : undefined,
@@ -1281,11 +1281,11 @@
         others: others.map((o) => {
           // fantôme (plan optimal, défi) : sa vitesse d'après sa trace ; il est arrivé quand son temps est passé
           const ghost = !o.bot && !o.live;
-          if (o.roll) return { id: o.id, name: o.name, color: o.color, sex: o.sex, kind: o.bot ? 'bot' : o.kind || 'avatar', s: L + o.roll.d, y: o.roll.y, v: o.roll.v, P: 0, fin: true, ft: o.time, pl: podium(o.id), al: al(o.id), own: o.own && mate(o.id) ? true : undefined };
-          if (ghost && t >= o.time) { const g = Ro.ghost(L - R.tracePosAt(o.trace, o.time - 1), t - o.time); return { id: o.id, name: o.name, color: o.color, sex: o.sex, kind: 'ghost', s: L + g.d, v: g.v, P: 0, fin: true }; }
+          if (o.roll) return { id: o.id, name: o.name, color: o.color, sex: o.sex, body: o.body, kind: o.bot ? 'bot' : o.kind || 'avatar', s: L + o.roll.d, y: o.roll.y, v: o.roll.v, P: 0, fin: true, ft: o.time, pl: podium(o.id), al: al(o.id), own: o.own && mate(o.id) ? true : undefined };
+          if (ghost && t >= o.time) { const g = Ro.ghost(L - R.tracePosAt(o.trace, o.time - 1), t - o.time); return { id: o.id, name: o.name, color: o.color, sex: o.sex, body: o.body, kind: 'ghost', s: L + g.d, v: g.v, P: 0, fin: true }; }
           if (o.live && G.back) { const b = G.back.get(o.id); if (b) o.s -= b * Ro.backAt(o.s); }
           return {
-            id: o.id, name: o.name, color: o.color, sex: o.sex, kind: o.bot ? 'bot' : o.live ? o.kind || 'avatar' : 'ghost', s: o.s, y: o.y, P: o.P, po: o.po,
+            id: o.id, name: o.name, color: o.color, sex: o.sex, body: o.body, kind: o.bot ? 'bot' : o.live ? o.kind || 'avatar' : 'ghost', s: o.s, y: o.y, P: o.P, po: o.po,
             v: ghost ? (t > 0 ? Math.max(0, R.tracePosAt(o.trace, t + 1) - o.s) : 0) : o.at && o.at.roll ? o.at.roll : o.v, st: o.stopped && !(o.at && o.at.roll), h: o.at ? o.at.h : undefined, b: o.at ? o.at.b : undefined, fl: o.at ? o.at.fl : undefined, free: o.at && o.at.out ? 1 : 0,
             fin: ghost ? t >= o.time : o.time !== null && o.time !== undefined,
             own: o.own && mate(o.id) ? true : undefined, e: o.own && mate(o.id) ? mate(o.id).e : undefined, w: o.own && mate(o.id) ? mate(o.id).w : undefined,

@@ -3,7 +3,7 @@
 
    PaceYourRide → vue (messages pyr3d: 1)
      course : {key, name, seed, lat[], lng[], ele[], length, cps, feed, surfaces, roadW, me: {name, color, gear}, cp}
-     frame  : {t, k, run, me, riders: [{id, name, color, sex, kind, s, y, v, P, w, dr, st, fin, ft (heure de passage sur la ligne), pl (place des trois premiers),
+     frame  : {t, k, run, me, riders: [{id, name, color, sex, bd ([taille, poids, type] : son corps, rider-build.js), kind, s, y, v, P, w, dr, st, fin, ft (heure de passage sur la ligne), pl (place des trois premiers),
               al (2ᵉ ou 3ᵉ, le gagnant est de son équipe)}],
               rt (horloge de la course : t s'arrête avec le joueur),
               cel (célébration du gagnant : celebrations.js), env: {hour, doy, T, rain, ws, wd, gust, rh, wet}}
@@ -238,7 +238,7 @@ export class Bridge {
       c.name = (KIND_ICON[o.kind] || '') + String(o.name || 'Cycliste').slice(0, 30);
       c.color = /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '#6f6d66';
       c.bikeColor = /^#[0-9a-f]{6}$/i.test(o.bc) ? o.bc : undefined;      // peinture du cadre du joueur (choisie sur l'écran de jeu)
-      c.kind = o.kind; c.sex = o.sex; c.fin = !!o.fin; c.st = !!o.st;
+      c.kind = o.kind; c.sex = o.sex; c.body = o.bd; c.fin = !!o.fin; c.st = !!o.st;
       c.pl = o.fin ? num(o.pl, 0) : 0; c.ally = !!o.al; c.ft = o.ft;       // place des trois premiers, et son temps
       c.half = W.halfAt(sT);
       if (Number.isFinite(o.y)) { const m = o.free ? c.half + 1.5 : c.half - 0.35; c.laneT = clamp(o.y, -m, m); }
@@ -366,7 +366,7 @@ export class Bridge {
       return { s: W && W.route ? W.route.sStart + 30 : 30, lat: 0, v: 0, head: 1.55 };
     }
     const surf = this.world ? this.world.surfaceAt(m.s) : 'asphalt';
-    return { s: m.s, lat: m.lat, v: m.v, head: 1.55, shake: surf.startsWith('cobbles') ? (surf === 'cobbles_hard' ? 1.6 : 1) : surf === 'gravel_loose' || surf === 'dirt' ? 0.4 : 0, lean: (m._lean || 0) * (1 - (m.down || 0)), stand: m._stand || 0 };
+    return { s: m.s, lat: m.lat, v: m.v, head: 1.55 + (m._eye || 0), shake: surf.startsWith('cobbles') ? (surf === 'cobbles_hard' ? 1.6 : 1) : surf === 'gravel_loose' || surf === 'dirt' ? 0.4 : 0, lean: (m._lean || 0) * (1 - (m.down || 0)), stand: m._stand || 0 };
   }
 
   // météo à la position et à l'heure du joueur

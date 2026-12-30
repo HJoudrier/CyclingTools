@@ -2,7 +2,8 @@
    pédalent sur place dans un studio photo (fond uni de la couleur de la page, éclairage doux de studio, ombre au sol). On tourne
    autour en glissant (souris ou doigt), on s'approche à la molette ou en pinçant, un double-clic revient à la vue de départ ; sans
    geste, la caméra tourne doucement. Protocole (magasin : PaceYourRide/js/tab-shop.js ; réglages : Commun/js/jeu/gear-edit.js) :
-     PaceYourRide → vitrine : gear {gear, color, bikeColor, name, bg, dark, rider, shift, dist} ; run {on}
+     PaceYourRide → vitrine : gear {gear, color, bikeColor, name, body, bg, dark, rider, shift, dist} ; run {on}
+       body [taille (cm), poids (kg), type] : le gabarit du cycliste (rider-build.js)
        shift [x, y] : le cycliste décalé d'une part de l'image (vers la droite, vers le haut), à côté du texte de l'écran de jeu (Jouer/)
      vitrine → PaceYourRide : hello {view: 'showroom'} ; status {state: 'ready'}
    Elle partage le fil de l'écran qui la contient : pour ne jamais le bloquer, le corps du cycliste se fabrique dans un autre fil (figure-store.js) et les
@@ -210,6 +211,7 @@ window.addEventListener('message', (e) => {
     if (typeof m.dist === 'number' && !S.near) { S.near = true; HOME.dist = S.dist = Math.max(1.3, Math.min(14, m.dist)); FAR = Math.max(FAR, S.dist); }
     if (typeof m.bg === 'string' && /^#[0-9a-f]{6}$/i.test(m.bg)) setBg(m.bg, !!m.dark);
     if (typeof m.name === 'string') S.name = m.name;
+    S.body = Array.isArray(m.body) ? m.body : undefined;
     if (typeof m.rider === 'boolean') setRider(m.rider);
     setGear(m.gear || {}, () => { S.announce = true; });
   } else if (m.type === 'run') {
@@ -222,6 +224,7 @@ window.addEventListener('message', (e) => {
 
 const q = new URLSearchParams(location.search);
 if (q.get('color')) S.color = q.get('color');
+if (q.get('corps')) S.body = q.get('corps').split(',');      // &corps=194,82,sprinter
 setBg(q.get('bg') || '#ebebea', q.get('dark') === '1');
 if (q.get('rider') === '0') setRider(false);
 if (q.get('nu')) document.body.classList.add('nu');      // sans boutons ni aide, dans l'écran de jeu
@@ -261,7 +264,7 @@ function pose(dt) {
   riders.set([ME], 'me');
   if (q.has('cel')) riders.cel = +q.get('cel');
   if (S.name) ME.name = S.name;
-  ME.color = S.color; ME.bikeColor = S.bikeColor || undefined;
+  ME.color = S.color; ME.body = S.body; ME.bikeColor = S.bikeColor || undefined;
   riders.update(dt, camera);
   // vélo seul : le corps (tous niveaux de détail) caché
   for (const M of riders.models.values()) for (const b of [M.fine, M.mid, M.coarse]) if (b) b.mesh.visible = S.rider;

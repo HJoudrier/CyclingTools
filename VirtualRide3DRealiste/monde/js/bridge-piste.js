@@ -74,7 +74,7 @@ export class TrackBridge extends Bridge {
       c.pos = c.po = POSES.includes(o.po) ? o.po : 'drops'; c.standing = c.pos === 'stand'; c.tuck = false;
       c.name = String(o.name || 'Coureur').slice(0, 40); c.color = HEX.test(o.color) ? o.color : '#6f6d66'; c.bikeColor = HEX.test(o.bc) ? o.bc : undefined;
       c.nat = o.kind === 'derny' ? 'DER' : o.nat || ''; c.tone = o.tone; c.num = o.num;
-      c.kind = o.kind; c.sex = o.sex; c.fin = !!o.fin; c.st = !!o.st; c.pl = o.fin ? num(o.pl, 0) : 0; c.ally = !!o.al;
+      c.kind = o.kind; c.sex = o.sex; c.body = o.bd; c.fin = !!o.fin; c.st = !!o.st; c.pl = o.fin ? num(o.pl, 0) : 0; c.ally = !!o.al;
       c.toLine = o.fin ? -1 : 1e9;       // la célébration part à la ligne (js/rider-anim.js) ; avant, chacun roule
       c.cp = num(o.cp, 0) || undefined;
       list.push(c);
@@ -116,7 +116,7 @@ export class TrackBridge extends Bridge {
   focus() {
     const m = this.film && this.film.star ? this.film.star : this.me;
     if (!m) return { s: -6, lat: 0, v: 0, head: 1.5 };
-    return { s: m.s, lat: m.lat, v: m.v, head: 1.46, shake: 0, lean: m._lean === undefined ? m.bank : m._lean, stand: m._stand || 0 };
+    return { s: m.s, lat: m.lat, v: m.v, head: 1.46 + (m._eye || 0), eye: m._eye || 0, shake: 0, lean: m._lean === undefined ? m.bank : m._lean, stand: m._stand || 0 };
   }
 
   vrData() {

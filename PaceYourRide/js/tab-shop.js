@@ -46,7 +46,7 @@
   /** Envoie l'équipement à la vitrine (si elle est prête et qu'il a changé). */
   function send3d() {
     if (!v3.ready || !v3.opts) return;
-    const msg = Object.assign({ type: 'gear', gear: PYR.gearArt.gear3d(v3.opts), color: ME_COLOR }, background());
+    const msg = Object.assign({ type: 'gear', gear: PYR.gearArt.gear3d(v3.opts), body: PYR.physics.bodyShape(v3.opts.rider), color: ME_COLOR }, background());
     const key = JSON.stringify(msg);
     if (key === v3.sent) return;
     v3.sent = key;

@@ -154,6 +154,18 @@
     return 0.0293 * Math.pow(h, 0.725) * Math.pow(m, 0.425) + 0.0604;
   }
 
+  /**
+   * Corps d'un coureur pour la vue 3D (VirtualRide3DRealiste/monde/js/rider-build.js) : [taille (cm), poids (kg), type de coureur (pros.js, pistards.js) ou ''] ;
+   * sans type donné, celui du coureur du World Tour qui porte ce nom ;
+   * undefined s'il manque la taille ou le poids : la vue garde alors son corps moyen.
+   */
+  function bodyShape(rider, type) {
+    const r = rider || {}, h = Number(r.height), w = Number(r.weight);
+    if (!(h > 0 && w > 0)) return undefined;
+    const P = PYR.pros, it = !type && P && r.name ? P.find(P.idOfName(r.name)) : null;
+    return [Math.round(h), Math.round(w), type || (it ? it.pro.type : '')];
+  }
+
   /** Facteur de la surface frontale de la position « hors selle, mains en bas du cintre » du sprint (calage : plus ouvert que les drops assis, 0,92). */
   const SPRINT_FACTOR = 1.0;
 
@@ -305,6 +317,6 @@
 
   PYR.physics = {
     G, POSITIONS, HELMETS, CLOTHING, GLASSES, SOCKS, SHAVE, FRAMES, WHEELS, TIRES, PUNCT_TERRAINS, SHOES, DRIVETRAINS, SURFACES, ROAD_W, ROAD_W_MIN, ROAD_W_MAX,
-    byId, frontalRef, bodyCda, SPRINT_FACTOR, airDensity, airDensityHumid, surfaceFactor, surfaceRisk, roadWidth, surfaceWidth, buildSetup, steadyPower, steadySpeed,
+    byId, frontalRef, bodyShape, bodyCda, SPRINT_FACTOR, airDensity, airDensityHumid, surfaceFactor, surfaceRisk, roadWidth, surfaceWidth, buildSetup, steadyPower, steadySpeed,
   };
 })(globalThis.PYR = globalThis.PYR || {});

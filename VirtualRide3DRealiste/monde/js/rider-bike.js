@@ -10,12 +10,13 @@ import * as THREE from 'three';
 import { KIND } from './gbuffer.js';
 import { NOISE } from './glsl.js';
 import { STUFF as K } from './bike.js';
+import { MOVE_BIKE } from './rider-build.js';
 import { COL, BONE_FN, FADE, BUMP, flatNoise } from './rider-shading.js';
 
 /** Pièces (rang de leur matrice de l'image précédente dans la texture des os). */
 export const PIECE = { FRAME: 0, FRONT: 1, REAR: 2, CRANK: 3 };
 
-const VERT_PARS = BONE_FN + /* glsl */`
+const VERT_PARS = BONE_FN + MOVE_BIKE + /* glsl */`
 attribute vec4 aMat;         // rugosité, métal, vernis, masque de peinture
 attribute vec4 aTex;         // coordonnées de matière (xy), matière (+ 100 : tourne avec le guidon), complément
 attribute vec4 aPaint;       // couleur du cadre ; w : fondu entre niveaux de détail
@@ -27,6 +28,7 @@ vec3 steerTurn(vec3 p, vec4 o, float a) {
 }
 vec3 bikePoint(vec3 p, int y, int prev) {
   float st = mod(aTex.z, 100.0);
+  if (aPaint2.w < 255.5) p = moveBike(p, aTex.z > 99.5, rowState(5, y).xy, rowState(14, y), rowState(15, y));      // le cadre seul : ni les roues ni le pédalier
   if (aTex.z > 99.5) p = steerTurn(p, rowState(5, y), rowState(2, y).z);
   if (st > ${K.BOTTLE - 0.5} && st < ${K.BOTTLE + 0.5}) p = (rowMat((${COL.BOTTLE} + prev * ${COL.PREV}) * 4, y) * vec4(p, 1.0)).xyz;
   return p;
@@ -230,7 +232,7 @@ export function bikeMaterial(engine, U) {
         #endif`)
       .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nirradiance *= kAO; iblIrradiance *= kAO; radiance *= kAO;');
   };
-  m.customProgramCacheKey = () => 'bike-v3' + (tel ? 't' : '');
+  m.customProgramCacheKey = () => 'bike-v4' + (tel ? 't' : '');
   engine.prepare(m, { kind: KIND.CHARACTER, air: true, lit: { ao: 'kAO', aoS: 'kAO', rough: 'mix(rg, clamp(kCoatR + 0.1 + gr, 0.0525, 1.0), 0.6 * kCoat)', rim: '0.55' } });   // contour du style animé : plus léger que sur le corps, il couvrirait tout un pneu
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (shader) => {
@@ -239,7 +241,7 @@ export function bikeMaterial(engine, U) {
       .replace('#include <common>', '#include <common>\n' + VERT_PARS)
       .replace('#include <begin_vertex>', 'vec3 transformed = bikePoint(position, int(mod(aPaint2.w, 256.0) + 0.5), 0);');
   };
-  depth.customProgramCacheKey = () => 'bike-ombre-2';
+  depth.customProgramCacheKey = () => 'bike-ombre-3';
   return { material: m, depth };
 }
 

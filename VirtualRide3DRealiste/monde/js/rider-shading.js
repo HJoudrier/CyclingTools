@@ -16,14 +16,15 @@ import { NOISE } from './glsl.js';
 import { FLUTTER } from './cloth.js';
 import { KIT } from './team-kits.js';
 import { RIM_MM } from './bike.js';
+import { SIZE, THICKNESS } from './rider-build.js';
 
 /* Une ligne de la texture des os, par coureur : os (15 du corps, 2 de la queue de cheval, le bidon), les mêmes à l'image précédente (dans
    le repère actuel du coureur), les quatre pièces du vélo à l'image précédente (cadre, roues, pédalier), puis l'état. */
 export const COL = { HAIR: BONES.length, BOTTLE: BONES.length + 2, N: BONES.length + 3 };
 COL.PREV = COL.N; COL.PARTS = COL.N * 2; COL.STATE = (COL.PARTS + 4) * 4;
-export const ROW_W = COL.STATE + 12;
-/** Champs d'état (rang du flottant dans les 12 derniers textels). */
-export const ST = { speed: 0, effort: 1, sweat: 2, seed: 3, stand: 4, hipL: 5, hipR: 6, breath: 7, jaw: 8, lid: 9, steer: 10, chain: 11, dirt: 12, hide: 13, spin: 14, number: 15, gazeX: 16, gazeY: 17, wet: 18, squint: 19, headY: 20, headZ: 21, axisY: 22, axisZ: 23, cadence: 24, face: 28, look: 44 };
+export const ROW_W = COL.STATE + 12 + SIZE / 4;
+/** Champs d'état (rang du flottant dans les 16 derniers textels) ; build : le gabarit (rider-build.js), zéro pour le corps modelé. */
+export const ST = { speed: 0, effort: 1, sweat: 2, seed: 3, stand: 4, hipL: 5, hipR: 6, breath: 7, jaw: 8, lid: 9, steer: 10, chain: 11, dirt: 12, hide: 13, spin: 14, number: 15, gazeX: 16, gazeY: 17, wet: 18, squint: 19, headY: 20, headZ: 21, axisY: 22, axisZ: 23, cadence: 24, face: 28, look: 44, build: 48 };
 
 export const BONE_FN = /* glsl */`
 uniform highp sampler2D uBones;
@@ -88,7 +89,7 @@ vec3 faceMove(vec3 q, vec4 a, vec4 b, vec4 c, vec4 e) {
 }
 `;
 
-const BODY_VERT_PARS = BONE_FN + FLUTTER + FACE_MOVE + /* glsl */`
+const BODY_VERT_PARS = BONE_FN + FLUTTER + FACE_MOVE + THICKNESS + /* glsl */`
 uniform float uTimeR;
 attribute vec4 aSkinI;
 attribute vec4 aSkinW;
@@ -114,9 +115,10 @@ vec3 faceNormal(vec3 n) {
   m = normalize(cross(t + (faceMove(aLoc.xyz + t * 0.003, a, b, c, e) - o) / 0.003, r + (faceMove(aLoc.xyz + r * 0.003, a, b, c, e) - o) / 0.003));
   return vec3(m.x, m.y * 0.9359 - m.z * 0.3523, m.y * 0.3523 + m.z * 0.9359);
 }
-// déformations avant le squelette : traits du coureur, bouche, sourcils (cibles de forme du visage), tissu au vent
+// déformations avant le squelette : corpulence, traits du coureur, bouche, sourcils (cibles de forme du visage), tissu au vent
 vec3 bodyMorph(vec3 p, vec3 n) {
   int y = int(aWho.x + 0.5);
+  p += n * thickness(aSkinI, aSkinW, aLoc, rowState(12, y), rowState(13, y));      // corpulence
   if (aLoc.w > 0.5 && aLoc.w < 1.5) {
     vec4 s2 = rowState(2, y), s4 = rowState(4, y);
     // la mâchoire tourne autour de son articulation, devant l'oreille ; les sourcils et les pommettes se serrent à l'effort
@@ -748,7 +750,7 @@ export function bodyMaterial(engine, U, colors, crowdRow) {
         if (bSss > 0.01) iblIrradiance *= mix(vec3(1.0), vec3(1.05, 0.985, 0.96), bSss);
         if (bKind == 2) { radiance *= 0.25; }`);
   };
-  m.customProgramCacheKey = () => 'body-v16' + (tel ? 't' : '');
+  m.customProgramCacheKey = () => 'body-v17' + (tel ? 't' : '');
   engine.prepare(m, { kind: KIND.CHARACTER, air: true, lit: SHORT });
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (shader) => {
@@ -757,7 +759,7 @@ export function bodyMaterial(engine, U, colors, crowdRow) {
       .replace('#include <common>', '#include <common>\n' + BODY_VERT_PARS)
       .replace('#include <begin_vertex>', 'vec3 transformed = (skinMat(0) * vec4(bodyMorph(position, normal), 1.0)).xyz;');
   };
-  depth.customProgramCacheKey = () => 'body-depth-6';
+  depth.customProgramCacheKey = () => 'body-depth-7';
   return { material: m, depth };
 }
 
