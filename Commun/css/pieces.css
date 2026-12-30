@@ -26,6 +26,10 @@
 /* pastille d'un sprint (S) ou d'une côte (4 à 1, HC) : sur les cartes de parcours et sur la maquette */
 .repere { display: inline-grid; place-items: center; box-sizing: border-box; min-width: 18px; height: 18px; padding: 0 3px; border-radius: 9px; font-size: 11px; font-style: normal; font-weight: 800; line-height: 1; }
 .repere.sprint { background: #1d7f40; color: #fff; } .repere.kom { background: #fff; color: #c81e1e; box-shadow: inset 0 0 0 1.5px #d62828; }
+/* le profil d'un parcours en vignette, avec ses pastilles (js/ui/route-profil.js) : les cartes de Jouer, de Pace Your Ride et de Rouler */
+.vignette-profil { position: relative; background: #38305a; display: grid; place-items: center; } .vignette-profil svg { width: 100%; height: 100%; display: block; min-height: 0; }
+.vignette-profil .repere { min-width: 18px; position: absolute; top: 4px; transform: translateX(-50%); } .vignette-profil .repere.passe { background: #a5a2b8; color: #251f3e; box-shadow: none; }
+.vignette-profil .tige { stroke: rgba(255, 255, 255, .75); stroke-width: 1.2; fill: none; vector-effect: non-scaling-stroke; } .vignette-profil .tige.passe { stroke: rgba(255, 255, 255, .3); }
 .relief-noms .repere { margin-right: 5px; vertical-align: 1px; } .relief-noms span { z-index: 1; } .relief-noms .court { z-index: 0; padding: 0; background: none; } .relief-noms .court .repere { margin: 0; } .relief-noms .court b { font-size: 0; } .relief-noms .court small { display: none; } .relief-noms .court::after { top: 100%; bottom: auto; width: 1.5px; height: var(--tige, 8px); }
 .relief-noms .passe .repere { background: #a5a2b8; color: #251f3e; box-shadow: none; }
 /* départ et arrivée : un drapeau planté sur la route, triangulaire et vert ou à damier ; la catégorie d'une arrivée au sommet se met sous la toile */

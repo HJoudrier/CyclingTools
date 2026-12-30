@@ -11,27 +11,11 @@
 (function (PYR) {
   'use strict';
 
-  const WT = PYR.worldTour, P = PYR.partie, C = PYR.libCache;
+  const WT = PYR.worldTour, P = PYR.partie, C = PYR.libCache, { TONES, area, box, marks: marksOf, heights, tone: toneOf } = PYR.routeProfil;
   /** Couleur d'un profil selon le genre de l'étape. */
-  const TONES = { plat: '#8fd6a0', vallonne: '#ffd27a', montagne: '#ff9466', chrono: '#a3c6ff' };
   const tone = (e) => (e.c ? TONES.chrono : TONES[e.t] || TONES.vallonne);
   const BG = { plat: 'campagne', vallonne: 'marmottes', montagne: 'col' };
 
-  /** Surface d'un profil (altitudes de 0 à 1) entre les parts x0 et x1 du parcours, dans une boîte w × h. */
-  function area(a, x0, x1, w, h) {
-    const n = a.length - 1, at = (x) => { const i = Math.min(n - 1, Math.floor(x * n)), k = x * n - i; return a[i] + (a[i + 1] - a[i]) * k; }, y = (x) => (h - 3 - (h - 9) * at(x)).toFixed(1), X = (x) => (w * x).toFixed(1);
-    let d = `M${X(x0)} ${h}L${X(x0)} ${y(x0)}`;
-    for (let i = 0; i <= n; i++) if (i / n > x0 && i / n < x1) d += `L${X(i / n)} ${y(i / n)}`;
-    return `${d}L${X(x1)} ${y(x1)}L${X(x1)} ${h}Z`;
-  }
-  /** Écarte des pastilles (0 à 1, dans l'ordre) d'au moins gap, sans sortir de la carte : chacune reste au plus près de sa place. */
-  function spread(xs, gap) {
-    const out = [], g = Math.min(gap, xs.length ? 1 / xs.length : 1);
-    for (const x of xs) out.push(Math.max(x, out.length ? out[out.length - 1] + g : g / 2));
-    for (let i = out.length - 1, max = 1 - g / 2; i >= 0; i--, max = out[i + 1] - g) out[i] = Math.min(out[i], max);
-    return out;
-  }
-  const GAP = 0.082, SOUS = 0.62;          // place d'une pastille ; hauteur du profil quand il a des pastilles au-dessus de lui
   /** « 1 sprint, 3 côtes », pour qui n'a pas l'image. */
   const count = (ms) => [['sprint', ms.filter((m) => m.kind === 's').length], ['côte', ms.filter((m) => m.kind !== 's').length]].filter((x) => x[1]).map(([w, n]) => `${n} ${w}${n > 1 ? 's' : ''}`).join(', ');
   /** Rangées de la vue d'ensemble d'une course par étapes. */
@@ -42,19 +26,8 @@
 
     /* ---------- les cartes ---------- */
 
-    const box = (kids) => svg('svg', { viewBox: '0 0 160 60', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, ...kids);
-    /** Le profil entier ; from (0 à 1) : ce qui est avant ne se court pas, en gris ; ms : ses sprints et ses côtes [{ kind, x }], une pastille chacun, reliée à sa place. */
-    function trace(a, color, from, ms) {
-      if (!a || a.length < 2) return J.ico('route');
-      if (ms && ms.length) {
-        const low = a.map((v) => v * SOUS), at = spread(ms.map((m) => m.x), GAP), past = (m) => (m.x < from ? ' passe' : ''), n = a.length - 1;
-        const y = (x) => { const i = Math.min(n - 1, Math.floor(x * n)); return 57 - 51 * (low[i] + (low[i + 1] - low[i]) * (x * n - i)); };
-        const v = trace(low, color, from);
-        ms.forEach((m, i) => v.append(svg('path', { d: `M${(160 * at[i]).toFixed(1)} 9L${(160 * m.x).toFixed(1)} ${y(m.x).toFixed(1)}`, class: 'tige' + past(m) })));
-        return [v].concat(ms.map((m, i) => h('i', { class: `repere ${m.kind === 's' ? 'sprint' : 'kom'}${past(m)}`, style: { left: (100 * at[i]).toFixed(1) + '%' } }, m.kind === 's' ? 'S' : m.kind.toUpperCase())));
-      }
-      return box([from > 0 ? svg('path', { d: area(a, 0, from, 160, 60), class: 'passe' }) : null, svg('path', { d: area(a, from || 0, 1, 160, 60), fill: color }), from > 0 ? svg('path', { d: `M${160 * from} 0V60`, class: 'coupe' }) : null].filter(Boolean));
-    }
+    /** Le profil d'un parcours (PYR.routeProfil.trace), ou une icône sans altitudes. */
+    const trace = (...o) => PYR.routeProfil.trace(...o) || J.ico('route');
     /** Toutes les étapes d'une épreuve, chacune avec son profil ; now : l'étape choisie. */
     function stages(r, now) {
       const n = r.etapes.length, R = rows(n), K = Math.ceil(n / R), w = 160 / K, H = 60 / R;
@@ -69,7 +42,7 @@
     function fill(b) {
       const o = todo.get(b); if (!o) return;
       todo.delete(b);
-      b.append(h('span', { class: 'dessin' }, o.art()), h('span', { class: 'texte' }, h('b', { class: 'nom' }, o.name), o.who ? h('small', { class: 'who' }, o.who) : null, h('small', null, o.say)));
+      b.append(h('span', { class: 'dessin vignette-profil' }, o.art()), h('span', { class: 'texte' }, h('b', { class: 'nom' }, o.name), o.who ? h('small', { class: 'who' }, o.who) : null, h('small', null, o.say)));
     }
     function card(o) {
       const b = h('button', { type: 'button', class: 'carte' + (o.busy ? ' lit' : ''), 'data-o': o.id, 'aria-label': [o.name, o.who, o.say, o.marks && count(o.marks)].filter(Boolean).join(', '), onclick: () => { if (!b.dataset.glisse && !o.off) o.act(); } });
@@ -170,23 +143,11 @@
 
     /* ---------- mes parcours ---------- */
 
-    function heights(it) {
-      const pr = J.profile(it); if (!pr) return null;
-      const n = 64, a = Array.from({ length: n }, (_, i) => pr.ele[Math.round(i * (pr.n - 1) / (n - 1))]), lo = Math.min(...a), k = Math.max(Math.max(...a) - lo, 60);
-      return a.map((e) => (e - lo) / k);
-    }
-    /** Sprints et côtes d'un de mes parcours : ceux qu'on y a placés ; sans côte placée, celles que le jeu trouve dans son profil, comme sur la maquette. */
-    function marksOf(it) {
-      const pr = J.profile(it); if (!pr) return [];
-      const L = pr.length / 1000, ms = (it.data.checkpoints || []).filter((c) => (c.type === 'sprint' && !c.hors) || c.type === 'kom').map((c) => ({ kind: c.type === 'sprint' ? 's' : c.cat, x: Math.min(1, c.km / L) }));
-      if (!ms.some((m) => m.kind !== 's')) for (const c of PYR.classif.findClimbs(pr.ele, pr.step || pr.length / (pr.n - 1))) if (c.cat) ms.push({ kind: c.cat, x: Math.min(1, c.end / pr.length) });
-      return ms.sort((a, b) => a.x - b.x).slice(0, 12);
-    }
     /** La météo d'un de mes parcours : la sienne, si on lui en a donné une (page Parcours), ou celle du jeu. */
     const sky = (it) => { const k = !it.wt && PYR.library.sky(it.data); return k || null; };
     const weather = (own) => J.segments([[own, S.p.wx !== 'jeu', () => J.set({ wx: 'course' })], ['Météo du jeu', S.p.wx === 'jeu', () => J.set({ wx: 'jeu' })]]);
     function mine(on) {
-      const cur = P.route(S.p), id = on ? cur.id : '', row = (it) => { const ms = marksOf(it); return { id: it.id, carte: true, name: J.clean(it), who: it.project ? 'Ouvert dans Pace Your Ride' : it.demo ? 'Parcours du jeu' : '', say: J.info(it).say, art: () => trace(heights(it), TONES[{ col: 'montagne', marmottes: 'vallonne' }[J.view(it)] || 'plat'], 0, ms), marks: ms, on: it.id === id, act: () => J.set({ route: it.id }) }; };
+      const cur = P.route(S.p), id = on ? cur.id : '', row = (it) => { const pr = J.profile(it), ms = marksOf(it, pr); return { id: it.id, carte: true, name: J.clean(it), who: it.project ? 'Ouvert dans Pace Your Ride' : it.demo ? 'Parcours du jeu' : '', say: J.info(it).say, art: () => trace(heights(pr), toneOf(it, pr), 0, ms), marks: ms, on: it.id === id, act: () => J.set({ route: it.id }) }; };
       const own = C.items('route').map(row), k = on ? sky(cur) : null;
       return { kind: 'bande', vue: 'miens', names: NAMES, title: on ? J.clean(cur) : 'Choisis ton parcours', say: on ? `${J.info(cur).say}.` + (k && S.p.wx !== 'jeu' ? ` ${k.text[0].toUpperCase()}${k.text.slice(1)}.` : '') : '', bg: J.view(cur), search: own.length > 8 ? 'Chercher un parcours' : '', rangs: () => [J.sources('')], extra: () => (k ? h('div', { class: 'rangs' }, weather('Météo du parcours')) : null),
         opts: own.concat(P.demos().map(row), [{ id: 'seances', name: 'Suivre une séance d’entraînement', say: 'La course s’écrit à partir de tes intervalles', icon: 'pedales', href: PYR.root + 'Entrainer/index.html' }]) };
@@ -202,10 +163,10 @@
     /** Le profil du parcours choisi, pour le résumé de la partie. */
     function art(it) {
       const on = it.wt && WT.lookup(it.wt.key), e = on && on.stage;
-      return e ? trace(WT.spark(e), tone(e), it.wt.final ? 1 - it.wt.final / e.km : 0) : trace(heights(it), TONES[{ col: 'montagne', marmottes: 'vallonne' }[J.view(it)] || 'plat'], 0);
+      return e ? trace(WT.spark(e), tone(e), it.wt.final ? 1 - it.wt.final / e.km : 0) : trace(heights(J.profile(it)), toneOf(it, J.profile(it)), 0);
     }
 
     return Object.assign({ panel, card, whole, art }, PYR.carrousel(fill));
   };
-  PYR.jouerParcours.area = area; PYR.jouerParcours.rows = rows; PYR.jouerParcours.spread = spread;
+  PYR.jouerParcours.rows = rows;
 })(globalThis.PYR = globalThis.PYR || {});

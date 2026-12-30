@@ -8,7 +8,7 @@ const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
-const PREP = ['index', 'bibliotheque', 'parcours', 'athlete', 'equipement', 'pacing'].map((p) => `PaceYourRide/${p}.html`);
+const PREP = ['index', 'parcours', 'athlete', 'equipement', 'pacing'].map((p) => `PaceYourRide/${p}.html`);
 const SETUP = ['VirtualRide3DRealiste'].map((d) => `${d}/index.html`);
 const WORK = [...PREP, ...SETUP, 'Compteur/index.html'];
 const views = (html) => { const m = /data-vues="([^"]+)"/.exec(html); return m ? m[1].split('|').map((v) => v.split(':')[0]) : []; };
@@ -69,10 +69,19 @@ test('Pace Your Ride : l\'en-tête de Jouer et de l\'Éditeur, sans fond ; ni ba
 
 test('Pace Your Ride : chaque page détaillée s\'ouvre depuis la ligne ou une étape ; exporter, importer et réinitialiser sont dans les réglages', () => {
   const J = read('PaceYourRide/js/projet.js'), H = read('PaceYourRide/js/home.js'), V = read('Commun/js/jeu/reglages-vue.js');
-  for (const k of ['route', 'rider', 'bike', 'perf']) assert.match(J, new RegExp(`H\\.PAGE\\.${k}\\b`), k);
-  assert.match(J, /bibliotheque\.html/); assert.match(H, /tab: 'rider'|PAGE\.rider/);
+  for (const k of ['rider', 'bike', 'perf']) assert.match(J, new RegExp(`H\\.PAGE\\.${k}\\b`), k);
+  assert.match(H, /PAGE\.rider/);
   assert.match(V, /PYR\.appId === 'pro' \? PYR\.store : PYR\.home && PYR\.home\.fichier/, 'seulement dans Pace Your Ride'); for (const src of [H, read('Commun/js/core/store.js')]) for (const k of ['exportProject', 'importProject', 'reset']) assert.match(src, new RegExp(`\\b${k}\\b`), k);
   for (const id of ['exporter', 'importer', 'zero', 'relier']) assert.ok(V.includes(`geste('${id}'`), id);
+});
+
+test('Pace Your Ride, parcours : on y choisit seulement ; ajouter, modifier et supprimer se font dans l\'Éditeur, et il n\'y a plus de page Bibliothèque', () => {
+  const H = read('PaceYourRide/js/home.js'), J = read('PaceYourRide/js/projet.js'), car = H.slice(H.indexOf('PYR.libPick.routePicker('), H.indexOf('  // ---------- Athlètes'));
+  assert.match(car, /onPick/); assert.doesNotMatch(car, /actions|extra|onAdd|Supprimer|Modifier|Dupliquer|Nouveau/);
+  assert.match(H, /Editeur\/index\.html#parcours/, 'sans parcours, le chemin vers l\'Éditeur'); assert.doesNotMatch(H, /L\.remove\(\w+, 'route'/);
+  assert.doesNotMatch(J, /Modifier ce parcours|Ma bibliothèque/);
+  assert.ok(!fs.existsSync(path.join(ROOT, 'PaceYourRide/bibliotheque.html')));
+  for (const f of ['Commun/js/boot.js', 'Commun/js/portail.js', 'PaceYourRide/js/home.js', 'PaceYourRide/js/projet.js', 'Compteur/js/tab-ride.js', 'VirtualRide3DRealiste/index.html', 'VirtualRide3DRealiste/course.html', 'README.md', 'documentation.html']) assert.doesNotMatch(read(f), /bibliotheque\.html/, f);
 });
 
 test('vues : chaque vue annoncée a un contenu, chaque contenu une vue annoncée', () => {

@@ -69,7 +69,6 @@ test('les deux pages dessinent la même : même composant, même liste, même fe
   for (const f of ['Jouer/index.html', 'PaceYourRide/index.html']) assert.match(read(f), /css\/fil\.css[\s\S]*css\/fiches\.css/);
   for (const app of [/jouer: \{ dir.*/, /'pro-home': \{.*/]) assert.match(app.exec(boot)[0], /'Commun\/js\/ui\/athletes-filtres\.js', 'Commun\/js\/ui\/athletes\.js'/);
   assert.match(/const HOME = .*/.exec(boot)[0], /pistards\.js'.*home\.js'/, 'Pace Your Ride connaît aussi les pistards');
-  assert.match(read('Commun/js/ui/lib-pick.js'), /riderRadar\.facts\(/, 'la Bibliothèque montre les mêmes valeurs');
 });
 
 test('Pace Your Ride : la page d’une étape prend tout l’écran, sans en-tête, dans le même cadre que le jeu', () => {

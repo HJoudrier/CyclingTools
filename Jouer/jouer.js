@@ -60,9 +60,7 @@
   }
   /** Vue du monde qui ressemble au parcours : la montagne quand il grimpe, la campagne quand il roule. */
   function routeView(it) {
-    if (it.demo) return { 'demo:hc': 'col', 'demo:col': 'marmottes', 'demo:campagne': 'campagne' }[it.id];
-    const i = routeInfo(it), k = i.up ? i.up / Math.max(1, i.km) : 0;
-    return k > 28 ? 'col' : k > 12 ? 'marmottes' : 'campagne';
+    return { montagne: 'col', vallonne: 'marmottes', plat: 'campagne' }[PYR.routeProfil.kind(it, C.profileOf(it))];
   }
   /** Vignette d'un parcours à soi : sa ligne de profil. */
   function profileArt(it) {

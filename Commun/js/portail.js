@@ -1,24 +1,11 @@
 /* author : Hugo Joudrier-Faure */
 /* Wattlas — l'accueil (index.html, racine du site) : la porte « Jouer » rappelle la dernière partie et ouvre le jeu en plein écran. Dropbox se relie dans les réglages (l'engrenage). La même page sert d'adresse
  * de retour à la connexion Dropbox, la seule à déclarer dans la console de l'application Dropbox : elle enregistre la connexion puis renvoie à la page d'où
- * l'on est parti (cloud.js completeLogin). La page « Mes parcours et mes coureurs » (PaceYourRide/bibliotheque.html) reprend ce script pour son bouton Dropbox et son état. */
+ * l'on est parti (cloud.js completeLogin). */
 (function (PYR) {
   'use strict';
 
   const D = PYR.dom, { $ } = D;
-
-  function render() {
-    const st = PYR.cloud.status(), txt = $('#po-cloud-txt'), btn = $('#po-cloud-btn');
-    if (!btn) return;                                             // l'accueil n'a pas de bouton
-    if (txt) {
-      txt.textContent = st.connected
-        ? 'Dropbox : connecté' + (st.lastSync ? ' (dernière lecture ' + new Date(st.lastSync).toLocaleString('fr-FR') + ').' : '.')
-        : 'Dropbox : non connecté. Connecte-toi une fois pour retrouver tes parcours et tes coureurs sur tous tes appareils.';
-      btn.className = st.connected ? 'btn' : 'btn primary';
-    }
-    btn.textContent = st.connected ? 'Quitter Dropbox' : 'Relier Dropbox';
-    btn.onclick = () => (st.connected ? PYR.cloud.logout() : PYR.cloud.login().catch((e) => D.toast(e.message, 'error')));
-  }
 
   /** La dernière partie, en une phrase : « Reprends où tu en étais : Col hors catégorie, contre 40 coureurs, en style Animé. » */
   function renderPartie() {
@@ -88,8 +75,6 @@
 
   function init() {
     oldLinks();
-    PYR.cloud.onChange(render);
-    render();
     renderPartie();
     if ($('#po-jouer')) {
       $('#po-jouer').addEventListener('click', jouer);
@@ -98,7 +83,7 @@
     }
     window.addEventListener('pageshow', (e) => { if (e.persisted) renderPartie(); });
     window.addEventListener('wattlas:reglages', renderPartie);
-    PYR.cloud.completeLogin().then((r) => { if (r === 'error') D.toast(PYR.cloud.status().error || 'Connexion impossible.', 'error'); render(); });
+    PYR.cloud.completeLogin().then((r) => { if (r === 'error') D.toast(PYR.cloud.status().error || 'Connexion impossible.', 'error'); });
   }
 
   PYR.accueil = { fermer };
