@@ -29,14 +29,28 @@ test('chaque lien mène à une page qui existe, et son ancre à une vue ou à un
   }
 });
 
-test('la même navigation partout : les autres parties de Wattlas depuis le Compteur et les réglages de la course', () => {
-  for (const f of [...SETUP, 'Compteur/index.html']) {
+test('la même navigation partout : les autres parties de Wattlas depuis les réglages de la course', () => {
+  for (const f of SETUP) {
     const html = read(f);
     for (const id of ['btn-menu', 'site-menu']) assert.ok(html.includes(`id="${id}"`), `${f} : ${id}`);
     const nav = /<nav class="sections"[\s\S]*?<\/nav>/.exec(html);
     assert.ok(nav, f);
     for (const to of ['Jouer', 'Entrainer', 'Editeur', 'Compteur']) assert.ok(nav[0].includes(`../${to}/index.html`), `${f} → ${to}`);
   }
+});
+
+test('Rouler : la ligne de Pace Your Ride, son en-tête et ses feuilles ; chaque étape a sa page', () => {
+  const html = read('Compteur/index.html'), top = /<header class="topbar">[\s\S]*?<\/header>/.exec(html)[0], js = read('Compteur/js/tab-ride.js'), line = read('Compteur/js/rouler.js');
+  assert.match(top, /<h1 class="titre"><a href="\.\.\/index\.html"[^>]*>Rouler<\/a><\/h1>/); assert.match(top, /data-reglages/);
+  assert.doesNotMatch(html, /class="sections"|btn-menu|site-menu/);
+  for (const css of ['../Commun/css/fil.css', '../PaceYourRide/css/projet.css', 'css/rouler.css']) assert.ok(html.includes(`href="${css}"`), css);
+  for (const id of ['scene', 'choix', 'go', 'retour', 'valider', 'avis', 'map']) assert.ok(html.includes(`id="${id}"`), id);
+  assert.match(line, /PYR\.fil\(\{/); assert.match(line, /history\.back\(\)/, 'le bouton Retour du téléphone ramène à la ligne');
+  // toutes les étapes de la ligne ont un contenu (celle de l'athlète vient d'athletes.js)
+  const steps = [...js.slice(js.indexOf('const STEP = {'), js.indexOf('function steps()')).matchAll(/^    (\w+)\(\) \{/gm)].map((m) => m[1]);
+  assert.deepEqual(steps, ['parcours', 'athlete', 'velo', 'plan', 'ravito', 'capteurs', 'defi', 'partie', 'ecran']);
+  const pages = js.slice(js.indexOf('      pages: {'), js.indexOf('    buildKit();\n  }'));
+  for (const k of steps) if (k !== 'athlete') assert.match(pages, new RegExp(`\\n        ${k}: \\{ title: '`), k);
 });
 
 test('Pace Your Ride : l\'en-tête de Jouer et de l\'Éditeur, sans fond ; ni bas de page, ni nuage, ni menu', () => {

@@ -104,3 +104,17 @@ test('lib-cache : le choix de l\'accueil (projet et bibliothèque de PaceYourRid
   assert.equal(C.find('athlete', 'pro:remco-evenepoel').edited, true);
   PYR.pros.setOverrides([]);
 });
+
+test('lib-cache : choose fait d\'un élément de la bibliothèque celui du projet en cours, partagé et daté, sans toucher au reste', () => {
+  store.clear();
+  const lib = setup(false), other = L.add(lib, 'route', 'Plaine', route('Tracé'), 2000);
+  store.set('paceyourride.v1', JSON.stringify(Object.assign({ version: 1 }, route('Projet'), { rider: { name: 'Camille', weight: 58 }, perf: { formPct: 90 } })));
+  C.state.memo = {};
+  assert.equal(C.choose('route', other.id), true);
+  const p = JSON.parse(store.get('paceyourride.v1'));
+  assert.equal(p.route.name, 'Plaine'); assert.equal(p.rider.name, 'Camille'); assert.equal(p.perf.formPct, 90);
+  assert.ok(Number(store.get('paceyourride.v1.mtime')) > 0, 'Dropbox compare cette date');
+  assert.equal(C.current('route').data.route.name, 'Plaine');
+  assert.equal(C.choose('route', 'inconnu'), false); assert.equal(C.choose('route', C.PROJECT_ID), false);
+  store.clear();
+});
