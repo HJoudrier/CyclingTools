@@ -80,6 +80,7 @@ test('Pace Your Ride, parcours : on y choisit seulement ; ajouter, modifier et s
   assert.match(car, /onPick/); assert.doesNotMatch(car, /actions|extra|onAdd|Supprimer|Modifier|Dupliquer|Nouveau/);
   assert.match(H, /Editeur\/index\.html#parcours/, 'sans parcours, le chemin vers l\'Éditeur'); assert.doesNotMatch(H, /L\.remove\(\w+, 'route'/);
   assert.doesNotMatch(J, /Modifier ce parcours|Ma bibliothèque/);
+  assert.doesNotMatch(read('Compteur/js/tab-ride.js') + read('Commun/js/ui/lib-pick.js'), /chooseGpx|onAdd|Ajouter un parcours/, 'Rouler non plus n\'ajoute pas de parcours');
   assert.ok(!fs.existsSync(path.join(ROOT, 'PaceYourRide/bibliotheque.html')));
   for (const f of ['Commun/js/boot.js', 'Commun/js/portail.js', 'PaceYourRide/js/home.js', 'PaceYourRide/js/projet.js', 'Compteur/js/tab-ride.js', 'VirtualRide3DRealiste/index.html', 'VirtualRide3DRealiste/course.html', 'README.md', 'documentation.html']) assert.doesNotMatch(read(f), /bibliotheque\.html/, f);
 });

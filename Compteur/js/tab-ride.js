@@ -482,9 +482,8 @@
     pickViews = [];
     if (V.R.tab() !== 'parcours' || inGame()) return;
     const list = LC.items('route');
-    const add = () => PYR.libPick.chooseGpx(async (r) => { const { item, error } = await LC.store('route', r.name, r.data); D.toast(error ? `« ${item.name} » gardé sur cet appareil. Dropbox : ${error}` : `« ${item.name} » ajouté à ta bibliothèque.`); choose('route', item.id); renderRoutes(); });
-    pickViews = [PYR.libPick.routePicker(V.pickRoutes, { items: list, pick: routePick(list), projectLabel: 'Projet en cours', onAdd: add,
-      onPick: (id) => { if (choose('route', id)) pickViews[0].setPick(id); }, emptyText: 'Aucun parcours pour le moment : ajoute un fichier GPX, ou trace-le dans l’Éditeur.' })];
+    pickViews = [PYR.libPick.routePicker(V.pickRoutes, { items: list, pick: routePick(list), projectLabel: 'Projet en cours',
+      onPick: (id) => { if (choose('route', id)) pickViews[0].setPick(id); }, emptyText: ['Aucun parcours pour le moment. ', linkTo('Trace ou importe le premier dans l’Éditeur', 'Editeur/index.html#parcours')] })];
   }
   /** Un choix fait ici vaut pour tout Wattlas : il entre dans le projet en cours, comme sur Pace Your Ride. */
   function choose(kind, id) {

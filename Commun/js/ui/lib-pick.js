@@ -1,6 +1,6 @@
 /* author : Hugo Joudrier-Faure */
 /* PaceYourRide — choisir un parcours dans la bibliothèque, de la même façon dans Pace Your Ride et dans Rouler : un carrousel (le tracé sur la carte en 2D ou une vue 3D,
- * distance, D+, D−, et le profil des cartes de Jouer : route-profil.js) ; l'ajout d'un parcours (fichier GPX) ou d'un athlète (formulaire), et la toile d'un athlète.
+ * distance, D+, D−, et le profil des cartes de Jouer : route-profil.js) ; l'ajout d'un athlète (formulaire), et la toile d'un athlète.
  * Les fonctions dessinent à partir d'une liste d'éléments {id, name, savedAt, data, project?} (library.js) et rendent la main par des rappels ;
  * elles ne touchent ni au stockage ni à Dropbox (voir lib-cache.js pour les jeux et le compteur, home.js pour PaceYourRide). */
 (function (PYR) {
@@ -136,24 +136,6 @@
     return svg;
   }
 
-  /** Ouvre le sélecteur de fichier GPX ; rappelle fn({name, data, hasEle}) avec le parcours lu (lib-cache.js routeFromGpx), ou affiche l'erreur. */
-  function chooseGpx(fn) {
-    const input = h('input', { type: 'file', accept: '.gpx,application/gpx+xml,text/xml', hidden: true });
-    input.addEventListener('change', async () => {
-      const f = input.files[0];
-      input.remove();
-      if (!f) return;
-      try {
-        const r = PYR.libCache.routeFromGpx(await D.readFile(f));
-        if (!r.name) r.name = String(f.name || '').replace(/\.(pyr-parcours\.)?gpx$/i, '').slice(0, 60) || L.defaultRouteName();
-        r.data.route.name = r.name;
-        fn(r);
-      } catch (e) { D.toast('Parcours illisible : ' + e.message, 'error', 6000); }
-    });
-    document.body.appendChild(input);
-    input.click();
-  }
-
   /** Fenêtre « Ajouter un athlète » : rappelle fn({name, data}) avec l'athlète (library.js newAthlete) quand on valide. */
   function athleteDialog(fn) {
     const t = new Date(), p2 = (x) => String(x).padStart(2, '0');
@@ -199,8 +181,8 @@
   }
 
   /**
-   * Sélecteur de parcours : une barre (« Ajouter un parcours », bascule 2D / 3D) puis le carrousel (routeCarousel).
-   * o : routeCarousel + {onAdd (ajout d'un fichier GPX), defaultView ('2d' | '3d')}.
+   * Sélecteur de parcours : la bascule 2D / 3D, puis le carrousel (routeCarousel).
+   * o : routeCarousel + {defaultView ('2d' | '3d')}.
    * Renvoie {destroy, setPick(id)}.
    */
   function routePicker(host, o) {
@@ -210,10 +192,7 @@
     const seg = h('div', { class: 'seg-control gs-view', role: 'radiogroup', 'aria-label': 'Vue des parcours' },
       ['2d', '3d'].map((v) => h('button', { type: 'button', role: 'radio', dataset: { view: v }, 'aria-pressed': String(v === view),
         title: v === '2d' ? 'Le tracé sur le fond de carte' : 'Le tracé en 3D, posé à son altitude : glisse pour le faire tourner', onclick: () => setView(v) }, v === '2d' ? '2D' : '3D')));
-    const bar = h('div', { class: 'gs-add' },
-      o.onAdd ? h('button', { class: 'btn', type: 'button', title: 'Ajouter un parcours à ta bibliothèque : un fichier GPX, ou un parcours complet exporté par Wattlas', onclick: o.onAdd }, '＋ Ajouter un parcours (GPX)') : null,
-      seg);
-    host.append(bar, area);
+    host.append(h('div', { class: 'gs-add' }, seg), area);
     function draw() {
       if (car) car.destroy();
       car = routeCarousel(area, Object.assign({}, o, { pick, view, scrollKey: host, onPick: (id) => { pick = id; o.onPick(id); } }));
@@ -229,5 +208,5 @@
     return { destroy() { if (car) car.destroy(); }, setPick(id) { pick = id; if (car) car.setPick(id); } };
   }
 
-  PYR.libPick = { radarSvg, routeCarousel, routePicker, viewPref, chooseGpx, athleteDialog, profileOf };
+  PYR.libPick = { radarSvg, routeCarousel, routePicker, viewPref, athleteDialog, profileOf };
 })(globalThis.PYR = globalThis.PYR || {});
