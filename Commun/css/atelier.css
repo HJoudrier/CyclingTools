@@ -25,7 +25,7 @@ a { color: inherit; }
 :focus-visible, a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, .gauge:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 
 /* ---------- Titres ---------- */
-h1, .panel h2, .hm-hub-head h2, .gs-sec > h2, .rh-title h2, .shop-top h2 { font-family: var(--titre); font-stretch: 118%; font-weight: 850; line-height: 1.08; letter-spacing: 0; text-wrap: balance; }
+h1, .panel h2, .gs-sec > h2, .rh-title h2, .shop-top h2 { font-family: var(--titre); font-stretch: 118%; font-weight: 850; line-height: 1.08; letter-spacing: 0; text-wrap: balance; }
 h1 { font-size: clamp(28px, 3.4vw, 46px); font-stretch: 125%; margin: 0 0 8px; }
 .panel h2, .title-edit input { font-size: 24px; }
 .panel h3, .panel .shop-cat h3, .rs-bench-head h3, .chart-head h3, .rd-card h3 { font-size: 17px; font-weight: 800; color: var(--ink); }
@@ -162,7 +162,7 @@ table.records input, .portion-head .km input, .slow-table input[type="number"], 
 .hero-value { font-family: var(--titre); font-weight: 850; font-stretch: 110%; letter-spacing: 0; }
 .phy-card, .challenge, .portion { border: 0; background: var(--surface-2); border-radius: 14px; padding: 14px 16px; }
 .portion { border-left: 4px solid var(--swatch, var(--accent)); }
-.level-card .lc-level, .gs-div { color: var(--encre); font-weight: 800; }
+.level-card .lc-level { color: var(--encre); font-weight: 800; }
 .meter { background: rgba(255, 255, 255, .14); }
 table.simple, table.records, table.zone-table, table.ref-table, .live-table { font-size: 15px; }
 table.simple th, table.records th, table.zone-table th, table.ref-table th { font-size: 14px; }
@@ -212,16 +212,11 @@ dialog.modal::backdrop { background: rgba(10, 6, 24, .7); }
 body.home, body.gs-page { background: linear-gradient(rgba(24, 20, 40, .5), rgba(24, 20, 40, .94) 46vh, #181428 80vh), url(../img/monde/marmottes.jpg) center top / 100% 80vh no-repeat #181428; }
 body.gs-page { background-image: linear-gradient(rgba(24, 20, 40, .5), rgba(24, 20, 40, .94) 46vh, #181428 80vh), url(../img/monde/peloton.jpg); }
 body.gs-page .topbar { background: rgba(24, 20, 40, .92); }
-.po-main > p, .gs-tete p { font-size: 18px; color: #fff; max-width: 60ch; margin: 0; }
-.po-main { padding-top: 40px !important; } .po-main > p { margin-bottom: 24px; }
-.hm-hub, .gs-sec { border: 0; border-radius: 18px; background: rgba(34, 29, 56, .94); padding: 20px; }
-.hm-num { display: none; }
-.hm-ico { stroke: #fff; }
-.hm-hub-head h2, .gs-sec > h2 { font-size: 22px; } .hm-hub-head p { font-size: 15px; }
+.gs-tete p { font-size: 18px; color: #fff; max-width: 60ch; margin: 0; }
+.gs-sec { border: 0; border-radius: 18px; background: rgba(34, 29, 56, .94); padding: 20px; }
+.gs-sec > h2 { font-size: 22px; }
 .gs-g3-head { font-size: 14px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--ink-2); }
 .wz-hint, .wz-warn { font-size: 15px; }
-
-.hm-acts { flex-direction: row; flex-wrap: wrap; } .hm-acts .btn { display: inline-flex; align-items: center; }
 
 /* ---------- Réglages des courses et choix d'un parcours (select.css) ---------- */
 .gs { max-width: 1240px; padding: 36px 20px 120px; }
@@ -233,22 +228,19 @@ body.gs-page .topbar { background: rgba(24, 20, 40, .92); }
 .gs-sec h3 { font-size: 17px; font-weight: 800; }
 .gs-cloud { border: 0; background: rgba(34, 29, 56, .94); border-radius: 14px; }
 .gs-cloud .btn.primary { background: rgba(255, 255, 255, .16); color: #fff; }
-.gs-route, .gs-athc, .gs-ath { border: 3px solid transparent; background: var(--surface-2); }
-.gs-route:hover, .gs-athc:hover, .gs-ath:hover { border-color: rgba(255, 255, 255, .35); }
-.gs-route[aria-selected="true"], .gs-athc[aria-selected="true"], .gs-ath[aria-selected="true"] { border-color: var(--feu); box-shadow: none; }
-.gs-route-name, .gs-ath-name { font-size: 18px; } .gs-route-stats, .gs-route-tag, .gs-ath-who, .gs-ath-spec, .gs-ath-level, .gs-ath small, .gs-g3-desc { font-size: 14px; color: var(--ink-2); }
-.gs-route-stats b { font-size: 17px; } .gs-attr, .gp-legend { font-size: 13px; }
+.gs-route { border: 3px solid transparent; background: var(--surface-2); }
+.gs-route:hover { border-color: rgba(255, 255, 255, .35); }
+.gs-route[aria-selected="true"] { border-color: var(--feu); box-shadow: none; }
+.gs-route-name { font-size: 18px; } .gs-route-stats, .gs-route-tag, .gs-ath-spec, .gs-g3-desc { font-size: 14px; color: var(--ink-2); }
+.gs-route-stats b { font-size: 17px; } .gs-attr { font-size: 13px; }
 .gs-arrow { flex-basis: 44px; border: 0; background: var(--surface-2); } .gs-arrow:hover { background: #3c3560; } .gs-arrow:disabled { visibility: hidden; }
 .gs-car:not(:has(.gs-arrow:enabled)) .gs-arrow { display: none; }          /* un seul parcours : rien à faire défiler */
 .gs-seg { flex-wrap: wrap; } .gs-add .btn { white-space: normal; text-align: left; }
 .gs-tile-fail { min-height: 32px; font-size: 13px; border: 0; background: rgba(24, 20, 40, .85); color: #fff; }
-.gs-card-acts { flex-wrap: wrap; } .gs-card-acts .btn { min-height: 40px; padding: 4px 10px; }
-.gs-pros { border: 0; background: var(--surface-2); padding: 12px 16px 16px; } .gs-pros > summary { min-height: 32px; font-size: 17px; }
 .gs-go { background: rgba(24, 20, 40, .96); border-top: 1px solid var(--border); padding-top: 12px; }
 .gs-go-sum { font-size: 15px; }
 .gs-go .btn { min-height: 54px; font-size: 17px; border-radius: 14px; } .gs-go .btn.primary { font-family: var(--titre); font-stretch: 115%; font-weight: 850; font-size: 20px; }
 .gs-g3-chip { min-height: 40px; border: 0; background: var(--surface-2); color: var(--ink); font-size: 15px; }
-.po-cloud { border: 0 !important; background: var(--surface); }
 
 /* ---------- Rouler : le bilan (ride.css) ; la sortie en cours a ses propres couleurs, la préparation sa feuille (Compteur/css/rouler.css) ---------- */
 .rd-top { min-height: 60px; background: var(--page); border: 0; }
@@ -261,7 +253,7 @@ body.gs-page .topbar { background: rgba(24, 20, 40, .92); }
   .top-actions .btn, .top-actions .btn.ghost { padding: 0 4px; min-width: 44px; }
   main .gs-vues .vues, body > .vues { position: sticky; top: 56px; z-index: 900; padding-left: 14px; padding-right: 14px; }
   .side > .vues { top: 56px; margin: -20px -20px 14px; } .prep main .gs-vues .vues, body.prep > .vues, .prep .side > .vues { top: 0; }
-  .po-main { padding-top: 26px !important; } .gs { padding: 24px 12px 120px; } .hm-hub, .gs-sec { padding: 16px; }
+  .gs { padding: 24px 12px 120px; } .gs-sec { padding: 16px; }
   .route-tools { left: 8px; } select.tool-select { min-width: 96px; min-height: 40px; padding: 0 8px; }
   /* athlète : le fichier à importer d'abord, la courbe ensuite */
   :root[data-vue-ouverte="importer"] .side { order: -1; }

@@ -13,7 +13,7 @@ require(file('Commun/js/ui/route-thumb.js'));
 require(file('Commun/js/ui/route-relief.js'));
 require('./piste.js');
 require(file('Commun/donnees/world-tour/index.js'));
-for (const f of ['Commun/js/core/library.js', 'Commun/js/core/lib-cache.js', 'Commun/js/engine/gear-kit.js', 'Commun/js/jeu/partie.js', 'Commun/js/jeu/world-tour.js', 'Commun/js/ui/athletes-filtres.js', 'Commun/js/ui/athletes.js', 'Jouer/jouer-parcours.js']) require(file(f));
+for (const f of ['Commun/js/core/library.js', 'Commun/js/core/lib-cache.js', 'Commun/js/engine/gear-kit.js', 'Commun/js/jeu/partie.js', 'Commun/js/jeu/world-tour.js', 'Commun/js/ui/athletes-filtres.js', 'Commun/js/ui/athletes.js', 'Commun/js/ui/route-profil.js', 'Jouer/jouer-parcours.js']) require(file(f));
 const R = PYR.routeRelief;
 const profileOf = (seg) => { const p = makeProfile(seg); return { n: p.n, length: p.length, lat: p.lat, lng: p.lng, ele: p.ele, hasEle: true }; };
 const col = profileOf([{ len: 3000, grade: 0.01 }, { len: 9000, grade: 0.08 }, { len: 6000, grade: -0.06 }]);
@@ -77,7 +77,7 @@ test('course raccourcie : la maquette reste entière, grise avant le départ cho
 });
 
 test('cartes des parcours : le profil gris et la suite se rejoignent, sans trou ni chevauchement ; toutes les étapes tiennent dans la carte', () => {
-  const { area, rows } = PYR.jouerParcours, a = [0, 1, 0.2, 0.6, 0.4], xs = (d) => [...d.matchAll(/[ML]([\d.]+) ([\d.]+)/g)].map((m) => m.slice(1).map(Number));
+  const { area } = PYR.routeProfil, { rows } = PYR.jouerParcours, a = [0, 1, 0.2, 0.6, 0.4], xs = (d) => [...d.matchAll(/[ML]([\d.]+) ([\d.]+)/g)].map((m) => m.slice(1).map(Number));
   for (const at of [0.1, 0.25, 0.63, 0.98]) {
     const l = xs(area(a, 0, at, 160, 60)), r = xs(area(a, at, 1, 160, 60));
     assert.deepEqual(l.at(-2), r[1]); assert.equal(l[0][0], 0); assert.ok(Math.abs(l.at(-2)[0] - 160 * at) < 0.1);
@@ -98,7 +98,7 @@ test('maquette : chaque sprint et chaque côte a sa pastille ; un sommet à l\'a
 });
 
 test('cartes des parcours : les pastilles ne se touchent pas, restent dans la carte et près de leur place', () => {
-  const { spread } = PYR.jouerParcours, WT = PYR.worldTour;
+  const { spread } = PYR.routeProfil, WT = PYR.worldTour;
   assert.deepEqual(spread([], 0.08), []); assert.deepEqual(spread([0.3, 0.6], 0.08), [0.3, 0.6]);
   let n = 0;
   for (const y of WT.seasons()) for (const r of WT.races(y)) for (const e of r.etapes) {
@@ -106,6 +106,18 @@ test('cartes des parcours : les pastilles ne se touchent pas, restent dans la ca
     at.forEach((x, i) => { assert.ok(x >= 0.04 && x <= 0.96, `${r.id} ${e.n}`); if (i) assert.ok(x - at[i - 1] > 0.0819, `${r.id} ${e.n}`); }); n += xs.length;
   }
   assert.ok(n > 900, `${n} passages`);
+});
+
+test('profil d\'un parcours : le même dessin dans Jouer, Pace Your Ride et Rouler ; ses sprints et ses côtes, ou celles du relief', () => {
+  const { kind, marks, heights, TONES } = PYR.routeProfil, boot = read('Commun/js/boot.js'), pick = read('Commun/js/ui/lib-pick.js'), Q = read('Jouer/jouer-parcours.js');
+  assert.equal(boot.split("'Commun/js/ui/route-profil.js', 'Commun/js/ui/lib-pick.js'").length, 3, 'pages légères et pages complètes');
+  for (const src of [pick, Q]) assert.match(src, /PYR\.routeProfil\b/); assert.doesNotMatch(pick, /gp-area|elevationProfile/); assert.doesNotMatch(Q, /function (area|spread|heights|marksOf)\b/);
+  for (const k of ['plat', 'vallonne', 'montagne']) assert.ok(TONES[k], k);
+  const it = { id: 'x', data: { checkpoints: [{ type: 'sprint', km: 9 }, { type: 'sprint', km: 4, hors: true }, { type: 'kom', km: 6, cat: '2' }] } };
+  assert.deepEqual(marks(it, col), [{ kind: '2', x: 6 / (col.length / 1000) }, { kind: 's', x: 9 / (col.length / 1000) }]);
+  const found = marks({ id: 'y', data: {} }, col); assert.equal(found.length, 1, 'la côte du relief'); assert.ok(Math.abs(found[0].x - 12 / 18) < 0.05);
+  const a = heights(col); assert.equal(a.length, 64); assert.equal(Math.min(...a), 0); assert.equal(Math.max(...a), 1);
+  assert.equal(kind({ demo: true, id: 'demo:hc', data: {} }), 'montagne'); assert.equal(kind({ id: 'z', data: { route: {} } }, { length: 1000 }), 'plat');
 });
 
 test('choix du parcours : un carrousel partout, les étapes dans leur épreuve, le dernier choix gagne', () => {

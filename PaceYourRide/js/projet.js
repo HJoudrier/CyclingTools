@@ -302,7 +302,7 @@
   /* ---------- affichage ---------- */
 
   const PAGE = {
-    parcours: () => ({ title: 'Choisis ton parcours', hosts: 'hm-carousel', links: [['Modifier ce parcours', H.PAGE.route], ['Ma bibliothèque', `${PYR.root}PaceYourRide/bibliotheque.html`]] }),
+    parcours: () => ({ title: 'Choisis ton parcours', hosts: 'hm-carousel' }),
     athlete: athletePage, velo: () => gearPage('velo'), tenue: () => gearPage('tenue'), position: () => gearPage('position'), cda: valuePage, meteo: Meteo.page,
   };
 
@@ -326,7 +326,7 @@
       if (same && v.hosts) return;          // un carrousel ouvert se redessine seul (home.js)
       D.clear(box); box.dataset.vue = S.tab;
       box.append(...[h('h1', { id: 'hm-titre', tabindex: '-1' }, v.title), v.say ? h('p', { class: 'dire' }, v.say) : null, v.extra,
-        v.hosts ? h('div', { class: 'op large' }, h('div', { class: 'hm-carousel', id: v.hosts, 'aria-live': 'polite' }), h('div', { class: 'ligne' }, v.links.map(([t, u]) => link(t, u)))) : h('div', { class: `op ${v.kind}` }, v.list)].filter(Boolean));
+        v.hosts ? h('div', { class: 'op large' }, h('div', { class: 'hm-carousel', id: v.hosts, 'aria-live': 'polite' })) : h('div', { class: `op ${v.kind}` }, v.list)].filter(Boolean));
       const now = $('#choix .op'), p2 = $('#choix .puces'); if (now) now.scrollTop = top; if (p2) p2.scrollLeft = left;
       const f = S.focus && box.querySelector(`[data-o="${CSS.escape(S.focus)}"]`); S.focus = '';
       if (f) f.focus({ preventScroll: true }); else if (!same) $('#hm-titre').focus({ preventScroll: true });

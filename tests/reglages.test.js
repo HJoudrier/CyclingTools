@@ -122,7 +122,7 @@ test('plein écran : une ligne d\'Affichage, qui le prend, le quitte et suit Éc
 
 test('l’engrenage des réglages : une icône nommée, dans la bannière de toutes les pages', () => {
   const pages = ['index.html', 'documentation.html', 'DocModelePhysioCycliste.html', 'Editeur/index.html', 'Entrainer/index.html', 'Compteur/index.html', 'VirtualRide3DRealiste/index.html']
-    .concat(['index', 'bibliotheque', 'parcours', 'athlete', 'equipement', 'pacing'].map((p) => `PaceYourRide/${p}.html`));
+    .concat(['index', 'parcours', 'athlete', 'equipement', 'pacing'].map((p) => `PaceYourRide/${p}.html`));
   const icon = (f) => { const m = read(f).match(/<button[^>]*class="[^"]*\broue\b[^>]*>([\s\S]*?)<\/button>/); assert.ok(m, f); assert.match(m[0], /aria-label="Réglages"/, f); assert.equal(m[1].replace(/<[^>]*>/g, '').trim(), '', f + ' : pas de texte'); return m; };
   const same = new Set(pages.concat('Jouer/index.html').map((f) => icon(f)[1])); assert.equal(same.size, 1, 'le même dessin partout');
   for (const f of pages) assert.match(icon(f)[0], /data-reglages/, f);

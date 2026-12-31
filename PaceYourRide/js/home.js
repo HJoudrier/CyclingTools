@@ -1,7 +1,7 @@
 /* author : Hugo Joudrier-Faure */
-/* PaceYourRide — le projet en cours et la bibliothèque, pour la page d'accueil de Pace Your Ride (index.html ; sa ligne et ses pages : projet.js) et la page
- * Bibliothèque (bibliotheque.html) : carrousels des parcours et des athlètes, ajout d'un athlète, synchronisation. Lit et écrit la même sauvegarde que
- * l'application (clé de store.js) : choisir un élément ici le recopie dans le projet, que chaque page du site (parcours.html, athlete.html…) retrouve en s'ouvrant. */
+/* PaceYourRide — le projet en cours et la bibliothèque, pour la page d'accueil de Pace Your Ride (index.html ; sa ligne et ses pages : projet.js) : carrousel des parcours,
+ * athlètes, synchronisation. Lit et écrit la même sauvegarde que l'application (clé de store.js) : choisir un élément ici le recopie dans le projet, que chaque page
+ * du site (athlete.html, pacing.html…) retrouve en s'ouvrant. Les parcours se créent, se modifient et se suppriment dans l'Éditeur (Editeur/). */
 (function (PYR) {
   'use strict';
 
@@ -12,22 +12,11 @@
   const LIBRARY_KEY = L.STORAGE_KEY;
   const MTIME_KEY = 'paceyourride.v1.mtime';       // date de la dernière modification du projet (js/core/store.js), pour la synchronisation
 
-  /** Pages du site où se modifie chaque rubrique. */
-  // (la page d'accueil est à la racine du site : les pages de PaceYourRide sont dans son dossier ; UP : de la page vers la racine)
-  const IN_PYR = PYR.appDir === 'PaceYourRide', BASE = IN_PYR ? '' : 'PaceYourRide/', UP = IN_PYR ? '../' : '';
-  const PAGE = { route: BASE + 'parcours.html', rider: BASE + 'athlete.html', bike: BASE + 'equipement.html', perf: BASE + 'pacing.html' };
+  /** Pages où se modifie chaque rubrique, et l'Éditeur, où se tracent les parcours. */
+  const PAGE = { rider: 'athlete.html', bike: 'equipement.html', perf: 'pacing.html' }, EDITOR = '../Editeur/index.html#parcours';
 
   /** Change de page une fois les écritures dans IndexedDB terminées (kv.js) : la page suivante relit le projet et la bibliothèque. */
   const goTo = (url) => { const go = () => { location.href = url; }; PYR.kv.flush().then(go, go); };
-
-  /** Rubriques du projet : libellé, page (PAGE) où les modifier. */
-  const KINDS = [
-    { id: 'route', label: 'Parcours', tab: 'route', empty: 'Aucun parcours', emptyHint: 'Trace-en un ou importe un GPX.', pick: 'Choisis le parcours' },
-    { id: 'athlete', label: 'Athlète', tab: 'rider', empty: 'Réglages par défaut', emptyHint: 'Profil non renseigné.', pick: "Choisis l'athlète" },
-    { id: 'bike', label: 'Vélo', tab: 'bike', empty: 'Réglages par défaut', emptyHint: 'Vélo non renseigné.', pick: 'Choisis le vélo' },
-    { id: 'outfit', label: 'Tenue & position', tab: 'bike', focus: 'r-position', empty: 'Réglages par défaut', emptyHint: 'Tenue non renseignée.', pick: 'Choisis la tenue et la position' },
-  ];
-  const kindOf = (id) => KINDS.find((k) => k.id === id);
 
   // ---------- Stockage ----------
 
@@ -37,7 +26,7 @@
   function writeJSON(key, obj) {
     try { PYR.kv.setItem(key, JSON.stringify(obj)); if (key === LIBRARY_KEY) PYR.cloud.syncSoon(); return true; } catch (e) {
       const full = e && (e.name === 'QuotaExceededError' || e.code === 22 || e.code === 1014);
-      D.toast(full ? 'Enregistrement impossible : l\'espace de stockage du navigateur est plein (parcours très long ou bibliothèque volumineuse). Supprime des parcours inutiles de ta bibliothèque.' : 'Enregistrement impossible : stockage du navigateur indisponible.', 'error');
+      D.toast(full ? 'Enregistrement impossible : l\'espace de stockage du navigateur est plein (parcours très long ou bibliothèque volumineuse). Supprime des parcours inutiles dans l\'Éditeur.' : 'Enregistrement impossible : stockage du navigateur indisponible.', 'error');
       return false;
     }
   }
@@ -50,8 +39,8 @@
     for (const P of [PYR.pros, PYR.pistards]) if (P) P.setOverrides(lib.athletes);       // professionnels modifiés et enregistrés dans la bibliothèque
     return lib;
   };
-  /** Un élément de la bibliothèque, ou — pour un athlète — un coureur du World Tour (identifiant « pro:nom ») ou un pistard (« piste:nom »). */
-  const findItem = (lib, kind, id) => L.find(lib, kind, id) || (kind === 'athlete' ? PYR.pros.find(id) || PYR.pistards.find(id) : null);
+  /** Un athlète de la bibliothèque, un coureur du World Tour (identifiant « pro:nom ») ou un pistard (« piste:nom »). */
+  const findAthlete = (lib, id) => L.find(lib, 'athlete', id) || PYR.pros.find(id) || PYR.pistards.find(id);
 
   /** Le projet contient-il quelque chose pour cette rubrique ? (sinon les pages utilisent les valeurs par défaut) */
   function hasData(kind, project) {
@@ -75,28 +64,6 @@
     else if (kind === 'outfit') project.rider = Object.assign({}, project.rider, { outfitName: name });
   }
 
-  /** Résumé du projet en cours pour une rubrique : { title, detail, empty }. */
-  function describeCurrent(kind, project) {
-    const k = kindOf(kind);
-    if (!hasData(kind, project)) return { title: k.empty, detail: k.emptyHint, empty: true };
-    const s = L.summary(kind, L.extract(kind, project));
-    if (!s) return { title: k.empty, detail: k.emptyHint, empty: true };
-    const name = projectName(kind, project);      // un élément nommé : le nom d'abord, puis son résumé
-    return Object.assign({ empty: false }, name ? { title: name, detail: [s.title, s.detail].filter(Boolean).join(' · ') } : s);
-  }
-
-  /** « Créer un parcours » : le projet repart d'un parcours vide, nommé d'après l'instant du clic, et la page Parcours s'ouvre. */
-  function createRoute() {
-    const project = readProject();
-    if (L.routeLength(project) > 0 && !confirm("Créer un nouveau parcours ? Le parcours du projet en cours sera remplacé : garde-le d'abord dans ta bibliothèque si tu veux le retrouver.")) return;
-    L.startRoute(project);
-    if (!writeJSON(PROJECT_KEY, project)) return;
-    play('route');
-    try { localStorage.setItem(MTIME_KEY, String(Date.now())); } catch (e) { /* stockage indisponible */ }
-    PYR.cloud.syncSoon();
-    goTo(PAGE.route);
-  }
-
   // ---------- Projet en cours ----------
 
   /** Ce que la page qui l'entoure redessine avec le projet (projet.js : la ligne et la page ouverte), avant les carrousels qu'elle peut contenir. */
@@ -106,7 +73,6 @@
     const project = readProject();
     if (onProject) onProject(project);
     renderCarousel(project);
-    renderAthleteCarousel(project);
   }
 
   /** Enregistre le projet modifié, le date et le synchronise. Vrai si c'est fait. */
@@ -134,7 +100,7 @@
     $('#ath-name').select();
   }
 
-  /** Crée l'athlète dans la bibliothèque (le projet en cours ne change pas), puis ouvre le sélecteur dessus pour le choisir si on le souhaite. */
+  /** Crée l'athlète dans la bibliothèque, et il devient celui du projet. */
   function addAthlete(e) {
     e.preventDefault();
     const val = (id) => $('#' + id).value;
@@ -149,153 +115,40 @@
     if (!writeJSON(LIBRARY_KEY, lib)) return;
     adlg.close();
     D.toast(`« ${it.name} » ajouté à ta bibliothèque.`);
-    if (dlg) openWizard(it.id);
-    else { const p = readProject(); L.apply('athlete', p, it.data); if (saveProject(p)) { play('athlete'); renderProject(); } }      // Pace Your Ride : il devient l'athlète du projet
+    const p = readProject(); L.apply('athlete', p, it.data); if (saveProject(p)) { play('athlete'); renderProject(); }
   }
 
-  // ---------- Fenêtre : choisir l'athlète qu'on vient d'ajouter (bibliotheque.html) ----------
-
-  /** pick : l'athlète coché ('current' : celui du projet, ou un identifiant de la bibliothèque) ; view : les cartes affichées. */
-  const W = { pick: 'current', view: null };
-  let dlg;
-
-  function openWizard(pick) {
-    W.pick = pick;
-    renderWizard();
-    if (!dlg.open) dlg.showModal();
-  }
-
-  /** Les mêmes cartes que dans les jeux et le compteur (lib-pick.js), avec « Ajouter ». L'athlète du projet en cours est la première. */
-  function renderWizard() {
-    const project = readProject(), lib = readLibrary(), cur = describeCurrent('athlete', project), body = $('#wiz-body');
-    if (W.pick !== 'current' && !findItem(lib, 'athlete', W.pick)) W.pick = 'current';
-    if (W.view && W.view.destroy) W.view.destroy();
-    D.clear(body);
-    // un athlète enregistré sous le nom d'un coureur du World Tour est la version modifiée de ce coureur : il se retrouve dans la catégorie « Coureurs World Tour »
-    const list = [{ id: 'current', name: cur.title, savedAt: Number(localStorage.getItem(MTIME_KEY)) || 0, data: L.extract('athlete', project), project: true }]
-      .concat(lib.athletes.filter((it) => !(PYR.pros && PYR.pros.idOfName(it.name))));
-    const acts = (it) => (it.project ? [] : [
-      { label: '✎', title: `Renommer « ${it.name} »`, fn: () => {
-        const name = prompt('Nouveau nom :', it.name);
-        if (name === null || !name.trim()) return;
-        L.rename(lib, 'athlete', it.id, name);
-        if (writeJSON(LIBRARY_KEY, lib)) renderWizard();
-      } },
-      { label: '✕', title: `Retirer « ${it.name} » de la bibliothèque`, fn: () => {
-        if (!confirm(`Retirer « ${it.name} » de la bibliothèque ?`)) return;
-        L.remove(lib, 'athlete', it.id);
-        writeJSON(LIBRARY_KEY, lib);
-        if (W.pick === it.id) W.pick = 'current';
-        renderWizard();
-      } }]);
-    const host = h('div');
-    body.append(h('p', { class: 'wz-ask' }, "Choisis l'athlète :"), host);
-    W.view = PYR.libPick.athletePicker(host, { items: list, pick: W.pick, projectLabel: 'Projet en cours', actions: acts, onPick: (id) => { W.pick = id; W.view.setPick(id); },
-      emptyText: 'Aucun athlète : ajoute-en un.', onAdd: openAddAthlete, pros: true, onEdit: editPro, onReset: resetPro });
-  }
-
-  /** ✎ sur un coureur du World Tour : il devient l'athlète du projet et la page Athlète s'ouvre pour le modifier (« Enregistrer » le range dans la bibliothèque). */
-  function editPro(it) {
-    W.pick = it.id;
-    if (applySelection()) { dlg.close(); goTo(PAGE.rider); }
-  }
-
-  /** ↺ : on retire de la bibliothèque la version modifiée d'un coureur du World Tour, il retrouve son profil d'origine. */
-  function resetPro(it) {
-    if (!confirm(`Rendre à « ${it.name} » son profil d'origine ? Tes modifications enregistrées dans la bibliothèque seront perdues.`)) return;
-    const lib = readLibrary();
-    L.remove(lib, 'athlete', it.libId);
-    if (writeJSON(LIBRARY_KEY, lib)) { readLibrary(); D.toast(`« ${it.name} » retrouve son profil d'origine.`); renderWizard(); }
-  }
-
-  // ---------- Carrousel des parcours (page d'accueil du site) ----------
+  // ---------- Carrousel des parcours ----------
 
   let carousel = null;
 
   /**
-   * Carrousel des parcours de la bibliothèque, en vue 2D (le tracé sur la carte) ou 3D, avec distance, D+ et D− : cliquer sur un parcours le met dans le
+   * Carrousel des parcours de la bibliothèque, en vue 2D (le tracé sur la carte) ou 3D, avec distance, D+, D− et profil : cliquer sur un parcours le met dans le
    * projet en cours (toutes les applications le reprennent). Le projet en cours est la première carte, sauf s'il est déjà dans la bibliothèque.
+   * On ne fait que choisir : ajouter, modifier ou supprimer un parcours se fait dans l'Éditeur.
    */
   function renderCarousel(project) {
     const host = $('#hm-carousel');
     if (!host) return;
     if (carousel) carousel.destroy();
-    const lib = readLibrary(), cur = describeCurrent('route', project);
-    const data = hasData('route', project) ? L.extract('route', project) : null;
+    const lib = readLibrary(), data = hasData('route', project) ? L.extract('route', project) : null;
     // le projet est déjà dans la bibliothèque quand un parcours porte son nom et sa longueur (les données du projet ont pu être recalculées depuis)
     const len = data ? L.routeLength(data, true) : 0, pname = projectName('route', project);
     const same = data ? lib.routes.find((it) => it.name === pname && Math.abs(L.routeLength(it.data, true) - len) < 2) : null;
     const items = lib.routes.slice();
-    if (data && !same) items.unshift({ id: 'current', name: cur.title, savedAt: Number(localStorage.getItem(MTIME_KEY)) || 0, data, project: true });
-    // chaque vignette : modifier (l'éditeur de parcours), dupliquer, supprimer ; « Nouveau parcours » est au-dessus du carrousel
-    const isCurrent = (it) => data && (it.id === 'current' || (same && it.id === same.id));
-    const edit = (it) => {
-      if (it.id !== 'current') {
-        const p = readProject(), lib2 = readLibrary(), src = L.find(lib2, 'route', it.id);
-        if (!src) return;
-        L.apply('route', p, src.data);
-        setProjectName('route', p, src.name);
-        if (!writeJSON(PROJECT_KEY, p)) return;
-        try { localStorage.setItem(MTIME_KEY, String(Date.now())); } catch (e) { /* stockage indisponible */ }
-        PYR.cloud.syncSoon();
-      }
-      goTo(PAGE.route);
-    };
-    const duplicate = (it) => {
-      const l = readLibrary(), taken = new Set(l.routes.map((r) => r.name.toLowerCase()));
-      let name = `${it.name} (copie)`;
-      for (let k = 2; taken.has(name.toLowerCase()); k++) name = `${it.name} (copie ${k})`;
-      const src = it.id === 'current' ? { data: L.extract('route', readProject()) } : L.find(l, 'route', it.id);
-      if (!src) return;
-      const copy = JSON.parse(JSON.stringify(src.data));
-      if (copy.route) copy.route.name = name;
-      const added = L.add(l, 'route', name, copy);
-      if (writeJSON(LIBRARY_KEY, l)) { D.toast(`« ${added.name} » ajouté à ta bibliothèque.`); renderProject(); }
-    };
-    const remove = (it) => {
-      const cur = isCurrent(it);
-      if (!confirm(it.id === 'current' ? `Retirer « ${it.name} » du projet en cours ? Il n'est pas dans ta bibliothèque : il sera perdu.` : `Supprimer « ${it.name} » de ta bibliothèque ?${cur ? ' Il est aussi le parcours choisi : il sera retiré du projet en cours.' : ''}`)) return;
-      if (it.id !== 'current') {
-        const l = readLibrary();
-        L.remove(l, 'route', it.id);
-        if (!writeJSON(LIBRARY_KEY, l)) return;
-      }
-      if (cur) {
-        const p = readProject();
-        L.startRoute(p);
-        if (writeJSON(PROJECT_KEY, p)) { try { localStorage.setItem(MTIME_KEY, String(Date.now())); } catch (e) { /* stockage indisponible */ } PYR.cloud.syncSoon(); }
-      }
-      renderProject();
-    };
+    if (data && !same) items.unshift({ id: 'current', name: pname || L.summary('route', data).title, savedAt: Number(localStorage.getItem(MTIME_KEY)) || 0, data, project: true });
     carousel = PYR.libPick.routePicker(host, {
       items, pick: data ? (same ? same.id : 'current') : '', projectLabel: 'Projet en cours', defaultView: '3d',
-      actions: (it) => [
-        { label: '✎ Modifier', title: `Modifier « ${it.name} » dans l'éditeur de parcours`, fn: () => edit(it) },
-        { label: '⧉ Dupliquer', title: `Dupliquer « ${it.name} » dans ta bibliothèque`, fn: () => duplicate(it) },
-        { label: '✕ Supprimer', title: `Supprimer « ${it.name} »`, fn: () => remove(it) }],
-      extra: [{ label: '＋ Nouveau parcours', title: 'Un parcours vide, à tracer sur la carte (ou à remplir avec un fichier GPX) dans l\'éditeur de parcours', fn: createRoute }],
       onPick: (id) => { if (id !== 'current') chooseRoute(id); },
-      emptyText: 'Aucun parcours : crée-en un avec « Nouveau parcours ».',
+      emptyText: ['Aucun parcours pour le moment. ', h('a', { href: EDITOR }, 'Trace ou importe le premier dans l’Éditeur'), '.'],
     });
   }
 
-  // ---------- Carrousel des athlètes (page d'accueil du site) ----------
+  // ---------- Athlètes ----------
 
-  let athCarousel = null;
-
-  /** Athlète du projet en cours → identifiant de la carte à cocher : un coureur du World Tour du même nom, un athlète de la bibliothèque du même nom, sinon « current ». */
-  function selectedAthleteId(project, lib) {
-    if (!hasData('athlete', project)) return '';
-    const name = String(project.rider && project.rider.name || '').trim();
-    const proId = PYR.pros && PYR.pros.idOfName(name);
-    if (proId) return proId;
-    const mine = lib.athletes.find((it) => it.name === name || (it.data.rider && it.data.rider.name === name));
-    return mine ? mine.id : 'current';
-  }
-
-  /** Ce qu'on peut faire d'un athlète (id : 'current', celui du projet, ou celui d'un élément), ici et sur la page « Choisis ton athlète » de l'accueil (projet.js). */
+  /** Ce qu'on peut faire d'un athlète (id : 'current', celui du projet, ou celui d'un élément) sur la page « Choisis ton athlète » (projet.js). */
   const itemOf = (id) => {
-    if (id !== 'current') return findItem(readLibrary(), 'athlete', id);
+    if (id !== 'current') return findAthlete(readLibrary(), id);
     const p = readProject();
     return { id, name: (p.rider && p.rider.name) || 'Athlète', data: L.extract('athlete', p) };
   };
@@ -330,27 +183,6 @@
     { label: '⧉ Dupliquer', title: `Dupliquer « ${it.name} » dans ta bibliothèque`, fn: () => duplicateAthlete(it) }]
     .concat(it.id === 'current' || (it.pro && !it.edited) ? [] : [{ label: it.edited ? '↺ Rétablir' : '✕ Supprimer', title: it.edited ? `Rendre à « ${it.name} » son profil d'origine` : `Supprimer « ${it.name} »`, fn: () => removeAthlete(it) }]);
 
-  /**
-   * Carrousel des athlètes de la page Bibliothèque : « Mes athlètes » (bibliothèque, et athlète du projet s'il n'y est pas) et « Coureurs World Tour » (photo, caractéristiques).
-   * Cliquer une carte la met dans le projet en cours ; Modifier ouvre la page Athlète ; Dupliquer range une copie dans la bibliothèque ; Supprimer retire un
-   * athlète de la bibliothèque (pour un coureur du World Tour modifié : ↺ Rétablir son profil d'origine).
-   */
-  function renderAthleteCarousel(project) {
-    const host = $('#hm-athlete-car');
-    if (!host) return;
-    if (athCarousel) athCarousel.destroy();
-    const lib = readLibrary(), sel = selectedAthleteId(project, lib);
-    const mine = lib.athletes.filter((it) => !(PYR.pros && PYR.pros.idOfName(it.name)));
-    if (sel === 'current') {
-      const cur = describeCurrent('athlete', project);
-      mine.unshift({ id: 'current', name: (project.rider && project.rider.name) || cur.title, savedAt: 0, data: L.extract('athlete', project), project: true });
-    }
-    athCarousel = PYR.libPick.athleteCarousel(host, {
-      mine, pros: true, pick: sel, projectLabel: 'Projet en cours', emptyText: "Aucun athlète : ajoute-en un, ou prends un coureur du World Tour.",
-      onAdd: openAddAthlete, onPick: chooseAthlete, actions: athleteActions,
-    });
-  }
-
   /** Met le parcours de la bibliothèque dans le projet en cours. */
   function chooseRoute(id) {
     const project = readProject(), it = L.find(readLibrary(), 'route', id);
@@ -363,13 +195,6 @@
       play('route');
       renderProject();
     }
-  }
-
-  /** Met dans le projet l'athlète choisi dans la fenêtre. */
-  function applySelection() {
-    const project = readProject(), it = W.pick === 'current' ? null : findItem(readLibrary(), 'athlete', W.pick);
-    if (it) L.apply('athlete', project, it.data);
-    return saveProject(project);
   }
 
   // ---------- Synchronisation Dropbox ----------
@@ -390,9 +215,8 @@
 
   function init() {
     // un ancien lien de partage pointait sur la page d'ouverture : un défi s'ouvre sur la page Jeu, une invitation sur l'écran de course
-    if (/^#defi=/.test(location.hash)) { location.replace(UP + 'VirtualRide3DRealiste/index.html' + location.hash); return; }
-    if (/^#live=/.test(location.hash)) { location.replace(UP + 'VirtualRide3DRealiste/course.html' + location.hash); return; }
-    dlg = $('#wiz');
+    if (/^#defi=/.test(location.hash)) { location.replace('../VirtualRide3DRealiste/index.html' + location.hash); return; }
+    if (/^#live=/.test(location.hash)) { location.replace('../VirtualRide3DRealiste/course.html' + location.hash); return; }
     const on = (sel, evt, fn) => { const el = $(sel); if (el) el.addEventListener(evt, fn); };      // (chaque page n'a qu'une partie de ces éléments)
     renderProject();
     adlg = $('#ath-dlg');
@@ -400,9 +224,6 @@
     on('#ath-close', 'click', () => adlg.close());
     on('#ath-cancel', 'click', () => adlg.close());
     if (adlg) adlg.addEventListener('click', (e) => { if (e.target === adlg) adlg.close(); });
-    on('#wiz-close', 'click', () => dlg.close());
-    on('#wiz-next', 'click', () => { if (applySelection()) { dlg.close(); renderProject(); D.toast('Projet mis à jour.'); } });
-    if (dlg) dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });      // clic sur le fond
     // une autre page a pu changer le projet pendant que celle-ci était en arrière-plan
     initCloud();
     window.addEventListener('pageshow', (e) => { const go = () => { renderProject(); PYR.cloud.syncSoon(300); }; if (e.persisted) PYR.kv.refresh().then(go, go); else go(); });

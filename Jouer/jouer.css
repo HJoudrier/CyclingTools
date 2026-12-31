@@ -169,12 +169,10 @@ body { overflow: hidden; }
 .carte.carte { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; overflow: hidden; text-align: left; background: #251f3e; border-radius: 16px; -webkit-user-select: none; user-select: none; }
 .carte.carte:hover { background: #302850; }
 .carte[aria-pressed=true] { background: #251f3e !important; color: #fff !important; box-shadow: 0 0 0 4px var(--feu); }
-.carte .dessin { flex: none; height: var(--dessin); background: #38305a; display: grid; place-items: center; } .carte .dessin svg { width: 100%; height: 100%; display: block; min-height: 0; } .carte .dessin .ico { width: 34px; height: 34px; opacity: .7; }
+.carte .dessin { flex: none; height: var(--dessin); } .carte .dessin .ico { width: 34px; height: 34px; opacity: .7; }
 .carte .texte { padding: 8px 12px 10px; } .carte .nom { font-size: clamp(16px, 1.25vw, 19px); line-height: 1.15; }
 .carte small { font-size: 14px; line-height: 1.25; margin-top: 2px; } .carte .who { font-weight: 600; }
 :is(.carte, .pas) .passe { fill: #7c7994; } :is(.carte, .pas) .coupe { stroke: #fff; stroke-width: 1.4; stroke-dasharray: 3 2; vector-effect: non-scaling-stroke; }
-.carte .dessin { position: relative; } .carte .repere { position: absolute; top: 4px; transform: translateX(-50%); } .carte .repere.passe { background: #a5a2b8; color: #251f3e; box-shadow: none; }
-.carte .tige { stroke: rgba(255, 255, 255, .75); stroke-width: 1.2; fill: none; vector-effect: non-scaling-stroke; } .carte .tige.passe { stroke: rgba(255, 255, 255, .3); }
 .carte .case { fill: rgba(255, 255, 255, .06); } .carte .case.ici { fill: rgba(255, 255, 255, .32); stroke: #fff; stroke-width: 2; vector-effect: non-scaling-stroke; } .carte .absent { stroke: rgba(255, 255, 255, .5); stroke-dasharray: 2 2; }
 .carte[aria-disabled=true] { opacity: .6; cursor: default; }
 .lit .dessin { animation: lit 1s ease-in-out infinite alternate; } @keyframes lit { to { opacity: .45; } }

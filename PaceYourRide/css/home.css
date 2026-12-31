@@ -1,29 +1,8 @@
 /* author : Hugo Joudrier-Faure */
-/* PaceYourRide — ce que l'accueil (index.html, avec projet.css) et la bibliothèque (bibliotheque.html) ont en commun. S'appuie sur les couleurs, les boutons et les fenêtres de style.css. */
+/* PaceYourRide — l'accueil (index.html, avec projet.css) : la page et ses fenêtres. S'appuie sur les couleurs, les boutons et les fenêtres de style.css. */
 
 body.home { height: auto; min-height: 100vh; min-height: 100dvh; overflow: visible; }
 a { color: inherit; }
-
-/* ---------- Bibliothèque : parcours et athlètes ---------- */
-.hm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
-.hm-hub {
-  --hub: var(--accent);
-  --hub-dark: color-mix(in srgb, var(--hub) 72%, #000);   /* texte blanc lisible sur la couleur de l'univers */
-  display: flex; flex-direction: column; gap: 10px; padding: 16px 16px 16px;
-  background: var(--surface); border: 1px solid var(--border); border-top: 4px solid var(--hub); border-radius: 14px;
-}
-.hm-col { display: flex; flex-direction: column; gap: 16px; }
-.hm-hub-head { display: flex; align-items: center; gap: 12px; margin-bottom: 2px; }
-.hm-hub-head h2 { margin: 0; font-size: 20px; line-height: 1.2; }
-.hm-hub-head p { margin: 1px 0 0; font-size: 13px; color: var(--ink-2); }
-.hm-num {
-  flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
-  font-size: 13px; font-weight: 700; color: #fff; background: var(--hub-dark);
-}
-.hm-ico { flex: none; width: 30px; height: 30px; fill: none; stroke: var(--hub); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.hm-ico circle { fill: none; }
-
-.hm-acts { display: flex; flex-direction: column; gap: 8px; }
 
 .ath-body { min-height: 0; }
 
@@ -35,7 +14,6 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .wz-head h3 { margin: 0; }
 
 .wz-body { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; min-height: 220px; }
-.wz-ask { margin: 0; font-weight: 600; }
 .wz-hint { margin: 0; font-size: 13px; color: var(--ink-2); }
 .wz-warn { margin: 0; padding: 8px 10px; border-radius: 8px; font-size: 13px; background: color-mix(in srgb, var(--warning) 22%, var(--surface)); border-left: 3px solid var(--warning); }
 .wz-save-row { display: flex; gap: 8px; }
@@ -43,9 +21,6 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .wz-foot { margin-top: 14px; }
 
 /* ---------- Petits écrans ---------- */
-@media (max-width: 900px) {
-  .hm-grid { grid-template-columns: minmax(0, 1fr); }
-}
 @media (max-width: 520px) {
   .hm-dialog { padding: 14px 14px 10px; max-height: calc(100dvh - 16px); }
   .wz-body { min-height: 0; }

@@ -1,6 +1,6 @@
 /* author : Hugo Joudrier-Faure */
 /* PaceYourRide — la bibliothèque de PaceYourRide vue des jeux et du compteur : une copie locale de ce que Dropbox contient (parcours, athlètes,
- * vélos, tenues, et le projet en cours avec son plan), qu'on actualise depuis Dropbox, à laquelle on peut ajouter un parcours (GPX) ou un athlète,
+ * vélos, tenues, et le projet en cours avec son plan), qu'on actualise depuis Dropbox, à laquelle on peut ajouter un parcours ou un athlète,
  * et dont on recopie les éléments choisis dans l'état de l'application. Ce qu'on ajoute part dans Dropbox (cloud.saveLibrary), où PaceYourRide,
  * l'autre jeu et le compteur le retrouvent. Rien d'ici n'écrit le projet en cours de PaceYourRide. */
 (function (PYR) {
@@ -163,18 +163,6 @@
   }
 
   /**
-   * Parcours d'un fichier GPX (une simple trace, ou un parcours complet exporté par PaceYourRide) : ce qui se range dans la bibliothèque
-   * ({route, surfaces, winds…}) et son nom. La trace est allégée (au plus 3 000 points) ; sans altitude dans le fichier, le parcours n'a pas de dénivelé.
-   */
-  function routeFromGpx(text) {
-    const parsed = PYR.services.parseGpx(text);
-    const full = PYR.routeFile.restore(parsed);
-    if (full) return { name: String(full.route && full.route.name || parsed.name || '').trim(), data: full };
-    const name = String(parsed.name || '').trim().slice(0, 60);
-    return { name, hasEle: parsed.hasEle, data: routeFromPoints(name, parsed.points) };
-  }
-
-  /**
    * Recopie dans l'état `st` (celui du store de l'application) le parcours, l'athlète, le vélo et la tenue choisis (identifiants de `pick` ; 'none' pour le vélo
    * ou la tenue : réglages par défaut), puis les réglages de stratégie et le plan optimal du projet de PaceYourRide. Le plan n'est repris que s'il correspond
    * encore au choix (plan-link.js). Renvoie l'élément parcours choisi, ou null.
@@ -201,5 +189,5 @@
     return route;
   }
 
-  PYR.libCache = { PROJECT_ID, localProject, current: projectItem, state: C, load, save, items, find, pickId, profileOf, refresh, store, put, choose, remove, freeName, routeFromGpx, routeFromPoints, compose };
+  PYR.libCache = { PROJECT_ID, localProject, current: projectItem, state: C, load, save, items, find, pickId, profileOf, refresh, store, put, choose, remove, freeName, routeFromPoints, compose };
 })(globalThis.PYR = globalThis.PYR || {});

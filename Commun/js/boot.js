@@ -9,7 +9,6 @@
  *   jouer     Jouer/          l'écran de jeu : parcours, coureur, tenue et vélo, adversaires, style, pédales et réglages ; il ouvre la course du style choisi
  *   editeur   Editeur/        l'éditeur : créer et modifier ses parcours et ses athlètes, ouvert depuis l'accueil et le menu du site
  *   trace     PaceYourRide/parcours.html?editeur=…  la page Parcours de Pace Your Ride, ouverte par l'éditeur sur un parcours de la bibliothèque (Commun/js/ui/route-draft.js)
- *   biblio    PaceYourRide/bibliotheque.html  mes parcours et mes coureurs, pour toutes les applications
  *   portail   (racine)        la page d'accueil : les cinq portes (jouer, s'entraîner, éditeur, préparer, rouler)
  * La page dit laquelle elle est avec l'attribut data-app de la balise qui charge ce fichier, en fin de corps :
  *   <script src="../Commun/js/boot.js" data-app="jeu3dr"></script>
@@ -36,7 +35,7 @@
   const SHARED_UI = [
     'Commun/js/ui/services.js', 'Commun/js/engine/trace.js', 'Commun/js/ui/route-model.js', 'Commun/js/ui/charts.js', 'Commun/js/ui/chart-config.js', 'Commun/js/ui/map-poi.js', 'Commun/js/ui/map.js',
     'Commun/js/ui/classif-view.js', 'Commun/js/ui/tab-weather.js', 'Commun/js/ui/weather-fx.js', 'Commun/js/ui/sensors.js', 'Commun/js/ui/gear-art.js',
-    'Commun/js/ui/sim-inputs.js', 'Commun/js/ui/plan-link.js', 'Commun/js/ui/map-tile.js', 'Commun/js/ui/route-thumb.js', 'Commun/js/ui/pro-photo.js', 'Commun/js/ui/lib-pick.js',
+    'Commun/js/ui/sim-inputs.js', 'Commun/js/ui/plan-link.js', 'Commun/js/ui/map-tile.js', 'Commun/js/ui/route-thumb.js', 'Commun/js/ui/pro-photo.js', 'Commun/js/ui/route-profil.js', 'Commun/js/ui/lib-pick.js',
   ];
 
   // entraînement : la séance, les séances livrées, le journal, le scénario qui en fait une course et le dessin en barres
@@ -55,8 +54,8 @@
   // pages légères : la bibliothèque, les coureurs du World Tour, les vignettes et Dropbox, sans le moteur de course
   const BASE = ['Commun/vendor/leaflet/leaflet.js', 'Commun/js/core/util.js', 'Commun/js/engine/physics.js', 'Commun/js/engine/classif.js', 'Commun/js/engine/physio.js', 'Commun/js/engine/benchmarks.js',
     'Commun/js/engine/catalog.js', 'Commun/js/engine/metabo.js', 'Commun/js/engine/pros.js', 'Commun/js/engine/rider-radar.js', 'Commun/js/core/dom.js', 'Commun/js/core/plein.js', 'Commun/js/core/avatar.js', 'Commun/js/core/library.js', 'Commun/js/core/cloud.js', 'Commun/js/core/lib-cache.js', 'Commun/js/core/route-file.js',
-    'Commun/js/ui/services.js', 'Commun/js/ui/map-tile.js', 'Commun/js/ui/route-thumb.js', 'Commun/js/ui/pro-photo.js', 'Commun/js/ui/lib-pick.js'];
-  // scripts de l'accueil (sélecteur de parcours, d'athlète, de vélo et de tenue ; projet en cours ; Dropbox)
+    'Commun/js/ui/services.js', 'Commun/js/ui/map-tile.js', 'Commun/js/ui/route-thumb.js', 'Commun/js/ui/pro-photo.js', 'Commun/js/ui/route-profil.js', 'Commun/js/ui/lib-pick.js'];
+  // scripts de l'accueil de Pace Your Ride (choix du parcours et de l'athlète ; projet en cours ; Dropbox)
   const HOME = BASE.concat(['Commun/js/engine/pistards.js', 'Commun/js/monde/demo-routes.js', 'Commun/js/jeu/partie.js', 'PaceYourRide/js/home.js']);
 
   const TRACE = ['Commun/js/ui/velo.js', 'PaceYourRide/js/route3d.js', 'PaceYourRide/js/tab-route.js'];      // la page Parcours
@@ -83,8 +82,6 @@
       'Commun/js/engine/pistards.js', 'Commun/js/ui/route-relief.js', 'Commun/js/ui/athletes-filtres.js', 'Commun/js/ui/athletes.js', 'Commun/js/ui/fil.js', 'Compteur/js/rouler.js', 'Compteur/js/tab-ride.js']) },
     // accueil de PaceYourRide : le projet en cours, le matériel, la météo, la stratégie et la bibliothèque (pas de Commun/js/app.js)
     'pro-home': { dir: 'PaceYourRide', ns: 'paceyourride', light: true, scripts: HOME.concat(['Commun/js/engine/gear-kit.js', 'Commun/js/engine/activity.js', 'Commun/js/ui/gear-art.js', 'Commun/js/ui/velo.js', 'Commun/js/ui/route-relief.js', 'Commun/js/ui/athletes-filtres.js', 'Commun/js/ui/athletes.js', 'Commun/js/ui/fil.js', 'Commun/js/engine/weather.js', 'PaceYourRide/js/projet-meteo.js', 'PaceYourRide/js/projet.js']) },
-    // « Mes parcours et mes coureurs » (PaceYourRide/bibliotheque.html) : créer, choisir, modifier, dupliquer, supprimer (home.js), et Dropbox (portail.js)
-    biblio: { dir: 'PaceYourRide', ns: 'paceyourride', light: true, scripts: HOME.concat(['Commun/js/portail.js']) },
     // la page d'accueil du site (racine) : les cinq portes, et le retour de la connexion Dropbox (portail.js)
     portail: { dir: '', ns: 'paceyourride', light: true, scripts: BASE.concat(['Commun/js/monde/demo-routes.js', 'Commun/js/jeu/world-tour.js', 'Commun/js/jeu/partie.js', 'Commun/js/portail.js']) },
   };
