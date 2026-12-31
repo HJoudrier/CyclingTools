@@ -39,7 +39,7 @@ export class Commentary {
   _read(app, scape) {
     const W = app.world, D = app.driver, o = this.o, P = W.points || {}, F = D.fr, A = W.atmo;
     o.riders = D.list || D.riders || []; o.me = D.me ? D.me.id : null; o.women = o.riders.length > 0 && o.riders.every((r) => r.kind === 'ghost' || r.sex === 'f'); o.k = D.timeK === undefined ? 1 : D.timeK; o.run = o.k > 0; o.t = F ? Number(F.t) || 0 : D.t || 0;
-    o.end = W.toS(W.pyrLen); o.s0 = W.toS(0); o.koms = P.koms; o.sprints = P.sprints; o.feeds = P.feeds; o.sectors = W.sectors; o.book = this._book(W); o.sky = A.state; o.wind = A.wind.length();
+    o.end = W.toS(W.pyrLen); o.s0 = W.toS(0); o.koms = P.koms; o.sprints = P.sprints; o.feeds = P.feeds; o.sectors = W.sectors; o.book = this._book(W); o.race = (W.opts && W.opts.epreuve) || ''; o.sky = A.state; o.wind = A.wind.length();
     let lead = o.s0; for (const r of o.riders) if (!r.fin && r.kind !== 'ghost' && r.s > lead) lead = r.s;
     o.grade = W.path.sample(lead, this.q).grade;
     const p = this.place; p.village = scape.ctxt.village; p.crowd = scape.crowd.x; p.beast = scape.beast && scape.beast.d < NEAR ? scape.beast.kind : app.fauna && app.fauna.seen; o.roue = !!F && isWheelie(F.cel);

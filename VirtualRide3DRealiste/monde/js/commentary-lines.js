@@ -49,12 +49,12 @@ const hash = (raw) => { let x = 2166136261; for (let i = 0; i < raw.length; i++)
 export const idOf = (raw) => raw[0].toLowerCase() + hash(raw).toString(36);
 const parse = (raw) => { const m = /^([MCR])(!?) (.+)$/.exec(raw); if (!m) throw new Error('réplique mal écrite : ' + raw); return { id: idOf(raw), voice: VOICES[m[1]], hot: !!m[2], text: m[3] }; };
 
-/** Sections d'un fichier : [titre, échanges (listes de répliques brutes)]. */
+/** Sections d'un fichier : [titre, échanges (listes de répliques brutes ; races : les épreuves auxquelles l'échange est réservé, « - [tdf giro] M … »)]. */
 export function sections(md) {
-  const out = [];
+  const out = []; let m;
   for (const l of md.split(/\r?\n/)) {
     if (l.startsWith('## ')) out.push([l.slice(3).trim(), []]);
-    else if (/^- [MCR]!? /.test(l) && out.length) out[out.length - 1][1].push([l.slice(2).trim()]);
+    else if (out.length && (m = /^- (?:\[([a-z0-9 ]+)\] )?([MCR]!? .*)$/.exec(l))) { const ex = [m[2].trim()]; if (m[1]) ex.races = m[1].trim().split(/\s+/); out[out.length - 1][1].push(ex); }
     else if (/^ {2}[MCR]!? /.test(l) && out.length && out[out.length - 1][1].length) out[out.length - 1][1].at(-1).push(l.trim());
   }
   return out;
@@ -80,11 +80,13 @@ const major = (p) => p.stars >= 5 || (p.kind === 'montee' && p.len * (p.avg || 0
 export function build(files, scenes, places, women) {
   const pairs = new Map(sections(files[WOMEN]).flatMap(([, list]) => list));
   const add = (key, ex, n, place) => {
-    (scenes[key] || (scenes[key] = [])).push(ex.map((raw) => {
+    const lines = ex.map((raw) => {
       const say = (x) => parse(fill(x, n, place)), r = say(raw);
       if (pairs.has(raw)) women.set(r.id, say(pairs.get(raw)));
       return r;
-    }));
+    });
+    if (ex.races) lines.races = ex.races;
+    (scenes[key] || (scenes[key] = [])).push(lines);
   };
   const forms = {};
   for (const f of TEXTS) for (const [title, list] of sections(files[f])) {
@@ -104,8 +106,10 @@ export function build(files, scenes, places, women) {
   }
 }
 
-/** Clé → échanges → répliques {id, voice, hot, text}. */
+/** Clé → échanges → répliques {id, voice, hot, text} ; ex.races : les seules épreuves où l'échange se dit. */
 export const SCENES = {};
+/** Échanges de la clé que l'on peut dire pendant l'épreuve race (« tdf », « pr »… ; '' : un autre parcours) : pas d'anecdote sur une autre course. */
+export const scenesFor = (key, race) => (SCENES[key] || []).filter((ex) => !ex.races || ex.races.includes(race));
 /** Lieux connus (cols, côtes, secteurs). */
 export const PLACES = [];
 /** Répliques au féminin : identifiant de la réplique ordinaire → celle d'une course de femmes. */

@@ -1,7 +1,7 @@
 /* Virtual Ride 3D Réaliste — commentaires de la course, partie calcul (testée sous Node). RaceReader lit la course image après image et en tire ce
    qu'un commentateur raconterait (attaque, écart, jonction, col, sprint, chute, arrivée… et la route qui vient : js/commentary-course.js) ; Booth choisit quand parler et avec quelles répliques
    (js/commentary-lines.js). Le jeu des voix est dans js/commentary.js. */
-import { SCENES, near, valuesOf } from './commentary-lines.js';
+import { SCENES, near, scenesFor, valuesOf } from './commentary-lines.js';
 import { announce, big, enter, over, programme } from './commentary-course.js';
 
 const SPLIT = 5;           // s : écart qui sépare deux groupes
@@ -47,7 +47,7 @@ export class RaceReader {
   }
 
   _situation(o) {
-    const riders = o.riders.filter((r) => r.kind !== 'ghost'), G = groupsOf(riders), S = { t: o.t, run: o.run, k: o.k || 1, grade: o.grade || 0, field: riders.length, big: riders.length >= FIELD, groups: G, front: 0, gap: 0, lost: 0, flip: false, meFront: false, meBack: false, lead: 0, left: Infinity, duel: 1, part: 0, here: null, sky: o.sky, wind: o.wind || 0 };
+    const riders = o.riders.filter((r) => r.kind !== 'ghost'), G = groupsOf(riders), S = { t: o.t, run: o.run, k: o.k || 1, race: o.race || '', grade: o.grade || 0, field: riders.length, big: riders.length >= FIELD, groups: G, front: 0, gap: 0, lost: 0, flip: false, meFront: false, meBack: false, lead: 0, left: Infinity, duel: 1, part: 0, here: null, sky: o.sky, wind: o.wind || 0 };
     if (!G.length) return S;
     S.lead = G[0].head; S.left = o.end - S.lead; S.duel = G[0].n; S.part = (S.lead - o.s0) / Math.max(1, o.end - o.s0);
     if (o.book) for (const x of o.book.items) if (x.name && S.lead >= x.s0 && S.lead < x.s1) S.here = x.name;
@@ -164,7 +164,7 @@ export class RaceReader {
       const from = Math.max(x.s0 - far, prev ? prev.s1 + 60 : -Infinity);
       if (x.place && x.place.major && x.s0 - 10000 > o.s0 + 5000 && !x.again && at(x.s0 - 10000)) say('annonce10', 42, 20, ['annonce.10', 'annonce|' + x.name], (q) => q.lead < x.s0 - 8500, true);
       if (x.s0 - from >= 500 && (x.name || x.type === 'montee' || x.len >= 400) && at(from)) { this.told.add(x); say('annonce', big(x) ? 49 : 44, 25, announce(x, x.s0 - from, voice()), (q) => q.lead < x.s0 - 250, true); }
-      if (at(x.s0)) say(x.type === 'montee' ? 'col' : x.kind === 'paves' ? 'paves' : 'gravier', x.type === 'secteur' ? (x.stars >= 4 ? 61 : 54) : big(x) ? 56 : 46, 14, enter(x, this.told.has(x), voice()), (q) => q.lead < Math.min(x.s1, x.s0 + 1500), !this.told.has(x));
+      if (at(x.s0)) say(x.type === 'montee' ? 'col' : x.kind === 'paves' ? 'paves' : 'gravier', x.type === 'secteur' ? (x.stars >= 4 ? 61 : 54) : big(x) ? 56 : 46, 14, enter(x, this.told.has(x), voice(), o.race), (q) => q.lead < Math.min(x.s1, x.s0 + 1500), !this.told.has(x));
       const top = x.type === 'montee' && x.s1 < o.end - 200, long = x.s1 - x.s0;
       if (x.type === 'montee' && long > 5000 && at((x.s0 + x.s1) / 2)) say('mipente', 31, 12, ['montee.mi']);
       if (top && long > 3000 && at(x.s1 - 1000)) say('approche', 40, 6, ['col.approche'], (q) => q.lead < x.s1 - 500);
@@ -253,7 +253,7 @@ export function quietKeys(sit, place) {
 
 /** La cabine : file des événements, tour de parole, phrases déjà dites. */
 export class Booth {
-  constructor(rnd = Math.random) { this.rnd = rnd; this.list = []; this.said = new Map(); this.last = null; this.prio = 0; this.wait = 12; this.over = false; }
+  constructor(rnd = Math.random) { this.rnd = rnd; this.race = ''; this.list = []; this.said = new Map(); this.last = null; this.prio = 0; this.wait = 12; this.over = false; }
 
   push(events, now) {
     for (const e of events) { this.list = this.list.filter((x) => x.type !== e.type); this.list.push(Object.assign({ at: now }, e)); }
@@ -265,7 +265,7 @@ export class Booth {
 
   /** Un échange de la clé, celui qui a été dit il y a le plus longtemps ; fresh : seulement s'il n'a pas été dit depuis longtemps. */
   _pick(key, now, fresh) {
-    const [k, voice] = key.split('@'), all = SCENES[k] || [], mine = voice ? all.filter((ex) => ex[0].voice === voice) : all;
+    const [k, voice] = key.split('@'), all = scenesFor(k, this.race), mine = voice ? all.filter((ex) => ex[0].voice === voice) : all;
     const L = (mine.length ? mine : all).map((ex) => ({ ex, t: this.said.has(ex[0].id) ? this.said.get(ex[0].id) : -1e9, r: this.rnd() })).filter((x) => !fresh || now - x.t > REPEAT);
     L.sort((a, b) => a.t - b.t || a.r - b.r);
     return L.length ? L[0].ex : null;
@@ -282,6 +282,7 @@ export class Booth {
 
   /** À dire maintenant : {lines, prio, cut (couper la parole)} ou null. speaking : quelqu'un parle. */
   next(now, speaking, sit, place) {
+    this.race = sit.race || '';
     if (speaking || this.last === null) this.last = now;
     this.list = this.list.filter((e) => now - e.at <= e.ttl && (!e.ok || e.ok(sit)));
     let best = null;
@@ -299,7 +300,7 @@ export class Booth {
     const keys = (place.quiet || quietKeys(sit, place)).filter((k) => this._pick(k, now, true));
     if (!keys.length) { this.last = now; return null; }
     // ce qu'on a sous les yeux d'abord ; et plutôt un sujet où il reste des choses jamais dites
-    const L = keys.map((k, i) => { const ex = this._pick(k, now, true); return { ex, w: (this.said.has(ex[0].id) ? 0.25 : 1) * SCENES[k].length ** 0.5 / (1 + 0.35 * i) }; });
+    const L = keys.map((k, i) => { const ex = this._pick(k, now, true); return { ex, w: (this.said.has(ex[0].id) ? 0.25 : 1) * scenesFor(k, this.race).length ** 0.5 / (1 + 0.35 * i) }; });
     let x = this.rnd() * L.reduce((a, b) => a + b.w, 0), n = 0;
     while (n < L.length - 1 && (x -= L[n].w) > 0) n++;
     const ex = L[n].ex;
