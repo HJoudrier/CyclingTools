@@ -103,9 +103,12 @@ def ton(r):
     return TONS[cle][1 if r['hot'] else 0]
 
 
+DEBIT = ['very fast, tight delivery, no pauses between sentences']
+
+
 def fiche(r):
     """Le texte est séparé des consignes par des titres : sinon le modèle les lit à voix haute."""
-    return (f"# AUDIO PROFILE\n{VOIX[r['voice']][1]}\n\n## DIRECTOR'S NOTES\nStyle: {ton(r)}\nPace: very fast, tight delivery, no pauses between sentences, no added words or sounds.\n"
+    return (f"# AUDIO PROFILE\n{VOIX[r['voice']][1]}\n\n## DIRECTOR'S NOTES\nStyle: {ton(r)}\nPace: {DEBIT[0]}, no added words or sounds.\n"
             f"Accent: French from France.\n\n#### TRANSCRIPT\n{r['text']}")
 
 
@@ -202,9 +205,12 @@ def main():
     p.add_argument('--sortie', type=pathlib.Path, default=SORTIE)
     p.add_argument('--seules', default='')
     p.add_argument('--tout', action='store_true')
+    p.add_argument('--net', action='store_true', help='un peu moins vite, mieux articulé : pour refaire une réplique où des mots sont mangés')
     p.add_argument('--budget', type=float, default=6)
     p.add_argument('--ensemble', type=int, default=6, help='demandes en même temps')
     a = p.parse_args()
+    if a.net:
+        DEBIT[0] = 'fast but crisp, every word clearly articulated, said once'
     L = lignes()
     a.sortie.mkdir(parents=True, exist_ok=True)
     if a.sortie == SORTIE:
