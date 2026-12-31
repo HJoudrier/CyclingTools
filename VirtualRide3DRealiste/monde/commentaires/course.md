@@ -881,7 +881,7 @@ Ce que disent les commentateurs quand il se passe quelque chose, ou quand il ne 
   C Et vingt et un à l'arrivée. Avec des étapes de plus de quatre cents kilomètres !
 - [tdf] M Pourquoi un maillot jaune ? Parce que le journal qui organisait le Tour était imprimé sur du papier jaune.
 - [giro] M En Italie, le maillot de leader est rose.
-  C Pour la même raison : c'est la couleur du journal qui a créé la course.
+  C Parce que c'est la couleur du journal qui a créé la course.
 - [tdf] C Le maillot à pois du meilleur grimpeur date de dix-neuf cent soixante-quinze. À l'époque, on trouvait ça très laid !
 - [tdf] M Le maillot vert récompense le classement par points. Il existe depuis dix-neuf cent cinquante-trois.
 - C On appelle lanterne rouge le dernier du classement, comme la lampe à l'arrière des trains.
