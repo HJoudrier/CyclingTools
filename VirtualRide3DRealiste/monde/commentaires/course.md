@@ -1062,11 +1062,10 @@ Ce que disent les commentateurs quand il se passe quelque chose, ou quand il ne 
 ## legende.trex
 - R! Mais... C'est un dinosaure ! Un vrai dinosaure ! Accélérez !
   C En trente ans de vélo, je n'avais encore jamais vu ça.
-- R! Je confirme ! Il est grand, il a beaucoup de dents, et il court vite !
+
+## legende.trex.rugit
 - R! Il a rugi ! Vous l'avez entendu ? Moi, je l'ai senti jusque dans la selle !
   C Voilà un supporter qui sait se faire entendre.
-- M! Un tyrannosaure au bord de la route ! Quatorze mètres de long, et une très mauvaise haleine !
-- R! Il est énorme ! Il est haut comme une maison, et il nous regarde !
 
 ## legende.dragon
 - M! Un dragon au-dessus de la course ! Mais ce n'était pas prévu au programme !
@@ -1079,23 +1078,8 @@ Ce que disent les commentateurs quand il se passe quelque chose, ou quand il ne 
 - M Est-ce que vous avez vu une licorne, vous aussi ?
   C Je n'osais pas en parler.
 
-## legende.trex.traverse
-- M! Il traverse la route ! Le tyrannosaure traverse la route, devant la course !
-  C Et il n'a même pas regardé des deux côtés.
-- R! Il est passé juste devant ! La route a tremblé ! Je répète, la route a tremblé !
-- M! Attention, priorité au dinosaure !
-
-## legende.trex.course
-- R! Il nous court après ! Le tyrannosaure court à côté de nous ! Plus vite, plus vite !
-  C Je connais des entraîneurs moins efficaces.
-- M! Il accompagne la course ! Quelle foulée, et quelles dents !
-- C! Ne vous retournez pas ! Pédalez, et ne vous retournez surtout pas !
-- R! Il claque des mâchoires ! Ce n'était pas dans mon contrat, ça !
-
 ## legende.diplo
-- M! Un cou, là, au-dessus de la route ! Un diplodocus ! On va passer dessous !
-  C Baissez la tête, on ne sait jamais.
-- M Des diplodocus au bord de la route. Plus de vingt-cinq mètres, de la tête à la queue !
-  C Imaginez l'abri, derrière un équipier pareil.
-- R! Il s'est dressé sur ses pattes arrière ! C'est immense ! Je vois le ciel entre ses pattes !
 - R Ils ont l'air gentils. Très grands, mais gentils. Enfin, j'espère.
+
+## legende.diplo.appel
+- R! Il s'est dressé sur ses pattes arrière ! C'est immense ! Je vois le ciel entre ses pattes !

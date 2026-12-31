@@ -19,3 +19,5 @@ Demandé par Hugo le 28/12/2026 : les kangourous sautaient trop vite ; les dinos
   - Piste : le jeu envoie des faits, `trackEvents` les traduit, la cabine de la route choisit quand parler. Aux points et au tempo (et au scratch si un autre a pris un tour), le vainqueur n'est annoncé qu'une fois les points comptés.
 
 **Limites** : les commentateurs disent le pays du vainqueur, pas son nom : les phrases sont enregistrées d'avance.
+
+**Changé le 31/12/2026, à la demande de Hugo** : les dinosaures ne viennent plus au bord de la route et ne suivent plus les coureurs. Ils vivent dans le paysage, à 50 m de la route au moins, et `fauna-legends.js` ne reçoit plus la course. Les répliques sur la traversée, la poursuite et le cou au-dessus de la route sont retirées.

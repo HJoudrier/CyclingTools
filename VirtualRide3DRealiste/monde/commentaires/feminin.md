@@ -467,8 +467,6 @@ Quand les femmes courent, ces répliques remplacent leur version au masculin : d
   M Les enfants sont au premier rang. Il y a peut-être une future championne parmi eux.
 - M Pour ceux qui nous rejoignent, vous n'avez rien manqué. Le meilleur est à venir.
   M Pour celles et ceux qui nous rejoignent, vous n'avez rien manqué. Le meilleur est à venir.
-- C Imaginez l'abri, derrière un équipier pareil.
-  C Imaginez l'abri, derrière une équipière pareille.
 
 ## Piste
 - C C'est une course pour ceux qui savent compter.
