@@ -32,6 +32,8 @@ EN_FRANCAIS = {'Dunkirk': 'Dunkerque', 'Baveux': 'Bayeux', 'Napels': 'Naples', '
                'Cartagena': 'Carthagène', 'Tarragona': 'Tarragone', 'Pamplona': 'Pampelune', 'Córdoba': 'Cordoue', 'Pisa': 'Pise', 'Lucca': 'Lucques', 'Modena': 'Modène', 'Treviso': 'Trévise', 'Leuven': 'Louvain',
                'Geraardsbergen': 'Grammont', 'Durazzo': 'Durrës', 'Valona': 'Vlora', 'Bourg d\'Oissans': 'Le Bourg-d\'Oissans', 'Alpe d’Huez': 'L\'Alpe d\'Huez', 'Alpe d\'Huez': 'L\'Alpe d\'Huez',
                'Evian-les-Bains': 'Évian-les-Bains', 'Font Romeu': 'Font-Romeu', 'Umm al Quwain': 'Umm Al Quwain', 'Côte-Saint-André': 'La Côte-Saint-André'}
+# dernier secteur de Paris – Roubaix : la fiche le met trop près de l'arrivée ; place de l'espace Charles-Crupelandt (OpenStreetMap) sur chaque tracé, (km, longueur en km)
+CRUPELANDT = {'pr-2025': (257.62, 0.27), 'pr-2026': (256.18, 0.27)}
 # Strade Bianche 2025, km de départ et longueur des secteurs de terre (Sky Sport Italia, olympics.com) ; 2026 : les mêmes routes, retrouvées sur le tracé
 STRADE = [(14.2, 4.4), (19.2, 4.8), (30.1, 4.4), (40.7, 6.4), (73.5, 11.9), (85, 8), (99.9, 9.3), (110.7, 9.4), (129.1, 11.5), (158.4, .6), (163.8, 2.4), (170, 1.1), (175.4, .7), (187.2, 3.3), (193.9, 2.4), (200.2, 1.1)]
 
@@ -125,6 +127,7 @@ def main(dos, sortie):
             ref = next(x for x in E if nom(x) == 'pr-2025')['secteurs']; dur = [x for x in ref if (x['etoiles'] or 0) >= 4]
             for l, q in ((dur, 'cobbles_hard'), ([x for x in ref if x not in dur], 'cobbles')): S += [(a, b, q) for a, b in transferer(T['pr-2025'], [(x['km'], x['long'] / 1000) for x in l], t)]
         else: S = [(x['km'] * ratio, x['long'] / 1000, 'cobbles_hard' if (x['etoiles'] or 0) >= 4 else 'gravel_hard' if 'Plug' in x['nom'] or e['course'] == 'gw' else 'cobbles') for x in e['secteurs']]
+        if k in CRUPELANDT: S = sorted(S)[:-1] + [(*CRUPELANDT[k], 'cobbles')]
         if S: o['secteurs'] = [[round(a, 2), round(min(km, a + b), 2), q] for a, b, q in sorted(S)]; ligne['s'] = len(S)
         if os.path.exists(fm):
             w = json.load(open(fm)); o['wx'] = w

@@ -7,6 +7,8 @@ const SAMPLES = {
   hc: 'col-hors-categorie.gpx',
   campagne: 'balade-en-campagne.gpx',
 };
+// étape World Tour (demo=pr-2026, demo=pr-2026@20 pour les vingt derniers kilomètres) ; reel=0 : paysage tiré de la graine
+const STAGE = /^([a-z0-9]+-\d{4}(?:-\d+)?)(?:@(\d+))?$/;
 const NAMES = ['Lucas Morel', 'Hugo Lambert', 'Théo Garnier', 'Nathan Faure', 'Enzo Rousseau', 'Louis Mercier', 'Jules Bonnet', 'Mathis Fontaine', 'Paul Chevalier', 'Arthur Robin', 'Tom Gauthier', 'Noé Perrin', 'Léo Masson', 'Gabin Dupuis', 'Sacha Roux', 'Adam Picard'];
 const TEAMS = ['#1f5fbf', '#d8262f', '#f2c230', '#1d8a4f', '#262626', '#e8e4dc', '#7a2a8c', '#0b9bb8'];
 
@@ -20,7 +22,7 @@ export const behind = (gap, vAhead) => Math.max(0.5, vAhead + (gap - WHEEL) * 1.
 export class Demo {
   constructor(app, which) {
     this.app = app;
-    this.which = SAMPLES[which] ? which : 'marmottes';
+    this.which = SAMPLES[which] || STAGE.test(which) ? which : 'marmottes';
     this.riders = [];
     this.t = 0;
     this.me = null;
@@ -31,17 +33,14 @@ export class Demo {
     const app = this.app;
     try {
       app.progress(0.01, 'Parcours d\'exemple…');
-      const url = new URL('../../../Commun/donnees/parcours-demo/' + SAMPLES[this.which], import.meta.url);
-      const txt = await (await fetch(url)).text();
-      const gpx = window.B3D.gpx.parse(txt);
-      const q = new URLSearchParams(location.search);
+      const q = new URLSearchParams(location.search), wt = STAGE.exec(this.which), gpx = wt ? await this._stage(wt[1], +wt[2] || 0) : await this._sample();
       const course = {
-        name: gpx.name, points: gpx.points, seed: parseInt(q.get('seed') || '1234', 10),
+        name: gpx.name, surfaces: gpx.surfaces, roadW: gpx.roadW, points: gpx.points, seed: parseInt(q.get('seed') || '1234', 10),
         me: { name: 'Toi', color: '#eb6834', gear: { frame: q.get('frame') || 'aero', wheels: q.get('wheels') || 'c65', position: q.get('position') || 'hoods', helmet: 'road', clothing: 'fitted', glasses: 'sport', socks: 'classic', shoes: 'road', sex: q.get('sex') === 'f' ? 'f' : 'm' } },
       };
       const hour = q.get('hour') ? +q.get('hour') : 10.5;
       const doy = q.get('doy') ? +q.get('doy') : undefined;
-      await app.buildWorld(course, { hour, doy });
+      await app.buildWorld(course, Object.assign({ hour, doy }, wt ? { amb: q.get('amb') || 'printemps', epreuve: wt[1].replace(/-.*/, ''), paysage: q.get('reel') === '0' ? '' : wt[1] } : {}));
       this.world = app.world;
       this._spawn(+(q.get('n') || 24), +(q.get('at') || 600));
       window.addEventListener('keydown', (e) => this.onKey(e));
@@ -49,6 +48,19 @@ export class Demo {
       console.error(e && e.stack ? e.stack : e);
       app.fail(e.message || String(e));
     }
+  }
+
+  async _sample() {
+    const url = new URL('../../../Commun/donnees/parcours-demo/' + SAMPLES[this.which], import.meta.url);
+    return window.B3D.gpx.parse(await (await fetch(url)).text());
+  }
+
+  /** Étape World Tour, ou ses derniers kilomètres : tracé, secteurs et largeur de route. */
+  async _stage(key, final) {
+    const load = (f) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = new URL('../../../Commun/' + f, import.meta.url); s.onload = ok; s.onerror = () => no(new Error('Étape introuvable : ' + key)); document.head.appendChild(s); });
+    await load('js/jeu/world-tour.js'); await load('donnees/world-tour/index.js'); await load('donnees/world-tour/' + key + '.js');
+    const P = window.PYR, d = P.worldTour.build(Object.assign({}, P.wtData[key], { wx: null }), P.worldTour.lookup(key), final).data;
+    return { name: d.route.name, points: d.route.points.map(([lat, lon, ele]) => ({ lat, lon, ele })), roadW: 6, surfaces: d.surfaces.map((s) => ({ s: s.startKm * 1000, end: s.endKm * 1000, kind: s.surface, w: /cobbles/.test(s.surface) ? 3.4 : 6 })) };
   }
 
   _spawn(n, at) {

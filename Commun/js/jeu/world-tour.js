@@ -198,9 +198,11 @@
   }
 
   /** Épreuve de la partie en cours (« pr », « tdf »…), avec sa météo ou non : la vue 3D lui donne ses couleurs ; '' : un autre parcours. */
-  function raceId() {
+  const raceId = () => stageId().replace(/-\d{4}(-\d+)?$/, '');
+  /** La même avec son année et son étape (« pr-2026 », « tdf-2025-16 ») : la vue 3D y cherche le paysage réel (Commun/donnees/paysages/). */
+  function stageId() {
     const p = PYR.partie && PYR.partie.read(), q = p && parse(p.route), it = q && item(p.route), r = PYR.store && PYR.store.state && PYR.store.state.route;
-    return it && r && r.name === it.name ? q.key.replace(/-\d{4}(-\d+)?$/, '') : '';
+    return it && r && r.name === it.name ? q.key : '';
   }
 
   /** L'étape gardée sur l'appareil peut dater d'avant une mise à jour du site : relit son fichier. Renvoie vrai s'il a changé (promesse) ; sans réseau, rien ne bouge. */
@@ -234,5 +236,5 @@
     return wait[key];
   }
 
-  PYR.worldTour = { KEY, DIR, FINALS, MOIS, seasons, races, race, stageKey, lookup, playable, isTour, day, dates, kind, stageNo, sky, size, spark, marks, pack, title, decode, build, item, load, refresh, keep, parse, onRaceDay, raceId };
+  PYR.worldTour = { KEY, DIR, FINALS, MOIS, seasons, races, race, stageKey, lookup, playable, isTour, day, dates, kind, stageNo, sky, size, spark, marks, pack, title, decode, build, item, load, refresh, keep, parse, onRaceDay, raceId, stageId };
 })(globalThis.PYR = globalThis.PYR || {});

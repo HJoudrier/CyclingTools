@@ -41,12 +41,14 @@ export class World {
     window.THREE = window.THREE || THREE;   // Bike3D se sert de THREE.Color (palettes)
     prog(0.02, 'Tracé du parcours…');
     await frame();
-    const route = this.route = new B3D.Route({ name: String(c.name || 'Parcours').slice(0, 80), points: c.points });
+    const real = await this._real();
+    const route = this.route = new B3D.Route({ name: String(c.name || 'Parcours').slice(0, 80), points: c.points }, { real });
     const seed = (num(c.seed, 1234) >>> 0) % 1000000;
     this.seed = seed;
     prog(0.06, 'Relief, rivières et villages…');
     await frame();
-    const L = this.landscape = new B3D.Landscape(route, seed, { amb: this.opts.amb });
+    const amb = this.opts.amb || (real ? B3D.Reel.SAISON[real.id.replace(/-.*/, '')] : undefined);
+    const L = this.landscape = new B3D.Landscape(route, seed, { amb, real });
     this.pyrLen = num(c.length, 0) > 0 ? c.length : route.length;
     this.kS = route.length / this.pyrLen;
     this._applySurfaces(c);
@@ -74,7 +76,7 @@ export class World {
     prog(0.14, 'Terrain…');
     this.terrain = new Terrain({
       engine: E, Q: this.Q, tex: this.tex, atmo: this.atmo, landscape: L, route, contact: this.contact,
-      workerInit: { base: B3D_BASE, name: route.name, points: c.points, seed, amb: this.opts.amb, dry: this.season.dry * (route.lat0 < 46 ? 1 : 0.6), margin: Math.max(6000, this.Q.terrain[2] + 2500), surfHalf: L.surfHalf, paint: ANIME },
+      workerInit: { base: B3D_BASE, name: route.name, points: c.points, seed, amb, real, dry: this.season.dry * (route.lat0 < 46 ? 1 : 0.6), margin: Math.max(6000, this.Q.terrain[2] + 2500), surfHalf: L.surfHalf, paint: ANIME },
     });
     await this.terrain.start();
     prog(0.3, 'Route…');
@@ -82,6 +84,13 @@ export class World {
     this.road = buildRoad(this);
     this.ready = true;
     return this;
+  }
+
+  /** Paysage réel de l'épreuve (Commun/donnees/paysages/), s'il a été relevé ; sans lui, le paysage est tiré de la graine. */
+  async _real() {
+    const id = this.opts.paysage; if (!window.B3D.Reel || !window.B3D.Reel.DISPO.includes(id)) return null;
+    try { const r = await fetch(new URL('../../../Commun/donnees/paysages/' + id + '.json', import.meta.url)); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
+    catch (e) { console.warn('Paysage réel indisponible : ' + (e.message || e)); return null; }
   }
 
   /** Revêtements et largeurs de PaceYourRide sur les échantillons de la route. */
@@ -100,6 +109,7 @@ export class World {
         L.surf[i] = k; L.surfHalf[i] = h;
       }
     }
+    if (route.piste) for (let i = route.piste.i0 - 1; i < n; i++) { L.surf[i] = 0; L.surfHalf[i] = route.piste.ring.W - route.piste.ring.AXE - 0.4; }      // vélodrome : béton
     const cps = Array.isArray(c.cps) ? c.cps : [];
     const cat = (x) => (x === 'hc' ? 0 : clamp(parseInt(x, 10) || 4, 1, 4));
     this.points = {
@@ -148,6 +158,7 @@ export class World {
   /** Hauteur (m) de la chaussée bombée au-dessus de son bord, à lat mètres de l'axe : interpolée d'un mètre à l'autre, comme le maillage ;
    *  dans un carrefour, celle de la chaussée qui y est dessinée. */
   roadLift(s, lat) {
+    if (this.anneau && s > this.route.piste.s0 - 12) { const v = this.anneau.lift(s, lat); if (v === v) return v; }
     const a = Math.floor(s), y = roadRise(lat, this.halfAt(a)), rise = y + (roadRise(lat, this.halfAt(a + 1)) - y) * (s - a);
     const i = clamp(Math.round(s / this.route.spacing), 0, this.route.n - 1);
     if (!this.junctions.at(i)) return rise;

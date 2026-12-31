@@ -109,8 +109,8 @@ export class Director {
   impulse(force) { this.trauma.add(force); }
 
   ground(x, z) {
-    const h = this.world.terrain.heightAt(x, z);
-    return h === null ? -1e9 : h;
+    const h = this.world.terrain.heightAt(x, z), A = this.world.anneau, t = A ? A.ring.top(x, z) : NaN;
+    return t === t ? t : h === null ? -1e9 : h;
   }
 
   /** De combien (m) il faut lever le point a pour que le terrain ne le sépare pas de b (0 : la vue est libre) ; trees : hauteur des arbres. */
@@ -169,7 +169,7 @@ export class Director {
   /** Une maison coupe-t-elle la visée de a vers b (en plan) ? */
   _walls(ax, az, bx, bz) {
     const R = this.world.roadside;
-    for (const f of (R && R.footprints) || []) {
+    for (const f of R ? R.around(ax, az) : []) {
       const c = Math.cos(f.yaw), s = Math.sin(f.yaw), ex = ax - f.x, ez = az - f.z, dx = bx - ax, dz = bz - az;
       if (ex * ex + ez * ez > 40000) continue;
       // segment contre boîte, dans le repère de la maison
@@ -379,7 +379,7 @@ export class Director {
     } else if (mode === 'photo') {
       // photo finish : l'objectif est dans le plan de la ligne, elle est donc au milieu de l'image ; ce qui est au bord de la route (barrières, public, arche) est coupé (clip)
       const W = this.world, end = W.toS(W.pyrLen), a = P.sample(end, _b), half = W.halfAt(end), out = half + 7;
-      const up = (sd) => this.ground(a.x + a.rx * sd * out, a.z + a.rz * sd * out) - a.y, sd = up(this.side) > up(-this.side) + 1.5 ? -this.side : this.side;
+      const up = (sd) => this.ground(a.x + a.rx * sd * out, a.z + a.rz * sd * out) - a.y, sd = W.anneau ? -1 : up(this.side) > up(-this.side) + 1.5 ? -this.side : this.side;
       this.from = sd;                                          // à droite de la route, ils arrivent par la gauche de l'image
       tgt.set(a.x + a.rx * sd * out, a.y + 3.1, a.z + a.rz * sd * out);
       look.set(a.x, a.y + 0.85, a.z);

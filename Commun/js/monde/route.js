@@ -160,6 +160,7 @@
   }
 
   class Route {
+    // opts.real : paysage réel (landscape.js) ; s'il a une piste, le parcours finit dessus (anneau.js)
     constructor(data, opts = {}) {
       this.name = data.name || 'Parcours sans nom';
       const pts = data.points;
@@ -220,6 +221,9 @@
       ey = gaussianSmooth(ey, 30 / r.spacing);
       const one = mergePasses(r.x, r.z, ey, r.spacing);
       if (one) { r = resample(one.x, one.z, ey, step); ey = r.y; }
+      const D = opts.real, ring = D && D.piste && B3D.Anneau ? new B3D.Anneau(D.piste, (x) => x * this.kx / D.kx + (D.lon0 - lon0) * this.kx, (z) => z * this.kz / D.kz - (D.lat0 - lat0) * this.kz) : null, posed = ring && ring.pose(r.x, r.z, ey);
+      const lead = posed ? Math.max(0, posed.ia - 4) * r.spacing : 0;
+      if (posed) { r = resample(posed.x, posed.z, posed.y, step); ey = r.y; }
 
       // --- Prolongements virtuels au départ et à l'arrivée (route plate et droite)
       const sp = r.spacing;
@@ -245,7 +249,8 @@
         Z[nExt + nCore + i] = r.z[nCore - 1] + dz1 * sp * k;
         Y[nExt + nCore + i] = ey[nCore - 1];
       }
-      if (one) this._extendOnRoad(X, Z, Y, nExt, nCore, sp);
+      if (posed) ring.suite(X, Z, Y, nExt + nCore, sp);
+      else if (one) this._extendOnRoad(X, Z, Y, nExt, nCore, sp);
       // Raccord doux de l'altitude dans les prolongements
       const Ys = gaussianSmooth(Y, 3);
       for (let i = nExt; i < nExt + nCore; i++) Ys[i] = Y[i];
@@ -258,6 +263,10 @@
       this.length = this.sEnd - this.sStart;
       this.iStart = nExt;
       this.iEnd = nExt + nCore - 1;
+
+      // piste d'arrivée : ring, ia (premier échantillon retracé), i0 (premier sur la piste ou sa terrasse), s0 (son abscisse)
+      this.piste = null;
+      if (posed) { let i0 = this.iEnd; while (i0 > 0 && ring.covers(X[i0 - 1], Z[i0 - 1], -0.6)) i0--; this.piste = { ring, i0, s0: i0 * sp, ia: nExt + Math.floor(lead / sp) }; }
 
       this._buildSpatialIndex();
       this._tiePasses();
@@ -374,11 +383,11 @@
      * this.ties : Map échantillon → échantillons des autres passages liés (dans les deux sens).
      */
     _tiePasses() {
-      const n = this.n, X = this.x, Z = this.z, Y = this.y, sp = this.spacing, near = new Array(n), cells = gridOf(X, Z, FIRST);
+      const n = this.n, X = this.x, Z = this.z, Y = this.y, sp = this.spacing, near = new Array(n), cells = gridOf(X, Z, FIRST), own = this.piste ? this.piste.ia : n;      // la piste a déjà ses hauteurs
       this.ties = new Map();
       let any = false;
       for (let i = 0; i < n; i++) {
-        const list = near[i] = passes(cells, X, Z, sp, i, TIE);
+        const list = near[i] = i < own ? passes(cells, X, Z, sp, i, TIE).filter((h) => h.j < own) : [];
         const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), tx = X[b] - X[a], tz = Z[b] - Z[a], tl = Math.hypot(tx, tz) || 1;
         for (const h of list) {
           if (h.d >= sp / 2 + 0.1) continue;
@@ -452,6 +461,7 @@
     _computeOverlaps() {
       const X = this.x, Z = this.z, Y = this.y;
       this.dup = new Uint8Array(this.n);
+      if (this.piste) for (let i = this.piste.i0 + Math.ceil((this.piste.ring.L + 40) / this.spacing); i < this.n; i++) this.dup[i] = 1;      // deuxième tour
       for (const [i, list] of this.ties) {
         for (const c of list) {
           for (let j = Math.max(0, c - 2); j < c + 2 && j < i - 4; j++) {

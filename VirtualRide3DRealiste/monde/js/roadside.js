@@ -1,6 +1,7 @@
 /* Virtual Ride 3D Réaliste — le bord de la route : villages, ouvrages et décor de course, à partir du paysage partagé (villages, ponts,
    côtés en surplomb de Bike3D) et de la graine du monde ; tout est déterministe.
    - villages : plan (js/village-plan.js), construction et flux (js/village-build.js, js/build-stream.js) ;
+   - paysage réel (paysage.real) : bâtiments relevés, rues traversées (js/village-real.js) ;
    - glissières et ponts de pierre, par tronçons ; bornes kilométriques (distance restante) ;
    - course : arches de départ, d'arrivée, des sprints, des sommets classés, du ravitaillement et du dernier kilomètre, barrières.
    Ce que lisent les autres systèmes :
@@ -18,8 +19,10 @@ import { Stream } from './build-stream.js';
 import { PropBatch } from './props-batch.js';
 import { Site, planVillage, litWindows, footprint } from './village-plan.js';
 import { buildVillage } from './village-build.js';
+import { RealTown, planStreet, buildStreet, streetLights } from './village-real.js';
 import { rail, bridge, stand } from './build-lines.js';
 import './slopes.js';
+import { OpenTrack } from './anneau.js';
 import { M, KINDS, hash2 } from './build-kit.js';
 import { truss } from './props-kit.js';
 import { chimneyTops } from './build-house.js';
@@ -44,6 +47,8 @@ export class Roadside {
     const slopes = new globalThis.VRSlopes(route, L);      // le sol tel que le terrain le dessine : rien ne se pose sur un relief que les versants ont retaillé
     const site = new Site({ L, route, path: world.path, halfAt: (s) => world.halfAt(s), ground: (x, z) => slopes.ground(x, z) });
     this.decor = { site, signs, plans: [], stream: new Stream(E, this.group, buildMaterial(E, o), world.budget), batch: new PropBatch(E, buildMaterial(E, o), signs) };
+    if (L.real) this.town = new RealTown(L.real, site, this.decor.stream, signs);
+    if (route.piste) world.anneau = new OpenTrack(world, this);      // arrivée sur un vélodrome en plein air
     for (const v of L.villages || []) this._village(v);
     this._lines();
     this._race();
@@ -51,17 +56,25 @@ export class Roadside {
   }
 
   _village(v) {
-    const { site, stream, batch, signs, plans } = this.decor, P = planVillage(site, v);
+    const { site, stream, batch, signs, plans } = this.decor, P = v.real ? planStreet(site, v, this.L.real) : planVillage(site, v);
     plans.push(P);
-    buildVillage(stream, batch, site, P, signs);
+    if (v.real) buildStreet(stream, batch, site, P); else buildVillage(stream, batch, site, P, signs);
     for (const c of P.crowd) this.crowd.push(c);
     const kelvin = (v.seed >>> 3) % 2 === 0 ? 2100 : v.style === 'sud' ? 2700 : 3000;      // un village sur deux a gardé ses lampes au sodium
     for (const l of P.lamps) {
       const dx = Math.sin(l.yaw), dz = Math.cos(l.yaw), mast = l.t === 'mast';
       this.lamps.push(mast ? { x: l.x + dx * 1.42, y: l.y + 6.92, z: l.z + dz * 1.42, dx, dz, kelvin } : { x: l.x, y: l.y + 3.8, z: l.z, dx, dz, kelvin });
     }
+    if (v.real) { const o = streetLights(P, site, this.L.real); this.windows.push(...o.windows); this.chimneys.push(...o.chimneys); return; }
     for (const l of P.lots) { this.windows.push(...litWindows(l)); this.footprints.push(footprint(l)); this.chimneys.push(...chimneyTops(l)); }
     this.footprints.push(footprint(P.church));
+  }
+
+  /** Emprises des bâtiments autour d'un point (200 m) ; sans relevé, toutes. */
+  around(x, z) {
+    const real = this.L.real; if (!real) return this.footprints;
+    const k = Math.floor(x / 32) + ',' + Math.floor(z / 32); if (this._ak !== k) { this._ak = k; this._al = real.around(x, z, 200); }
+    return this._al;
   }
 
   // suites d'échantillons marqués, hors reprises du même tronçon
@@ -98,7 +111,7 @@ export class Roadside {
   // arche gonflable (deux jambes, traverse, haubans lestés) ou portique d'arrivée en treillis ; o : { cell, color }
   _arch(s, key) {
     if (!this._fresh('arches', s, 12)) return;
-    const S = this.decor.site, W = this.world, p = S.at(s, 0), half = W.halfAt(s) + 0.95, cell = this.decor.signs.arches[key], col = ARCH[key];
+    const S = this.decor.site, W = this.world, A = W.anneau && key === 'arrivee' ? W.anneau.gate() : null, p = A ? A.p : S.at(s, 0), half = A ? A.half : W.halfAt(s) + 0.95, cell = this.decor.signs.arches[key], col = ARCH[key];
     this.decor.stream.add({ x: p.x, y: p.y + 3, z: p.z, r: half + 3, near: 70, far: 900, parts: [(g) => {
       g.push().place(p.x, p.y, p.z, -p.tx, -p.tz);          // face aux coureurs qui arrivent
       const banner = (w, y, z) => { const h = w / cell.ratio; for (const k of [1, -1]) g.sign(cell, [-k * w / 2, y, k * z], [k * w / 2, y, k * z], [-k * w / 2, y + h, k * z], 0.5); return h; };
@@ -127,7 +140,7 @@ export class Roadside {
 
   /** Un spectateur tient-il là ? Sol à moins de 90 cm de la chaussée et pente de moins de 33° ; p.y prend la hauteur du sol. */
   _stand(p) {
-    const S = this.decor.site, h = S.ground(p.x, p.z), e = 0.5;
+    const S = this.decor.site, h = S.ground(p.x, p.z), e = 0.5, real = this.L && this.L.real; if (real && real.batiAt(p.x, p.z, 0.35)) return false;
     if (Math.abs(h - p.y) > 0.9 || Math.hypot(S.ground(p.x + e, p.z) - h, S.ground(p.x, p.z + e) - h) > 0.65 * e) return false;
     p.y = h; return true;
   }
@@ -163,7 +176,7 @@ export class Roadside {
         if (this._open(s, side)) for (let j = 0; j < 2; j++) { const h = hash2(k * 4 + j * 2 + (side > 0 ? 1 : 0), seed + Math.round(line)); if (d > 300 && h > 0.7) continue; const c = S.at(s + 0.4 + 1.5 * hash2(k, j + seed), side * (W.halfAt(s) + 1.15 + j * 0.65)); if (this._stand(c)) this.crowd.push({ x: c.x, y: c.y, z: c.z, yaw: Math.atan2(c.nx, c.nz) + (h - 0.5) * 0.6, up: (h * 13) % 1 < 0.4 }); }
       }
     };
-    barriers(W.toS(Math.max(0, W.pyrLen - 1000)), Math.min(end + 28, W.route.n * W.route.spacing - 4), end);
+    barriers(W.toS(Math.max(0, W.pyrLen - 1000)), W.anneau ? W.route.piste.s0 - 3 : Math.min(end + 28, W.route.n * W.route.spacing - 4), end);
     for (const s of P.sprints) barriers(s - 200, s + 20, s);
     // public au sommet des côtes classées : par grappes, dense sur les deux derniers kilomètres des grands cols
     for (const k of P.koms) {
@@ -202,6 +215,7 @@ export class Roadside {
   }
 
   update(dt, camera) {
+    if (this.town) this.town.update(camera.position);
     this.decor.stream.update(camera);
     // le public est confié aux coureurs (même rendu des corps) une fois ceux-ci prêts
     if (!this.crowdPlaced && this.world.riders && this.world.riders.addCrowd) { this.crowdPlaced = true; this.world.riders.addCrowd(this.crowd); }

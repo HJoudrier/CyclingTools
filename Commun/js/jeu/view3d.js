@@ -141,7 +141,7 @@
     const w = course.weather, wt = PYR.worldTour;
     if (w && Number.isFinite(w.start) && Number.isFinite(w.off) && wt && wt.onRaceDay()) { msg.doy = dayOfYear(w); msg.amb = ambianceOf(msg.doy, lat[0]); }
     const race = wt && wt.raceId();
-    if (race) msg.epreuve = race;           // ses couleurs (VirtualRide3DRealiste/monde/js/tons.js)
+    if (race) { msg.epreuve = race; if (wt.stageId) msg.paysage = wt.stageId(); }           // ses couleurs (VirtualRide3DRealiste/monde/js/tons.js) et son paysage réel, s'il a été relevé (js/world.js)
     // empreinte complète (la vue ne se reconstruit que si elle change) : tracé, revêtements, points de passage, ravitaillements
     let x = 2166136261;
     const extra = JSON.stringify([msg.surfaces, msg.roadW, msg.cps, msg.feed]);

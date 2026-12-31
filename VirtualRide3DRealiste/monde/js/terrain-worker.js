@@ -336,7 +336,7 @@ function weights(x, z, o, slope, W, wo, T, to, ST, so) {
     case C.BED: W[wo + G.GRAVEL] = 0.6; W[wo + G.MUD] = 0.4; break;
     case C.HEDGE: W[wo + G.FOREST] = 0.5; W[wo + G.GRASS] = 0.5; break;
     case C.VILLAGE: {
-      const g = clamp((L.roadHalf + 11 - o.roadD) / 6, 0, 1);
+      const g = clamp((L.roadHalf + 11 - o.roadD) / 6, 0, 1) * (L.real ? 0.35 : 1);
       W[wo + G.GRASS] = 0.86 - 0.5 * g; W[wo + G.GRAVEL] = 0.08 + 0.45 * g; W[wo + G.SOIL] = 0.12 * g;
       break;
     }
@@ -344,6 +344,8 @@ function weights(x, z, o, slope, W, wo, T, to, ST, so) {
     case C.GARRIGUE: W[wo + G.DRY] = 0.6; W[wo + G.SOIL] = 0.25; W[wo + G.ROCK] = 0.2; T[to] = 1.05; T[to + 1] = 1.02; T[to + 2] = 0.9; break;
     case C.HEATH: W[wo + G.GRASS] = 0.3 + 0.35 * var1; W[wo + G.DRY] = 0.42 - 0.2 * var1; W[wo + G.FOREST] = 0.16; W[wo + G.ROCK] = 0.05; T[to] = 1.04; T[to + 1] = 0.96; T[to + 2] = 0.98; break;
     case C.WETLAND: W[wo + G.MUD] = 0.5; W[wo + G.GRASS] = 0.6; break;
+    case C.STREET: W[wo + G.GRASS] = 0.55; W[wo + G.GRAVEL] = 0.25; W[wo + G.SOIL] = 0.2; break;       // le bas-côté : la chaussée est un ruban (village-real.js)
+    case C.YARD: W[wo + G.GRAVEL] = 0.6; W[wo + G.GRASS] = 0.3 * var1; W[wo + G.SOIL] = 0.15; break;
     default: W[wo + G.GRASS] = 1;
   }
   // roches dans les pentes fortes (le shader affine au pixel, d'après le relief de détail)
@@ -377,16 +379,18 @@ const WAVE = [8, 32, 128];
  * Rend H, ou une copie corrigée.
  */
 function clearRoad(H, N, x0, z0, step) {
-  const R = route, size = (N - 1) * step, at = [], gap = 0.12 + 0.015 * step, wide = L.roadHalf + 0.8;
+  const R = route, pi = R.piste, size = (N - 1) * step, at = [], gap = 0.12 + 0.015 * step, wide = L.roadHalf + 0.8;
   for (let i = 0; i < R.n; i++) {
     if (R.x[i] < x0 - 9 || R.z[i] < z0 - 9 || R.x[i] > x0 + size + 9 || R.z[i] > z0 + size + 9) continue;
     const a = Math.max(0, i - 1), b = Math.min(R.n - 1, i + 1), tx = R.x[b] - R.x[a], tz = R.z[b] - R.z[a], l = Math.hypot(tx, tz) || 1;
-    for (const k of [-wide, 0, wide]) {
+    // sur un vélodrome, toute la largeur : la bande plate, la piste relevée, sa terrasse
+    const deck = pi && i >= pi.i0 ? (R.dup[i] ? [] : [-5, -2, 0.5, 3, 5.5, 9]) : null;
+    for (const k of deck || [-wide, 0, wide]) {
       const u = (R.x[i] - tz / l * k - x0) / step, v = (R.z[i] + tx / l * k - z0) / step, ix = Math.floor(u), iz = Math.floor(v);
       if (ix < 0 || iz < 0 || ix >= N - 1 || iz >= N - 1) continue;
       // triangles de la maille : (a, c, b) et (b, c, d), coupés de b à c
       const ax = u - ix, az = v - iz, q = iz * N + ix, up = ax + az > 1, w0 = up ? ax + az - 1 : 1 - ax - az, w1 = up ? 1 - az : ax, w2 = up ? 1 - ax : az;
-      at.push(up ? q + N + 1 : q, q + 1, q + N, w0, w1, w2, R.y[i] - gap, 1 / (w0 * w0 + w1 * w1 + w2 * w2));
+      at.push(up ? q + N + 1 : q, q + 1, q + N, w0, w1, w2, (deck ? pi.ring.top(R.x[i] - tz / l * k, R.z[i] + tx / l * k) || R.y[i] : R.y[i]) - gap, 1 / (w0 * w0 + w1 * w1 + w2 * w2));
     }
   }
   if (!at.length) return H;
@@ -420,7 +424,7 @@ function buildTile(m) {
   const gm = m.map ? NB * NB : 0, Hb = new Float32Array(gm), Sx = new Float32Array(gm), Sz = new Float32Array(gm), Er = new Float32Array(gm);
   const cnt = V * V;
   const info2 = { roadD: new Float32Array(cnt), dr: new Float32Array(cnt), rw: new Float32Array(cnt), wl: new Float32Array(cnt), lakeRn: new Float32Array(cnt), under: new Uint8Array(cnt), vill: new Float32Array(cnt), pond: new Uint8Array(cnt), water: new Float32Array(cnt), farD: new Float32Array(cnt) };
-  const cav = new Float32Array(cnt);
+  const cav = new Float32Array(cnt), ring = new Uint8Array(cnt);
   const o = S;
   let minH = Infinity, maxH = -Infinity, nearRoad = false, hasWater = false;
   for (let j = 0; j < NB; j++) {
@@ -433,7 +437,7 @@ function buildTile(m) {
       if (i >= 1 && j >= 1 && i <= V && j <= V) {
         const k = (j - 1) * V + (i - 1);
         info2.roadD[k] = edgeDistance(o); info2.dr[k] = o.dr; info2.rw[k] = o.rw; info2.wl[k] = o.wl; info2.lakeRn[k] = o.lakeRn;
-        info2.under[k] = o.under ? 1 : 0; info2.vill[k] = o.vill; info2.pond[k] = o.lakePond ? 1 : 0; info2.water[k] = o.waterLevel; info2.farD[k] = o.farD; cav[k] = o.cav;
+        info2.under[k] = o.under ? 1 : 0; info2.vill[k] = o.vill; info2.pond[k] = o.lakePond ? 1 : 0; info2.water[k] = o.waterLevel; info2.farD[k] = o.farD; cav[k] = o.cav; ring[k] = o.ring || 0;
         if (o.roadD < 60) nearRoad = true;
         if (o.under) hasWater = true;
         if (o.h < minH) minH = o.h; if (o.h > maxH) maxH = o.h;
@@ -460,7 +464,7 @@ function buildTile(m) {
       const slope = Math.sqrt(dx * dx + dz * dz);
       slopeA[k] = slope; Hc[k] = G[hb];
       o.h = h; o.roadD = info2.roadD[k]; o.dr = info2.dr[k]; o.rw = info2.rw[k]; o.wl = info2.wl[k]; o.lakeRn = info2.lakeRn[k];
-      o.under = !!info2.under[k]; o.vill = info2.vill[k]; o.lakePond = !!info2.pond[k];
+      o.under = !!info2.under[k]; o.vill = info2.vill[k]; o.lakePond = !!info2.pond[k]; o.ring = ring[k];
       cover[k] = weights(x0 + i * step, z0 + j * step, o, slope, W, 0, T, 0, ST, 0);
       crop[k] = o.crop;
       for (let q = 0; q < 4; q++) { w0[k * 4 + q] = W[q]; w1[k * 4 + q] = W[q + 4]; }
@@ -551,7 +555,7 @@ function vegetation(m, t, inf, step, V) {
       const ix = clamp(Math.round((x - t.x0) / step), 0, V - 1), iz = clamp(Math.round((z - t.z0) / step), 0, V - 1);
       const k = iz * V + ix;
       if (inf.under[k] || inf.lakeRn[k] < 1.25) continue;
-      if (inf.roadD[k] < half + 4.5) continue;
+      if (inf.roadD[k] < half + 4.5 || (route.piste && route.piste.ring.covers(x, z, 3))) continue;
       if (inf.vill[k] > 0.15 && inf.roadD[k] < 40) { if (rnd() < 0.05 && inf.roadD[k] > half + 15) push(x, hAt(x, z) - 0.1, z, 0.7 + rnd() * 0.5, SP.BUSH, rnd); continue; }
       const cov = t.cover[k], slope = t.slope[k];
       const y = hAt(x, z);
@@ -567,7 +571,7 @@ function vegetation(m, t, inf, step, V) {
           if (south && rnd() < 0.55) push(x, y - 0.3, z, sc, SP.PINE, rnd);
           else if (!south && y < 1300 && rnd() < B.birch * 0.6) push(x, y - 0.3, z, sc, SP.BIRCH, rnd);
           else {
-            const conif = y > 950 + 250 * L.noiseC.noise(x / 300, z / 300) || rnd() < 0.15;
+            const conif = y > 950 + 250 * L.noiseC.noise(x / 300, z / 300) || rnd() < (L.real ? 0.03 : 0.15);
             push(x, y - 0.3, z, conif ? sc * 1.1 : sc, conif ? SP.SPRUCE : SP.BROADLEAF, rnd);
           }
           if (m.level === 0 && rnd() < 0.25) { const bx = x + (rnd() - 0.5) * 3, bz = z + (rnd() - 0.5) * 3; push(bx, hAt(bx, bz) - 0.1, bz, 0.6 + rnd() * 0.5, SP.BUSH, rnd); }
@@ -577,6 +581,10 @@ function vegetation(m, t, inf, step, V) {
           if (r < P.meadowTrees * 1.4) push(x, y - 0.3, z, sc * 1.15, y > 1250 ? SP.SPRUCE : SP.BROADLEAF, rnd);
           else if (r < P.meadowTrees * 1.4 + 0.015 * dense) push(x, y - 0.1, z, sc, SP.BUSH, rnd);
           else if (r > 0.994 && m.level === 0) push(x, y - 0.25, z, 0.4 + rnd() * 0.9, SP.ROCK, rnd);
+          break;
+        case C.LAWN:
+          if (r < 0.02 * dense) push(x, y - 0.3, z, sc * 0.8, rnd() < 0.5 ? SP.FRUIT : SP.BROADLEAF, rnd);
+          else if (r < 0.05 * dense) push(x, y - 0.1, z, sc * 0.8, SP.BUSH, rnd);
           break;
         case C.HEDGE:
           if (r < 0.55) push(x, y - 0.1, z, sc * 1.15, SP.BUSH, rnd);
@@ -616,6 +624,12 @@ function vegetation(m, t, inf, step, V) {
     }
   }
   // vergers et vignes : rangs alignés sur les rangs des champs
+  if (L.real) for (const [x, z] of L.real.treesIn(t.x0, t.z0, m.size)) {
+    const k = clamp(Math.round((z - t.z0) / step), 0, V - 1) * V + clamp(Math.round((x - t.x0) / step), 0, V - 1);
+    if (inf.roadD[k] < half + 1.6 || inf.under[k] || L.real.batiAt(x, z, 1)) continue;
+    const rnd = mulberry(Math.imul(Math.round(x * 2), 2654435761) ^ Math.imul(Math.round(z * 2), 40503));
+    push(x, hAt(x, z) - 0.25, z, 0.7 + rnd() * 0.35, rnd() < 0.12 ? SP.POPLAR : SP.BROADLEAF, rnd);
+  }
   if (m.level === 0) { orchards(m, t, inf, step, V, list, hAt); vines(m, t, inf, step, V, list, hAt); }
   return Float32Array.from(list);
 }
@@ -671,11 +685,11 @@ self.onmessage = (e) => {
   const m = e.data;
   try {
     if (m.type === 'init') {
-      importScripts(m.base + 'util.js', m.base + 'ambiances.js', m.base + 'route.js', m.base + 'landscape.js', 'slopes.js');
+      importScripts(m.base + 'util.js', m.base + 'ambiances.js', m.base + 'anneau.js', m.base + 'route.js', m.base + 'reel.js', m.base + 'landscape.js', 'slopes.js');
       B3D = self.B3D;
       COVER = B3D.Landscape.COVER; STRIPE = B3D.Landscape.STRIPE;
-      route = new B3D.Route({ name: m.name, points: m.points });
-      L = new B3D.Landscape(route, m.seed, { amb: m.amb });
+      route = new B3D.Route({ name: m.name, points: m.points }, { real: m.real });
+      L = new B3D.Landscape(route, m.seed, { amb: m.amb, real: m.real });
       info = { dry: m.dry || 0, hay: m.hay !== false, surfHalf: m.surfHalf || null, paint: !!m.paint };
       far = new FarField(route, L, m.margin || 12000, 128);
       slopes = new globalThis.VRSlopes(route, L);

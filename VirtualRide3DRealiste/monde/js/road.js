@@ -211,7 +211,7 @@ export function buildRoad(world) {
         road.push(surfAt(i), h, cont[i], s / CELL);
         vcount++;
       }
-      const ok = !dup;
+      const ok = !dup && !(route.piste && s > route.piste.s0);      // la piste d'un vélodrome a son propre maillage (js/anneau.js)
       if (r > 0 && ok && prevOK) {
         rowsOK[r] = 1;
         for (let k = 0; k < NP - 1; k++) {

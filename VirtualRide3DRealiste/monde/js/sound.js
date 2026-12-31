@@ -185,7 +185,7 @@ export class Sound {
     else if (name === 'pas') mx.shot(B.thud, 'monde', { gain: 0.9 * a * a, rate: 0.9 + 0.15 * Math.random(), send: 0.4 });
     else if (name === 'cri') {
       const own = CALL[b] && B.cries[CALL[b]], buf = b === 'dragon' ? B.roar[1] : b === 'trex' || b === 'diplo' ? B.roar[0] : own && own[0];
-      if (buf) mx.shot(buf, 'monde', { gain: (own ? 0.4 : 0.55) * a, rate: (own ? 1.2 : b === 'diplo' ? 0.55 : b === 'trex' ? 0.85 : 0.95) + 0.1 * Math.random(), send: 0.6 });
+      if (buf && a > 0) mx.shot(buf, 'monde', { gain: (own ? 0.4 : 0.55) * a, rate: (own ? 1.2 : b === 'diplo' ? 0.55 : b === 'trex' ? 0.85 : 0.95) + 0.1 * Math.random(), send: 0.6 });
       this.talk.creature(b, act);
     }
     else if (name === 'sommet') { if (this.scape) this.scape.excite = Math.max(this.scape.excite, 0.5 * a); }

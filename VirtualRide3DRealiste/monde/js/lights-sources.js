@@ -132,7 +132,7 @@ export class Sources {
     W.path.sample(end, q);
     const c = V(q.x, q.y + 1, q.z), f = V(q.tx, 0, q.tz).normalize(), r = V(q.rx, 0, q.rz), half = W.halfAt(end);
     const spot = (along, side, o) => {
-      const base = c.clone().addScaledVector(f, along).addScaledVector(r, side * (half + 3.2)), gy = q.y + (q.grade || 0) * along - 0.1;
+      const base = c.clone().addScaledVector(f, along).addScaledVector(r, side * (half + 3.2)), gy = W.anneau ? W.anneau.ground(base.x, base.z) : q.y + (q.grade || 0) * along - 0.1;
       const pos = V(base.x, gy + 7, base.z), d = c.clone().sub(pos).normalize();
       const l = this.lights.add(Object.assign({ position: pos, direction: d, up: V(0, 1, 0), on: 0 }, o));
       this.fixed.push({ l, kind: 'course', h: 0.5, on: 0 });

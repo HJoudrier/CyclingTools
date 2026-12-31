@@ -185,7 +185,7 @@ export class VRView {
    */
   place(dt, f) {
     const E = this.engine, W = this.app.world, P = W.path, pose = this.pose, rider = this.view === 'rider';
-    const q = P.sample(f.s, _a), grade = q.grade, px = q.x + q.rx * f.lat, py = q.y + 0.04 + (W.hall ? W.roadLift(f.s, f.lat) : 0), pz = q.z + q.rz * f.lat;
+    const q = P.sample(f.s, _a), grade = q.grade, px = q.x + q.rx * f.lat, py = q.y + 0.04 + (W.hall || W.anneau ? W.roadLift(f.s, f.lat) : 0), pz = q.z + q.rz * f.lat;
     let heading;
     if (rider) {
       // les yeux du coureur (body.js : tête à 1,40 m de haut et 20 cm en avant de l'axe du vélo, les yeux 10 cm devant ; 7 cm de plus en
@@ -200,7 +200,7 @@ export class VRView {
       for (const o of (this.app.driver && this.app.driver.list) || []) { const ds = f.s - o.s; if (ds > 0.3 && ds < 7 && Math.abs(o.lat - f.lat) < 2.2) n++; }
       this.pack += (Math.min(1, n / 2) - this.pack) * (1 - Math.exp(-dt * 1.2));
       const back = 4.6 + 2 * this.pack, b = P.sample(f.s - back, _b);
-      _p.set(b.x + b.rx * f.lat * 0.6, Math.max(b.y + (W.hall ? W.roadLift(f.s - back, f.lat) : 0), py - back * 0.15) + 2.2 + 1.6 * this.pack, b.z + b.rz * f.lat * 0.6);
+      _p.set(b.x + b.rx * f.lat * 0.6, Math.max(b.y + (W.hall || W.anneau ? W.roadLift(f.s - back, f.lat) : 0), py - back * 0.15) + 2.2 + 1.6 * this.pack, b.z + b.rz * f.lat * 0.6);
       const g = W.terrain.heightAt(_p.x, _p.z);
       if (g !== null) _p.y = Math.max(_p.y, g + 1.2);
       heading = Math.atan2(-(px - _p.x), -(pz - _p.z));

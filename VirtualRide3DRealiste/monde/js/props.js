@@ -36,7 +36,7 @@ export class Props {
     this.S = D.site; this.A = D.signs; this.L = world.landscape; this.route = world.route; this.sp = world.route.spacing; this.seed = world.seed;
     this.C = window.B3D.Landscape.COVER; this._o = {}; this._sm = {};
     this.zones = (this.L.villages || []).map((v) => [v.i0 * this.sp - 25, v.i1 * this.sp + 25]);
-    this._signs(); this._finish(); this._camps(); this._farms(); this._edges(); this._power();
+    this._signs(); this._finish(); this._camps(); if (!this.L.real) this._farms(); this._edges(); this._power();
     D.batch.build(R.group);
   }
 
@@ -60,7 +60,7 @@ export class Props {
   // panneau sur mât galvanisé, à droite de la chaussée du sens de la marche (rev : sens inverse) ; cells : de haut en bas
   sign(s, cells, w, h, o = {}) {
     const side = o.side || (o.rev ? -1 : 1), p = this.ground(s, side, o.off || 1.25), y0 = Math.max(p.y, p.road - 1.2), top = (o.top || 2.1) - (y0 - p.road) * 0.7, k = o.rev ? 1 : -1, A = this.A;
-    if (p.road - p.y > 1.2 || this.S.again(s) || this.S.onRoad(p.x, p.z)) return;
+    if (p.road - p.y > 1.2 || this.S.again(s) || this.S.onRoad(p.x, p.z) || (this.L.real && this.L.real.batiAt(p.x, p.z, 0.3))) return;
     this.part({ x: p.x, y: p.road, z: p.z }, 2, 40, o.far || 260, (g) => {
       g.push().place(p.x, p.y, p.z, k * p.tx, k * p.tz).turn((o.turn || 0) - 0.06 * side * k); let y = top;
       M.galva(g, 0.9); g.masks(0.25); for (const x of w > 1.3 ? [-w * 0.32, w * 0.32] : [0]) g.box(x, -0.4, -0.05, 0.05, top + h * cells.length + 0.3, 0.05, 0.006, ''); g.masks();
@@ -193,6 +193,7 @@ export class Props {
 
   // aire d'arrivée : podium, tribune, stands, voitures suiveuses et motos après la ligne
   _finish() {
+    if (this.world.anneau) return;      // vélodrome : sur sa pelouse (js/anneau.js)
     const W = this.world, end = W.toS(W.pyrLen), len = this.route.n * this.sp, take = (t, ds, side, off, hw, hd, dyaw, o) => {
       // glisse le long de la route jusqu'à trouver une place plane
       for (let k = 0; k < 9; k++) { const s = end + ds + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 5; if (s > len - 6 || s < 0 || this.inVillage(s)) continue; const p = this.ground(s, side, off); if (Math.abs(p.dy) > 1.4 || this.rail(s, side) || !this.clear(p, hw, hd, off - hd - 0.3)) continue; this.S.add(boxOf(p.x, p.z, p.nx, p.nz, hw, hd)); p.y = Math.max(p.y, p.road - 0.6); return this.put(t, p, Object.assign({ dyaw }, o)); }
