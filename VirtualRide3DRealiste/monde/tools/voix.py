@@ -3,7 +3,7 @@ N'enregistre que ce qui manque et retire les fichiers dont la réplique n'existe
 --sortie : écrit dans un autre dossier (reprise sans rien repayer, à recopier ensuite) ; --budget : s'arrête à ce montant estimé, en dollars.
 
 Il faut Node, ffmpeg, « pip install numpy » et un projet Google Cloud payant avec l'API aiplatform.googleapis.com. Le jeton d'accès (gcloud auth print-access-token)
-est lu dans la variable GOOGLE_JETON ; sans elle, l'appel part sans jeton (un proxy peut l'ajouter). Compter environ 4,50 $ pour tout refaire.
+est lu dans la variable GOOGLE_JETON ; sans elle, l'appel part sans jeton (un proxy peut l'ajouter). Compter 5 à 6 $ pour tout refaire, reprises comprises.
 
     python3 tools/voix.py --projet <identifiant du projet>
 """
