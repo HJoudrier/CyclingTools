@@ -35,7 +35,7 @@ Les fichiers GPX d'origine ne sont pas recopiés : on en garde un tracé simplif
 - **Montréal 2026** est fait de seize tours du circuit des Mondiaux, le même. **Le contre-la-montre des Émirats 2025** prend le tracé de 2026, le même.
 - **Étapes raccourcies le jour même** : le tracé est celui qui était prévu ; la fiche le dit.
 - **Heure de départ** : celle du tableau de marche quand il existe (une étape sur quatre), sinon calculée pour arriver vers 17 h.
-- **Paris – Roubaix 2026** et **Strade Bianche 2026** : les secteurs de 2025 retrouvés sur le nouveau tracé ; ceux qui sont nouveaux manquent.
+- **Paris – Roubaix 2026** et **Strade Bianche 2026** : les secteurs de 2025 retrouvés sur le nouveau tracé ; ceux qui sont nouveaux manquent. Le dernier secteur de Paris – Roubaix (espace Charles-Crupelandt) est placé d'après OpenStreetMap, la fiche le mettant sur le vélodrome (`CRUPELANDT`, `ecrire.py`).
 - **Sprints et côtes** : ceux de la vraie course, ramenés sur notre tracé (son sommet le plus proche du kilomètre annoncé, puisque les longueurs diffèrent un peu). Trois étapes seulement ont une position estimée, et le jeu le dit : Giro 2025, 21ᵉ (sprint et côtes) ; Giro 2026, 4ᵉ (Cozzo Tunno) ; Tour Down Under 2025, 6ᵉ (côte et sprints). Dauphiné 2026, 2ᵉ : deux côtes manquent, le tracé n'y passe pas.
 - **Points** : ceux de la course pour le Tour, le Giro, la Vuelta et Paris – Nice. Ailleurs, le barème du jeu.
 - **Primes** : complètes pour le Tour 2025 et 2026, la Vuelta 2025 et Paris – Nice 2025 ; l'arrivée seule pour Paris – Nice 2026 et le Dauphiné 2025 ; l'arrivée et le Red Bull KM pour le Giro 2025 ; les côtes seules pour la Vuelta 2026 (liste publiée en 2026, qui cite le règlement de 2025). Un montant introuvable n'est jamais affiché.

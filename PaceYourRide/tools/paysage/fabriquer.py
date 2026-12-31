@@ -507,6 +507,62 @@ class Atelier:
         print(f'traversées : {len(res)} —', ', '.join(r[0] for r in res[:200]))
         return [[n] + [int(round(v)) for v in (*self.q[a], *self.q[(a + b) // 2], *self.q[b])] for n, a, b in res]
 
+    # ---------------------------------------------------------------- vélodrome d'arrivée
+
+    def piste(self):
+        """Piste en plein air où le parcours finit : corde lissée dans le sens de la course (on tourne à gauche), largeur, rue d'accès, tribune.
+        None s'il n'y en a pas. Le relevé des virages (31°, Rouleur) est publié, celui des lignes droites estimé ; la ligne est au bout de la tribune."""
+        fin = shapely.points(*self.q[-1])
+        glisse = lambda g, d: shapely.transform(g, lambda a: a + d)
+        lire = lambda nom: (lambda T: (T.drop_columns(['geometry']).to_pylist(), shapely.transform(shapely.from_wkb(T['geometry'].to_numpy(zero_copy_only=False)), self.plan.geo)))(pq.read_table(os.path.join(self.d, nom + '.parquet')))
+        L, g = lire('land_use')
+        k = [i for i, r in enumerate(L) if r['class'] == 'track' and 'lodrome' in ((r.get('names') or {}).get('primary') or '')
+             and g[i].geom_type == 'Polygon' and len(g[i].interiors) == 1 and shapely.distance(g[i], fin) < 15]
+        if not k:
+            return None
+        anneau = g[k[0]]
+        # rue qui bute sur le bord haut de la piste, au plus près du tracé qui entre
+        R, h = lire('segment')
+        dehors = shapely.Polygon(anneau.exterior)
+        best = None
+        for r, x in zip(R, h):
+            if r['class'] not in ('service', 'residential', 'unclassified') or not x.dwithin(dehors, 0.5):
+                continue
+            c = shapely.get_coordinates(x)
+            c = c if shapely.distance(shapely.points(c[-1]), dehors) < shapely.distance(shapely.points(c[0]), dehors) else c[::-1]
+            d = np.hypot(*(self.q[-260:-60] - c[-1]).T).min()
+            if best is None or d < best[0]:
+                best = (d, c)
+        acces = best[1]
+        d = (self.recaler(acces[-2:]) - acces[-2:]).mean(0)          # un seul glissement : la piste garde sa forme
+        c = shapely.get_coordinates(anneau.interiors[0])
+        if (c[:-1, 0] * c[1:, 1] - c[1:, 0] * c[:-1, 1]).sum() > 0:
+            c = c[::-1]
+        c, s = pas_constant(c, 1)
+        n, k = len(c) - 1, np.exp(-0.5 * (np.arange(-20, 21) / 5) ** 2)
+        c = np.column_stack([np.convolve(np.r_[a[-20:], a, a[:20]], k / k.sum(), 'valid') for a in c[:-1].T])
+        large = float(np.median(shapely.distance(shapely.points(c), anneau.exterior)))
+        B, b = lire('building')
+        t = [i for i, r in enumerate(B) if r['class'] == 'grandstand' and shapely.distance(b[i], anneau) < 6]
+        out = {'nom': 'Vélodrome André-Pétrieux', 'corde': [round(float(v), 2) for v in (c[::4] + d).ravel()], 'large': round(large, 2), 'releve': [10, 31],
+               'acces': [[round(float(v), 2) for v in p + d] for p in acces]}
+        if t:
+            q = shapely.get_coordinates(shapely.minimum_rotated_rectangle(b[t[0]]))[:4]
+            q = q if np.hypot(*(q[1] - q[0])) > np.hypot(*(q[2] - q[1])) else np.roll(q, 1, 0)
+            m = q.mean(0)
+            v = c[np.hypot(*(c - m).T).argmin()] - m                # la façade regarde la piste
+            nn = (q[2] - q[1]) / np.hypot(*(q[2] - q[1]))
+            nn = nn if nn @ v > 0 else -nn
+            w = float(np.hypot(*(q[1] - q[0])))
+            j = np.hypot(*(c - m).T).argmin()
+            sens = c[(j + 8) % n] - c[j - 8]
+            a = np.array([nn[1], -nn[0]])
+            a = a if a @ sens > 0 else -a
+            out['tribune'] = [round(float(x), 3) for x in (*(m + d), *nn, w, np.hypot(*(q[2] - q[1])), B[t[0]]['height'] or 7)]
+            out['arrivee'] = [round(float(x), 2) for x in m + d + a * (w / 2 + 3.1)]
+        print(f'piste : corde {s[-1]:.0f} m, largeur {large:.1f} m, rue à {best[0]:.0f} m du tracé, tribune {out.get("tribune")}')
+        return out
+
 
 def main(dossier, cle):
     A = Atelier(dossier, cle)
@@ -517,6 +573,9 @@ def main(dossier, cle):
     out = {'v': 1, 'id': cle, 'source': 'Overture Maps Foundation, OpenStreetMap (ODbL) ; relief : Terrain Tiles',
            'lat0': A.plan.lat0, 'lon0': A.plan.lon0, 'kx': A.plan.kx, 'kz': A.plan.kz,
            'lieux': A.lieux(rects), 'bati': bati, 'sols': sols, 'rues': A.rues(), 'rivieres': rivieres, 'lacs': lacs, 'arbres': A.arbres(), 'relief': A.relief()}
+    piste = A.piste()
+    if piste:
+        out['piste'] = piste
     f = os.path.join(DONNEES, 'paysages', cle + '.json')
     os.makedirs(os.path.dirname(f), exist_ok=True)
     with open(f, 'w', encoding='utf-8') as s:

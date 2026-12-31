@@ -41,12 +41,13 @@ export class World {
     window.THREE = window.THREE || THREE;   // Bike3D se sert de THREE.Color (palettes)
     prog(0.02, 'Tracé du parcours…');
     await frame();
-    const route = this.route = new B3D.Route({ name: String(c.name || 'Parcours').slice(0, 80), points: c.points });
+    const real = await this._real();
+    const route = this.route = new B3D.Route({ name: String(c.name || 'Parcours').slice(0, 80), points: c.points }, { real });
     const seed = (num(c.seed, 1234) >>> 0) % 1000000;
     this.seed = seed;
     prog(0.06, 'Relief, rivières et villages…');
     await frame();
-    const real = await this._real(), amb = this.opts.amb || (real ? B3D.Reel.SAISON[real.id.replace(/-.*/, '')] : undefined);
+    const amb = this.opts.amb || (real ? B3D.Reel.SAISON[real.id.replace(/-.*/, '')] : undefined);
     const L = this.landscape = new B3D.Landscape(route, seed, { amb, real });
     this.pyrLen = num(c.length, 0) > 0 ? c.length : route.length;
     this.kS = route.length / this.pyrLen;
@@ -108,6 +109,7 @@ export class World {
         L.surf[i] = k; L.surfHalf[i] = h;
       }
     }
+    if (route.piste) for (let i = route.piste.i0 - 1; i < n; i++) { L.surf[i] = 0; L.surfHalf[i] = route.piste.ring.W - route.piste.ring.AXE - 0.4; }      // vélodrome : béton
     const cps = Array.isArray(c.cps) ? c.cps : [];
     const cat = (x) => (x === 'hc' ? 0 : clamp(parseInt(x, 10) || 4, 1, 4));
     this.points = {
@@ -156,6 +158,7 @@ export class World {
   /** Hauteur (m) de la chaussée bombée au-dessus de son bord, à lat mètres de l'axe : interpolée d'un mètre à l'autre, comme le maillage ;
    *  dans un carrefour, celle de la chaussée qui y est dessinée. */
   roadLift(s, lat) {
+    if (this.anneau && s > this.route.piste.s0 - 12) { const v = this.anneau.lift(s, lat); if (v === v) return v; }
     const a = Math.floor(s), y = roadRise(lat, this.halfAt(a)), rise = y + (roadRise(lat, this.halfAt(a + 1)) - y) * (s - a);
     const i = clamp(Math.round(s / this.route.spacing), 0, this.route.n - 1);
     if (!this.junctions.at(i)) return rise;

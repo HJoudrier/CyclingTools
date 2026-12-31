@@ -31,6 +31,7 @@
       const sx = this.sx = route.kx / data.kx, sz = this.sz = route.kz / data.kz;
       this.ox = (data.lon0 - route.lon0) * route.kx; this.oz = -(data.lat0 - route.lat0) * route.kz;
       const b = route.bbox;
+      const pi = route.piste; this.ring = pi ? pi.ring : null;      // vélodrome d'arrivée : ni rue, ni bâtiment, ni arbre dessus
       this.box = { x0: b.x0 - reach, x1: b.x1 + reach, z0: b.z0 - reach, z1: b.z1 + reach };
       this.X = (x) => x * sx + this.ox; this.Z = (z) => z * sz + this.oz;
       this._relief(data.relief); this._sols(data.sols); this._rues(data.rues); this._bati(data.bati);
@@ -116,9 +117,31 @@
       return out;
     }
 
+    // vélodrome d'arrivée : les rues s'arrêtent au pied de son talus, les bâtiments relevés dessus (sa tribune) sont dessinés avec lui
+    _clear(lines) {
+      const O = this.ring; if (!O) return lines;
+      const out = [];
+      for (const l of lines) {
+        if (!l.pts.some((p, i) => { const q = l.pts[i + 1] || p; for (let k = 0; k <= 4; k++) if (O.find(p[0] + (q[0] - p[0]) * k / 4, p[1] + (q[1] - p[1]) * k / 4, 60)) return true; return false; })) { out.push(l); continue; }
+        const e = Math.floor(l.v / 2) / 10 + 0.4; let run = [];
+        const end = () => { if (run.length > 1) out.push({ w: l.w, v: l.v, pts: run }); run = []; };
+        for (let i = 0; i < l.pts.length - 1; i++) {
+          const [ax, az] = l.pts[i], [bx, bz] = l.pts[i + 1], n = Math.ceil(Math.hypot(bx - ax, bz - az) / 6) || 1;
+          for (let k = i ? 1 : 0; k <= n; k++) { const p = [ax + (bx - ax) * k / n, az + (bz - az) * k / n]; if (O.covers(p[0], p[1], e)) end(); else run.push(p); }
+        }
+        end();
+      }
+      return out;
+    }
+    _onRing(b) {
+      const O = this.ring, t = O.tribune; if (!O.find(b.x, b.z, 80, {})) return false;
+      const P = b.pts || [[0, 0], [1, 1], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1], [0, 1]].map(([i, j]) => [b.x + b.nz * i * b.hw + b.nx * j * b.hd, b.z - b.nx * i * b.hw + b.nz * j * b.hd]);
+      return P.some(([x, z]) => O.covers(x, z, -0.5) || (t && Math.abs((x - t.x) * t.nz - (z - t.z) * t.nx) < t.w / 2 - 1 && Math.abs((x - t.x) * t.nx + (z - t.z) * t.nz) < t.d / 2 - 1));
+    }
+
     _rues(s) {
       const map = this.rue = new Map(), S = [];
-      for (const { v, pts } of this._lines(s)) for (let i = 0; i < pts.length - 1; i++) {
+      for (const { v, pts } of this._clear(this._lines(s))) for (let i = 0; i < pts.length - 1; i++) {
         const [ax, az] = pts[i], [bx, bz] = pts[i + 1]; if (!this.near(ax, az)) continue;
         const h = Math.floor(v / 2) / 10, id = S.length / 6; S.push(ax, az, bx - ax, bz - az, h, v % 2);      // largeur impaire : un chemin de terre
         const m = Math.ceil(Math.hypot(bx - ax, bz - az) / CR) || 1, e = h + 1;
@@ -157,7 +180,7 @@
       const put = (b) => {
         if (!this.near(b.x, b.z)) return;
         b.r = Math.hypot(b.w, b.d) / 2; b.yaw = Math.atan2(b.nx, b.nz); b.hw = b.w / 2; b.hd = b.d / 2;
-        if (!this._settle(b)) return;
+        if ((this.ring && this._onRing(b)) || !this._settle(b)) return;
         b.id = B.length; B.push(b);
         const o = key(Math.floor(b.x / CB), Math.floor(b.z / CB)), lo = own.get(o); if (lo) lo.push(b); else own.set(o, [b]);
         for (let cx = Math.floor((b.x - b.r - 4) / CB); cx <= Math.floor((b.x + b.r + 4) / CB); cx++) for (let cz = Math.floor((b.z - b.r - 4) / CB); cz <= Math.floor((b.z + b.r + 4) / CB); cz++) { const c = key(cx, cz), l = map.get(c); if (l) l.push(b); else map.set(c, [b]); }
@@ -227,7 +250,7 @@
         for (let k = 0; k < this.data.arbres.nb; k++) { px += R(); pz += R(); const p = [this.X(px / 2), this.Z(pz / 2)], c = key(Math.floor(p[0] / 128), Math.floor(p[1] / 128)), l = m.get(c); if (l) l.push(p); else m.set(c, [p]); }
       }
       const out = [];
-      for (let cx = Math.floor(x0 / 128); cx * 128 < x0 + size; cx++) for (let cz = Math.floor(z0 / 128); cz * 128 < z0 + size; cz++) for (const p of this.arb.get(key(cx, cz)) || []) if (p[0] >= x0 && p[0] < x0 + size && p[1] >= z0 && p[1] < z0 + size) out.push(p);
+      for (let cx = Math.floor(x0 / 128); cx * 128 < x0 + size; cx++) for (let cz = Math.floor(z0 / 128); cz * 128 < z0 + size; cz++) for (const p of this.arb.get(key(cx, cz)) || []) if (p[0] >= x0 && p[0] < x0 + size && p[1] >= z0 && p[1] < z0 + size && !(this.ring && this.ring.covers(p[0], p[1], 1.5))) out.push(p);
       return out;
     }
   }

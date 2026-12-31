@@ -391,7 +391,8 @@
         }
       }
       o.h = h;
-      o.under = o.waterLevel > h + 0.02;
+      const pi = this.route.piste; if (pi) pi.ring.ground(x, z, o, pi.i0);
+      o.under = o.waterLevel > o.h + 0.02;
       return o;
     }
 
@@ -413,6 +414,7 @@
       const half = this.roadHalf;
       const B = this.bio;
 
+      if (o.ring) { o.cover = o.ring === 1 ? COVER.LAWN : COVER.STREET; o.lane = 1; if (o.ring === 1) col.copy(C.grass[0]).lerp(C.grass[1], 0.5); else col.copy(C.rockDark); return; }      // vélodrome : pelouse, béton
       if (o.roadD < half + 1.6) {
         o.cover = COVER.SHOULDER;
         col.copy(C.dirt).lerp(C.grass[0], clamp((o.roadD - half) / 1.6, 0, 1) * 0.55);

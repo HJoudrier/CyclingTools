@@ -11,7 +11,7 @@ const { pathToFileURL } = require('url');
 register('./three-loader.mjs', pathToFileURL(__filename));
 const { PYR } = require('./helpers.js');
 const ROOT = path.join(__dirname, '..'), DIR = path.join(ROOT, 'Commun/donnees/paysages');
-for (const f of ['core/library.js', 'core/lib-cache.js', 'jeu/world-tour.js', 'monde/util.js', 'monde/ambiances.js', 'monde/route.js', 'monde/reel.js', 'monde/landscape.js']) require(path.join(ROOT, 'Commun/js', f));
+for (const f of ['core/library.js', 'core/lib-cache.js', 'jeu/world-tour.js', 'monde/util.js', 'monde/ambiances.js', 'monde/anneau.js', 'monde/route.js', 'monde/reel.js', 'monde/landscape.js']) require(path.join(ROOT, 'Commun/js', f));
 require(path.join(ROOT, 'Commun/donnees/world-tour/index.js'));
 const B = globalThis.B3D, WT = PYR.worldTour, Reel = B.Reel;
 const imp = (f) => import(pathToFileURL(path.join(ROOT, 'VirtualRide3DRealiste/monde/js', f)).href);
@@ -22,9 +22,9 @@ async function world() {
   globalThis.THREE = await import('three');
   require(path.join(ROOT, 'Commun/donnees/world-tour/pr-2026.js'));
   const pr = PYR.library.routeProfile(WT.build(PYR.wtData['pr-2026'], WT.lookup('pr-2026'), 20).data);
-  const route = new B.Route({ name: 'Paris – Roubaix', points: Array.from(pr.lat, (lat, i) => ({ lat, lon: pr.lng[i], ele: pr.ele[i] })) });
   const real = JSON.parse(fs.readFileSync(path.join(DIR, 'pr-2026.json'), 'utf8'));
-  return (memo = { route, L: new B.Landscape(route, 1234, { real, amb: 'printemps' }), plain: new B.Landscape(route, 1234, { amb: 'printemps' }) });
+  const points = Array.from(pr.lat, (lat, i) => ({ lat, lon: pr.lng[i], ele: pr.ele[i] })), route = new B.Route({ name: 'Paris – Roubaix', points }, { real }), sans = new B.Route({ name: 'Paris – Roubaix', points });
+  return (memo = { route, sans, L: new B.Landscape(route, 1234, { real, amb: 'printemps' }), plain: new B.Landscape(sans, 1234, { amb: 'printemps' }) });
 }
 
 test('un fichier par étape annoncée, avec sa source ; l’étape existe', () => {
@@ -70,8 +70,34 @@ test('chaque sorte de bâtiment se construit aux trois niveaux de détail, comme
   }
 });
 
+test('vélodrome : la piste relevée fait environ 500 m, on y entre par le bord haut de la ligne opposée, puis un tour et demi à gauche', async () => {
+  const { route } = await world(), P = route.piste, O = P.ring, sp = route.spacing, e = (i) => { const q = O.find(route.x[i], route.z[i], 60, {}); return q && q.e; };
+  assert.ok(O.L > 480 && O.L < 510, `corde ${O.L} m`);
+  const deg = Array.from(O.pente, (v) => Math.atan(v) * 180 / Math.PI); assert.ok(Math.min(...deg) >= 9.9 && Math.max(...deg) > 28 && Math.max(...deg) <= 31.1);
+  // l'accès : de l'extérieur, par-dessus le bord haut, vers la corde ; en face de la ligne d'arrivée
+  assert.ok(e(P.i0 - 3) > O.W + O.T, 'vient de dehors'); assert.ok(e(P.i0) > O.W, 'passe le bord haut');
+  let i = P.i0; for (; e(i) > 2.05; i++) assert.ok(e(i + 1) <= e(i) + 0.01, 'descend sans remonter'); assert.ok((i - P.i0) * sp < 25);
+  const a = O.at(O.entree, 0, {}), b = O.at(O.fin, 0, {}); assert.ok(a.tx * b.tx + a.tz * b.tz < -0.95, 'ligne opposée à l’arrivée');
+  const top = Math.max(route.y[P.i0], route.y[P.i0 - 1]); assert.ok(top - route.y[i] > 0.7, 'on descend dans la piste');
+  const laps = (route.iEnd - i) * sp / O.L; assert.ok(laps > 1.4 && laps < 1.75, `${laps} tour`);
+  let turn = 0; for (let k = i + 1; k <= route.iEnd; k++) { assert.ok(Math.abs(e(k) - O.AXE) < 0.05); turn += Math.asin(route.tz[k - 1] * route.tx[k] - route.tx[k - 1] * route.tz[k]); } assert.ok(turn > 2.7 * Math.PI, 'à gauche');
+  for (let k = P.ia; k < route.n; k++) { assert.ok(Math.abs(route.y[k] - route.y[k - 1]) < 0.6, `marche à ${k}`); assert.ok(Math.hypot(route.x[k] - route.x[k - 1], route.z[k] - route.z[k - 1]) < sp * 1.05); }
+});
+
+test('vélodrome : ni terrain qui perce, ni maison, ni rue, ni arbre sur la piste ; pelouse au centre', async () => {
+  const { L, route } = await world(), O = route.piste.ring, o = {}, col = new globalThis.THREE.Color(), C = B.Landscape.COVER, p = {};
+  for (let u = 0; u < O.L; u += 3) for (let e = -O.PLAT + 0.1; e < O.W + O.T - 0.6; e += 0.7) { O.at(u, e, p); L.sample(p.x, p.z, o); assert.ok(o.h < p.y - 0.04, `sol à ${(o.h - p.y).toFixed(2)} m de la piste, u ${u} e ${e}`); assert.equal(L.real.batiAt(p.x, p.z), null); }
+  const S = L.real.seg; for (let k = 0; k < S.length; k += 6) for (const t of [0, 0.5, 1]) assert.ok(!O.covers(S[k] + S[k + 2] * t, S[k + 1] + S[k + 3] * t, 0));
+  L.sample((O.box.x0 + O.box.x1) / 2, (O.box.z0 + O.box.z1) / 2, o); L.cover((O.box.x0 + O.box.x1) / 2, (O.box.z0 + O.box.z1) / 2, o, 0, col); assert.equal(o.cover, C.LAWN);
+});
+
+test('le secteur Crupelandt finit avant le vélodrome', async () => {
+  const { route } = await world(), P = route.piste, d = WT.build(PYR.wtData['pr-2026'], WT.lookup('pr-2026'), 20).data, end = d.surfaces.at(-1).endKm;
+  const left = 20000 - end * 1000; assert.ok(left > (route.iEnd - P.i0) * route.spacing + 200 && left < 1300, `${left} m`);
+});
+
 test('sans relevé, rien ne change : le paysage tiré de la graine', async () => {
   const { plain, L } = await world();
-  assert.equal(plain.real, null); assert.ok(L.real); assert.ok(plain.villages.every((v) => !v.real));
+  const { sans } = await world(); assert.equal(sans.piste, null); assert.equal(plain.real, null); assert.ok(L.real); assert.ok(plain.villages.every((v) => !v.real));
   for (const k of ['villages', 'lakes', 'rivers']) assert.notDeepEqual(plain[k].map((q) => q.name || q.x), L[k].map((q) => q.name || q.x), k);
 });

@@ -193,6 +193,7 @@ export class Props {
 
   // aire d'arrivée : podium, tribune, stands, voitures suiveuses et motos après la ligne
   _finish() {
+    if (this.world.anneau) return;      // vélodrome : sur sa pelouse (js/anneau.js)
     const W = this.world, end = W.toS(W.pyrLen), len = this.route.n * this.sp, take = (t, ds, side, off, hw, hd, dyaw, o) => {
       // glisse le long de la route jusqu'à trouver une place plane
       for (let k = 0; k < 9; k++) { const s = end + ds + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 5; if (s > len - 6 || s < 0 || this.inVillage(s)) continue; const p = this.ground(s, side, off); if (Math.abs(p.dy) > 1.4 || this.rail(s, side) || !this.clear(p, hw, hd, off - hd - 0.3)) continue; this.S.add(boxOf(p.x, p.z, p.nx, p.nz, hw, hd)); p.y = Math.max(p.y, p.road - 0.6); return this.put(t, p, Object.assign({ dyaw }, o)); }

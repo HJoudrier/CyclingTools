@@ -30,7 +30,7 @@ export class Site {
   onRoad(x, z, margin = 0.25) { const q = this.route.nearest(x, z, 6, this._n); return q.i >= 0 && q.d < this.halfAt(q.i * this.route.spacing) + margin; }
 
   /** Route déjà parcourue plus tôt (tour suivant, retour) ? Son décor y est déjà. */
-  again(s) { const { dup, n, spacing } = this.route; return !!dup && !!dup[Math.max(0, Math.min(n - 1, Math.round(s / spacing)))]; }
+  again(s) { const { dup, n, spacing, piste } = this.route; if (piste && s > piste.s0 - 8) return true; return !!dup && !!dup[Math.max(0, Math.min(n - 1, Math.round(s / spacing)))]; }
 
   /** Rectangle orienté libre ? (route et ses autres passages, eau, bâtiments déjà posés) ; margin : distance au bord de la route. */
   free(b, margin = 0.4, gap = 0.3) {

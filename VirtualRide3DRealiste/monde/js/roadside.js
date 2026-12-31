@@ -22,6 +22,7 @@ import { buildVillage } from './village-build.js';
 import { RealTown, planStreet, buildStreet, streetLights } from './village-real.js';
 import { rail, bridge, stand } from './build-lines.js';
 import './slopes.js';
+import { OpenTrack } from './anneau.js';
 import { M, KINDS, hash2 } from './build-kit.js';
 import { truss } from './props-kit.js';
 import { chimneyTops } from './build-house.js';
@@ -47,6 +48,7 @@ export class Roadside {
     const site = new Site({ L, route, path: world.path, halfAt: (s) => world.halfAt(s), ground: (x, z) => slopes.ground(x, z) });
     this.decor = { site, signs, plans: [], stream: new Stream(E, this.group, buildMaterial(E, o), world.budget), batch: new PropBatch(E, buildMaterial(E, o), signs) };
     if (L.real) this.town = new RealTown(L.real, site, this.decor.stream, signs);
+    if (route.piste) world.anneau = new OpenTrack(world, this);      // arrivée sur un vélodrome en plein air
     for (const v of L.villages || []) this._village(v);
     this._lines();
     this._race();
@@ -109,7 +111,7 @@ export class Roadside {
   // arche gonflable (deux jambes, traverse, haubans lestés) ou portique d'arrivée en treillis ; o : { cell, color }
   _arch(s, key) {
     if (!this._fresh('arches', s, 12)) return;
-    const S = this.decor.site, W = this.world, p = S.at(s, 0), half = W.halfAt(s) + 0.95, cell = this.decor.signs.arches[key], col = ARCH[key];
+    const S = this.decor.site, W = this.world, A = W.anneau && key === 'arrivee' ? W.anneau.gate() : null, p = A ? A.p : S.at(s, 0), half = A ? A.half : W.halfAt(s) + 0.95, cell = this.decor.signs.arches[key], col = ARCH[key];
     this.decor.stream.add({ x: p.x, y: p.y + 3, z: p.z, r: half + 3, near: 70, far: 900, parts: [(g) => {
       g.push().place(p.x, p.y, p.z, -p.tx, -p.tz);          // face aux coureurs qui arrivent
       const banner = (w, y, z) => { const h = w / cell.ratio; for (const k of [1, -1]) g.sign(cell, [-k * w / 2, y, k * z], [k * w / 2, y, k * z], [-k * w / 2, y + h, k * z], 0.5); return h; };
@@ -174,7 +176,7 @@ export class Roadside {
         if (this._open(s, side)) for (let j = 0; j < 2; j++) { const h = hash2(k * 4 + j * 2 + (side > 0 ? 1 : 0), seed + Math.round(line)); if (d > 300 && h > 0.7) continue; const c = S.at(s + 0.4 + 1.5 * hash2(k, j + seed), side * (W.halfAt(s) + 1.15 + j * 0.65)); if (this._stand(c)) this.crowd.push({ x: c.x, y: c.y, z: c.z, yaw: Math.atan2(c.nx, c.nz) + (h - 0.5) * 0.6, up: (h * 13) % 1 < 0.4 }); }
       }
     };
-    barriers(W.toS(Math.max(0, W.pyrLen - 1000)), Math.min(end + 28, W.route.n * W.route.spacing - 4), end);
+    barriers(W.toS(Math.max(0, W.pyrLen - 1000)), W.anneau ? W.route.piste.s0 - 3 : Math.min(end + 28, W.route.n * W.route.spacing - 4), end);
     for (const s of P.sprints) barriers(s - 200, s + 20, s);
     // public au sommet des côtes classées : par grappes, dense sur les deux derniers kilomètres des grands cols
     for (const k of P.koms) {
