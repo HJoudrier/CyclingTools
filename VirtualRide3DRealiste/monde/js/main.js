@@ -1,7 +1,7 @@
 /* Virtual Ride 3D Réaliste — démarrage de la vue : moteur, monde, caméras, coureurs ; pilotée par PaceYourRide (index.html?pyr, dans le
    cadre de l'écran de course ou une fenêtre à part : js/bridge.js), ou seule en démonstration (index.html : un parcours d'exemple de
    Bike3D et un petit peloton qui roule tout seul). Paramètres de l'adresse : q=mobile|portable|moyenne|haute|ultra (qualité), demo=marmottes|hc|campagne,
-   hud=1 (compteur), stats=1 (images par seconde et temps de chaque passe), bench=1 (banc d'essai de la carte graphique, 10 s après le départ), vr=1 (partie au casque), mv=0 ou 1 (casque : jamais, ou toujours, les deux yeux en une passe), ton=pr|giro… (couleurs d'une épreuve), cam=chase|tv|heli|rider|roadside|drone|auto, hour=14.5, wx=pluie|orage|neige|nuageux. */
+   hud=1 (compteur), stats=1 (images par seconde et temps de chaque passe), bench=1 (banc d'essai de la carte graphique, 10 s après le départ), vr=1 (partie au casque), casque=1 (vue rechargée au passage en VR), mv=1 (casque : les deux yeux en une passe, à l'essai), ton=pr|giro… (couleurs d'une épreuve), cam=chase|tv|heli|rider|roadside|drone|auto, hour=14.5, wx=pluie|orage|neige|nuageux. */
 import * as THREE from 'three';
 import { createEngine } from './lite.js';
 import { QUALITY, chooseQuality, headsetQuality, readDevice } from './quality.js';
@@ -24,7 +24,7 @@ import { Bridge } from './bridge.js';
 import { Demo } from './demo.js';
 import { Pad } from './input.js';
 import { Sound } from './sound.js';
-import { VRView } from './vr.js';
+import { VRView, againUrl } from './vr.js';
 import { Profiler, prepareShaders, bench } from './perf.js';
 import { HALL } from './quality.js';
 import { Velodrome } from './velodrome.js';
@@ -74,6 +74,10 @@ const App = {
     canvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
       this.ready = false;
+      // au casque, il ne resterait que du noir : on en sort. Reprise par le passage en VR lui-même, la vue se recharge, prête pour lui
+      const again = this.vr && this.vr.entering ? againUrl(location.href) : null;
+      if (this.vr) this.vr.exit();
+      if (again) { location.replace(again); return; }
       this.fail('L\'affichage 3D a été interrompu par l\'appareil.');
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'ld-again'; b.textContent = 'Recharger la vue';

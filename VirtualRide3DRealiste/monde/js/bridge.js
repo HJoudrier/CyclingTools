@@ -82,6 +82,7 @@ export class Bridge {
     this.me = null;
     this.hudOn = /[?&]hud=1/.test(location.search) || !this.embedded;
     this.soundOn = !this.embedded;
+    this.again = /[?&]casque=1/.test(location.search);         // vue rechargée au passage en VR (js/vr.js, againUrl) : elle y revient dès qu'elle est prête
     this.list = [];
     this.film = null;                                          // le film de l'arrivée, quand il passe
     this.arrival = new Arrival(this.filmRules());
@@ -124,6 +125,7 @@ export class Bridge {
 
   status(extra) {
     const d = this.app.director;
+    if (this.again && this.ready && this.app.vr.supported) { this.again = false; this.armVR(true); }
     this.post(Object.assign({ type: 'status', state: this.ready ? 'ready' : 'building', seed: this.seed, cam: d ? d.index : 0, cams: d ? d.list : [], camId: d ? d.id : '', camLock: !!d && d.hand.locked, camMoved: !!d && d.hand.moved, sound: this.soundOn, playing: this.app.sound.playing, vr: this.app.vr.supported }, extra || {}));
   }
 

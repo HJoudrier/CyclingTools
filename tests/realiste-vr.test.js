@@ -148,3 +148,50 @@ test('casque : la mesure du temps de la carte graphique se tait quand elle est i
   D.begin(); assert.equal(q, 1); D.end(); D.wait.length = 0;
   D.blind = true; D.begin(); assert.equal(q, 1); D.update(0.0139); assert.ok(Math.abs(D.ms - 13.9) < 1e-9);
 });
+
+/** Un passage en VR sans navigateur : le strict nécessaire de WebXR et du moteur. o.compat : ce que fait makeXRCompatible. */
+async function headset(o, run) {
+  const { VRView } = await imp('vr.js'), keep = ['navigator', 'XRWebGLLayer'].map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]);
+  const s = Object.assign(new EventTarget(), { ended: 0, q: [], inputSources: [], updateRenderState() {}, requestReferenceSpace: async () => new EventTarget(), requestAnimationFrame(f) { this.q.push(f); }, async end() { this.ended++; this.dispatchEvent(new Event('end')); } });
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { xr: { isSessionSupported: async () => true, requestSession: async () => s } } });
+  Object.defineProperty(globalThis, 'XRWebGLLayer', { configurable: true, value: class { constructor() { Object.assign(this, { framebuffer: {}, framebufferWidth: 20, framebufferHeight: 10 }); } getViewport() { return { x: 0, y: 0, width: 10, height: 10 }; } } });
+  try {
+    const said = [], app = { ready: true, sound: { hush() {} }, toast: (t) => said.push(t), step() {}, driver: null };
+    app.engine = { Q: { lite: 1, vrPx: 1e6 }, setStereo() {}, renderer: { setRenderTargetFramebuffer() {} }, gl: { lost: false, isContextLost() { return this.lost; }, makeXRCompatible: async () => o.compat && o.compat(app) } };
+    const V = app.vr = new VRView(app); V._panels = () => {}; V.toast = () => {};
+    await new Promise((r) => setTimeout(r, 0));
+    await run({ V, s, app, said, frame: (t) => s.q.shift()(t, { getViewerPose: () => ({ views: [{}] }) }) });
+  } finally { for (const [k, d] of keep) if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; }
+}
+
+test('casque : si l\'appareil reprend la carte graphique au passage en VR, on ressort au lieu de rester dans le noir', async () => {
+  for (const compat of [(a) => { a.ready = false; }, (a) => { a.engine.gl.lost = true; }]) await headset({ compat }, async ({ V, s }) => {
+    assert.equal(await V.enter({ quiet: true }), false); assert.equal(V.on, false); assert.equal(s.ended, 1); assert.equal(V.entering, false);
+  });
+});
+
+test('casque : une erreur qui revient à chaque image fait sortir du casque, avec sa raison ; une erreur isolée, non', async () => {
+  await headset({}, async ({ V, s, app, said, frame }) => {
+    assert.equal(await V.enter(), true); assert.equal(V.on, true);
+    const error = console.error; console.error = () => {};
+    try {
+      let bad = true; app.step = () => { if (bad) throw new Error('panne'); };
+      for (let i = 0; i < 5; i++) frame(100 + i * 14);
+      bad = false; frame(200); assert.equal(V.on, true, 'la course reprend');
+      bad = true; for (let i = 0; i < 100 && s.q.length && V.on; i++) frame(300 + i * 14);
+      assert.equal(V.on, false); assert.equal(s.ended, 1); assert.match(said.join(), /panne/);
+    } finally { console.error = error; }
+  });
+});
+
+test('casque : la passe unique, jamais essayée sur un vrai casque, ne sert que sur demande (mv=1)', async () => {
+  const { LiteEngine } = await imp('lite.js'), had = Object.getOwnPropertyDescriptor(globalThis, 'location');
+  const asked = (search) => { Object.defineProperty(globalThis, 'location', { configurable: true, value: { search } }); let n = 0; LiteEngine.prototype._startMultiview.call({ gl: { getExtension() { n++; return null; } } }); return n > 0; };
+  try { assert.equal(asked('?pyr&vr=1'), false); assert.equal(asked('?mv=0'), false); assert.equal(asked('?mv=1'), true); } finally { if (had) Object.defineProperty(globalThis, 'location', had); else delete globalThis.location; }
+});
+
+test('casque : après une carte graphique reprise au passage en VR, la vue se recharge une seule fois, prête pour le casque', async () => {
+  const { againUrl } = await imp('vr.js');
+  const u = new URL(againUrl('https://x.fr/monde/index.html?pyr')); assert.equal(u.searchParams.get('vr'), '1'); assert.equal(u.searchParams.get('casque'), '1'); assert.ok(u.searchParams.has('pyr'));
+  assert.equal(againUrl(u.href), null);
+});
