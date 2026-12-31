@@ -4,7 +4,7 @@ Ce que l'on raconte d'un lieu quand la course y arrive. Le titre est le nom du l
 
 ## la trouée d'Arenberg
 - C Une ligne droite au milieu de la forêt, et des pavés posés n'importe comment. On y entre à soixante à l'heure, et on prie.
-- M C'est Jean Stablinski qui a fait découvrir cet endroit à la course. Il avait travaillé au fond de la mine, juste en dessous.
+- [pr] M C'est Jean Stablinski qui a fait découvrir cet endroit à la course. Il avait travaillé au fond de la mine, juste en dessous.
 - C On ne gagne pas la course ici. Mais on peut la perdre, et pour de bon.
 - R! Quel bruit ! Quel vacarme ! Le public est massé derrière les barrières, tout le long de la forêt !
 
@@ -37,12 +37,12 @@ Ce que l'on raconte d'un lieu quand la course y arrive. Le titre est le nom du l
 
 ## le Paterberg
 - C Quatre cents mètres à peine, mais des pentes à vingt pour cent. C'est violent.
-- M C'est un agriculteur du coin qui a fait paver cette rampe, pour voir passer la course devant chez lui.
+- [rvv] M C'est un agriculteur du coin qui a fait paver cette rampe, pour voir passer la course devant chez lui.
 - C Certains cherchent la rigole, sur le côté. Les plus forts restent sur les pavés.
 
 ## le Koppenberg
 - C Si celui de devant met pied à terre, tout le monde met pied à terre. Il faut passer dans les premiers.
-- M En dix-neuf cent quatre-vingt-sept, la voiture du directeur de course a roulé sur le vélo d'un coureur, ici même. On n'y est pas revenu pendant des années.
+- [rvv] M En dix-neuf cent quatre-vingt-sept, la voiture du directeur de course a roulé sur le vélo d'un coureur, ici même. On n'y est pas revenu pendant des années.
 - R! On voit des coureurs à pied, le vélo sur l'épaule ! Des pavés mouillés, et c'est fini !
 
 ## le mur de Grammont
@@ -73,7 +73,7 @@ Ce que l'on raconte d'un lieu quand la course y arrive. Le titre est le nom du l
 
 ## Monte Sante Marie
 - C Le secteur le plus dur de la journée. Plus de onze kilomètres, des bosses, des descentes, et nulle part où se reposer.
-- M Ce secteur porte le nom de Fabian Cancellara, trois fois vainqueur de la course.
+- [strade] M Ce secteur porte le nom de Fabian Cancellara, trois fois vainqueur de la course.
 
 ## San Martino in Grania
 - C C'est long, et ça se termine par une montée en lacets. On y perd beaucoup de monde.
@@ -85,7 +85,7 @@ Ce que l'on raconte d'un lieu quand la course y arrive. Le titre est le nom du l
 - C Une descente, puis une bosse très raide sur la terre. Le vrai tremplin vers l'arrivée.
 
 ## le Cauberg
-- M La montée la plus célèbre des Pays-Bas. Quatre victoires ici pour Philippe Gilbert, et un titre de champion du monde.
+- [amstel] M La montée la plus célèbre des Pays-Bas. Quatre victoires ici pour Philippe Gilbert, et un titre de champion du monde.
 - C Ça monte en virage, au sortir de la ville. On prend de l'élan en bas, et on ne lâche plus rien.
 
 ## le Keutenberg
@@ -124,7 +124,7 @@ Ce que l'on raconte d'un lieu quand la course y arrive. Le titre est le nom du l
 - M Le Poggio, ses serres, ses virages, et la ville en contrebas. On retient son souffle.
 
 ## le passo del Turchino
-- M Un tunnel, et de l'autre côté, la mer. En dix-neuf cent quarante-six, Fausto Coppi y est passé tout seul, très loin devant les autres.
+- [msr] M Un tunnel, et de l'autre côté, la mer. En dix-neuf cent quarante-six, Fausto Coppi y est passé tout seul, très loin devant les autres.
 
 ## la Madonna del Ghisallo
 - M Tout en haut, la petite chapelle de la patronne des cyclistes. On y trouve les vélos et les maillots des champions.
@@ -137,9 +137,9 @@ Ce que l'on raconte d'un lieu quand la course y arrive. Le titre est le nom du l
 - C Les trois derniers kilomètres sont les plus durs. Et la descente vers la vallée est superbe, mais dangereuse.
 
 ## le col du Tourmalet
-- M Le géant des Pyrénées, au programme depuis dix-neuf cent dix. Aucun autre col n'a été autant franchi par le Tour.
+- [tdf] M Le géant des Pyrénées, au programme depuis dix-neuf cent dix. Aucun autre col n'a été autant franchi par le Tour.
 - C Deux mille cent quinze mètres d'altitude. En haut, l'air se fait rare.
-- M C'est au pied de ce col qu'Eugène Christophe a réparé lui-même sa fourche, dans une forge. Une autre époque !
+- [tdf] M C'est au pied de ce col qu'Eugène Christophe a réparé lui-même sa fourche, dans une forge. Une autre époque !
 
 ## le col d'Aspin
 - M Une forêt de sapins, des vaches sur la route, et un panorama magnifique.
@@ -153,7 +153,7 @@ Ce que l'on raconte d'un lieu quand la course y arrive. Le titre est le nom du l
 
 ## Hautacam
 - C Une montée sans aucun rythme. Ça change de pente tous les cent mètres.
-- M Un sommet pyrénéen où le Tour s'est souvent joué.
+- [tdf] M Un sommet pyrénéen où le Tour s'est souvent joué.
 
 ## Superbagnères
 - C Une longue ascension, dans la vallée du Lys. Les lacets de la fin font très mal.
@@ -172,7 +172,7 @@ Ce que l'on raconte d'un lieu quand la course y arrive. Le titre est le nom du l
 - R! Le virage des Hollandais ! Tout est orange, il y a de la fumée partout, je ne vois plus la route !
 
 ## le col du Galibier
-- M Deux mille six cent quarante-deux mètres. Un monument, au sens propre : celui d'Henri Desgrange, le père du Tour.
+- [tdf] M Deux mille six cent quarante-deux mètres. Un monument, au sens propre : celui d'Henri Desgrange, le père du Tour.
 - C Après Plan Lachat, c'est un autre monde. La pente se dresse, et l'altitude fait le reste.
 
 ## le col du Télégraphe
@@ -200,7 +200,7 @@ Ce que l'on raconte d'un lieu quand la course y arrive. Le titre est le nom du l
 - C Une petite route, très raide, à travers les alpages. On ne s'y attend pas, et on explose.
 
 ## la montée de La Plagne
-- M En dix-neuf cent quatre-vingt-sept, Stephen Roche s'est effondré ici après la ligne, sous oxygène. Il avait sauvé son Tour.
+- [tdf] M En dix-neuf cent quatre-vingt-sept, Stephen Roche s'est effondré ici après la ligne, sous oxygène. Il avait sauvé son Tour.
 
 ## le col de Sarenne
 - C Une route étroite et cabossée. Du vrai cyclisme de montagne.
@@ -218,7 +218,7 @@ Ce que l'on raconte d'un lieu quand la course y arrive. Le titre est le nom du l
 - M Regardez cette route accrochée à la falaise, au-dessus de la vallée du Rhône. Quel spectacle !
 
 ## le ballon d'Alsace
-- M Le tout premier sommet de l'histoire du Tour, en dix-neuf cent cinq.
+- [tdf] M Le tout premier sommet de l'histoire du Tour, en dix-neuf cent cinq.
 
 ## le Grand Ballon
 - M Le point culminant des Vosges.
@@ -236,14 +236,14 @@ Ce que l'on raconte d'un lieu quand la course y arrive. Le titre est le nom du l
 - C C'est court, c'est étroit, et ça casse les trains de sprinteurs.
 
 ## le col d'Èze
-- M Le balcon de la Méditerranée. Souvent le dernier mot de la course au soleil.
+- [pn] M Le balcon de la Méditerranée. Souvent le dernier mot de la course au soleil.
 
 ## le port d'Envalira
 - M Le plus haut col routier des Pyrénées, à plus de deux mille quatre cents mètres.
 
 ## le colle delle Finestre
 - C Les huit derniers kilomètres ne sont pas goudronnés. De la terre, des lacets, et neuf pour cent de moyenne.
-- M Un monument du Tour d'Italie. Ici, on a vu des maillots roses changer d'épaules.
+- [giro] M Un monument du Tour d'Italie. Ici, on a vu des maillots roses changer d'épaules.
 
 ## le passo del Mortirolo
 - M Le nom qui fait trembler le peloton. Une statue de Marco Pantani se dresse au bord de la route.
@@ -260,7 +260,7 @@ Ce que l'on raconte d'un lieu quand la course y arrive. Le titre est le nom du l
 - M Des parois de roche immenses tout autour. Bienvenue dans les Dolomites !
 
 ## le Blockhaus
-- M C'est ici qu'un jeune Belge a gagné sa première étape de montagne, en dix-neuf cent soixante-sept. Il s'appelait Eddy Merckx.
+- [giro] M C'est ici qu'un jeune Belge a gagné sa première étape de montagne, en dix-neuf cent soixante-sept. Il s'appelait Eddy Merckx.
 - C Les dix derniers kilomètres dépassent les neuf pour cent. Un calvaire.
 
 ## le muro di Ca' del Poggio
@@ -290,7 +290,7 @@ Ce que l'on raconte d'un lieu quand la course y arrive. Le titre est le nom du l
 - C Ça commence par cinq kilomètres à plus de onze pour cent. Bon courage !
 
 ## Willunga Hill
-- M Les vignobles d'un côté, l'océan de l'autre. Richie Porte y a gagné six années de suite.
+- [tdu] M Les vignobles d'un côté, l'océan de l'autre. Richie Porte y a gagné six années de suite.
 
 ## le Jebel Hafeet
 - M Une route large comme une autoroute, qui serpente dans le désert.

@@ -27,6 +27,16 @@ Tout ce que disent les commentateurs de la Course 3D est ici, et le jeu lit ces 
 - `M` le meneur, `C` la consultante, `R` le reporter à moto (au centre de la piste, au vélodrome). Un `!` après la lettre : ton de l'action, débit plus rapide.
 - Une phrase finit par un point, et ses nombres sont écrits en toutes lettres. Pas de nom de coureur : les phrases sont enregistrées d'avance.
 
+## Réservée à une course
+
+Une anecdote sur une course précise (son histoire, ses maillots, ses vainqueurs) ne se raconte que pendant cette course. Son identifiant se met entre crochets devant l'échange ; il peut y en avoir plusieurs, séparés par une espace :
+
+```
+- [tdf] M Pourquoi un maillot jaune ? Parce que le journal qui organisait le Tour était imprimé sur du papier jaune.
+```
+
+Les identifiants sont ceux du calendrier (`Commun/donnees/world-tour/index.js`) : `tdf` Tour de France, `giro` Tour d'Italie, `vuelta` Tour d'Espagne, `pr` Paris – Roubaix, `rvv` Tour des Flandres, `lbl` Liège – Bastogne – Liège, `msr` Milan – San Remo, `lomb` Tour de Lombardie… Sur un autre parcours, un fichier GPX par exemple, ces échanges ne se disent jamais. La marque ne change pas la voix : rien à réenregistrer.
+
 ## Au féminin
 
 Dans une course de femmes, une réplique qui parle « des coureurs » est remplacée par celle de `feminin.md`. Chaque paire donne la phrase d'origine, **mot pour mot**, puis sa version au féminin sur une ligne décalée :

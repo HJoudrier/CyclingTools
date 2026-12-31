@@ -1,7 +1,7 @@
 /* Virtual Ride 3D Réaliste — le parcours lu d'avance pour les commentateurs (calcul pur, testé sous Node) : montées, descentes et secteurs, avec leur
    nom quand ils sont connus (commentaires/lieux-*.md, reconnus à leurs coordonnées : le pied, puis le sommet, dans ce sens), leur longueur, leur
    pente, leur dénivelé et leur profil ; puis les phrases qui les annoncent. RaceReader (js/commentary-core.js) les dit au passage de la course. */
-import { SCENES, PLACES, near } from './commentary-lines.js';
+import { SCENES, PLACES, near, scenesFor } from './commentary-lines.js';
 
 const STEP = 25;           // m : pas du profil
 const RAD = Math.PI / 180, R = 6371008.8;
@@ -155,9 +155,9 @@ export function announce(x, dist, voice) {
   return K.filter(Boolean);
 }
 
-/** À l'entrée ; told : l'annonce a été faite. */
-export function enter(x, told, voice) {
-  const tale = x.name && has('recit|' + x.name), foot = x.name && has('pied|' + x.name);
+/** À l'entrée ; told : l'annonce a été faite ; race : l'épreuve disputée (un récit peut être réservé à une autre). */
+export function enter(x, told, voice, race) {
+  const tale = x.name && scenesFor('recit|' + x.name, race).length ? 'recit|' + x.name : null, foot = x.name && has('pied|' + x.name);
   const K = [foot || (x.type === 'montee' ? (x.cat === null ? (x.name && !told ? has('annonce|' + x.name) : null) : 'col.pied.' + Math.max(0, Math.min(4, x.cat))) : x.kind === 'chemin' ? 'gravier' : 'paves')];
   if (!told && !x.again) K.push(...(foot || x.type === 'secteur' || x.cat !== null || x.name ? facts(x, voice) : []));
   if (tale) K.push(tale); else if (x.type === 'montee' && K[0]) K.push(told || !looks(x).length ? ((x.cat === null ? x.gain >= 350 : x.cat <= 2) ? 'col.dur.avis' : 'col.facile.avis') : looks(x)[0]);

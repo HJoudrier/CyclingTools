@@ -877,20 +877,20 @@ Ce que disent les commentateurs quand il se passe quelque chose, ou quand il ne 
 - M Pour ceux qui nous rejoignent, vous n'avez rien manqué. Le meilleur est à venir.
 
 ## calme.savoir
-- M Le premier Tour de France est parti en dix-neuf cent trois. Ils étaient soixante au départ.
+- [tdf] M Le premier Tour de France est parti en dix-neuf cent trois. Ils étaient soixante au départ.
   C Et vingt et un à l'arrivée. Avec des étapes de plus de quatre cents kilomètres !
-- M Pourquoi un maillot jaune ? Parce que le journal qui organisait le Tour était imprimé sur du papier jaune.
-- M En Italie, le maillot de leader est rose.
+- [tdf] M Pourquoi un maillot jaune ? Parce que le journal qui organisait le Tour était imprimé sur du papier jaune.
+- [giro] M En Italie, le maillot de leader est rose.
   C Pour la même raison : c'est la couleur du journal qui a créé la course.
-- C Le maillot à pois du meilleur grimpeur date de dix-neuf cent soixante-quinze. À l'époque, on trouvait ça très laid !
-- M Le maillot vert récompense le classement par points. Il existe depuis dix-neuf cent cinquante-trois.
+- [tdf] C Le maillot à pois du meilleur grimpeur date de dix-neuf cent soixante-quinze. À l'époque, on trouvait ça très laid !
+- [tdf] M Le maillot vert récompense le classement par points. Il existe depuis dix-neuf cent cinquante-trois.
 - C On appelle lanterne rouge le dernier du classement, comme la lampe à l'arrière des trains.
-- M Liège, Bastogne, Liège est la plus vieille des grandes classiques. On la surnomme la Doyenne.
-- M L'enfer du Nord, ce n'était pas pour les pavés, au départ. C'était pour les paysages détruits par la guerre, en dix-neuf cent dix-neuf.
-- C À Roubaix, le vainqueur ne reçoit pas une coupe. Il reçoit un pavé, et il doit le porter à bout de bras !
-- M Milan, San Remo, c'est près de trois cents kilomètres. La plus longue des grandes classiques.
+- [lbl] M Liège, Bastogne, Liège est la plus vieille des grandes classiques. On la surnomme la Doyenne.
+- [pr] M L'enfer du Nord, ce n'était pas pour les pavés, au départ. C'était pour les paysages détruits par la guerre, en dix-neuf cent dix-neuf.
+- [pr] C À Roubaix, le vainqueur ne reçoit pas une coupe. Il reçoit un pavé, et il doit le porter à bout de bras !
+- [msr] M Milan, San Remo, c'est près de trois cents kilomètres. La plus longue des grandes classiques.
   C Et tout se joue dans les dix dernières minutes. Quelle folie.
-- C Longtemps, les dérailleurs ont été interdits sur le Tour. On les a acceptés en dix-neuf cent trente-sept.
+- [tdf] C Longtemps, les dérailleurs ont été interdits sur le Tour. On les a acceptés en dix-neuf cent trente-sept.
 - M Un vélo de course ne peut pas peser moins de six kilos huit cents. C'est le règlement.
   C Certains mécaniciens doivent même ajouter du poids !
 - C Une bordure, c'est quand le vent souffle de côté. On se met en éventail, et ceux qui n'ont pas de place sont perdus.
@@ -900,7 +900,7 @@ Ce que disent les commentateurs quand il se passe quelque chose, ou quand il ne 
 - M Une montée hors catégorie, qu'est-ce que c'est exactement ?
   C Une montée trop longue ou trop raide pour être classée avec les autres. Tout simplement.
 - C Sucer les roues, avoir la giclette, frotter : le peloton a son propre langage.
-- M Le Tour de Lombardie se court en octobre.
+- [lomb] M Le Tour de Lombardie se court en octobre.
   C La course des feuilles mortes. C'est très beau, et un peu triste aussi, car la saison se termine.
 - C Une coureuse ou un coureur de haut niveau a un cœur très lent au repos. Quarante battements par minute, parfois moins.
 - M Pourquoi se rasent-ils les jambes ?

@@ -133,6 +133,37 @@ test('commentaires : textes lus dans commentaires/*.md — nombres en toutes let
   assert.deepEqual(L.sections('# t\n## a.b\ntexte libre\n- M! Un !\n  C Deux.\n- R Trois.'), [['a.b', [['M! Un !', 'C Deux.'], ['R Trois.']]]]);
 });
 
+test('commentaires : une anecdote sur une course ne se raconte que pendant cette course', async () => {
+  const L = await imp('commentary-lines.js'), { Booth, RaceReader } = await imp('commentary-core.js'), C = await imp('commentary-course.js'), text = (ex) => ex.map((r) => r.text).join(' ');
+  assert.deepEqual(L.sections('## a\n- [tdf giro] M Un.\n  C Deux.\n- C Trois.')[0][1].map((ex) => [[...ex], ex.races]), [[['M Un.', 'C Deux.'], ['tdf', 'giro']], [['C Trois.'], undefined]]);
+  // chaque marque est une épreuve du calendrier ; une phrase qui nomme une course, ou un épisode de son histoire, en porte une
+  require('../Commun/donnees/world-tour/index.js');
+  const ids = new Set(Object.values(globalThis.PYR.wtIndex.saisons).flat().map((r) => r.id)), all = Object.values(L.SCENES).flat();
+  for (const ex of all) {
+    for (const r of ex.races || []) assert.ok(ids.has(r), 'épreuve inconnue : ' + r);
+    if (/\b(le|du|au|son) Tour\b|Tour d[e']|Giro|Vuelta|maillots? (jaune|rose|vert|à pois)|Roubaix, le vainqueur|enfer du Nord|San Remo|Liège|dix-neuf cent/.test(text(ex))) assert.ok(ex.races, 'à quelle course cette phrase est-elle réservée ? ' + text(ex));
+  }
+  // une heure de calme : le maillot jaune au Tour seulement, et jamais l'anecdote d'une autre course
+  const hear = (race) => {
+    let x = 11; const B = new Booth(() => (x = (x * 16807) % 2147483647) / 2147483647), sit = { run: true, big: true, field: 20, front: 0, gap: 0, grade: 0, left: 50000, race }, said = new Set();
+    for (let t = 0; t < 40000; t += 1) { const q = B.next(t, false, sit, { quiet: ['calme.savoir', 'recit|le col du Tourmalet'] }); if (q) said.add(q.lines[0].id); }
+    return all.filter((ex) => said.has(ex[0].id));
+  };
+  const jaune = (l) => l.some((ex) => /maillot jaune/.test(text(ex)));
+  assert.ok(jaune(hear('tdf')));
+  for (const race of ['pr', 'giro', '', undefined]) { const l = hear(race); assert.ok(l.length > 10); assert.ok(!jaune(l), String(race)); for (const ex of l) assert.ok(!ex.races || ex.races.includes(race), race + ' : ' + text(ex)); }
+  // le lecteur transmet l'épreuve ; un lieu dont le seul récit est réservé à une autre course garde un avis sur la montée
+  const c = await course({ road: { race: 'giro' } }); c.step(2); assert.equal(c.R.sit.race, 'giro'); assert.ok(RaceReader);
+  const p = L.PLACES.find((q) => q.name === 'le ballon d\'Alsace'), x = C.roadbook({ pts: track(p), length: 0, toS: (d) => d, koms: [], sectors: [] }).items[0];
+  assert.ok(C.enter(x, true, 'meneur', 'tdf').includes('recit|' + p.name)); const K = C.enter(x, true, 'meneur', 'dauph'); assert.ok(!K.includes('recit|' + p.name)); assert.ok(K.some((k) => /^col\..*avis$/.test(k)), K.join(' '));
+});
+
+test('commentaires : l\'épreuve disputée est celle du monde affiché', async () => {
+  const { Commentary } = await imp('commentary.js'), { T } = stage(Commentary), W = { opts: { epreuve: 'pr' }, points: {}, pyrLen: 1000, toS: (d) => d, sectors: [], atmo: { state: 'soleil', wind: { length: () => 0 } }, path: { sample: () => ({ grade: 0 }) } };
+  const app = { world: W, driver: { list: [], t: 0 } }, scape = { ctxt: { village: 0 }, crowd: { x: 0 } };
+  assert.equal(T._read(app, scape).race, 'pr'); W.opts = {}; assert.equal(T._read(app, scape).race, '');
+});
+
 /** Tracé de théâtre : 5 km de plat vers le nord, la montée du lieu (tout droit), puis `after` m ; back : dans l'autre sens. */
 function track(p, after = 5000, back = false) {
   const M = 1 / 111195, mid = Math.cos(p.a[0] * Math.PI / 180), d = Math.hypot(p.b[0] - p.a[0], (p.b[1] - p.a[1]) * mid) / M, u = [(p.b[0] - p.a[0]) / d, (p.b[1] - p.a[1]) / d], k = p.len / d, out = [], up = p.len * (p.avg || 0) / 100;
