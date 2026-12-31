@@ -74,7 +74,7 @@ Elles décrivent aussi la route qui vient (`js/commentary-course.js`) : programm
 
 Environ 620 cols, côtes, monts, secteurs pavés et chemins des courses du World Tour sont connus par leur nom. Ils sont reconnus à leurs coordonnées (pied, puis sommet, dans ce sens) : une sortie personnelle qui passe par l'Alpe d'Huez l'entend donc nommée aussi. Les autres montées sont décrites sans nom, d'après le tracé.
 
-**Tous les textes sont dans [`commentaires/`](commentaires/LISEZMOI.md)**, en fichiers Markdown lus par le jeu : la course, le parcours, les tableaux de lieux et leurs récits. Les phrases sont enregistrées d'avance (`sons/voix/`) et chargées au moment où elles servent ; elles ne citent donc pas les noms des coureurs. Après un changement de texte, lancer `tools/voix.py` (voix de synthèse Supertonic 3), qui enregistre ce qui manque.
+**Tous les textes sont dans [`commentaires/`](commentaires/LISEZMOI.md)**, en fichiers Markdown lus par le jeu : la course, le parcours, les tableaux de lieux et leurs récits. Les phrases sont enregistrées d'avance (`sons/voix/`) et chargées au moment où elles servent ; elles ne citent donc pas les noms des coureurs. Après un changement de texte, lancer `tools/voix.py` (voix de synthèse Gemini 3.8 Flash TTS, service payant), qui enregistre ce qui manque, avec un ton propre à chaque situation.
 
 ## Ordre des passes
 

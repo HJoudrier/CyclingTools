@@ -28,12 +28,12 @@ Tous sous [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (domaine
 
 ## Commentateurs (`voix/`)
 
-Voix de synthèse ([Supertonic 3](https://github.com/supertone-inc/supertonic), Supertone Inc.), textes de `commentaires/`, enregistrées par `tools/voix.py`. Ce ne sont pas les voix de commentateurs réels.
+Voix de synthèse ([Gemini 3.8 Flash TTS](https://ai.google.dev/gemini-api/docs/speech-generation), Google), textes de `commentaires/`, enregistrées par `tools/voix.py`. Ce ne sont pas les voix de commentateurs réels.
 
-| Rôle | Voix du modèle (numéro) |
+| Rôle | Voix du modèle |
 |---|---|
-| meneur | 5 |
-| consultante | 1 |
-| reporter à moto | 7, filtrée comme une radio |
+| meneur | Sadachbia |
+| consultante | Gacrux |
+| reporter à moto | Zubenelgenubi, filtrée comme une radio |
 
-Le code de Supertonic est sous licence MIT ; le modèle est sous [licence OpenRAIL-M](https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE), qui interdit certains usages (à lire avant une autre utilisation des voix). Le modèle n'est pas dans ce dépôt : seuls les enregistrements y sont.
+Elles sont produites par un service payant de Google, dont les conditions d'utilisation s'appliquent. Seuls les enregistrements sont dans ce dépôt.
