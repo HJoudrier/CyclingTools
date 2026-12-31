@@ -1,7 +1,8 @@
 /* Bike3D — génération procédurale du paysage autour de la route :
    relief, falaises, rivières, lacs, occupation du sol (prés, champs, forêts, alpages, neige).
    Le relief est inventé (bruit procédural sur un versant ajusté aux altitudes de la route) ; rivières, lacs, villages et
-   végétation sont tirés de la graine. */
+   végétation sont tirés de la graine. Avec un paysage réel (opts.real, reel.js), tout cela vient des relevés ; la graine ne garde que les
+   détails (cultures, essences, façades). */
 (function (root) {
   'use strict';
   const B3D = root.B3D = root.B3D || {};
@@ -16,7 +17,8 @@
 
   const COVER = {
     SHOULDER: 0, MEADOW: 1, FOREST: 2, FIELD: 3, ROCK: 4, ALPINE: 5, SNOW: 6, SAND: 7, BED: 8, HEDGE: 9, VILLAGE: 10,
-    VINEYARD: 11, ORCHARD: 12, GARRIGUE: 13, HEATH: 14, WETLAND: 15
+    VINEYARD: 11, ORCHARD: 12, GARRIGUE: 13, HEATH: 14, WETLAND: 15,
+    STREET: 16, YARD: 17, LAWN: 18      // paysage réel : rue ou chemin voisin (o.lane), cour gravillonnée, jardins et pelouses
   };
   // Rangs dessinés au sol (attribut "stripe" des tuiles) : type + 8 si les rangs sont tournés de 90°.
   const STRIPE = { NONE: 0, FURROW: 1, VINE: 2, LAVENDER: 3, SUNFLOWER: 4, PUMPKIN: 5 };
@@ -39,7 +41,7 @@
   function key(cx, cz) { return (cx + 32768) * 65536 + (cz + 32768); }
 
   class Landscape {
-    // opts.amb : ambiance voulue (id), sinon tirée de la graine.
+    // opts.amb : ambiance voulue (id), sinon tirée de la graine. opts.real : paysage réel (contenu d'un fichier de Commun/donnees/paysages/).
     constructor(route, seed, opts = {}) {
       this.route = route;
       this.seed = seed >>> 0;
@@ -91,6 +93,11 @@
         birch: rb() < 0.6 ? rb.range(0.1, 0.45) : 0,
         rowAngle: rb.range(0, Math.PI)
       };
+      this.real = opts && opts.real && B3D.Reel ? new B3D.Reel(opts.real, route, this.roadHalf) : null;
+      if (this.real) {
+        Object.assign(P, { mountainAmp: 0, hillAmp: 1.5, meadowTrees: 0.006 });
+        Object.assign(this.bio, { vine: 9, orchard: 9, garrigue: 9, wet: 9, heath: 9 });
+      }
       this.bio.rowDir = [Math.cos(this.bio.rowAngle), Math.sin(this.bio.rowAngle)];
 
       // Couleurs de la palette converties (espace linéaire)
@@ -108,6 +115,11 @@
       let tw = 0;
       this.cropCum = a.crops.map((c) => (tw += c[1]));
       this.cropTotal = tw;
+      if (this.real) {
+        // au printemps, blé en herbe, prairies et labours : pas de blé mûr en avril ; ni lavande ni tournesols dans le Nord
+        const w = a.id === 'printemps' ? [4, 3, 0, 2.5] : null; tw = 0;
+        this.cropCum = a.crops.map((c, i) => (tw += c[2] ? 0 : w ? w[i] || 0 : c[1])); this.cropTotal = tw;
+      }
       this.cropHay = a.crops.map((c) => {
         const hsl = {};
         C(c[0]).getHSL(hsl);
@@ -145,7 +157,7 @@
         }
         const relief = clamp((mx - mn) / 380, 0, 1);
         const alt = smoothstep(250, 1600, this.cY[k]);
-        this.cM[k] = clamp(Math.max(relief, alt * 0.9), 0.1, 1);
+        this.cM[k] = this.real ? 0.1 : clamp(Math.max(relief, alt * 0.9), 0.1, 1);
       }
       // index des échantillons grossiers -> position dans cY
       this.cIndex = new Map();
@@ -262,6 +274,11 @@
       const P = this.P, M = o.M, D = o.D;
       const X = x + this.ox, Z = z + this.oz;
       let h = o.B;
+      if (this.real) {
+        // relief relevé ; tout près de la route, c'est son altitude (lissée) qui commande
+        const a = this.real.alt(x, z);
+        if (a === a) h += (a - h) * smoothstep(12, 130, D);
+      }
       const M2 = M * M;
       if (M2 > 0.012) {
         const wt = smoothstep(30, 1100, D);
@@ -421,6 +438,13 @@
         return;
       }
 
+      const real = this.real, rue = real ? real.rueAt(x, z) : 0;
+      if (rue && slope < 0.6) {
+        o.cover = COVER.STREET; o.lane = rue;
+        col.copy(rue === 1 ? C.rockDark : C.dirt); return;
+      }
+      if (real && real.batiAt(x, z, 2.5)) { o.cover = COVER.VILLAGE; col.copy(C.grass[0]); return; }
+
       // couleur végétale de base
       const gn = this.noiseB.noise(X / 70, Z / 70);
       col.copy(C.grass[0]).lerp(C.grass[1], gn * 0.5 + 0.5);
@@ -435,7 +459,8 @@
         // Parcelles (cellules de Voronoï) : vignes sur les coteaux, champs, vergers.
         let isField = false;
         const agriAlt = Math.max(P.fieldMaxAlt, B.vineMaxAlt, 1000);
-        if (a < agriAlt && slope < 0.6 && o.dr > o.rw + 14 && o.roadD > half + 3 && o.lakeRn > 1.3) {
+        if (real) isField = this._realCover(x, z, o, col);
+        else if (a < agriAlt && slope < 0.6 && o.dr > o.rw + 14 && o.roadD > half + 3 && o.lakeRn > 1.3) {
           const u = x * this._fc + z * this._fs, v = (-x * this._fs + z * this._fc) * 1.6;
           const vr = voronoi(u, v, P.fieldCell, this.seed + 17, this._vor);
           const hsh = (Math.imul(vr.id, 0x9E3779B1) >>> 0) / 4294967296;
@@ -471,7 +496,8 @@
             col.lerp(C.meadow, 0.35);
           }
         }
-        if (!isField) {
+        if (real) cover = o.cover;
+        else if (!isField) {
           let forest = this.noiseC.fbm(X / 520, Z / 520, 3) + 0.28 * this.noiseC.noise(X / 110, Z / 110);
           if (a > 1000) forest += 0.12;
           forest += clamp(slope - 0.3, 0, 0.4) * 0.5;
@@ -525,8 +551,62 @@
       o.cover = cover;
     }
 
+    // Couverture relevée (bois, prés, cultures, jardins…). Sans relevé, c'est la plaine cultivée. Les cultures changent d'une parcelle à l'autre.
+    _realCover(x, z, o, col) {
+      const C = this.col, S = B3D.Reel.SOL, k = this.real.solAt(x, z);
+      const plain = (c) => { o.cover = c; return false; };
+      switch (k) {
+        case S.FORET: col.lerp(C.forest, 0.85); return plain(COVER.FOREST);
+        case S.PRE: return plain(COVER.MEADOW);
+        case S.HABITAT: case S.PELOUSE: return plain(COVER.LAWN);
+        case S.GRAVIER: col.lerp(C.gravel, 0.6); return plain(COVER.YARD);
+        case S.VERGER: col.lerp(C.meadow, 0.35); return plain(COVER.ORCHARD);
+        case S.FRICHE: col.copy(C.hedge); return plain(COVER.HEDGE);
+        case S.MARAIS: col.copy(C.wetland); return plain(COVER.WETLAND);
+        default: break;
+      }
+      const u = x * this._fc + z * this._fs, v = (-x * this._fs + z * this._fc) * 1.6;
+      const vr = voronoi(u, v, this.P.fieldCell * 1.5, this.seed + 17, this._vor), hsh = (Math.imul(vr.id, 0x9E3779B1) >>> 0) / 4294967296;
+      if (vr.d2 - vr.d1 < 1.6 || o.roadD < this.roadHalf + 3) return plain(COVER.MEADOW);
+      const target = hsh * this.cropTotal; let ci = 0;
+      while (ci < this.cropCum.length - 1 && this.cropCum[ci] < target) ci++;
+      o.cover = COVER.FIELD; o.crop = ci; col.copy(C.crops[ci]);
+      o.stripe = STRIPE.FURROW + ((hsh * 7.31) % 1 < 0.5 ? 0 : 8);
+      return true;
+    }
+
     // ---------------------------------------------------------------- rivières
+    // Cours d'eau relevés, au plus à 260 m de la route : leur tracé et leur largeur ; le niveau descend vers l'aval et passe sous la route.
+    _realRivers() {
+      const R = this.route, tmp = {};
+      for (const rv of this.real.rivers) {
+        const near = rv.pts.map((p) => R.nearest(p[0], p[1], 260, tmp).i);
+        const a = near.findIndex((i) => i >= 0), b = near.length - 1 - near.slice().reverse().findIndex((i) => i >= 0);
+        if (a < 0 || b - a < 4) continue;
+        let pts = rv.pts.slice(Math.max(0, a - 6), b + 7);
+        const alt = (p) => { const h = this.natural(p[0], p[1], tmp); return h; };
+        const m = Math.min(5, pts.length >> 1), mean = (l) => l.reduce((s, p) => s + alt(p), 0) / l.length;
+        if (mean(pts.slice(0, m)) < mean(pts.slice(-m))) pts = pts.slice().reverse();
+        const n = pts.length, X = Float64Array.from(pts, (p) => p[0]), Z = Float64Array.from(pts, (p) => p[1]), WL = new Float64Array(n), rw = new Float64Array(n);
+        for (let i = 0; i < n; i++) {
+          const q = R.nearest(X[i], Z[i], 60, tmp), j = Math.min(n - 1, i + 1), h = Math.max(0, j - 1), dx = X[j] - X[h], dz = Z[j] - Z[h], l = Math.hypot(dx, dz) || 1;
+          rw[i] = clamp(rv.w / 2, 2, 24);
+          let wl = this.natural(X[i], Z[i], {}) - 1.2;
+          if (q.i >= 0) {
+            if (q.d < rw[i] + 25) wl = Math.min(wl, q.y - 3);
+            // le long de la route, la rive s'arrête avant l'accotement
+            if (Math.abs(dx * R.tx[q.i] + dz * R.tz[q.i]) / l > 0.8 && q.d < rw[i] + 8) rw[i] = Math.max(1.5, q.d - 8);
+          }
+          WL[i] = wl;
+        }
+        for (let i = 1; i < n; i++) WL[i] = Math.min(WL[i], WL[i - 1]);
+        this.rivers.push({ x: X, z: Z, wl: WL, rw, n });
+      }
+      this._indexRivers();
+    }
+
     _planRivers() {
+      if (this.real) { this.rivers = []; this.riverCells = null; this._realRivers(); return; }
       const R = this.route, rnd = this.rnd, P = this.P;
       this.rivers = [];
       const want = rnd() < 0.78 ? (rnd() < 0.35 ? 2 : 1) : 0;
@@ -745,7 +825,25 @@
 
     // ---------------------------------------------------------------- villages
     // Choisit des portions de route peu pentues et pas trop sinueuses pour y faire traverser des villages.
+    _realVillages() {
+      const R = this.route, n = R.n, ramp = 10, tmp = {};
+      this.villageW = new Float32Array(n); this.villages = [];
+      const at = (p) => R.nearest(p[0], p[1], 40, tmp).i;
+      let last = -1;
+      for (const p of this.real.places) {
+        // une fin de parcours peut commencer au milieu d'une traversée
+        let a = at(p.a), b = at(p.b); const c = at(p.c);
+        if (a < 0 && b < 0) continue;
+        if (a < 0) a = R.iStart; if (b < 0) b = R.iEnd;
+        if (b <= a + 10 || a <= last) continue;
+        last = b;
+        this.villages.push({ i0: a, i1: b, ic: c > a && c < b ? c : (a + b) >> 1, style: 'nord', seed: (Math.imul(a, 2654435761) ^ this.seed) >>> 0, name: p.name, real: true });
+        for (let i = Math.max(0, a - ramp); i <= Math.min(n - 1, b + ramp); i++) this.villageW[i] = Math.max(this.villageW[i], smoothstep(0, ramp, Math.min(i - (a - ramp), b + ramp - i)));
+      }
+    }
+
     _planVillages() {
+      if (this.real) { this._realVillages(); return; }
       const R = this.route, sp = R.spacing, n = R.n;
       const rnd = mulberry32(this.seed ^ 0x51ab7e);
       this.villageW = new Float32Array(n);
@@ -815,6 +913,7 @@
     _planLakes() {
       const R = this.route, rnd = this.rnd;
       this.lakes = [];
+      if (this.real) { this._realLakes(); return; }
       let want = rnd.int(0, 3);
       want += Math.floor(R.length / 15000);
       want = Math.min(want, 6);
@@ -860,9 +959,22 @@
       }
     }
 
+    // Étangs relevés, arrondis : même place, même surface ; ceux qu'on voit de la route.
+    _realLakes() {
+      const R = this.route, rb = mulberry32(this.seed ^ 0x1acc), tmp = {};
+      for (const l of this.real.lakes) {
+        const r = Math.min(l.r, 150), clear = r * 1.7 + 14, q = R.nearest(l.x, l.z, 420, tmp);
+        if (q.i < 0 || q.d < clear || this.lakes.some((o) => Math.hypot(o.x - l.x, o.z - l.z) < (o.r + r) * 1.5)) continue;
+        const rq = this._riverDist(l.x, l.z); if (rq.d < r * 1.4 + rq.rw + 6) continue;
+        const pond = r < 18, h = this.natural(l.x, l.z, {});
+        this.lakes.push(Object.assign({ x: l.x, z: l.z, r, level: h - (pond ? 0.45 : 0.9), depth: pond ? 1.4 : 3, nx: rb.range(-500, 500), nz: rb.range(-500, 500), reach2: (r * 1.24 * 1.7) * (r * 1.24 * 1.7) }, pond ? { kind: 'pond' } : {}));
+      }
+    }
+
     // ---------------------------------------------------------------- mares
     // Petites mares dans les prés (surtout en zone humide), loin de la route et des villages.
     _planPonds() {
+      if (this.real) { this.ponds = this.lakes.filter((l) => l.kind === 'pond'); return; }
       const R = this.route, rb = mulberry32(this.seed ^ 0x90d5);
       const want = Math.min(30, Math.round(R.length / 1000 * rb.range(0.4, 1.2) * (this.bio.wet < 9 ? 1 : 0.4)));
       const tmp = {}, o = {};

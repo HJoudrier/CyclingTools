@@ -186,7 +186,7 @@ export class Fauna {
   }
 
   // une ferme, un hangar : on ne broute pas dedans
-  _built(x, z) { const D = this.world.roadside && this.world.roadside.decor; return !!D && D.site.boxes.some((b) => Math.hypot(b.x - x, b.z - z) < b.r + 5); }
+  _built(x, z) { const D = this.world.roadside && this.world.roadside.decor; return !!D && !!(this.L.real && this.L.real.batiAt(x, z, 4)) || !!D && D.site.boxes.some((b) => Math.hypot(b.x - x, b.z - z) < b.r + 5); }
 
   // canards posés sur les lacs que l'on voit de la route
   _ponds() {

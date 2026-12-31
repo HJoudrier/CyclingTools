@@ -169,7 +169,7 @@ export class Director {
   /** Une maison coupe-t-elle la visée de a vers b (en plan) ? */
   _walls(ax, az, bx, bz) {
     const R = this.world.roadside;
-    for (const f of (R && R.footprints) || []) {
+    for (const f of R ? R.around(ax, az) : []) {
       const c = Math.cos(f.yaw), s = Math.sin(f.yaw), ex = ax - f.x, ez = az - f.z, dx = bx - ax, dz = bz - az;
       if (ex * ex + ez * ez > 40000) continue;
       // segment contre boîte, dans le repère de la maison

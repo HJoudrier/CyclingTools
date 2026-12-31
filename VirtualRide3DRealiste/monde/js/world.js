@@ -46,7 +46,8 @@ export class World {
     this.seed = seed;
     prog(0.06, 'Relief, rivières et villages…');
     await frame();
-    const L = this.landscape = new B3D.Landscape(route, seed, { amb: this.opts.amb });
+    const real = await this._real(), amb = this.opts.amb || (real ? B3D.Reel.SAISON[real.id.replace(/-.*/, '')] : undefined);
+    const L = this.landscape = new B3D.Landscape(route, seed, { amb, real });
     this.pyrLen = num(c.length, 0) > 0 ? c.length : route.length;
     this.kS = route.length / this.pyrLen;
     this._applySurfaces(c);
@@ -74,7 +75,7 @@ export class World {
     prog(0.14, 'Terrain…');
     this.terrain = new Terrain({
       engine: E, Q: this.Q, tex: this.tex, atmo: this.atmo, landscape: L, route, contact: this.contact,
-      workerInit: { base: B3D_BASE, name: route.name, points: c.points, seed, amb: this.opts.amb, dry: this.season.dry * (route.lat0 < 46 ? 1 : 0.6), margin: Math.max(6000, this.Q.terrain[2] + 2500), surfHalf: L.surfHalf, paint: ANIME },
+      workerInit: { base: B3D_BASE, name: route.name, points: c.points, seed, amb, real, dry: this.season.dry * (route.lat0 < 46 ? 1 : 0.6), margin: Math.max(6000, this.Q.terrain[2] + 2500), surfHalf: L.surfHalf, paint: ANIME },
     });
     await this.terrain.start();
     prog(0.3, 'Route…');
@@ -82,6 +83,13 @@ export class World {
     this.road = buildRoad(this);
     this.ready = true;
     return this;
+  }
+
+  /** Paysage réel de l'épreuve (Commun/donnees/paysages/), s'il a été relevé ; sans lui, le paysage est tiré de la graine. */
+  async _real() {
+    const id = this.opts.paysage; if (!window.B3D.Reel || !window.B3D.Reel.DISPO.includes(id)) return null;
+    try { const r = await fetch(new URL('../../../Commun/donnees/paysages/' + id + '.json', import.meta.url)); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
+    catch (e) { console.warn('Paysage réel indisponible : ' + (e.message || e)); return null; }
   }
 
   /** Revêtements et largeurs de PaceYourRide sur les échantillons de la route. */

@@ -176,6 +176,7 @@ En plein écran, sans défilement, sur une page principale, « **Ta course** » 
 - **Sprints et côtes** : le bouton du même nom liste, avant le départ, chaque passage avec son kilomètre, ses points et ses primes. En course, les annonces et l'affichage donnent le vrai nom et la prime ; l'onglet « Primes » et le tableau final donnent les gains de chacun. Une position introuvable est placée par le jeu et marquée « position estimée » ; une prime introuvable n'est pas affichée. Les primes ne changent pas la façon de courir des coureurs virtuels.
 - Données : `Commun/donnees/world-tour/` (`index.js`, puis un fichier par étape, lu quand on la choisit et gardé sur l'appareil). Module : `Commun/js/jeu/world-tour.js` (sans DOM) ; tests : `tests/world-tour.test.js`, qui vérifie chaque étape livrée.
 - Fabrication, sources et limites (épreuves sans tracé, heures et positions estimées, primes connues) : [`PaceYourRide/tools/world-tour/README.md`](PaceYourRide/tools/world-tour/README.md).
+- **Paysage réel (essai : Paris – Roubaix, 2025 et 2026)** : dans la vue 3D réaliste, les bâtiments sont à leur vraie place, avec leur emprise et leur orientation, comme les champs, les bois, les rues, les eaux, le relief et les villages traversés. Façades et cultures restent inventées, la hauteur est le plus souvent estimée. Les autres épreuves gardent leur paysage tiré au sort. Données : `Commun/donnees/paysages/` (≈ 1 Mo compressé, lu seulement pour cette course) ; lecture : `Commun/js/monde/reel.js` ; tests : `tests/paysage-reel.test.js` ; fabrication, sources et limites : [`PaceYourRide/tools/paysage/README.md`](PaceYourRide/tools/paysage/README.md).
 
 ### Le vélodrome (écran de jeu, « Parcours » → « Vélodrome »)
 
@@ -684,7 +685,7 @@ Commun/                    code partagé par les applications
                                   sensations, menu Échap),
                            steer-input (Course 3D : commandes de la trajectoire manuelle, manette, gyroscope, contrôleurs VR),
                            relay (relais de mise en relation, chiffré), qr (QR codes)
-  js/monde/                le paysage calculé d'après le tracé (route, landscape, ambiances, util), gpx, demo-routes : communs au monde 3D,
+  js/monde/                le paysage calculé d'après le tracé (route, landscape, ambiances, util) ou d'après des relevés (reel), gpx, demo-routes : communs au monde 3D,
                            aux vignettes et aux vues 3D des parcours ; données : donnees/parcours-demo/ (GPX de démonstration)
   js/ui/                   interface commune : athletes et athletes-filtres (la page « Choisis ton athlète » de Jouer et de Pace Your Ride), lib-pick (choix d'un parcours ou d'un athlète), route-thumb (vignettes de parcours : carte 2D ou vue 3D), services web, modèle du tracé, carte, graphiques, météo, classif-view (maillots, classements), sensors (GPS, Bluetooth,
                            écran allumé), gear-art (images du magasin, équipement du vélo 3D), sim-inputs (entrées de simulation), plan-link (plan enregistré avec le projet)
@@ -730,5 +731,7 @@ L'illustration du magasin n'affiche que des photos détourées (PNG transparents
 Sons de la Course 3D (public, animaux, voix de synthèse des commentateurs) : auteurs et licences dans [`VirtualRide3DRealiste/monde/sons/CREDITS.md`](VirtualRide3DRealiste/monde/sons/CREDITS.md).
 
 Polices de l'écran de jeu : [Anybody](https://github.com/Etcetera-Type-Co/Anybody) et [Sofia Sans](https://github.com/lettersoup/Sofia-Sans) (SIL Open Font License, `Commun/polices/OFL-*.txt`).
+
+Paysage réel de Paris – Roubaix (`Commun/donnees/paysages/`) : [Overture Maps](https://overturemaps.org/), pour l'essentiel © contributeurs [OpenStreetMap](https://www.openstreetmap.org/copyright), base dérivée sous licence [ODbL](https://opendatacommons.org/licenses/odbl/) ; relief : Terrain Tiles.
 
 Carte : [Leaflet](https://leafletjs.com) (BSD-2-Clause, voir `Commun/vendor/leaflet/LICENSE`) — données © contributeurs [OpenStreetMap](https://www.openstreetmap.org/copyright). Routage : BRouter, OSRM. Altitude : Open-Meteo / Copernicus. Relief en 3D : [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (AWS Open Data, tuiles Terrarium de Mapzen). Géocodage : Photon (komoot), Nominatim. Relais de mise en relation : [ntfy](https://ntfy.sh) (service public ntfy.sh). QR codes : [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) de Kazuhiko Arase (MIT, `vendor/qrcode-generator/LICENSE`) et [jsQR](https://github.com/cozmo/jsQR) (Apache-2.0, `vendor/jsqr/LICENSE`). « QR Code » est une marque déposée de DENSO WAVE INCORPORATED.

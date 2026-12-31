@@ -1,6 +1,7 @@
 /* Virtual Ride 3D Réaliste — le bord de la route : villages, ouvrages et décor de course, à partir du paysage partagé (villages, ponts,
    côtés en surplomb de Bike3D) et de la graine du monde ; tout est déterministe.
    - villages : plan (js/village-plan.js), construction et flux (js/village-build.js, js/build-stream.js) ;
+   - paysage réel (paysage.real) : bâtiments relevés, rues traversées (js/village-real.js) ;
    - glissières et ponts de pierre, par tronçons ; bornes kilométriques (distance restante) ;
    - course : arches de départ, d'arrivée, des sprints, des sommets classés, du ravitaillement et du dernier kilomètre, barrières.
    Ce que lisent les autres systèmes :
@@ -18,6 +19,7 @@ import { Stream } from './build-stream.js';
 import { PropBatch } from './props-batch.js';
 import { Site, planVillage, litWindows, footprint } from './village-plan.js';
 import { buildVillage } from './village-build.js';
+import { RealTown, planStreet, buildStreet, streetLights } from './village-real.js';
 import { rail, bridge, stand } from './build-lines.js';
 import './slopes.js';
 import { M, KINDS, hash2 } from './build-kit.js';
@@ -44,6 +46,7 @@ export class Roadside {
     const slopes = new globalThis.VRSlopes(route, L);      // le sol tel que le terrain le dessine : rien ne se pose sur un relief que les versants ont retaillé
     const site = new Site({ L, route, path: world.path, halfAt: (s) => world.halfAt(s), ground: (x, z) => slopes.ground(x, z) });
     this.decor = { site, signs, plans: [], stream: new Stream(E, this.group, buildMaterial(E, o), world.budget), batch: new PropBatch(E, buildMaterial(E, o), signs) };
+    if (L.real) this.town = new RealTown(L.real, site, this.decor.stream, signs);
     for (const v of L.villages || []) this._village(v);
     this._lines();
     this._race();
@@ -51,17 +54,25 @@ export class Roadside {
   }
 
   _village(v) {
-    const { site, stream, batch, signs, plans } = this.decor, P = planVillage(site, v);
+    const { site, stream, batch, signs, plans } = this.decor, P = v.real ? planStreet(site, v, this.L.real) : planVillage(site, v);
     plans.push(P);
-    buildVillage(stream, batch, site, P, signs);
+    if (v.real) buildStreet(stream, batch, site, P); else buildVillage(stream, batch, site, P, signs);
     for (const c of P.crowd) this.crowd.push(c);
     const kelvin = (v.seed >>> 3) % 2 === 0 ? 2100 : v.style === 'sud' ? 2700 : 3000;      // un village sur deux a gardé ses lampes au sodium
     for (const l of P.lamps) {
       const dx = Math.sin(l.yaw), dz = Math.cos(l.yaw), mast = l.t === 'mast';
       this.lamps.push(mast ? { x: l.x + dx * 1.42, y: l.y + 6.92, z: l.z + dz * 1.42, dx, dz, kelvin } : { x: l.x, y: l.y + 3.8, z: l.z, dx, dz, kelvin });
     }
+    if (v.real) { const o = streetLights(P, site, this.L.real); this.windows.push(...o.windows); this.chimneys.push(...o.chimneys); return; }
     for (const l of P.lots) { this.windows.push(...litWindows(l)); this.footprints.push(footprint(l)); this.chimneys.push(...chimneyTops(l)); }
     this.footprints.push(footprint(P.church));
+  }
+
+  /** Emprises des bâtiments autour d'un point (200 m) ; sans relevé, toutes. */
+  around(x, z) {
+    const real = this.L.real; if (!real) return this.footprints;
+    const k = Math.floor(x / 32) + ',' + Math.floor(z / 32); if (this._ak !== k) { this._ak = k; this._al = real.around(x, z, 200); }
+    return this._al;
   }
 
   // suites d'échantillons marqués, hors reprises du même tronçon
@@ -127,7 +138,7 @@ export class Roadside {
 
   /** Un spectateur tient-il là ? Sol à moins de 90 cm de la chaussée et pente de moins de 33° ; p.y prend la hauteur du sol. */
   _stand(p) {
-    const S = this.decor.site, h = S.ground(p.x, p.z), e = 0.5;
+    const S = this.decor.site, h = S.ground(p.x, p.z), e = 0.5, real = this.L && this.L.real; if (real && real.batiAt(p.x, p.z, 0.35)) return false;
     if (Math.abs(h - p.y) > 0.9 || Math.hypot(S.ground(p.x + e, p.z) - h, S.ground(p.x, p.z + e) - h) > 0.65 * e) return false;
     p.y = h; return true;
   }
@@ -202,6 +213,7 @@ export class Roadside {
   }
 
   update(dt, camera) {
+    if (this.town) this.town.update(camera.position);
     this.decor.stream.update(camera);
     // le public est confié aux coureurs (même rendu des corps) une fois ceux-ci prêts
     if (!this.crowdPlaced && this.world.riders && this.world.riders.addCrowd) { this.crowdPlaced = true; this.world.riders.addCrowd(this.crowd); }

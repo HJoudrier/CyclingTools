@@ -377,7 +377,7 @@ export function awning(g, x0, x1, y, z, dz, c1, c2) {
 
 /* ---------------------------------------------------------------- toit */
 
-const ROOF = { canal: [TEX.CANAL, [0.38, 0.365, 0.35]], slate: [TEX.SLATE, [0.135, 0.145, 0.165]], lauze: [TEX.LAUZE, [0.25, 0.245, 0.235]] };
+const ROOF = { canal: [TEX.CANAL, [0.38, 0.365, 0.35]], slate: [TEX.SLATE, [0.135, 0.145, 0.165]], lauze: [TEX.LAUZE, [0.25, 0.245, 0.235]], tuile: [TEX.CANAL, [0.29, 0.175, 0.14]] };
 
 /**
  * Toit à deux pans dans le repère du faîtage (x le long du faîtage, origine au centre, y = 0 en tête de mur) : longueur W, portée P,
@@ -431,7 +431,7 @@ export function gableRoof(g, o) {
     const n = Math.round(LR / 0.5);
     for (let i = 0; i < n; i++) for (const s of [-1, 1]) { slab(); g.push().move(X0 + LR * (i + 0.5) / n, y - 0.05 + dip((i + 0.5) / n) + (s > 0 ? 0.02 : 0), s * 0.13).tilt(s * Math.atan(p)); g.box(0, 0, 0, 0.47, 0.05, 0.34, 0.012, ''); g.pop(); }
   } else {
-    if (kind === 'canal') g.tex(TEX.GRANITE, [0.42, 0.20, 0.12]); else M.zinc(g);
+    if (kind === 'canal' || kind === 'tuile') g.tex(TEX.GRANITE, [0.42, 0.20, 0.12]); else M.zinc(g);
     g.extrude([[0.14, -0.14 * p - 0.01], [0.1, 0.03 - 0.1 * p], [0, 0.05], [-0.1, 0.03 - 0.1 * p], [-0.14, -0.14 * p - 0.01]].map(([z, h]) => [z, y + h - sag * 0.5]), X0, X1);
   }
 }

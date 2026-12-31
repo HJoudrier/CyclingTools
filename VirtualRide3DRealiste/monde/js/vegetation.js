@@ -300,7 +300,7 @@ export class Vegetation {
       const pt = patch(x, z, 38, seed + 5), dens = this.Q.fill * (0.45 + 0.75 * pt) * (1 - 0.55 * Math.max(0, Math.min(1, (y - 1500) / 600)));
       if (c === 'FOREST') {
         if (p > dens || slope > 1.25) continue;
-        const h = r(), alt = y + 180 * (pt - 0.5), conif = L.bio.south && y < 800 ? h < 0.45 : h < 0.12 + 0.80 * Math.max(0, Math.min(1, (alt - 750) / 450));
+        const h = r(), alt = y + 180 * (pt - 0.5), conif = L.bio.south && y < 800 ? h < 0.45 : h < (L.real ? 0.02 : 0.12) + 0.80 * Math.max(0, Math.min(1, (alt - 750) / 450));
         const kind = treeKind(conif ? (L.bio.south && y < 800 ? 'pine' : 'spruce') : h > 1 - L.bio.birch * 0.35 && y < 1300 ? 'birch' : 'broadleaf', r(), ctx);
         tree(kind, r(), x, y - 0.3, z, (0.62 + 0.62 * r()) * (1 - 0.25 * Math.max(0, Math.min(1, (y - 1600) / 500))), r() * 6.283, 0.96);
       } else if (c === 'ROCK' && slope < 1.15 && y < L.P.treeLine + 80 && p < 0.16 * this.Q.fill) tree(treeKind('spruce', r(), ctx), r(), x, y - 0.4, z, 0.40 + 0.4 * r(), r() * 6.283, 0.95);
@@ -344,7 +344,7 @@ export class Vegetation {
       const r = rng(cellSeed(slot.tx * 256 + i, slot.tz * 256 + j, seed, 71)), x = d.x0 + (i + 0.15 + 0.7 * r()) * st, z = d.z0 + (j + 0.15 + 0.7 * r()) * st, k = T.k(x, z), c = T.cover(k), y = T.h(x, z), p = r();
       let name = null, s = st / 33 * (0.85 + 0.35 * r());
       const conif = Math.max(0, Math.min(1, (y - 650) / 500));
-      if (c === 'FOREST') name = L.bio.south && y < 800 ? 'south' : p < conif * 0.75 ? 'conif' : p < 0.25 + conif * 0.8 ? 'mixed' : 'decid';
+      if (c === 'FOREST') name = L.bio.south && y < 800 ? 'south' : p < conif * 0.75 ? 'conif' : p < (L.real ? 0.05 : 0.25) + conif * 0.8 ? 'mixed' : 'decid';
       else if (c === 'ROCK' && d.slope[k] < 1.1 && y < L.P.treeLine && p < 0.30) { name = 'conif'; s *= 0.55; }
       else if (c === 'MEADOW' && p < L.P.meadowTrees * 5) { name = conif > r() ? 'conif' : 'decid'; s *= 0.45; }
       else if (c === 'HEDGE' && p < 0.8) { name = 'decid'; s *= 0.4; }

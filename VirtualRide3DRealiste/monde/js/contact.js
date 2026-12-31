@@ -107,6 +107,7 @@ export class Contact {
     const M = this.map, W = this.world, half = M.n * CELL * 0.71 + 3; M.center(x, z);
     if (W.veg) W.veg.feet(x, z, half, (tx, tz, r, k) => M.disc(tx, tz, r, k));
     const D = W.roadside && W.roadside.decor;
+    if (D && W.landscape.real) for (const b of W.landscape.real.around(x, z, half + 30)) if (!b.pts) M.box(b.x, b.z, b.nx, b.nz, b.hw, b.hd, 0.95);
     if (D) for (const P of D.plans) {
       for (const b of P.lots) M.box(b.x - b.nx * b.d / 2, b.z - b.nz * b.d / 2, b.nx, b.nz, b.w / 2, b.d / 2, 0.95);
       const c = P.church; if (c && c.w) M.box(c.x - c.nx * c.d / 2, c.z - c.nz * c.d / 2, c.nx, c.nz, c.w / 2, c.d / 2, 0.95);

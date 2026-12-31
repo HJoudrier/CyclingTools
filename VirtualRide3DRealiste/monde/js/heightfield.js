@@ -236,7 +236,7 @@ export class Heightfield {
             const c = this.road[near.i >= 0 && L.surf ? SURFACE_INFO[SURFACE_IDS[L.surf[near.i]]].layer : 0];
             r = c[0]; gg = c[1]; b = c[2];
           } else if (d.under && d.under[nn]) { h = Math.max(h, d.water[nn]); r = 0.02; gg = 0.035; b = 0.04; kind = 255; }
-          const roof = this.roofs && this.roofs.get(bKey(Math.floor(x / cell), Math.floor(z / cell)));
+          const bat = L.real ? L.real.batiAt(x, z) : null, roof = bat ? h + L.real.constructor.hauteur(bat) : this.roofs && this.roofs.get(bKey(Math.floor(x / cell), Math.floor(z / cell)));
           if (roof - h > 2.2) { bh = roof - h; r = ROOF[0]; gg = ROOF[1]; b = ROOF[2]; kind = 128; }
         }
         if (g) { const m = clamp(Math.floor((z - d.z0) / gc), 0, g - 1) * g + clamp(Math.floor((x - d.x0) / gc), 0, g - 1); dn = can.dens[m]; ct = can.top[m]; }

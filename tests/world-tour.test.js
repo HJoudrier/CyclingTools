@@ -128,7 +128,7 @@ test('la vue 3D reçoit le nom de l’épreuve courue, quelle que soit l’anné
     for (const [route, id] of [['wt:pr-2026', 'pr'], ['wt:tdf-2025-16', 'tdf'], ['wt:tdf-2025-16@20', 'tdf'], ['wt:tdf-2025-99', ''], ['marmottes', ''], [undefined, '']]) {
       const it = WT.item(route || '');
       PYR.partie.read = () => ({ route, wx: 'jeu' }); PYR.store = { state: { route: { name: it ? it.name : 'Col' } } };
-      assert.equal(WT.raceId(), id, String(route));
+      assert.equal(WT.raceId(), id, String(route)); assert.equal(WT.stageId(), id && String(route).slice(3).split('@')[0]);
     }
     PYR.partie.read = () => ({ route: 'wt:pr-2026' }); PYR.store = { state: { route: { name: 'Mon GPX' } } };
     assert.equal(WT.raceId(), '', 'parcours remplacé par un autre');

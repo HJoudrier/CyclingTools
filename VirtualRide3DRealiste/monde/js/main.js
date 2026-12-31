@@ -119,6 +119,7 @@ const App = {
     const figures = figuresFor(E.Q, (course.me || {}).gear), scenery = [...figures.crowd, TREES];
     await prepare([...figures.riders, ...scenery]);
     await world.build();
+    $('m-source').classList.toggle('hidden', !world.landscape.real);
     this.progress(0.32, 'Coureurs et vélos…');
     await new Promise((r) => requestAnimationFrame(r));
     await need(figures.riders);

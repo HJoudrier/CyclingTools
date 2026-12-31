@@ -27,11 +27,11 @@ export class Stream {
   /**
    * Déclare un îlot : { x, y, z, r (rayon, m), parts : [(g) => …] (repère du monde), near (niveau 0 à moins de, m), far (affiché à moins de),
    * ref : { x, z, r } (distance mesurée à cet objet : tout un village bascule d'un bloc), min (caché plus près que), level (niveau unique, construit
-   * tout de suite), cast (ombre portée) }.
+   * tout de suite), coarse (niveau 2 seul, construit à l'approche), cast (ombre portée) }.
    */
   add(c) {
     const T = this.T;
-    c.near = (c.near || 0) * T.k; c.far = c.level === 2 ? c.far : c.far * T.far; if (c.min) c.min *= T.far;
+    c.near = (c.near || 0) * T.k; c.far = c.level === 2 || c.coarse ? c.far : c.far * T.far; if (c.min) c.min *= T.far;
     c.state = -1; c.on = false; c.g1 = null; c.g0 = null; c.n0 = 0; c.n1 = 0; c.detail = false;
     const m = c.mesh = new THREE.Mesh(new THREE.BufferGeometry(), this.mat);
     m.position.set(c.x, c.y, c.z); m.updateMatrixWorld(); m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false;
@@ -42,6 +42,13 @@ export class Stream {
     this.chunks.push(c);
     if (c.level === 2) { this._finish(c, this._run(c, 2), 1); c.state = 1; }
     return c;
+  }
+
+  /** Oublie un îlot. */
+  remove(c) {
+    const i = this.chunks.indexOf(c); if (i < 0) return; this.chunks.splice(i, 1); this.group.remove(c.mesh);
+    if (this.job && this.job.c === c) this.job = null; if (this.next && this.next.c === c) this.next = null;
+    for (const g of new Set([c.mesh.geometry, c.g0, c.g1])) if (g) g.dispose();
   }
 
   _range(c, geo) { if (c.detail) geo.setDrawRange(0, c.n0); else geo.setDrawRange(c.n0, c.n1); }
@@ -60,7 +67,7 @@ export class Stream {
   // construction immédiate (chargement, saut de caméra) : la construction en cours, qui partage l'atelier, est reprise plus tard
   _all(c, level) {
     this.job = null;
-    const g = this._run(c, level); if (level === 1) return this._finish(c, g, 1);
+    const g = this._run(c, c.coarse ? 2 : level); if (level === 1) return this._finish(c, g, 1);
     const n0 = g.ni; g.lod = 1; for (const p of c.parts) p(g);
     this._finish(c, g, 0, n0);
   }
@@ -84,9 +91,9 @@ export class Stream {
         }
         if (d > c.far + 500 && c.state === 1) { c.g1.dispose(); c.g1 = null; c.mesh.geometry = new THREE.BufferGeometry(); c.mesh.visible = false; c.state = -1; }
         // ce qui manque : le niveau 1 avant l'affichage, le niveau 0 avant d'y être
-        const lv = c.state < 0 && d < c.far + 90 ? 1 : c.state === 1 && c.near && own < c.near + 70 ? 0 : -1;
+        const lv = c.state < 0 && d < c.far + 90 && !(c.coarse && d < c.min - 60) ? 1 : c.state === 1 && c.near && own < c.near + 70 ? 0 : -1;
         if (lv < 0) continue;
-        if (jump && (lv === 1 ? d < c.far : own < c.near + 5)) { this._all(c, lv); if (lv === 1 && c.near && own < c.near + 5) this._all(c, 0); c.detail = own < c.near; if (c.state === 0) this._range(c, c.g0); c.mesh.visible = c.on; continue; }
+        if (jump && (lv === 1 ? d < c.far && !(c.coarse && d < c.min) : own < c.near + 5)) { this._all(c, lv); if (lv === 1 && c.near && own < c.near + 5) this._all(c, 0); c.detail = own < c.near; if (c.state === 0) this._range(c, c.g0); c.mesh.visible = c.on; continue; }
         const pr = lv ? own - 60 : own; if (pr < bd) { bd = pr; best = c; want = lv; }
       }
       this.next = best ? { c: best, level: want } : null;
@@ -104,7 +111,7 @@ export class Stream {
     const B = this.budget; if (B && !B.ready('maisons')) return;
     const J = this.job, c = J.c, g = J.g, t = performance.now();
     do {
-      if (J.i < c.parts.length) { g.lod = J.pass; c.parts[J.i++](g); } else if (J.pass === 0) { J.n0 = g.ni; J.pass = 1; J.i = 0; }
+      if (J.i < c.parts.length) { g.lod = c.coarse ? 2 : J.pass; c.parts[J.i++](g); } else if (J.pass === 0) { J.n0 = g.ni; J.pass = 1; J.i = 0; }
       else { this._finish(c, g, J.level, J.n0); this.job = null; c.mesh.visible = c.on; this.at.x += 4; break; }
     } while (performance.now() - t < this.T.ms);
     if (B) B.spent(t);

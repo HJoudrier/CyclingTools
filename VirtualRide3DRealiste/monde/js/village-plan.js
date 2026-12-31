@@ -8,7 +8,7 @@
 import { rng } from './build-kit.js';
 import { designHouse, openings } from './build-house.js';
 
-const SHOPS = [
+export const SHOPS = [
   { t: 'BOULANGERIE', c: [0.18, 0.075, 0.03], a: [0.50, 0.10, 0.06] }, { t: 'CAFÉ DU COL', c: [0.03, 0.09, 0.07], a: [0.05, 0.16, 0.12], cafe: true },
   { t: 'ÉPICERIE', c: [0.05, 0.11, 0.04], a: [0.10, 0.26, 0.09] }, { t: 'TABAC · PRESSE', c: [0.28, 0.03, 0.025], a: null }, { t: 'PHARMACIE', c: [0.02, 0.14, 0.06], a: null },
   { t: 'RESTAURANT DES CYCLISTES', c: [0.24, 0.17, 0.08], a: [0.42, 0.32, 0.12], cafe: true }, { t: 'BOUCHERIE · CHARCUTERIE', c: [0.20, 0.02, 0.02], a: [0.46, 0.05, 0.05] }, { t: 'CYCLES · RÉPARATION', c: [0.03, 0.06, 0.14], a: null },
@@ -39,7 +39,8 @@ export class Site {
       const x = b.x + b.ax * i * b.hw + b.nx * j * b.hd, z = b.z + b.az * i * b.hw + b.nz * j * b.hd;
       const nr = this.route.nearest(x, z, 24, this._n);
       if (nr.i >= 0 && nr.d < this.half + margin) return false;
-      const o = this.L.sample(x, z, this._o);
+      const o = this.L.sample(x, z, this._o), real = this.L.real;
+      if (real && (real.batiAt(x, z, gap) || real.rueAt(x, z, 0.4))) return false;
       if (o.under || o.lakeRn < 1.3 || o.dr < o.rw + 5) return false;
     }
     return true;
@@ -169,7 +170,7 @@ export function planVillage(site, v) {
 }
 
 // jardin d'une maison en retrait : muret ou haie sur la rue avec portillon, allée, voiture, boîte aux lettres
-function garden(P, site, lot, rnd, place, local, s, w, side, half, retreat) {
+export function garden(P, site, lot, rnd, place, local, s, w, side, half, retreat) {
   const kind = rnd(), lat = half + 2.4, gate = 0.5 * w * (rnd() - 0.5), a = s - 2, b = s + w + 2;
   if (kind < 0.75) P.walls.push({ kind: kind < 0.35 ? 'stone' : kind < 0.55 ? 'hedge' : 'picket', side, lat, s0: a, s1: b, gate: [s + w / 2 + gate - 1.4, s + w / 2 + gate + 1.4], h: kind < 0.35 ? 0.85 : 1.05 });
   const gy = (q) => { q.y = site.ground(q.x, q.z); return q; };
