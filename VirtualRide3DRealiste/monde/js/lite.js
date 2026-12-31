@@ -392,11 +392,12 @@ export class LiteEngine extends Engine {
     }
   }
 
-  /** Les deux yeux en une passe, si le navigateur sait faire (js/multiview.js) ; mv=0 dans l'adresse : jamais, mv=1 : même sans antialiasage. */
+  /** Les deux yeux en une passe, si le navigateur sait faire (js/multiview.js) ; seulement avec mv=1 dans l'adresse : jamais essayée
+   *  sur un vrai casque, elle compile une trentaine de programmes de plus à l'entrée, pendant que le casque attend sa première image. */
   _startMultiview() {
     const q = globalThis.location ? new URLSearchParams(location.search).get('mv') : null;
     if (this.mv === undefined) {
-      this.mv = q === '0' ? null : Multiview.make(this, q === '1');
+      this.mv = q === '1' ? Multiview.make(this, true) : null;
       if (this.mv) {
         // halo et image finale : les mêmes, qui lisent une couche. Uniformes partagés : un réglage vaut pour les deux
         const two = (m, frag, opts) => { const c = this.pass(frag, {}, Object.assign({ defines: { MV_SRC: 1 } }, opts)); Object.assign(c.uniforms, m.uniforms, { tSrc: { value: this.mv.texture }, uEye: { value: 0 } }); return c; };

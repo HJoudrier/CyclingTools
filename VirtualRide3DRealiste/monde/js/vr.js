@@ -12,6 +12,16 @@ const wrap = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI)
 const FONT = 'system-ui, "Segoe UI", Roboto, sans-serif';
 const RATE = 72;         // images par seconde demandées au casque
 const FAR = 30000;
+const FAULTS = 20;       // images de suite en erreur avant de ressortir du casque
+
+/** Adresse où recharger la vue quand la carte graphique a été reprise au passage en VR (vr=1 : contexte prévu pour le casque ; casque=1 : la carte
+ *  « Touche ici » revient d'elle-même) ; null si on l'a déjà fait. */
+export function againUrl(href) {
+  const u = new URL(href);
+  if (u.searchParams.get('casque') === '1') return null;
+  u.searchParams.set('vr', '1'); u.searchParams.set('casque', '1');
+  return u.href;
+}
 
 /** Demi-angles (tangentes) qui contiennent les deux yeux : projections WebXR (seize nombres, en colonnes) ; marge : écart des yeux et écrans inclinés. */
 export function unionTan(projections, margin = 1.05) {
@@ -60,6 +70,7 @@ export class VRView {
     this.engine = app.engine;
     this.supported = false;
     this.session = null;
+    this.entering = false;                            // passage en VR en cours
     this.view = 'rider';                              // 'rider' (vue cycliste) ou 'chase' (poursuite)
     this.comfort = true;
     this.rig = new THREE.Group();
@@ -89,12 +100,15 @@ export class VRView {
 
   /** Passe dans le casque ; à appeler depuis un geste. quiet : pas d'annonce en cas de refus. Résout à vrai si l'image y est. */
   async enter(o) {
-    if (this.session || !this.supported || !this.app.ready) return false;
+    if (this.session || this.entering || !this.supported || !this.app.ready) return false;
     const E = this.engine, gl = E.gl;
     let s = null;
+    this.entering = true;
     try {
       s = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] });
       if (gl.makeXRCompatible) await gl.makeXRCompatible();
+      // sur un PC à deux cartes graphiques, le navigateur peut refaire le contexte sur celle du casque : il revient vide, plus rien ne s'y dessine
+      if (gl.isContextLost() || !this.app.ready) throw new Error('La carte graphique a été reprise par le casque.');
       const layer = new XRWebGLLayer(s, gl, { antialias: false, depth: false, stencil: false, alpha: false, framebufferScaleFactor: 1 });
       s.updateRenderState({ baseLayer: layer, depthNear: 0.12, depthFar: FAR });
       this.space = await s.requestReferenceSpace('local');          // assis : l'origine est la tête au lancement
@@ -105,8 +119,8 @@ export class VRView {
       if (s) s.end().catch(() => {});
       if (!(o && o.quiet)) this.app.toast('Impossible de passer dans le casque<small>' + String(e.message || e).replace(/</g, '') + '</small>', 4000);
       return false;
-    }
-    this.session = s;
+    } finally { this.entering = false; }
+    this.session = s; this.faults = 0; this.why = '';
     this.rate = RATE;
     if (s.updateTargetFrameRate && s.supportedFrameRates && Array.from(s.supportedFrameRates).includes(RATE)) s.updateTargetFrameRate(RATE).catch(() => {});
     else if (s.frameRate) this.rate = s.frameRate;
@@ -139,6 +153,7 @@ export class VRView {
     if (this.app.director) this.app.director._cut();
     this.app.last = 0;
     this._tell(false);
+    if (this.why) this.app.toast('Sortie du casque<small>' + this.why.replace(/</g, '') + '</small>', 6000);
   }
 
   next() {
@@ -161,7 +176,11 @@ export class VRView {
     this.pose = pose;
     this._size(pose);
     this._pads();
-    this.app.step(dt);
+    // une image en erreur n'arrive pas jusqu'au casque, qui montre alors du noir : si cela dure, on rend la main avec la raison
+    try { this.app.step(dt); this.faults = 0; } catch (e) {
+      if (!this.faults++) console.error(e);
+      if (this.faults >= FAULTS && !this.why) { this.why = String((e && e.message) || e); this.exit(); }
+    }
   }
 
   /** Taille de rendu : d'après la fenêtre d'un œil. */

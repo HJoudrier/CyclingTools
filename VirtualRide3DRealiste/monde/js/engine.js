@@ -93,6 +93,9 @@ export class Engine {
     this.canvas = canvas;
     this.qName = QUALITY[qualityName] ? qualityName : 'haute';
     this.Q = settings(this.qName);
+    // partie au casque : contexte créé d'emblée sur la carte graphique du casque, sinon le passage en VR peut le faire perdre (js/vr.js). three.js
+    // reprend le contexte déjà ouvert sur la toile : mêmes options que les siennes, ci-dessous
+    if (navigator.xr && /[?&]vr=1(&|$)/.test(location.search)) canvas.getContext('webgl2', { xrCompatible: true, alpha: true, antialias: false, depth: !this.Q.lite, stencil: false, premultipliedAlpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: /[?&]capture/.test(location.search) });
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, depth: !this.Q.lite, powerPreference: 'high-performance', stencil: false, alpha: false, preserveDrawingBuffer: /[?&]capture/.test(location.search) });
     r.setPixelRatio(1);
     r.outputColorSpace = THREE.LinearSRGBColorSpace;   // la conversion sRGB est faite par la dernière passe
