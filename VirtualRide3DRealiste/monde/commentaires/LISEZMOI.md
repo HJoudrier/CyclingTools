@@ -60,7 +60,9 @@ Noms, longueurs, pentes et étoiles viennent des fiches d'étape de [cyclingstag
 Une phrase nouvelle ou modifiée n'a pas encore de voix : le jeu la passe. Pour l'enregistrer (et retirer les enregistrements devenus inutiles) :
 
 ```bash
-python3 tools/voix.py --modele <dossier du modèle>
+python3 tools/voix.py --projet <projet Google Cloud>
 ```
+
+Les voix sont faites par Gemini, un service payant de Google (moins d'un centime pour une réplique) ; le mode d'emploi est en tête de `tools/voix.py`. Une situation nouvelle (`## …`) peut y recevoir son ton, dans `TONS`.
 
 `npm test` vérifie que chaque phrase a son enregistrement.
