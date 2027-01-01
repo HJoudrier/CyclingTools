@@ -563,7 +563,7 @@ test('silhouette d’un coureur : la nuque et le casque restent entiers, on ne v
   const recipes = figuresFor(QUALITY.mobile, {}).riders.filter((r) => !r.me);
   assert.ok(recipes.length);
   for (const r of recipes) {
-    const body = F.cook(r)[2], low = F.silhouette(body, 1000), part = (g, k) => { let n = 0; for (let t = 0; t < g.index.count; t += 3) if (Math.round(g.attributes.aRef.getW(g.index.getX(t))) === k) n++; return n; };
+    const body = F.cook(r)[2], low = F.silhouette(body, 1300), part = (g, k) => { let n = 0; for (let t = 0; t < g.index.count; t += 3) if (Math.round(g.attributes.aRef.getW(g.index.getX(t))) === k) n++; return n; };
     assert.ok(low.index.count <= body.index.count * 0.62, `bien plus légère : ${low.index.count / 3} triangles sur ${body.index.count / 3}`);
     for (const k of ['HELMET', 'HAIR']) assert.equal(part(low, REGION[k]), part(body, REGION[k]), k);
     // vue de dos et de trois quarts : chaque rayon qui touche la tête du modèle d'origine touche aussi celle de la silhouette
@@ -587,6 +587,54 @@ test('silhouette d’un coureur : la nuque et le casque restent entiers, on ne v
       const inside = (x, y) => { for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (!full[(y + j) * N + x + i]) return false; return true; };
       for (let y = 2; y < N - 2; y++) for (let x = 2; x < N - 2; x++) if (inside(x, y)) { all++; if (!got[y * N + x]) miss++; }
       assert.ok(all > 1000 && miss <= all * 0.002, `de ${a} rad : ${miss} trous sur ${all}`);
+    }
+  }
+});
+
+test('avant-bras : du coude au poignet il s’affine sans se pincer, sur le modèle de près comme sur les modèles allégés', async () => {
+  const F = await imp('figures.js'), B = await imp('body.js'), K = await imp('bike.js'), { QUALITY } = await imp('quality.js'), { figuresFor } = await imp('riders.js');
+  const at = [0.3, 0.4, 0.5, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95];
+  // plus petite épaisseur (mm) de chaque coupe du maillage, en travers de l'avant-bras droit
+  const slices = (g, J) => {
+    const P = g.attributes.position, I = g.index.array, si = g.attributes.aSkinI, sw = g.attributes.aSkinW, bones = ['uarmR', 'farmR', 'handR'].map((b) => B.B[b]), arm = new Uint8Array(P.count), v = J.elR.clone();
+    for (let i = 0; i < P.count; i++) { let w = 0; for (let k = 0; k < 4; k++) if (bones.includes(si.getComponent(i, k))) w += sw.getComponent(i, k); arm[i] = w > 0.5 ? 1 : 0; }
+    const d = J.wrR.clone().sub(J.elR), L = d.length(); d.normalize(); const a = v.clone().set(1, 0, 0).addScaledVector(d, -d.x).normalize(), b = a.clone().cross(d);
+    return at.map((t) => {
+      const c = J.elR.clone().addScaledVector(d, t * L), cut = [], h = (i) => v.fromBufferAttribute(P, i).sub(c).dot(d);
+      for (let q = 0; q < I.length; q += 3) {
+        if (!arm[I[q]] || !arm[I[q + 1]] || !arm[I[q + 2]]) continue;
+        for (let k = 0; k < 3; k++) { const i = I[q + k], j = I[q + (k + 1) % 3], hi = h(i), hj = h(j); if (hi * hj >= 0) continue; const p = v.clone().fromBufferAttribute(P, i).lerp(v.clone().fromBufferAttribute(P, j), hi / (hi - hj)).sub(c); if (p.length() < 0.075) cut.push([p.dot(a), p.dot(b)]); }
+      }
+      let thin = 1; for (let k = 0; k < 12; k++) { const x = Math.cos(k * Math.PI / 12), y = Math.sin(k * Math.PI / 12), e = cut.map((p) => p[0] * x + p[1] * y); thin = Math.min(thin, Math.max(...e) - Math.min(...e)); }
+      return Math.round(thin * 1000);
+    });
+  };
+  for (const q of ['mobile', 'portable']) for (const sex of ['m', 'f']) for (const r of figuresFor(QUALITY[q], { sex }).riders) {
+    const M = B.morphology(r.gear.sex), L = K.frameLayout(r.gear.frame), J = B.restJoints(K.plan(L, r.gear.position, false, M), L.BB, M), [fine, mid, far] = F.cook(r);
+    for (const [name, g, least] of [['de près', fine, 44], ['moyen', mid, 43], ['lointain', r.me ? null : far, 40], ['silhouette', r.me || q !== 'mobile' ? null : F.silhouette(far, 1300), 36]]) {
+      if (!g) continue;
+      const w = slices(g, J), id = `${q} ${sex} ${r.me ? 'joueur' : 'voisin'} ${name} : ${w.join(' ')} mm`;
+      assert.ok(Math.min(...w) >= least, id);
+      // pas de creux : aucune coupe nettement plus mince que toutes celles qui la suivent
+      for (let k = 0; k < w.length - 2; k++) assert.ok(w[k] > Math.max(...w.slice(k + 1)) * 0.86, id);
+    }
+  }
+});
+
+test('allègement : les ourlets (cuissard, manches, chaussettes) restent droits, jusqu’à la silhouette', async () => {
+  const F = await imp('figures.js'), B = await imp('body.js'), K = await imp('bike.js'), { QUALITY } = await imp('quality.js'), { figuresFor } = await imp('riders.js'), R = B.REGION;
+  for (const sex of ['m', 'f']) {
+    const r = figuresFor(QUALITY.mobile, { sex }).riders.find((q) => !q.me), M = B.morphology(sex), L = K.frameLayout(r.gear.frame), J = B.restJoints(K.plan(L, r.gear.position, false, M), L.BB, M), [, mid, far] = F.cook(r);
+    for (const [name, g, most] of [['moyen', mid, 0.02], ['lointain', far, 0.02], ['silhouette', F.silhouette(far, 1300), 0.03]]) {
+      // l'ourlet se dessine là où les poids du tissu et de la peau s'égalent (aRegW) : étendue de cette ligne le long de la cuisse droite
+      const P = g.attributes.position, W = g.attributes.aRegW, ref = g.attributes.aRef, I = g.index.array, d = J.knR.clone().sub(J.hipR).normalize(), v = d.clone(), u = d.clone(), at = [];
+      for (let q = 0; q < I.length; q += 3) for (let k = 0; k < 3; k++) {
+        const i = I[q + k], j = I[q + (k + 1) % 3]; if (![i, j].every((n) => [R.SHORTS, R.SKIN].includes(Math.round(ref.getW(n))))) continue;
+        const a = W.getY(i) - W.getZ(i), b = W.getY(j) - W.getZ(j); if (a * b >= 0) continue;
+        v.fromBufferAttribute(P, i).lerp(u.fromBufferAttribute(P, j), a / (a - b)); if (v.x > 0) at.push(v.sub(J.hipR).dot(d));
+      }
+      assert.ok(at.length > 4, name); at.sort((a, b) => a - b);
+      assert.ok(at[at.length - 1] - at[0] < most, `${sex} ${name} : ourlet étalé sur ${((at[at.length - 1] - at[0]) * 1000).toFixed(0)} mm`);
     }
   }
 });

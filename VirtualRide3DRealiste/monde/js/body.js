@@ -767,9 +767,10 @@ function extract(sdf, box, h, drop, bandK) {
  * des zones de la tenue : maillot, cuissard, peau, chaussette ou gant), aRef (position de référence, pour les motifs du maillot, et
  * zone en w), aLoc (coordonnées de matière, voir matter), aFx (occlusion ambiante précalculée, courbure, mâchoire — sur le buste et la manche, distance à l'emmanchure —, ampleur du tissu).
  * h : pas de la grille (m) ; 0,036 pour le modèle lointain. fine : {head, hand} (pas des zones affinées, m) pour le modèle vu de près :
- * visage, doigts et casque détaillés, surfaces cachées retirées.
+ * visage, doigts et casque détaillés, surfaces cachées retirées. net : pas de la grille du corps seul, quand il sera allégé ensuite
+ * (js/figures.js) ; au-delà de 2 cm, un avant-bras, à peine plus large que deux mailles, en sort pincé.
  */
-export function buildBody(J, gear, h, fine) {
+export function buildBody(J, gear, h, fine, net = h) {
   const M = morphology(gear.sex);
   const body = bodyModel(J, M, gear, !!fine, !!fine && fine.hand < 0.015);   // doigts séparés : seulement si la maille peut les suivre
   const acc = accessoryPrims(J, M, gear, body.HF, !!fine);
@@ -781,14 +782,14 @@ export function buildBody(J, gear, h, fine) {
   // gear.face (paliers légers, et modèles éloignés sur PC) : la tête a sa propre maille ; celle du corps s'arrête à son bord
   const face = gear.face ? (x, y, z) => { const [u, f] = body.HF.uf(y, z); return inFace((x - J.head.x) / body.HF.hs, u, f, gear.helmet === 'none' || !gear.solid); } : null;
   if (!fine) {
-    const { pos, index } = extract(body.sdf, box, h, face);
+    const { pos, index } = extract(body.sdf, box, net, face);
     parts.push({ pos, index, sdf: body.sdf, body: true, h });
   } else {
     const Z = body.zones, hid = (x, y, z) => (face && face(x, y, z)) || body.hidden(body.groupOf(x, y, z), x, y, z);
     // la grande maille s'arrête au poignet, avant le pouce qu'elle rendrait en pointes ; le raccord de la main est sous le bord du gant
     for (const q of Z) if (q.key === 'hand') { q.cut = Math.max(0.01, 0.05 - h); q.from = Math.min(0.016, q.cut - 0.008); } else { q.cut = 0; q.from = -h * 1.2; }
     const zd = (x, y, z) => { let m = -1; for (const q of Z) if (Math.abs(x - q.center.x) < q.half.x && Math.abs(y - q.center.y) < q.half.y && Math.abs(z - q.center.z) < q.half.z) m = Math.max(m, q.d(x, y, z) - q.cut); return m; };
-    parts.push(Object.assign(extract(body.sdf, box, h, (x, y, z) => zd(x, y, z) > 0 || hid(x, y, z)), { sdf: body.sdf, body: true, h }));
+    parts.push(Object.assign(extract(body.sdf, box, net, (x, y, z) => zd(x, y, z) > 0 || hid(x, y, z)), { sdf: body.sdf, body: true, h }));
     // les deux surfaces se recouvrent d'une maille : même champ, mêmes normales, le raccord ne se voit pas
     for (const q of Z) {
       const hq = fine[q.key], b = new THREE.Box3(q.center.clone().sub(q.half), q.center.clone().add(q.half));

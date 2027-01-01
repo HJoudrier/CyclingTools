@@ -24,14 +24,15 @@ const borders = (g) => {
   for (const [e, c] of seen) if (c === 1) { open[e % n] = 1; open[Math.floor(e / n)] = 1; }
   return open;
 };
+const zoneOf = (g, i) => Math.round(g.attributes.aRef.getW(i));      // peau, maillot, cuissard…
 /** Allège le corps à n triangles, sans compter le visage, les lunettes et les cheveux, laissés tels quels. */
-const slim = (g, n) => { const K = g.userData.keep, I = g.index; let k = 0; if (K) for (let t = 0; t < I.count; t += 3) if (K[I.getX(t)]) k++; const open = borders(g); return simplify(g, n + k, (q, i) => open[i] || isHelmet(q, i)); };
+const slim = (g, n) => { const K = g.userData.keep, I = g.index; let k = 0; if (K) for (let t = 0; t < I.count; t += 3) if (K[I.getX(t)]) k++; const open = borders(g); return simplify(g, n + k, (q, i) => open[i] || isHelmet(q, i), zoneOf); };
 
 /** Silhouette d'un coureur éloigné, tirée du corps lointain : g ramené à n triangles. Casque et cheveux restent entiers, comme le bord de la peau et de
  *  la tenue (col, nuque) : sinon la nuque se déchire, et on voit la route au travers de la tête. */
 export const silhouette = (g, n) => {
   const open = borders(g), R = g.attributes.aRef;
-  return simplify(g, n, (q, i) => { const r = Math.round(R.getW(i)); return r === REGION.HELMET || r === REGION.HAIR || (open[i] && (r === REGION.SKIN || r === REGION.JERSEY)); });
+  return simplify(g, n, (q, i) => { const r = Math.round(R.getW(i)); return r === REGION.HELMET || r === REGION.HAIR || (open[i] && (r === REGION.SKIN || r === REGION.JERSEY)); }, zoneOf);
 };
 
 /** Attributs de la peau au nom que lisent les shaders (rider-shading.js). */
@@ -48,19 +49,22 @@ export function bodyRecipe(G, me, D) {
   return { kind: 'corps', me, gear: { frame, position, helmet, clothing, glasses, socks, shoes, sex }, mesh: me ? D.me : D.bot, strands: me ? D.strands : 36, body: D.body || 0, full: D.full ? D.full[me ? 0 : 1] : 0, half: D.half || 0, tris: D.tris || 0 };
 }
 
+/** Pas de la grille (m) d'où sort un corps ensuite allégé : assez fin pour un avant-bras ; c'est l'allègement qui compte les triangles. */
+const NET = 0.022;
+
 // [corps détaillé, intermédiaire (null pour le joueur), lointain]
 function bodies({ me, gear: G, mesh: [h, head, hand], strands, body, full, half, tris }) {
   const lite = !!body, morph = morphology(G.sex), L = frameLayout(G.frame), J = restJoints(plan(L, G.position, false, morph), L.BB, morph);
   // paliers légers, et coureurs éloignés sur PC : casque plein, à la surface lisse, et tête en maille dessinée (js/rider-head.js)
   const away = Object.assign({ solid: true, face: true, mixed: lite && !me }, G), wear = lite ? away : G;
-  let fine = FACETS ? facets(buildBody(J, away, FACETS.body), FACETS.tris) : buildBody(J, wear, h, { head, hand });
+  let fine = FACETS ? facets(buildBody(J, away, FACETS.body), FACETS.tris) : buildBody(J, wear, h, { head, hand }, full ? NET : h);
   if (!FACETS && G.sex === 'f' && G.helmet !== 'none' && G.helmet !== 'tt') {
     const keep = fine.userData.keep;
     fine = joinGeometries([fine, ponytailGeometry(J, morph, BONES.length, strands)]); fine.userData.keep = keep;
   }
   // au loin : une maille plus grosse, ou en mode léger le corps intermédiaire allégé (js/simplify.js) ; pour le joueur, ce modèle ne sert qu'aux ombres
-  let mid = me ? null : buildBody(J, away, lite ? body : 0.021);
-  const coarse = lite ? slim(mid || buildBody(J, wear, body), tris) : buildBody(J, away, 0.036);
+  let mid = me ? null : buildBody(J, away, lite ? body : 0.021, null, lite ? NET : 0.021);
+  const coarse = lite ? slim(mid || buildBody(J, wear, body, null, NET), tris) : buildBody(J, away, 0.036);
   if (FACETS) { if (mid) mid = facets(mid, FACETS.mid); }      // style animé
   else {
     if (full) fine = slim(fine, full);

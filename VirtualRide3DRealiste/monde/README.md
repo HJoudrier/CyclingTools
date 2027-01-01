@@ -135,7 +135,7 @@ En Mobile, ce qui change peu d'une image à l'autre n'est pas refait à chaque i
 - **pose des coureurs** : à chaque image jusqu'à 9 m, puis une sur deux, trois, quatre et cinq au-delà de 9, 22, 40 et 70 m (`paceOf`, `riders.js`) ; leur position, elle, suit toujours l'image ;
 - **listes des arbres, des plantes et du public** : une seule refaite par image, les autres attendent leur tour, trois images au plus (`World.turn`) ; un changement de plan les refait toutes ;
 - **pose du public** : un tiers par image ;
-- **coureurs à plus de 13 m et ombres du peloton** : une silhouette de 1 000 triangles (`silhouette`, `js/figures.js` : casque, cheveux et bords de la nuque y restent entiers), dès 5 m dans un casque, dont l'angle est très large, sur un vélo dont seuls les roues et les moyeux sont allégés (`speckBike`) ;
+- **coureurs à plus de 13 m et ombres du peloton** : une silhouette de 1 300 triangles (`silhouette`, `js/figures.js` : casque, cheveux et bords de la nuque y restent entiers ; dans tous les corps allégés, un sommet posé sur un ourlet ne glisse que le long de lui), dès 5 m dans un casque, dont l'angle est très large, sur un vélo dont seuls les roues et les moyeux sont allégés (`speckBike`) ;
 - **arbres photographiés** : le relief et l'ombre ne sont lus que là où il reste de l'arbre ; au-delà de 180 m, l'ombre des rameaux est un ton moyen ;
 - **page de course** : la vue 3D reçoit la course trente fois par seconde et prolonge elle-même le mouvement ; la carte, le profil et les tableaux qu'elle cache ne sont plus tenus à jour, sauf dans le menu.
 
