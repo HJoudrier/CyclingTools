@@ -371,7 +371,8 @@ export class LiteEngine extends Engine {
     this._trackFps(dt);
   }
 
-  /** Casque (js/vr.js) : s = { w, h, px (taille du rendu d'un œil et son plafond), rate (images par seconde), view (VRView) } ; null : retour à l'écran. */
+  /** Casque (js/vr.js) : s = { w, h, px (taille du rendu d'un œil et son plafond), rate (images par seconde), view (VRView), safe (mode prudent : sans antialiasage) } ;
+   *  null : retour à l'écran. */
   setStereo(s) {
     const was = this.stereo;
     this.stereo = s;
@@ -379,6 +380,10 @@ export class LiteEngine extends Engine {
     this.finalMat.uniforms.uFast.value = 0;                 // pas de traits de vitesse dans un casque : ils gêneraient le regard
     this.finalMat.uniforms.uVig.value = s ? 0 : 0.28;      // assombrir les coins de chaque œil se verrait au milieu de l'image
     if (s) {
+      // le navigateur du Quest peut se figer quand s'ajoutent antialiasage, ombres refaites à chaque image et relectures de la carte graphique
+      // (défaut signalé à Meta) : au casque, pas de mesure de temps, la cadence fait foi
+      if (!was) { this.dynres.end(); this.dynres.blind = true; }
+      if (!was && s.safe) { this.rtScene.samples = 0; this.rtScene.dispose(); }
       if (!was) { this._screen = this.dynres.gov; this.dynres.gov = new ScaleGovernor(1000 / s.rate, 0.5); this.scale = 1; }
       this.outW = s.w; this.outH = s.h;
       this._applyScale(true);
@@ -386,6 +391,7 @@ export class LiteEngine extends Engine {
     } else if (was) {
       if (this.mv) this.mv.stop();
       this.dynres.blind = false;
+      if (this.rtScene.samples !== this.Q.msaa) { this.rtScene.samples = this.Q.msaa; this.rtScene.dispose(); }
       this.dynres.gov = this._screen; this.dynres.gov.reset(); this.scale = 1;
       this.renderer.setRenderTarget(null);
       this.resize();
@@ -411,8 +417,6 @@ export class LiteEngine extends Engine {
   _bothEyes() {
     const M = this.mv, V = this.stereo.view, r = this.renderer;
     if (!M || V.eyes.length !== 2 || !M.ready()) return false;
-    // une mesure de temps en cours interdit ce genre de dessin : la cadence du casque fait foi
-    if (!this.dynres.blind) { this.dynres.end(); this.dynres.blind = true; }
     this.camera.layers.enable(0); this.camera.layers.enable(1);
     r.shadowMap.needsUpdate = true;
     for (const f of this.frameHooks) if (f.perEye) f(this.ctx);      // une seule fois, pour la tête

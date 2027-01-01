@@ -1,7 +1,7 @@
 /* Virtual Ride 3D Réaliste — démarrage de la vue : moteur, monde, caméras, coureurs ; pilotée par PaceYourRide (index.html?pyr, dans le
    cadre de l'écran de course ou une fenêtre à part : js/bridge.js), ou seule en démonstration (index.html : un parcours d'exemple de
    Bike3D et un petit peloton qui roule tout seul). Paramètres de l'adresse : q=mobile|portable|moyenne|haute|ultra (qualité), demo=marmottes|hc|campagne,
-   hud=1 (compteur), stats=1 (images par seconde et temps de chaque passe), bench=1 (banc d'essai de la carte graphique, 10 s après le départ), vr=1 (partie au casque), casque=1 (vue rechargée au passage en VR), mv=1 (casque : les deux yeux en une passe, à l'essai), ton=pr|giro… (couleurs d'une épreuve), cam=chase|tv|heli|rider|roadside|drone|auto, hour=14.5, wx=pluie|orage|neige|nuageux. */
+   hud=1 (compteur), stats=1 (images par seconde et temps de chaque passe), bench=1 (banc d'essai de la carte graphique, 10 s après le départ), vr=1 (partie au casque), casque=1 (propose le casque dès que le monde est prêt), mv=1 (casque : les deux yeux en une passe, à l'essai), ton=pr|giro… (couleurs d'une épreuve), cam=chase|tv|heli|rider|roadside|drone|auto, hour=14.5, wx=pluie|orage|neige|nuageux. */
 import * as THREE from 'three';
 import { createEngine } from './lite.js';
 import { QUALITY, chooseQuality, headsetQuality, readDevice } from './quality.js';
