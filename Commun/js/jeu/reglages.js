@@ -10,7 +10,7 @@
   'use strict';
 
   const JEU = 'paceyourride.jeu3dr.v1', PISTE = 'paceyourride.piste.v1';
-  const KEYS = { quality: 'pyr.realiste.qualite', scale: 'pyr.realiste.resolution', stats: 'pyr.realiste.images', creatures: 'pyr.realiste.creatures', voices: 'pyr.realiste.commentaires', coach: 'pyr.realiste.entrainement', shake: 'pyr.realiste.sensations',
+  const KEYS = { quality: 'pyr.realiste.qualite', limit: 'pyr.realiste.plafond', scale: 'pyr.realiste.resolution', stats: 'pyr.realiste.images', creatures: 'pyr.realiste.creatures', voices: 'pyr.realiste.commentaires', coach: 'pyr.realiste.entrainement', shake: 'pyr.realiste.sensations',
     mute: 'pyr.view3d.muet', tilt: 'pyr.inclinaison', camRoute: 'pyr.camera.route', camPiste: 'pyr.camera.piste' };
 
   /** Éléments du HUD qu'on peut masquer, dans l'ordre du menu. court : nom sur une pastille ; off : masqué d'office (store.js, ui.hud3d). */
@@ -92,7 +92,7 @@
     const cases = (sec, id, name, items) => L.push({ sec, id, kind: 'cases', name, list: items.map((w) => [w.id, w.court, !!get('ui.hud3d.' + w.id, !w.off)]), set: (k, v) => set('ui.hud3d.' + k, !!v) });
 
     // affichage
-    choix('affichage', 'qualite', trad('Qualité graphique'), trad('Mobile et Portable pour un téléphone ou une console portable ; les autres pour une carte graphique.'), text(KEYS.quality) || '', QUALITY, (v) => keep(KEYS.quality, v || null));
+    choix('affichage', 'qualite', trad('Qualité graphique'), trad('Mobile et Portable pour un téléphone ou une console portable ; les autres pour une carte graphique.'), text(KEYS.quality) || '', QUALITY, (v) => { keep(KEYS.quality, v || null); keep(KEYS.limit, null); });
     box('affichage', 'resolution', trad('Résolution adaptative'), trad('Baisse un peu la finesse quand l’image ralentit'), KEYS.scale, true);
     box('affichage', 'images', trad('Images par seconde'), trad('Affichées dans un coin de la vue'), KEYS.stats, false);
     if (road) box('affichage', 'creatures', trad('Créatures fantastiques'), trad('Dinosaures, licornes, dragon'), KEYS.creatures, true);

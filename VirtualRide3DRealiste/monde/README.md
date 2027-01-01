@@ -13,13 +13,13 @@ Le détail technique par technique (fait, équivalent, impossible en WebGL 2, no
 - Seul, en démonstration : `VirtualRide3DRealiste/monde/index.html` (servir la racine du dépôt : `python3 -m http.server 8000`, puis `http://localhost:8000/VirtualRide3DRealiste/monde/`). Un parcours d'exemple de Bike3D et un peloton qui roule tout seul ; ↑ ↓ la puissance, ← → la place sur la route, C la caméra.
 - Page d'essai du pont (développement, non publiée) : `monde/tools/essai-pont.html` joue le rôle de PaceYourRide (parcours d'exemple, peloton, météo et heure réglables, revêtements).
 
-Il faut un navigateur récent avec **WebGL 2** (Chrome, Edge, Firefox, Safari ; le navigateur de la Xbox, Edge, convient) ; sur PC, une vraie carte graphique pour Moyenne, Haute et Ultra. Les pages sont des **modules ES** : elles doivent être servies (pas d'ouverture par double-clic).
+Il faut un navigateur récent avec **WebGL 2** (Chrome, Edge, Firefox, Safari ; le navigateur de la Xbox, Edge, convient : il n'a qu'environ 1 Go de mémoire, d'où la qualité `mobile`) ; sur PC, une vraie carte graphique pour Moyenne, Haute et Ultra. Les pages sont des **modules ES** : elles doivent être servies (pas d'ouverture par double-clic).
 
 ### Paramètres de l'adresse
 
 | Paramètre | Effet |
 | --- | --- |
-| `q=mobile`, `portable`, `moyenne`, `haute`, `ultra` | qualité graphique (celle choisie dans le menu ⚙️ est gardée ; sinon, d'après l'appareil : téléphone → `mobile`, tablette et console portable → `portable`, le reste → `haute`) |
+| `q=mobile`, `portable`, `moyenne`, `haute`, `ultra` | qualité graphique (celle choisie dans le menu ⚙️ est gardée ; sinon, d'après l'appareil : téléphone, casque et console de salon (Xbox) → `mobile`, tablette et console portable → `portable`, le reste → `haute`) |
 | `style=realiste`, `anime` | style du rendu (celui choisi dans le menu ⚙️ est gardé ; sinon réaliste) |
 | `scale=0.6` | résolution fixe (de 0,3 à 1) ; sans lui, résolution adaptative visant 60 images par seconde (30 en `mobile`) |
 | `stats=1` | images par seconde, résolution, appels de dessin, triangles, et le détail de chaque passe (temps de la carte graphique sous Chrome et Edge, sinon du processeur) |
@@ -163,6 +163,8 @@ Ce que le moteur léger n'a pas : illumination globale par sondes, occlusion, re
 | Profondeur de champ, flou de mouvement, exposition locale | non | oui | oui, plus de lectures |
 
 Les textures du sol et de la route font 1024² dans les trois qualités. Changer de qualité recharge le monde.
+
+Si le monde n'arrive pas au bout de son chargement (carte graphique reprise par l'appareil, page tuée faute de mémoire), la **qualité baisse toute seule** : `portable`, puis `mobile` (`openTry`, `js/quality.js`). Choisir une qualité dans les réglages lève cette limite.
 
 La **résolution adaptative** (case du menu ⚙️) vise 60 images par seconde en choisissant parmi six paliers, de 100 à 50 % de la résolution de la qualité, d'après le temps de la carte graphique (Chrome, Edge) ou, à défaut, l'intervalle entre les images. C'est une cible, pas une garantie.
 

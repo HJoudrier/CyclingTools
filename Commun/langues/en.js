@@ -5126,6 +5126,7 @@ trad.dico({
   'Impossible de démarrer le rendu 3D :': 'Unable to start 3D rendering:',
   'L\'affichage 3D a été interrompu par l\'appareil.': 'The 3D display was interrupted by the device.',
   'Recharger la vue': 'Reload the view',
+  'Qualité baissée : le chargement précédent n’avait pas abouti.': 'Quality lowered: the previous loading did not finish.',
   'Coureurs et vélos…': 'Riders and bikes…',
   'Eau, villages, forêts…': 'Water, villages, forests…',
   'Paysage :': 'Landscape:',

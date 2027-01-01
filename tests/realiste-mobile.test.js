@@ -31,7 +31,7 @@ const CASES = [
   ['Mac', { ua: UA.mac, touch: 0, gpu: 'Apple M3' }, 'haute'],
   ['PC', { ua: UA.win, touch: 0, gpu: 'ANGLE (NVIDIA, NVIDIA GeForce RTX 3060)' }, 'haute'],
   ['PC à écran tactile', { ua: UA.win, touch: 10, gpu: 'ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU)' }, 'haute'],
-  ['Xbox', { ua: UA.xbox, touch: 0, gpu: '' }, 'haute'],
+  ['Xbox', { ua: UA.xbox, touch: 0, gpu: '' }, 'mobile'],
   ['appareil muet', {}, 'haute'],
 ];
 
@@ -48,6 +48,26 @@ test('mobile : l\'adresse, puis le choix enregistré, passent avant l\'appareil 
   assert.equal(chooseQuality('fantaisie', 'disparue', d), 'mobile');
   assert.equal(chooseQuality('toString', 'constructor', d), 'mobile');
   assert.equal(chooseQuality(null, null, d), 'mobile');
+});
+
+test('chargement mort en route : la qualité baisse d\'un cran, jusqu\'à Mobile, et un nouveau choix du joueur lève la limite', async () => {
+  const { openTry, lower, capped, LIMIT_KEY, TRY_KEY } = await imp('quality.js');
+  assert.deepEqual(['ultra', 'haute', 'moyenne', 'portable', 'mobile'].map(lower), ['portable', 'portable', 'portable', 'mobile', null]);
+  assert.equal(capped('haute', 'portable'), 'portable'); assert.equal(capped('mobile', 'portable'), 'mobile'); assert.equal(capped('haute', null), 'haute'); assert.equal(capped('haute', 'fantaisie'), 'haute');
+  const m = new Map(), box = { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) };
+  // un chargement qui aboutit ne laisse rien
+  let t = openTry(box); assert.equal(t.died, null); t.start('haute'); assert.equal(m.get(TRY_KEY), 'haute'); t.done(); assert.equal(m.size, 0);
+  // la page meurt : personne n'appelle done ; au chargement suivant, un cran plus bas
+  t.start('haute'); t = openTry(box); assert.equal(t.died, 'haute'); assert.equal(m.get(LIMIT_KEY), 'portable'); assert.equal(m.has(TRY_KEY), false);
+  // l'appareil reprend la carte graphique pendant le chargement : tout de suite un cran plus bas, tant qu'il en reste un
+  t.start('portable'); assert.equal(t.lost(), true); assert.equal(m.get(LIMIT_KEY), 'mobile'); t.done(); t = openTry(box); assert.equal(t.died, 'portable', 'la page rechargée sait pourquoi'); t.start('mobile'); assert.equal(t.lost(), false);
+  // une fois la course lancée, une interruption ne dit rien de la qualité
+  t.start('haute'); t.done(); assert.equal(t.lost(), false);
+  // sans stockage, rien ne casse
+  const none = openTry(null); none.start('haute'); assert.equal(none.lost(), false); none.done();
+  // le choix du joueur, dans la course comme avant, lève la limite
+  const { readFileSync } = require('node:fs'), { join } = require('node:path'), R = (f) => readFileSync(join(__dirname, '..', f), 'utf8');
+  assert.ok(R('Commun/js/jeu/reglages.js').includes(`'${LIMIT_KEY}'`)); assert.match(R('VirtualRide3DRealiste/monde/js/main.js'), /removeItem\(LIMIT_KEY\)/);
 });
 
 test('mobile : tier() prend les réglages du palier, et ceux de la qualité ailleurs', async () => {
