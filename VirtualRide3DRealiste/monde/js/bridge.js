@@ -426,7 +426,7 @@ export class Bridge {
     this.post({ type: 'pad', src: 'gamepad', axes: Array.from(gp.axes || []).slice(0, 4), buttons: Array.from(gp.buttons || []).slice(0, 17).map(val) });
   }
 
-  /** Contrôleurs du casque : la même disposition qu'une manette ; sticks, A B, X Y, grips, gâchettes, clics. Leur rôle : jeu/steer-input.js, VR_ACTIONS. */
+  /** Contrôleurs du casque : la même disposition qu'une manette ; sticks, A B, X Y, grips, gâchettes, clics. Leur rôle : jeu/steer-input.js, PAD_ACTIONS. */
   vrPad(pads) {
     const now = performance.now();
     if (!this.hostWin || now - (this.vrPadAt || 0) < 33) return;

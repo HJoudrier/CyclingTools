@@ -32,6 +32,8 @@ Il faut un navigateur récent avec **WebGL 2** (Chrome, Edge, Firefox, Safari ; 
 
 ## Commandes
 
+Dans la course, la manette a les mêmes commandes que le casque : voir « Manette Xbox » dans le [README principal](../../README.md). La colonne « Manette » ci-dessous est celle de la démonstration.
+
 | Clavier | Manette (API Gamepad, disposition standard) | Action |
 | --- | --- | --- |
 | ↑ ↓ (Maj : ±50 W) | gâchettes droite / gauche (plus on appuie, plus ça monte vite) ; croix ↑ ↓ (LB : ±50 W) | puissance demandée |
@@ -46,7 +48,7 @@ Il faut un navigateur récent avec **WebGL 2** (Chrome, Edge, Firefox, Safari ; 
 | deux doigts, molette | | distance de la caméra |
 | F | | plein écran |
 
-Les touches et les boutons de la manette sont renvoyés au jeu exactement comme les touches du clavier de l'écran de course.
+Dans la course, les touches pressées dans la vue et l'état de la manette sont renvoyés à l'écran de course.
 
 Le menu ⚙️ règle le **style** (Réaliste ou Animé), la qualité, la résolution adaptative, l'affichage des mesures, les « Secousses et vibrations » et les **commentateurs** (allumés par défaut, avec le son). Il n'y a pas de musique.
 
@@ -110,7 +112,7 @@ Une image du **moteur léger** (`js/lite.js`), faite pour les cartes graphiques 
 - **Pas d'écran noir** : le casque ne montre que ce que la vue dessine, donc du noir si elle s'arrête. Avec `vr=1`, le contexte graphique est créé pour le casque (`xrCompatible`, `js/engine.js`) : sur un PC à deux cartes graphiques, le navigateur le refait sinon au passage en VR, vide. Si cela arrive quand même (partie lancée sans `vr=1`), la vue se recharge une fois (`againUrl`, `casque=1`) et propose de nouveau le casque ; une carte graphique perdue en route, ou vingt images de suite en erreur, font sortir du casque avec la raison.
 - **Vues** : cycliste (les yeux à la place de ceux du coureur, dont on voit les bras, les jambes et le vélo ; la tête est repliée sur le cou par `js/rider-shading.js`) ou poursuite. La nacelle avance avec le vélo sans retard, l'horizon reste droit, et un effet tunnel assombrit les bords dans les virages serrés et à grande vitesse.
 - **Affichage** : compteur (puissance, vitesse, pente, distance restante, réserve, temps, place) et annonces, dessinés après l'image finale.
-- **Commandes** : contrôleurs relayés à la page (`bridge.vrPad`), qui leur donne leur rôle (`Commun/js/jeu/steer-input.js`, `VR_ACTIONS` et `vrRead`) : grips, consigne ; gâchette droite, puissance ; stick gauche, tourner ; B maintenu, dans la roue ; A à répétition, sprint ; gâchette gauche, frein ; X, manger ; Y, trajectoire auto. L'aide s'affiche douze secondes en entrant, et la consigne sur le compteur (`frame.note`). Stick droit appuyé, ou pincement des doigts sans contrôleur : changer de vue.
+- **Commandes** : contrôleurs relayés à la page (`bridge.vrPad`), qui leur donne leur rôle (`Commun/js/jeu/steer-input.js`, `PAD_ACTIONS` et `held`), le même qu'à la manette : grips, consigne ; gâchette droite, puissance ; stick gauche, tourner ; B maintenu, dans la roue ; A à répétition, sprint ; gâchette gauche, frein ; X, manger ; Y, trajectoire auto. L'aide s'affiche douze secondes en entrant, et la consigne sur le compteur (`frame.note`). Stick droit appuyé, ou pincement des doigts sans contrôleur : changer de vue.
 - **Tests** : `tests/realiste-vr.test.js`. Le rendu a été vérifié avec un casque simulé dans Chromium (deux yeux décentrés) ; sa fluidité n'a pas été mesurée sur un vrai casque. La passe unique a été comparée aux deux passes sans antialiasage (seule forme disponible dans Chromium sur ordinateur) : écart moyen de 0,003 à 0,05 sur 255 de jour, de nuit et au vélodrome, un peu plus sous la pluie, dont les gouttes tombent entre deux images ; sa forme antialiasée n'a jamais tourné sur un vrai casque.
 
 ## Qualités

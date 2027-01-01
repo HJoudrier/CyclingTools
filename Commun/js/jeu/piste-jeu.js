@@ -128,26 +128,26 @@
 
   function step() { Y.mark(G.race); C.step(G.race); }
 
-  /* ---------- commandes tenues du casque (steer-input.js, vrRead) ---------- */
-  const VR_TOP = 150;          // % de la puissance critique : gâchette droite à fond
+  /* ---------- commandes tenues, à la manette et au casque (steer-input.js, held) ---------- */
+  const PAD_TOP = 150;          // % de la puissance critique : gâchette droite à fond
   const vrSay = (text, sub, ms) => { if (G.vr) post({ type: 'cmd', cmd: 'dire', text, sub: sub || '', ms: ms || 2500 }); };
   /** Gâchette droite : la puissance monte au-dessus de la consigne tant qu'on appuie. B : dans la roue, ligne automatique. Relâchés : ce qu'on faisait avant reprend. */
-  function vrFrame() {
-    const x = I.vrRead(), me = G.me, c = me.ctl;
+  function padFrame() {
+    const x = I.held(), me = G.me, c = me.ctl;
     if (!x && !G.hold) return;
     const mine = !!x && !me.measured && R.racing(me) && !H.cardOpen(), sprint = c.mode === 'sprint';
-    vrHold(mine && x.wheel ? 'wheel' : mine && x.throttle > 0 && (!sprint || (G.hold && G.hold.kind === 'push')) ? 'push' : null);
-    if (G.hold && G.hold.kind === 'push' && c.mode === 'manuel') c.P = Math.max(G.pct, G.pct + x.throttle * (VR_TOP - G.pct)) / 100 * me.cp;
+    padHold(mine && x.wheel ? 'wheel' : mine && x.throttle > 0 && (!sprint || (G.hold && G.hold.kind === 'push')) ? 'push' : null);
+    if (G.hold && G.hold.kind === 'push' && c.mode === 'manuel') c.P = Math.max(G.pct, G.pct + x.throttle * (PAD_TOP - G.pct)) / 100 * me.cp;
   }
   /** Consigne de départ (%) quand on quitte « Dans les roues » : la puissance y varie sans cesse, et tombe à zéro derrière une roue qui ralentit. */
-  const VR_BASE = 80;
-  const vrBase = () => { const p = T.pct(); return p === null ? Math.max(VR_BASE, Math.round(G.me.P / G.me.cp * 20) * 5) : Math.round(p); };
-  function vrHold(kind) {
+  const PAD_BASE = 80;
+  const padBase = () => { const p = T.pct(); return p === null ? Math.max(PAD_BASE, Math.round(G.me.P / G.me.cp * 20) * 5) : Math.round(p); };
+  function padHold(kind) {
     const me = G.me, c = me.ctl, h = G.hold;
     if ((h ? h.kind : null) === kind) return;
     if (h) {
       G.hold = null;
-      const own = h.kind === 'push' && G.pct !== h.pct, mode = own ? 'manuel' : h.mode;      // consigne changée aux grips en accélérant : elle reste
+      const own = h.kind === 'push' && G.pct !== h.pct, mode = own ? 'manuel' : h.mode;      // consigne changée en accélérant : elle reste
       if (!own) G.pct = h.was;
       if (mode === 'manuel') c.P = G.pct / 100 * me.cp;
       if (c.mode !== 'sprint') c.mode = mode;
@@ -156,7 +156,7 @@
     }
     if (kind) {
       const mode = c.mode === 'sprint' ? G.before : c.mode, was = G.pct;
-      if (kind === 'push') { G.pct = vrBase(); c.P = G.pct / 100 * me.cp; }
+      if (kind === 'push') { G.pct = padBase(); c.P = G.pct / 100 * me.cp; }
       G.hold = { kind, mode, was, pct: G.pct, auto: c.auto };
       c.boost = NaN; c.mode = G.before = kind === 'wheel' ? 'roue' : 'manuel';
       if (kind === 'wheel') c.auto = true;
@@ -177,7 +177,7 @@
     if (!race) return;
     const c = I.read(dt), r = G.me, s = speed();
     r.ctl.u = c.u; r.ctl.brake = c.brake;
-    vrFrame();
+    padFrame();
     if (!G.paused && Tac.cool(r, dt)) { r.ctl.mode = G.before; H.update(true); }
     if (r.ctl.auto && !(G.hold && G.hold.kind === 'wheel') && (Math.abs(c.u) > 0.2 || (I.stick !== null && c.u)) && R.racing(r)) { r.ctl.auto = false; vrSay(trad('Tu tiens la ligne'), trad('Y : la rendre à ton coureur')); if (!memo.main) { save({ main: 1 }); D.toast(H.ACTIONS && document.body.dataset.race === 'phone' ? trad('Tu tiens la ligne. « Ligne auto » la rend à ton coureur.') : trad('Tu tiens la ligne. La touche V la rend à ton coureur.'), null, 5000); } }
     if (r.measured) { const w = power ? power.at(Date.now()) : 0; r.ctl.P = w === null ? 0 : w; }
@@ -294,20 +294,19 @@
       e.preventDefault();
     },
   };
-  /** Manette et manettes VR (steer-input.js, PAD_ACTIONS). */
-  const PAD = { follow: () => T.act('roue'), moveup: () => T.act('remonter'), front: () => T.act('seuil'), attack: () => T.act('attaque'), cover: () => T.act('remonter'), accel: () => T.tap(), eat: () => T.act('recup'), relay: () => T.act('recup'), up: () => T.nudge(5), down: () => T.nudge(-5),
-    steer: () => T.setAuto(!T.auto()), camera: () => PYR.view3d.command('camera'), menu: () => H.menu(), 'vr-steer': () => { T.setAuto(!T.auto()); vrSay(T.auto() ? trad('Ligne auto') : trad('Tu tiens la ligne')); H.update(true); }, prev: () => T.setSpeed(SPEEDS[Math.max(0, SPEEDS.indexOf(G.base) - 1)]), next: () => T.setSpeed(SPEEDS[Math.min(SPEEDS.length - 1, SPEEDS.indexOf(G.base) + 1)]), 'pad-on': () => D.toast(trad('Manette : stick gauche, monter ou descendre ; stick droit, effort ; RT à tapoter, sprint ; LT, retenir.'), null, 6000) };
-  const EFFORT = new Set(['follow', 'moveup', 'front', 'attack', 'cover', 'accel', 'eat', 'relay', 'up', 'down']);
-  function onAction(act, src) {
-    const vr = src === 'vr', ok = vr ? 'accel' : 'follow';                             // le bouton A, à la manette comme au casque
-    if (vr && act === 'steer') act = 'vr-steer';
+  /** Manette et manettes VR (steer-input.js, PAD_ACTIONS) : mêmes commandes que sur la route. On ne mange pas, et on ne change pas de coureur. */
+  const PAD = { accel: () => T.tap(), up: () => padNudge(5), down: () => padNudge(-5), front: () => T.act('seuil'), cover: () => T.act('attaque'), relay: () => T.act('recup'), moveup: () => T.act('remonter'),
+    steer: () => { T.setAuto(!T.auto()); vrSay(T.auto() ? trad('Ligne auto') : trad('Tu tiens la ligne')); H.update(true); }, camera: () => PYR.view3d.command('camera'), menu: () => H.menu(),
+    prev: () => T.setSpeed(SPEEDS[(SPEEDS.indexOf(G.base) + 1) % SPEEDS.length]),        // bouton View : la vitesse du temps suivante
+    'pad-on': () => D.toast(trad('Manette : stick gauche, monter ou descendre ; RT, puissance ; LB et RB, consigne ; B maintenu, dans la roue ; A à répétition, sprint ; LT, retenir.'), null, 6000) };
+  const padNudge = (d) => { T.setPct(padBase()); T.nudge(d); };
+  const EFFORT = new Set(['moveup', 'front', 'cover', 'accel', 'relay', 'up', 'down']), FREE = new Set(['accel', 'camera', 'menu', 'prev', 'pad-on']);
+  function onAction(act) {
     if (!G.race || !PAD[act]) return;
-    // au casque, A se tapote pour sprinter : les derniers appuis du sprint ne valident pas le résultat
-    if (H.cardOpen()) { if (act === ok && !(vr && performance.now() - G.cardAt < 1500)) { const b = D.$('.hp-carte .go'); if (b) b.click(); } return; }
+    // A valide la carte affichée ; il se tapote pour sprinter : les derniers appuis du sprint ne valident pas le résultat
+    if (H.cardOpen()) { if (act === 'accel' && !(performance.now() - G.cardAt < 1500)) { const b = D.$('.hp-carte .go'); if (b) b.click(); } return; }
     if (G.me.measured && EFFORT.has(act)) return;
-    if (G.hold && G.hold.kind === 'wheel' && (act === 'up' || act === 'down' || act === 'vr-steer')) return;     // B tenu : tout est automatique
-    if (vr && act === 'eat') return;                                                     // on ne mange pas sur la piste
-    if (vr && (act === 'up' || act === 'down')) { T.setPct(vrBase()); }
+    if (G.hold && !FREE.has(act) && !(G.hold.kind === 'push' && (act === 'up' || act === 'down' || act === 'steer'))) return;     // B tenu : tout est automatique ; gâchette tenue : pas d'ordre
     PAD[act]();
   }
 
