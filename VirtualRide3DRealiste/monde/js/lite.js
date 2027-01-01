@@ -447,7 +447,9 @@ export class LiteEngine extends Engine {
         r.setRenderTarget(i === 0 && this.csm ? this.csm.atlas : this.rtScene);
         r.render(this.scene, cam);
       }
+      if (V.check) V.check('scène');
       this.draw(halo, this.rtHalo);
+      if (V.check) V.check('halo');
       if (i === 0 && !ANIME && (ctx.cut || this.frame % 6 === 0)) {
         this.eye.uniforms.uMix.value = ctx.cut ? 1 : 1 - Math.exp(-this._eyeT * 1.6);
         this._eyeT = 0;
@@ -456,9 +458,11 @@ export class LiteEngine extends Engine {
       const T = V.target, q = eye.rect;
       T.viewport.set(q.x, q.y, q.width, q.height);
       M.geometry = this.grid; this.draw(last, T); M.geometry = tri;
+      if (V.check) V.check('image finale');
       // compteur et annonces : après l'image finale, ni exposés ni étalonnés
       const auto = r.autoClear; r.autoClear = false;
       r.render(V.scene, cam);
+      if (V.check) V.check('compteur');
       r.autoClear = auto;
     });
     this.camera = head;

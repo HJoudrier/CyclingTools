@@ -19,9 +19,10 @@
 <h1>Contrôle du casque VR</h1>
 <p>Si le casque reste noir, fais les deux essais, puis copie ou photographie le journal.</p>
 <h2>Essai 1 : une couleur</h2>
-<p>Sans le jeu. Tu dois voir du vert, puis du bleu, pendant six secondes.</p>
+<p>Sans le jeu. Tu dois voir du vert, puis du bleu, pendant six secondes ; ensuite, quelques éclairs pendant que plusieurs réglages sont essayés.</p>
 <button id="couleur" type="button">Essayer la couleur</button>
 <p id="dit" role="status"></p>
+<pre id="reglages" hidden></pre>
 <h2>Essai 2 : le monde seul</h2>
 <p>La démonstration, sans l'écran de jeu autour. Attends le bouton « Touche ici pour passer dans le casque ».</p>
 <a class="b" href="index.html?vr=1&amp;casque=1&amp;n=8">Ouvrir le monde seul</a>
@@ -48,17 +49,47 @@ $('couleur').addEventListener('click', async () => {
     s.updateRenderState({ baseLayer: layer });
     const space = await s.requestReferenceSpace('local');
     s.addEventListener('end', () => say(`Terminé : ${n} images demandées par le casque, ${poses} avec la position de la tête.`));
+    let stop = false;
     const draw = (t, f) => {
+      if (stop) return;
       s.requestAnimationFrame(draw);
       t0 = t0 || t; n++; if (f.getViewerPose(space)) poses++;
       gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
       if (t - t0 < 3000) gl.clearColor(0.1, 0.6, 0.25, 1); else gl.clearColor(0.1, 0.35, 0.8, 1);
       gl.clear(gl.COLOR_BUFFER_BIT);
-      if (t - t0 > 6000) s.end().catch(() => {});
+      if (t - t0 > 6000) { s.requestAnimationFrame((a, b) => combos(s, b)); stop = true; }
     };
     s.requestAnimationFrame(draw);
   } catch (e) { if (s) s.end().catch(() => {}); say('Impossible : ' + (e.message || e)); }
 });
+
+/* Contexte WebGL et tampon du casque : chaque couple de réglages est-il accepté ? Un orange y est posé, puis relu. */
+const CONTEXTS = { 'par défaut': {}, 'comme le jeu': { antialias: false, depth: false, stencil: false, alpha: true } };
+const LAYERS = [{}, { alpha: false }, { antialias: false }, { depth: false }, { antialias: false, depth: false, stencil: false, alpha: false }];
+async function combos(s) {
+  const L = [], next = () => new Promise((r) => s.requestAnimationFrame(r)), out = $('reglages');
+  try {
+    for (const [name, c] of Object.entries(CONTEXTS)) {
+      const gl = document.createElement('canvas').getContext('webgl2', Object.assign({ xrCompatible: true }, c));
+      await gl.makeXRCompatible();
+      for (const o of LAYERS) {
+        let say = '';
+        try {
+          const l = new XRWebGLLayer(s, gl, o); s.updateRenderState({ baseLayer: l });
+          await next(); await next();
+          // juste après « await next() », on est encore dans l'image du casque
+          const px = new Uint8Array(4);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, l.framebuffer); const st = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+          gl.clearColor(1, 0.5, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.readPixels(l.framebufferWidth >> 2, l.framebufferHeight >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+          const e = gl.getError(); say = st === gl.FRAMEBUFFER_COMPLETE && !e && px[0] > 200 ? 'bon' : `REFUSÉ (état ${st}, erreur ${e}, lu ${px.join(' ')})`;
+        } catch (e) { say = 'REFUSÉ (' + (e.message || e) + ')'; }
+        L.push(`contexte ${name}, tampon ${JSON.stringify(o).replace(/"/g, '')} : ${say}`);
+      }
+    }
+  } catch (e) { L.push('arrêt : ' + (e.message || e)); }
+  out.textContent = L.join('\n'); out.hidden = false;
+  s.end().catch(() => {});
+}
 </script>
 </body>
 </html>
