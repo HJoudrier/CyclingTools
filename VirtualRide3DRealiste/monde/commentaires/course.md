@@ -1569,10 +1569,33 @@ Ce que disent les commentateurs quand il se passe quelque chose, ou quand il ne 
 ## legende.trex
 - R! Mais... C'est un dinosaure ! Un vrai dinosaure ! Accélérez !
   C En trente ans de vélo, je n'avais encore jamais vu ça.
+- M Au loin, dans le pré, ce n'est pas un arbre. Les arbres n'ont pas de dents.
+- M Regardez à l'horizon. Un tyrannosaure ! Et il ne s'occupe pas du tout de nous.
+  C C'est un peu vexant. Et c'est très bien comme ça.
+- C Un tyrannosaure, là-bas. Aussi long qu'un autobus, mais avec moins de places assises.
+- R J'ai un tyrannosaure au loin, sur le côté. J'ai demandé à mon pilote de ne pas s'arrêter pour la photo.
+- M Il y a un tyrannosaure dans le paysage. Je le dis calmement, pour ne vexer personne.
+  R Merci de ne pas parler trop fort.
+- C Regardez ses petits bras. Impossible de tenir un guidon. Voilà pourquoi il n'a pas fait carrière.
+- M Un tyrannosaure au loin ! On me confirme qu'il n'a pas de dossard.
+  C Et personne n'ira le lui demander.
+- C Tout le monde le croyait disparu depuis soixante-six millions d'années. Il était seulement à la campagne.
+- R Il est loin. Il est très loin. Je me le répète depuis tout à l'heure.
+- M Là-bas, un tyrannosaure. Ici, des vélos. Chacun chez soi, c'est parfait.
+- C Un prédateur de huit tonnes à l'horizon. Tout à coup, plus personne ne se plaint du rythme.
+- R Vous voyez la grosse tête qui dépasse, là-bas ? Ce n'est pas un supporter comme les autres.
 
 ## legende.trex.rugit
 - R! Il a rugi ! Vous l'avez entendu ? Moi, je l'ai senti jusque dans la selle !
   C Voilà un supporter qui sait se faire entendre.
+- M! Vous avez entendu ? Cela venait de loin, et c'était déjà bien assez !
+- R! Ce rugissement ! Je vous jure que ce n'est pas ma moto !
+- M! Il a rugi, là-bas ! Tout le champ a tremblé !
+  C! Et beaucoup de cuisses aussi !
+- C Quelle voix ! Et sans micro. Notre métier est menacé.
+- R! Il vient de rugir ! De loin, c'est superbe. De près, je vous laisse ma place !
+- M! Le tyrannosaure donne de la voix !
+  C On ne sait pas pour qui. Disons qu'il encourage tout le monde.
 
 ## legende.dragon
 - M! Un dragon au-dessus de la course ! Mais ce n'était pas prévu au programme !
@@ -1587,9 +1610,31 @@ Ce que disent les commentateurs quand il se passe quelque chose, ou quand il ne 
 
 ## legende.diplo
 - R Ils ont l'air gentils. Très grands, mais gentils. Enfin, j'espère.
+- M Regardez là-bas, ces longs cous au-dessus du pré. Ce sont des diplodocus !
+  C Voilà un public qui n'a pas besoin d'escabeau.
+- C Un diplodocus, c'est plus long que deux autobus. Pour le doubler, il faut s'y prendre tôt.
+- R Des diplodocus à l'horizon ! Avec un cou pareil, la photo d'arrivée, ils la gagnent tous les jours.
+- M Un troupeau de diplodocus, au loin, tranquille dans la campagne. Cela repose.
+  C Profitez-en. C'est plus calme que dans le peloton.
+- C Ils ne mangent que des plantes, et ils pèsent plus de dix tonnes. Comme quoi, avec la salade, tout dépend de la quantité.
+- R Ils sont loin, et ils prennent déjà toute la place.
+- M Les diplodocus sont de sortie. Petite tête, long cou, et aucune inquiétude.
+  C Je cherche cet état d'esprit depuis le début de ma carrière.
+- C Entre le diplodocus et le tyrannosaure, il s'est passé plus de temps qu'entre le tyrannosaure et nous. Ne le dites pas au savant, il voudrait développer.
+- R De loin, j'ai cru à des grues de chantier. Et puis l'une d'elles a tourné la tête.
+- M Ils vivent là, à l'écart de la route, et la course ne les dérange pas.
+  C Un public discret. Très grand, mais discret.
 
 ## legende.diplo.appel
 - R! Il s'est dressé sur ses pattes arrière ! C'est immense ! Je vois le ciel entre ses pattes !
+- M! Regardez, au loin ! Le diplodocus est debout ! Debout, sur deux pattes !
+- C! Ça, c'est une roue arrière ! Et sans vélo !
+- R! Il se dresse ! On dirait un immeuble qui se lève !
+  C Et il va bien falloir qu'il redescende. Attention au sol !
+- M! Il se cabre ! Une montagne qui se met debout !
+  C Et nous qui cherchions du dénivelé.
+- C! Vous avez vu cette hauteur ? D'où il est, il voit sûrement déjà l'arrivée !
+- R! Un diplodocus debout, là-bas ! Même mon pilote a relevé sa visière !
 
 ## savant.lance
 - M Notre savant a encore ouvert un livre, je le sens.

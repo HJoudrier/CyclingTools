@@ -68,6 +68,9 @@ test('dinosaures : un obstacle les détourne, ils ne le traversent jamais', asyn
 test('dinosaures : les commentateurs les remarquent, plus aucune réplique ne les met sur la route', async () => {
   const { SCENES, ready } = await imp('commentary-lines.js'); await ready;
   for (const k of ['trex', 'trex.rugit', 'diplo', 'diplo.appel']) assert.ok(SCENES['legende.' + k].length, k);
+  // assez de phrases pour ne pas se répéter, et vraies de loin : aucun dinosaure n'approche de la route
+  for (const k of ['trex', 'diplo']) assert.ok(SCENES['legende.' + k].length >= 10 && SCENES[`legende.${k}.${k === 'trex' ? 'rugit' : 'appel'}`].length >= 6, k);
+  for (const k of Object.keys(SCENES).filter((q) => /^legende\.(trex|diplo)/.test(q))) for (const r of SCENES[k].flat()) assert.doesNotMatch(r.text, /bord de la route|sur la route|traverse/, r.text);
   for (const k of ['trex.traverse', 'trex.course']) assert.equal(SCENES['legende.' + k], undefined);
   const { Commentary } = await imp('commentary.js'), T = Object.create(Commentary.prototype); T.mx = { ctx: { currentTime: 3 } };
   T.creature('trex', 'vu'); assert.equal(T.legend, 'trex'); T.creature('trex', 'rugit'); assert.equal(T.legend, 'trex.rugit'); T.creature('diplo', 'appel'); assert.equal(T.legend, 'diplo.appel');
