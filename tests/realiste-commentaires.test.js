@@ -131,9 +131,9 @@ test('le savant : chaque fiche a son lieu, ses sources et des phrases qui valent
   assert.deepEqual(numbersIn('En mille trois cent trente-six, il y a quatre-vingt-quatorze ans ; vingt et un, deux.'), [1336, 94, 21]);
 });
 
-test('le savant : sur Montpellier – mont Ventoux, une dizaine d\'histoires, chacune une fois, chacune chez elle, et rien dans le final ; rien en Belgique', async () => {
+test('le savant : sur Montpellier – mont Ventoux, une dizaine d\'histoires, chacune une fois, chacune chez elle, et rien dans le final ; rien au Groenland', async () => {
   const { loadCulture, SCENES } = await imp('commentary-lines.js'), { Booth, RaceReader } = await imp('commentary-core.js'), { spotsOn } = await imp('commentary-course.js'), { frameOf } = await imp('commentary-places.js'), pts = etape16();
-  assert.deepEqual(await loadCulture([50.5, 3, 51, 4]), []);
+  assert.deepEqual(await loadCulture([70, -45, 71, -44]), []);
   const L = await loadCulture(frameOf(pts)), end = 170862, spots = spotsOn({ pts, length: end, toS: (d) => d }, L); assert.ok(spots.length >= 10);
   for (const k of [1, 10]) {
     let x = 11, t = 0, busy = 0; const B = new Booth(() => (x = (x * 16807) % 2147483647) / 2147483647), R = new RaceReader(), told = [];
@@ -259,7 +259,7 @@ test('commentaires : une anecdote sur une course ne se raconte que pendant cette
   const ids = new Set(Object.values(globalThis.PYR.wtIndex.saisons).flat().map((r) => r.id)), all = Object.values(L.SCENES).flat();
   for (const ex of all) {
     for (const r of ex.races || []) assert.ok(ids.has(r), 'épreuve inconnue : ' + r);
-    if (/\b(le|du|au|son) Tour\b|Tour d[e']|Giro|Vuelta|maillots? (jaune|rose|vert|à pois)|Roubaix, le vainqueur|enfer du Nord|San Remo|Liège|dix-neuf cent/.test(text(ex))) assert.ok(ex.races, 'à quelle course cette phrase est-elle réservée ? ' + text(ex));
+    if (/\b(le|du|au|son) Tour\b|Tour d[e']|Giro\b|Vuelta|maillots? (jaune|rose|vert|à pois)|Roubaix, le vainqueur|enfer du Nord|San Remo|Liège|dix-neuf cent/.test(text(ex))) assert.ok(ex.races, 'à quelle course cette phrase est-elle réservée ? ' + text(ex));
   }
   // une heure de calme : le maillot jaune au Tour seulement, et jamais l'anecdote d'une autre course
   const hear = (race) => {

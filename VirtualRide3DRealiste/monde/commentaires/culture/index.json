@@ -1,8 +1,140 @@
 {
+ "espagne-catalogne.md": [
+  41.073,
+  1.193,
+  42.577,
+  2.291
+ ],
+ "france-alsace.md": [
+  47.669,
+  6.806,
+  48.038,
+  7.46
+ ],
+ "france-aude-ariege.md": [
+  42.835,
+  1.522,
+  43.279,
+  2.687
+ ],
+ "france-auvergne.md": [
+  45.521,
+  2.779,
+  45.95,
+  3.222
+ ],
+ "france-bourbonnais-nivernais.md": [
+  46.055,
+  3.055,
+  47.116,
+  3.572
+ ],
+ "france-bourgogne-comte.md": [
+  46.564,
+  3.079,
+  47.942,
+  6.971
+ ],
+ "france-bretagne-maine.md": [
+  47.821,
+  -3.101,
+  48.744,
+  -0.909
+ ],
+ "france-correze-cantal.md": [
+  44.756,
+  1.544,
+  45.698,
+  2.908
+ ],
+ "france-dauphine-oisans.md": [
+  44.496,
+  5.435,
+  45.371,
+  6.547
+ ],
+ "france-dauphine-savoie.md": [
+  45.002,
+  5.594,
+  45.825,
+  6.847
+ ],
+ "france-drome-rhone.md": [
+  44.186,
+  4.549,
+  44.896,
+  5.175
+ ],
+ "france-flandre-artois.md": [
+  50.249,
+  1.524,
+  50.883,
+  3.636
+ ],
+ "france-ile-de-france.md": [
+  48.76,
+  1.628,
+  49.049,
+  2.384
+ ],
+ "france-jura-leman.md": [
+  46.009,
+  5.723,
+  46.564,
+  6.654
+ ],
+ "france-jura.md": [
+  46.116,
+  5.539,
+  47.169,
+  6.479
+ ],
+ "france-landes-bordelais.md": [
+  43.629,
+  -0.756,
+  44.896,
+  -0.178
+ ],
  "france-languedoc-provence.md": [
   43.749,
   3.773,
   44.444,
   5.654
+ ],
+ "france-normandie.md": [
+  48.572,
+  -0.981,
+  49.777,
+  2.208
+ ],
+ "france-perigord.md": [
+  44.749,
+  0.356,
+  45.238,
+  1.267
+ ],
+ "france-pyrenees.md": [
+  42.745,
+  -0.448,
+  43.871,
+  0.896
+ ],
+ "france-savoie-chartreuse.md": [
+  45.219,
+  5.375,
+  45.842,
+  6.219
+ ],
+ "france-toulouse-lauragais.md": [
+  43.157,
+  1.253,
+  43.868,
+  2.522
+ ],
+ "france-touraine-berry.md": [
+  46.616,
+  0.134,
+  47.24,
+  1.463
  ]
 }
