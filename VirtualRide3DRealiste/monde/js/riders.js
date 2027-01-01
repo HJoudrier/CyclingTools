@@ -7,7 +7,7 @@
    l'équipe, guidon, roues, pédalier et chaîne qui tournent. Le vélo s'incline dans les virages et suit la pente.
    Matières : rider-shading.js (corps), rider-bike.js (vélos) ; cheveux : hair.js ; public : rider-crowd.js. */
 import * as THREE from 'three';
-import { bodyRecipe, crowdRecipes } from './figures.js';
+import { bodyRecipe, crowdRecipes, silhouette } from './figures.js';
 import { take } from './figure-store.js';
 import { packGeometry } from './geo-pack.js';
 import { restJoints, restInverse, morphology } from './body.js';
@@ -229,7 +229,7 @@ export class Riders {
       const [fineGeo, midGeo, coarseGeo] = take(bodyRecipe(G, me, D));      // js/figures.js : fabriqués d'avance, d'habitude
       let hair = null;
       if (G.sex === 'f' && G.helmet !== 'none' && G.helmet !== 'tt') { const rest = ponytailRest(J, morph); hair = { rest, inv: ponytailInverse(rest) }; }
-      const speckGeo = D.speck && !me ? simplify(coarseGeo, D.speck[1]) : null;
+      const speckGeo = D.speck && !me ? silhouette(coarseGeo, D.speck[1]) : null;
       const racing = ['tops', 'hoods', 'hoods_bent', 'drops'].includes(G.position), drop = racing && !!bike.layout.cockpit.dropBar;
       BD = { morph, P, fineGeo, midGeo, coarseGeo, speckGeo, hair, restInv: restInverse(J), neck: J.neck, stand: plan(bike.layout, 'hoods', true, morph), tops: racing && bike.layout.F.bar !== 'flat' ? plan(bike.layout, 'tops', false, morph) : null,
         // sur un cintre de route, la position change en roulant (rider-anim.js) ; sinon elle reste celle de la tenue

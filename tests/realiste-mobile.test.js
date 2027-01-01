@@ -557,3 +557,36 @@ test('téléphone : les photos d\'arbres ne lisent leur relief que là où il re
   assert.doesNotMatch(src.slice(single, cut), /uIN, impUv|IMP_N\(/);
   assert.match(src.slice(cut), /#ifndef IMP_BLEND[\s\S]*iN = IMP_N/);
 });
+
+test('silhouette d’un coureur : la nuque et le casque restent entiers, on ne voit pas au travers de la tête', async () => {
+  const F = await imp('figures.js'), { QUALITY } = await imp('quality.js'), { figuresFor } = await imp('riders.js'), { REGION } = await imp('body.js');
+  const recipes = figuresFor(QUALITY.mobile, {}).riders.filter((r) => !r.me);
+  assert.ok(recipes.length);
+  for (const r of recipes) {
+    const body = F.cook(r)[2], low = F.silhouette(body, 1000), part = (g, k) => { let n = 0; for (let t = 0; t < g.index.count; t += 3) if (Math.round(g.attributes.aRef.getW(g.index.getX(t))) === k) n++; return n; };
+    assert.ok(low.index.count <= body.index.count * 0.62, `bien plus légère : ${low.index.count / 3} triangles sur ${body.index.count / 3}`);
+    for (const k of ['HELMET', 'HAIR']) assert.equal(part(low, REGION[k]), part(body, REGION[k]), k);
+    // vue de dos et de trois quarts : chaque rayon qui touche la tête du modèle d'origine touche aussi celle de la silhouette
+    const P = body.attributes.position; let top = -1e9, tz = 0; for (let i = 0; i < P.count; i++) if (P.getY(i) > top) { top = P.getY(i); tz = P.getZ(i); }
+    for (const a of [0, 0.5, -0.5]) {
+      const X = Math.cos(a), Z = Math.sin(a), N = 60, S = 0.3;      // plan de l'image : (x, z) tourné de a, et y
+      const fill = (g) => {
+        const Q = g.attributes.position, I = g.index.array, on = new Uint8Array(N * N);
+        for (let t = 0; t < I.length; t += 3) {
+          const [A, B, C] = [0, 1, 2].map((k) => { const i = I[t + k]; return [((Q.getX(i) * X + (Q.getZ(i) - tz) * Z) / S + 0.5) * N, (top - Q.getY(i)) / S * N]; });
+          const d = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]); if (Math.abs(d) < 1e-9) continue;
+          for (let y = Math.max(0, Math.floor(Math.min(A[1], B[1], C[1]))); y < Math.min(N, Math.max(A[1], B[1], C[1])); y++) for (let x = Math.max(0, Math.floor(Math.min(A[0], B[0], C[0]))); x < Math.min(N, Math.max(A[0], B[0], C[0])); x++) {
+            const u = ((x + 0.5 - A[0]) * (C[1] - A[1]) - (y + 0.5 - A[1]) * (C[0] - A[0])) / d, v = ((B[0] - A[0]) * (y + 0.5 - A[1]) - (B[1] - A[1]) * (x + 0.5 - A[0])) / d;
+            if (u >= 0 && v >= 0 && u + v <= 1) on[y * N + x] = 1;
+          }
+        }
+        return on;
+      };
+      const full = fill(body), got = fill(low); let all = 0, miss = 0;
+      // trous seulement : à un centimètre et plus du contour, qui peut s'amincir un peu
+      const inside = (x, y) => { for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (!full[(y + j) * N + x + i]) return false; return true; };
+      for (let y = 2; y < N - 2; y++) for (let x = 2; x < N - 2; x++) if (inside(x, y)) { all++; if (!got[y * N + x]) miss++; }
+      assert.ok(all > 1000 && miss <= all * 0.002, `de ${a} rad : ${miss} trous sur ${all}`);
+    }
+  }
+});

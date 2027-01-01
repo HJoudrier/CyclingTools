@@ -231,3 +231,14 @@ test('casque : le tampon est demandé avec alpha ; refusé, le suivant est essay
     if (good < LAYERS.length) { assert.equal(V.on, true); assert.equal(V.layerN, good); assert.equal(V.sure, true); } else { assert.equal(V.on, false); assert.match(said.join(), /refuse l'image/); }
   });
 });
+
+test('casque : une cadence un peu sous celle du casque garde toute la netteté ; seule une vraie lenteur la baisse, et jamais beaucoup', async () => {
+  const { LiteEngine } = await imp('lite.js'), { DynamicResolution } = await imp('post/dynres.js');
+  const D = Object.assign(Object.create(DynamicResolution.prototype), { end() {}, gov: {} });
+  const E = Object.assign(Object.create(LiteEngine.prototype), { stereo: null, dynres: D, Q: { fps: 45, msaa: 2 }, finalMat: { uniforms: { uFast: {}, uVig: {} } }, _applyScale() {}, _startMultiview() {}, rtScene: { samples: 2, dispose() {} } });
+  // images par seconde que le casque tient, selon la résolution → résolution au bout de deux minutes
+  const ride = (fps) => { E.stereo = null; E.setStereo({ w: 10, h: 10, px: 100, rate: 72, view: {} }); let s = 1, low = 1; for (let t = 0; t < 120;) { const ms = 1000 / fps(s), n = D.gov.update(ms, ms / 1000, true); t += ms / 1000; if (n) { s = n; low = Math.min(low, s); } } return low; };
+  for (const fps of [72, 65, 55, 48]) assert.equal(ride(() => fps), 1, `${fps} images par seconde`);      // relevé sur un Quest 3 : 55 à 65
+  assert.ok(ride((s) => 36 / s) < 1, 'trop lent : la résolution aide');
+  assert.ok(ride(() => 20) >= 0.77, 'jamais floue');
+});
