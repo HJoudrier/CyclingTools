@@ -5,7 +5,7 @@
 import { trad } from './langue.js';
 import * as THREE from 'three';
 import { createEngine } from './lite.js';
-import { QUALITY, chooseQuality, headsetQuality, readDevice } from './quality.js';
+import { LIMIT_KEY, QUALITY, capped, chooseQuality, headsetQuality, openTry, readDevice } from './quality.js';
 import { STYLE, ANIME, STYLES, STYLE_KEY } from './style.js';
 import { World } from './world.js';
 import { Director, CAMERAS } from './cameras.js';
@@ -44,7 +44,7 @@ const CAPTURE = Q.get('capture') === '1';
 function qualityName(gl) {
   let saved = null;
   try { saved = localStorage.getItem(QKEY); } catch (e) { /* stockage indisponible */ }
-  const name = chooseQuality(Q.get('q'), saved, readDevice(gl));
+  const name = Q.get('q') ? chooseQuality(Q.get('q'), saved, readDevice(gl)) : capped(chooseQuality(null, saved, readDevice(gl)), flag(LIMIT_KEY));
   return Q.get('vr') === '1' ? headsetQuality(name) : name;
 }
 
@@ -63,8 +63,14 @@ const App = {
       this.fail(trad('La puce graphique de cet appareil ne sait pas calculer la lumière du monde 3D (rendu en virgule flottante).'));
       return;
     }
+    let box = null;
+    try { box = CAPTURE || Q.get('q') ? null : localStorage; } catch (e) { /* stockage indisponible */ }
+    this.trying = openTry(box);
+    window.addEventListener('pagehide', () => this.trying.done());   // quitter pendant le chargement n'est pas un échec
     try {
-      this.engine = createEngine(canvas, qualityName(gl));
+      const name = qualityName(gl);
+      this.trying.start(name);
+      this.engine = createEngine(canvas, name);
       const x = gl.getExtension('WEBGL_lose_context');   // les téléphones n'accordent que quelques contextes
       if (x) x.loseContext();
     } catch (e) {
@@ -79,6 +85,8 @@ const App = {
       const again = this.vr && this.vr.entering ? againUrl(location.href) : null;
       if (this.vr) this.vr.exit();
       if (again) { location.replace(again); return; }
+      // pendant le chargement : l'appareil n'y arrive pas à cette qualité ; une plus légère, sans rien demander (sauf si l'adresse impose la sienne)
+      if (this.trying.lost()) { location.reload(); return; }
       this.fail(trad('L\'affichage 3D a été interrompu par l\'appareil.'));
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'ld-again'; b.textContent = trad('Recharger la vue');
@@ -107,6 +115,7 @@ const App = {
     const L = $('loading');
     L.classList.remove('done');
     L.classList.add('error');
+    if (this.trying) this.trying.done();
     $('ld-text').textContent = '⚠️ ' + text;
     if (this.driver && this.driver.fail) this.driver.fail(text);
   },
@@ -170,10 +179,17 @@ const App = {
     await prepareShaders(E);
     E.render(1 / 60);
     world.loading = false;
-    this.ready = true;
+    this.settled();
     $('loading').classList.add('done');
     if (Q.get('bench') === '1' && E.Q.lite) setTimeout(() => this.bench(), 10000);
     return world;
+  },
+
+  /** Le monde est prêt : encore quelques secondes de course, et l'appareil est jugé à la hauteur. */
+  settled() {
+    this.ready = true;
+    setTimeout(() => this.trying.done(), 15000);
+    if (this.trying.died) this.toast(trad('Qualité baissée : le chargement précédent n’avait pas abouti.'), 5000);
   },
 
   /** Le vélodrome (js/velodrome.js) : même déroulé, sans paysage. */
@@ -198,7 +214,7 @@ const App = {
     this.progress(0.8, trad('Lumière…'));
     world.atmo.updateEnv(); await prepareShaders(E); world.atmo.settle();
     E.render(1 / 60);
-    world.loading = false; this.ready = true;
+    world.loading = false; this.settled();
     $('loading').classList.add('done');
     if (Q.get('bench') === '1') setTimeout(() => this.bench(), 10000);
     return world;
@@ -360,7 +376,7 @@ const App = {
         b.setAttribute('aria-pressed', String(id === now));
         b.addEventListener('click', () => {
           let kept = true;
-          try { localStorage.setItem(key, id); } catch (e) { kept = false; }
+          try { localStorage.setItem(key, id); if (key === QKEY) localStorage.removeItem(LIMIT_KEY); } catch (e) { kept = false; }
           const to = new URL(location.href);
           if (kept) to.searchParams.delete(param); else to.searchParams.set(param, id);
           if (to.href === location.href) location.reload(); else location.replace(to.href);
