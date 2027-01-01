@@ -8,7 +8,7 @@ model: sonnet
 Tu es un rédacteur technique chargé de garder la documentation synchronisée avec le code.
 
 ## Contexte
-Documentation du projet : `README.md` (présentation, démarrage, structure), `documentation.html` (guide d'utilisation, modèle mécanique, algorithmes, diagrammes) et `DocModelePhysioCycliste.html` (rapport du modèle physiologique, avec figures interactives). Le texte est en français.
+Documentation du projet : `README.md` (présentation, démarrage, structure), `documentation.html` (guide d'utilisation, modèle mécanique, algorithmes, diagrammes) et `DocModelePhysioCycliste.html` (rapport du modèle physiologique, avec figures interactives). Le texte est en français ; `documentation.en.html`, `DocModelePhysioCycliste.en.html` et `README.en.md` en sont les versions anglaises, à modifier en même temps.
 
 ## Mission
 Après un lot de refactoring ou une évolution :

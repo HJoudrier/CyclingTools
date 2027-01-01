@@ -188,3 +188,29 @@ test('commentateurs en anglais : le jeu lit leurs textes, nombres en toutes lett
   assert.ok(langues.includes('fr')); assert.equal(out.ok, langues.includes('en')); assert.equal(faites.length > 0, langues.includes('en'), 'sons/voix/langues.json à refaire (tools/voix.py)');
   if (faites.length) assert.deepEqual(out.ids.filter((id) => !faites.includes(id + '.mp3')), [], 'à enregistrer : python3 tools/voix.py --projet … --langue en');
 });
+
+const DOCS = ['documentation', 'DocModelePhysioCycliste'];
+test('documentation : chaque page a sa version anglaise, avec les mêmes sections, figures et références', () => {
+  const attrs = [/\sid="([^"]+)"/g, /data-k="([^"]+)"/g, /href="#([^"]+)"/g, /data-preset="([^"]+)"/g, /<(section|figure|table|tr|th|td|li|p|h[1-4]|svg|math|canvas|cite|input|button|details|pre)\b/g];
+  const figures = (h) => (inline(h).match(/\b(?:chart|hbar|seq|plot)\(/g) || []).length;
+  for (const d of DOCS) {
+    const fr = read(d + '.html'), en = read(d + '.en.html');
+    for (const rx of attrs) assert.deepEqual([...en.matchAll(rx)].map((m) => m[1]), [...fr.matchAll(rx)].map((m) => m[1]), `${d} : ${rx}`);
+    assert.equal(figures(en), figures(fr), d);
+    for (const [h, l] of [[fr, 'fr'], [en, 'en']]) {
+      assert.match(h, new RegExp(`<html lang="${l}" data-langue="${l}"`), d); assert.match(h, /<script src="Commun\/js\/core\/langue\.js"><\/script>/, d);
+      for (const m of h.matchAll(/href="(documentation|DocModelePhysioCycliste)(\.en)?\.html/g)) assert.equal(!!m[2], l === 'en', `${d} (${l}) : ${m[0]}`);
+    }
+  }
+});
+
+test('documentation en anglais : plus de français, ni dans le texte ni dans les figures', () => {
+  const FR = /[«»]|\s[;!](\s|$)|\d,\d{1,2}(?!\d)|\b(le|les|des|une|est|sont|pour|avec|dans|sur|qui|que|ou|sans|puis|chaque|vitesse|puissance|coureur|montée|durée|sueur|lipides|glucides)\b/i, bad = [];
+  for (const d of DOCS) {
+    const en = read(d + '.en.html'), corps = en.replace(/<!--[^]*?-->|<(script|style|annotation)\b[^]*?<\/\1>/g, '');
+    for (const t of corps.split(/<[^>]*>/)) if (FR.test(t.replace(/\bmax\(v,3\)/g, ''))) bad.push(`${d} : ${t.trim().slice(0, 120)}`);
+    for (const m of corps.matchAll(/\s(?:title|aria-label|placeholder|alt|data-t)="([^"]*)"/g)) if (FR.test(m[1])) bad.push(`${d} : ${m[1]}`);
+    for (const l of inline(en).split('\n')) if (!/^\s*(\/\/|\/?\*)|https?:|console\./.test(l)) for (const m of l.replace(/\/\*.*?\*\//g, '').matchAll(/(["'`])((?:(?!\1)[^\\]|\\.)*)\1/g)) if (/\s/.test(m[2]) && !/[<>{}]|rgba|^ v12 l/.test(m[2]) && FR.test(m[2])) bad.push(`${d} : ${m[2].slice(0, 120)}`);
+  }
+  assert.deepEqual(bad, []);
+});

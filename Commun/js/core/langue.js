@@ -16,8 +16,10 @@
   const KEY = 'wattlas.langue', LANGUES = [['fr', 'Français'], ['en', 'English']], LOCALE = { fr: 'fr-FR', en: 'en-GB' };
   const web = typeof document !== 'undefined' && !!document.documentElement && typeof document.documentElement.hasAttribute === 'function';   // ni un fil ni un test
 
-  /** La langue choisie dans les réglages ; à défaut, celle du navigateur : le français pour un navigateur en français, sinon l'anglais. */
+  /** La langue de la page si elle n'en a qu'une (data-langue : la documentation) ; sinon celle choisie dans les réglages ; à défaut, celle du navigateur : le français pour un
+   * navigateur en français, sinon l'anglais. */
   function lire() {
+    const page = web && document.documentElement.getAttribute('data-langue'); if (LOCALE[page]) return page;
     if (!web) return typeof process !== 'undefined' && process.env && process.env.WATTLAS_LANGUE === 'en' ? 'en' : 'fr';
     let v = ''; try { v = localStorage.getItem(KEY) || ''; } catch (e) { /* stockage refusé : la langue du navigateur */ }
     if (LOCALE[v]) return v;

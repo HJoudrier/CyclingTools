@@ -332,7 +332,7 @@ trad.dico({
   'Rayon du magasin': 'Shop department',
   'Cycliste': 'Cyclist',
   'Affichage du vélo': 'Bike display',
-  'Ton vélo en 3D, celui de Course 3D : le cycliste pédale sur place, glisse pour tourner autour': 'Your bike in 3D, the one from Race 3D: the rider pedals on the spot, drag to turn around',
+  'Ton vélo en 3D, celui de Course 3D : le cycliste pédale sur place, glisse pour tourner autour': 'Your bike in 3D, the one from 3D Race: the rider pedals on the spot, drag to turn around',
   'Photos des cadres et des roues': 'Photos of frames and wheels',
   'Photo': 'Photo',
   'Choisis ton équipement : chaque article change la masse, l\'aérodynamisme, le roulement ou la transmission, et donc ta vitesse, ta stratégie optimale et tes courses. Survole un article pour le voir sur ton vélo (en 3D, tel qu\'il roulera dans la vue 3D du jeu : fais tourner la caméra autour du cycliste), clique pour le monter. Les réglages détaillés restent modifiables sur la page Équipement. Modèles génériques, prix indicatifs.': 'Choose your equipment: each item changes the mass, the aerodynamics, the rolling or the drivetrain, and so your speed, your optimal strategy and your races. Hover over an item to see it on your bike (in 3D, as it will ride in the game\'s 3D view: turn the camera around the rider), click to fit it. The fine settings can still be changed on the Equipment page. Generic models, indicative prices.',
@@ -407,7 +407,7 @@ trad.dico({
   // VirtualRide3DRealiste/index.html
   'Menu': 'Menu',
   'Accueil': 'Home',
-  'Course 3D': 'Race 3D',
+  'Course 3D': '3D Race',
   'Les réglages fins de la partie.': 'The fine settings of the race.',
   'La partie': 'The race',
   'Matériel': 'Equipment',
@@ -555,7 +555,7 @@ trad.dico({
   'La course se montre dans un monde 3D, en style <b>Animé</b> ou <b>Réaliste</b> : lumière et ciel physiques, ombres portées, herbe, forêts, eau, pluie et nuit. La qualité suit l\'appareil : complète sur un <b>PC</b> ou une <b>console de salon</b> avec une carte graphique, allégée sur une <b>console portable</b>, une tablette ou un <b>téléphone</b> récent (WebGL 2) ; elle se change en course (menu, onglet « Affichage »). Si la vue saccade, choisis le style Animé, le plus fluide au téléphone, ou une qualité plus basse.': 'The race is shown in a 3D world, in <b>Anime</b> or <b>Realistic</b> style: physically based light and sky, cast shadows, grass, forests, water, rain and night. Quality follows the device: full on a <b>PC</b> or a <b>home console</b> with a graphics card, lighter on a <b>handheld console</b>, a tablet or a recent <b>phone</b> (WebGL 2); it can be changed during the race (menu, “Display” tab). If the view stutters, choose the Anime style, the smoothest on a phone, or a lower quality.',
   'Écran de jeu': 'Game screen',
   'Démarrer': 'Start',
-  'Course 3D — Wattlas': 'Race 3D — Wattlas',
+  'Course 3D — Wattlas': '3D Race — Wattlas',
   'Choisis ton parcours (en 3D), ton athlète et la météo, règle ta partie, puis cours-la dans un monde 3D animé ou réaliste (PC, consoles, téléphone).': 'Choose your route (in 3D), your athlete and the weather, set up your race, then ride it in an anime or realistic 3D world (PC, consoles, phone).',
 
   // VirtualRide3DRealiste/course.html
@@ -632,7 +632,7 @@ trad.dico({
   'Caméra': 'Camera',
   'Verrouiller l\'angle de vue': 'Lock the viewing angle',
   'Glisse sur la vue pour tourner, pince (ou molette) pour la distance.': 'Drag the view to turn, pinch (or wheel) for distance.',
-  'Course 3D réaliste — monde': 'Realistic Race 3D — world',
+  'Course 3D réaliste — monde': 'Realistic 3D Race — world',
   'La course de Wattlas dans un monde 3D réaliste (three.js, WebGL 2), sur PC, console, console portable et téléphone.': 'The Wattlas race in a realistic 3D world (three.js, WebGL 2), on PC, console, handheld console and phone.',
 
   // VirtualRide3DRealiste/monde/casque.html
@@ -655,7 +655,7 @@ trad.dico({
   'Glisse pour tourner autour · molette ou pincement pour zoomer': 'Drag to turn around · wheel or pinch to zoom',
   'Montrer ou cacher le cycliste': 'Show or hide the rider',
   'Vue de départ (double-clic)': 'Starting view (double-click)',
-  'Course 3D réaliste — vitrine': 'Realistic Race 3D — showcase',
+  'Course 3D réaliste — vitrine': 'Realistic 3D Race — showcase',
 
   // les onglets des pages (data-vues, Commun/js/menu.js)
   'Profil': 'Profile',

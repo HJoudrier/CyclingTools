@@ -1,5 +1,7 @@
 # Wattlas
 
+**Français** · [English](README.en.md)
+
 Wattlas réunit trois applications : **Plan** (parcours, athlète, équipement et pacing optimal, dossier `PaceYourRide/`), **Course** en 3D, en style animé ou réaliste (dossier `VirtualRide3DRealiste/`) et **Compteur** (`Compteur/`). Leurs icônes sont dans `Commun/img/marque/` : une tuile arrondie, un tracé blanc au trait de 5, un aplat sous la ligne et le point du coureur. Les dossiers, les clés de stockage (`paceyourride.*`), le fichier Dropbox (`/paceyourride.json`) et le champ `app: 'Plan'` des fichiers exportés gardent l'ancien nom, pour que les données déjà enregistrées restent lisibles.
 
 Application web **100 % HTML, CSS et JavaScript** (aucun serveur, aucune étape de build) pour :
@@ -17,6 +19,15 @@ Application web **100 % HTML, CSS et JavaScript** (aucun serveur, aucune étape 
 ## Documentation
 
 [`documentation.html`](documentation.html) (bouton **Documentation** de l'accueil et de chaque page) : guide d'utilisation, modèle mécanique, signature de puissance et limiteurs, modèle physiologique couplé, simulation d'une course, algorithmes d'optimisation (principe de Pontryagin, descente de gradient projetée, hybride, modèle physiologique), suivi de sortie, avec schémas, diagrammes de séquence, pseudo-code et références. Le modèle physiologique a son propre rapport, avec des figures interactives : [`DocModelePhysioCycliste.html`](DocModelePhysioCycliste.html).
+
+## Langues
+
+L'application existe en **français** et en **anglais** : le choix se fait par un drapeau dans les réglages (l'engrenage), vue « Affichage ». À la première visite, elle suit le navigateur : français s'il est en français, sinon anglais.
+
+- Le français est écrit dans le code ; tout texte visible passe par `trad` (`Commun/js/core/langue.js`) et sa traduction est dans `Commun/langues/en.js`.
+- Les phrases des commentateurs sont dans `VirtualRide3DRealiste/monde/commentaires/` et, en anglais, dans `commentaires/en/` ; les voix anglaises ne sont pas encore enregistrées (voir `LISEZMOI.md` de ce dossier).
+- Chaque page de documentation a sa version `.html` (français) et `.en.html` (anglais).
+- `tests/langues.test.js` signale tout texte sans traduction.
 
 ## Démarrer
 
@@ -663,7 +674,7 @@ index.html                 accueil : cinq portes (Jouer, S'entraîner, Éditeur,
 Jouer/                     écran de jeu en plein écran (jouer.js, jouer.css ; la partie : Commun/js/jeu/partie.js ; couleurs et polices : Commun/css/plein.css, Commun/polices/)
 Editeur/                   l'éditeur de parcours et d'athlètes (editeur.js ; un parcours s'ouvre sur PaceYourRide/parcours.html ; un athlète : editeur-athlete.js, editeur-valeurs.js, editeur-courbes.js ; pièces communes avec le jeu : Commun/css/pieces.css)
 Entrainer/                 s'entraîner : bibliothèque de séances, plan, éditeur (entrainer.js, entrainer.css)
-documentation.html          documentation de l'application ; DocModelePhysioCycliste.html : rapport du modèle physiologique ; doc/ : sa spécification en PDF
+documentation.html          documentation de l'application ; DocModelePhysioCycliste.html : rapport du modèle physiologique (chacune a sa version anglaise, .en.html) ; doc/ : sa spécification en PDF
 PaceYourRide/              application « pro »
   index.html               accueil de Plan : projet en cours (parcours et athlète compris), matériel, météo, stratégie, synchronisation (js/projet.js : la ligne et ses pages ; js/home.js : projet et bibliothèque ; css/projet.css, css/home.css)
   parcours.html            parcours, portions, points en jeu, météo
@@ -687,6 +698,7 @@ Commun/                    code partagé par les applications
                            relay (relais de mise en relation, chiffré), qr (QR codes)
   js/monde/                le paysage calculé d'après le tracé (route, landscape, ambiances, util) ou d'après des relevés (reel), gpx, demo-routes : communs au monde 3D,
                            aux vignettes et aux vues 3D des parcours ; données : donnees/parcours-demo/ (GPX de démonstration)
+  langues/en.js            le dictionnaire anglais (français → anglais), lu par js/core/langue.js
   js/ui/                   interface commune : athletes et athletes-filtres (la page « Choisis ton athlète » de Jouer et de Pace Your Ride), lib-pick (choix d'un parcours ou d'un athlète), route-thumb (vignettes de parcours : carte 2D ou vue 3D), services web, modèle du tracé, carte, graphiques, météo, classif-view (maillots, classements), sensors (GPS, Bluetooth,
                            écran allumé), gear-art (images du magasin, équipement du vélo 3D), sim-inputs (entrées de simulation), plan-link (plan enregistré avec le projet)
   js/core/                 utilitaires, état + persistance, DOM, plein.js (plein écran commun à l'accueil, au jeu et à la course), codec.js (compression, codes WebRTC), race-data.js (parcours figé), route-file.js (parcours complet en GPX enrichi)
