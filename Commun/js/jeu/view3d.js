@@ -211,6 +211,7 @@
     const riders = [rider(o.me)].concat((o.others || []).map(rider));
     const msg = { type: 'frame', t: r2(o.t || 0), k: o.k || 1, run: !!o.run, me: String(o.me.id), riders, env: o.course ? envAt(o.course, o.me.s || 0, o.t || 0) : {} };
     if (Number.isInteger(o.cel)) msg.cel = o.cel;
+    if (o.note) msg.note = o.note;
     if (o.coach) msg.coach = o.coach;        // une séance d'entraînement : ses voix remplacent les commentateurs (coach-voix.js)
     if (Number.isFinite(o.rt)) msg.rt = Math.round(o.rt * 1000) / 1000;      // horloge de la course : t s'arrête avec le joueur
     return msg;

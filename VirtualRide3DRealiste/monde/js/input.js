@@ -3,6 +3,7 @@
      gâchette droite / gauche : puissance + / − (plus on appuie, plus ça monte vite) ; croix ↑ ↓ : ±10 W (±50 W avec LB) ;
      croix ← → : changer de place sur la route ; A : sprint ; B : roue libre ; X : manger ; L3 : boire ; R3 : ravitaillement ;
      RB : tactique suivante (1 → 9) ; Y : caméra ; Vue (Back) : pilote automatique ; Menu (Start) : pause.
+   Dans la course, ses commandes sont celles de steer-input.js (PAD_ACTIONS), les mêmes qu'au casque ; celles ci-dessus sont celles de la démonstration.
    Les boutons sont relevés toutes les 4 ms, pas seulement à chaque image : un appui plus bref qu'une image n'est jamais perdu, deux
    appuis dans la même image comptent pour deux. Un appui donné pendant que le jeu est occupé est gardé un quart de seconde. */
 import { trad } from './langue.js';
@@ -48,7 +49,7 @@ export class Pad {
     window.addEventListener('gamepadconnected', (e) => {
       this.connected = true;
       const app = window.VR3R;
-      if (app && app.toast) app.toast(trad('🎮 Manette connectée<small>gâchettes : puissance · croix : ±10 W et place · Y : caméra</small>'), 3200);
+      if (app && app.toast) app.toast(app.driver && app.driver.padRaw ? trad('🎮 Manette connectée<small>RT : puissance · LB RB : consigne · B maintenu : dans la roue · A à répétition : sprint</small>') : trad('🎮 Manette connectée<small>gâchettes : puissance · croix : ±10 W et place · Y : caméra</small>'), 3200);
       this.id = e.gamepad && e.gamepad.id;
       if (!this.timer) this.timer = setInterval(() => this.read(), SAMPLE_MS);
     });

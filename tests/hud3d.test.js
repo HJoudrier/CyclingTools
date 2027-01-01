@@ -58,7 +58,7 @@ test('trajectoire : réglage, page de choix, menu, touches, messages de la vue 3
   assert.match(br, /type: 'keyup'/);
   assert.match(br, /type: 'pad', src: 'vr'/);
   const tg = read('Commun/js/jeu/tab-game.js');
-  for (const fn of ['setSteer(mode)', 'toggleSteer()', 'applySteer()', 'steerFrame(dtReal, dtSim)', 'setVrLoop(on)', 'padAction(act, extra)']) assert.ok(tg.includes(`    ${fn} {`), fn);
+  for (const fn of ['setSteer(mode, byPad)', 'toggleSteer()', 'applySteer()', 'steerFrame(dtReal, dtSim)', 'setVrLoop(on)', 'padAction(act, extra)']) assert.ok(tg.includes(`    ${fn} {`), fn);
 });
 
 test('ordres du coureur : chacun est un ordre du moteur (ou manger), avec une touche distincte', () => {
@@ -225,9 +225,9 @@ test('sensations : bord rouge et cœur au rythme de la FC, vibrations', () => {
   assert.equal(f.riders[2].own, undefined);
 });
 
-test('aide au pilotage : légère sur téléphone, aucune sinon, réglable dans « Affichage », et gardée', () => {
+test('aide au pilotage : légère sur téléphone, au casque et au stick, aucune sinon, réglable dans « Affichage », et gardée', () => {
   const tg = read('Commun/js/jeu/tab-game.js');
-  assert.match(tg, /isPhone\(\) \? 'light' : 'none'/);
+  assert.match(tg, /G\.padSteer \|\| PYR\.steerInput\.vrOn \|\| \(PYR\.gameMobile && PYR\.gameMobile\.isPhone\(\)\) \? 'light' : 'none'/);
   assert.match(tg, /Hd\.manual\(L, dtSim, inp\.u, \{ v, kappa: k, mu, brake: [^}]*aid: T\.steerAid\(\), edge, [^}]*\}\)/);
   assert.deepEqual(PYR.handling.AIDS.map((a) => a.id), ['none', 'light', 'full']);
   assert.match(HUD, /store\.set\('game\.steerAid', sel\.value, true\)/);

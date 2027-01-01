@@ -231,3 +231,57 @@ test('frein du joueur aussi en trajectoire automatique (bouton Freiner) ; les co
   drive(c, 3, null, () => 1);
   assert.ok(Math.abs(c.r.st.v - b.r.st.v) < 0.01, 'un coureur non piloté ne freine pas');
 });
+
+/* ---------- commandes du casque ---------- */
+
+test('casque : A sprinte, les grips règlent la consigne, B et la gâchette droite se tiennent ; mêmes commandes à la manette', () => {
+  require('../Commun/js/engine/tilt.js'); require('../Commun/js/jeu/steer-input.js');
+  const I = PYR.steerInput, real = performance.now, got = [];
+  let t = 1000; performance.now = () => t;
+  const keep = I.onAction; I.onAction = (act, src) => got.push(src + ':' + act);
+  const send = (on, src = 'vr', axes = [0, 0, 0, 0]) => { const b = new Array(17).fill(0); for (const k in on) b[k] = on[k]; I.padState({ src, axes, buttons: b }); };
+  try {
+    for (let i = 0; i < 3; i++) { send({ 0: 1 }); t += 50; send({}); t += 50; }
+    assert.deepEqual(got.splice(0), ['vr:accel', 'vr:accel', 'vr:accel'], 'A : un cran de sprint par appui');
+    send({ 5: 1 }); send({}); send({ 4: 1 }); send({}); assert.deepEqual(got.splice(0), ['vr:up', 'vr:down']);
+    send({ 5: 1 }); for (let i = 0; i < 20; i++) { t += 50; send({ 5: 1 }); } assert.ok(got.length >= 3 && got.every((x) => x === 'vr:up'), 'grip tenu : la consigne continue de monter'); got.length = 0;
+    send({ 1: 1, 7: 1 }, 'vr', [1, 0, 0, 0]);
+    assert.deepEqual(got, [], 'B et la gâchette droite ne déclenchent rien : ils se tiennent');
+    assert.deepEqual(I.held(), { u: 1, throttle: 1, wheel: true }); assert.equal(I.read(0.02).u, 1);
+    send({ 7: 0.53 }); assert.ok(Math.abs(I.held().throttle - 0.5) < 0.01); assert.equal(I.held().wheel, false); send({ 7: 0.04 }); assert.equal(I.held().throttle, 0);
+    // une manette branchée en même temps ne fait pas répéter les boutons du casque
+    send({ 0: 1 }); send({}, 'gamepad'); send({ 0: 1 }); assert.deepEqual(got.splice(0), ['vr:accel']);
+    // mêmes commandes à la manette Xbox : chaque bouton du casque y fait la même chose, tenu ou pressé
+    t += 1000; send({}); send({}, 'gamepad');
+    for (const b of [0, 1, 2, 3, 4, 5, 6, 7, 10, 11]) {
+      const seen = ['vr', 'gamepad'].map((src) => { t += 1000; got.length = 0; send({ [b]: 1 }, src, [0.9, 0, 0, 0]); const o = { acts: got.map((x) => x.split(':')[1]), held: I.held(), read: I.read(0.02).brake }; send({}, src); return o; });
+      assert.deepEqual(seen[1], seen[0], 'bouton ' + b);
+    }
+    got.length = 0; for (const b of [12, 13, 14, 15]) { send({ [b]: 1 }, 'gamepad'); send({}, 'gamepad'); }
+    assert.deepEqual(got.splice(0), ['gamepad:front', 'gamepad:cover', 'gamepad:relay', 'gamepad:moveup'], 'la croix, que le casque n\'a pas : les ordres');
+    // la page lit elle-même la manette : le même état, relayé en retard par la vue 3D, ne refait pas l'appui
+    const nav = Object.getOwnPropertyDescriptor(globalThis, 'navigator'), press = (v) => ({ connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ value: i === 0 ? v : 0 })) });
+    let v = 1; Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { getGamepads: () => [press(v)] } });
+    try { t += 50; I.read(0.02); send({}, 'gamepad'); I.read(0.02); send({ 0: 1 }, 'gamepad'); I.read(0.02); assert.deepEqual(got.splice(0), ['gamepad:accel'], 'un appui, un cran'); v = 0; I.read(0.02); } finally { if (nav) Object.defineProperty(globalThis, 'navigator', nav); else delete globalThis.navigator; }
+    send({ 1: 1, 7: 1 }); t += 1000; assert.equal(I.held(), null, 'contrôleur éteint : rien ne reste enfoncé');
+  } finally { performance.now = real; I.onAction = keep; I.release(); }
+});
+
+test('casque, B tenu : une seule roue, celle de devant, même quand elle attaque', () => {
+  const { DEFAULT_RIDER, DEFAULT_BIKE } = require('./helpers.js');
+  const { course, setup, athlete } = setupFor(makeProfile([{ len: 12000, grade: 0 }], { heading: 0 }), {}, { temperature: 20 });
+  const race = Race.create({ course, rules: { peloton: true }, seed: 5, gustSeed: 1 });
+  const me = Race.addRider(race, { id: 'me', name: 'Moi', human: true, setup, athlete, v0: 8 });
+  Race.addBots(race, { n: 5, level: 'equal', rider: DEFAULT_RIDER, bike: DEFAULT_BIKE, v0: 8 }); Pel.grid(race);
+  Tac.setMode(me, 'manual', 0); me.tac.cmd = 190;
+  for (let i = 0; i < 60; i++) Race.step(race);
+  Tac.setMode(me, 'follow', race.t); me.tac.glue = { id: null };
+  const wheels = new Set(); let far = 0;
+  for (let i = 0; i < 240; i++) { Race.step(race); wheels.add(me.tac.wheel); const w = race.riders.find((r) => r.id === me.tac.wheel); if (i >= 90) far = Math.max(far, w.st.s - me.st.s); }
+  assert.equal(wheels.size, 1); assert.ok(far < 15, `à ${far.toFixed(1)} m au plus, même quand elle relance`);
+  const w = race.riders.find((r) => r.id === me.tac.wheel);
+  Tac.setMode(w, 'attack', race.t);
+  for (let i = 0; i < 15; i++) Race.step(race);
+  assert.equal(me.tac.wheel, w.id); assert.ok(w.st.s - me.st.s < 20, 'on saute dans sa roue');
+  Tac.setMode(me, 'manual', race.t); assert.equal(me.tac.glue, null, 'relâché : plus de roue attitrée');
+});

@@ -842,7 +842,7 @@
     const k = (keys, what) => h('div', null, ...keys.map((x) => h('kbd', null, x)), ' ', what);
     // en pilotage manuel, ton coureur ne prend plus d'ordre : ni leurs touches, ni leurs boutons
     const orders = !T.handsOn(), isOrder = (id) => id !== 'eat' && ACTIONS.some((a) => a.id === id);
-    if (!orders) lines.push(h('p', { class: 'hint' }, trad('Pilotage manuel : l\'effort, les virages et les freins sont à toi. Pour donner des ordres à ton coureur, repasse le pilotage en Auto (menu ☰') + (S.mode === 'phone' ? '' : trad(' ou touche V')) + ').'));
+    if (!orders) lines.push(h('p', { class: 'hint' }, trad('Pilotage manuel : l\'effort, les virages et les freins sont à toi. Pour donner des ordres à ton coureur, repasse le pilotage en Auto (menu ☰') + (S.mode === 'phone' ? '' : trad(', touche V ou bouton Y')) + ').'));
     if (S.mode !== 'phone') lines.push(h('div', { class: 'keys h3-keys' },
       k(['↑', '↓'], trad('effort ±5 % (Maj : ±25 %)')), k(['1', '…', '5'], trad('effort 55, 75, 90, 100, 120 %')), k(['0'], trad('roue libre')),
       ...(orders ? [k(['U'], trad('remonter en tête')), k(['6'], trad('attaquer')), k(['S'], trad('suivre les attaques')), k(['T'], trad('rouler en tête')), k(['9'], trad('relais')), k(['8'], trad('dans les roues'))] : []),
@@ -850,7 +850,7 @@
       G.team ? k(['N'], trad('coureur suivant')) : null, k(['C'], trad('caméra')), k(['H'], trad('masquer le HUD')), k(['P'], trad('profil')),
       k(['V'], trad('pilotage auto (ordres) ↔ manuel')), k(['←', '→'], trad('piloter (manuelle) ou changer de rang')), k(['F'], trad('freiner')),
       k(['+', '−'], trad('vitesse du temps')), k([trad('Espace')], 'pause'), k([trad('Échap')], 'menu')));
-    if (S.mode !== 'phone') lines.push(h('div', { class: 'h3-padkeys' }, h('h4', null, trad('Manette')), h('p', { class: 'hint' }, trad('Stick gauche : trajectoire (manuelle) · gâchette gauche : frein · stick droit ↑ ↓ : effort · ') + PYR.steerInput.PAD_ACTIONS.filter((a) => orders || !isOrder(a.act)).map((a) => a.label).join(' · '))));
+    if (S.mode !== 'phone') lines.push(h('div', { class: 'h3-padkeys' }, h('h4', null, trad('Manette')), h('p', { class: 'hint' }, trad('Stick gauche : tourner · gâchette gauche : freiner · gâchette droite : puissance · B maintenu : dans la roue · stick droit ↑ ↓ : consigne · ') + PYR.steerInput.PAD_ACTIONS.filter((a) => orders || !isOrder(a.act)).map((a) => a.label).join(' · '))));
     return h('div', { class: 'h3-pane' }, ...lines);
   }
 

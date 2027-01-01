@@ -3,8 +3,8 @@
  *   - clavier : ← → maintenues (la commande monte en rampe), F pour freiner ; les touches pressées dans la vue 3D arrivent aussi
  *     (keydown et keyup, view3d.js) ;
  *   - manette (Xbox, disposition standard de l'API Gamepad) : stick gauche (direction), gâchette gauche (frein), et les actions
- *     (PAD_ACTIONS) ; lue ici quand la page a le focus, sinon relayée par la vue 3D (message « pad ») ;
- *   - contrôleurs VR : la vue 3D les traduit dans la même disposition (stick gauche, gâchettes, A B X Y, grips) et les relaie ;
+ *     (PAD_ACTIONS) ; la gâchette droite (puissance) et le bouton B (dans la roue) se tiennent : held() dit où ils en sont ; lue ici quand la page a le focus, sinon relayée par la vue 3D (message « pad ») ;
+ *   - contrôleurs VR : la vue 3D les traduit dans la même disposition et les relaie ; mêmes commandes que la manette ;
  *   - téléphone : l'inclinaison (gyroscope, tilt.js) donne la direction, en continu ; le bouton « Frein » du HUD freine.
  * read(dt) donne la commande {u (−1 à 1, > 0 vers la droite, comme peloton.nudge), brake (0 à 1), source} ; la source qui a bougé en
  * dernier l'emporte. Les boutons de la manette déclenchent les actions du jeu (tab-game.js, hud3d.js). Chargé seulement pour Course 3D. */
@@ -16,37 +16,39 @@
   const PAD_FRESH = 400;       // ms : une manette relayée par la vue 3D compte tant que son dernier état a moins de 400 ms
   const EFFORT_REPEAT = 220;   // ms : stick droit ou croix tenus vers le haut / le bas : un cran d'effort à cet intervalle
 
-  /** Boutons de la disposition standard → actions (b : indice du bouton). */
+  /**
+   * Boutons de la disposition standard → actions (b : indice du bouton), les mêmes à la manette et au casque. B et la gâchette droite se tiennent
+   * (held) : ils n'y sont pas. Le casque n'a ni View, ni Menu, ni croix.
+   */
   const PAD_ACTIONS = [
-    { b: 0, act: 'follow', label: trad('A : rester dans les roues') },
-    { b: 1, act: 'eat', label: trad('B : manger') },
-    { b: 2, act: 'cover', label: trad('X : suivre les attaques') },
-    { b: 3, act: 'front', label: trad('Y : rouler en tête') },
-    { b: 4, act: 'prev', label: trad('LB : coureur précédent') },
-    { b: 5, act: 'next', label: trad('RB : coureur suivant') },
-    { b: 7, act: 'accel', label: trad('RT : accélérer (appuie à répétition)') },
-    { b: 8, act: 'steer', label: trad('View : trajectoire auto ↔ manuelle') },
+    { b: 0, act: 'accel', label: trad('A à répétition : attaquer, sprinter') },
+    { b: 2, act: 'eat', label: trad('X : manger') },
+    { b: 3, act: 'steer', label: trad('Y : trajectoire auto ↔ manuelle') },
+    { b: 4, act: 'down', label: trad('LB : consigne −5 %') },
+    { b: 5, act: 'up', label: trad('RB : consigne +5 %') },
+    { b: 8, act: 'prev', label: trad('View : coureur précédent') },
     { b: 9, act: 'menu', label: trad('Menu : menu (pause)') },
-    { b: 10, act: 'attack', label: trad('L3 : attaquer') },
+    { b: 10, act: 'next', label: trad('L3 : coureur suivant') },
     { b: 11, act: 'camera', label: trad('R3 : caméra') },
-    { b: 12, act: 'up', label: trad('Croix ↑ : effort +5 %') },
-    { b: 13, act: 'down', label: trad('Croix ↓ : effort −5 %') },
+    { b: 12, act: 'front', label: trad('Croix ↑ : rouler en tête') },
+    { b: 13, act: 'cover', label: trad('Croix ↓ : suivre les attaques') },
     { b: 14, act: 'relay', label: trad('Croix ← : prendre le relais') },
     { b: 15, act: 'moveup', label: trad('Croix → : remonter en tête') },
   ];
+  const PRESS = 0.06;          // gâchette droite : en dessous, elle est relâchée
 
   const I = {
     keys: { left: false, right: false, brake: false },
     keyU: 0,
-    pad: null,            // dernier état de manette : {axes, buttons (valeurs 0 à 1), src ('gamepad' | 'vr'), at}
-    prev: [],             // boutons au dernier état (fronts montants)
+    pads: { gamepad: null, vr: null }, // dernier état de chaque source : {axes, buttons (valeurs 0 à 1), src ('gamepad' | 'vr'), at}
     effortAt: 0,
+    localAt: -1e9,        // dernière lecture d'une manette par cette page
     tilt: null, tiltOn: false, tiltHandler: null,
     brakeBtn: false,
     stick: null,          // manche virtuel du HUD de la piste (−1 à 1), null quand personne ne le tient
     last: { keys: 0, gamepad: 0, vr: 0, tilt: 0 },
     source: 'keys',
-    onAction: null,       // (act) => void : posé par tab-game.js
+    onAction: null,       // (act, src) => void : posé par tab-game.js ou piste-jeu.js ; src : 'gamepad' ou 'vr'
     vrOn: false,
   };
 
@@ -75,6 +77,8 @@
   /** État de manette relayé par la vue 3D (manette quand la vue a le focus, contrôleurs VR) : {src, axes, buttons}. */
   I.padState = function (m) {
     if (!m || !Array.isArray(m.axes) || !Array.isArray(m.buttons)) return;
+    // la page lit déjà la manette (elle a le focus, même si c'est la vue qui l'a en elle) : l'état relayé, en retard, referait les appuis
+    if (m.src !== 'vr' && now() - I.localAt < PAD_FRESH) return;
     const st = { axes: m.axes.slice(0, 4).map((x) => Math.max(-1, Math.min(1, Number(x) || 0))), buttons: m.buttons.slice(0, 17).map((x) => Math.max(0, Math.min(1, Number(x) || 0))), src: m.src === 'vr' ? 'vr' : 'gamepad', at: now() };
     usePad(st);
   };
@@ -86,29 +90,42 @@
     let gp = null;
     for (const p of navigator.getGamepads() || []) { if (p && p.connected !== false) { if (p.mapping === 'standard') { gp = p; break; } if (!gp) gp = p; } }
     if (!gp) return;
+    I.localAt = now();
     usePad({ axes: Array.from(gp.axes || []).slice(0, 4), buttons: Array.from(gp.buttons || []).map(val).slice(0, 17), src: 'gamepad', at: now() });
   }
 
   /** Nouvel état de manette : actions sur les fronts montants, effort au stick droit, activité de la source. */
   function usePad(st) {
     const t = st.at;
-    const b = st.buttons, p = I.prev;
+    const b = st.buttons, p = I.pads[st.src] ? I.pads[st.src].buttons : [];
     const moved = Math.abs(st.axes[0] || 0) > DEAD || (b[6] || 0) > 0.1;
     if (moved) I.last[st.src] = t;
     for (const a of PAD_ACTIONS) {
       const on = (b[a.b] || 0) > 0.5, was = (p[a.b] || 0) > 0.5;
-      if (on && !was) { I.last[st.src] = t; fire(a.act); if (a.act === 'up' || a.act === 'down') I.effortAt = t + EFFORT_REPEAT * 2; }
-      else if (on && (a.act === 'up' || a.act === 'down') && t >= I.effortAt) { fire(a.act); I.effortAt = t + EFFORT_REPEAT; }
+      if (on && !was) { I.last[st.src] = t; fire(a.act, st.src); if (a.act === 'up' || a.act === 'down') I.effortAt = t + EFFORT_REPEAT * 2; }
+      else if (on && (a.act === 'up' || a.act === 'down') && t >= I.effortAt) { fire(a.act, st.src); I.effortAt = t + EFFORT_REPEAT; }
     }
     // stick droit vers le haut / le bas : effort, par crans
     const ry = st.axes[3] || 0;
-    if (Math.abs(ry) > 0.6 && t >= I.effortAt) { fire(ry < 0 ? 'up' : 'down'); I.effortAt = t + EFFORT_REPEAT; I.last[st.src] = t; }
-    I.prev = b.slice();
-    I.pad = st;
+    if (Math.abs(ry) > 0.6 && t >= I.effortAt) { fire(ry < 0 ? 'up' : 'down', st.src); I.effortAt = t + EFFORT_REPEAT; I.last[st.src] = t; }
+    I.pads[st.src] = st;
   }
 
-  function fire(act) {
-    if (I.onAction) { try { I.onAction(act); } catch (e) { /* une action refusée ne casse pas la lecture */ } }
+  const fresh = (src) => { const p = I.pads[src]; return p && now() - p.at < PAD_FRESH ? p : null; };
+
+  /**
+   * Commandes tenues, au casque ou à la manette : {u (stick gauche, −1 à 1), throttle (gâchette droite, 0 à 1), wheel (bouton B)}. null sans
+   * l'un ni l'autre, ou s'il ne répond plus : rien ne reste alors enfoncé.
+   */
+  I.held = function () {
+    pollLocal();
+    const p = fresh('vr') || fresh('gamepad');
+    if (!p) return null;
+    return { u: Steer.axis(p.axes[0] || 0, DEAD), throttle: Math.max(0, ((p.buttons[7] || 0) - PRESS) / (1 - PRESS)), wheel: (p.buttons[1] || 0) > 0.5 };
+  };
+
+  function fire(act, src) {
+    if (I.onAction) { try { I.onAction(act, src); } catch (e) { /* une action refusée ne casse pas la lecture */ } }
   }
 
   /** Gyroscope (téléphone) : on / off. Sur iPhone, la permission se demande pendant un geste (le toucher du bouton). Renvoie une promesse de l'état. */
@@ -158,12 +175,10 @@
   /** Commande du moment : {u (−1 à 1, > 0 vers la droite), brake (0 à 1), source}. dt : secondes réelles depuis la lecture précédente. */
   I.read = function (dt) {
     pollLocal();
-    const t = now();
     const dir = (I.keys.right ? 1 : 0) - (I.keys.left ? 1 : 0);
     I.keyU = Steer.keyRamp(I.keyU, dir, dt);
-    const padOk = I.pad && t - I.pad.at < PAD_FRESH;
-    const padU = padOk ? Steer.axis(I.pad.axes[0] || 0, DEAD) : 0;
-    const padB = padOk ? Steer.axis(I.pad.buttons[6] || 0, 0.05) : 0;
+    const gp = fresh('gamepad'), vr = fresh('vr');
+    const padB = Math.max(...[gp, vr].map((p) => (p ? Steer.axis(p.buttons[6] || 0, 0.05) : 0)));
     const tiltU = I.tiltOn && I.tilt ? Steer.tiltAxis(PYR.tilt.offset(I.tilt)) : 0;
     // la source qui a bougé en dernier l'emporte (sans geste récent, celle d'avant reste affichée)
     let src = I.source, best = -1;
@@ -171,7 +186,7 @@
     if (best > 0) I.source = src;
     let u = 0;
     if (src === 'keys') u = I.keyU;
-    else if ((src === 'gamepad' || src === 'vr') && padOk) u = padU;
+    else if (src === 'gamepad' || src === 'vr') { const p = src === 'vr' ? vr : gp; if (p) u = Steer.axis(p.axes[0] || 0, DEAD); }
     else if (src === 'tilt') u = tiltU;
     if (Math.abs(I.keyU) > Math.abs(u)) u = I.keyU; // une touche tenue passe toujours
     if (I.stick !== null) u = Steer.axis(I.stick, DEAD); // le manche sous le doigt l'emporte
