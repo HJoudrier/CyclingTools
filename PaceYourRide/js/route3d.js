@@ -34,7 +34,7 @@
   const DEM_URL = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';   // altitude = R × 256 + V + B / 256 − 32768 (m)
   const DEM_ZOOM = 14;              // zoom maximal des tuiles d'altitude (≈ 10 m par pixel à 45°)
   const MESH_MAX = 256;             // mailles du terrain, par côté
-  const DEM_ATTR = 'Relief : <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a> (AWS)';
+  const DEM_ATTR = trad('Relief : <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a> (AWS)');
   const ROUTE_COLOR = 0x2a78d6, HOVER_COLOR = 0xf2b327;
   const THREE_FILE = 'Commun/vendor/three/three.min.js';  // depuis la racine du site
 
@@ -128,7 +128,7 @@
       const s = document.createElement('script');
       s.src = (PYR.root || '') + THREE_FILE;
       s.onload = () => (globalThis.THREE ? resolve(globalThis.THREE) : reject(new Error('three.js introuvable')));
-      s.onerror = () => { R.loading = null; reject(new Error('three.js n\'a pas pu être chargé')); };
+      s.onerror = () => { R.loading = null; reject(new Error(trad('three.js n\'a pas pu être chargé'))); };
       document.head.appendChild(s);
     });
     return R.loading;
@@ -224,7 +224,7 @@
     if (R.tex) { R.tex.dispose(); R.tex = null; }
     R.dem = null; R.demToken++; R.token++; R.warn = '';
     el.tip.hidden = true;
-    if (!p || p.n < 2) { R.lay = null; R.status = {}; say('Trace un parcours sur la carte pour le voir en 3D.'); el.info.textContent = ''; R.dirty = true; return; }
+    if (!p || p.n < 2) { R.lay = null; R.status = {}; say(trad('Trace un parcours sur la carte pour le voir en 3D.')); el.info.textContent = ''; R.dirty = true; return; }
     const lay = R.lay = layout(p);
     R.grid = gridOf(lay);
     chooseExag();
@@ -296,13 +296,13 @@
   function info() {
     const l = R.lay, p = store.profile;
     if (!l || !p) return;
-    el.info.textContent = `${U.fmt(p.length / 1000, 1)} km · altitude ${U.fmt(l.eleMin)} à ${U.fmt(l.eleMax)} m · relief ×${U.fmt(R.exag, R.exag % 1 ? 1 : 0)}`;
+    el.info.textContent = trad`${U.fmt(p.length / 1000, 1)} km · altitude ${U.fmt(l.eleMin)} à ${U.fmt(l.eleMax)} m · relief ×${U.fmt(R.exag, R.exag % 1 ? 1 : 0)}`;
   }
 
   /** Message d'état : chargements en cours, ou avertissement qui reste (fond ou relief indisponible). */
   function refreshMsg() {
-    const loading = [R.status.tiles === 'loading' && 'du fond de carte', R.status.dem === 'loading' && 'du relief'].filter(Boolean);
-    say(loading.length ? `Chargement ${loading.join(' et ')}…` : R.warn, loading.length > 0);
+    const loading = [R.status.tiles === 'loading' && trad('du fond de carte'), R.status.dem === 'loading' && trad('du relief')].filter(Boolean);
+    say(loading.length ? trad`Chargement ${loading.join(trad(' et '))}…` : R.warn, loading.length > 0);
   }
 
   /** Le sol : un plan, ou le terrain en relief ; il porte l'image du fond de carte (R.tex). */
@@ -361,7 +361,7 @@
     const T = R.three, g = R.grid;
     const token = ++R.token;
     const list = BASES[R.base].sources.map(specById).filter(Boolean);
-    if (!list.length) { R.warn = 'Fond de carte indisponible.'; refreshMsg(); return; }
+    if (!list.length) { R.warn = trad('Fond de carte indisponible.'); refreshMsg(); return; }
     let attempt = 0;
     const start = () => {
       const spec = R.spec = list[attempt];
@@ -399,7 +399,7 @@
             if (!ok && err >= 3 && attempt + 1 < list.length) { attempt++; start(); return; }
             if (done === total) {
               R.status.tiles = ok ? 'ok' : 'fail';
-              if (!ok) R.warn = 'Fond de carte indisponible (connexion ?) : le tracé reste visible.';
+              if (!ok) R.warn = trad('Fond de carte indisponible (connexion ?) : le tracé reste visible.');
               refreshMsg();
             }
           };
@@ -415,7 +415,7 @@
       const img = new Image();
       img.crossOrigin = 'anonymous';
       img.onload = () => resolve(img);
-      img.onerror = () => reject(new Error('tuile d\'altitude indisponible'));
+      img.onerror = () => reject(new Error(trad('tuile d\'altitude indisponible')));
       img.src = url;
     });
   }
@@ -469,7 +469,7 @@
     if (token !== R.demToken || !R.on || !R.lay) return;
     R.status.dem = dem ? 'ok' : 'fail';
     if (dem) R.dem = dem;
-    else { R.warn = 'Relief indisponible (connexion ?) : affichage en 2D + 3D.'; setMode('flat', true); }
+    else { R.warn = trad('Relief indisponible (connexion ?) : affichage en 2D + 3D.'); setMode('flat', true); }
     refresh3d();
   }
 
@@ -665,12 +665,12 @@
     el.box.hidden = !on;
     syncSwitch();
     if (!on) { emitHover(null); return; }
-    say('Chargement de la vue 3D…', true);
+    say(trad('Chargement de la vue 3D…'), true);
     try {
       R.three = await loadThree();
       if (!R.renderer) setupRenderer();
     } catch (e) {
-      say(e && /WebGL/i.test(e.message) ? 'La vue 3D demande WebGL, indisponible ici.' : `Vue 3D indisponible : ${e.message}`);
+      say(e && /WebGL/i.test(e.message) ? trad('La vue 3D demande WebGL, indisponible ici.') : trad`Vue 3D indisponible : ${e.message}`);
       return;
     }
     if (!R.on) return;

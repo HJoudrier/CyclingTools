@@ -4,6 +4,7 @@
    public, nature, dans l'espace), js/commentary.js (commentateurs), js/audio-core.js (bus, boucles à la demande, réverbération, limiteur),
    js/audio-bank.js (sons calculés une fois, au démarrage, puis joués comme des enregistrements), js/audio-files.js (sons enregistrés), js/audio-dsp.js (réglages).
    Le son est allumé d'office dans une partie ; le navigateur ne le laisse sortir qu'après un geste (« C'est parti » compte, sauf sur Safari). */
+import { trad } from './langue.js';
 import * as BANK from './audio-bank.js';
 import { Mixer, Loop } from './audio-core.js';
 import { Scape } from './audio-scape.js';
@@ -56,8 +57,8 @@ export class Sound {
       box.checked = now;
       box.onchange = () => { set(box.checked); try { localStorage.setItem(key, box.checked ? '1' : '0'); } catch (e) { /* stockage indisponible */ } };
     };
-    add('m-voices', 'Commentateurs de la course', CKEY, this.voiceOn, (v) => { this.voiceOn = v; if (!v && this.talk && !this.talk.coached) this.talk.stop(); });
-    if (this.trains) add('m-coach', 'Voix de l\'entraînement', TKEY, this.coachOn, (v) => { this.coachOn = v; if (!v && this.talk && this.talk.coached) this.talk.stop(); });
+    add('m-voices', trad('Commentateurs de la course'), CKEY, this.voiceOn, (v) => { this.voiceOn = v; if (!v && this.talk && !this.talk.coached) this.talk.stop(); });
+    if (this.trains) add('m-coach', trad('Voix de l\'entraînement'), TKEY, this.coachOn, (v) => { this.coachOn = v; if (!v && this.talk && this.talk.coached) this.talk.stop(); });
   }
 
   /** Une séance d'entraînement peut se courir dans cette vue. */
@@ -94,7 +95,7 @@ export class Sound {
   /** Fil audio débordé : on allège, d'abord la réverbération, puis le peloton, l'eau et les insectes ; mieux vaut moins de sons que plus aucun. */
   _clock() {
     if (this.given || this.ctx.state !== 'running') { this.late = {}; return; }
-    if (overrun(this.late || (this.late = {}), this.ctx.currentTime, performance.now() / 1000)) { this.eco = Math.min(2, (this.eco || 0) + 1); console.info(`Son allégé (niveau ${this.eco}) : l'appareil ne suit pas.`); }
+    if (overrun(this.late || (this.late = {}), this.ctx.currentTime, performance.now() / 1000)) { this.eco = Math.min(2, (this.eco || 0) + 1); console.info(trad`Son allégé (niveau ${this.eco}) : l'appareil ne suit pas.`); }
     if (this.eco) this.mx.dry = true;
     if (this.scape) this.scape.spare = this.eco > 1;
   }

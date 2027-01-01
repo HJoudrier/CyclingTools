@@ -98,9 +98,9 @@
   }
 
   const list = [
-    { id: 'col', name: 'Col des Marmottes (démo)', make: colDesMarmottes, desc: 'Vallée, 6 lacets et descente — environ 8 km' },
-    { id: 'campagne', name: 'Balade en campagne (démo)', make: balade, desc: 'Champs, collines et lacs — environ 8 km' },
-    { id: 'hc', name: 'Col hors catégorie (démo)', make: colHorsCategorie, desc: '11 lacets à 9 % et sa foule — environ 13 km' }
+    { id: 'col', name: trad('Col des Marmottes (démo)'), make: colDesMarmottes, desc: trad('Vallée, 6 lacets et descente — environ 8 km') },
+    { id: 'campagne', name: trad('Balade en campagne (démo)'), make: balade, desc: trad('Champs, collines et lacs — environ 8 km') },
+    { id: 'hc', name: trad('Col hors catégorie (démo)'), make: colHorsCategorie, desc: trad('11 lacets à 9 % et sa foule — environ 13 km') }
   ];
 
   B3D.demoRoutes = {

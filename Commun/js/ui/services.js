@@ -12,10 +12,10 @@
 
   // short : libellé du sélecteur posé sur la carte (onglet Parcours)
   const ROUTING_MODES = [
-    { id: 'fastbike', short: 'Route', label: 'Suivre les routes — vélo de route', engine: 'brouter', profile: 'fastbike' },
-    { id: 'lowtraffic', short: 'Peu de trafic', label: 'Suivre les routes — peu de trafic', engine: 'brouter', profile: 'fastbike-lowtraffic' },
-    { id: 'trekking', short: 'Gravel', label: 'Suivre routes et chemins — mixte / gravel', engine: 'brouter', profile: 'trekking' },
-    { id: 'straight', short: 'Ligne droite', label: 'Ligne droite (hors routes)', engine: 'straight' },
+    { id: 'fastbike', short: trad('Route'), label: trad('Suivre les routes — vélo de route'), engine: 'brouter', profile: 'fastbike' },
+    { id: 'lowtraffic', short: trad('Peu de trafic'), label: trad('Suivre les routes — peu de trafic'), engine: 'brouter', profile: 'fastbike-lowtraffic' },
+    { id: 'trekking', short: 'Gravel', label: trad('Suivre routes et chemins — mixte / gravel'), engine: 'brouter', profile: 'trekking' },
+    { id: 'straight', short: trad('Ligne droite'), label: trad('Ligne droite (hors routes)'), engine: 'straight' },
   ];
 
   const TIMEOUT = 20000;
@@ -38,7 +38,7 @@
       `&profile=${encodeURIComponent(profile)}&alternativeidx=0&format=geojson`;
     const data = await fetchJson(url);
     const f = data && data.features && data.features[0];
-    if (!f || !f.geometry || !f.geometry.coordinates || f.geometry.coordinates.length < 2) throw new Error('Pas d\'itinéraire');
+    if (!f || !f.geometry || !f.geometry.coordinates || f.geometry.coordinates.length < 2) throw new Error(trad('Pas d\'itinéraire'));
     return f.geometry.coordinates.map((c) => [c[1], c[0], c.length > 2 && isFinite(c[2]) ? c[2] : null]);
   }
 
@@ -47,7 +47,7 @@
       '?overview=full&geometries=geojson';
     const data = await fetchJson(url);
     const r = data && data.routes && data.routes[0];
-    if (!r || !r.geometry || r.geometry.coordinates.length < 2) throw new Error('Pas d\'itinéraire');
+    if (!r || !r.geometry || r.geometry.coordinates.length < 2) throw new Error(trad('Pas d\'itinéraire'));
     return r.geometry.coordinates.map((c) => [c[1], c[0], null]);
   }
 
@@ -102,7 +102,7 @@
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
         const data = await fetchJson(`https://api.open-meteo.com/v1/elevation?latitude=${lat}&longitude=${lng}`);
-        if (!data || !Array.isArray(data.elevation)) throw new Error('Réponse altitude invalide');
+        if (!data || !Array.isArray(data.elevation)) throw new Error(trad('Réponse altitude invalide'));
         return data.elevation;
       } catch (e) {
         lastErr = e;
@@ -192,13 +192,13 @@
    */
   async function fetchWeather(stations, startAtLocal, now) {
     const m = /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}/.exec(String(startAtLocal || ''));
-    if (!m) throw new Error('Indique d\'abord la date et l\'heure de départ.');
+    if (!m) throw new Error(trad('Indique d\'abord la date et l\'heure de départ.'));
     const day = Date.UTC(+m[1], +m[2] - 1, +m[3]) / 86400000;
     const today = Math.floor((now === undefined ? Date.now() : now) / 86400000);
     if (day > today + WEATHER_FUTURE_DAYS) {
-      throw new Error(`Les prévisions ne vont pas au-delà de ${WEATHER_FUTURE_DAYS} jours : choisis une date plus proche.`);
+      throw new Error(trad`Les prévisions ne vont pas au-delà de ${WEATHER_FUTURE_DAYS} jours : choisis une date plus proche.`);
     }
-    if (day < ARCHIVE_FIRST_DAY) throw new Error('Open-Meteo ne remonte pas avant 1940 : choisis une date plus récente.');
+    if (day < ARCHIVE_FIRST_DAY) throw new Error(trad('Open-Meteo ne remonte pas avant 1940 : choisis une date plus récente.'));
     // au-delà des prévisions et des derniers jours : les archives (relevés réanalysés), même variables, même forme de réponse
     const archive = day < today - WEATHER_PAST_DAYS;
     const iso = (d) => new Date(d * 86400000).toISOString().slice(0, 10);
@@ -211,7 +211,7 @@
       try {
         const data = await fetchJson(url);
         const list = Array.isArray(data) ? data : [data];
-        if (!list[0] || !list[0].hourly) throw new Error('Réponse météo invalide');
+        if (!list[0] || !list[0].hourly) throw new Error(trad('Réponse météo invalide'));
         const offset = Number(list[0].utc_offset_seconds) || 0;
         const start = PYR.weather.localToEpoch(startAtLocal, offset);
         return { snapshot: PYR.weather.fromApi(list, stations, start, { off: offset }), utcOffset: offset };
@@ -245,7 +245,7 @@
   /* ---------- GPX ---------- */
   function parseGpx(text) {
     const doc = new DOMParser().parseFromString(text, 'application/xml');
-    if (doc.querySelector('parsererror')) throw new Error('Fichier GPX illisible');
+    if (doc.querySelector('parsererror')) throw new Error(trad('Fichier GPX illisible'));
     let nodes = Array.from(doc.getElementsByTagName('trkpt'));
     if (!nodes.length) nodes = Array.from(doc.getElementsByTagName('rtept'));
     if (!nodes.length) nodes = Array.from(doc.getElementsByTagName('wpt'));
@@ -259,7 +259,7 @@
       if (isFinite(e)) hasEle = true;
       points.push([lat, lng, isFinite(e) ? e : null]);
     }
-    if (points.length < 2) throw new Error('Aucune trace trouvée dans le GPX');
+    if (points.length < 2) throw new Error(trad('Aucune trace trouvée dans le GPX'));
     const nameNode = doc.querySelector('trk > name, rte > name, metadata > name');
     // parcours complet exporté par PaceYourRide (Commun/js/core/route-file.js) : sprints, côtes, ravitaillements, météo… dans une extension
     const ext = doc.getElementsByTagNameNS(PYR.routeFile.NS, 'route')[0];

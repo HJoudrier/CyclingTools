@@ -17,6 +17,8 @@
 (function () {
   'use strict';
 
+  trad.page();   // la page en anglais, si c'est la langue choisie (Commun/js/core/langue.js, chargé dans <head>)
+
   const ENGINE = [
     'Commun/vendor/leaflet/leaflet.js',
     // moteur (aussi chargé par les tests Node : tests/helpers.js)
@@ -116,7 +118,7 @@
   async function refetch() {
     const urls = [location.href.split('#')[0], self.src, PYR.root + 'Commun/js/core/kv.js'].concat(list.map((s) => PYR.root + s), Array.from(document.querySelectorAll('link[rel=stylesheet]'), (l) => l.href));
     const got = await Promise.all(urls.map((u) => fetch(u, { cache: 'reload' }).then((r) => r.ok && r.arrayBuffer().then(() => true))));
-    if (got.includes(false)) throw new Error('fichier absent');
+    if (got.includes(false)) throw new Error(trad('fichier absent'));
     location.reload();
   }
   let failure = '';
@@ -124,7 +126,7 @@
   function settled() {
     window.removeEventListener('error', onError);
     if (!failure) { mark(''); return; }
-    const tell = () => notice(`La page n'a pas pu démarrer (${failure}). Vérifie ta connexion, puis recharge.`, [['Recharger', () => { mark(''); refetch().catch(() => location.reload()); }]]);
+    const tell = () => notice(trad`La page n'a pas pu démarrer (${failure}). Vérifie ta connexion, puis recharge.`, [[trad('Recharger'), () => { mark(''); refetch().catch(() => location.reload()); }]]);
     if (mark()) { tell(); return; }
     mark('1');
     refetch().catch(tell);
@@ -141,7 +143,7 @@
       el.async = false;
       el.onload = one;
       el.onerror = () => {
-        failure = failure || `${src} est introuvable`;
+        failure = failure || trad`${src} est introuvable`;
         console.error(`Impossible de charger ${src} : la page doit être servie depuis la racine du site (python3 -m http.server).`);
         one();
       };
@@ -157,8 +159,8 @@
     // un autre onglet peut garder la base occupée : la page attendrait sans rien montrer. Elle démarre seule dès que la base se libère.
     let clear = () => {};
     const late = setTimeout(() => {
-      clear = notice('Tes données mettent du temps à s’ouvrir : un autre onglet Wattlas les occupe sans doute. Ferme les autres onglets, cette page s’ouvrira toute seule. Rien n’est effacé.',
-        [['Recharger', () => location.reload()], ['Ouvrir sans mes données', () => PYR.kv.skip()]]);
+      clear = notice(trad('Tes données mettent du temps à s’ouvrir : un autre onglet Wattlas les occupe sans doute. Ferme les autres onglets, cette page s’ouvrira toute seule. Rien n’est effacé.'),
+        [[trad('Recharger'), () => location.reload()], [trad('Ouvrir sans mes données'), () => PYR.kv.skip()]]);
     }, 5000);
     const go = () => { clearTimeout(late); clear(); start(); };
     Promise.resolve(PYR.kv && PYR.kv.ready).then(go, go);

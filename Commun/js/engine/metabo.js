@@ -77,31 +77,31 @@
    * aide. Un champ vide prend la valeur estimée par `defaults`.
    */
   const FIELDS = [
-    { key: 'cp1', label: 'CP1 (premier seuil, ≈ SV1)', unit: 'W', min: 50, max: 500, step: 1, group: 'thresholds',
-      help: 'Limite entre intensité modérée et lourde : au-dessus, les fibres rapides (II) sont recrutées et se fatiguent. Par défaut 75 % de la PC.' },
-    { key: 'hrRest', label: 'FC de repos', unit: 'bpm', min: 30, max: 100, step: 1, group: 'base', help: 'Sert à prédire ta fréquence cardiaque (réserve cardiaque, Swain 1997).' },
-    { key: 'hrMax', label: 'FC maximale', unit: 'bpm', min: 120, max: 230, step: 1, group: 'base', help: 'Par défaut 208 − 0,7 × âge (Tanaka 2001).' },
+    { key: 'cp1', label: trad('CP1 (premier seuil, ≈ SV1)'), unit: 'W', min: 50, max: 500, step: 1, group: 'thresholds',
+      help: trad('Limite entre intensité modérée et lourde : au-dessus, les fibres rapides (II) sont recrutées et se fatiguent. Par défaut 75 % de la PC.') },
+    { key: 'hrRest', label: trad('FC de repos'), unit: 'bpm', min: 30, max: 100, step: 1, group: 'base', help: trad('Sert à prédire ta fréquence cardiaque (réserve cardiaque, Swain 1997).') },
+    { key: 'hrMax', label: trad('FC maximale'), unit: 'bpm', min: 120, max: 230, step: 1, group: 'base', help: trad('Par défaut 208 − 0,7 × âge (Tanaka 2001).') },
     { key: 'vo2max', label: 'VO₂max', unit: 'mL/min/kg', min: 25, max: 95, step: 0.5, group: 'base',
-      help: 'Par défaut, estimée depuis ta puissance sur 5 min (Hawley et Noakes, 1992).' },
-    { key: 'fI', label: 'Fibres lentes (type I)', unit: '%', min: 20, max: 90, step: 1, group: 'base',
-      help: 'Beaucoup de fibres I : bon rendement, bonne durabilité ; beaucoup de fibres II : sprint et W′. Par défaut estimée d\'après le rapport Pmax / PC de ta courbe.' },
-    { key: 'mfo', label: 'Oxydation maximale des lipides (MFO)', unit: 'g/min', min: 0.15, max: 1.2, step: 0.01, group: 'fuel',
-      help: 'Débit maximal de lipides brûlés (0,2 à 1 g/min ; 0,46 en moyenne, Venables 2005). Par défaut d\'après ta VO₂max.' },
-    { key: 'fatmax', label: 'FATmax', unit: '% de CP1', min: 60, max: 110, step: 1, group: 'fuel', help: 'Puissance où les lipides sont le plus oxydés.' },
-    { key: 'glyMuscle', label: 'Glycogène musculaire', unit: 'g', min: 150, max: 800, step: 5, group: 'fuel', help: 'Glycogène des muscles qui pédalent (300 à 450 g chez un cycliste entraîné).' },
-    { key: 'glyLiver', label: 'Glycogène du foie', unit: 'g', min: 40, max: 160, step: 1, group: 'fuel', help: 'Il maintient la glycémie (80 à 100 g).' },
-    { key: 'glyFill', label: 'Réserves au départ', unit: '%', min: 30, max: 100, step: 1, group: 'fuel', help: '90 % après un repas riche en glucides la veille, moins après une étape ou un régime pauvre en glucides.' },
-    { key: 'sweatMax', label: 'Sudation maximale', unit: 'L/h', min: 0.6, max: 3.5, step: 0.1, group: 'heat', help: 'Se mesure en se pesant avant et après une sortie chaude (en comptant ce qui a été bu).' },
-    { key: 'sweatNa', label: 'Sodium de la sueur', unit: 'mmol/L', min: 10, max: 100, step: 1, group: 'heat', help: 'De 10 à 90 mmol/L selon les personnes (patch de sueur) : sueur salée, besoin de sodium.' },
-    { key: 'tcrit', label: 'Température critique', unit: '°C', min: 39, max: 41, step: 0.1, group: 'heat', help: 'Température centrale où la commande centrale s\'effondre (≈ 40 °C).' },
-    { key: 'heatAcc', label: 'Acclimatation à la chaleur', unit: '%', min: 0, max: 100, step: 5, group: 'heat', help: '100 % après 10 à 14 jours d\'exposition : plus de sueur, moins salée, moins de dérive cardiaque.' },
-    { key: 'altAcc', label: 'Acclimatation à l’altitude', unit: '%', min: 0, max: 100, step: 5, group: 'heat', help: '100 % après plusieurs semaines en altitude : la puissance aérobie y baisse moins.' },
-    { key: 'buffer', label: 'Pouvoir tampon (β)', unit: '×', min: 0.7, max: 1.4, step: 0.05, group: 'mind', help: 'Plus de 1 : plus de travail glycolytique avant l\'acidose (trait de puncheur, bêta-alanine, bicarbonate).' },
-    { key: 'cafHalf', label: 'Demi-vie de la caféine', unit: 'h', min: 2, max: 12, step: 0.5, group: 'mind', help: 'De 2 à plus de 10 h selon la génétique (CYP1A2) : un gel caféiné du soir se paie sur la nuit.' },
+      help: trad('Par défaut, estimée depuis ta puissance sur 5 min (Hawley et Noakes, 1992).') },
+    { key: 'fI', label: trad('Fibres lentes (type I)'), unit: '%', min: 20, max: 90, step: 1, group: 'base',
+      help: trad('Beaucoup de fibres I : bon rendement, bonne durabilité ; beaucoup de fibres II : sprint et W′. Par défaut estimée d\'après le rapport Pmax / PC de ta courbe.') },
+    { key: 'mfo', label: trad('Oxydation maximale des lipides (MFO)'), unit: 'g/min', min: 0.15, max: 1.2, step: 0.01, group: 'fuel',
+      help: trad('Débit maximal de lipides brûlés (0,2 à 1 g/min ; 0,46 en moyenne, Venables 2005). Par défaut d\'après ta VO₂max.') },
+    { key: 'fatmax', label: 'FATmax', unit: trad('% de CP1'), min: 60, max: 110, step: 1, group: 'fuel', help: trad('Puissance où les lipides sont le plus oxydés.') },
+    { key: 'glyMuscle', label: trad('Glycogène musculaire'), unit: 'g', min: 150, max: 800, step: 5, group: 'fuel', help: trad('Glycogène des muscles qui pédalent (300 à 450 g chez un cycliste entraîné).') },
+    { key: 'glyLiver', label: trad('Glycogène du foie'), unit: 'g', min: 40, max: 160, step: 1, group: 'fuel', help: trad('Il maintient la glycémie (80 à 100 g).') },
+    { key: 'glyFill', label: trad('Réserves au départ'), unit: '%', min: 30, max: 100, step: 1, group: 'fuel', help: trad('90 % après un repas riche en glucides la veille, moins après une étape ou un régime pauvre en glucides.') },
+    { key: 'sweatMax', label: trad('Sudation maximale'), unit: 'L/h', min: 0.6, max: 3.5, step: 0.1, group: 'heat', help: trad('Se mesure en se pesant avant et après une sortie chaude (en comptant ce qui a été bu).') },
+    { key: 'sweatNa', label: trad('Sodium de la sueur'), unit: 'mmol/L', min: 10, max: 100, step: 1, group: 'heat', help: trad('De 10 à 90 mmol/L selon les personnes (patch de sueur) : sueur salée, besoin de sodium.') },
+    { key: 'tcrit', label: trad('Température critique'), unit: '°C', min: 39, max: 41, step: 0.1, group: 'heat', help: trad('Température centrale où la commande centrale s\'effondre (≈ 40 °C).') },
+    { key: 'heatAcc', label: trad('Acclimatation à la chaleur'), unit: '%', min: 0, max: 100, step: 5, group: 'heat', help: trad('100 % après 10 à 14 jours d\'exposition : plus de sueur, moins salée, moins de dérive cardiaque.') },
+    { key: 'altAcc', label: trad('Acclimatation à l’altitude'), unit: '%', min: 0, max: 100, step: 5, group: 'heat', help: trad('100 % après plusieurs semaines en altitude : la puissance aérobie y baisse moins.') },
+    { key: 'buffer', label: trad('Pouvoir tampon (β)'), unit: '×', min: 0.7, max: 1.4, step: 0.05, group: 'mind', help: trad('Plus de 1 : plus de travail glycolytique avant l\'acidose (trait de puncheur, bêta-alanine, bicarbonate).') },
+    { key: 'cafHalf', label: trad('Demi-vie de la caféine'), unit: 'h', min: 2, max: 12, step: 0.5, group: 'mind', help: trad('De 2 à plus de 10 h selon la génétique (CYP1A2) : un gel caféiné du soir se paie sur la nuit.') },
   ];
   const FIELD = Object.fromEntries(FIELDS.map((f) => [f.key, f]));
   // les seuils (CP1) s'affichent avec la signature de puissance (CP2, W′, Pmax, FTP) de la page Athlète, hors de ces groupes
-  const GROUPS = { base: 'Cœur, fibres', fuel: 'Lipides et glycogène', heat: 'Chaleur, eau et altitude', mind: 'Acidose et caféine' };
+  const GROUPS = { base: trad('Cœur, fibres'), fuel: trad('Lipides et glycogène'), heat: trad('Chaleur, eau et altitude'), mind: trad('Acidose et caféine') };
 
   const round = (x, d) => { const k = Math.pow(10, d || 0); return Math.round(x * k) / k; };
 
@@ -160,7 +160,7 @@
     for (const f of FIELDS) {
       const u = userValue(rider.physio, f.key);
       v[f.key] = u === null ? d[f.key] : u;
-      src[f.key] = u === null ? 'estimée' : 'saisie';
+      src[f.key] = u === null ? trad('estimée') : 'saisie';
     }
     const mass = Number(rider.weight) > 0 ? Number(rider.weight) : 72;
     const height = Number(rider.height) > 0 ? Number(rider.height) : 178;

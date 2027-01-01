@@ -26,7 +26,7 @@
     const dv = new DataView(tail.buffer, tail.byteOffset, tail.byteLength);
     let e = -1;
     for (let i = tail.length - 22; i >= 0; i--) if (dv.getUint32(i, true) === SIG_EOCD) { e = i; break; }
-    if (e < 0) throw new Error('ce n\'est pas une archive zip (ou elle est incomplète)');
+    if (e < 0) throw new Error(trad('ce n\'est pas une archive zip (ou elle est incomplète)'));
     let count = dv.getUint16(e + 10, true), cdSize = dv.getUint32(e + 12, true), cdOff = dv.getUint32(e + 16, true);
     if (count === 0xFFFF || cdSize === 0xFFFFFFFF || cdOff === 0xFFFFFFFF) {
       const l = e - 20;                                   // localisateur zip64, juste avant
@@ -36,7 +36,7 @@
       if (z.length < 56 || zdv.getUint32(0, true) !== SIG_Z64_EOCD) throw new Error('archive zip64 illisible');
       count = u64(zdv, 32); cdSize = u64(zdv, 40); cdOff = u64(zdv, 48);
     }
-    if (cdOff + cdSize > size) throw new Error('archive zip incomplète (répertoire central hors du fichier)');
+    if (cdOff + cdSize > size) throw new Error(trad('archive zip incomplète (répertoire central hors du fichier)'));
     const cd = await slice(blob, cdOff, cdOff + cdSize);
     const cv = new DataView(cd.buffer, cd.byteOffset, cd.byteLength);
     const utf8 = new TextDecoder('utf-8'), latin = new TextDecoder('latin1');
@@ -69,20 +69,20 @@
 
   /** Contenu (Uint8Array) d'un fichier de l'archive (une entrée de list). */
   async function read(blob, ent) {
-    if (ent.encrypted) throw new Error(`${ent.name} : fichier chiffré`);
+    if (ent.encrypted) throw new Error(trad`${ent.name} : fichier chiffré`);
     const h = await slice(blob, ent.offset, ent.offset + 30);
     const hv = new DataView(h.buffer, h.byteOffset, h.byteLength);
-    if (h.length < 30 || hv.getUint32(0, true) !== SIG_LOC) throw new Error(`${ent.name} : en-tête local introuvable`);
+    if (h.length < 30 || hv.getUint32(0, true) !== SIG_LOC) throw new Error(trad`${ent.name} : en-tête local introuvable`);
     const start = ent.offset + 30 + hv.getUint16(26, true) + hv.getUint16(28, true);
     const data = await slice(blob, start, start + ent.compSize);
     if (ent.method === 0) return data;
     if (ent.method === 8) return inflate(data, 'deflate-raw');
-    throw new Error(`${ent.name} : méthode de compression ${ent.method} non prise en charge`);
+    throw new Error(trad`${ent.name} : méthode de compression ${ent.method} non prise en charge`);
   }
 
   /** Décompresse des octets ('deflate-raw', 'deflate' ou 'gzip') avec le navigateur. */
   async function inflate(bytes, format) {
-    if (typeof DecompressionStream === 'undefined') throw new Error('ce navigateur ne sait pas décompresser (DecompressionStream absent) : mets-le à jour');
+    if (typeof DecompressionStream === 'undefined') throw new Error(trad('ce navigateur ne sait pas décompresser (DecompressionStream absent) : mets-le à jour'));
     const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream(format));
     return new Uint8Array(await new Response(stream).arrayBuffer());
   }

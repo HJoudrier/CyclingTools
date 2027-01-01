@@ -2,6 +2,7 @@
    même graine : tous les joueurs d'une course en direct ont le même monde), les revêtements
    et les points de passage de PaceYourRide, puis construit le rendu réaliste : atmosphère, terrain, route, eau, végétation, villages,
    bord de route. update(dt, caméra) fait vivre le tout (tuiles, ciel, météo). */
+import { trad } from './langue.js';
 import * as THREE from 'three';
 import { Atmosphere } from './atmosphere.js';
 import { Terrain } from './terrain.js';
@@ -39,13 +40,13 @@ export class World {
   async build() {
     const B3D = window.B3D, E = this.engine, c = this.course, prog = this.opts.onProgress || (() => {});
     window.THREE = window.THREE || THREE;   // Bike3D se sert de THREE.Color (palettes)
-    prog(0.02, 'Tracé du parcours…');
+    prog(0.02, trad('Tracé du parcours…'));
     await frame();
     const real = await this._real();
-    const route = this.route = new B3D.Route({ name: String(c.name || 'Parcours').slice(0, 80), points: c.points }, { real });
+    const route = this.route = new B3D.Route({ name: String(c.name || trad('Parcours')).slice(0, 80), points: c.points }, { real });
     const seed = (num(c.seed, 1234) >>> 0) % 1000000;
     this.seed = seed;
-    prog(0.06, 'Relief, rivières et villages…');
+    prog(0.06, trad('Relief, rivières et villages…'));
     await frame();
     const amb = this.opts.amb || (real ? B3D.Reel.SAISON[real.id.replace(/-.*/, '')] : undefined);
     const L = this.landscape = new B3D.Landscape(route, seed, { amb, real });
@@ -58,7 +59,7 @@ export class World {
     // saison : la date de la course si elle est connue, sinon celle de l'ambiance tirée par Bike3D
     this.doy = num(this.opts.doy, doyOfAmbiance(L.amb.id));
     this.season = season(this.doy, route.lat0);
-    prog(0.1, 'Textures (enrobé, herbe, roche…)');
+    prog(0.1, trad('Textures (enrobé, herbe, roche…)'));
     await frame();
     // style animé : le sol et la route sont peints sans ces textures, qui ne servent plus qu'aux pierres et au lit des rivières ; la place va aux arbres (js/impostor.js)
     const big = this.Q.lite === 1 ? 512 : 1024;
@@ -73,13 +74,13 @@ export class World {
     this.snowBase = this.season.snowy > 0.5 && L.amb.id === 'hiver' ? 0.85 : 0;
     this.atmo.u.uSnow.value = this.snowBase;
     this.contact = Contact.make(this); if (this.contact) this.add(this.contact);      // avant les matières du sol, qui la lisent
-    prog(0.14, 'Terrain…');
+    prog(0.14, trad('Terrain…'));
     this.terrain = new Terrain({
       engine: E, Q: this.Q, tex: this.tex, atmo: this.atmo, landscape: L, route, contact: this.contact,
       workerInit: { base: B3D_BASE, name: route.name, points: c.points, seed, amb, real, dry: this.season.dry * (route.lat0 < 46 ? 1 : 0.6), margin: Math.max(6000, this.Q.terrain[2] + 2500), surfHalf: L.surfHalf, paint: ANIME },
     });
     await this.terrain.start();
-    prog(0.3, 'Route…');
+    prog(0.3, trad('Route…'));
     await frame();
     this.road = buildRoad(this);
     this.ready = true;
@@ -90,7 +91,7 @@ export class World {
   async _real() {
     const id = this.opts.paysage; if (!window.B3D.Reel || !window.B3D.Reel.DISPO.includes(id)) return null;
     try { const r = await fetch(new URL('../../../Commun/donnees/paysages/' + id + '.json', import.meta.url)); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
-    catch (e) { console.warn('Paysage réel indisponible : ' + (e.message || e)); return null; }
+    catch (e) { console.warn(trad('Paysage réel indisponible : ') + (e.message || e)); return null; }
   }
 
   /** Revêtements et largeurs de PaceYourRide sur les échantillons de la route. */

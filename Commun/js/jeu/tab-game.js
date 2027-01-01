@@ -17,8 +17,8 @@
   const PAINT_3D_MS = 28, HUD_3D_MS = 160; // vue 3D par-dessus la carte : envois à la vue et rafraîchissement du HUD (ms)
   const STEP_BUDGET_MS = 9; // temps maximal passé à simuler entre deux images (gros pelotons à grande vitesse)
   const FWD_TAUS = [5, 15, 60, 300, 1200, 3600]; // durées (s) de la courbe « disponible à partir de maintenant »
-  const TTE_HELP = 'Durée pendant laquelle tu peux encore tenir ta puissance actuelle : le plus petit du temps avant épuisement de W′ et du temps avant d\'être limité par la courbe de puissance record.';
-  const TTE_HELP_ARCADE = 'Durée pendant laquelle tu peux encore tenir ta puissance actuelle, avant épuisement de W′. Au-dessus de ta courbe de puissance record, W′ se vide de plus en plus vite.';
+  const TTE_HELP = trad('Durée pendant laquelle tu peux encore tenir ta puissance actuelle : le plus petit du temps avant épuisement de W′ et du temps avant d\'être limité par la courbe de puissance record.');
+  const TTE_HELP_ARCADE = trad('Durée pendant laquelle tu peux encore tenir ta puissance actuelle, avant épuisement de W′. Au-dessus de ta courbe de puissance record, W′ se vide de plus en plus vite.');
   const tteHelp = () => (G.ctx && G.ctx.softRec ? TTE_HELP_ARCADE : TTE_HELP);
   const U = PYR.util, D = PYR.dom, store = PYR.store, R = PYR.raceData, Race = PYR.race, Tac = PYR.tactics, Fu = PYR.fuel, Pel = PYR.peloton;
   const Cl = PYR.classif, CV = PYR.classifView, Sd = PYR.slowdown, Ro = PYR.rollout;
@@ -98,7 +98,7 @@
     };
   }
 
-  function myName() { return G.team && G.me ? G.me.name : String(store.state.rider.name || '').trim() || 'Toi'; }
+  function myName() { return G.team && G.me ? G.me.name : String(store.state.rider.name || '').trim() || trad('Toi'); }
   /** Identifiant du coureur piloté dans la course : « me », ou en mode équipe celui du coureur du moment. */
   const meId = () => (G.team && G.me ? G.me.id : 'me');
 
@@ -226,13 +226,13 @@
         tracks: false,
         follow: true, // le profil suit le cycliste : 30 % de la partie visible derrière lui, 70 % devant (largeur réglée par le zoom)
         anchor: 0.3,
-        emptyText: 'Trace un parcours pour jouer.',
+        emptyText: trad('Trace un parcours pour jouer.'),
         onHover: (s) => PYR.map.showHover(s),
       });
       $('#board-all').addEventListener('click', (e) => {
         G.boardAll = !G.boardAll; G.boardDirty = true; G.boardToggled = true;
         e.currentTarget.setAttribute('aria-pressed', String(G.boardAll));
-        e.currentTarget.textContent = G.boardAll ? 'Résumé' : 'Tous';
+        e.currentTarget.textContent = G.boardAll ? trad('Résumé') : trad('Tous');
         $('#pane-stage').classList.toggle('all', G.boardAll);
         T.renderBoard();
       });
@@ -341,13 +341,13 @@
       if (G.tiltOn) return true;
       const DOE = window.DeviceOrientationEvent;
       if (!DOE || window.isSecureContext === false) {
-        D.toast('Inclinaison indisponible : le capteur d\'orientation demande une page en HTTPS.', 'error');
+        D.toast(trad('Inclinaison indisponible : le capteur d\'orientation demande une page en HTTPS.'), 'error');
         return false;
       }
       if (typeof DOE.requestPermission === 'function') {
         let ok = false;
         try { ok = (await DOE.requestPermission()) === 'granted'; } catch (e) { ok = false; }
-        if (!ok) { D.toast('Accès au capteur d\'orientation refusé : autorise-le dans les réglages du navigateur.', 'error'); return false; }
+        if (!ok) { D.toast(trad('Accès au capteur d\'orientation refusé : autorise-le dans les réglages du navigateur.'), 'error'); return false; }
       }
       const Tilt = PYR.tilt;
       G.tilt = Tilt.create();
@@ -362,7 +362,7 @@
       window.addEventListener('deviceorientation', G.tiltHandler);
       G.tiltOn = true;
       mobile('refresh');
-      setTimeout(() => { if (G.tiltOn && !seen) { T.setTilt(false); D.toast('Pas de capteur d\'inclinaison sur cet appareil.', 'error'); } }, 2000);
+      setTimeout(() => { if (G.tiltOn && !seen) { T.setTilt(false); D.toast(trad('Pas de capteur d\'inclinaison sur cet appareil.'), 'error'); } }, 2000);
       return true;
     },
 
@@ -393,7 +393,7 @@
       const now = performance.now();
       if (!(now - G.refusedAt < 6000)) {
         G.refusedAt = now;
-        D.toast('Pilotage manuel : pas d\'ordre à donner, tout est à toi. Pour en donner, repasse en pilotage Auto (menu ☰' + (PYR.gameMobile && PYR.gameMobile.isPhone() ? '' : ' ou touche V') + ').');
+        D.toast(trad('Pilotage manuel : pas d\'ordre à donner, tout est à toi. Pour en donner, repasse en pilotage Auto (menu ☰') + (PYR.gameMobile && PYR.gameMobile.isPhone() ? '' : trad(' ou touche V')) + ').');
       }
       return true;
     },
@@ -414,7 +414,7 @@
     setSteer(mode) {
       const m = mode === 'manual' ? 'manual' : 'auto';
       store.set('game.steer', m, true);
-      if (T.applySteer()) D.toast('Pilotage manuel : ton coureur ne suit plus d\'ordre. Accélère, tourne et freine toi-même.');
+      if (T.applySteer()) D.toast(trad('Pilotage manuel : ton coureur ne suit plus d\'ordre. Accélère, tourne et freine toi-même.'));
       if (PYR.hud3d) PYR.hud3d.refresh();
     },
 
@@ -426,7 +426,7 @@
         G.scaleBeforeSteer = cur;
         store.set('game.timeScale', 1, true);
         PYR.app.refreshBindings();
-        D.toast('Pilotage manuel : le temps passe à ×1 pour que tu puisses piloter.');
+        D.toast(trad('Pilotage manuel : le temps passe à ×1 pour que tu puisses piloter.'));
       } else if (!manual && G.scaleBeforeSteer) {
         store.set('game.timeScale', G.scaleBeforeSteer, true);
         G.scaleBeforeSteer = 0;
@@ -537,7 +537,7 @@
 
     /** Actions de la manette (steer-input.js). */
     padAction(act, extra) {
-      if (act === 'pad-on') { D.toast(`🎮 Manette connectée${extra ? ' (' + String(extra).slice(0, 40) + ')' : ''} : stick gauche pour la trajectoire manuelle, gâchette gauche pour freiner.`); return; }
+      if (act === 'pad-on') { D.toast(trad`🎮 Manette connectée${extra ? ' (' + String(extra).slice(0, 40) + ')' : ''} : stick gauche pour la trajectoire manuelle, gâchette gauche pour freiner.`); return; }
       if (store.state.ui.tab !== 'game' || !G.ready || !(PYR.hud3d && PYR.hud3d.on())) return;
       if (document.querySelector('dialog[open]')) { if (act === 'menu') PYR.hud3d.menu(); return; }
       if (act === 'menu') PYR.hud3d.menu();
@@ -563,10 +563,10 @@
       D.clear(el);
       const th = PYR.charts.theme();
       const key = (color, label) => h('span', { class: 'key' }, h('span', { class: 'sw', style: { background: color, borderRadius: '50%', width: '9px', height: '9px' } }), label);
-      el.appendChild(key(G.team ? G.me.color : th.s2, G.team ? `${G.me.name} (piloté)` : 'Toi'));
+      el.appendChild(key(G.team ? G.me.color : th.s2, G.team ? trad`${G.me.name} (piloté)` : trad('Toi')));
       for (const g of G.ghosts) el.appendChild(key(g.color, g.name));
       const bots = G.race ? G.race.riders.filter((r) => r !== G.me) : [];
-      if (bots.length > MAX_LEGEND) el.appendChild(h('span', { class: 'key' }, G.team ? `${bots.length} autres ${T.word(2)}` : `${bots.length} ${T.word(2)} ${T.fem() ? 'virtuelles' : 'virtuels'}`)); // trop pour les nommer tous
+      if (bots.length > MAX_LEGEND) el.appendChild(h('span', { class: 'key' }, G.team ? trad`${bots.length} autres ${T.word(2)}` : `${bots.length} ${T.word(2)} ${T.fem() ? trad('virtuelles') : trad('virtuels')}`)); // trop pour les nommer tous
       else for (const r of bots) el.appendChild(key(r.color, r.name));
       if (G.mode === 'live' && PYR.live) for (const o of PYR.live.opponents()) el.appendChild(key(o.color, o.name));
     },
@@ -577,11 +577,11 @@
       const r = G.mode === 'solo' ? null : currentRules();
       note.hidden = !r;
       if (!r) return;
-      const on = [r.arcade && 'niveau Arcade', r.events && 'incidents', r.form && 'forme du jour', r.fuel && !r.arcade && 'alimentation', r.physio && 'modèle physiologique', r.peloton && 'peloton en 2D', r.grip && 'adhérence en virage', r.posture && 'position en course', r.strategy && 'stratégies des coureurs virtuels'].filter(Boolean);
+      const on = [r.arcade && trad('niveau Arcade'), r.events && 'incidents', r.form && trad('forme du jour'), r.fuel && !r.arcade && 'alimentation', r.physio && trad('modèle physiologique'), r.peloton && trad('peloton en 2D'), r.grip && trad('adhérence en virage'), r.posture && trad('position en course'), r.strategy && trad('stratégies des coureurs virtuels')].filter(Boolean);
       const cl = CV.cpsText(G.cps);
       // défi ou course d'une ancienne version, sans peloton en 2D : ses règles sont figées, les coureurs y roulent en file
-      const file = r.peloton ? '' : ' Coureurs en file (règle d\'une ancienne version) : ils peuvent s\'y chevaucher.';
-      note.textContent = `${G.mode === 'live' ? 'Course en direct : règles fixées par l\'organisateur' : 'Défi : règles fixées par son créateur'} — ${on.length ? on.join(', ') : 'sans incidents, forme ni alimentation'}, ${r.pullSec > 0 ? `relais de ${r.pullSec} s` : 'relais sans limite de durée'}, ${cl ? 'classements : ' + cl : 'sans classements annexes'}. Pas de coureurs virtuels.${file}`;
+      const file = r.peloton ? '' : trad(' Coureurs en file (règle d\'une ancienne version) : ils peuvent s\'y chevaucher.');
+      note.textContent = trad`${G.mode === 'live' ? trad('Course en direct : règles fixées par l\'organisateur') : trad('Défi : règles fixées par son créateur')} — ${on.length ? on.join(', ') : trad('sans incidents, forme ni alimentation')}, ${r.pullSec > 0 ? trad`relais de ${r.pullSec} s` : trad('relais sans limite de durée')}, ${cl ? trad('classements : ') + cl : trad('sans classements annexes')}. Pas de coureurs virtuels.${file}`;
     },
 
     /** Points de passage du parcours (sous les options de course). */
@@ -590,12 +590,12 @@
       const cps = G.cps;
       const list = cps ? cps.filter((c) => c.type !== 'finish') : [];
       if (!list.length) {
-        note.textContent = G.mode === 'solo' && store.profile ? 'Pas de sprint ni de côte classée : ajoutes-en dans l\'page Parcours (à la main ou automatiquement).' : '';
+        note.textContent = G.mode === 'solo' && store.profile ? trad('Pas de sprint ni de côte classée : ajoutes-en dans l\'page Parcours (à la main ou automatiquement).') : '';
         note.hidden = !note.textContent;
         return;
       }
-      const parts = list.map((c) => `${c.name && c.type === 'kom' ? `${c.name}, ` : ''}${c.type === 'kom' ? Cl.shortLabel(c, cps) : Cl.callLabel(c, cps)} au km ${U.fmt(c.s / 1000, 1)}${c.type === 'kom' && Cl.climbText(c) ? ` (${Cl.climbText(c)})` : ''}${c.eur ? `, ${CV.euros(c.eur[0])} au premier` : ''}${c.est ? ', position estimée' : ''}`);
-      note.textContent = `Points en jeu : ${parts.join(' · ')}, et à l'arrivée.${G.mode === 'solo' ? ' Ils se règlent dans l\'page Parcours.' : ''}`;
+      const parts = list.map((c) => trad`${c.name && c.type === 'kom' ? `${c.name}, ` : ''}${c.type === 'kom' ? Cl.shortLabel(c, cps) : Cl.callLabel(c, cps)} au km ${U.fmt(c.s / 1000, 1)}${c.type === 'kom' && Cl.climbText(c) ? ` (${Cl.climbText(c)})` : ''}${c.eur ? trad`, ${CV.euros(c.eur[0])} au premier` : ''}${c.est ? trad(', position estimée') : ''}`);
+      note.textContent = trad`Points en jeu : ${parts.join(' · ')}, et à l'arrivée.${G.mode === 'solo' ? trad(' Ils se règlent dans l\'page Parcours.') : ''}`;
       note.hidden = false;
     },
 
@@ -613,7 +613,7 @@
       G.mode = liveActive() ? 'live' : PYR.challenges && PYR.challenges.isCurrent() ? 'challenge' : 'solo';
       if (G.mode !== 'live') G.liveStart = null;
       const isLive = G.mode === 'live';
-      $('#g-start').textContent = 'Démarrer';
+      $('#g-start').textContent = trad('Démarrer');
       $('#g-start').disabled = isLive;
       $('#g-pause').disabled = true;
       $('#g-pause').textContent = 'Pause';
@@ -629,7 +629,7 @@
       if (G.closeUp) T.toggleCloseUp(); // une nouvelle partie repart de la vue d'ensemble
       T.renderRulesNote();
       if (!store.profile) {
-        setStatus('Trace un parcours dans l\'page Parcours pour jouer.');
+        setStatus(trad('Trace un parcours dans l\'page Parcours pour jouer.'));
         G.race = null; G.me = null; G.ctx = null; G.st = null; G.ghosts = []; G.cps = null; G.feed = [];
         G.chart.setFlags(null);
         if (store.state.ui.tab === 'game') { PYR.map.setGameMarkers(null); PYR.map.setCheckpoints(null); PYR.map.setWindsocks(null); PYR.map.setRoad(null); }
@@ -688,7 +688,7 @@
       G.ghosts = [];
       const th = PYR.charts.theme();
       const p = plan();
-      if (!isLive && p && store.state.game.ghost && !G.team && !coach()) G.ghosts.push({ id: 'plan', name: 'Plan optimal', color: th.s1, s: p.series.s, time: p.tFinish });
+      if (!isLive && p && store.state.game.ghost && !G.team && !coach()) G.ghosts.push({ id: 'plan', name: trad('Plan optimal'), color: th.s1, s: p.series.s, time: p.tFinish });
       if (G.mode === 'challenge') G.ghosts.push(...PYR.challenges.ghosts());
       G.ready = true;
       G.chart.setFlags(flagsFor(cps, G.feed));
@@ -700,12 +700,12 @@
       T.renderCpsNote();
       T.renderClassif();
       if (PYR.teamPanel) PYR.teamPanel.build(G.team);
-      const formText = form ? ` Forme du jour : ${form.label} (PC −${U.fmt((1 - form.cpK) * 100, 1)} %, HIE −${U.fmt((1 - form.wK) * 100, 1)} %).` : '';
-      if (isLive) setStatus('Course en direct : le départ est donné automatiquement à l\'heure prévue.' + formText);
-      else if (G.mode === 'challenge') setStatus((G.ghosts.length ? `Défi : ${G.ghosts.length} fantôme${G.ghosts.length > 1 ? 's' : ''} à battre. Ton arrivée sera ajoutée au classement.` : 'Défi : sois le premier à poser un temps !') + formText);
-      else if (G.team) setStatus(`Prêt ! ${G.team.teams[0].name} : ${G.team.own.length} ${T.word(G.team.own.length)} dans un peloton de ${race.riders.length} ; tu pilotes ${G.me.name}. Bascule sur ${T.fem() ? 'une autre' : 'un autre'} ${T.word()} en cliquant sa vignette ou avec N (Maj+N : ${T.fem() ? 'la précédente' : 'le précédent'}).` + formText);
-      else if (nBots) setStatus(`Prêt ! ${nBots} ${T.word(nBots)} ${T.fem() ? 'virtuelle' : 'virtuel'}${nBots > 1 ? 's' : ''} au départ (${nBots + 1} avec toi) : reste dans les roues, prends des relais, attaque… (touches 1 à 9 et S${rules.peloton ? ' ; ← → pour changer de rang, Z pour le zoom peloton' : ''}).` + formText);
-      else setStatus((p ? 'Prêt ! Bats le fantôme de la stratégie optimale.' : 'Prêt ! (Calcule la stratégie dans l\'page Pacing optimal pour affronter un fantôme.)') + formText);
+      const formText = form ? trad` Forme du jour : ${form.label} (PC −${U.fmt((1 - form.cpK) * 100, 1)} %, HIE −${U.fmt((1 - form.wK) * 100, 1)} %).` : '';
+      if (isLive) setStatus(trad('Course en direct : le départ est donné automatiquement à l\'heure prévue.') + formText);
+      else if (G.mode === 'challenge') setStatus((G.ghosts.length ? trad`Défi : ${G.ghosts.length} fantôme${G.ghosts.length > 1 ? 's' : ''} à battre. Ton arrivée sera ajoutée au classement.` : trad('Défi : sois le premier à poser un temps !')) + formText);
+      else if (G.team) setStatus(trad`Prêt ! ${G.team.teams[0].name} : ${G.team.own.length} ${T.word(G.team.own.length)} dans un peloton de ${race.riders.length} ; tu pilotes ${G.me.name}. Bascule sur ${T.fem() ? trad('une autre') : trad('un autre')} ${T.word()} en cliquant sa vignette ou avec N (Maj+N : ${T.fem() ? trad('la précédente') : trad('le précédent')}).` + formText);
+      else if (nBots) setStatus(trad`Prêt ! ${nBots} ${T.word(nBots)} ${T.fem() ? trad('virtuelle') : trad('virtuel')}${nBots > 1 ? 's' : ''} au départ (${nBots + 1} avec toi) : reste dans les roues, prends des relais, attaque… (touches 1 à 9 et S${rules.peloton ? trad(' ; ← → pour changer de rang, Z pour le zoom peloton') : ''}).` + formText);
+      else setStatus((p ? trad('Prêt ! Bats le fantôme de la stratégie optimale.') : trad('Prêt ! (Calcule la stratégie dans l\'page Pacing optimal pour affronter un fantôme.)')) + formText);
       if (store.state.ui.tab === 'game') {
         T.focus(true);
         T.render(0);
@@ -735,7 +735,7 @@
       T.calibrateTilt();
       G.last = performance.now();
       $('#g-pause').disabled = false;
-      setStatus('En route ! Règle la puissance avec la jauge ou les flèches ↑ ↓, ou choisis une tactique (1 à 9).');
+      setStatus(trad('En route ! Règle la puissance avec la jauge ou les flèches ↑ ↓, ou choisis une tactique (1 à 9).'));
       if (counted) T.flashGo();
       mobile('refresh');
       requestAnimationFrame((t) => T.frame(t));
@@ -746,7 +746,7 @@
       G.counting = true;
       const asked = Date.now();
       let end = asked + n * 1000;
-      setStatus('Départ imminent : règle ta puissance (↑ ↓) ou choisis une tactique (1 à 9) avant le top.');
+      setStatus(trad('Départ imminent : règle ta puissance (↑ ↓) ou choisis une tactique (1 à 9) avant le top.'));
       const tick = () => {
         G.cdTimer = null;
         if (!G.counting) return;
@@ -779,7 +779,7 @@
     },
 
     flashGo() {
-      T.showCount('Partez !', true);
+      T.showCount(trad('Partez !'), true);
       G.cdTimer = setTimeout(() => { G.cdTimer = null; if (!G.counting) T.showCount(null); }, 1000);
     },
 
@@ -801,7 +801,7 @@
       if (G.mode === 'live' || liveActive() || G.running || G.counting) return;
       const src = source();
       if (src !== 'avatar' && (!PYR.gameSource || PYR.gameSource.missing())) {
-        setStatus(src === 'trainer' ? 'Connecte ton home-trainer ou ton capteur de puissance, puis « Démarrer ».' : 'Active le GPS, puis « Démarrer ».');
+        setStatus(src === 'trainer' ? trad('Connecte ton home-trainer ou ton capteur de puissance, puis « Démarrer ».') : trad('Active le GPS, puis « Démarrer ».'));
         return;
       }
       if (!$('#g-start').disabled) T.start();
@@ -818,14 +818,14 @@
 
     togglePause() {
       if (!G.ready || G.finished || G.mode === 'live' || G.counting) return;
-      if (source() === 'road' && G.running) { D.toast('Sur la vraie route, la course ne se met pas en pause : elle suit ta position.'); return; }
+      if (source() === 'road' && G.running) { D.toast(trad('Sur la vraie route, la course ne se met pas en pause : elle suit ta position.')); return; }
       if (G.running) {
         G.running = false;
         PYR.map.followSettle();
         T.render(Math.min(1, G.acc)); // la vue 3D s'arrête aussi
         T.renderHud(true);            // le bouton de vitesse et l'alerte ne gardent pas le compte à rebours d'une pause minutée
-        $('#g-pause').textContent = 'Reprendre';
-        setStatus('Pause.');
+        $('#g-pause').textContent = trad('Reprendre');
+        setStatus(trad('Pause.'));
         mobile('refresh');
         if (PYR.hud3d) PYR.hud3d.refresh();
       } else {
@@ -926,7 +926,7 @@
           return;
         }
         b.hidden = false; b.classList.add('info');
-        b.textContent = left > 60 ? `Départ à ${new Date(G.liveStart).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} (dans ${U.fmtClock(left)})` : `Départ dans ${left}…`;
+        b.textContent = left > 60 ? trad`Départ à ${new Date(G.liveStart).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} (dans ${U.fmtClock(left)})` : trad`Départ dans ${left}…`;
         return;
       }
       if (!G.running) {
@@ -935,7 +935,7 @@
         if (countdownSec() > 0) T.flashGo();
         const miss = PYR.gameSource && PYR.gameSource.missing(); // home-trainer non relié, GPS coupé : on part quand même, à l'arrêt
         if (miss) D.toast(miss, 'error');
-        setStatus('C\'est parti ! Règle la puissance avec la jauge ou les flèches ↑ ↓, ou choisis une tactique (1 à 9).');
+        setStatus(trad('C\'est parti ! Règle la puissance avec la jauge ou les flèches ↑ ↓, ou choisis une tactique (1 à 9).'));
       }
       let n = 0;
       while (G.st.t < Math.floor(raceT) && !G.st.finished && n < 3600) { T.stepOnce(); n++; }
@@ -1036,7 +1036,7 @@
       if (k < 2) return;
       const surface = PYR.physics.SURFACES[C.surf[i] - 1], tire = PYR.physics.byId(PYR.physics.TIRES, me.setup.tire, 2); // pneus imposés en armes égales
       const every = Math.round(Race.PUNCTURE_KM / k);
-      D.toast(`${surface.label} : risque de crevaison ×${U.fmt(k, 1)} avec tes pneus (${tire.label.toLowerCase()}), une tous les ${every} km en moyenne${me.setup.sealant ? ', dont 60 % colmatées par le liquide' : ''}.`);
+      D.toast(trad`${surface.label} : risque de crevaison ×${U.fmt(k, 1)} avec tes pneus (${tire.label.toLowerCase()}), une tous les ${every} km en moyenne${me.setup.sealant ? trad(', dont 60 % colmatées par le liquide') : ''}.`);
     },
 
     /* ---------- vitesse du temps : choisie par le joueur, retour à ×1 et pauses aux évènements (slowdown.js) ---------- */
@@ -1082,7 +1082,7 @@
       const s = T.speedState();
       if (s.slowed === G.slowed) return;
       G.slowed = s.slowed;
-      if (G.running && !(s.hold > 0)) D.toast(s.slowed ? `Vitesse ×1 : ${s.why}` : `Vitesse ×${s.base} rétablie`);
+      if (G.running && !(s.hold > 0)) D.toast(s.slowed ? trad`Vitesse ×1 : ${s.why}` : trad`Vitesse ×${s.base} rétablie`);
     },
 
     /** Un cas de slowdown.js vient d'arriver : ×1 et pause éventuelle, si le temps est accéléré. */
@@ -1127,18 +1127,18 @@
       const me = ev.id === meId();
       T.onSlowEvent(ev);
       if (!me && !T.worthAnnouncing(ev)) return;
-      if (ev.type === 'puncture') D.toast(me ? `Crevaison ! Dépannage pendant ${ev.dur} s.` : `${ev.name} a crevé.`, me ? 'error' : undefined);
+      if (ev.type === 'puncture') D.toast(me ? trad`Crevaison ! Dépannage pendant ${ev.dur} s.` : trad`${ev.name} a crevé.`, me ? 'error' : undefined);
       else if (ev.type === 'crash') {
-        const why = { slide: 'Tu as perdu l\'adhérence : chute !', verge: 'Chute sur le bas-côté !', offroad: 'Sortie de route : chute !', pileup: 'Tu roules sur un coureur tombé : chute !' }[ev.cause] || 'Chute !';
-        D.toast(me ? `${why} Tu repars dans ${ev.dur} s, un peu diminué (−${U.fmt(ev.hurt * 100, 0)} %).` : `${ev.name} ${ev.cause === 'slide' ? 'a glissé dans le virage et est tombé' : 'est tombé'}.`, me ? 'error' : undefined);
-      } else if (ev.type === 'verge' && me) D.toast('Bas-côté ! Reviens sur la route (risque de chute).', 'error');
-      else if (ev.type === 'offroad' && me) D.toast('Sortie de route : tu t\'arrêtes presque. Reviens sur la route.', 'error');
-      else if (ev.type === 'sealed' && me) D.toast('Crevaison colmatée par le liquide préventif : tu continues !');
+        const why = { slide: trad('Tu as perdu l\'adhérence : chute !'), verge: trad('Chute sur le bas-côté !'), offroad: trad('Sortie de route : chute !'), pileup: trad('Tu roules sur un coureur tombé : chute !') }[ev.cause] || trad('Chute !');
+        D.toast(me ? trad`${why} Tu repars dans ${ev.dur} s, un peu diminué (−${U.fmt(ev.hurt * 100, 0)} %).` : `${ev.name} ${ev.cause === 'slide' ? trad('a glissé dans le virage et est tombé') : trad('est tombé')}.`, me ? 'error' : undefined);
+      } else if (ev.type === 'verge' && me) D.toast(trad('Bas-côté ! Reviens sur la route (risque de chute).'), 'error');
+      else if (ev.type === 'offroad' && me) D.toast(trad('Sortie de route : tu t\'arrêtes presque. Reviens sur la route.'), 'error');
+      else if (ev.type === 'sealed' && me) D.toast(trad('Crevaison colmatée par le liquide préventif : tu continues !'));
       else if (ev.type === 'feed' && me) {
-        const bits = [ev.gels ? `${ev.gels} gel${ev.gels > 1 ? 's' : ''}` : '', ev.bars ? `${ev.bars} barre${ev.bars > 1 ? 's' : ''}` : '', 'bidons pleins'].filter(Boolean);
-        D.toast(`Musette saisie : ${bits.join(', ')}. Tu lèves le pied quelques secondes.`);
-      } else if (ev.type === 'feedmiss' && me) D.toast('Zone de ravitaillement manquée !', 'error');
-      else if (ev.type === 'attack' && !me) D.toast(ev.kom ? `${ev.name} attaque pour les points du sommet !` : `${ev.name} attaque !`);
+        const bits = [ev.gels ? `${ev.gels} gel${ev.gels > 1 ? 's' : ''}` : '', ev.bars ? trad`${ev.bars} barre${ev.bars > 1 ? 's' : ''}` : '', trad('bidons pleins')].filter(Boolean);
+        D.toast(trad`Musette saisie : ${bits.join(', ')}. Tu lèves le pied quelques secondes.`);
+      } else if (ev.type === 'feedmiss' && me) D.toast(trad('Zone de ravitaillement manquée !'), 'error');
+      else if (ev.type === 'attack' && !me) D.toast(ev.kom ? trad`${ev.name} attaque pour les points du sommet !` : trad`${ev.name} attaque !`);
       else if (ev.type === 'bump' && me) {
         // on arrivait trop vite dans la roue de quelqu'un (on ne le traverse pas) : on a dû freiner
         const now = performance.now();
@@ -1146,7 +1146,7 @@
           G.lastBump = now;
           const o = G.race && G.race.riders.find((x) => x.id === ev.other);
           const live = !o && PYR.live && String(ev.other).startsWith('live-') ? PYR.live.opponents().find((x) => 'live-' + x.id === ev.other) : null;
-          D.toast(`Attention à la roue de ${o ? o.name : live ? live.name : 'ton voisin'} : coup de frein !`);
+          D.toast(trad`Attention à la roue de ${o ? o.name : live ? live.name : trad('ton voisin')} : coup de frein !`);
         }
       }
     },
@@ -1322,7 +1322,7 @@
       const myFin = st.finished;
       const myS = myFin ? L : G.mode === 'live' && G.renderS !== undefined ? G.renderS : st.s;
       const myV = Math.max(1, st.v);
-      const rows = [{ me: true, id: meId(), name: G.team ? G.me.name : 'Toi', color: G.team ? G.me.color : PYR.charts.theme().s2, s: myS, v: st.v, fin: myFin, time: myFin ? st.tFinish : null, dt: 0, dd: 0 }];
+      const rows = [{ me: true, id: meId(), name: G.team ? G.me.name : trad('Toi'), color: G.team ? G.me.color : PYR.charts.theme().s2, s: myS, v: st.v, fin: myFin, time: myFin ? st.tFinish : null, dt: 0, dd: 0 }];
       for (const o of T.others(t)) {
         const ghost = !o.live && !o.bot;
         const fin = ghost ? o.s >= L - 0.5 : o.time !== null && o.time !== undefined;
@@ -1364,11 +1364,11 @@
       const lead_ = $('#board-lead');
       if (meIdx === 0) {
         const next = rows[1];
-        lead_.textContent = next.fin && !rows[0].fin ? '' : `Tu mènes${Number.isFinite(next.dt) ? ` : ${time(next.dt)} · ${dist(next.dd)} d'avance sur ${next.name}` : ''}`;
-        if (rows[0].fin) lead_.textContent = `Tu as gagné${Number.isFinite(next.dt) ? `, ${time(next.dt)} devant ${next.name}` : ''}`;
+        lead_.textContent = next.fin && !rows[0].fin ? '' : trad`Tu mènes${Number.isFinite(next.dt) ? trad` : ${time(next.dt)} · ${dist(next.dd)} d'avance sur ${next.name}` : ''}`;
+        if (rows[0].fin) lead_.textContent = trad`Tu as gagné${Number.isFinite(next.dt) ? trad`, ${time(next.dt)} devant ${next.name}` : ''}`;
       } else {
-        lead_.textContent = lead.fin ? `${lead.name} est arrivé en ${U.fmtClock(lead.time)}`
-          : `${lead.name} mène : ${time(lead.dt)} · ${dist(lead.dd)} devant toi`;
+        lead_.textContent = lead.fin ? trad`${lead.name} est arrivé en ${U.fmtClock(lead.time)}`
+          : trad`${lead.name} mène : ${time(lead.dt)} · ${dist(lead.dd)} devant toi`;
       }
       // lignes affichées : tous si peu nombreux (ou « Tous »), sinon le podium et ceux qui t'entourent
       const n = rows.length;
@@ -1382,21 +1382,21 @@
       G.boardToggled = false;
       D.clear(table);
       table.appendChild(h('thead', null, h('tr', null,
-        h('th', null, '#'), h('th', null, T.fem() ? 'Coureuse' : 'Coureur'), h('th', { class: 'r', title: 'Écart avec toi en temps' }, 'Temps'), h('th', { class: 'r', title: 'Écart avec toi en distance' }, 'Distance'), h('th', { class: 'r' }, 'km/h'))));
+        h('th', null, '#'), h('th', null, T.fem() ? trad('Coureuse') : trad('Coureur')), h('th', { class: 'r', title: trad('Écart avec toi en temps') }, trad('Temps')), h('th', { class: 'r', title: trad('Écart avec toi en distance') }, 'Distance'), h('th', { class: 'r' }, 'km/h'))));
       const body = h('tbody');
       let prev = -1;
       rows.forEach((r, i) => {
         if (!keep.has(i)) return;
-        if (prev >= 0 && i > prev + 1) body.appendChild(h('tr', { class: 'skip' }, h('td', { colspan: '5' }, `… ${i - prev - 1} autre${i - prev - 1 > 1 ? 's' : ''} ${T.word(i - prev - 1)}`)));
+        if (prev >= 0 && i > prev + 1) body.appendChild(h('tr', { class: 'skip' }, h('td', { colspan: '5' }, trad`… ${i - prev - 1} autre${i - prev - 1 > 1 ? 's' : ''} ${T.word(i - prev - 1)}`)));
         prev = i;
         let tCell, dCell;
-        if (r.me) { tCell = '—'; dCell = r.fin ? `arrivé ${U.fmtClock(r.time)}` : `km ${U.fmt(r.s / 1000, 2)}`; }
+        if (r.me) { tCell = '—'; dCell = r.fin ? trad`arrivé ${U.fmtClock(r.time)}` : `km ${U.fmt(r.s / 1000, 2)}`; }
         else {
           const sign = r.dd >= 0 ? '▲' : '▼';
           const cls = r.dd >= 0 ? 'ahead' : 'behind';
-          if (r.fin && myFin) { tCell = h('span', { class: r.dt > 0 ? 'ahead' : 'behind' }, `${r.dt > 0 ? '▲' : '▼'} ${time(r.dt)}`); dCell = h('span', { class: 'done' }, `arrivé ${U.fmtClock(r.time)}`); }
-          else if (r.fin) { tCell = h('span', { class: 'ahead' }, `▲ ${time(r.dt)}`); dCell = h('span', { class: 'done' }, `arrivé ${U.fmtClock(r.time)}`); }
-          else if (myFin) { tCell = h('span', { class: 'behind' }, '▼ en route'); dCell = h('span', { class: 'behind' }, `▼ ${dist(r.dd)}`); }
+          if (r.fin && myFin) { tCell = h('span', { class: r.dt > 0 ? 'ahead' : 'behind' }, `${r.dt > 0 ? '▲' : '▼'} ${time(r.dt)}`); dCell = h('span', { class: 'done' }, trad`arrivé ${U.fmtClock(r.time)}`); }
+          else if (r.fin) { tCell = h('span', { class: 'ahead' }, `▲ ${time(r.dt)}`); dCell = h('span', { class: 'done' }, trad`arrivé ${U.fmtClock(r.time)}`); }
+          else if (myFin) { tCell = h('span', { class: 'behind' }, trad('▼ en route')); dCell = h('span', { class: 'behind' }, `▼ ${dist(r.dd)}`); }
           else { tCell = h('span', { class: cls }, `${sign} ${time(r.dt)}`); dCell = h('span', { class: cls }, `${sign} ${dist(r.dd)}`); }
         }
         body.appendChild(h('tr', { class: r.me ? 'me' : r.mate ? 'mate' : '' },
@@ -1427,7 +1427,7 @@
       const sd = st.t > 0 ? T.standings() : null;
       if (sd) {
         const ref = sd.ahead || sd.behind;
-        const vs = ref ? (Number.isFinite(ref.gap) ? `${U.fmtDelta(ref.gap)} vs ${ref.o.name}` : `${ref.o.name} est arrivé`) : '';
+        const vs = ref ? (Number.isFinite(ref.gap) ? `${U.fmtDelta(ref.gap)} vs ${ref.o.name}` : trad`${ref.o.name} est arrivé`) : '';
         gap.textContent = `${sd.rank}ᵉ/${sd.total}${vs ? ' · ' + vs : ''}`;
       } else gap.textContent = '';
       T.renderDraft();
@@ -1442,7 +1442,7 @@
       const fill = $('#hud-wbal-fill');
       fill.style.width = (f * 100).toFixed(1) + '%';
       fill.style.background = levelColor(f);
-      $('#hud-wbal').textContent = `${U.fmt(f * 100, 0)} % · ${U.fmt(st.wbal / 1000, 1)} kJ${f > 0.5 ? '' : f > 0.2 ? ' — attention' : f > 0.05 ? ' — presque vide' : ' — épuisé'}`;
+      $('#hud-wbal').textContent = trad`${U.fmt(f * 100, 0)} % · ${U.fmt(st.wbal / 1000, 1)} kJ${f > 0.5 ? '' : f > 0.2 ? trad(' — attention') : f > 0.05 ? trad(' — presque vide') : trad(' — épuisé')}`;
       T.renderFuel();
       T.renderFeed();
       T.renderTactics();
@@ -1454,24 +1454,24 @@
         let banner = '', info = false;
         const fs = me.fuel ? Fu.status(me.fuel) : null;
         const holdLeft = Sd.holdLeft(G.slow, performance.now());
-        if (holdLeft > 0 && G.running) { banner = `${G.slow.tip}. Reprise dans ${Math.ceil(holdLeft)} s`; info = true; }
-        else if (me.incident) banner = `${me.incident.type === 'crash' ? 'Chute ! Tu repars' : 'Crevaison ! Dépannage'} dans ${U.fmtClock(me.incident.until - st.t)}`;
-        else if (G.auto) { banner = 'Pilote automatique : le cycliste suit la stratégie optimale'; info = true; }
-        else if (st.wbal < 1 && (G.lastPcmd || 0) > ctx.cp * st.capK + 1) banner = 'W′ épuisé : impossible de dépasser la puissance critique !';
-        else if (fs && fs.phys && fs.phys.critical) banner = `Coup de chaleur : ${U.fmt(fs.phys.Tc, 1)} °C au noyau, ta commande centrale lâche — ralentis et bois`;
-        else if (fs && fs.phys && fs.phys.hypo) banner = `Hypoglycémie (${U.fmt(fs.phys.glu, 1)} mmol/L) : mange des glucides rapides (gel, touche M)`;
-        else if (fs && fs.bonk) banner = 'Fringale ! Mange vite (touche M)';
-        else if (fs && fs.dehydrated && fs.fluid > 0) banner = 'Déshydratation : bois (touche B)';
-        else if (fs && fs.phys && fs.phys.hypoNa) banner = `Natrémie basse (${U.fmt(fs.phys.Na, 0)} mmol/L) : trop d'eau pure, préfère une boisson salée`;
-        else if (ctx.softRec && st.over) banner = `Au-dessus de ton record sur ${durLabel(st.overD)} (${U.fmt(st.overUse * 100, 0)}\u00a0%) : ta réserve anaérobie se ${(G.lastP || 0) >= ctx.cp * (st.capK > 0 ? st.capK : 1) ? `vide ${U.fmt(st.overK, 1)} fois plus` : `recharge ${U.fmt(st.overK, 1)} fois moins`} vite`;
-        else if (cond.wet > 0.4) banner = `Route mouillée : adhérence réduite, risque de chute ×${U.fmt(cond.crashK, 1)}`;
-        else if (fs && fs.phys && fs.phys.hot) { banner = `Chaleur : ${U.fmt(fs.phys.Tc, 1)} °C au noyau, capacité −${U.fmt((1 - fs.phys.mT * fs.phys.VA_T) * 100, 0)} % — bois (touche B)`; info = true; }
-        else if (fs && fs.phys && fs.phys.gutFull) { banner = `Estomac chargé : ${U.fmt(fs.phys.gut, 0)} g de glucides en attente, risque d'inconfort digestif`; info = true; }
-        else if (!(fs && fs.phys) && cond.heatK < 0.97) { banner = `Chaleur : −${U.fmt((1 - cond.heatK) * 100, 0)} % de capacité, pense à boire (touche B)`; info = true; }
-        else if (T.inFeedZone()) { banner = 'Zone de ravitaillement : prends ta musette (touche R)'; info = true; }
+        if (holdLeft > 0 && G.running) { banner = trad`${G.slow.tip}. Reprise dans ${Math.ceil(holdLeft)} s`; info = true; }
+        else if (me.incident) banner = trad`${me.incident.type === 'crash' ? trad('Chute ! Tu repars') : trad('Crevaison ! Dépannage')} dans ${U.fmtClock(me.incident.until - st.t)}`;
+        else if (G.auto) { banner = trad('Pilote automatique : le cycliste suit la stratégie optimale'); info = true; }
+        else if (st.wbal < 1 && (G.lastPcmd || 0) > ctx.cp * st.capK + 1) banner = trad('W′ épuisé : impossible de dépasser la puissance critique !');
+        else if (fs && fs.phys && fs.phys.critical) banner = trad`Coup de chaleur : ${U.fmt(fs.phys.Tc, 1)} °C au noyau, ta commande centrale lâche — ralentis et bois`;
+        else if (fs && fs.phys && fs.phys.hypo) banner = trad`Hypoglycémie (${U.fmt(fs.phys.glu, 1)} mmol/L) : mange des glucides rapides (gel, touche M)`;
+        else if (fs && fs.bonk) banner = trad('Fringale ! Mange vite (touche M)');
+        else if (fs && fs.dehydrated && fs.fluid > 0) banner = trad('Déshydratation : bois (touche B)');
+        else if (fs && fs.phys && fs.phys.hypoNa) banner = trad`Natrémie basse (${U.fmt(fs.phys.Na, 0)} mmol/L) : trop d'eau pure, préfère une boisson salée`;
+        else if (ctx.softRec && st.over) banner = trad`Au-dessus de ton record sur ${durLabel(st.overD)} (${U.fmt(st.overUse * 100, 0)}\u00a0%) : ta réserve anaérobie se ${(G.lastP || 0) >= ctx.cp * (st.capK > 0 ? st.capK : 1) ? trad`vide ${U.fmt(st.overK, 1)} fois plus` : trad`recharge ${U.fmt(st.overK, 1)} fois moins`} vite`;
+        else if (cond.wet > 0.4) banner = trad`Route mouillée : adhérence réduite, risque de chute ×${U.fmt(cond.crashK, 1)}`;
+        else if (fs && fs.phys && fs.phys.hot) { banner = trad`Chaleur : ${U.fmt(fs.phys.Tc, 1)} °C au noyau, capacité −${U.fmt((1 - fs.phys.mT * fs.phys.VA_T) * 100, 0)} % — bois (touche B)`; info = true; }
+        else if (fs && fs.phys && fs.phys.gutFull) { banner = trad`Estomac chargé : ${U.fmt(fs.phys.gut, 0)} g de glucides en attente, risque d'inconfort digestif`; info = true; }
+        else if (!(fs && fs.phys) && cond.heatK < 0.97) { banner = trad`Chaleur : −${U.fmt((1 - cond.heatK) * 100, 0)} % de capacité, pense à boire (touche B)`; info = true; }
+        else if (T.inFeedZone()) { banner = trad('Zone de ravitaillement : prends ta musette (touche R)'); info = true; }
         else if (!ctx.softRec && st.capped && avail.capM < avail.capW) banner = T.recordText();
-        else if (!ctx.softRec && G.usage.use >= 0.97 && st.t > 5) { banner = `Courbe record presque atteinte (${durLabel(G.usage.d)} : ${U.fmt(G.usage.use * 100, 0)} %) : tu vas être limité`; info = true; }
-        else if (cond.W > 0.5 && ctx.gusts && ctx.course.wAmp[cond.i] > 0 && cond.W > ctx.course.wMean[cond.i] * 1.25) { banner = `Rafale ! ${U.fmt(cond.W * 3.6, 0)} km/h`; info = true; }
+        else if (!ctx.softRec && G.usage.use >= 0.97 && st.t > 5) { banner = trad`Courbe record presque atteinte (${durLabel(G.usage.d)} : ${U.fmt(G.usage.use * 100, 0)} %) : tu vas être limité`; info = true; }
+        else if (cond.W > 0.5 && ctx.gusts && ctx.course.wAmp[cond.i] > 0 && cond.W > ctx.course.wMean[cond.i] * 1.25) { banner = trad`Rafale ! ${U.fmt(cond.W * 3.6, 0)} km/h`; info = true; }
         if (coach() && !(holdLeft > 0 && G.running)) banner = '';        // pendant une séance, la consigne seule parle : ni chute ni limite à annoncer
         const b = $('#hud-banner');
         b.hidden = !banner;
@@ -1543,12 +1543,12 @@
       const p = (t) => h('p', null, t);
       const now = (t) => h('p', { class: 'hint' }, t);
       const E = {
-        tte: ['Durée tenable', [p(tteHelp()), G.ctx && G.ctx.softRec ? p('Deux limites jouent : la réserve W′ (au-dessus de la puissance critique) et le glycogène (fringale). La plus proche fixe la durée affichée.') : p('Trois limites jouent : la réserve W′ (au-dessus de la puissance critique), la courbe de puissance record (PPR : ce que tu sais produire pour chaque durée) et le glycogène (fringale). La plus proche fixe la durée affichée ; « roue libre » veut dire qu\'aucune ne te limite à cette puissance.'), now(`Maintenant : ${$('#hud-tte').textContent} ${$('#hud-tte-sub').textContent}`.trim())]],
-        wbal: ['W′ (réserve d\'effort)', [p('W′ est ta réserve d\'énergie au-dessus de ta puissance critique : elle se vide quand tu roules plus fort que ta puissance critique et se reconstitue quand tu roules en dessous.'), p('À 0 %, tu es à bout : tu ne peux plus tenir qu\'une puissance proche de ta puissance critique.'), now(`Maintenant : ${$('#hud-wbal').textContent}`)]],
-        energy: ['Énergie (glycogène)', [p('Le glycogène est le carburant stocké dans tes muscles et ton foie. Il baisse avec l\'effort, plus vite quand tu roules fort ; à zéro, c\'est la fringale et ta puissance s\'effondre.'), p('Avec le modèle physiologique, la barre montre le glycogène des muscles (vert) puis celui du foie (jaune pâle). La partie hachurée représente les glucides avalés et pas encore absorbés : dans l\'intestin (vert), ou encore dans l\'estomac (marron) ; manger (gels, barres, boissons) recharge la barre.'), now(`Maintenant : ${$('#hud-energy').textContent}`)]],
-        hydra: ['Hydratation', [p('L\'hydratation baisse avec la durée et la chaleur ; une fois déshydraté, tu perds en puissance et tu digères moins bien.'), p('Bois régulièrement dans tes bidons ou ton camelback pour la maintenir.'), now(`Maintenant : ${$('#hud-hydra').textContent}`)]],
+        tte: [trad('Durée tenable'), [p(tteHelp()), G.ctx && G.ctx.softRec ? p(trad('Deux limites jouent : la réserve W′ (au-dessus de la puissance critique) et le glycogène (fringale). La plus proche fixe la durée affichée.')) : p(trad('Trois limites jouent : la réserve W′ (au-dessus de la puissance critique), la courbe de puissance record (PPR : ce que tu sais produire pour chaque durée) et le glycogène (fringale). La plus proche fixe la durée affichée ; « roue libre » veut dire qu\'aucune ne te limite à cette puissance.')), now(`Maintenant : ${$('#hud-tte').textContent} ${$('#hud-tte-sub').textContent}`.trim())]],
+        wbal: [trad('W′ (réserve d\'effort)'), [p(trad('W′ est ta réserve d\'énergie au-dessus de ta puissance critique : elle se vide quand tu roules plus fort que ta puissance critique et se reconstitue quand tu roules en dessous.')), p(trad('À 0 %, tu es à bout : tu ne peux plus tenir qu\'une puissance proche de ta puissance critique.')), now(trad`Maintenant : ${$('#hud-wbal').textContent}`)]],
+        energy: [trad('Énergie (glycogène)'), [p(trad('Le glycogène est le carburant stocké dans tes muscles et ton foie. Il baisse avec l\'effort, plus vite quand tu roules fort ; à zéro, c\'est la fringale et ta puissance s\'effondre.')), p(trad('Avec le modèle physiologique, la barre montre le glycogène des muscles (vert) puis celui du foie (jaune pâle). La partie hachurée représente les glucides avalés et pas encore absorbés : dans l\'intestin (vert), ou encore dans l\'estomac (marron) ; manger (gels, barres, boissons) recharge la barre.')), now(trad`Maintenant : ${$('#hud-energy').textContent}`)]],
+        hydra: [trad('Hydratation'), [p(trad('L\'hydratation baisse avec la durée et la chaleur ; une fois déshydraté, tu perds en puissance et tu digères moins bien.')), p(trad('Bois régulièrement dans tes bidons ou ton camelback pour la maintenir.')), now(trad`Maintenant : ${$('#hud-hydra').textContent}`)]],
       }[kind];
-      if (E) D.modal({ title: E[0], body: E[1], actions: [{ label: 'Fermer', primary: true }] });
+      if (E) D.modal({ title: E[0], body: E[1], actions: [{ label: trad('Fermer'), primary: true }] });
     },
 
     /** Limites « W′ > » et « PPR < » du joueur (réglage enregistré, en %) transmises à sa tactique. */
@@ -1603,7 +1603,7 @@
       const sel = $('#g-pull');
       if (sel) {
         if (![...sel.options].some((o) => Number(o.value) === sec)) { // durée absente de la liste du panneau : on l'y ajoute
-          const o = h('option', { value: String(sec) }, sec === 0 ? 'Sans limite' : sec % 60 === 0 ? `${sec / 60} min` : `${sec} s`);
+          const o = h('option', { value: String(sec) }, sec === 0 ? trad('Sans limite') : sec % 60 === 0 ? `${sec / 60} min` : `${sec} s`);
           const after = [...sel.options].find((x) => Number(x.value) > sec);
           sel.insertBefore(o, after || null);
         }
@@ -1653,7 +1653,7 @@
     recordText() {
       const b = PYR.sim.recordBinding(G.ctx, G.st);
       const ahead = G.fwd ? G.fwd.filter((f) => f.tau === 15 || f.tau === 60 || f.tau === 300).map((f) => `${durLabel(f.tau)} : ${U.fmt(f.P, 0)} W`).join(', ') : '';
-      return `Fatigue : puissance limitée à ${U.fmt(b.P, 0)} W par ta courbe record (${durLabel(b.d)}${b.sustain ? ', anticipé' : ''} : record ${U.fmt(b.rec, 0)} W)${ahead ? ` · tenable ${ahead}` : ''}`;
+      return trad`Fatigue : puissance limitée à ${U.fmt(b.P, 0)} W par ta courbe record (${durLabel(b.d)}${b.sustain ? trad(', anticipé') : ''} : record ${U.fmt(b.rec, 0)} W)${ahead ? trad` · tenable ${ahead}` : ''}`;
     },
 
     /** Watts économisés grâce à l'aspiration (dans les roues, ou un peu devant un groupe). */
@@ -1667,17 +1667,17 @@
       if (d.edge) {
         // peloton en 2D, vent de côté : contre le bord sous le vent, sans place dans l'éventail
         el.textContent = `−${U.fmt(saved, 0)} W`;
-        sub.textContent = `en bordure · abri ${U.fmt(d.R * 100, 0)} %`;
+        sub.textContent = trad`en bordure · abri ${U.fmt(d.R * 100, 0)} %`;
       } else if (d.role === 'follow') {
         const wheel = d.wheel && G.race ? (G.race.riders.find((r) => r.id === d.wheel) || {}).name : null;
         el.textContent = `−${U.fmt(saved, 0)} W`;
-        sub.textContent = `abri ${U.fmt(d.R * 100, 0)} %${wheel ? ' · ' + wheel : ''}`;
+        sub.textContent = trad`abri ${U.fmt(d.R * 100, 0)} %${wheel ? ' · ' + wheel : ''}`;
       } else if (d.R > 0.004) {
         el.textContent = `−${U.fmt(saved, 0)} W`;
-        sub.textContent = 'en tête du groupe';
+        sub.textContent = trad('en tête du groupe');
       } else {
         el.textContent = '0 W';
-        sub.textContent = 'seul au vent';
+        sub.textContent = trad('seul au vent');
       }
     },
 
@@ -1690,7 +1690,7 @@
     renderTte() {
       const el = $('#hud-tte'), sub = $('#hud-tte-sub'), card = el.parentElement;
       const P = T.tenablePower();
-      if (G.me.incident || P < 30) { el.textContent = '–'; sub.textContent = G.me.st.t ? 'roue libre' : ''; card.title = tteHelp(); G.tteKey = null; G.tteNow = null; return; }
+      if (G.me.incident || P < 30) { el.textContent = '–'; sub.textContent = G.me.st.t ? trad('roue libre') : ''; card.title = tteHelp(); G.tteKey = null; G.tteNow = null; return; }
       // le calcul parcourt les fenêtres de la courbe record : une fois par seconde de jeu et par puissance arrondie suffit
       const key = G.me.st.t + '|' + Math.round(P);
       if (key !== G.tteKey) { G.tteKey = key; G.tteVal = Race.timeToExhaustion(G.me, P); }
@@ -1698,9 +1698,9 @@
       G.tteNow = tte.t;
       const clock = (t) => (Number.isFinite(t) ? U.fmtClock(t) : '> 6 h');
       el.textContent = clock(tte.t);
-      sub.textContent = `à ${U.fmt(P, 0)} W${tte.by ? ' · ' + { wprime: 'W′', record: 'courbe record', fuel: 'fringale' }[tte.by] : ''}`;
-      card.title = `${tteHelp()}\nÀ ${U.fmt(P, 0)} W : épuisement de W′ dans ${clock(tte.wprime)}${G.ctx.softRec ? '' : `, limité par la courbe de puissance record dans ${clock(tte.record)}`}`
-        + (G.me.fuel ? `, fringale dans ${clock(tte.fuel)}` : '') + '.';
+      sub.textContent = trad`à ${U.fmt(P, 0)} W${tte.by ? ' · ' + { wprime: 'W′', record: trad('courbe record'), fuel: trad('fringale') }[tte.by] : ''}`;
+      card.title = trad`${tteHelp()}\nÀ ${U.fmt(P, 0)} W : épuisement de W′ dans ${clock(tte.wprime)}${G.ctx.softRec ? '' : trad`, limité par la courbe de puissance record dans ${clock(tte.record)}`}`
+        + (G.me.fuel ? trad`, fringale dans ${clock(tte.fuel)}` : '') + '.';
     },
 
     /** Prochain point de passage : sprint, sommet classé (pied puis sommet) ou arrivée. */
@@ -1713,11 +1713,11 @@
       const cp = cps[Math.min(me.nextCp, cps.length - 1)];
       const dist = (d) => (d >= 1000 ? `${U.fmt(d / 1000, 1)} km` : `${Math.max(0, Math.round(d / 10) * 10)} m`);
       let text;
-      if (cp.type === 'finish') text = `Arrivée dans ${dist(cp.s - me.st.s)}`;
-      else if (cp.type === 'sprint') text = `${Cl.callLabel(cp, cps)} : ligne dans ${dist(cp.s - me.st.s)}`;
-      else if (me.st.s < cp.start) text = `${Cl.callLabel(cp, cps)} : pied dans ${dist(cp.start - me.st.s)}, ${Cl.climbText(cp)}`;
-      else text = `${Cl.callLabel(cp, cps)} : sommet dans ${dist(cp.s - me.st.s)}`;
-      if (cp.eur) text += `, ${CV.euros(cp.eur[0])} au premier`;
+      if (cp.type === 'finish') text = trad`Arrivée dans ${dist(cp.s - me.st.s)}`;
+      else if (cp.type === 'sprint') text = trad`${Cl.callLabel(cp, cps)} : ligne dans ${dist(cp.s - me.st.s)}`;
+      else if (me.st.s < cp.start) text = trad`${Cl.callLabel(cp, cps)} : pied dans ${dist(cp.start - me.st.s)}, ${Cl.climbText(cp)}`;
+      else text = trad`${Cl.callLabel(cp, cps)} : sommet dans ${dist(cp.s - me.st.s)}`;
+      if (cp.eur) text += trad`, ${CV.euros(cp.eur[0])} au premier`;
       D.clear(el);
       el.append(CV.cpBadge(cp), h('span', { class: 'txt' }, text));
       el.title = text;
@@ -1752,20 +1752,20 @@
         if (!p) continue;
         if (f.r.me) {
           if (riders.length > 1) {
-            const behind = p.gap < 0.05 ? 'juste derrière' : p.gap < 60 ? `${U.fmt(p.gap, 1)} s après` : `${U.fmtDuration(p.gap)} après`;
+            const behind = p.gap < 0.05 ? trad('juste derrière') : p.gap < 60 ? trad`${U.fmt(p.gap, 1)} s après` : trad`${U.fmtDuration(p.gap)} après`;
             D.toast(p.rank === 1
-              ? `${label} : tu passes en tête${CV.reward(p) ? ` (+${CV.reward(p)})` : ''} !`
-              : `${label} : tu passes ${CV.ordinal(p.rank)}${CV.reward(p) ? ` (+${CV.reward(p)})` : cp.hors ? '' : ', sans point'}, ${behind} ${name(ps[0].id)}.`);
+              ? trad`${label} : tu passes en tête${CV.reward(p) ? ` (+${CV.reward(p)})` : ''} !`
+              : trad`${label} : tu passes ${CV.ordinal(p.rank)}${CV.reward(p) ? ` (+${CV.reward(p)})` : cp.hors ? '' : trad(', sans point')}, ${behind} ${name(ps[0].id)}.`);
           } else {
             // seul contre la montre : pointage par rapport au plan optimal
             const pl = plan();
             if (pl && store.state.game.ghost && G.mode === 'solo') {
               const d = f.t - planTimeAt(pl, cp.s);
-              D.toast(`${label} (km ${U.fmt(cp.s / 1000, 1)}) : ${Math.abs(d) < 0.5 ? 'dans les temps du' : d < 0 ? `${U.fmtDuration(-d)} d'avance sur le` : `${U.fmtDuration(d)} de retard sur le`} plan optimal.`);
+              D.toast(trad`${label} (km ${U.fmt(cp.s / 1000, 1)}) : ${Math.abs(d) < 0.5 ? trad('dans les temps du') : d < 0 ? trad`${U.fmtDuration(-d)} d'avance sur le` : trad`${U.fmtDuration(d)} de retard sur le`} plan optimal.`);
             }
           }
         } else if (p.rank === 1) {
-          D.toast(`${name(f.r.id)} passe en tête ${cp.type === 'sprint' ? 'au sprint' : 'au sommet'} (${label}${CV.reward(p) ? `, +${CV.reward(p)}` : ''}).`);
+          D.toast(trad`${name(f.r.id)} passe en tête ${cp.type === 'sprint' ? trad('au sprint') : trad('au sommet')} (${label}${CV.reward(p) ? `, +${CV.reward(p)}` : ''}).`);
         }
       }
     },
@@ -1785,17 +1785,17 @@
       $('#hud-energy-liver').style.width = pc(sp ? sp.liver : 0);
       $('#hud-energy-gut').style.width = pc(s.gutParts.intestine);
       $('#hud-energy-stomach').style.width = pc(s.gutParts.stomach);
-      const legend = sp ? 'Vert : glycogène des muscles. Jaune pâle : glycogène du foie. ' : 'Plein : glycogène. ';
+      const legend = sp ? trad('Vert : glycogène des muscles. Jaune pâle : glycogène du foie. ') : trad('Plein : glycogène. ');
       $('#hud-energy-meter').title = s.gut > 1
-        ? `${legend}Hachuré : glucides avalés pas encore absorbés — intestin (vert) ${U.fmt(s.intestine, 0)} g, estomac (marron) ${U.fmt(s.stomach, 0)} g. Absorption : ${U.fmt(s.absorbing, 0)} g/h (plafond ${U.fmt(s.ceiling, 0)} g/h).`
-        : `${legend}Hachuré : glucides avalés, dans l'intestin (vert) et dans l'estomac (marron).`;
+        ? trad`${legend}Hachuré : glucides avalés pas encore absorbés — intestin (vert) ${U.fmt(s.intestine, 0)} g, estomac (marron) ${U.fmt(s.stomach, 0)} g. Absorption : ${U.fmt(s.absorbing, 0)} g/h (plafond ${U.fmt(s.ceiling, 0)} g/h).`
+        : trad`${legend}Hachuré : glucides avalés, dans l'intestin (vert) et dans l'estomac (marron).`;
       w.style.width = (s.hydration * 100).toFixed(1) + '%';
       w.style.background = levelColor((s.hydration - 0.3) / 0.5);
       // tendance : manger la ralentit (ou l'inverse si l'on roule doucement), sans forcément la faire remonter
       const trend = Math.abs(s.trend) < 0.005 ? '' : ` · ${s.trend > 0 ? '+' : '−'}${U.fmt(Math.abs(s.trend) * 100, 0)} %/h`;
-      $('#hud-energy').textContent = `${U.fmt(s.energy * 100, 0)} %${s.gut > 1 ? ` · +${U.fmt(s.gut, 0)} g à absorber` : ''}${trend}${s.bonk ? ' — fringale !' : s.energy < 0.35 ? ' — mange !' : ''}`;
-      $('#hud-hydra').textContent = `${U.fmt(s.hydration * 100, 0)} %${s.dehydrated ? ' — bois !' : ''}`;
-      $('#hud-eat-count').textContent = `${s.gels} gel${s.gels > 1 ? 's' : ''} · ${s.bars} barre${s.bars > 1 ? 's' : ''}`;
+      $('#hud-energy').textContent = `${U.fmt(s.energy * 100, 0)} %${s.gut > 1 ? trad` · +${U.fmt(s.gut, 0)} g à absorber` : ''}${trend}${s.bonk ? trad(' — fringale !') : s.energy < 0.35 ? trad(' — mange !') : ''}`;
+      $('#hud-hydra').textContent = `${U.fmt(s.hydration * 100, 0)} %${s.dehydrated ? trad(' — bois !') : ''}`;
+      $('#hud-eat-count').textContent = trad`${s.gels} gel${s.gels > 1 ? 's' : ''} · ${s.bars} barre${s.bars > 1 ? 's' : ''}`;
       $('#hud-drink-count').textContent = `${U.fmt(s.fluid, 2)} L`;
       $('#hud-eat').disabled = s.gels + s.bars === 0;
       $('#hud-drink').disabled = s.fluid < 0.001;
@@ -1810,7 +1810,7 @@
       PYR.weatherFx.setEnabled(store.state.game.fx !== false);
       PYR.weatherFx.update(on && cond.wx ? { ws: cond.wx.ws, wd: cond.wx.wd, gust: cond.wx.gust, rain: cond.wx.rain } : null);
       if (!on) return;
-      const wind = Math.abs(cond.wh) < 0.3 ? 'vent nul' : `${U.fmt(Math.abs(cond.wh) * 3.6, 0)} km/h de ${cond.wh > 0 ? 'face' : 'dos'}`;
+      const wind = Math.abs(cond.wh) < 0.3 ? trad('vent nul') : trad`${U.fmt(Math.abs(cond.wh) * 3.6, 0)} km/h de ${cond.wh > 0 ? trad('face') : trad('dos')}`;
       el.textContent = `${U.fmt(cond.T, 0)} °C · ${wind}${cond.rain >= 0.2 ? ` · pluie ${U.fmt(cond.rain, 1)} mm/h` : ''}`;
       el.classList.toggle('rain', cond.wet > 0.4);
     },
@@ -1834,10 +1834,10 @@
       const dist = (d) => (d >= 1000 ? `${U.fmt(d / 1000, 1)} km` : `${Math.max(0, Math.round(d / 10) * 10)} m`);
       const here = PYR.feed.zoneAt(G.feed, me.st.s), open = T.openFeedZone() >= 0;
       let sub;
-      if (here >= 0) sub = open ? `zone ! encore ${dist(G.feed[here].end - me.st.s)}` : 'musette prise';
+      if (here >= 0) sub = open ? trad`zone ! encore ${dist(G.feed[here].end - me.st.s)}` : trad('musette prise');
       else {
         const k = PYR.feed.nextZone(G.feed, me.st.s);
-        sub = k >= 0 ? `dans ${dist(G.feed[k].s - me.st.s)}` : ''; // juste la distance jusqu'au prochain ravito, sans compter les zones
+        sub = k >= 0 ? trad`dans ${dist(G.feed[k].s - me.st.s)}` : ''; // juste la distance jusqu'au prochain ravito, sans compter les zones
       }
       $('#hud-feed-sub').textContent = sub;
       btn.disabled = !open;
@@ -1850,7 +1850,7 @@
       if (!me || !me.fuel || G.finished || !G.feed.length) return;
       if (!Race.takeFeed(G.race, me)) {
         const here = PYR.feed.zoneAt(G.feed, me.st.s);
-        D.toast(here >= 0 ? 'Tu as déjà pris la musette de cette zone.' : 'Pas de zone de ravitaillement ici : surveille le prochain repère « R ».', 'error');
+        D.toast(here >= 0 ? trad('Tu as déjà pris la musette de cette zone.') : trad('Pas de zone de ravitaillement ici : surveille le prochain repère « R ».'), 'error');
       }
       T.renderFeed();
       T.renderFuel();
@@ -1866,12 +1866,12 @@
       const id = typeof kind === 'string' ? kind : undefined;
       const what = Fu.eat(me.fuel, me.st.t, id, !!id);
       const food = Fu.FOOD_IDS.map((k) => ({ k, f: Fu.FOODS[k] })).find((x) => x.f.label === what);
-      if (what && me.fuel.arcade) D.toast(`Tu ${food.f.cat === 'gel' ? 'avales' : 'manges'} ${food.f.name.toLowerCase()} : ton endurance remonte.`);
+      if (what && me.fuel.arcade) D.toast(trad`Tu ${food.f.cat === 'gel' ? trad('avales') : trad('manges')} ${food.f.name.toLowerCase()} : ton endurance remonte.`);
       else if (what) {
-        const f = food.f, src = f.fructose > 0.2 ? 'double source' : f.fructose > 0 ? 'surtout du glucose' : 'glucose seul';
-        D.toast(`Tu ${f.cat === 'gel' ? 'avales' : 'manges'} ${f.name.toLowerCase()} : ${f.carbs} g de glucides (${src}), la moitié a quitté l'estomac en ≈ ${U.fmt(Fu.halfMinutes(food.k), 0)} min.`);
-      } else if (id && !(me.fuel.items[id] > 0)) D.toast('Plus de ' + Fu.FOODS[id].name.toLowerCase() + ' dans les poches !', 'error');
-      else D.toast(Fu.count(me.fuel, 'gel') + Fu.count(me.fuel, 'bar') ? 'Laisse passer un peu de temps avant de remanger.' : 'Plus rien à manger dans les poches !', 'error');
+        const f = food.f, src = f.fructose > 0.2 ? trad('double source') : f.fructose > 0 ? trad('surtout du glucose') : trad('glucose seul');
+        D.toast(trad`Tu ${f.cat === 'gel' ? trad('avales') : trad('manges')} ${f.name.toLowerCase()} : ${f.carbs} g de glucides (${src}), la moitié a quitté l'estomac en ≈ ${U.fmt(Fu.halfMinutes(food.k), 0)} min.`);
+      } else if (id && !(me.fuel.items[id] > 0)) D.toast(trad('Plus de ') + Fu.FOODS[id].name.toLowerCase() + trad(' dans les poches !'), 'error');
+      else D.toast(Fu.count(me.fuel, 'gel') + Fu.count(me.fuel, 'bar') ? trad('Laisse passer un peu de temps avant de remanger.') : trad('Plus rien à manger dans les poches !'), 'error');
       T.renderFuel();
     },
 
@@ -1884,8 +1884,8 @@
       const q = Fu.drink(me.fuel, me.st.t, i);
       if (q > 0) {
         const c = me.fuel.cont[used];
-        D.toast(`Tu bois ${U.fmt(q * 1000, 0)} mL${c ? ' (' + Fu.MIXES[c.mix].label.toLowerCase() + ')' : ''}.`);
-      } else if (i !== undefined ? !(me.fuel.bottles[i] > 0.001) : Fu.status(me.fuel).fluid < 0.001) D.toast(i !== undefined ? 'Ce contenant est vide !' : 'Bidons vides !', 'error');
+        D.toast(trad`Tu bois ${U.fmt(q * 1000, 0)} mL${c ? ' (' + Fu.MIXES[c.mix].label.toLowerCase() + ')' : ''}.`);
+      } else if (i !== undefined ? !(me.fuel.bottles[i] > 0.001) : Fu.status(me.fuel).fluid < 0.001) D.toast(i !== undefined ? trad('Ce contenant est vide !') : trad('Bidons vides !'), 'error');
       T.renderFuel();
     },
 
@@ -1916,7 +1916,7 @@
       D.clear(box);
       for (const m of Tac.MODES) {
         if (m.id === 'attack') continue; // attaque et sprint ne font qu'un : un seul bouton (touches 6 et 7)
-        const title = m.id === 'sprint' ? 'Sprint (touches 6 et 7) : appuie plusieurs fois pour monter et maintenir l\'effort' : `${m.label} (touche ${m.key})`;
+        const title = m.id === 'sprint' ? trad('Sprint (touches 6 et 7) : appuie plusieurs fois pour monter et maintenir l\'effort') : trad`${m.label} (touche ${m.key})`;
         const b = h('button', { type: 'button', 'data-mode': m.id, 'aria-pressed': 'false', title },
           h('kbd', null, m.id === 'sprint' ? '6·7' : m.key.toUpperCase()), m.id === 'sprint' ? 'Sprint' : m.label, h('small'));
         b.addEventListener('click', () => { T.setTactic(m.id); b.blur(); });
@@ -1937,7 +1937,7 @@
         const small = b.querySelector('small');
         small.textContent = P !== null ? `${U.fmt(P, 0)} W` : id === 'relay' && lay.relay ? `${U.fmt(tac.pull, 0)} W` : '';
       }
-      chip.textContent = G.auto ? 'Pilote automatique' : tac.mode === 'manual' ? `Manuel · ${U.fmt(G.cmd, 0)} W` : Tac.describe(me, G.rules || {});
+      chip.textContent = G.auto ? trad('Pilote automatique') : tac.mode === 'manual' ? trad`Manuel · ${U.fmt(G.cmd, 0)} W` : Tac.describe(me, G.rules || {});
     },
 
     /**
@@ -1953,7 +1953,7 @@
       Tac.sprintTap(me, me.st.t, line);
       if (!G.sprintHinted) {
         G.sprintHinted = true;
-        D.toast('Tapote Accélérer (touche 7, gâchette RT) pour monter et garder l\'effort au-dessus de ta consigne : il retombe dès que tu arrêtes.', undefined, 6000);
+        D.toast(trad('Tapote Accélérer (touche 7, gâchette RT) pour monter et garder l\'effort au-dessus de ta consigne : il retombe dès que tu arrêtes.'), undefined, 6000);
       }
       T.renderTactics();
       if (G.ctx) T.renderGauge(PYR.sim.availablePower(G.ctx, G.st).cap);
@@ -2138,8 +2138,8 @@
     eatFor(r) {
       if (!r || !r.fuel) return;
       const what = Fu.eat(r.fuel, r.st.t);
-      if (what) D.toast(`${r.name} mange : ${what}.`);
-      else D.toast(Fu.count(r.fuel, 'gel') + Fu.count(r.fuel, 'bar') ? `${r.name} a mangé il y a moins de ${Fu.EAT_COOLDOWN} s.` : `${r.name} n'a plus rien à manger.`, 'error');
+      if (what) D.toast(trad`${r.name} mange : ${what}.`);
+      else D.toast(Fu.count(r.fuel, 'gel') + Fu.count(r.fuel, 'bar') ? trad`${r.name} a mangé il y a moins de ${Fu.EAT_COOLDOWN} s.` : trad`${r.name} n'a plus rien à manger.`, 'error');
     },
 
     bindGauge() {
@@ -2195,29 +2195,29 @@
       const L = G.ctx.course.length;
       const t = Math.max(1, st.t);
       el.appendChild(D.stat('Distance', U.fmt(Math.min(st.s, L) / 1000, 2), 'km'));
-      el.appendChild(D.stat('Reste', U.fmt(Math.max(0, L - st.s) / 1000, 2), 'km'));
-      el.appendChild(D.stat('Vitesse moy.', U.fmt(st.s / t * 3.6, 1), 'km/h'));
-      el.appendChild(D.stat('Puissance moy.', U.fmt(S.sumP / t, 0), 'W'));
+      el.appendChild(D.stat(trad('Reste'), U.fmt(Math.max(0, L - st.s) / 1000, 2), 'km'));
+      el.appendChild(D.stat(trad('Vitesse moy.'), U.fmt(st.s / t * 3.6, 1), 'km/h'));
+      el.appendChild(D.stat(trad('Puissance moy.'), U.fmt(S.sumP / t, 0), 'W'));
       el.appendChild(D.stat('NP', S.npCnt ? U.fmt(Race.np(me), 0) : '–', 'W'));
-      el.appendChild(D.stat('Travail', U.fmt(S.sumP / 1000, 0), 'kJ'));
-      el.appendChild(D.stat('W′ mini', U.fmt(Math.max(0, S.wMin) / 1000, 1), 'kJ'));
-      el.appendChild(D.stat('P max', U.fmt(S.pMax, 0), 'W'));
+      el.appendChild(D.stat(trad('Travail'), U.fmt(S.sumP / 1000, 0), 'kJ'));
+      el.appendChild(D.stat(trad('W′ mini'), U.fmt(Math.max(0, S.wMin) / 1000, 1), 'kJ'));
+      el.appendChild(D.stat(trad('P max'), U.fmt(S.pMax, 0), 'W'));
       if (G.race && (G.race.riders.length > 1 || G.race.external.length)) {
-        el.appendChild(D.stat('Économisé (aspiration)', U.fmt(S.savedJ / 1000, 0), 'kJ'));
-        el.appendChild(D.stat('Temps abrité', U.fmt(100 * S.shelteredS / t, 0), '%'));
-        if (me.tac.pulls) el.appendChild(D.stat('Relais pris', String(me.tac.pulls)));
+        el.appendChild(D.stat(trad('Économisé (aspiration)'), U.fmt(S.savedJ / 1000, 0), 'kJ'));
+        el.appendChild(D.stat(trad('Temps abrité'), U.fmt(100 * S.shelteredS / t, 0), '%'));
+        if (me.tac.pulls) el.appendChild(D.stat(trad('Relais pris'), String(me.tac.pulls)));
       }
-      if (me.form) el.appendChild(D.stat('Forme du jour', me.form.label));
+      if (me.form) el.appendChild(D.stat(trad('Forme du jour'), me.form.label));
       if (G.machineFrom) el.appendChild(D.stat('Machine', G.machineFrom));
       const ph = me.fuel && me.fuel.phy ? Fu.status(me.fuel).phys : null;
       if (ph) {
         el.appendChild(D.stat('PC effective', `${U.fmt(ph.CP2e, 0)} W · ${U.fmt(ph.cpK * 100, 0)} %`));
-        el.appendChild(D.stat('Glycogène I · II · foie', `${U.fmt(ph.gI * 100, 0)} · ${U.fmt(ph.gII * 100, 0)} · ${U.fmt(ph.gL * 100, 0)}`, '%'));
-        el.appendChild(D.stat('Glycémie', U.fmt(ph.glu, 1), 'mmol/L'));
-        el.appendChild(D.stat('Température centrale', U.fmt(ph.Tc, 1), '°C'));
-        el.appendChild(D.stat('FC estimée', U.fmt(ph.HR, 0), 'bpm'));
-        el.appendChild(D.stat('Lipides · glucides', `${U.fmt(ph.fat, 0)} · ${U.fmt(ph.cho, 0)}`, 'g/h'));
-        el.appendChild(D.stat('Sueur', `${U.fmt(ph.SR, 1)} L/h · Na⁺ ${U.fmt(ph.Na, 0)}`));
+        el.appendChild(D.stat(trad('Glycogène I · II · foie'), `${U.fmt(ph.gI * 100, 0)} · ${U.fmt(ph.gII * 100, 0)} · ${U.fmt(ph.gL * 100, 0)}`, '%'));
+        el.appendChild(D.stat(trad('Glycémie'), U.fmt(ph.glu, 1), 'mmol/L'));
+        el.appendChild(D.stat(trad('Température centrale'), U.fmt(ph.Tc, 1), '°C'));
+        el.appendChild(D.stat(trad('FC estimée'), U.fmt(ph.HR, 0), 'bpm'));
+        el.appendChild(D.stat(trad('Lipides · glucides'), `${U.fmt(ph.fat, 0)} · ${U.fmt(ph.cho, 0)}`, 'g/h'));
+        el.appendChild(D.stat(trad('Sueur'), `${U.fmt(ph.SR, 1)} L/h · Na⁺ ${U.fmt(ph.Na, 0)}`));
       }
       T.renderClassif();
     },
@@ -2225,13 +2225,13 @@
     /** Classements annexes : leaders, passages (et classements complets après l'arrivée). */
     /** Onglets disponibles : l'étape (toujours), puis points, montagne et passages quand des sprints ou des côtes sont en jeu. */
     classTabs() {
-      const tabs = [{ id: 'stage', label: 'Étape' }];
+      const tabs = [{ id: 'stage', label: trad('Étape') }];
       const cps = G.cps;
       if (cps && Cl.active(cps)) {
         tabs.push({ id: 'points', label: 'Points', jersey: 'green' });
-        if (cps.some((c) => c.type === 'kom')) tabs.push({ id: 'kom', label: 'Montagne', jersey: 'kom' });
-        if (Cl.hasPurse(cps)) tabs.push({ id: 'primes', label: 'Primes' });
-        tabs.push({ id: 'passages', label: 'Passages' });
+        if (cps.some((c) => c.type === 'kom')) tabs.push({ id: 'kom', label: trad('Montagne'), jersey: 'kom' });
+        if (Cl.hasPurse(cps)) tabs.push({ id: 'primes', label: trad('Primes') });
+        tabs.push({ id: 'passages', label: trad('Passages') });
       }
       return tabs;
     },
@@ -2267,7 +2267,7 @@
         leads.appendChild(CV.leaders(cps, sd, name, meId()));
         // dossard de combativité (stratégies des coureurs virtuels) : le plus offensif jusqu'ici
         const fight = G.race && G.race.strat && PYR.strategy ? PYR.strategy.combativity(G.race)[0] : null;
-        if (fight) leads.appendChild(h('div', { class: 'classif-lead' }, h('span', null, '🔥 Combativité : '), h('strong', null, name(fight.id))));
+        if (fight) leads.appendChild(h('div', { class: 'classif-lead' }, h('span', null, trad('🔥 Combativité : ')), h('strong', null, name(fight.id))));
         pPoints.appendChild(CV.table(sd.points, name, meId(), 'green'));
         if (cps.some((c) => c.type === 'kom')) pKom.appendChild(CV.table(sd.kom, name, meId(), 'kom'));
         if (Cl.hasPurse(cps)) pEur.appendChild(CV.table(sd.gains, name, meId(), 'eur'));
@@ -2279,7 +2279,7 @@
     /** Résultat de la partie (sert au classement du défi ou de la course en direct). */
     entry() {
       const me = G.me, st = G.st, time = st.tFinish;
-      const name = String(store.state.rider.name || '').trim() || 'Cycliste anonyme';
+      const name = String(store.state.rider.name || '').trim() || trad('Cycliste anonyme');
       return {
         id: U.uid() + U.uid(), name, time, date: new Date().toISOString(), auto: G.usedAuto,
         avgP: Math.round(me.stats.sumP / time), np: Math.round(Race.np(me)),
@@ -2307,11 +2307,11 @@
       $('#g-pause').disabled = true;
       $('#g-quit').disabled = false;
       const b = $('#hud-banner');
-      b.hidden = false; b.textContent = `Arrivée : ${U.fmtClock(st.tFinish)}`; b.classList.add('info');
-      setStatus('Arrivée ! La course continue jusqu\'au dernier.');
+      b.hidden = false; b.textContent = trad`Arrivée : ${U.fmtClock(st.tFinish)}`; b.classList.add('info');
+      setStatus(trad('Arrivée ! La course continue jusqu\'au dernier.'));
       if (G.team) {                              // classement par équipes et résultats de tous : à la fin
         // on reste sur lui : c'est au joueur de prendre un équipier, par le menu du coureur (switchRider)
-        if (G.team.own.some((r) => !r.finished)) D.toast(`${me.name} est arrivé. Pour piloter un équipier encore en course, touche son nom en haut de l'écran.`);
+        if (G.team.own.some((r) => !r.finished)) D.toast(trad`${me.name} est arrivé. Pour piloter un équipier encore en course, touche son nom en haut de l'écran.`);
         return;
       }
       const time = st.tFinish;
@@ -2319,14 +2319,14 @@
       const S = me.stats;
       const box = $('#game-result');
       D.clear(box);
-      box.appendChild(h('h4', null, `Arrivée en ${U.fmtDuration(time)} !`));
-      box.appendChild(h('div', null, `Vitesse moyenne ${U.fmt(G.ctx.course.length / time * 3.6, 1)} km/h · puissance moyenne ${U.fmt(S.sumP / time, 0)} W · W′ mini ${U.fmt(Math.max(0, S.wMin) / 1000, 1)} kJ.`));
+      box.appendChild(h('h4', null, trad`Arrivée en ${U.fmtDuration(time)} !`));
+      box.appendChild(h('div', null, trad`Vitesse moyenne ${U.fmt(G.ctx.course.length / time * 3.6, 1)} km/h · puissance moyenne ${U.fmt(S.sumP / time, 0)} W · W′ mini ${U.fmt(Math.max(0, S.wMin) / 1000, 1)} kJ.`));
       const extra = [];
-      if (S.savedJ > 1000) extra.push(`aspiration : ${U.fmt(S.savedJ / 1000, 0)} kJ économisés, abrité ${U.fmt(100 * S.shelteredS / time, 0)} % du temps`);
-      if (me.tac.pulls) extra.push(`${me.tac.pulls} relais pris`);
-      if (me.fuel) extra.push(`${U.fmt(me.fuel.eatenG, 0)} g de glucides mangés, ${U.fmt(me.fuel.drunkL, 2)} L bus`);
+      if (S.savedJ > 1000) extra.push(trad`aspiration : ${U.fmt(S.savedJ / 1000, 0)} kJ économisés, abrité ${U.fmt(100 * S.shelteredS / time, 0)} % du temps`);
+      if (me.tac.pulls) extra.push(trad`${me.tac.pulls} relais pris`);
+      if (me.fuel) extra.push(trad`${U.fmt(me.fuel.eatenG, 0)} g de glucides mangés, ${U.fmt(me.fuel.drunkL, 2)} L bus`);
       const inc = S.incidents.filter((ev) => ev.type === 'puncture' || ev.type === 'crash');
-      if (inc.length) extra.push(inc.map((ev) => (ev.type === 'crash' ? 'chute' : 'crevaison') + ` au km ${U.fmt(me.trace.s[Math.min(ev.t, me.trace.s.length - 1)] / 1000, 1)}`).join(', '));
+      if (inc.length) extra.push(inc.map((ev) => (ev.type === 'crash' ? trad('chute') : trad('crevaison')) + trad` au km ${U.fmt(me.trace.s[Math.min(ev.t, me.trace.s.length - 1)] / 1000, 1)}`).join(', '));
       if (extra.length) box.appendChild(h('div', { class: 'hint', style: { marginTop: '4px' } }, extra.join(' · ') + '.'));
       if (coach()) PYR.coach.finish(box);
       if (G.mode === 'challenge') {
@@ -2335,26 +2335,26 @@
         try { ch = PYR.challenges.addEntry(entry); } finally { G.recording = false; }
         if (ch) {
           const rank = ch.entries.slice().sort((a, b) => a.time - b.time).findIndex((e) => e.id === entry.id) + 1;
-          box.appendChild(h('div', { style: { marginTop: '6px' } }, `Classement du défi « ${ch.title} » : ${rank}ᵉ sur ${ch.entries.length}.`));
+          box.appendChild(h('div', { style: { marginTop: '6px' } }, trad`Classement du défi « ${ch.title} » : ${rank}ᵉ sur ${ch.entries.length}.`));
           const cl = PYR.challenges.classif(ch);
           if (cl) {
             const won = cl.sd.gains.find((y) => y.id === entry.id);
-            const place = (list, label) => { const x = list.find((y) => y.id === entry.id); return x ? `${label} : ${CV.ordinal(x.rank)} (${CV.pts(x.pts)})` : `${label} : aucun point`; };
-            box.appendChild(h('div', null, [place(cl.sd.points, 'points'), cl.cps.some((c) => c.type === 'kom') ? place(cl.sd.kom, 'montagne') : null, won ? `primes : ${CV.euros(won.eur)}` : null].filter(Boolean).join(' · ') + '.'));
+            const place = (list, label) => { const x = list.find((y) => y.id === entry.id); return x ? `${label} : ${CV.ordinal(x.rank)} (${CV.pts(x.pts)})` : trad`${label} : aucun point`; };
+            box.appendChild(h('div', null, [place(cl.sd.points, 'points'), cl.cps.some((c) => c.type === 'kom') ? place(cl.sd.kom, trad('montagne')) : null, won ? trad`primes : ${CV.euros(won.eur)}` : null].filter(Boolean).join(' · ') + '.'));
           }
-          box.appendChild(h('div', { class: 'toolbar' }, h('button', { class: 'btn primary', onclick: () => document.querySelector('#challenge-box .btn.primary') && document.querySelector('#challenge-box .btn.primary').click() }, 'Partager le défi')));
+          box.appendChild(h('div', { class: 'toolbar' }, h('button', { class: 'btn primary', onclick: () => document.querySelector('#challenge-box .btn.primary') && document.querySelector('#challenge-box .btn.primary').click() }, trad('Partager le défi'))));
         }
       } else if (G.mode === 'live') {
         PYR.live.finish(entry);
-        box.appendChild(h('div', { style: { marginTop: '6px' } }, 'Ton temps est envoyé aux autres joueurs. Le classement s\'affiche dans « Course en direct ».'));
+        box.appendChild(h('div', { style: { marginTop: '6px' } }, trad('Ton temps est envoyé aux autres joueurs. Le classement s\'affiche dans « Course en direct ».')));
       } else {
         if (G.race.riders.length > 1) { G.after.slot = h('div'); box.appendChild(G.after.slot); }
         const p = plan();
         if (p && G.race.riders.length === 1) {
           const d = time - p.tFinish;
           box.appendChild(h('div', { style: { marginTop: '6px' } },
-            d > 0.5 ? `Le plan optimal a été plus rapide de ${U.fmtDuration(d)}. Essaie de pousser davantage dans les montées et le vent de face, et de récupérer dans les descentes !`
-              : `Bravo : tu as égalé ou battu le plan optimal (${U.fmtDelta(d)}) !`));
+            d > 0.5 ? trad`Le plan optimal a été plus rapide de ${U.fmtDuration(d)}. Essaie de pousser davantage dans les montées et le vent de face, et de récupérer dans les descentes !`
+              : trad`Bravo : tu as égalé ou battu le plan optimal (${U.fmtDelta(d)}) !`));
         }
       }
     },
@@ -2469,15 +2469,15 @@
       T.renderHud(true);
       mobile('finished');
       $('#g-start').disabled = G.mode === 'live';
-      $('#g-start').textContent = 'Rejouer';
-      setStatus(G.team ? 'Course terminée !' : 'Arrivée !');
+      $('#g-start').textContent = trad('Rejouer');
+      setStatus(G.team ? trad('Course terminée !') : trad('Arrivée !'));
       T.renderStats();
     },
 
     /** Course de femmes : tous les coureurs de la partie en sont. */
     fem() { return !!G.race && G.race.riders.length > 0 && G.race.riders.every((r) => r.sex === 'f'); },
     /** « coureur » ou « coureuse », au pluriel à partir de deux. */
-    word(n) { return (T.fem() ? 'coureuse' : 'coureur') + (n > 1 ? 's' : ''); },
+    word(n) { return (T.fem() ? trad('coureuse') : trad('coureur')) + (n > 1 ? 's' : ''); },
 
     /** Classement final contre les coureurs virtuels (on les laisse finir leur course), avec points et montagne. */
     renderRaceResults(box) {
@@ -2485,7 +2485,7 @@
       const res = Race.results(G.race);
       const rank = res.indexOf(G.me) + 1;
       const best = res[0].finished ? res[0].time : NaN;
-      if (!G.team) box.appendChild(h('div', { style: { marginTop: '6px', fontWeight: '650' } }, rank === 1 ? `Victoire ! Tu gagnes devant ${res.length - 1} ${T.word(res.length - 1)} ${T.fem() ? 'virtuelle' : 'virtuel'}${res.length > 2 ? 's' : ''}.` : `Tu termines ${rank}ᵉ sur ${res.length}.`));
+      if (!G.team) box.appendChild(h('div', { style: { marginTop: '6px', fontWeight: '650' } }, rank === 1 ? trad`Victoire ! Tu gagnes devant ${res.length - 1} ${T.word(res.length - 1)} ${T.fem() ? trad('virtuelle') : trad('virtuel')}${res.length > 2 ? 's' : ''}.` : trad`Tu termines ${rank}ᵉ sur ${res.length}.`));
       const cps = G.cps, act = Cl.active(cps), hasKom = act && cps.some((c) => c.type === 'kom'), paid = act && Cl.hasPurse(cps);
       const sd = act ? Race.standings(G.race) : null;
       const worn = sd ? CV.holders(sd, true) : new Map();
@@ -2495,14 +2495,14 @@
       res.forEach((r, i) => {
         tb.appendChild(h('tr', { class: r === G.me ? 'me' : r.own ? 'mate' : '' },
           h('td', null, String(i + 1)),
-          h('td', null, (r === G.me && !G.team && PYR.avatar.span(20, r.color)) || h('span', { class: 'dot', style: { background: r.color } }), r === G.me && !G.team ? `${r.name} (toi)` : r.teamId ? `${r.name} · ${r.teamId}` : r.name, ' ', ...CV.jerseysOf(worn, r.id)),
-          h('td', null, r.finished ? U.fmtClock(r.time) : 'abandon'),
+          h('td', null, (r === G.me && !G.team && PYR.avatar.span(20, r.color)) || h('span', { class: 'dot', style: { background: r.color } }), r === G.me && !G.team ? trad`${r.name} (toi)` : r.teamId ? `${r.name} · ${r.teamId}` : r.name, ' ', ...CV.jerseysOf(worn, r.id)),
+          h('td', null, r.finished ? U.fmtClock(r.time) : trad('abandon')),
           h('td', null, r.finished && i > 0 ? U.fmtDelta(r.time - best) : '–'),
           act ? h('td', null, ptsOf(sd.points, r.id)) : null,
           hasKom ? h('td', null, ptsOf(sd.kom, r.id)) : null,
           paid ? h('td', null, won(r.id)) : null));
       });
-      const head = ['#', 'Cycliste', 'Temps', 'Écart'].concat(act ? ['Points'] : [], hasKom ? ['Montagne'] : [], paid ? ['Primes'] : []);
+      const head = ['#', trad('Cycliste'), trad('Temps'), trad('Écart')].concat(act ? ['Points'] : [], hasKom ? [trad('Montagne')] : [], paid ? [trad('Primes')] : []);
       box.appendChild(CV.scrollable(h('div', { class: 'table-wrap' }, h('table', { class: 'simple num leaderboard race-results' },
         h('thead', null, h('tr', null, ...head.map((x) => h('th', null, x)))), tb)), res.length));
       T.render(1);
@@ -2516,7 +2516,7 @@
       if (!G.team || !race || !G.ready) return false;
       const r = race.riders.find((x) => x.id === id && x.own);
       if (!r || r === G.me) return false;
-      if (r.finished) { D.toast(`${r.name} est déjà arrivé.`); return false; }
+      if (r.finished) { D.toast(trad`${r.name} est déjà arrivé.`); return false; }
       if (G.after) T.resume();
       // ce qu'on affichait pour celui qu'on quitte (courbe de puissance, moyennes lissées) est gardé pour son retour
       G.saved[G.me.id] = { pHist: G.pHist, savedHist: G.savedHist, cmd: G.cmd };
@@ -2572,14 +2572,14 @@
 
   /** Demande le nom du cycliste (affiché au classement du défi et chez les adversaires). */
   function askName(then) {
-    const inp = h('input', { type: 'text', maxlength: '30', autocomplete: 'nickname', placeholder: 'Ton nom ou pseudo', 'aria-label': 'Ton nom' });
+    const inp = h('input', { type: 'text', maxlength: '30', autocomplete: 'nickname', placeholder: trad('Ton nom ou pseudo'), 'aria-label': trad('Ton nom') });
     const m = D.modal({
-      title: 'Qui roule ?',
-      body: [h('p', { class: 'hint' }, 'Ton nom apparaîtra dans le classement du défi et sur la carte de tes adversaires.'), h('div', { class: 'field' }, inp)],
+      title: trad('Qui roule ?'),
+      body: [h('p', { class: 'hint' }, trad('Ton nom apparaîtra dans le classement du défi et sur la carte de tes adversaires.')), h('div', { class: 'field' }, inp)],
       actions: [
-        { label: 'Annuler' },
+        { label: trad('Annuler') },
         {
-          label: 'C\'est parti', primary: true, onClick: () => {
+          label: trad('C\'est parti'), primary: true, onClick: () => {
             const name = inp.value.trim();
             if (!name) { inp.focus(); return false; }
             store.set('rider.name', name);

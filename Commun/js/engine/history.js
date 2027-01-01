@@ -226,7 +226,7 @@
   function analyze(act, meta) {
     meta = meta || {};
     const s = series(act);
-    if (!s) throw new Error('pas d\'horodatage');
+    if (!s) throw new Error(trad('pas d\'horodatage'));
     const cp = cleanPower(s.power), ch = cleanHr(s.hr);
     let nP = 0, nH = 0;
     for (let i = 0; i < s.n; i++) { if (cp.power[i] > 0) nP++; if (Number.isFinite(ch.hr[i])) nH++; }
@@ -345,72 +345,72 @@
     const a = env[I(d1)], b = env[I(d2)];
     return a > 0 && b > 0 ? (a / b) / (T(d1) / T(d2)) : NaN;
   }
-  const ratioTxt = (env, d1, d2) => `meilleur ${lab(d1)} = ${fmt(env[I(d1)] / env[I(d2)], 2)} × meilleur ${lab(d2)} (${fmt(T(d1) / T(d2), 2)} × pour le profil type)`;
+  const ratioTxt = (env, d1, d2) => trad`meilleur ${lab(d1)} = ${fmt(env[I(d1)] / env[I(d2)], 2)} × meilleur ${lab(d2)} (${fmt(T(d1) / T(d2), 2)} × pour le profil type)`;
 
   function relPmax(env, fit) {
     if (!(env[0] > 0)) return null;
-    if (!fit) return rel('faible', 'trop peu de durées pour situer ta meilleure seconde');
+    if (!fit) return rel('faible', trad('trop peu de durées pour situer ta meilleure seconde'));
     const r = env[0] / fit.cp;
-    if (r >= 3) return rel('bonne', `meilleure seconde = ${fmt(r, 1)} × CP2 : au moins un vrai sprint`);
-    if (r >= 2.4) return rel('moyenne', `meilleure seconde = ${fmt(r, 1)} × CP2 : sprint peut-être pas à fond (3 à 5 × après un sprint à fond)`);
-    return rel('faible', `aucun sprint franc : meilleure seconde = ${fmt(r, 1)} × CP2 seulement (3 à 5 × après un sprint à fond)`);
+    if (r >= 3) return rel('bonne', trad`meilleure seconde = ${fmt(r, 1)} × CP2 : au moins un vrai sprint`);
+    if (r >= 2.4) return rel('moyenne', trad`meilleure seconde = ${fmt(r, 1)} × CP2 : sprint peut-être pas à fond (3 à 5 × après un sprint à fond)`);
+    return rel('faible', trad`aucun sprint franc : meilleure seconde = ${fmt(r, 1)} × CP2 seulement (3 à 5 × après un sprint à fond)`);
   }
 
   function relWPrime(env, fit) {
     if (!fit) return null;
     const short = [120, 180, 240, 300].filter((d) => env[I(d)] > 0);
-    if (!short.length) return rel('faible', 'aucune sortie avec puissance de plus de 2 min');
+    if (!short.length) return rel('faible', trad('aucune sortie avec puissance de plus de 2 min'));
     const ref = [1200, 900, 600].find((d) => env[I(d)] > 0);
     let r;
-    if (!ref) r = rel('moyenne', 'pas d\'effort de plus de 10 min pour situer tes efforts de 2 à 8 min');
+    if (!ref) r = rel('moyenne', trad('pas d\'effort de plus de 10 min pour situer tes efforts de 2 à 8 min'));
     else {
       let q = -Infinity, dq = short[0];
       for (const d of short) { const s = shape(env, d, ref); if (s > q) { q = s; dq = d; } }
       const txt = ratioTxt(env, dq, ref);
       // un rouleur qui va à fond fait encore 1,1 × son meilleur 20 min sur 5 min (q ≈ 0,92)
-      r = q >= 0.92 ? rel('bonne', `effort à fond entre 2 et 8 min probable : ${txt}`)
-        : q >= 0.88 ? rel('moyenne', `effort entre 2 et 8 min peut-être pas à fond : ${txt}`)
-          : rel('faible', `aucun effort maximal entre 2 et 8 min : ${txt}`);
+      r = q >= 0.92 ? rel('bonne', trad`effort à fond entre 2 et 8 min probable : ${txt}`)
+        : q >= 0.88 ? rel('moyenne', trad`effort entre 2 et 8 min peut-être pas à fond : ${txt}`)
+          : rel('faible', trad`aucun effort maximal entre 2 et 8 min : ${txt}`);
     }
-    if (fit.wPrime < 4000 || fit.wPrime > 45000) return rel('faible', `W′ de ${fmt(fit.wPrime / 1000, 1)} kJ, hors des valeurs habituelles (5 à 40 kJ) ; ${r.why}`);
-    if (fit.rms > 0.06) r = down(r, `courbe éloignée du modèle (écart moyen ${fmt(fit.rms * 100, 0)} %)`);
+    if (fit.wPrime < 4000 || fit.wPrime > 45000) return rel('faible', trad`W′ de ${fmt(fit.wPrime / 1000, 1)} kJ, hors des valeurs habituelles (5 à 40 kJ) ; ${r.why}`);
+    if (fit.rms > 0.06) r = down(r, trad`courbe éloignée du modèle (écart moyen ${fmt(fit.rms * 100, 0)} %)`);
     return r;
   }
 
   function relCp(env, fit) {
     if (!fit) return null;
-    if (!(env[I(600)] > 0)) return rel('faible', 'aucune sortie avec puissance de plus de 10 min');
+    if (!(env[I(600)] > 0)) return rel('faible', trad('aucune sortie avec puissance de plus de 10 min'));
     let r;
     const s = shape(env, 1200, 3600);
     if (Number.isFinite(s)) {
       const txt = ratioTxt(env, 1200, 3600);
-      r = s >= 0.96 ? rel('bonne', `effort à fond de 10 à 30 min probable : ${txt}`)
-        : s >= 0.935 ? rel('moyenne', `effort de 10 à 30 min peut-être pas à fond : ${txt}`)
-          : rel('faible', `aucun effort maximal de 10 à 30 min : ${txt}`);
-    } else if (env[I(1200)] > 0) r = rel('moyenne', 'pas de sortie d\'une heure avec puissance pour vérifier que ton meilleur 20 min est un effort à fond');
-    else r = rel('moyenne', 'pas d\'effort de 20 min : CP2 est extrapolée');
-    if (fit.rms > 0.06) r = down(r, `courbe éloignée du modèle (écart moyen ${fmt(fit.rms * 100, 0)} %)`);
+      r = s >= 0.96 ? rel('bonne', trad`effort à fond de 10 à 30 min probable : ${txt}`)
+        : s >= 0.935 ? rel('moyenne', trad`effort de 10 à 30 min peut-être pas à fond : ${txt}`)
+          : rel('faible', trad`aucun effort maximal de 10 à 30 min : ${txt}`);
+    } else if (env[I(1200)] > 0) r = rel('moyenne', trad('pas de sortie d\'une heure avec puissance pour vérifier que ton meilleur 20 min est un effort à fond'));
+    else r = rel('moyenne', trad('pas d\'effort de 20 min : CP2 est extrapolée'));
+    if (fit.rms > 0.06) r = down(r, trad`courbe éloignée du modèle (écart moyen ${fmt(fit.rms * 100, 0)} %)`);
     return r;
   }
 
   function relVo2(env) {
     if (!(env[I(300)] > 0)) return null;
     const s = shape(env, 300, 1200);
-    if (s < 0.92) return rel('faible', `ton meilleur 5 min ne semble pas être un effort à fond : ${ratioTxt(env, 300, 1200)}`);
-    return rel('moyenne', 'estimation indirecte depuis ton meilleur 5 min (Hawley et Noakes 1992, ± 10 %)'
-      + (Number.isFinite(s) ? '' : ' ; pas d\'effort de 20 min pour vérifier qu\'il est à fond'));
+    if (s < 0.92) return rel('faible', trad`ton meilleur 5 min ne semble pas être un effort à fond : ${ratioTxt(env, 300, 1200)}`);
+    return rel('moyenne', trad('estimation indirecte depuis ton meilleur 5 min (Hawley et Noakes 1992, ± 10 %)')
+      + (Number.isFinite(s) ? '' : trad(' ; pas d\'effort de 20 min pour vérifier qu\'il est à fond')));
   }
 
   function relHr(hr, age) {
     if (!hr) return null;
     let r;
-    if (hr.n < 3) r = rel('faible', `seulement ${hr.n} sortie${hr.n > 1 ? 's' : ''} avec FC`);
-    else if (hr.near >= 3) r = rel('bonne', `${hr.near} sorties à 5 bpm ou moins de cette valeur`);
-    else r = rel('moyenne', `${hr.near > 1 ? hr.near + ' sorties' : 'une seule sortie'} à 5 bpm ou moins de cette valeur`);
-    if (hr.dropped) r.why += ` ; ${hr.dropped > 1 ? hr.dropped + ' pics isolés plus hauts écartés' : '1 pic isolé plus haut écarté'} (${hr.droppedMax} bpm)`;
+    if (hr.n < 3) r = rel('faible', trad`seulement ${hr.n} sortie${hr.n > 1 ? 's' : ''} avec FC`);
+    else if (hr.near >= 3) r = rel('bonne', trad`${hr.near} sorties à 5 bpm ou moins de cette valeur`);
+    else r = rel('moyenne', trad`${hr.near > 1 ? hr.near + ' sorties' : trad('une seule sortie')} à 5 bpm ou moins de cette valeur`);
+    if (hr.dropped) r.why += ` ; ${hr.dropped > 1 ? hr.dropped + trad(' pics isolés plus hauts écartés') : trad('1 pic isolé plus haut écarté')} (${hr.droppedMax} bpm)`;
     const a = Number(age) > 0 ? Number(age) : 35, exp = 208 - 0.7 * a;
-    if (hr.value < exp - 15) r = down(r, `nettement sous la valeur attendue à ${Math.round(a)} ans (≈ ${Math.round(exp)} bpm) : la FC maximale n'est atteinte qu'au bout d'un effort à fond`);
-    else if (hr.value > exp + 25) r = down(r, `très au-dessus de la valeur attendue à ${Math.round(a)} ans (≈ ${Math.round(exp)} bpm) : artefact de capteur ?`);
+    if (hr.value < exp - 15) r = down(r, trad`nettement sous la valeur attendue à ${Math.round(a)} ans (≈ ${Math.round(exp)} bpm) : la FC maximale n'est atteinte qu'au bout d'un effort à fond`);
+    else if (hr.value > exp + 25) r = down(r, trad`très au-dessus de la valeur attendue à ${Math.round(a)} ans (≈ ${Math.round(exp)} bpm) : artefact de capteur ?`);
     return r;
   }
 
@@ -420,24 +420,24 @@
     if (d === 1) return rPmax;
     let r;
     if (d <= FIT_MAX_S) {
-      if (!fit) r = rel('moyenne', 'pas de modèle pour comparer');
+      if (!fit) r = rel('moyenne', trad('pas de modèle pour comparer'));
       else {
         // le modèle de Morton s'écarte de lui-même de quelques % d'une courbe à fond (vers 1 min surtout) : seuils larges
         const q = v / fit.model(d), pc = fmt(Math.abs(q - 1) * 100, 0);
-        r = q >= 0.93 ? rel('bonne', q >= 1 ? `${pc} % au-dessus du modèle` : `${pc} % sous le modèle`)
-          : q >= 0.85 ? rel('moyenne', `${pc} % sous le modèle`)
-            : rel('faible', `${pc} % sous le modèle : effort pas à fond`);
+        r = q >= 0.93 ? rel('bonne', q >= 1 ? trad`${pc} % au-dessus du modèle` : trad`${pc} % sous le modèle`)
+          : q >= 0.85 ? rel('moyenne', trad`${pc} % sous le modèle`)
+            : rel('faible', trad`${pc} % sous le modèle : effort pas à fond`);
       }
     } else {
       const s = shape(env, d, 1200);
-      if (!Number.isFinite(s)) r = rel('moyenne', 'pas d\'effort de 20 min pour comparer');
+      if (!Number.isFinite(s)) r = rel('moyenne', trad('pas d\'effort de 20 min pour comparer'));
       else {
         // seuils larges : au-delà d'une heure, une sortie compte descentes et arrêts, et le profil type est optimiste sur 3 à 5 h
-        const txt = `${fmt(v / env[I(1200)], 2)} × ton meilleur 20 min (${fmt(T(d) / T(1200), 2)} × pour le profil type)`;
-        r = s >= 0.93 ? rel('bonne', txt) : s >= 0.82 ? rel('moyenne', txt) : rel('faible', `${txt} : pas d'effort soutenu aussi long`);
+        const txt = trad`${fmt(v / env[I(1200)], 2)} × ton meilleur 20 min (${fmt(T(d) / T(1200), 2)} × pour le profil type)`;
+        r = s >= 0.93 ? rel('bonne', txt) : s >= 0.82 ? rel('moyenne', txt) : rel('faible', trad`${txt} : pas d'effort soutenu aussi long`);
       }
     }
-    if (count[i] === 1) r = cap(r, 'moyenne', nPower === 1 ? 'une seule sortie avec puissance' : 'une seule sortie assez longue');
+    if (count[i] === 1) r = cap(r, 'moyenne', nPower === 1 ? trad('une seule sortie avec puissance') : trad('une seule sortie assez longue'));
     return r;
   }
 

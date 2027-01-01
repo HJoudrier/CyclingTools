@@ -66,8 +66,8 @@
 
   // ce que la valeur veut dire, à côté de sa source
   const NOTE = {
-    fI: (c) => (c.fI >= 0.6 ? 'plutôt endurant' : c.fI <= 0.45 ? 'plutôt explosif' : 'mixte'),
-    fatmax: (c) => `à ${U.fmt(c.kFat * c.CP1, 0)} W`,
+    fI: (c) => (c.fI >= 0.6 ? trad('plutôt endurant') : c.fI <= 0.45 ? trad('plutôt explosif') : trad('mixte')),
+    fatmax: (c) => trad`à ${U.fmt(c.kFat * c.CP1, 0)} W`,
   };
 
   function renderForm(c) {
@@ -79,7 +79,7 @@
       inp.placeholder = fmtV(f, c.values[f.key]);
       inp.classList.toggle('estimated', c.src[f.key] !== 'saisie');
       const src = document.getElementById('phy-' + f.key + '-src');
-      if (src) src.textContent = (c.src[f.key] === 'saisie' ? 'saisie' : `estimée : ${fmtV(f, c.values[f.key])}`) + (NOTE[f.key] ? ` · ${NOTE[f.key](c)}` : '');
+      if (src) src.textContent = (c.src[f.key] === 'saisie' ? 'saisie' : trad`estimée : ${fmtV(f, c.values[f.key])}`) + (NOTE[f.key] ? ` · ${NOTE[f.key](c)}` : '');
     }
   }
 
@@ -206,7 +206,7 @@
     return PYR.bench.zones(ath.ftp, ath.pmax).map((z, i) => Object.assign(z, { color: PYR.map.HEAT[i] }));
   }
 
-  const ZONE_SHORT = { Z1: 'Récup', Z2: 'Endur', Z3: 'Tempo', Z4: 'Seuil', Z5: 'PMA', Z6: 'Sprint' };
+  const ZONE_SHORT = { Z1: trad('Récup'), Z2: trad('Endur'), Z3: 'Tempo', Z4: trad('Seuil'), Z5: trad('PMA'), Z6: 'Sprint' };
 
   function zoneBands() {
     return last.zones.map((z) => ({ from: z.lo, to: z.to === Infinity ? Infinity : z.hi, color: z.color, alpha: 0.22, id: z.id, name: ZONE_SHORT[z.id] || z.label }));
@@ -218,7 +218,7 @@
   /** Lignes de l'info-bulle communes aux deux graphiques : zone de puissance et domaine d'intensité. */
   function zoneTip(P) {
     const c = last.card, z = last.zones.find((q) => P < q.hi) || last.zones[last.zones.length - 1];
-    const dom = P < c.CP1 ? ['modéré', 'domaine (sous CP1)'] : P < c.CP2 ? ['lourd', 'domaine (entre CP1 et CP2)'] : ['sévère', 'domaine (au-dessus de CP2)'];
+    const dom = P < c.CP1 ? [trad('modéré'), trad('domaine (sous CP1)')] : P < c.CP2 ? [trad('lourd'), trad('domaine (entre CP1 et CP2)')] : [trad('sévère'), trad('domaine (au-dessus de CP2)')];
     return (z ? [{ color: z.color, value: `${z.id} ${z.label}`, label: 'zone' }] : []).concat([{ value: dom[0], label: dom[1] }]);
   }
 
@@ -231,10 +231,10 @@
     return {
       xMax: last.xMax, yMax, yUnit: 'g/h', bands: zoneBands(),
       lines: [
-        { label: 'Glucides', color: T.s2, values: xs.map((q) => ({ x: q.P, y: q.cho })) },
-        { label: 'Lipides', color: T.s1, values: xs.map((q) => ({ x: q.P, y: q.fat })) },
+        { label: trad('Glucides'), color: T.s2, values: xs.map((q) => ({ x: q.P, y: q.cho })) },
+        { label: trad('Lipides'), color: T.s1, values: xs.map((q) => ({ x: q.P, y: q.fat })) },
       ],
-      marks: [{ x: fatMax.P, label: 'FATmax' }].concat(cross ? [{ x: cross.P, label: 'croisement' }] : [], cpMarks(c)),
+      marks: [{ x: fatMax.P, label: 'FATmax' }].concat(cross ? [{ x: cross.P, label: trad('croisement') }] : [], cpMarks(c)),
     };
   }
 
@@ -243,10 +243,10 @@
     const q = Mx.substrateCurve(last.card, [P])[0], T = PYR.charts.theme();
     const fatE = q.fat * 39.4, choE = q.cho * 16.5;
     return [
-      { color: T.s2, value: `${U.fmt(q.cho, 0)} g/h`, label: 'glucides' },
-      { color: T.s1, value: `${U.fmt(q.fat, 0)} g/h`, label: `lipides (${U.fmt(fatE / Math.max(1, fatE + choE) * 100, 0)} % de l'énergie)` },
-      { value: `${U.fmt(q.GE * 100, 1)} %`, label: 'rendement brut' },
-      { value: `${U.fmt(q.HR, 0)} bpm`, label: 'FC en régime établi' },
+      { color: T.s2, value: `${U.fmt(q.cho, 0)} g/h`, label: trad('glucides') },
+      { color: T.s1, value: `${U.fmt(q.fat, 0)} g/h`, label: trad`lipides (${U.fmt(fatE / Math.max(1, fatE + choE) * 100, 0)} % de l'énergie)` },
+      { value: `${U.fmt(q.GE * 100, 1)} %`, label: trad('rendement brut') },
+      { value: `${U.fmt(q.HR, 0)} bpm`, label: trad('FC en régime établi') },
     ].concat(zoneTip(P));
   }
 
@@ -257,10 +257,10 @@
     return {
       xMax: last.xMax, yMax: last.xMax, yUnit: 'W fournis', bands: zoneBands(),
       lines: [
-        { label: 'Fibres I', color: T.s3, values: I, area: true },
+        { label: trad('Fibres I'), color: T.s3, values: I, area: true },
         { label: 'IIa', color: T.s4, values: IIa, area: true, base: I.map((p) => p.y) },
         { label: 'IIx', color: T.critical || '#d03b3b', values: IIx, area: true, base: IIa.map((p) => p.y) },
-        { label: 'Fibres I en fin de sortie', color: T.ink2, dash: true, values: E.map((q) => ({ x: q.P, y: q.pI })) },
+        { label: trad('Fibres I en fin de sortie'), color: T.ink2, dash: true, values: E.map((q) => ({ x: q.P, y: q.pI })) },
       ],
       marks: cpMarks(last.card),
     };
@@ -271,10 +271,10 @@
     const i = Math.max(0, Math.min(last.recFresh.length - 1, Math.round(P / last.dP))), q = last.recFresh[i], e = last.recEnd[i], T = PYR.charts.theme();
     const pct = (x) => `${U.fmt(x / Math.max(1, q.P) * 100, 0)} %`;
     return [
-      { color: T.s3, value: `${U.fmt(q.pI, 0)} W (${pct(q.pI)})`, label: 'fibres I' },
-      { color: T.s4, value: `${U.fmt(q.pIIa, 0)} W (${pct(q.pIIa)})`, label: 'fibres IIa' },
-      { color: T.critical || '#d03b3b', value: `${U.fmt(q.pIIx, 0)} W (${pct(q.pIIx)})`, label: 'fibres IIx' },
-      { value: `${U.fmt(e.pIIa + e.pIIx, 0)} W`, label: 'fibres II en fin de sortie simulée' },
+      { color: T.s3, value: `${U.fmt(q.pI, 0)} W (${pct(q.pI)})`, label: trad('fibres I') },
+      { color: T.s4, value: `${U.fmt(q.pIIa, 0)} W (${pct(q.pIIa)})`, label: trad('fibres IIa') },
+      { color: T.critical || '#d03b3b', value: `${U.fmt(q.pIIx, 0)} W (${pct(q.pIIx)})`, label: trad('fibres IIx') },
+      { value: `${U.fmt(e.pIIa + e.pIIx, 0)} W`, label: trad('fibres II en fin de sortie simulée') },
     ].concat(zoneTip(P));
   }
 
@@ -307,16 +307,16 @@
       return h('label', { class: 'phy-ctl' }, h('span', null, label), s);
     };
     box.append(
-      sel('h', 'Durée', [[1, '1 h'], [2, '2 h'], [3, '3 h'], [4, '4 h'], [5, '5 h'], [6, '6 h']]),
-      num('pct', 'Intensité', '% CP2', 40, 105, 1),
-      num('cho', 'Glucides', 'g/h', 0, 150, 5),
-      num('fluid', 'Boisson', 'mL/h', 0, 2000, 50),
-      num('na', 'Sodium de la boisson', 'mmol/L', 0, 100, 5),
-      num('T', 'Température', '°C', -5, 45, 1),
-      num('rh', 'Humidité', '%', 5, 100, 5),
-      sel('sun', 'Soleil', [[0, 'nuit ou ciel couvert'], [300, 'voilé'], [600, 'éclaircies'], [900, 'plein soleil']]),
-      num('alt', 'Altitude', 'm', 0, 4000, 100),
-      num('caf', 'Caféine à mi-parcours', 'mg/kg', 0, 6, 0.5));
+      sel('h', trad('Durée'), [[1, '1 h'], [2, '2 h'], [3, '3 h'], [4, '4 h'], [5, '5 h'], [6, '6 h']]),
+      num('pct', trad('Intensité'), '% CP2', 40, 105, 1),
+      num('cho', trad('Glucides'), 'g/h', 0, 150, 5),
+      num('fluid', trad('Boisson'), 'mL/h', 0, 2000, 50),
+      num('na', trad('Sodium de la boisson'), 'mmol/L', 0, 100, 5),
+      num('T', trad('Température'), '°C', -5, 45, 1),
+      num('rh', trad('Humidité'), '%', 5, 100, 5),
+      sel('sun', trad('Soleil'), [[0, trad('nuit ou ciel couvert')], [300, trad('voilé')], [600, trad('éclaircies')], [900, trad('plein soleil')]]),
+      num('alt', trad('Altitude'), 'm', 0, 4000, 100),
+      num('caf', trad('Caféine à mi-parcours'), 'mg/kg', 0, 6, 0.5));
   }
 
   function runSim(c) {
@@ -341,21 +341,21 @@
       D.clear(kp);
       const tile = (label, value, warn) => h('div', { class: 'phy-kpi' + (warn ? ' warn' : '') }, h('span', { class: 'l' }, label), h('strong', null, value));
       kp.append(
-        tile('Allure', `${U.fmt(sim.P, 0)} W · ${U.fmt(sim.v * 3.6, 1)} km/h`),
-        tile('PC effective à la fin', `${U.fmt(L.CP2e, 0)} W (${U.fmt(L.cpK * 100, 0)} %)`, L.CP2e < sim.P),
-        tile('W′ effectif à la fin', `${U.fmt(L.WpE, 1)} kJ (${U.fmt(L.wK * 100, 0)} %)`),
-        tile('Fringale', sim.bonkT === null ? 'aucune' : `à ${U.fmtClock(sim.bonkT)}`, sim.bonkT !== null),
-        tile('Glycémie la plus basse', `${U.fmt(L.minGlu, 1)} mmol/L`, L.minGlu < Mx.HYPO),
-        tile('Température centrale max', `${U.fmt(L.maxTc, 1)} °C`, L.maxTc >= 39.5),
-        tile('Eau', `${U.fmt(L.dehy, 1)} % du poids · sueur ${U.fmt(L.sweatL, 1)} L`, L.dehy > 2 || L.dehy < -1),
-        tile('Natrémie finale', `${U.fmt(L.Na, 0)} mmol/L`, L.Na < 135),
-        tile('Brûlé', `${U.fmt(L.choTot, 0)} g de glucides (${U.fmt(L.exoTot, 0)} g ingérés) · ${U.fmt(L.fatTot, 0)} g de lipides`));
-      if (L.CP2e < sim.P) kp.append(h('p', { class: 'hint phy-warn' }, `À la fin, ta PC effective est passée sous l'allure simulée : en course, tu ne pourrais plus la tenir (le W′ se viderait).`));
+        tile(trad('Allure'), `${U.fmt(sim.P, 0)} W · ${U.fmt(sim.v * 3.6, 1)} km/h`),
+        tile(trad('PC effective à la fin'), `${U.fmt(L.CP2e, 0)} W (${U.fmt(L.cpK * 100, 0)} %)`, L.CP2e < sim.P),
+        tile(trad('W′ effectif à la fin'), `${U.fmt(L.WpE, 1)} kJ (${U.fmt(L.wK * 100, 0)} %)`),
+        tile(trad('Fringale'), sim.bonkT === null ? trad('aucune') : trad`à ${U.fmtClock(sim.bonkT)}`, sim.bonkT !== null),
+        tile(trad('Glycémie la plus basse'), `${U.fmt(L.minGlu, 1)} mmol/L`, L.minGlu < Mx.HYPO),
+        tile(trad('Température centrale max'), `${U.fmt(L.maxTc, 1)} °C`, L.maxTc >= 39.5),
+        tile(trad('Eau'), trad`${U.fmt(L.dehy, 1)} % du poids · sueur ${U.fmt(L.sweatL, 1)} L`, L.dehy > 2 || L.dehy < -1),
+        tile(trad('Natrémie finale'), `${U.fmt(L.Na, 0)} mmol/L`, L.Na < 135),
+        tile(trad('Brûlé'), trad`${U.fmt(L.choTot, 0)} g de glucides (${U.fmt(L.exoTot, 0)} g ingérés) · ${U.fmt(L.fatTot, 0)} g de lipides`));
+      if (L.CP2e < sim.P) kp.append(h('p', { class: 'hint phy-warn' }, trad`À la fin, ta PC effective est passée sous l'allure simulée : en course, tu ne pourrais plus la tenir (le W′ se viderait).`));
     }
     if (lim) {
       D.clear(lim);
-      const items = [['Glycogène musculaire', L.gly], ['Fatigue des fibres', L.phi], ['Chaleur', L.mT * L.VA_T], ['Déshydratation', L.mHyd], ['Altitude', L.mAlt], ['Hypoglycémie', L.VA_glu], ['Caféine, sommeil, motivation', L.VA_other]];
-      lim.appendChild(h('h4', null, 'Ce qui fait baisser la PC à la fin'));
+      const items = [[trad('Glycogène musculaire'), L.gly], [trad('Fatigue des fibres'), L.phi], [trad('Chaleur'), L.mT * L.VA_T], [trad('Déshydratation'), L.mHyd], [trad('Altitude'), L.mAlt], [trad('Hypoglycémie'), L.VA_glu], [trad('Caféine, sommeil, motivation'), L.VA_other]];
+      lim.appendChild(h('h4', null, trad('Ce qui fait baisser la PC à la fin')));
       for (const [label, k] of items) {
         const pct = (1 - k) * 100, gain = pct < 0;
         lim.appendChild(h('div', { class: 'phy-lim-row' }, h('span', null, label),
@@ -371,17 +371,17 @@
     simChart.setData({
       n, x: 'time', s, sEnd: s[n - 1] || 1, tEnd: n - 1,
       panels: [
-        { id: 'p', label: 'Puissance', unit: 'W', color: T.s1, values: S.P, fmt: f(0, 'W'), weight: 1.2, min: 0, seriesLabel: 'Puissance simulée',
-          overlays: [{ label: 'CP2 effective', color: T.s2, values: S.CP2e, fmt: f(0, 'W') }, { label: 'CP1 effective', color: T.s3, values: S.CP1e, fmt: f(0, 'W') }] },
-        { id: 'g', label: 'Glycogène', unit: '%', color: T.s3, values: pct(S.gI), fmt: f(0, '%'), min: 0, max: 100, seriesLabel: 'Fibres I',
-          overlays: [{ label: 'Fibres II', color: T.s2, values: pct(S.gII), fmt: f(0, '%'), dash: false }, { label: 'Foie', color: T.s7, values: pct(S.gL), fmt: f(0, '%'), dash: false }] },
-        { id: 'u', label: 'Glycémie', unit: 'mmol/L', color: T.s1, values: S.glu, fmt: f(1, 'mmol/L'), tickDigits: 0, min: 0, refs: [{ v: Mx.HYPO, label: 'hypoglycémie', dash: true }] },
-        { id: 't', label: 'Températures', unit: '°C', color: T.critical || '#d03b3b', values: S.Tc, fmt: f(2, '°C'), seriesLabel: 'Noyau', tickDigits: 0,
-          overlays: [{ label: 'Peau', color: T.s2, values: S.Tsk, fmt: f(2, '°C') }], refs: [{ v: 40, label: 'zone critique', dash: true }] },
-        { id: 'w', label: 'Déshydratation', unit: '% du poids', color: T.s1, values: S.dehy, fmt: f(1, '%'), area: true, tickDigits: 1, refs: [{ v: 2, label: 'seuil 2 %', dash: true }] },
-        { id: 'h', label: 'Fréquence cardiaque', unit: 'bpm', color: T.critical || '#d03b3b', values: S.HR, fmt: f(0, 'bpm') },
-        { id: 'o', label: 'Oxydation', unit: 'g/h', color: T.s2, values: S.cho, fmt: f(0, 'g/h'), seriesLabel: 'Glucides', min: 0,
-          overlays: [{ label: 'Lipides', color: T.s1, values: S.fat, fmt: f(0, 'g/h'), dash: false }, { label: 'Glucides ingérés', color: T.s3, values: S.exo, fmt: f(0, 'g/h') }] },
+        { id: 'p', label: trad('Puissance'), unit: 'W', color: T.s1, values: S.P, fmt: f(0, 'W'), weight: 1.2, min: 0, seriesLabel: trad('Puissance simulée'),
+          overlays: [{ label: trad('CP2 effective'), color: T.s2, values: S.CP2e, fmt: f(0, 'W') }, { label: trad('CP1 effective'), color: T.s3, values: S.CP1e, fmt: f(0, 'W') }] },
+        { id: 'g', label: trad('Glycogène'), unit: '%', color: T.s3, values: pct(S.gI), fmt: f(0, '%'), min: 0, max: 100, seriesLabel: trad('Fibres I'),
+          overlays: [{ label: trad('Fibres II'), color: T.s2, values: pct(S.gII), fmt: f(0, '%'), dash: false }, { label: trad('Foie'), color: T.s7, values: pct(S.gL), fmt: f(0, '%'), dash: false }] },
+        { id: 'u', label: trad('Glycémie'), unit: 'mmol/L', color: T.s1, values: S.glu, fmt: f(1, 'mmol/L'), tickDigits: 0, min: 0, refs: [{ v: Mx.HYPO, label: trad('hypoglycémie'), dash: true }] },
+        { id: 't', label: trad('Températures'), unit: '°C', color: T.critical || '#d03b3b', values: S.Tc, fmt: f(2, '°C'), seriesLabel: trad('Noyau'), tickDigits: 0,
+          overlays: [{ label: trad('Peau'), color: T.s2, values: S.Tsk, fmt: f(2, '°C') }], refs: [{ v: 40, label: trad('zone critique'), dash: true }] },
+        { id: 'w', label: trad('Déshydratation'), unit: trad('% du poids'), color: T.s1, values: S.dehy, fmt: f(1, '%'), area: true, tickDigits: 1, refs: [{ v: 2, label: trad('seuil 2 %'), dash: true }] },
+        { id: 'h', label: trad('Fréquence cardiaque'), unit: 'bpm', color: T.critical || '#d03b3b', values: S.HR, fmt: f(0, 'bpm') },
+        { id: 'o', label: 'Oxydation', unit: 'g/h', color: T.s2, values: S.cho, fmt: f(0, 'g/h'), seriesLabel: trad('Glucides'), min: 0,
+          overlays: [{ label: trad('Lipides'), color: T.s1, values: S.fat, fmt: f(0, 'g/h'), dash: false }, { label: trad('Glucides ingérés'), color: T.s3, values: S.exo, fmt: f(0, 'g/h') }] },
       ],
     });
   }
@@ -394,7 +394,7 @@
     const c = cc.card;
     renderForm(c);
     const sig = $('#phy-sim-sig');
-    if (sig) { D.clear(sig); sig.append(`Calculée avec CP1 ${U.fmt(c.CP1, 0)} W, CP2 ${U.fmt(c.CP2, 0)} W, W′ ${U.fmt(c.Wp, 1)} kJ et Pmax ${U.fmt(c.Pmax, 0)} W : `, h('a', { href: '#puissance' }, 'les changer'), '.'); }
+    if (sig) { D.clear(sig); sig.append(trad`Calculée avec CP1 ${U.fmt(c.CP1, 0)} W, CP2 ${U.fmt(c.CP2, 0)} W, W′ ${U.fmt(c.Wp, 1)} kJ et Pmax ${U.fmt(c.Pmax, 0)} W : `, h('a', { href: '#puissance' }, trad('les changer')), '.'); }
     const { xMax, out } = powersOf(c);
     const sim = runSim(c);
     const fresh = Mx.substrateCurve(c, out);

@@ -5,7 +5,7 @@
   'use strict';
 
   /** Les bases du site : [nom, ce qu'elle garde]. Qui les remplit : core/kv.js, ui/map-tile.js, ui/pro-photo.js, et figure-store.js (la course en 3D). */
-  const BASES = [['pyr-kv', 'Projet, bibliothèque et sorties'], ['paceyourride-tiles', 'Fonds de carte'], ['paceyourride-photos', 'Photos des coureurs'], ['pyr.realiste.figures', 'Figures 3D de la course']];
+  const BASES = [['pyr-kv', trad('Projet, bibliothèque et sorties')], ['paceyourride-tiles', trad('Fonds de carte')], ['paceyourride-photos', trad('Photos des coureurs')], ['pyr.realiste.figures', trad('Figures 3D de la course')]];
   const PATIENCE = 4000;                                        // attente (ms) d'une base qu'un autre onglet garde occupée
 
   /** Poids approché d'une valeur, en octets. */
@@ -64,7 +64,7 @@
 
   /** « 12 Ko », « 3,4 Mo ». */
   function size(n) {
-    const [d, u] = n >= 1e9 ? [1e9, 'Go'] : n >= 1e6 ? [1e6, 'Mo'] : n >= 1e3 ? [1e3, 'Ko'] : [1, n > 1 ? 'octets' : 'octet'], v = n / d;
+    const [d, u] = n >= 1e9 ? [1e9, trad('Go')] : n >= 1e6 ? [1e6, trad('Mo')] : n >= 1e3 ? [1e3, trad('Ko')] : [1, n > 1 ? trad('octets') : trad('octet')], v = n / d;
     return v.toLocaleString('fr-FR', { maximumFractionDigits: d > 1e3 && v < 100 ? 1 : 0 }) + '\u00a0' + u;
   }
 

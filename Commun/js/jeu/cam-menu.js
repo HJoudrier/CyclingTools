@@ -24,23 +24,23 @@
     return h('button', { class: 'h3-tool h3-opener h3-cam', type: 'button', onclick }, icon(CAM), icon(LOCK, 'h3-cam-lock'));
   }
   function mark(btn, c) {
-    const t = c.locked ? 'Caméra (angle verrouillé)' : 'Caméra : choisir la vue, verrouiller son angle';
+    const t = c.locked ? trad('Caméra (angle verrouillé)') : trad('Caméra : choisir la vue, verrouiller son angle');
     btn.classList.toggle('locked', c.locked);
     if (btn.title !== t) { btn.title = t; btn.setAttribute('aria-label', t); }
   }
 
   /** Remplit la liste. V : la vue (command, cam) ; phone : sans rappel des touches ; close : ferme la liste. */
   function fill(box, V, phone, close) {
-    const c = V.cam || EMPTY, tag = (on) => h('span', { class: 'h3-tag' + (on ? ' on' : '') }, on ? 'Oui' : 'Non');
+    const c = V.cam || EMPTY, tag = (on) => h('span', { class: 'h3-tag' + (on ? ' on' : '') }, on ? trad('Oui') : trad('Non'));
     const row = (ico, label, right, onclick, title) => h('button', { class: 'h3-row', type: 'button', title: title || label, onclick }, icon(ico), h('span', null, label), right || null);
     const again = document.activeElement && box.contains(document.activeElement) ? [...box.querySelectorAll('button')].indexOf(document.activeElement) : -1;
-    const lock = row(LOCK, 'Verrouiller l’angle', tag(c.locked), () => V.command('camlock', { on: !c.locked }), 'Les gestes sur la vue ne bougent plus la caméra');
-    const back = row(CENTER, 'Recentrer', null, () => { V.command('camreset'); close(); }, 'Revenir à l’angle et à la distance d’origine de cette caméra');
+    const lock = row(LOCK, trad('Verrouiller l’angle'), tag(c.locked), () => V.command('camlock', { on: !c.locked }), trad('Les gestes sur la vue ne bougent plus la caméra'));
+    const back = row(CENTER, trad('Recentrer'), null, () => { V.command('camreset'); close(); }, trad('Revenir à l’angle et à la distance d’origine de cette caméra'));
     back.disabled = !c.moved;
     D.clear(box).append(
       h('div', { class: 'h3-cams' }, c.list.map((x) => h('button', { class: 'h3-row', type: 'button', 'aria-pressed': String(x.id === c.id), onclick: () => { V.command('camera', { id: x.id }); close(); } }, h('span', null, x.name)))),
       lock, back,
-      h('p', { class: 'h3-cam-aide' }, c.locked ? 'Angle verrouillé : les gestes sur la vue sont sans effet.' : phone ? 'Sur la vue : un doigt, l’angle ; deux, la distance.' : 'Glisse sur la vue pour tourner la caméra ; molette pour la distance. Touche C : caméra suivante.'));
+      h('p', { class: 'h3-cam-aide' }, c.locked ? trad('Angle verrouillé : les gestes sur la vue sont sans effet.') : phone ? trad('Sur la vue : un doigt, l’angle ; deux, la distance.') : trad('Glisse sur la vue pour tourner la caméra ; molette pour la distance. Touche C : caméra suivante.')));
     if (again >= 0) { const b = box.querySelectorAll('button')[again]; if (b) b.focus(); }
   }
 

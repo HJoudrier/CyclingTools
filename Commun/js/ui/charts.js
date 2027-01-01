@@ -36,20 +36,20 @@
   /** Classes de pente (palette divergente bleu ↔ rouge, milieu neutre). */
   const GRADE_CLASSES = [
     { max: -0.08, color: '#1c5cab', label: '< −8 %' },
-    { max: -0.04, color: '#3987e5', label: '−8 à −4 %' },
-    { max: -0.015, color: '#86b6ef', label: '−4 à −1,5 %' },
-    { max: 0.015, color: '#cfcdc6', label: 'plat' },
-    { max: 0.04, color: '#f4b9b1', label: '1,5 à 4 %' },
-    { max: 0.07, color: '#ec8a80', label: '4 à 7 %' },
-    { max: 0.10, color: '#e34948', label: '7 à 10 %' },
-    { max: 0.14, color: '#b3261e', label: '10 à 14 %' },
+    { max: -0.04, color: '#3987e5', label: trad('−8 à −4 %') },
+    { max: -0.015, color: '#86b6ef', label: trad('−4 à −1,5 %') },
+    { max: 0.015, color: '#cfcdc6', label: trad('plat') },
+    { max: 0.04, color: '#f4b9b1', label: trad('1,5 à 4 %') },
+    { max: 0.07, color: '#ec8a80', label: trad('4 à 7 %') },
+    { max: 0.10, color: '#e34948', label: trad('7 à 10 %') },
+    { max: 0.14, color: '#b3261e', label: trad('10 à 14 %') },
     { max: Infinity, color: '#7f1d1a', label: '> 14 %' },
   ];
   let gradeFill = { span: 0, alpha: 0.75 };      // aire du profil : longueur sur laquelle la pente est mesurée au moins (m), opacité
   /** Les couleurs de pente du jeu (maquette d'un parcours, route-thumb.js), avec leur nom : la page Parcours ouverte par l'Éditeur s'en sert partout. */
   function gameGrades() {
     const rgb = (g) => `rgb(${PYR.routeThumb.gradeColor(g).map((c) => Math.round(255 * c)).join(',')})`;
-    GRADE_CLASSES.splice(0, GRADE_CLASSES.length, ...[[-0.03, 'descente'], [0.03, '0 à 3 %'], [0.06, '3 à 6 %'], [0.09, '6 à 9 %'], [0.12, '9 à 12 %'], [Infinity, 'plus']].map(([max, label]) => ({ max, color: rgb(Math.min(max, 0.2) - 0.001), label })));
+    GRADE_CLASSES.splice(0, GRADE_CLASSES.length, ...[[-0.03, trad('descente')], [0.03, trad('0 à 3 %')], [0.06, trad('3 à 6 %')], [0.09, trad('6 à 9 %')], [0.12, trad('9 à 12 %')], [Infinity, trad('plus')]].map(([max, label]) => ({ max, color: rgb(Math.min(max, 0.2) - 0.001), label })));
     gradeFill = { span: 300, alpha: 1 };
     return GRADE_CLASSES;
   }
@@ -176,11 +176,11 @@
         return b;
       };
       this.bar = D.h('div', { class: 'chart-zoom', role: 'group', 'aria-label': 'Zoom' },
-        btn('◀', 'Déplacer vers la gauche', () => this.panBy(-0.25), 'pan'),
-        btn('▶', 'Déplacer vers la droite', () => this.panBy(0.25), 'pan'),
-        btn('⟲', this.anchor !== null ? 'Revenir au suivi du cycliste' : 'Vue d\'ensemble', () => this.reset(), 'pan'),
-        btn('−', 'Dézoomer', () => this.zoomBy(1.6)),
-        btn('+', 'Zoomer', () => this.zoomBy(1 / 1.6)));
+        btn('◀', trad('Déplacer vers la gauche'), () => this.panBy(-0.25), 'pan'),
+        btn('▶', trad('Déplacer vers la droite'), () => this.panBy(0.25), 'pan'),
+        btn('⟲', this.anchor !== null ? trad('Revenir au suivi du cycliste') : trad('Vue d\'ensemble'), () => this.reset(), 'pan'),
+        btn('−', trad('Dézoomer'), () => this.zoomBy(1.6)),
+        btn('+', trad('Zoomer'), () => this.zoomBy(1 / 1.6)));
       box.appendChild(this.bar);
       this.sync();
       this.bindEvents();
@@ -401,7 +401,7 @@
       const T = theme();
       this.T = T;
       const p = this.profile;
-      emptyMessage(this.box, p ? '' : (this.opts.emptyText || 'Trace un parcours sur la carte pour voir son profil.'));
+      emptyMessage(this.box, p ? '' : (this.opts.emptyText || trad('Trace un parcours sur la carte pour voir son profil.')));
       if (!p) return;
       const topM = this.opts.tracks !== false ? 30 : 6, bottom = 20, ph = h - topM - bottom;
       const n = p.n, ele = p.ele;
@@ -480,7 +480,7 @@
 
       // pistes des portions (revêtement / vent)
       if (this.opts.tracks !== false) {
-        const tracks = [{ kind: 'surface', y: 3, label: 'Revêt.' }, { kind: 'wind', y: 16, label: 'Vent' }];
+        const tracks = [{ kind: 'surface', y: 3, label: trad('Revêt.') }, { kind: 'wind', y: 16, label: trad('Vent') }];
         ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
         for (const tr of tracks) {
           ctx.fillStyle = T.muted;
@@ -602,8 +602,8 @@
           this.hoverS = s;
           const e0 = PYR.course.eleAt({ step: this.profile.step, n: this.profile.n - 1, ele: this.profile.ele }, s);
           const rows = [
-            { value: U.fmt(e0, 0) + ' m', label: 'altitude' },
-            { value: U.fmt(this.gradeAt(s) * 100, 1) + ' %', label: 'pente' },
+            { value: U.fmt(e0, 0) + ' m', label: trad('altitude') },
+            { value: U.fmt(this.gradeAt(s) * 100, 1) + ' %', label: trad('pente') },
           ];
           if (this.opts.extraTip) rows.push(...this.opts.extraTip(s));
           this.tip.show(pt.x, pt.y, 'km ' + U.fmt(s / 1000, 2), rows);
@@ -759,7 +759,7 @@
     draw(ctx, w, h) {
       const T = theme();
       const d = this.data;
-      emptyMessage(this.box, d ? '' : 'Lance le calcul de la stratégie pour afficher la puissance, la vitesse et le W′ seconde par seconde.');
+      emptyMessage(this.box, d ? '' : trad('Lance le calcul de la stratégie pour afficher la puissance, la vitesse et le W′ seconde par seconde.'));
       if (!d) return;
       const g0 = SeriesChart.GEOM;
       const L = this.L = { l: 50, r: 12, t: g0.t, b: g0.b, pw: w - 62 };
@@ -1008,7 +1008,7 @@
         if (this.opts.onTitleDblClick) {
           const over = !!this.titleAt(x, y);
           c.style.cursor = over ? 'pointer' : (this.segCursor || '');
-          c.title = over ? 'Double-clique pour régler la hauteur du graphique' : '';
+          c.title = over ? trad('Double-clique pour régler la hauteur du graphique') : '';
         }
         if (x < this.L.l || x > this.L.l + this.L.pw) { this.leave(); return; }
         const t = U.clamp(Math.round(this.tOfX(x)), 0, this.data.n - 1);
@@ -1254,7 +1254,7 @@
         ctx.fillStyle = T.ink2; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
         ctx.fillText(label + ' ' + U.fmt(p, 0) + ' W', L.l + 4, y - 2);
       };
-      hline(d.cp, d.cp1 > 0 ? 'CP2' : 'PC');
+      hline(d.cp, d.cp1 > 0 ? 'CP2' : trad('PC'));
       if (d.cp1 > 0 && d.cp1 < d.cp) hline(d.cp1, 'CP1');
       // records saisis
       d.durations.forEach((s, i) => {
@@ -1269,8 +1269,8 @@
       // légende (data.labels la remplace : autre usage du graphique, comme l'enveloppe des sorties importées)
       const lb = d.labels;
       const items = lb ? [['dot', T.s1, lb.dot], ['line', T.s1, lb.line], ['line', T.s2, lb.model]]
-        : narrow ? [['dot', T.s1, 'Record'], ['line', T.s1, 'Courbe'], ['line', T.s2, 'CP1/CP2/W′/Pmax']]
-          : [['dot', T.s1, 'Record saisi'], ['line', T.s1, 'Courbe (records + estimation)'], ['line', T.s2, 'Modèle CP1, CP2, W′, Pmax']];
+        : narrow ? [['dot', T.s1, 'Record'], ['line', T.s1, trad('Courbe')], ['line', T.s2, 'CP1/CP2/W′/Pmax']]
+          : [['dot', T.s1, trad('Record saisi')], ['line', T.s1, trad('Courbe (records + estimation)')], ['line', T.s2, trad('Modèle CP1, CP2, W′, Pmax')]];
       let x = narrow ? L.l : L.l + 14;
       ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
       for (const [kind, col, lab] of items) {
@@ -1351,8 +1351,8 @@
         const p = rec || d.curve(q);
         const perKg = d.weight > 0 ? ` · ${U.fmt(p / d.weight, 2)} W/kg` : '';
         const lb = d.labels || {};
-        rows.push({ color: this.theme().s1, value: U.fmt(p, 0) + ' W' + perKg, label: rec ? lb.rec || 'record' : lb.est || 'estimé' });
-        if (q >= 60 || d.pmax > d.cp) rows.push({ color: this.theme().s2, value: U.fmt(this.modelAt(q), 0) + ' W', label: lb.modelTip || 'modèle CP1, CP2, W′, Pmax' });
+        rows.push({ color: this.theme().s1, value: U.fmt(p, 0) + ' W' + perKg, label: rec ? lb.rec || 'record' : lb.est || trad('estimé') });
+        if (q >= 60 || d.pmax > d.cp) rows.push({ color: this.theme().s2, value: U.fmt(this.modelAt(q), 0) + ' W', label: lb.modelTip || trad('modèle CP1, CP2, W′, Pmax') });
         const z = d.zones && d.zones.find((zz) => p >= zz.lo && p < zz.hi);
         if (z) rows.push({ color: z.color, value: `${z.id} ${z.label}`, label: 'zone' });
         this.tip.show(x, y, exact ? CurveChart.durationText(q) : PYR.physio.durationLabel(q), rows);
@@ -1397,7 +1397,7 @@
     draw(ctx, w, h) {
       const T = theme();
       const d = this.data;
-      if (!d || !d.samples || d.samples.length < 2) { emptyMessage(this.box, 'Récupère la météo pour la voir ici.'); return; }
+      if (!d || !d.samples || d.samples.length < 2) { emptyMessage(this.box, trad('Récupère la météo pour la voir ici.')); return; }
       emptyMessage(this.box, '');
       const S = d.samples;
       const L = this.L = { l: 46, r: 46, t: 16, b: 34 };
@@ -1456,7 +1456,7 @@
       axis(p, 0, 100, 'r', (v) => U.fmt(v, 0) + ' %', T.s1);
       line(p, 0, 100, 'rh', T.s1, 1.5, [3, 3]);
       line(p, tLo, tHi, 'T', T.s2, 2.5);
-      title(p, 'Température (°C) · humidité (%)');
+      title(p, trad('Température (°C) · humidité (%)'));
 
       // 2. vent (km/h) : vitesse, rafales, composante de face (+) ou de dos (−)
       p = this.panels[1];
@@ -1480,12 +1480,12 @@
       ctx.beginPath(); ctx.moveTo(L.l, Math.round(y0) + 0.5); ctx.lineTo(L.l + L.pw, Math.round(y0) + 0.5); ctx.stroke();
       line(p, wLo, wHi, 'gust', T.s4, 1.5, [3, 3], kmh);
       line(p, wLo, wHi, 'ws', T.s1, 2.5, null, kmh);
-      title(p, 'Vent (km/h) : vitesse, rafales · rouge = de face, vert = de dos');
+      title(p, trad('Vent (km/h) : vitesse, rafales · rouge = de face, vert = de dos'));
 
       // sens du vent : une flèche tous les ≈ 55 px, orientée vers où il souffle (rouge : de face, vert : de dos), vitesse dessous
       const sb = this.strip;
       ctx.fillStyle = T.ink2; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      ctx.fillText('Sens du vent (la flèche va où il souffle) · km/h', L.l + 6, sb.y0);
+      ctx.fillText(trad('Sens du vent (la flèche va où il souffle) · km/h'), L.l + 6, sb.y0);
       const visible = S.filter((q) => inView(q.s)).length;
       const every = Math.max(1, Math.round(visible / Math.max(2, Math.floor(L.pw / 55))));
       for (let i = 0; i < S.length; i += every) {
@@ -1517,7 +1517,7 @@
       const [pLo, pHi] = range('p', 2);
       axis(p, pLo, pHi, 'r', (v) => U.fmt(v, 0), T.muted);
       line(p, pLo, pHi, 'p', T.ink2, 1.5);
-      title(p, `Pluie (mm/h) · pression (hPa) — ${U.fmt(S[S.length - 1].rainCum, 1)} mm reçus au total`);
+      title(p, trad`Pluie (mm/h) · pression (hPa) — ${U.fmt(S[S.length - 1].rainCum, 1)} mm reçus au total`);
 
       // axes du bas : kilomètres puis heure de passage estimée
       const kt = rangeTicks(z0 / 1000, z1 / 1000, Math.max(3, Math.floor(L.pw / 70)));
@@ -1575,13 +1575,13 @@
         const q = S[bi];
         const th = theme();
         const rows = [
-          { color: th.s2, value: `${U.fmt(q.T, 1)} °C · ${U.fmt(q.rh, 0)} %`, label: 'température · humidité' },
-          { color: th.s1, value: `${U.fmt(q.ws * 3.6, 0)} km/h (rafales ${U.fmt(q.gust * 3.6, 0)}) du ${PYR.weather.compass(q.wd)} (${U.fmt(q.wd, 0)}°)`, label: 'vent' },
-          { color: q.head > 0 ? th.critical : th.s3, value: `${U.fmt(Math.abs(q.head) * 3.6, 0)} km/h ${q.head > 0 ? 'de face' : 'de dos'}`, label: 'sur ton cap' },
-          { color: th.s1, value: `${U.fmt(q.rain, 1)} mm/h · ${U.fmt(q.rainCum, 1)} mm cumulés`, label: 'pluie' },
-          { color: th.ink2, value: `${U.fmt(q.p, 0)} hPa`, label: 'pression' },
+          { color: th.s2, value: `${U.fmt(q.T, 1)} °C · ${U.fmt(q.rh, 0)} %`, label: trad('température · humidité') },
+          { color: th.s1, value: trad`${U.fmt(q.ws * 3.6, 0)} km/h (rafales ${U.fmt(q.gust * 3.6, 0)}) du ${PYR.weather.compass(q.wd)} (${U.fmt(q.wd, 0)}°)`, label: trad('vent') },
+          { color: q.head > 0 ? th.critical : th.s3, value: `${U.fmt(Math.abs(q.head) * 3.6, 0)} km/h ${q.head > 0 ? trad('de face') : trad('de dos')}`, label: trad('sur ton cap') },
+          { color: th.s1, value: trad`${U.fmt(q.rain, 1)} mm/h · ${U.fmt(q.rainCum, 1)} mm cumulés`, label: trad('pluie') },
+          { color: th.ink2, value: `${U.fmt(q.p, 0)} hPa`, label: trad('pression') },
         ];
-        this.tip.show(x, y, `km ${U.fmt(q.s / 1000, 1)} · vers ${this.clockText(q.clock)}`, rows);
+        this.tip.show(x, y, trad`km ${U.fmt(q.s / 1000, 1)} · vers ${this.clockText(q.clock)}`, rows);
         if (this.opts.onHover) this.opts.onHover(q.s);
         this.surface.request();
       });

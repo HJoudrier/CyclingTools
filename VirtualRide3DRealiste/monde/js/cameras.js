@@ -14,19 +14,20 @@
    Les secousses sont un bruit lisse : `shake` (revêtement, 0 à 1,6, réglé à chaque image) et `impulse(force)` (choc, 0 à 1).
    Une caméra ne passe pas sous le terrain et se lève si le relief lui cache le coureur. Chaque coupe met engine.cut à vrai (l'historique de
    l'image est oublié). */
+import { trad } from './langue.js';
 import * as THREE from 'three';
 import { Spring, Trauma, sway } from './camkit.js';
 import { Hand } from './camera-hand.js';
 import { fovOf, focalOf, PhotoCamera, SENSOR_H } from './post/photo.js';
 
 export const CAMERAS = [
-  { id: 'chase', name: 'Poursuite' },
-  { id: 'tv', name: 'Moto TV' },
-  { id: 'heli', name: 'Hélicoptère' },
-  { id: 'rider', name: 'Vue cycliste' },
-  { id: 'roadside', name: 'Bord de route' },
+  { id: 'chase', name: trad('Poursuite') },
+  { id: 'tv', name: trad('Moto TV') },
+  { id: 'heli', name: trad('Hélicoptère') },
+  { id: 'rider', name: trad('Vue cycliste') },
+  { id: 'roadside', name: trad('Bord de route') },
   { id: 'drone', name: 'Drone' },
-  { id: 'auto', name: 'Réalisation automatique' },
+  { id: 'auto', name: trad('Réalisation automatique') },
 ];
 
 /** Réglages de chaque caméra : focale (mm), ouverture, obturation (s), tremblement de l'opérateur (rad), distorsion. */

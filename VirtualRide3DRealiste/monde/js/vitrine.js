@@ -11,6 +11,7 @@
    Ouverte seule, elle lit l'équipement dans l'adresse : vitrine.html?frame=tt&wheels=disc&position=tt_pro&helmet=tt&sex=f…
    Pour contrôler les modèles : v (m/s ; 3,5 : on voit les rayons), P (W, 150 : bouche fermée), pose (standing, tuck, victoire, boire), avance (secondes de simulation avant l'image), pluie (0 à 1), et
    detoure=1 (fond transparent, sans sol : tools/images-materiel.js), planche=lacet/tangage/distance/x/y/z;… : plusieurs vues côte à côte (angles en rad, point visé en m), figées. */
+import { trad } from './langue.js';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Riders, figuresFor } from './riders.js';
@@ -233,7 +234,7 @@ window.addEventListener('resize', resize);
 resize();
 if (host) { const hello = () => { if (!S.got) { post({ type: 'hello', view: 'showroom' }); setTimeout(hello, 1000); } }; hello(); }
 
-const ME = { id: q.get('id') || 'me', name: q.get('nom') || 'Toi', color: S.color, kind: 'avatar', s: 0, lat: 0, v: +(q.get('v') || 3.5), P: +(q.get('P') || 150), cp: 280, standing: q.get('pose') === 'standing', tuck: q.get('pose') === 'tuck', pos: q.get('pos') || undefined };
+const ME = { id: q.get('id') || 'me', name: q.get('nom') || trad('Toi'), color: S.color, kind: 'avatar', s: 0, lat: 0, v: +(q.get('v') || 3.5), P: +(q.get('P') || 150), cp: 280, standing: q.get('pose') === 'standing', tuck: q.get('pose') === 'tuck', pos: q.get('pos') || undefined };
 const SHEET = (q.get('planche') || '').split(';').filter(Boolean).map((t) => t.split('/').map(Number));
 let skip = +(q.get('avance') || 0), frozen = false;
 world.atmo.u.uWet.value = +(q.get('pluie') || 0);

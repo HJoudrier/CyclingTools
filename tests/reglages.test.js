@@ -1,6 +1,7 @@
 /* author : Hugo Joudrier-Faure */
 /* Réglages du jeu (Commun/js/jeu/reglages.js) : les mêmes avant la course et pendant, une seule valeur pour les deux. */
 'use strict';
+const sansTrad = require('./sans-trad.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -8,7 +9,7 @@ const path = require('node:path');
 const mem = new Map();
 globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
 const { PYR } = require('./helpers.js');
-const ROOT = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const ROOT = path.join(__dirname, '..'), read = (f) => sansTrad(fs.readFileSync(path.join(ROOT, f), 'utf8'));
 const imp = (f) => import('file://' + path.join(ROOT, 'VirtualRide3DRealiste/monde/js', f));
 require(path.join(ROOT, 'Commun/js/engine/slowdown.js'));
 require(path.join(ROOT, 'Commun/js/jeu/reglages.js'));

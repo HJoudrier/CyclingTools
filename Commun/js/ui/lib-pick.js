@@ -63,9 +63,9 @@
     const views = [];
     const list = o.items.map((it) => ({ it, p: profileOf(it) })).filter((x) => x.p);
     const is3d = o.view === '3d';
-    const track = h('div', { class: 'gs-track', tabindex: '0', role: 'listbox', 'aria-label': 'Parcours' });
-    const prev = h('button', { class: 'gs-arrow', type: 'button', 'aria-label': 'Parcours précédent', onclick: () => track.scrollBy({ left: -track.clientWidth * 0.8 }) }, '‹');
-    const next = h('button', { class: 'gs-arrow', type: 'button', 'aria-label': 'Parcours suivant', onclick: () => track.scrollBy({ left: track.clientWidth * 0.8 }) }, '›');
+    const track = h('div', { class: 'gs-track', tabindex: '0', role: 'listbox', 'aria-label': trad('Parcours') });
+    const prev = h('button', { class: 'gs-arrow', type: 'button', 'aria-label': trad('Parcours précédent'), onclick: () => track.scrollBy({ left: -track.clientWidth * 0.8 }) }, '‹');
+    const next = h('button', { class: 'gs-arrow', type: 'button', 'aria-label': trad('Parcours suivant'), onclick: () => track.scrollBy({ left: track.clientWidth * 0.8 }) }, '›');
     const arrows = () => { prev.disabled = track.scrollLeft <= 4; next.disabled = track.scrollLeft + track.clientWidth >= track.scrollWidth - 4; };
     const key = o.scrollKey || host;
     track.addEventListener('scroll', PYR.util.debounce(arrows, 80));
@@ -85,17 +85,17 @@
           stat('up', 'D+', p.hasEle ? '▲ ' + fmt(p.up) + ' m' : '—'),
           stat('down', 'D−', p.hasEle ? '▼ ' + fmt(p.down) + ' m' : '—')),
         h('div', { class: 'gs-route-stats gs-route-alt' },
-          stat('', 'Altitude min', p.hasEle ? fmt(Math.min.apply(null, p.ele)) + ' m' : '—'),
-          stat('', 'Altitude max', p.hasEle ? fmt(Math.max.apply(null, p.ele)) + ' m' : '—')),
-        it.project ? h('span', { class: 'gs-route-tag' }, o.projectLabel || 'Projet en cours de Plan') : null),
+          stat('', trad('Altitude min'), p.hasEle ? fmt(Math.min.apply(null, p.ele)) + ' m' : '—'),
+          stat('', trad('Altitude max'), p.hasEle ? fmt(Math.max.apply(null, p.ele)) + ' m' : '—')),
+        it.project ? h('span', { class: 'gs-route-tag' }, o.projectLabel || trad('Projet en cours de Plan')) : null),
       p.hasEle ? h('div', { class: 'gs-profile vignette-profil', 'aria-hidden': 'true' }, PYR.routeProfil.art(it, p)) : null);
       card.addEventListener('click', () => { if (vis.dataset.dragged === '1') { vis.dataset.dragged = ''; return; } o.onPick(it.id); });
       track.appendChild(card);
       views.push(is3d ? PYR.routeThumb.mount(vis, p) : PYR.routeThumb.mountMap(vis, p));
     }
     host.append(h('div', { class: 'gs-car' }, prev, track, next));
-    if (list.length && PYR.mapTile) host.append(h('p', { class: 'gs-attr' }, 'Fond de carte : ' + PYR.mapTile.attribution));
-    if (!list.length) host.appendChild(h('p', { class: 'hint gs-empty' }, o.emptyText || 'Aucun parcours pour le moment.'));
+    if (list.length && PYR.mapTile) host.append(h('p', { class: 'gs-attr' }, trad('Fond de carte : ') + PYR.mapTile.attribution));
+    if (!list.length) host.appendChild(h('p', { class: 'hint gs-empty' }, o.emptyText || trad('Aucun parcours pour le moment.')));
     // le carrousel n'est pas toujours affiché quand on le remplit (fenêtre fermée) : on le place dès qu'il a une taille
     const place = () => { settle(track, key, track.querySelector('[aria-selected="true"]')); arrows(); };
     place();
@@ -119,10 +119,10 @@
     const ang = (i) => -Math.PI / 2 + (i * 2 * Math.PI) / n;
     const pt = (i, v, rr) => [cx + Math.cos(ang(i)) * (rr || R) * v / 100, cy + Math.sin(ang(i)) * (rr || R) * v / 100];
     const poly = (vals) => vals.map((v, i) => pt(i, v).map((x) => x.toFixed(1)).join(',')).join(' ');
-    const svg = el('svg', { class: 'gs-radar', viewBox: `0 0 ${Wd} ${Hh}`, role: 'img', 'aria-label': 'Forces et faiblesses : ' + cats.map((c) => `${c.label} ${r.scores[c.id]}`).join(', ') });
+    const svg = el('svg', { class: 'gs-radar', viewBox: `0 0 ${Wd} ${Hh}`, role: 'img', 'aria-label': trad('Forces et faiblesses : ') + cats.map((c) => `${c.label} ${r.scores[c.id]}`).join(', ') });
     for (const ring of [25, 50, 75, 100]) el('polygon', { points: poly(cats.map(() => ring)), class: 'gr-ring' + (ring === 100 ? ' gr-out' : '') }, svg);
     cats.forEach((c, i) => { const [x, y] = pt(i, 100); el('line', { x1: cx, y1: cy, x2: x.toFixed(1), y2: y.toFixed(1), class: 'gr-axis' }, svg); });
-    el('polygon', { points: poly(cats.map((c) => PYR.riderRadar.REF[c.id])), class: 'gr-ref' }, svg).appendChild(Object.assign(document.createElementNS(NS, 'title'), { textContent: 'Moyenne de la catégorie' }));
+    el('polygon', { points: poly(cats.map((c) => PYR.riderRadar.REF[c.id])), class: 'gr-ref' }, svg).appendChild(Object.assign(document.createElementNS(NS, 'title'), { textContent: trad('Moyenne de la catégorie') }));
     el('polygon', { points: poly(cats.map((c) => r.scores[c.id])), class: 'gr-area' }, svg);
     cats.forEach((c, i) => {
       const [x, y] = pt(i, r.scores[c.id]), top = r.best[0] === c.id;
@@ -142,27 +142,27 @@
     const day = (y) => `${t.getFullYear() - y}-${p2(t.getMonth() + 1)}-${p2(t.getDate())}`;
     const inp = (id, label, attrs) => h('div', { class: 'field' }, h('label', { for: id }, label), h('input', Object.assign({ id }, attrs)));
     const err = h('p', { class: 'wz-warn', role: 'alert', hidden: true });
-    const name = inp('lp-name', 'Nom', { type: 'text', maxlength: '30', autocomplete: 'off', value: L.defaultAthleteName() });
-    const sex = h('select', { id: 'lp-sex' }, h('option', { value: 'm' }, 'Homme'), h('option', { value: 'f' }, 'Femme'));
+    const name = inp('lp-name', trad('Nom'), { type: 'text', maxlength: '30', autocomplete: 'off', value: L.defaultAthleteName() });
+    const sex = h('select', { id: 'lp-sex' }, h('option', { value: 'm' }, trad('Homme')), h('option', { value: 'f' }, trad('Femme')));
     const val = (id) => dlg.querySelector('#' + id).value;
     const form = h('form', { method: 'dialog', novalidate: true, class: 'gs-dlg-form',
       onsubmit: (e) => {
         e.preventDefault();
         const nm = val('lp-name').trim() || L.defaultAthleteName(), age = PYR.util.ageFrom(val('lp-birth'));
-        const bad = age === null ? 'Renseigne la date de naissance.' : age < 8 || age > 99 ? 'La date de naissance doit correspondre à un âge de 8 à 99 ans.'
-          : [['lp-weight', 'poids'], ['lp-height', 'taille'], ['lp-ftp', 'FTP']].map(([id, l]) => (val(id) === '' ? `Renseigne le ${l}.` : '')).find(Boolean);
+        const bad = age === null ? trad('Renseigne la date de naissance.') : age < 8 || age > 99 ? trad('La date de naissance doit correspondre à un âge de 8 à 99 ans.')
+          : [['lp-weight', 'poids'], ['lp-height', 'taille'], ['lp-ftp', 'FTP']].map(([id, l]) => (val(id) === '' ? trad`Renseigne le ${l}.` : '')).find(Boolean);
         if (bad) { err.textContent = bad; err.hidden = false; return; }
         dlg.close();
         fn({ name: nm, data: L.newAthlete({ name: nm, sex: val('lp-sex'), birthDate: val('lp-birth'), weight: val('lp-weight'), height: val('lp-height'), ftp: val('lp-ftp') }) });
       } },
-    h('h3', null, 'Ajouter un athlète'),
+    h('h3', null, trad('Ajouter un athlète')),
     name,
-    h('div', { class: 'grid2' }, h('div', { class: 'field' }, h('label', { for: 'lp-sex' }, 'Sexe (références de niveau)'), sex), inp('lp-birth', 'Date de naissance', { type: 'date', min: '1900-01-01', max: day(8), value: day(35) })),
-    h('div', { class: 'grid3' }, inp('lp-weight', 'Poids (kg)', { type: 'number', min: '25', max: '200', step: '0.1', value: '72' }), inp('lp-height', 'Taille (cm)', { type: 'number', min: '120', max: '230', step: '1', value: '178' }), inp('lp-ftp', 'FTP (W)', { type: 'number', min: '50', max: '600', step: '1', value: '250' })),
-    h('p', { class: 'hint' }, 'La puissance critique, le W′ et la courbe de puissance record se règlent ensuite dans Plan (page Athlète).'),
+    h('div', { class: 'grid2' }, h('div', { class: 'field' }, h('label', { for: 'lp-sex' }, trad('Sexe (références de niveau)')), sex), inp('lp-birth', trad('Date de naissance'), { type: 'date', min: '1900-01-01', max: day(8), value: day(35) })),
+    h('div', { class: 'grid3' }, inp('lp-weight', trad('Poids (kg)'), { type: 'number', min: '25', max: '200', step: '0.1', value: '72' }), inp('lp-height', trad('Taille (cm)'), { type: 'number', min: '120', max: '230', step: '1', value: '178' }), inp('lp-ftp', 'FTP (W)', { type: 'number', min: '50', max: '600', step: '1', value: '250' })),
+    h('p', { class: 'hint' }, trad('La puissance critique, le W′ et la courbe de puissance record se règlent ensuite dans Plan (page Athlète).')),
     err,
-    h('div', { class: 'modal-actions' }, h('button', { class: 'btn', type: 'button', onclick: () => dlg.close() }, 'Annuler'), h('button', { class: 'btn primary', type: 'submit' }, 'Ajouter à ma bibliothèque')));
-    const dlg = h('dialog', { class: 'modal gs-dlg', 'aria-label': 'Ajouter un athlète' }, form);
+    h('div', { class: 'modal-actions' }, h('button', { class: 'btn', type: 'button', onclick: () => dlg.close() }, trad('Annuler')), h('button', { class: 'btn primary', type: 'submit' }, trad('Ajouter à ma bibliothèque'))));
+    const dlg = h('dialog', { class: 'modal gs-dlg', 'aria-label': trad('Ajouter un athlète') }, form);
     dlg.addEventListener('close', () => dlg.remove());
     document.body.appendChild(dlg);
     dlg.showModal();
@@ -189,9 +189,9 @@
     D.clear(host);
     let view = viewPref(o.defaultView), car = null, pick = o.pick;
     const area = h('div', { class: 'gs-route-area' });
-    const seg = h('div', { class: 'seg-control gs-view', role: 'radiogroup', 'aria-label': 'Vue des parcours' },
+    const seg = h('div', { class: 'seg-control gs-view', role: 'radiogroup', 'aria-label': trad('Vue des parcours') },
       ['2d', '3d'].map((v) => h('button', { type: 'button', role: 'radio', dataset: { view: v }, 'aria-pressed': String(v === view),
-        title: v === '2d' ? 'Le tracé sur le fond de carte' : 'Le tracé en 3D, posé à son altitude : glisse pour le faire tourner', onclick: () => setView(v) }, v === '2d' ? '2D' : '3D')));
+        title: v === '2d' ? trad('Le tracé sur le fond de carte') : trad('Le tracé en 3D, posé à son altitude : glisse pour le faire tourner'), onclick: () => setView(v) }, v === '2d' ? '2D' : '3D')));
     host.append(h('div', { class: 'gs-add' }, seg), area);
     function draw() {
       if (car) car.destroy();

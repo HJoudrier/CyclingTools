@@ -2,6 +2,7 @@
 /* Virtual Ride 3D Réaliste — caméras du vélodrome, même interface que js/cameras.js (Director) : derrière le coureur, dans ses yeux, moto TV devant lui,
    centre de la piste (la caméra tourne sur elle-même et suit au téléobjectif), tribunes, câble au-dessus de la piste, réalisation automatique ; et deux plans que
    choisit la course : le vainqueur de face, la ligne d'arrivée, et la photo finish. Aucune ne traverse la piste ni la balustrade. */
+import { trad } from './langue.js';
 import * as THREE from 'three';
 import { Spring, Trauma, sway } from './camkit.js';
 import { Hand } from './camera-hand.js';
@@ -10,8 +11,8 @@ import { leanOf, plankOf } from './velodrome.js';
 import { RIM, WALK, DEEP, STEP, rimAt } from './velodrome-hall.js';
 
 export const TRACK_CAMERAS = [
-  { id: 'chase', name: 'Poursuite' }, { id: 'infield', name: 'Centre de la piste' }, { id: 'stands', name: 'Tribunes' }, { id: 'tv', name: 'De face' },
-  { id: 'cable', name: 'Caméra volante' }, { id: 'rider', name: 'Vue cycliste' }, { id: 'auto', name: 'Réalisation automatique' },
+  { id: 'chase', name: trad('Poursuite') }, { id: 'infield', name: trad('Centre de la piste') }, { id: 'stands', name: trad('Tribunes') }, { id: 'tv', name: trad('De face') },
+  { id: 'cable', name: trad('Caméra volante') }, { id: 'rider', name: trad('Vue cycliste') }, { id: 'auto', name: trad('Réalisation automatique') },
 ];
 const RIG = { chase: [21, 0.0012], infield: [60, 0.0012], stands: [48, 0.001], tv: [46, 0.0018], cable: [30, 0.0012], rider: [15, 0.0028], face: [52, 0.0016], line: [40, 0.001], photo: [50, 0] };
 const T = () => globalThis.PYR.velodrome, clamp = (v, a, b) => (v < a ? a : v > b ? b : v);

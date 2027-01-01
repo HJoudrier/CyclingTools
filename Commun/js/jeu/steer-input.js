@@ -18,21 +18,21 @@
 
   /** Boutons de la disposition standard → actions (b : indice du bouton). */
   const PAD_ACTIONS = [
-    { b: 0, act: 'follow', label: 'A : rester dans les roues' },
-    { b: 1, act: 'eat', label: 'B : manger' },
-    { b: 2, act: 'cover', label: 'X : suivre les attaques' },
-    { b: 3, act: 'front', label: 'Y : rouler en tête' },
-    { b: 4, act: 'prev', label: 'LB : coureur précédent' },
-    { b: 5, act: 'next', label: 'RB : coureur suivant' },
-    { b: 7, act: 'accel', label: 'RT : accélérer (appuie à répétition)' },
-    { b: 8, act: 'steer', label: 'View : trajectoire auto ↔ manuelle' },
-    { b: 9, act: 'menu', label: 'Menu : menu (pause)' },
-    { b: 10, act: 'attack', label: 'L3 : attaquer' },
-    { b: 11, act: 'camera', label: 'R3 : caméra' },
-    { b: 12, act: 'up', label: 'Croix ↑ : effort +5 %' },
-    { b: 13, act: 'down', label: 'Croix ↓ : effort −5 %' },
-    { b: 14, act: 'relay', label: 'Croix ← : prendre le relais' },
-    { b: 15, act: 'moveup', label: 'Croix → : remonter en tête' },
+    { b: 0, act: 'follow', label: trad('A : rester dans les roues') },
+    { b: 1, act: 'eat', label: trad('B : manger') },
+    { b: 2, act: 'cover', label: trad('X : suivre les attaques') },
+    { b: 3, act: 'front', label: trad('Y : rouler en tête') },
+    { b: 4, act: 'prev', label: trad('LB : coureur précédent') },
+    { b: 5, act: 'next', label: trad('RB : coureur suivant') },
+    { b: 7, act: 'accel', label: trad('RT : accélérer (appuie à répétition)') },
+    { b: 8, act: 'steer', label: trad('View : trajectoire auto ↔ manuelle') },
+    { b: 9, act: 'menu', label: trad('Menu : menu (pause)') },
+    { b: 10, act: 'attack', label: trad('L3 : attaquer') },
+    { b: 11, act: 'camera', label: trad('R3 : caméra') },
+    { b: 12, act: 'up', label: trad('Croix ↑ : effort +5 %') },
+    { b: 13, act: 'down', label: trad('Croix ↓ : effort −5 %') },
+    { b: 14, act: 'relay', label: trad('Croix ← : prendre le relais') },
+    { b: 15, act: 'moveup', label: trad('Croix → : remonter en tête') },
   ];
 
   const I = {

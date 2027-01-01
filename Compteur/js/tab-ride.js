@@ -17,10 +17,10 @@
   const SAVE_EVERY = 15;                    // s : sauvegarde de la sortie en cours
   const SPEEDS = [1, 5, 10, 20, 50];        // vitesses du mode démo
   const KEEP_MS = 90000;                    // ms : mesures des capteurs gardées en attendant leur seconde
-  const MIXES = [['', 'Aucun'], ['water', 'Eau'], ['hypo', 'Hypotonique'], ['iso', 'Énergétique'], ['hyper', 'Hypertonique']];
-  const SLOT_LABEL = ['Bidon 1', 'Bidon 2', 'Bidon 3', 'Camelback'];
-  const FOOD_LABEL = { gel: 'Gel double source', gelglu: 'Gel glucose', gelplus: 'Gel haute dose', gelcaf: 'Gel caféiné', bar: 'Barre', barmini: 'Mini-barre' };
-  const SENS_LABEL = { low: 'Faible', normal: 'Normale', high: 'Forte' };
+  const MIXES = [['', trad('Aucun')], ['water', trad('Eau')], ['hypo', trad('Hypotonique')], ['iso', trad('Énergétique')], ['hyper', trad('Hypertonique')]];
+  const SLOT_LABEL = [trad('Bidon 1'), trad('Bidon 2'), trad('Bidon 3'), trad('Camelback')];
+  const FOOD_LABEL = { gel: trad('Gel double source'), gelglu: trad('Gel glucose'), gelplus: trad('Gel haute dose'), gelcaf: trad('Gel caféiné'), bar: trad('Barre'), barmini: trad('Mini-barre') };
+  const SENS_LABEL = { low: trad('Faible'), normal: trad('Normale'), high: trad('Forte') };
   /** Fonds de carte proposés dans les réglages (ceux de la page Parcours) et fond choisi pour le compteur (OpenStreetMap par défaut). */
   const baseOptions = () => PYR.map.baseSpecs.map((b) => [b.id, b.label]);
   const baseMapId = () => { const id = cfg().baseMap; return PYR.map.baseSpecs.some((b) => b.id === id) ? id : 'osm'; };
@@ -30,7 +30,7 @@
     if (run.mapOn && PYR.map.setBase) PYR.map.setBase(baseMapId(), { temp: true });
     if (V.mapCard && !V.mapCard.hidden) renderPrepMap();
   }
-  const POWER_VIEWS =[['gauge', 'Jauge (ligne et intervalle)'], ['dial', 'Cadran']];
+  const POWER_VIEWS =[['gauge', trad('Jauge (ligne et intervalle)')], ['dial', trad('Cadran')]];
 
   const V = {};                             // éléments du DOM
   const run = {
@@ -128,17 +128,17 @@
     V.planBtn.disabled = true; V.planProg.hidden = false;
     const seen = (f) => { V.planFill.style.width = Math.round(f * 100) + '%'; V.R.progress(f); };
     seen(0.02);
-    setTxt(V.planBtn, 'Calcul en cours…');
+    setTxt(V.planBtn, trad('Calcul en cours…'));
     renderPrep();
     await U.sleep(20);
     try {
       const res = await PYR.optimizer.optimize(inputs, (f) => seen(Math.max(0.02, f)));
       if (!res.ok) { D.toast(res.error, 'error'); return; }
       savePlan(R.planFromResult(res, inputs.course.length, planRef(inputs.athlete, inputs.margin)), 'ride');
-      D.toast(`Plan calculé en ${U.fmt(res.elapsedMs / 1000, 1)} s : ${U.fmtDuration(res.tFinish)}.`);
+      D.toast(trad`Plan calculé en ${U.fmt(res.elapsedMs / 1000, 1)} s : ${U.fmtDuration(res.tFinish)}.`);
     } catch (e) {
       console.error(e);
-      D.toast('Erreur pendant le calcul : ' + e.message, 'error');
+      D.toast(trad('Erreur pendant le calcul : ') + e.message, 'error');
     } finally {
       run.busy = false; V.planBtn.disabled = false; V.R.progress(null);
       setTimeout(() => { V.planProg.hidden = true; }, 400);
@@ -169,7 +169,7 @@
    * on.change(v) quand on relâche (ou après une touche du clavier).
    */
   function sliderEl(value, min, max, step, fmt, on) {
-    const r = h('input', { type: 'range', min, max, step, 'aria-label': 'Durée de la moyenne (s)' });
+    const r = h('input', { type: 'range', min, max, step, 'aria-label': trad('Durée de la moyenne (s)') });
     r.value = value;
     const lbl = h('span', { class: 'val' }, fmt(Number(value)));
     r.addEventListener('input', () => { lbl.textContent = fmt(Number(r.value)); if (on.input) on.input(Number(r.value)); });
@@ -188,7 +188,7 @@
    * l'un change l'autre. after(v) est appelée avec la nouvelle valeur.
    */
   function marginEl(after) {
-    const n = h('input', { type: 'number', min: 10, max: 300, step: 1, inputmode: 'decimal', 'aria-label': 'Forme du plan (% de mes capacités)' });
+    const n = h('input', { type: 'number', min: 10, max: 300, step: 1, inputmode: 'decimal', 'aria-label': trad('Forme du plan (% de mes capacités)') });
     n.value = store.state.perf.formPct;
     n.addEventListener('change', () => {
       const v = Math.min(300, Math.max(10, Number(n.value) || 100));
@@ -215,103 +215,103 @@
 
     // une sortie interrompue : au-dessus de la ligne
     V.resumeTxt = h('p', null);
-    V.resume = h('div', { class: 'bloc mis rl-reprise', role: 'status' }, h('div', null, h('b', { class: 'rl-titre' }, 'Une sortie t’attend'), V.resumeTxt),
+    V.resume = h('div', { class: 'bloc mis rl-reprise', role: 'status' }, h('div', null, h('b', { class: 'rl-titre' }, trad('Une sortie t’attend')), V.resumeTxt),
       h('div', { class: 'rd-btns' },
-        h('button', { class: 'btn primary', type: 'button', onclick: () => resumeSession() }, 'Reprendre'),
-        h('button', { class: 'btn', type: 'button', onclick: () => D.modal({ title: 'Abandonner cette sortie ?', body: [h('p', null, 'Ce qui a été enregistré sera effacé.')], actions: [{ label: 'La garder' }, { label: 'Abandonner', primary: true, onClick: () => { clearSaved(); renderPrep(); } }] }) }, 'Abandonner')));
+        h('button', { class: 'btn primary', type: 'button', onclick: () => resumeSession() }, trad('Reprendre')),
+        h('button', { class: 'btn', type: 'button', onclick: () => D.modal({ title: trad('Abandonner cette sortie ?'), body: [h('p', null, trad('Ce qui a été enregistré sera effacé.'))], actions: [{ label: trad('La garder') }, { label: trad('Abandonner'), primary: true, onClick: () => { clearSaved(); renderPrep(); } }] }) }, trad('Abandonner'))));
 
     // ---------- parcours : ceux de la bibliothèque, puis celui qui est choisi, avec ses sprints et ses côtes classées
     V.pickRoutes = h('div', { class: 'gs-pick-routes' });
-    V.routeLine = h('p', { class: 'rappel', hidden: true }, 'Tu es dans une partie : le parcours est le sien. Quitte la partie pour en changer.');
+    V.routeLine = h('p', { class: 'rappel', hidden: true }, trad('Tu es dans une partie : le parcours est le sien. Quitte la partie pour en changer.'));
     V.pmapBox = h('div', { class: 'rd-pmap' });
     V.mapCard = h('div', { class: 'rd-pblock' }, V.pmapBox);
-    V.pprof = h('canvas', { class: 'rd-pprof', role: 'img', 'aria-label': 'Profil du parcours, avec ses sprints et ses côtes classées' });
-    V.pprofAuto = h('button', { class: 'btn', type: 'button', onclick: () => autoCheckpoints() }, 'Placer sprints et côtes');
+    V.pprof = h('canvas', { class: 'rd-pprof', role: 'img', 'aria-label': trad('Profil du parcours, avec ses sprints et ses côtes classées') });
+    V.pprofAuto = h('button', { class: 'btn', type: 'button', onclick: () => autoCheckpoints() }, trad('Placer sprints et côtes'));
     V.upLine = h('p', { class: 'rd-line' });
     V.pprofCard = h('div', { class: 'rd-pblock' }, V.upLine, V.pprof, h('div', { class: 'rd-btns' }, V.pprofAuto));
-    V.routeCard = h('section', { class: 'bloc rl-choisi', 'aria-label': 'Le parcours choisi' }, V.pprofCard, V.mapCard);
+    V.routeCard = h('section', { class: 'bloc rl-choisi', 'aria-label': trad('Le parcours choisi') }, V.pprofCard, V.mapCard);
     V.cloudLine = h('p', { class: 'rd-note' });
-    V.cloudBtn = h('button', { class: 'btn', type: 'button', onclick: () => cloudAction() }, 'Actualiser');
+    V.cloudBtn = h('button', { class: 'btn', type: 'button', onclick: () => cloudAction() }, trad('Actualiser'));
     V.cloudCard = h('section', { class: 'bloc rl-nuage' }, V.cloudLine, V.cloudBtn);
-    const parcours = page('large', V.routeLine, V.pickRoutes, V.routeCard, h('div', { class: 'ligne' }, linkTo('Modifier mes parcours', 'Editeur/index.html#parcours')), V.cloudCard);
+    const parcours = page('large', V.routeLine, V.pickRoutes, V.routeCard, h('div', { class: 'ligne' }, linkTo(trad('Modifier mes parcours'), 'Editeur/index.html#parcours')), V.cloudCard);
 
     // ---------- vélo et tenue
     const velo = V.gear = page('sobre');
 
     // ---------- plan
-    V.fTime = figure('Temps'); V.fSpeed = figure('Vitesse'); V.fPow = figure('Puissance');
+    V.fTime = figure(trad('Temps')); V.fSpeed = figure(trad('Vitesse')); V.fPow = figure(trad('Puissance'));
     V.planStats = h('div', { class: 'rl-chiffres' }, V.fTime.el, V.fSpeed.el, V.fPow.el);
-    V.planLine = h('p', null, 'Pas encore de plan. Il donne la puissance à tenir sur chaque tronçon pour aller au bout le plus vite possible.');
+    V.planLine = h('p', null, trad('Pas encore de plan. Il donne la puissance à tenir sur chaque tronçon pour aller au bout le plus vite possible.'));
     V.planWarn = h('p', { class: 'rappel', hidden: true });
-    V.planBtn = h('button', { class: 'btn primary', type: 'button', onclick: () => computePlan() }, 'Calculer le plan');
-    V.perfBtn = h('button', { class: 'btn', type: 'button', onclick: () => { adoptPerfPlan(true); renderPrep(); D.toast('Plan repris.'); } }, 'Reprendre le plan de la page Stratégie');
+    V.planBtn = h('button', { class: 'btn primary', type: 'button', onclick: () => computePlan() }, trad('Calculer le plan'));
+    V.perfBtn = h('button', { class: 'btn', type: 'button', onclick: () => { adoptPerfPlan(true); renderPrep(); D.toast(trad('Plan repris.')); } }, trad('Reprendre le plan de la page Stratégie'));
     V.planFill = h('div', { class: 'progress-fill' });
     V.planProg = h('div', { class: 'progress', hidden: true }, V.planFill);
     V.segTable = h('table', { class: 'rd-table' });
-    V.segDetails = h('details', { class: 'rd-details' }, h('summary', null, 'Voir les tronçons du plan'), h('div', { class: 'rd-scroll-x' }, V.segTable));
+    V.segDetails = h('details', { class: 'rd-details' }, h('summary', null, trad('Voir les tronçons du plan')), h('div', { class: 'rd-scroll-x' }, V.segTable));
     V.margin = marginEl();
-    V.formRef = selectEl([['athlete', 'Profil de l\'athlète à 100 %'], ['form', 'Profil ajusté à la forme']], store.state.perf.formRef, (v) => store.set('perf.formRef', v));
-    V.formRefRow = rowEl('W′bal et temps tenable sur', V.formRef);
+    V.formRef = selectEl([['athlete', trad('Profil de l\'athlète à 100 %')], ['form', trad('Profil ajusté à la forme')]], store.state.perf.formRef, (v) => store.set('perf.formRef', v));
+    V.formRefRow = rowEl(trad('W′bal et temps tenable sur'), V.formRef);
     V.formRefRow.hidden = true;
     const plan = page('sobre',
       bloc(null, V.planStats, V.planLine, V.planWarn, h('div', { class: 'rd-btns' }, V.planBtn, V.perfBtn), V.planProg),
-      bloc('Ta forme du jour', h('p', { class: 'rd-note' }, '100 % : tout ce dont ton profil te dit capable. Baisse-la pour garder de la marge.'), rowEl('Part de mes capacités', h('span', { class: 'rd-inline' }, V.margin, ' %')), V.formRefRow),
-      V.segDetails, linkTo('Régler la stratégie au détail', 'PaceYourRide/pacing.html'));
+      bloc(trad('Ta forme du jour'), h('p', { class: 'rd-note' }, trad('100 % : tout ce dont ton profil te dit capable. Baisse-la pour garder de la marge.')), rowEl(trad('Part de mes capacités'), h('span', { class: 'rd-inline' }, V.margin, ' %')), V.formRefRow),
+      V.segDetails, linkTo(trad('Régler la stratégie au détail'), 'PaceYourRide/pacing.html'));
 
     // ---------- défi contre des coureurs virtuels : réglages du mode jeu (nombre, niveau) et points de passage du parcours
     V.mixSum = h('p', null);
     V.mixWarn = h('p', { class: 'rappel', hidden: true });
-    V.mixAuto = h('button', { class: 'btn', type: 'button', onclick: () => autoCheckpoints() }, 'Placer sprints et côtes');
-    const defi = page('sobre', bloc(null, checkEl('Rouler contre des coureurs virtuels', c.mixed, (v) => { store.set('ride.cfg.mixed', v); renderPrep(); }),
-      h('p', { class: 'rd-note' }, 'Ils partent quand tu franchis la ligne. Tu vois ton classement et leur position sur la carte ; personne n\'abrite personne.'), V.mixSum, V.mixWarn, h('div', { class: 'rd-btns' }, V.mixAuto)));
+    V.mixAuto = h('button', { class: 'btn', type: 'button', onclick: () => autoCheckpoints() }, trad('Placer sprints et côtes'));
+    const defi = page('sobre', bloc(null, checkEl(trad('Rouler contre des coureurs virtuels'), c.mixed, (v) => { store.set('ride.cfg.mixed', v); renderPrep(); }),
+      h('p', { class: 'rd-note' }, trad('Ils partent quand tu franchis la ligne. Tu vois ton classement et leur position sur la carte ; personne n\'abrite personne.')), V.mixSum, V.mixWarn, h('div', { class: 'rd-btns' }, V.mixAuto)));
 
     // ---------- capteurs
     V.sens = sensorPanel();
     V.sens.keep = true;
     V.pwrNote = Sx.power.supported
-      ? h('details', { class: 'rd-details' }, h('summary', null, 'Mon capteur n\'apparaît pas'), h('ul', { class: 'rl-liste' },
-        h('li', null, 'Réveille-le : quelques tours de pédale.'), h('li', null, 'Coupe-le sur ton autre compteur : il ne se connecte qu\'à un appareil à la fois.'),
-        h('li', null, '« Autre appareil… » liste tout ce qui émet en Bluetooth.'), h('li', null, 'L\'ANT+ n\'est pas accessible depuis un navigateur ; la plupart des capteurs parlent aussi le Bluetooth.')))
-      : h('p', { class: 'rd-note' }, 'Ce navigateur n\'a pas de Bluetooth : la puissance sera estimée d\'après la vitesse et la pente (moins précis). Sur iPhone, le navigateur Bluefy permet le Bluetooth ; sur Android, Chrome.');
+      ? h('details', { class: 'rd-details' }, h('summary', null, trad('Mon capteur n\'apparaît pas')), h('ul', { class: 'rl-liste' },
+        h('li', null, trad('Réveille-le : quelques tours de pédale.')), h('li', null, trad('Coupe-le sur ton autre compteur : il ne se connecte qu\'à un appareil à la fois.')),
+        h('li', null, trad('« Autre appareil… » liste tout ce qui émet en Bluetooth.')), h('li', null, trad('L\'ANT+ n\'est pas accessible depuis un navigateur ; la plupart des capteurs parlent aussi le Bluetooth.'))))
+      : h('p', { class: 'rd-note' }, trad('Ce navigateur n\'a pas de Bluetooth : la puissance sera estimée d\'après la vitesse et la pente (moins précis). Sur iPhone, le navigateur Bluefy permet le Bluetooth ; sur Android, Chrome.'));
     const dm = rs.demo;
-    V.demoChk = checkEl('Un cycliste simulé roule à ta place', false, setDemo);
+    V.demoChk = checkEl(trad('Un cycliste simulé roule à ta place'), false, setDemo);
     V.replayFile = h('input', { type: 'file', accept: '.gpx,.tcx,.fit,application/gpx+xml,application/xml,text/xml,application/octet-stream', hidden: true, onchange: onReplayFile });
-    V.replayPick = h('button', { class: 'btn', type: 'button', onclick: () => V.replayFile.click() }, 'Choisir une sortie…');
-    V.replayClear = h('button', { class: 'btn', type: 'button', hidden: true, onclick: () => { run.replayAct = null; run.replayName = ''; run.replayInfo = null; renderReplay(); renderPrep(); } }, 'Retirer');
+    V.replayPick = h('button', { class: 'btn', type: 'button', onclick: () => V.replayFile.click() }, trad('Choisir une sortie…'));
+    V.replayClear = h('button', { class: 'btn', type: 'button', hidden: true, onclick: () => { run.replayAct = null; run.replayName = ''; run.replayInfo = null; renderReplay(); renderPrep(); } }, trad('Retirer'));
     V.replaySt = h('p', { class: 'rd-note' });
-    V.biasRow = rowEl('Il suit la consigne à', h('span', { class: 'rd-inline' }, numEl(dm.bias, -40, 40, 1, (v) => store.set('ride.demo.bias', v)), ' % près'));
+    V.biasRow = rowEl(trad('Il suit la consigne à'), h('span', { class: 'rd-inline' }, numEl(dm.bias, -40, 40, 1, (v) => store.set('ride.demo.bias', v)), trad(' % près')));
     V.demoOpts = h('div', { class: 'rd-demo-opts', hidden: true },
-      rowEl('Vitesse du temps', selectEl(SPEEDS.map((x) => [x, '×' + x]), dm.speed, (v) => store.set('ride.demo.speed', Number(v)))), V.biasRow,
-      rowEl('Rejouer une sortie enregistrée', V.replayPick, V.replayClear, V.replayFile), V.replaySt);
+      rowEl(trad('Vitesse du temps'), selectEl(SPEEDS.map((x) => [x, '×' + x]), dm.speed, (v) => store.set('ride.demo.speed', Number(v)))), V.biasRow,
+      rowEl(trad('Rejouer une sortie enregistrée'), V.replayPick, V.replayClear, V.replayFile), V.replaySt);
     renderReplay();
     const capteurs = page('sobre',
       bloc(null, V.sens.gps), bloc(null, ...V.sens.pwr, V.pwrNote, V.sens.avg, V.sens.alt), bloc(null, ...V.sens.hr),
-      bloc('Mode démo', V.demoChk, V.demoOpts));
+      bloc(trad('Mode démo'), V.demoChk, V.demoOpts));
 
     // ---------- ravitaillement
     V.kitBox = h('div', { class: 'rd-kit' });
     V.nutSum = h('div', { class: 'rd-nutsum' });
     V.nutList = h('ol', { class: 'rd-events' });
-    const ravito = page('sobre', bloc('Ce qu\'il te faut', V.nutSum, h('details', { class: 'rd-details' }, h('summary', null, 'Voir le calendrier prévu'), V.nutList)), bloc('Ce que tu emportes', V.kitBox));
+    const ravito = page('sobre', bloc(trad('Ce qu\'il te faut'), V.nutSum, h('details', { class: 'rd-details' }, h('summary', null, trad('Voir le calendrier prévu')), V.nutList)), bloc(trad('Ce que tu emportes'), V.kitBox));
 
     // ---------- alertes et écran
     const ecran = page('sobre',
-      bloc('Alertes',
-        checkEl('Bips', c.sound, (v) => { store.set('ride.cfg.sound', v); if (v) Sx.alerts.unlock(); renderPrep(); }),
+      bloc(trad('Alertes'),
+        checkEl(trad('Bips'), c.sound, (v) => { store.set('ride.cfg.sound', v); if (v) Sx.alerts.unlock(); renderPrep(); }),
         checkEl('Vibrations', c.vibrate, (v) => { store.set('ride.cfg.vibrate', v); renderPrep(); }),
-        checkEl('Voix', c.voice, (v) => { store.set('ride.cfg.voice', v); if (v) { Sx.alerts.unlock(); Sx.alerts.speak('Voix activée'); } renderPrep(); }),
-        rowEl('Annoncer un changement de consigne', selectEl([[0, 'jamais'], [5, '5 s avant'], [10, '10 s avant'], [15, '15 s avant'], [20, '20 s avant']], c.lookahead, (v) => store.set('ride.cfg.lookahead', Number(v))))),
-      bloc('Plan en route',
-        checkEl('Recalculer le plan automatiquement', c.auto, (v) => { store.set('ride.cfg.auto', v); renderPrep(); }),
-        rowEl('Sensibilité du recalcul', selectEl(Object.entries(SENS_LABEL), c.sens, (v) => store.set('ride.cfg.sens', v))),
-        rowEl('Lissage de l\'écart', selectEl([[5, '5 s'], [8, '8 s'], [12, '12 s'], [20, '20 s']], c.gapTau, (v) => store.set('ride.cfg.gapTau', Number(v)))),
-        rowEl('Mises à jour météo', selectEl([[5, 'toutes les 5 min'], [15, 'toutes les 15 min'], [30, 'toutes les 30 min'], [60, 'toutes les 60 min']], c.weatherMin, (v) => { store.set('ride.cfg.weatherMin', Number(v)); })),
+        checkEl(trad('Voix'), c.voice, (v) => { store.set('ride.cfg.voice', v); if (v) { Sx.alerts.unlock(); Sx.alerts.speak(trad('Voix activée')); } renderPrep(); }),
+        rowEl(trad('Annoncer un changement de consigne'), selectEl([[0, trad('jamais')], [5, trad('5 s avant')], [10, trad('10 s avant')], [15, trad('15 s avant')], [20, trad('20 s avant')]], c.lookahead, (v) => store.set('ride.cfg.lookahead', Number(v))))),
+      bloc(trad('Plan en route'),
+        checkEl(trad('Recalculer le plan automatiquement'), c.auto, (v) => { store.set('ride.cfg.auto', v); renderPrep(); }),
+        rowEl(trad('Sensibilité du recalcul'), selectEl(Object.entries(SENS_LABEL), c.sens, (v) => store.set('ride.cfg.sens', v))),
+        rowEl(trad('Lissage de l\'écart'), selectEl([[5, '5 s'], [8, '8 s'], [12, '12 s'], [20, '20 s']], c.gapTau, (v) => store.set('ride.cfg.gapTau', Number(v)))),
+        rowEl(trad('Mises à jour météo'), selectEl([[5, trad('toutes les 5 min')], [15, trad('toutes les 15 min')], [30, trad('toutes les 30 min')], [60, trad('toutes les 60 min')]], c.weatherMin, (v) => { store.set('ride.cfg.weatherMin', Number(v)); })),
         // réserves du modèle physiologique (carte athlète de la page Athlète) : glycogène par fibres, glycémie, température, eau, FC prévue
-        checkEl('Modèle physiologique (carte athlète)', c.physio !== false, (v) => store.set('ride.cfg.physio', v))),
-      bloc('Écran',
-        rowEl('Consigne de puissance', selectEl(POWER_VIEWS, c.powerView === 'dial' ? 'dial' : 'gauge', (v) => store.set('ride.cfg.powerView', v))),
-        rowEl('Fond de carte', selectEl(baseOptions(), baseMapId(), (v) => setBaseMap(v))),
-        checkEl('Profil d\'élévation sur la carte', c.mapProfile, (v) => store.set('ride.cfg.mapProfile', v))));
+        checkEl(trad('Modèle physiologique (carte athlète)'), c.physio !== false, (v) => store.set('ride.cfg.physio', v))),
+      bloc(trad('Écran'),
+        rowEl(trad('Consigne de puissance'), selectEl(POWER_VIEWS, c.powerView === 'dial' ? 'dial' : 'gauge', (v) => store.set('ride.cfg.powerView', v))),
+        rowEl(trad('Fond de carte'), selectEl(baseOptions(), baseMapId(), (v) => setBaseMap(v))),
+        checkEl(trad('Profil d\'élévation sur la carte'), c.mapProfile, (v) => store.set('ride.cfg.mapProfile', v))));
 
     // ---------- partie en direct (live.js remplit #live-box)
     V.liveBox = h('div', { id: 'live-box' });
@@ -320,14 +320,14 @@
     V.R = PYR.rouler({
       steps, next: nextStep, profile: () => store.profile, checkpoints: () => store.state.checkpoints || [], athletes: athletePage,
       pages: {
-        parcours: { title: 'Choisis ton parcours', say: 'Celui que tu vas rouler.', box: parcours, shown: () => { renderRoutes(); renderPrepMap(); renderPrepProfile(); } },
-        velo: { title: 'Ton vélo et ta tenue', say: 'Ils comptent dans le plan : poids, pneus et prise à l’air.', box: velo },
-        plan: { title: 'Ton plan', say: 'La puissance à tenir, tronçon par tronçon.', box: plan },
-        ravito: { title: 'Ton ravitaillement', say: 'Le compteur te dit quand manger et quand boire.', box: ravito },
-        capteurs: { title: 'Tes capteurs', say: 'Le GPS suffit pour partir. Un capteur de puissance rend tout plus précis.', box: capteurs, shown: () => renderSensors() },
-        defi: { title: 'Un défi', say: 'Des coureurs de ton niveau, sur la même route que toi.', box: defi },
-        partie: { title: 'Une partie en direct', say: 'Roule en même temps que d’autres joueurs, chacun chez soi ou dehors.', box: partie },
-        ecran: { title: 'Alertes et écran', say: 'Ce que le compteur te dit, et comment.', box: ecran },
+        parcours: { title: trad('Choisis ton parcours'), say: trad('Celui que tu vas rouler.'), box: parcours, shown: () => { renderRoutes(); renderPrepMap(); renderPrepProfile(); } },
+        velo: { title: trad('Ton vélo et ta tenue'), say: trad('Ils comptent dans le plan : poids, pneus et prise à l’air.'), box: velo },
+        plan: { title: trad('Ton plan'), say: trad('La puissance à tenir, tronçon par tronçon.'), box: plan },
+        ravito: { title: trad('Ton ravitaillement'), say: trad('Le compteur te dit quand manger et quand boire.'), box: ravito },
+        capteurs: { title: trad('Tes capteurs'), say: trad('Le GPS suffit pour partir. Un capteur de puissance rend tout plus précis.'), box: capteurs, shown: () => renderSensors() },
+        defi: { title: trad('Un défi'), say: trad('Des coureurs de ton niveau, sur la même route que toi.'), box: defi },
+        partie: { title: trad('Une partie en direct'), say: trad('Roule en même temps que d’autres joueurs, chacun chez soi ou dehors.'), box: partie },
+        ecran: { title: trad('Alertes et écran'), say: trad('Ce que le compteur te dit, et comment.'), box: ecran },
       },
     });
     buildKit();
@@ -350,54 +350,54 @@
   const STEP = {
     parcours() {
       const p = store.profile, st = store.state;
-      if (!p) return { label: 'Parcours', name: 'Aucun parcours', say: 'À choisir pour partir', icon: 'route', todo: true };
-      return { label: 'Parcours', name: (st.route && st.route.name) || 'Parcours sans nom', say: `${km(p.length)} km, ${U.fmt((p.stats || {}).up || 0)} m à grimper` + (inGame() ? ', celui de la partie' : ''), route: p };
+      if (!p) return { label: trad('Parcours'), name: trad('Aucun parcours'), say: trad('À choisir pour partir'), icon: 'route', todo: true };
+      return { label: trad('Parcours'), name: (st.route && st.route.name) || trad('Parcours sans nom'), say: trad`${km(p.length)} km, ${U.fmt((p.stats || {}).up || 0)} m à grimper` + (inGame() ? trad(', celui de la partie') : ''), route: p };
     },
     athlete() {
-      const r = store.state.rider, on = !!chosen('athlete'), name = on ? r.name || 'Athlète sans nom' : 'Profil par défaut';
-      return { label: 'Athlète', name, say: `${U.fmt(Number(r.weight) || 72, Number(r.weight) % 1 ? 1 : 0)} kg, ${U.fmt(Number(r.ftp) || 250)} W au seuil`, letters: on ? initials(name) : 'Toi', photoSrc: r.avatar, photo: !r.avatar && PYR.athletes.known(name) ? name : '', face: true, todo: !on };
+      const r = store.state.rider, on = !!chosen('athlete'), name = on ? r.name || trad('Athlète sans nom') : trad('Profil par défaut');
+      return { label: trad('Athlète'), name, say: trad`${U.fmt(Number(r.weight) || 72, Number(r.weight) % 1 ? 1 : 0)} kg, ${U.fmt(Number(r.ftp) || 250)} W au seuil`, letters: on ? initials(name) : trad('Toi'), photoSrc: r.avatar, photo: !r.avatar && PYR.athletes.known(name) ? name : '', face: true, todo: !on };
     },
     velo() {
       const st = store.state, frame = Kit.PARTS.find((x) => x.id === 'frame'), o = Kit.options(frame).find((x) => Kit.isOn(st, x));
       const of = (kind) => { const pick = pickOf()[kind], it = pick === 'none' ? null : LC.find(kind, LC.pickId(kind, pick)); return it ? bare(it.name) : ''; };
-      return { label: 'Vélo et tenue', name: of('bike') || (o ? o.name : 'Vélo par défaut'), say: [`${U.fmt(Number(st.bike.weight) || 0, 1)} kg`, of('outfit')].filter(Boolean).join(', '),
+      return { label: trad('Vélo et tenue'), name: of('bike') || (o ? o.name : trad('Vélo par défaut')), say: [`${U.fmt(Number(st.bike.weight) || 0, 1)} kg`, of('outfit')].filter(Boolean).join(', '),
         img: o ? PYR.gearArt.thumb(o.cat, o.id, { sex: st.rider.sex }) : '', icon: o ? '' : 'velo', clair: !!o };
     },
     plan() {
       const state = planState();
-      if (state === 'none') return { label: 'Plan', name: run.busy ? 'Calcul en cours…' : 'À calculer', say: 'La puissance à tenir', icon: 'plan', todo: true };
+      if (state === 'none') return { label: 'Plan', name: run.busy ? trad('Calcul en cours…') : trad('À calculer'), say: trad('La puissance à tenir'), icon: 'plan', todo: true };
       const f = planFigures(run.plan);
-      return { label: 'Plan', name: state === 'ok' ? f.time : 'À recalculer', say: state === 'ok' ? `${f.speed}, ${f.pow}` : 'Quelque chose a changé depuis', icon: 'plan', todo: state !== 'ok' };
+      return { label: 'Plan', name: state === 'ok' ? f.time : trad('À recalculer'), say: state === 'ok' ? `${f.speed}, ${f.pow}` : trad('Quelque chose a changé depuis'), icon: 'plan', todo: state !== 'ok' };
     },
     ravito() {
       const k = store.state.ride.kit, drinks = k.slots.filter(Boolean).length, foods = Object.values(k.items).reduce((a, b) => a + (Number(b) || 0), 0), nut = run.plan && run.nutPreview;
-      const say = `${many(drinks, 'bidon')}, ${many(foods, 'ravito')}`;
-      return { label: 'Ravitaillement', name: !nut ? 'Ce que tu emportes' : nut.mode === 'none' ? 'De l’eau suffit' : `${nut.carbsPerH} g par heure`, say: say + (nut && nut.warnings.length ? ' : il en manque' : ''), icon: 'gourde', todo: !!(nut && nut.warnings.length) };
+      const say = `${many(drinks, trad('bidon'))}, ${many(foods, trad('ravito'))}`;
+      return { label: trad('Ravitaillement'), name: !nut ? trad('Ce que tu emportes') : nut.mode === 'none' ? trad('De l’eau suffit') : trad`${nut.carbsPerH} g par heure`, say: say + (nut && nut.warnings.length ? trad(' : il en manque') : ''), icon: 'gourde', todo: !!(nut && nut.warnings.length) };
     },
     capteurs() {
       const pw = Sx.power.state === 'on', demo = demoOn();
-      return { label: 'Capteurs', name: demo ? 'Mode démo' : run.gpsOn ? run.lastFix ? 'GPS actif' : 'GPS : recherche…' : 'GPS coupé', say: demo ? 'Rien n’est mesuré' : pw ? Sx.power.name || 'Puissance connectée' : 'Puissance estimée', icon: 'capteur', todo: !demo && !run.gpsOn };
+      return { label: trad('Capteurs'), name: demo ? trad('Mode démo') : run.gpsOn ? run.lastFix ? 'GPS actif' : 'GPS : recherche…' : trad('GPS coupé'), say: demo ? trad('Rien n’est mesuré') : pw ? Sx.power.name || trad('Puissance connectée') : trad('Puissance estimée'), icon: 'capteur', todo: !demo && !run.gpsOn };
     },
-    defi() { const on = !!cfg().mixed, n = botCount(); return { label: 'Défi', name: on ? many(n, 'adversaire') : 'Sans adversaire', say: on ? 'Virtuels, sur ta route' : 'Coureurs virtuels', icon: 'defi', libre: !on }; },
-    partie() { const on = inGame(); return { label: 'Partie en direct', name: on ? 'Partie rejointe' : 'Tu roules seul', say: on ? 'Départ avec les autres' : 'Avec d’autres joueurs', icon: 'partie', libre: !on }; },
-    ecran() { const c = cfg(), l = [c.sound && 'bips', c.vibrate && 'vibrations', c.voice && 'voix'].filter(Boolean).join(', '); return { label: 'Alertes et écran', name: l ? l[0].toUpperCase() + l.slice(1) : 'Silencieux', say: c.auto ? 'Plan recalculé en route' : 'Plan figé', icon: 'cloche' }; },
+    defi() { const on = !!cfg().mixed, n = botCount(); return { label: trad('Défi'), name: on ? many(n, trad('adversaire')) : trad('Sans adversaire'), say: on ? trad('Virtuels, sur ta route') : trad('Coureurs virtuels'), icon: 'defi', libre: !on }; },
+    partie() { const on = inGame(); return { label: trad('Partie en direct'), name: on ? trad('Partie rejointe') : trad('Tu roules seul'), say: on ? trad('Départ avec les autres') : trad('Avec d’autres joueurs'), icon: 'partie', libre: !on }; },
+    ecran() { const c = cfg(), l = [c.sound && trad('bips'), c.vibrate && trad('vibrations'), c.voice && trad('voix')].filter(Boolean).join(', '); return { label: trad('Alertes et écran'), name: l ? l[0].toUpperCase() + l.slice(1) : trad('Silencieux'), say: c.auto ? trad('Plan recalculé en route') : trad('Plan figé'), icon: 'cloche' }; },
   };
   function steps() {
     const of = (k) => Object.assign(STEP[k](), { id: k });
-    return [of('parcours'), of('athlete'), of('velo'), { voies: [{ label: 'Pour partir', steps: ['plan', 'ravito', 'capteurs'].map(of) }, { label: 'Si tu veux', steps: ['defi', 'partie', 'ecran'].map(of), prise: !!cfg().mixed || inGame() }] }];
+    return [of('parcours'), of('athlete'), of('velo'), { voies: [{ label: trad('Pour partir'), steps: ['plan', 'ravito', 'capteurs'].map(of) }, { label: trad('Si tu veux'), steps: ['defi', 'partie', 'ecran'].map(of), prise: !!cfg().mixed || inGame() }] }];
   }
 
   /** Le bouton du bout de la ligne : la prochaine chose à faire, et pourquoi. */
   function nextStep() {
     const p = store.profile, state = planState(), demo = demoOn();
-    if (!p) return { label: 'Choisir un parcours', hint: 'Il en faut un pour calculer ton plan et te guider.', run: () => V.R.open('parcours') };
-    if (run.busy) return { label: 'Calcul du plan…', hint: 'Quelques secondes.', off: true, run() {} };
-    if (state === 'none' || state === 'autre') return { label: 'Calculer le plan', hint: state === 'autre' ? 'Le plan enregistré est celui d’un autre parcours.' : 'La puissance à tenir du départ à l’arrivée.', run: () => computePlan() };
-    if (!demo && !run.gpsOn && !run.lastFix) return { label: 'Activer le GPS', hint: run.gpsErr ? `GPS : ${run.gpsErr}.` : 'Il te situe sur le parcours.', run: () => toggleGps(), alt: { label: 'Essayer en démo', run: () => setDemo(true) } };
-    const old = state === 'vieux' ? 'Le plan date d’avant tes derniers changements. ' : '';
-    return { label: 'Démarrer la sortie', run: () => startLive(), alt: old ? { label: 'Recalculer le plan', run: () => computePlan() } : demo ? { label: 'Quitter la démo', run: () => setDemo(false) } : null,
-      hint: old || (demo ? (run.replayAct ? `Démo : la sortie « ${run.replayName} » est rejouée.` : 'Démo : un cycliste simulé suit la consigne.')
-        : Sx.power.state === 'on' ? 'GPS et capteur de puissance prêts.' : 'Sans capteur, la puissance est estimée d’après ta vitesse et la pente.') };
+    if (!p) return { label: trad('Choisir un parcours'), hint: trad('Il en faut un pour calculer ton plan et te guider.'), run: () => V.R.open('parcours') };
+    if (run.busy) return { label: trad('Calcul du plan…'), hint: trad('Quelques secondes.'), off: true, run() {} };
+    if (state === 'none' || state === 'autre') return { label: trad('Calculer le plan'), hint: state === 'autre' ? trad('Le plan enregistré est celui d’un autre parcours.') : trad('La puissance à tenir du départ à l’arrivée.'), run: () => computePlan() };
+    if (!demo && !run.gpsOn && !run.lastFix) return { label: trad('Activer le GPS'), hint: run.gpsErr ? `GPS : ${run.gpsErr}.` : trad('Il te situe sur le parcours.'), run: () => toggleGps(), alt: { label: trad('Essayer en démo'), run: () => setDemo(true) } };
+    const old = state === 'vieux' ? trad('Le plan date d’avant tes derniers changements. ') : '';
+    return { label: trad('Démarrer la sortie'), run: () => startLive(), alt: old ? { label: trad('Recalculer le plan'), run: () => computePlan() } : demo ? { label: trad('Quitter la démo'), run: () => setDemo(false) } : null,
+      hint: old || (demo ? (run.replayAct ? trad`Démo : la sortie « ${run.replayName} » est rejouée.` : trad('Démo : un cycliste simulé suit la consigne.'))
+        : Sx.power.state === 'on' ? trad('GPS et capteur de puissance prêts.') : trad('Sans capteur, la puissance est estimée d’après ta vitesse et la pente.')) };
   }
 
   function buildKit() {
@@ -423,18 +423,18 @@
     // parcours
     V.routeCard.hidden = !p;
     V.routeLine.hidden = !inGame(); V.pickRoutes.hidden = inGame();
-    if (p) { const st = p.stats || {}; setTxt(V.upLine, `${km(p.length)} km, ${U.fmt(st.up || 0)} m de montée, ${U.fmt(st.down || 0)} m de descente`); }
+    if (p) { const st = p.stats || {}; setTxt(V.upLine, trad`${km(p.length)} km, ${U.fmt(st.up || 0)} m de montée, ${U.fmt(st.down || 0)} m de descente`); }
     const plan = run.plan;
     if (document.activeElement !== V.margin) V.margin.value = store.state.perf.formPct;   // modifiée sur la page Pacing optimal
     V.formRef.value = store.state.perf.formRef;
     V.formRefRow.hidden = Number(store.state.perf.formPct) === 100;                        // sans effet à 100 % de forme
     V.planBtn.disabled = !p || run.busy;
     V.perfBtn.hidden = !(store.plan && !store.planStale);
-    setTxt(V.planBtn, run.busy ? 'Calcul en cours…' : plan ? 'Recalculer le plan' : 'Calculer le plan');
+    setTxt(V.planBtn, run.busy ? trad('Calcul en cours…') : plan ? trad('Recalculer le plan') : trad('Calculer le plan'));
     V.planStats.hidden = V.segDetails.hidden = !plan; V.planLine.hidden = !!plan;
     const state = planState();
     V.planWarn.hidden = state === 'none' || state === 'ok';
-    setTxt(V.planWarn, state === 'autre' ? 'Ce plan est celui d\'un autre parcours : recalcule-le.' : 'Le parcours, le cycliste ou le vélo ont changé depuis le calcul : recalcule le plan.');
+    setTxt(V.planWarn, state === 'autre' ? trad('Ce plan est celui d\'un autre parcours : recalcule-le.') : trad('Le parcours, le cycliste ou le vélo ont changé depuis le calcul : recalcule le plan.'));
     if (plan) {
       const f = planFigures(plan);
       setTxt(V.fTime.v, f.time); setTxt(V.fSpeed.v, f.speed); setTxt(V.fPow.v, f.pow);
@@ -460,11 +460,11 @@
   function renderCloud() {
     const st = PYR.cloud.status(), c = LC.state, n = (k) => c.lib[PYR.library.KINDS[k].list].length;
     const when = c.pulledAt ? new Date(c.pulledAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '';
-    setTxt(V.cloudLine, run.cloudBusy ? 'Échange avec Dropbox…' : run.cloudMsg ? run.cloudMsg
-      : !st.connected ? 'Relie Dropbox pour retrouver ici les parcours et les athlètes de tes autres appareils.'
-        : `Dropbox connecté · ${n('route')} parcours, ${n('athlete')} athlète${n('athlete') > 1 ? 's' : ''}${when ? ' · lu le ' + when : ''}`);
+    setTxt(V.cloudLine, run.cloudBusy ? trad('Échange avec Dropbox…') : run.cloudMsg ? run.cloudMsg
+      : !st.connected ? trad('Relie Dropbox pour retrouver ici les parcours et les athlètes de tes autres appareils.')
+        : trad`Dropbox connecté · ${n('route')} parcours, ${n('athlete')} athlète${n('athlete') > 1 ? 's' : ''}${when ? trad(' · lu le ') + when : ''}`);
     V.cloudBtn.disabled = !!run.cloudBusy;
-    setTxt(V.cloudBtn, st.connected ? 'Actualiser' : 'Relier Dropbox');
+    setTxt(V.cloudBtn, st.connected ? trad('Actualiser') : trad('Relier Dropbox'));
   }
 
   const chosen = (kind) => LC.find(kind, LC.pickId(kind, LC.PROJECT_ID));
@@ -482,12 +482,12 @@
     pickViews = [];
     if (V.R.tab() !== 'parcours' || inGame()) return;
     const list = LC.items('route');
-    pickViews = [PYR.libPick.routePicker(V.pickRoutes, { items: list, pick: routePick(list), projectLabel: 'Projet en cours',
-      onPick: (id) => { if (choose('route', id)) pickViews[0].setPick(id); }, emptyText: ['Aucun parcours pour le moment. ', linkTo('Trace ou importe le premier dans l’Éditeur', 'Editeur/index.html#parcours')] })];
+    pickViews = [PYR.libPick.routePicker(V.pickRoutes, { items: list, pick: routePick(list), projectLabel: trad('Projet en cours'),
+      onPick: (id) => { if (choose('route', id)) pickViews[0].setPick(id); }, emptyText: [trad('Aucun parcours pour le moment. '), linkTo(trad('Trace ou importe le premier dans l’Éditeur'), 'Editeur/index.html#parcours')] })];
   }
   /** Un choix fait ici vaut pour tout Wattlas : il entre dans le projet en cours, comme sur Pace Your Ride. */
   function choose(kind, id) {
-    if (inGame()) { D.toast('Tu es dans une partie : quitte-la pour changer.'); return false; }
+    if (inGame()) { D.toast(trad('Tu es dans une partie : quitte-la pour changer.')); return false; }
     if (!LC.choose(kind, id)) return false;
     composeSelection(); renderPickers(); renderPrep(); V.R.render(true);
     return true;
@@ -495,7 +495,7 @@
   function athletePage() {
     const cur = LC.current('athlete');
     return { rows: PYR.athletes.rows({ lib: LC.state.lib.athletes, project: cur, id: cur ? cur.id : '' }), pick: (id) => { if (id) choose('athlete', id); },
-      tool: { text: 'Créer ou modifier', on: false, act: () => goTo('PaceYourRide/index.html#athlete') } };
+      tool: { text: trad('Créer ou modifier'), on: false, act: () => goTo('PaceYourRide/index.html#athlete') } };
   }
 
   /** La page du vélo et de la tenue : ceux de la bibliothèque. */
@@ -503,11 +503,11 @@
     const pick = pickOf(), row = (kind, id, name, say, on) => h('button', { type: 'button', 'aria-pressed': String(on), onclick: () => pickItem(kind, id) }, h('span', null, h('b', null, name), say ? h('small', null, say) : null));
     const list = (kind) => {
       const now = pick[kind] === 'none' ? 'none' : LC.pickId(kind, pick[kind]) || 'none';
-      return LC.items(kind).map((it) => { const s = PYR.library.summary(kind, it.data) || {}; const name = bare(it.name); return row(kind, it.id, name || 'Projet en cours', [it.project && name ? 'Projet en cours' : '', s.title, s.detail].filter(Boolean).join(', '), it.id === now); })
-        .concat(row(kind, 'none', 'Réglages par défaut', kind === 'bike' ? 'Un vélo de route en aluminium' : 'Maillot et cuissard, mains sur les cocottes', now === 'none'));
+      return LC.items(kind).map((it) => { const s = PYR.library.summary(kind, it.data) || {}; const name = bare(it.name); return row(kind, it.id, name || trad('Projet en cours'), [it.project && name ? trad('Projet en cours') : '', s.title, s.detail].filter(Boolean).join(', '), it.id === now); })
+        .concat(row(kind, 'none', trad('Réglages par défaut'), kind === 'bike' ? trad('Un vélo de route en aluminium') : trad('Maillot et cuissard, mains sur les cocottes'), now === 'none'));
     };
     D.clear(V.gear);
-    V.gear.append(h('h2', null, 'Vélo'), ...list('bike'), h('h2', null, 'Tenue et position'), ...list('outfit'), linkTo('Changer mon matériel dans Pace Your Ride', 'PaceYourRide/index.html#velo'));
+    V.gear.append(h('h2', null, trad('Vélo')), ...list('bike'), h('h2', null, trad('Tenue et position')), ...list('outfit'), linkTo(trad('Changer mon matériel dans Pace Your Ride'), 'PaceYourRide/index.html#velo'));
   }
 
   /** Recopie le choix dans l'état du compteur (les réglages propres au téléphone, alertes et mode démo, sont gardés), puis recharge le plan enregistré. */
@@ -543,8 +543,8 @@
     run.cloudBusy = true; run.cloudMsg = ''; renderCloud();
     try {
       const r = await LC.refresh();
-      if (r === 'vide') run.cloudMsg = 'Ton Dropbox ne contient encore rien : ajoute un parcours ici, ou ouvre Pace Your Ride.';
-      else if (force) D.toast('Bibliothèque lue dans Dropbox.');
+      if (r === 'vide') run.cloudMsg = trad('Ton Dropbox ne contient encore rien : ajoute un parcours ici, ou ouvre Pace Your Ride.');
+      else if (force) D.toast(trad('Bibliothèque lue dans Dropbox.'));
     } catch (e) { run.cloudMsg = e.message; if (force) D.toast(e.message, 'error'); }
     run.cloudBusy = false;
     composeSelection();
@@ -569,7 +569,7 @@
       if (first) {
         run.plan = null; run.base = null; run.segPlan = null;
         loadStoredPlan();
-        D.toast('Partie rejointe : le parcours de la partie est chargé. Calcule ton plan puis démarre ta sortie à l\'heure du départ.', undefined, 7000);
+        D.toast(trad('Partie rejointe : le parcours de la partie est chargé. Calcule ton plan puis démarre ta sortie à l\'heure du départ.'), undefined, 7000);
       }
       renderPrep();
       if ((!run.plan || PYR.planLink.isStale()) && !run.busy && store.profile) computePlan();
@@ -604,7 +604,7 @@
     if (!opp.length) { V.liveBar.hidden = true; return; }
     const ahead = opp.filter((o) => o.s > g.s).sort((a, b) => a.s - b.s)[0], behind = opp.filter((o) => o.s <= g.s).sort((a, b) => b.s - a.s)[0];
     const rank = 1 + opp.filter((o) => o.s > g.s).length;
-    const txt = `Course · ${PYR.classifView.ordinal(rank)} sur ${opp.length + 1}` + (ahead ? ` · devant : ${ahead.name} +${distTxt(ahead.s - g.s)}` : '') + (behind ? ` · derrière : ${behind.name} −${distTxt(g.s - behind.s)}` : '');
+    const txt = trad`Course · ${PYR.classifView.ordinal(rank)} sur ${opp.length + 1}` + (ahead ? trad` · devant : ${ahead.name} +${distTxt(ahead.s - g.s)}` : '') + (behind ? trad` · derrière : ${behind.name} −${distTxt(g.s - behind.s)}` : '');
     V.liveBar.hidden = false;
     setTxt(V.liveBar, txt);
   }
@@ -729,7 +729,7 @@
   }
 
   /* ---------- défi contre des coureurs virtuels : réglages ---------- */
-  const LEVEL_TXT = { weaker: 'plus faible que toi', equal: 'de ton niveau', stronger: 'plus forts que toi', mixed: 'de niveaux variés', worldtour: 'du World Tour', 'worldtour-top': 'stars du World Tour', 'worldtour-teams': 'du World Tour, en équipes' };
+  const LEVEL_TXT = { weaker: trad('plus faible que toi'), equal: trad('de ton niveau'), stronger: trad('plus forts que toi'), mixed: trad('de niveaux variés'), worldtour: trad('du World Tour'), 'worldtour-top': trad('stars du World Tour'), 'worldtour-teams': trad('du World Tour, en équipes') };
 
   /** Points de passage du défi : ceux de la page Parcours (sprints, côtes classées) et l'arrivée. */
   function mixCps() {
@@ -745,8 +745,8 @@
     V.mixAuto.parentNode.hidden = !on;
     if (!on) return;
     const n = botCount(), cps = mixCps(), txt = cps ? PYR.classifView.cpsText(cps) : '';
-    setTxt(V.mixSum, `${n} coureur${n > 1 ? 's' : ''} virtuel${n > 1 ? 's' : ''}, ${LEVEL_TXT[g.botLevel] || LEVEL_TXT.equal} (réglages du mode jeu)${txt ? ' · ' + txt : ''}.`);
-    const warn = !n ? 'Aucun coureur virtuel : règle leur nombre dans le mode jeu.' : cps && !PYR.classif.active(cps) ? 'Pas de sprint ni de côte classée sur ce parcours : seule l\'arrivée compte.' : '';
+    setTxt(V.mixSum, trad`${n} coureur${n > 1 ? 's' : ''} virtuel${n > 1 ? 's' : ''}, ${LEVEL_TXT[g.botLevel] || LEVEL_TXT.equal} (réglages du mode jeu)${txt ? ' · ' + txt : ''}.`);
+    const warn = !n ? trad('Aucun coureur virtuel : règle leur nombre dans le mode jeu.') : cps && !PYR.classif.active(cps) ? trad('Pas de sprint ni de côte classée sur ce parcours : seule l\'arrivée compte.') : '';
     V.mixWarn.hidden = !warn;
     setTxt(V.mixWarn, warn);
     V.mixAuto.hidden = !(cps && !PYR.classif.active(cps));
@@ -757,16 +757,16 @@
     const p = store.profile;
     if (!p) return;
     const found = PYR.classif.toItems(PYR.classif.build(p, { sprints: 2, kom: true }));
-    if (!found.length) { D.toast('Aucun sprint ni côte classée possible sur ce parcours.', 'error'); return; }
+    if (!found.length) { D.toast(trad('Aucun sprint ni côte classée possible sur ce parcours.'), 'error'); return; }
     store.state.checkpoints = found;
     store.state.checkpoints.sort((a, b) => a.km - b.km);
     store.emit('checkpoints');
     store.save();
-    D.toast(`${PYR.classifView.cpsText(PYR.classif.fromList(found, p))} placé(s).`);
+    D.toast(trad`${PYR.classifView.cpsText(PYR.classif.fromList(found, p))} placé(s).`);
     renderPrep();
   }
 
-  const BLE_STATE = { on: 'connecté', connecting: 'connexion…', reconnecting: 'reconnexion…', lost: 'perdu', off: 'non connecté' };
+  const BLE_STATE = { on: trad('connecté'), connecting: trad('connexion…'), reconnecting: trad('reconnexion…'), lost: trad('perdu'), off: trad('non connecté') };
 
   /**
    * Panneau des capteurs (GPS, puissance, cardio) : lignes à placer dans la page de démarrage et dans le menu de la sortie. Tous les
@@ -777,66 +777,66 @@
    */
   function sensorPanel(on) {
     on = on || {};
-    const avg = rowEl('Puissance affichée', sliderEl(cfg().powerAvg, 1, 60, 1, (v) => (v === 1 ? 'instantanée' : `moy. ${v} s`), {
+    const avg = rowEl(trad('Puissance affichée'), sliderEl(cfg().powerAvg, 1, 60, 1, (v) => (v === 1 ? trad('instantanée') : trad`moy. ${v} s`), {
       input: (v) => { if (on.avg) on.avg(v); },
       change: (v) => { store.set('ride.cfg.powerAvg', v); if (on.avg) on.avg(v); },
     }));
-    avg.title = 'Valeur de la vignette Puissance du bandeau : de la puissance instantanée (1 s) à la moyenne sur 60 s.';
-    const gpsBtn = h('button', { class: 'btn', type: 'button', onclick: () => toggleGps() }, 'Activer le GPS');
+    avg.title = trad('Valeur de la vignette Puissance du bandeau : de la puissance instantanée (1 s) à la moyenne sur 60 s.');
+    const gpsBtn = h('button', { class: 'btn', type: 'button', onclick: () => toggleGps() }, trad('Activer le GPS'));
     const gpsSt = h('span', { class: 'rd-st' });
-    const pwrBtn = h('button', { class: 'btn', type: 'button', onclick: () => connectPower('service') }, 'Connecter');
-    const pwrAny = h('button', { class: 'btn ghost', type: 'button', onclick: () => connectPower('any') }, 'Autre appareil…');
-    const pwrRec = h('button', { class: 'btn', type: 'button', hidden: true, onclick: () => reconnectKnown('power') }, 'Reconnecter');
+    const pwrBtn = h('button', { class: 'btn', type: 'button', onclick: () => connectPower('service') }, trad('Connecter'));
+    const pwrAny = h('button', { class: 'btn ghost', type: 'button', onclick: () => connectPower('any') }, trad('Autre appareil…'));
+    const pwrRec = h('button', { class: 'btn', type: 'button', hidden: true, onclick: () => reconnectKnown('power') }, trad('Reconnecter'));
     const pwrSt = h('div', { class: 'rd-st rd-live-st' });
-    const hrBtn = h('button', { class: 'btn', type: 'button', onclick: () => connectHr('service') }, 'Connecter');
-    const hrRec = h('button', { class: 'btn', type: 'button', hidden: true, onclick: () => reconnectKnown('hr') }, 'Reconnecter');
+    const hrBtn = h('button', { class: 'btn', type: 'button', onclick: () => connectHr('service') }, trad('Connecter'));
+    const hrRec = h('button', { class: 'btn', type: 'button', hidden: true, onclick: () => reconnectKnown('hr') }, trad('Reconnecter'));
     const hrSt = h('div', { class: 'rd-st rd-live-st' });
     const alt = h('div', { class: 'rd-alt' },
-      rowEl('Sans capteur : part de l\'altitude mesurée', h('span', { class: 'rd-inline' }, numEl(Math.round(cfg().altAlpha * 100), 0, 100, 10, (v) => {
+      rowEl(trad('Sans capteur : part de l\'altitude mesurée'), h('span', { class: 'rd-inline' }, numEl(Math.round(cfg().altAlpha * 100), 0, 100, 10, (v) => {
         store.set('ride.cfg.altAlpha', v / 100);
         if (on.alpha) on.alpha(v / 100);
       }), ' %')),
-      h('p', { class: 'rd-note' }, 'Sans capteur, la puissance est estimée d\'après la vitesse, la météo et la pente. Cette part de la dénivelée vient des altitudes mesurées par le GPS (bruitées), le reste de l\'altitude corrigée du parcours. 0 % : le parcours seul.'));
+      h('p', { class: 'rd-note' }, trad('Sans capteur, la puissance est estimée d\'après la vitesse, la météo et la pente. Cette part de la dénivelée vient des altitudes mesurées par le GPS (bruitées), le reste de l\'altitude corrigée du parcours. 0 % : le parcours seul.')));
     const P = {
       gps: rowEl('GPS', gpsBtn, gpsSt),
-      pwr: [rowEl('Puissance', pwrRec, pwrBtn, pwrAny), pwrSt],
+      pwr: [rowEl(trad('Puissance'), pwrRec, pwrBtn, pwrAny), pwrSt],
       avg, alt,
-      hr: [rowEl('Cardio (facultatif)', hrRec, hrBtn), hrSt],
+      hr: [rowEl(trad('Cardio (facultatif)'), hrRec, hrBtn), hrSt],
       refresh() {
-        gpsBtn.textContent = run.gpsOn ? 'Couper' : 'Activer le GPS';
-        let g = run.gpsErr ? run.gpsErr : run.gpsOn ? 'recherche du signal…' : 'inactif';
+        gpsBtn.textContent = run.gpsOn ? trad('Couper') : trad('Activer le GPS');
+        let g = run.gpsErr ? run.gpsErr : run.gpsOn ? trad('recherche du signal…') : trad('inactif');
         if (run.lastFix && run.gpsOn) {
           g = `±${Math.round(run.lastFix.acc)} m`;
           const near = nearStart(run.lastFix);
-          if (run.mode === 'prep' && near !== null) g += near < 200 ? ' · au départ' : ` · à ${km(near)} km du départ`;
+          if (run.mode === 'prep' && near !== null) g += near < 200 ? trad(' · au départ') : trad` · à ${km(near)} km du départ`;
         }
         setTxt(gpsSt, g);
         const Pw = Sx.power, H = Sx.hr, now = Date.now();
         alt.hidden = Pw.state === 'on';
-        pwrBtn.textContent = Pw.state === 'on' ? 'Déconnecter' : 'Connecter';
+        pwrBtn.textContent = Pw.state === 'on' ? trad('Déconnecter') : trad('Connecter');
         pwrAny.hidden = Pw.state === 'on' || !Pw.supported;
         pwrBtn.hidden = !Pw.supported;
         pwrRec.hidden = !(Pw.canReconnect && Pw.state === 'off');
-        if (Pw.known) pwrRec.textContent = 'Reconnecter ' + (Pw.known.name || '');
-        let t = Pw.supported ? BLE_STATE[Pw.state] : 'non disponible';
+        if (Pw.known) pwrRec.textContent = trad('Reconnecter ') + (Pw.known.name || '');
+        let t = Pw.supported ? BLE_STATE[Pw.state] : trad('non disponible');
         if (Pw.state === 'on') {
-          t = `${Pw.name || 'connecté'} · ${Pw.profile ? Pw.profile.replace(/^un /, '') : ''}`;
+          t = `${Pw.name || trad('connecté')} · ${Pw.profile ? Pw.profile.replace(/^un /, '') : ''}`;
           const l = Pw.last;
-          if (!l) t += ' · en attente de mesure (pédale quelques tours)';
+          if (!l) t += trad(' · en attente de mesure (pédale quelques tours)');
           else {
             const age = (now - l.ts) / 1000, v = l.v;
-            t += Number.isFinite(v.w) ? ` · ${Math.round(v.w)} W` : ' · pas de puissance dans ce profil';
+            t += Number.isFinite(v.w) ? ` · ${Math.round(v.w)} W` : trad(' · pas de puissance dans ce profil');
             if (Number.isFinite(v.cad) && v.cad > 0) t += ` · ${Math.round(v.cad)} tr/min`;
-            t += age > 4 ? ` · silencieux depuis ${Math.round(age)} s` : '';
+            t += age > 4 ? trad` · silencieux depuis ${Math.round(age)} s` : '';
           }
         } else if (Pw.error) t += ' · ' + Pw.error;
         setTxt(pwrSt, t);
-        hrBtn.textContent = H.state === 'on' ? 'Déconnecter' : 'Connecter';
+        hrBtn.textContent = H.state === 'on' ? trad('Déconnecter') : trad('Connecter');
         hrBtn.hidden = !H.supported;
         hrRec.hidden = !(H.canReconnect && H.state === 'off');
-        if (H.known) hrRec.textContent = 'Reconnecter ' + (H.known.name || '');
-        let th = H.supported ? BLE_STATE[H.state] : 'non disponible';
-        if (H.state === 'on') th = `${H.name || 'connecté'}${H.last && H.last.v && H.last.v.hr ? ' · ' + Math.round(H.last.v.hr) + ' bpm' : ''}`;
+        if (H.known) hrRec.textContent = trad('Reconnecter ') + (H.known.name || '');
+        let th = H.supported ? BLE_STATE[H.state] : trad('non disponible');
+        if (H.state === 'on') th = `${H.name || trad('connecté')}${H.last && H.last.v && H.last.v.hr ? ' · ' + Math.round(H.last.v.hr) + ' bpm' : ''}`;
         else if (H.error) th += ' · ' + H.error;
         setTxt(hrSt, th);
       },
@@ -862,7 +862,7 @@
     let course = null;
     try { course = (run.base || (run.base = buildBase())).course; } catch (e) { /* pas de parcours */ }
     D.clear(V.segTable);
-    V.segTable.append(h('thead', null, h('tr', null, ...['N°', 'Km', 'Puissance', 'Pente', 'Durée'].map((x) => h('th', null, x)))));
+    V.segTable.append(h('thead', null, h('tr', null, ...['N°', 'Km', trad('Puissance'), trad('Pente'), trad('Durée')].map((x) => h('th', null, x)))));
     const body = h('tbody');
     R.segments(plan, course).forEach((g, i) => body.append(h('tr', null, h('td', null, i + 1), h('td', null, `${km(g.a)} → ${km(g.b)}`),
       h('td', null, `${Math.round(g.P / 5) * 5} W`), h('td', null, `${U.fmt(g.grade * 100, 1)} %`), h('td', null, hmm(g.t1 - g.t0)))));
@@ -894,19 +894,19 @@
     if (key === run.nutKey && V.nutSum.firstChild) return;
     run.nutKey = key;
     D.clear(V.nutSum); D.clear(V.nutList);
-    if (!run.plan) { V.nutSum.append(h('p', { class: 'rd-note' }, 'Le plan d\'alimentation apparaît dès qu\'il y a un plan de puissance.')); return; }
+    if (!run.plan) { V.nutSum.append(h('p', { class: 'rd-note' }, trad('Le plan d\'alimentation apparaît dès qu\'il y a un plan de puissance.'))); return; }
     const nut = nutritionFor(run.plan);
     run.nutPreview = nut;
     const L = (x, d = 1) => U.fmt(x, d);
     V.nutSum.append(
-      h('p', { class: 'rd-line' }, nut.mode === 'none' ? 'Sortie courte : de l\'eau suffit, pas de glucides à prévoir.'
-        : `Visé : ${nut.carbsPerH} g de glucides par heure · ${L(nut.fluidPerH)} L de boisson par heure`),
-      h('p', { class: 'rd-line' }, `À prendre : ${nut.need.gels} gel${nut.need.gels > 1 ? 's' : ''}, ${nut.need.bars} barre${nut.need.bars > 1 ? 's' : ''}, ${L(nut.need.liters)} L en gorgées de rappel. `
-        + `Emporté : ${nut.have.gels} gel${nut.have.gels > 1 ? 's' : ''}, ${nut.have.bars} barre${nut.have.bars > 1 ? 's' : ''}, ${L(nut.have.liters)} L.`),
-      h('p', { class: 'rd-line' }, `Prévision avec ce plan : glycogène au plus bas à ${Math.round(nut.sim.minG * 100)} %, perte d'eau de ${L(nut.sim.lossPct)} % du poids à l'arrivée.`));
+      h('p', { class: 'rd-line' }, nut.mode === 'none' ? trad('Sortie courte : de l\'eau suffit, pas de glucides à prévoir.')
+        : trad`Visé : ${nut.carbsPerH} g de glucides par heure · ${L(nut.fluidPerH)} L de boisson par heure`),
+      h('p', { class: 'rd-line' }, trad`À prendre : ${nut.need.gels} gel${nut.need.gels > 1 ? 's' : ''}, ${nut.need.bars} barre${nut.need.bars > 1 ? 's' : ''}, ${L(nut.need.liters)} L en gorgées de rappel. `
+        + trad`Emporté : ${nut.have.gels} gel${nut.have.gels > 1 ? 's' : ''}, ${nut.have.bars} barre${nut.have.bars > 1 ? 's' : ''}, ${L(nut.have.liters)} L.`),
+      h('p', { class: 'rd-line' }, trad`Prévision avec ce plan : glycogène au plus bas à ${Math.round(nut.sim.minG * 100)} %, perte d'eau de ${L(nut.sim.lossPct)} % du poids à l'arrivée.`));
     for (const w of nut.warnings) V.nutSum.append(h('p', { class: 'rd-warn' }, w));
-    const names = { gel: 'gel', gelglu: 'gel glucose', gelplus: 'gel haute dose', bar: 'barre', barmini: 'mini-barre', drink: 'boire' };
-    for (const e of nut.events) V.nutList.append(h('li', null, `${hmm(e.t)} · ${e.type === 'drink' ? 'boire une gorgée' : 'manger : ' + (names[e.kind] || e.kind)}`));
+    const names = { gel: 'gel', gelglu: trad('gel glucose'), gelplus: trad('gel haute dose'), bar: trad('barre'), barmini: trad('mini-barre'), drink: trad('boire') };
+    for (const e of nut.events) V.nutList.append(h('li', null, `${hmm(e.t)} · ${e.type === 'drink' ? trad('boire une gorgée') : trad('manger : ') + (names[e.kind] || e.kind)}`));
   }
 
   /* ======================================================================
@@ -925,7 +925,7 @@
     if (run.gpsOn) { Sx.gps.stop(); run.gpsOn = false; run.lastFix = null; sensorsChanged(); return; }
     Sx.alerts.unlock();
     run.gpsOn = Sx.gps.start(onFix, (e) => {
-      run.gpsErr = e.code === 1 ? 'autorisation refusée' : e.message || 'signal perdu';
+      run.gpsErr = e.code === 1 ? trad('autorisation refusée') : e.message || trad('signal perdu');
       if (e.code === 1) run.gpsOn = false;
       sensorsChanged();
     });
@@ -944,13 +944,13 @@
 
   async function connectPower(mode) {
     if (Sx.power.state === 'on') { Sx.power.disconnect(); run.powerOn = false; sensorsChanged(); return; }
-    try { await Sx.power.connect(mode, onPower, onPowerState); } catch (e) { if (e.name !== 'NotFoundError') D.toast('Capteur de puissance : ' + e.message, 'error'); }
+    try { await Sx.power.connect(mode, onPower, onPowerState); } catch (e) { if (e.name !== 'NotFoundError') D.toast(trad('Capteur de puissance : ') + e.message, 'error'); }
     sensorsChanged();
   }
 
   async function connectHr(mode) {
     if (Sx.hr.state === 'on') { Sx.hr.disconnect(); run.hrOn = false; sensorsChanged(); return; }
-    try { await Sx.hr.connect(mode, onHr, onHrState); } catch (e) { if (e.name !== 'NotFoundError') D.toast('Ceinture cardio : ' + e.message, 'error'); }
+    try { await Sx.hr.connect(mode, onHr, onHrState); } catch (e) { if (e.name !== 'NotFoundError') D.toast(trad('Ceinture cardio : ') + e.message, 'error'); }
     sensorsChanged();
   }
 
@@ -958,7 +958,7 @@
   async function reconnectKnown(kind) {
     const dev = kind === 'power' ? Sx.power : Sx.hr;
     try { await (kind === 'power' ? dev.reconnect(onPower, onPowerState) : dev.reconnect(onHr, onHrState)); }
-    catch (e) { D.toast((kind === 'power' ? 'Capteur de puissance : ' : 'Ceinture cardio : ') + e.message, 'error'); }
+    catch (e) { D.toast((kind === 'power' ? trad('Capteur de puissance : ') : trad('Ceinture cardio : ')) + e.message, 'error'); }
     sensorsChanged();
   }
 
@@ -1001,8 +1001,8 @@
     V.replayClear.hidden = !run.replayAct;
     V.biasRow.hidden = !!run.replayAct;
     setTxt(V.replaySt, !run.replayAct
-      ? 'Sans fichier, un cycliste simulé suit la consigne. Avec un fichier GPX, TCX ou FIT d\'une sortie faite sur ce même parcours, ses positions, sa vitesse, sa puissance et son cœur sont rejoués à la place.'
-      : `${run.replayName}${info ? ` : ${U.fmtClock(info.duration)} sur le parcours, ${info.hasPower ? `puissance moyenne ${U.fmt(info.avgPower, 0)} W` : 'sans puissance (elle sera estimée)'}${info.hasHr ? ', cœur' : ''}${info.hasCad ? ', cadence' : ''}.` : ' (sera vérifiée au départ).'}`);
+      ? trad('Sans fichier, un cycliste simulé suit la consigne. Avec un fichier GPX, TCX ou FIT d\'une sortie faite sur ce même parcours, ses positions, sa vitesse, sa puissance et son cœur sont rejoués à la place.')
+      : `${run.replayName}${info ? trad` : ${U.fmtClock(info.duration)} sur le parcours, ${info.hasPower ? trad`puissance moyenne ${U.fmt(info.avgPower, 0)} W` : trad('sans puissance (elle sera estimée)')}${info.hasHr ? trad(', cœur') : ''}${info.hasCad ? ', cadence' : ''}.` : trad(' (sera vérifiée au départ).')}`);
   }
 
   async function onReplayFile(e) {
@@ -1016,7 +1016,7 @@
       try { base = buildBase(); } catch (err) { /* pas de parcours ou de plan : la vérification aura lieu au départ */ }
       if (base) info = PYR.replay.create({ activity: act, course: base.course }).info;
     } catch (err) {
-      D.toast('Sortie refusée : ' + err.message, 'error');
+      D.toast(trad('Sortie refusée : ') + err.message, 'error');
       return;
     }
     run.replayAct = act; run.replayName = f.name; run.replayInfo = info;
@@ -1045,7 +1045,7 @@
       course: base.course, setup: base.setup, athlete: sessionAthlete(base), mass: Number(rider.weight) || 72, kit: st.ride.kit, gut: Number(rider.gut) || 0,
       tempC: Number(st.env.temperature), startMs, cfg: st.ride.cfg, physio: physioCard(base),
     });
-    sess.setPlan(run.plan, 'plan initial');
+    sess.setPlan(run.plan, trad('plan initial'));
     run.sess = sess;
     run.nut = nutritionFor(run.plan);
     run.coach = Nu.createCoach(run.nut);
@@ -1081,7 +1081,7 @@
     if (!m) return;
     const Cl = PYR.classif, CV = PYR.classifView;
     for (const e of PYR.rideMixed.update(m, sess, MIX_BUDGET_MS)) {
-      const gap = e.gap > 0.05 ? ` (${CV.gapText(e.gap)})` : e.gap < -0.05 ? ` (${U.fmt(-e.gap, 0)} s d'avance)` : '';
+      const gap = e.gap > 0.05 ? ` (${CV.gapText(e.gap)})` : e.gap < -0.05 ? trad` (${U.fmt(-e.gap, 0)} s d'avance)` : '';
       notify('info', `${Cl.shortLabel(e.point, m.cps)} : ${CV.ordinal(e.rank)}${gap}${e.pts ? ' · ' + CV.pts(e.pts) : ''}`, true);
     }
   }
@@ -1105,8 +1105,8 @@
     const Mx = PYR.rideMixed, CV = PYR.classifView, started = m.t0 !== null;
     const rows = Mx.board(m, sess, sess.t), me = rows.find((r) => r.me);
     const act = PYR.classif.active(m.cps), hasKom = m.cps.some((c) => c.type === 'kom');
-    setTxt(V.chRank, started ? `${CV.ordinal(me.rank)}/${rows.length}` : 'départ');
-    setTxt(V.mixHead, started ? `Tu es ${CV.ordinal(me.rank)} sur ${rows.length}` : 'Les coureurs partent quand tu franchis la ligne de départ');
+    setTxt(V.chRank, started ? `${CV.ordinal(me.rank)}/${rows.length}` : trad('départ'));
+    setTxt(V.mixHead, started ? trad`Tu es ${CV.ordinal(me.rank)} sur ${rows.length}` : trad('Les coureurs partent quand tu franchis la ligne de départ'));
     V.mixTabs.hidden = !act;
     V.mixTabBtn.kom.hidden = !hasKom;
     if (!act && run.mixTab !== 'course') run.mixTab = 'course';
@@ -1224,16 +1224,16 @@
       const res = await PYR.services.fetchWeather(course.weather.stations, We.epochToLocal(startEpoch, course.weather.off));
       if (run.sess !== sess || run.mode !== 'live') return;
       const w = We.normalize(Object.assign({}, res.snapshot, { start: startEpoch }));
-      if (!w) throw new Error('prévisions invalides');
+      if (!w) throw new Error(trad('prévisions invalides'));
       course.weather = w;                                      // le parcours est partagé avec la séance, le recalcul et les coureurs virtuels
       for (let k = 0; k < w.stations.length && !course.hasGusts; k++) for (let i = 0; i < w.n; i++) if (w.gust[k][i] > w.ws[k][i] + 0.3) { course.hasGusts = true; break; }
       sess.weatherChanged();
       run.wxNextT = sess.t + cfg().weatherMin * 60;
-      await replan('météo mise à jour');
+      await replan(trad('météo mise à jour'));
     } catch (e) {
       console.warn('Mise à jour de la météo impossible', e);
       run.wxNextT = sess.t + WX_RETRY_S;
-      D.toast('Météo indisponible : nouvel essai dans 2 min.', 'error');
+      D.toast(trad('Météo indisponible : nouvel essai dans 2 min.'), 'error');
     } finally {
       run.wxBusy = false;
     }
@@ -1243,27 +1243,27 @@
   async function replan(reason) {
     const sess = run.sess;
     if (!sess || run.replanning || sess.finished) return;
-    if (sess.course.length - sess.s < 400) { D.toast('Trop près de l\'arrivée pour recalculer.'); return; }
+    if (sess.course.length - sess.s < 400) { D.toast(trad('Trop près de l\'arrivée pour recalculer.')); return; }
     run.replanning = true; sess.replanning = true;
-    setBanner('Recalcul du plan : ' + reason + '…', 'plan');
+    setBanner(trad('Recalcul du plan : ') + reason + '…', 'plan');
     const t0 = Date.now();
     try {
       const wScale = refIsForm(run.base.margin) ? 1 : 1 - run.base.margin;
       const input = sess.replanInput(run.base, wScale);
       const res = await PYR.optimizer.optimize(input);
       if (run.sess !== sess || run.mode !== 'live') return;
-      if (!res.ok) { D.toast('Recalcul impossible : ' + res.error, 'error'); return; }
+      if (!res.ok) { D.toast(trad('Recalcul impossible : ') + res.error, 'error'); return; }
       const before = sess.plan.tFinish;
       sess.setPlan(R.planFromResult(res, run.base.course.length, planRef(input.athlete, run.base.margin, input.start.wbal / wScale)), reason);
       const d = sess.plan.tFinish - before;
-      notify('plan', `Plan mis à jour : arrivée ${hmm(sess.plan.tFinish)}`, true);
-      setBanner(`Plan mis à jour (${reason}) : arrivée ${hmm(sess.plan.tFinish)}${Math.abs(d) >= 1 ? ' (' + U.fmtDelta(d) + ')' : ''}`, 'plan');
+      notify('plan', trad`Plan mis à jour : arrivée ${hmm(sess.plan.tFinish)}`, true);
+      setBanner(trad`Plan mis à jour (${reason}) : arrivée ${hmm(sess.plan.tFinish)}${Math.abs(d) >= 1 ? ' (' + U.fmtDelta(d) + ')' : ''}`, 'plan');
       run.lastReplanMs = Date.now() - t0;
       run.fcJob = null; run.fcDirty = true;                       // la prévision des réserves suit le nouveau plan
       saveSession();
     } catch (e) {
       console.error(e);
-      D.toast('Erreur de recalcul : ' + e.message, 'error');
+      D.toast(trad('Erreur de recalcul : ') + e.message, 'error');
     } finally {
       run.replanning = false; sess.replanning = false;
     }
@@ -1294,14 +1294,14 @@
     const sess = run.sess;
     if (!sess || !kind) return;
     const label = sess.eat(kind);
-    if (label) { run.coach.taken('eat', sess.t); run.al.eat = null; run.fcDirty = true; D.toast('Noté : ' + label); coachTick(); render(sess.guidance()); }
+    if (label) { run.coach.taken('eat', sess.t); run.al.eat = null; run.fcDirty = true; D.toast(trad('Noté : ') + label); coachTick(); render(sess.guidance()); }
   }
   function takeDrink(idx) {
     const sess = run.sess;
     if (!sess) return;
     const q = sess.drink(idx);
-    if (q > 0) { run.coach.taken('drink', sess.t); run.al.drink = null; run.fcDirty = true; D.toast(`Noté : ${U.fmt(q * 1000)} mL`); coachTick(); render(sess.guidance()); }
-    else D.toast('Plus rien à boire dans ce contenant.', 'error');
+    if (q > 0) { run.coach.taken('drink', sess.t); run.al.drink = null; run.fcDirty = true; D.toast(trad`Noté : ${U.fmt(q * 1000)} mL`); coachTick(); render(sess.guidance()); }
+    else D.toast(trad('Plus rien à boire dans ce contenant.'), 'error');
   }
 
   /* ---------- alertes ---------- */
@@ -1312,28 +1312,28 @@
     if (c.lookahead > 0 && g.next && g.segTimeLeft <= c.lookahead && A.seg !== g.segIndex && g.segTimeLeft > 0.5) {
       A.seg = g.segIndex;
       const to = Math.round(g.next.P / 5) * 5, d = to - g.target;
-      if (Math.abs(d) >= 10) notify(d > 0 ? 'up' : 'down', to < 15 ? 'Roue libre' : `${d > 0 ? 'Plus fort' : 'Relâche'}, ${to} watts`);
+      if (Math.abs(d) >= 10) notify(d > 0 ? 'up' : 'down', to < 15 ? trad('Roue libre') : `${d > 0 ? trad('Plus fort') : trad('Relâche')}, ${to} watts`);
     }
     // consigne non respectée depuis 10 s (trop fort) ou 15 s (trop faible), puis au plus toutes les 45 s / 60 s
     A.over = g.cue === 'way_over' ? (A.over === null ? t : A.over) : null;
     A.under = g.cue === 'way_under' && g.target >= 80 ? (A.under === null ? t : A.under) : null;
-    if (A.over !== null && t - A.over >= 10 && t - (A.tOver === undefined ? -99 : A.tOver) > 45) { A.tOver = t; notify('down', 'Trop fort, relâche un peu'); }
-    if (A.under !== null && t - A.under >= 15 && t - (A.tUnder === undefined ? -99 : A.tUnder) > 60) { A.tUnder = t; notify('up', 'Plus fort pour tenir le plan'); }
+    if (A.over !== null && t - A.over >= 10 && t - (A.tOver === undefined ? -99 : A.tOver) > 45) { A.tOver = t; notify('down', trad('Trop fort, relâche un peu')); }
+    if (A.under !== null && t - A.under >= 15 && t - (A.tUnder === undefined ? -99 : A.tUnder) > 60) { A.tUnder = t; notify('up', trad('Plus fort pour tenir le plan')); }
     // W′ presque vide
-    if (g.wbalFrac < 0.12 && g.p3 > run.sess.athlete.cp && !A.wbal) { A.wbal = true; notify('warn', 'Attention, W prime presque vide', true); }
+    if (g.wbalFrac < 0.12 && g.p3 > run.sess.athlete.cp && !A.wbal) { A.wbal = true; notify('warn', trad('Attention, W prime presque vide'), true); }
     if (g.wbalFrac > 0.3) A.wbal = false;
     // capteurs
-    if (g.gpsLost && !A.gps) { A.gps = true; notify('warn', 'Signal GPS perdu', true); }
+    if (g.gpsLost && !A.gps) { A.gps = true; notify('warn', trad('Signal GPS perdu'), true); }
     if (!g.gpsLost) A.gps = false;
-    if (g.powerLost && !A.pwr && !run.demo) { A.pwr = true; notify('warn', 'Capteur de puissance perdu', true); }
+    if (g.powerLost && !A.pwr && !run.demo) { A.pwr = true; notify('warn', trad('Capteur de puissance perdu'), true); }
     if (!g.powerLost) A.pwr = false;
     // alimentation
     const r = run.rem;
     if (r) {
-      for (const [key, lbl, say] of [['eat', 'Manger', 'Pense à manger'], ['drink', 'Boire', 'Pense à boire']]) {
+      for (const [key, lbl, say] of [['eat', trad('Manger'), trad('Pense à manger')], ['drink', trad('Boire'), trad('Pense à boire')]]) {
         const x = r[key];
         if (!x || x.deferred || x.inS > 0) { if (!x || x.inS > 0) A[key] = null; continue; }
-        if (A[key] === null || t - A[key] >= 120) { A[key] = t; notify('eat', x.empty ? 'Plus rien à manger' : say, x.urgent); }
+        if (A[key] === null || t - A[key] >= 120) { A[key] = t; notify('eat', x.empty ? trad('Plus rien à manger') : say, x.urgent); }
       }
     }
   }
@@ -1342,7 +1342,7 @@
    * Affichage de la sortie : un en-tête fixe (écart au plan, capteurs, puis vitesse · puissance · FC) et des vues entre lesquelles on
    * balaie l'écran — carte, puissance cible, corps et sortie, classement du défi —, nommées dans une barre d'onglets. Thème sombre.
    * ====================================================================== */
-  const VIEWS = [['map', 'Carte'], ['pow', 'Puissance'], ['body', 'Corps'], ['mix', 'Course']];
+  const VIEWS = [['map', trad('Carte')], ['pow', trad('Puissance')], ['body', trad('Corps')], ['mix', trad('Course')]];
   const viewList = () => VIEWS.filter(([k]) => k !== 'mix' || !!run.mix).map(([k]) => k);
   const viewName = () => viewList()[run.view] || 'map';
   const viewOn = (k) => run.mode === 'live' && viewName() === k;
@@ -1365,13 +1365,13 @@
     V.gapLbl = h('span', { class: 'l' });
     V.gapVal = h('b', { class: 'num' });
     V.gap = h('span', { class: 'rd-gap', 'data-state': 'even' }, V.gapLbl, V.gapVal);
-    V.nutPill = h('button', { class: 'rd-nutpill', type: 'button', hidden: true, title: 'Poches : manger ou boire', onclick: () => togglePockets() });
+    V.nutPill = h('button', { class: 'rd-nutpill', type: 'button', hidden: true, title: trad('Poches : manger ou boire'), onclick: () => togglePockets() });
     const sensor = (k, name) => { const el = h('span', { class: 'rd-capt' }, svgOf(ICON[k])); el._name = name; return el; };
-    V.chGps = sensor('gps', 'GPS'); V.chPwr = sensor('pwr', 'Puissance'); V.chHr = sensor('hr', 'Cœur');
+    V.chGps = sensor('gps', 'GPS'); V.chPwr = sensor('pwr', trad('Puissance')); V.chHr = sensor('hr', trad('Cœur'));
     V.sensBtn = h('button', { class: 'rd-capts', type: 'button', onclick: () => openMenu() }, V.chGps, V.chPwr, V.chHr);
-    V.chPlan = h('span', { class: 'rd-chip plan', hidden: true }, 'Recalcul…');
-    V.chRank = h('span', { class: 'rd-chip rank', hidden: true, title: 'Ta place parmi les coureurs virtuels' });
-    V.menuBtn = h('button', { class: 'rd-icon', type: 'button', 'aria-label': 'Réglages et actions', onclick: () => openMenu() }, svgOf(ICON.menu));
+    V.chPlan = h('span', { class: 'rd-chip plan', hidden: true }, trad('Recalcul…'));
+    V.chRank = h('span', { class: 'rd-chip rank', hidden: true, title: trad('Ta place parmi les coureurs virtuels') });
+    V.menuBtn = h('button', { class: 'rd-icon', type: 'button', 'aria-label': trad('Réglages et actions'), onclick: () => openMenu() }, svgOf(ICON.menu));
     V.status = h('div', { class: 'rd-status' }, V.gap, V.nutPill, h('span', { class: 'rd-chips' }, V.chRank, V.chPlan, V.sensBtn), V.menuBtn);
     // ce qui ne va pas, écrit en toutes lettres : hors du tracé, signal perdu, sortie en pause (toucher : reprendre)
     V.etat = h('button', { class: 'rd-etat', type: 'button', hidden: true, onclick: () => { if (run.paused) togglePause(); else openMenu(); } });
@@ -1379,7 +1379,7 @@
       const val = h('div', { class: 'v num' }), sub = h('div', { class: 's' });
       return { el: h('div', { class: 'rd-tile ' + cls }, h('div', { class: 'l' }, label[0], h('i', null, label[1])), val, sub), val, sub };
     };
-    V.hSpeed = tile('speed', ['Vitesse', 'km/h']); V.hPow = tile('pow', ['Puissance', 'W']); V.hHr = tile('hr', ['Cœur', 'bpm']);
+    V.hSpeed = tile('speed', [trad('Vitesse'), 'km/h']); V.hPow = tile('pow', [trad('Puissance'), 'W']); V.hHr = tile('hr', [trad('Cœur'), 'bpm']);
     V.hud = h('div', { class: 'rd-hud' }, V.hSpeed.el, V.hPow.el, V.hHr.el);
     V.liveBar = h('div', { class: 'rd-livebar', hidden: true });
     V.head = h('header', { class: 'rd-head' }, V.status, V.hud, V.etat, V.liveBar);
@@ -1387,14 +1387,14 @@
     // ---------- vue Carte : l'élément #map de la page y est déplacé le temps de la sortie (attachMap)
     V.mTurnArrow = h('span', { class: 'a' }); V.mTurnTxt = h('span', { class: 't' });
     V.mapTurn = h('div', { class: 'rd-map-turn', hidden: true }, V.mTurnArrow, V.mTurnTxt);
-    V.mapNorth = h('div', { class: 'rd-map-north', hidden: true, title: 'Nord' }, h('span', { class: 'ar' }), h('span', { class: 'n' }, 'N'));
+    V.mapNorth = h('div', { class: 'rd-map-north', hidden: true, title: trad('Nord') }, h('span', { class: 'ar' }), h('span', { class: 'n' }, 'N'));
     V.mapAttr = h('div', { class: 'rd-map-attr' });     // l'attribution de Leaflet, quand la carte tourne (la sienne est alors hors de la vue)
     V.mapProf = h('canvas', { class: 'rd-map-prof', hidden: true, onclick: () => { run.profNear = !run.profNear; if (run.sess) drawProfile(run.sess.guidance()); } });
-    V.profBtn = h('button', { class: 'rd-mbtn rd-prof-btn', type: 'button', 'aria-label': 'Profil d\'élévation', title: 'Afficher ou masquer le profil d\'élévation',
+    V.profBtn = h('button', { class: 'rd-mbtn rd-prof-btn', type: 'button', 'aria-label': trad('Profil d\'élévation'), title: trad('Afficher ou masquer le profil d\'élévation'),
       onclick: () => { store.set('ride.cfg.mapProfile', !cfg().mapProfile); if (run.sess) render(run.sess.guidance()); } },
     svgOf(ICON.relief));
     V.segT = h('b', { class: 'num' }); V.segN = h('span');
-    V.segLeft = h('div', { class: 'rd-segpill', title: 'Temps et distance restants sur le tronçon, puis la consigne suivante' }, V.segT, V.segN);
+    V.segLeft = h('div', { class: 'rd-segpill', title: trad('Temps et distance restants sur le tronçon, puis la consigne suivante') }, V.segT, V.segN);
     V.mapBox = h('div', { class: 'rd-map', hidden: true }, V.mapTurn, V.mapNorth, V.mapAttr, V.segLeft, V.profBtn, V.mapProf);
     V.mapView = h('div', { class: 'rd-view map' }, V.mapBox);
 
@@ -1406,19 +1406,19 @@
     V.gBand = h('div', { class: 'band' }); V.gMark = h('div', { class: 'mk' });
     V.gLo = h('span', { class: 'num' }); V.gBandTxt = h('span', { class: 'b num' }); V.gHi = h('span', { class: 'num' });
     V.gaugeBox = h('div', { class: 'rd-gaugebox' },
-      h('div', { class: 'rd-tgt-lbl' }, 'Cible'), V.gTgt, h('div', { class: 'rd-cur-row' }, V.gCur, V.gZone),
+      h('div', { class: 'rd-tgt-lbl' }, trad('Cible')), V.gTgt, h('div', { class: 'rd-cur-row' }, V.gCur, V.gZone),
       h('div', { class: 'rd-gauge' }, V.gBand, V.gMark),
-      h('div', { class: 'rd-gauge-l' }, V.gLo, h('span', null, 'trop faible'), V.gBandTxt, h('span', null, 'trop fort'), V.gHi));
+      h('div', { class: 'rd-gauge-l' }, V.gLo, h('span', null, trad('trop faible')), V.gBandTxt, h('span', null, trad('trop fort')), V.gHi));
     V.dialBox = buildDial();
-    V.center = h('div', { class: 'rd-card rd-pw-center', 'data-cue': 'ok', role: 'button', tabindex: '0', title: 'Toucher : jauge ou cadran',
+    V.center = h('div', { class: 'rd-card rd-pw-center', 'data-cue': 'ok', role: 'button', tabindex: '0', title: trad('Toucher : jauge ou cadran'),
       onclick: () => togglePowerView(), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); togglePowerView(); } } }, V.gaugeBox, V.dialBox);
     V.cdT = h('div', { class: 'v num' }); V.cdS = h('div', { class: 's' });
     V.nxL = h('div', { class: 'l' }); V.nxP = h('span'); V.nxA = h('span', { class: 'ar' }); V.nxS = h('div', { class: 's' });
     V.nx = h('div', { class: 'c nx' }, V.nxL, h('div', { class: 'v num' }, V.nxP, V.nxA), V.nxS);
-    V.cd = h('div', { class: 'rd-cd' }, h('div', { class: 'c' }, h('div', { class: 'l' }, 'Fin du tronçon'), V.cdT, V.cdS), V.nx);
+    V.cd = h('div', { class: 'rd-cd' }, h('div', { class: 'c' }, h('div', { class: 'l' }, trad('Fin du tronçon')), V.cdT, V.cdS), V.nx);
     V.est = h('div', { class: 'rd-est', hidden: true });
     V.frise = h('canvas', { class: 'rd-frise' });
-    V.friseCard = h('div', { class: 'rd-card rd-frise-card' }, h('div', { class: 'rd-lbl0' }, h('span', null, 'Les 25 prochaines minutes'), h('span', null, 'tronçons du plan')), V.frise);
+    V.friseCard = h('div', { class: 'rd-card rd-frise-card' }, h('div', { class: 'rd-lbl0' }, h('span', null, trad('Les 25 prochaines minutes')), h('span', null, trad('tronçons du plan'))), V.frise);
     V.pow = h('div', { class: 'rd-view pow' }, V.segLine, V.center, V.cd, V.est, V.friseCard);
 
     // ---------- vue Corps et sortie
@@ -1431,57 +1431,57 @@
     V.rW = reserve('W′', 'big');
     V.cpNow = h('span', { class: 'rd-cpnow', hidden: true });     // modèle physiologique : puissance critique du moment ; son info-bulle détaille l'état du corps
     V.tenable = h('div', { class: 'rd-tenable' });
-    V.wCard = h('div', { class: 'rd-card rd-wcard' }, h('div', { class: 'rd-lbl0' }, h('span', null, 'Réserve anaérobie'), V.cpNow), V.rW.el, V.tenable);
+    V.wCard = h('div', { class: 'rd-card rd-wcard' }, h('div', { class: 'rd-lbl0' }, h('span', null, trad('Réserve anaérobie')), V.cpNow), V.rW.el, V.tenable);
     V.resCv = h('canvas', { class: 'rd-rescv' });
     V.lgG = h('span'); V.lgH = h('span');
     V.resCard = h('div', { class: 'rd-card rd-rescard' },
-      h('div', { class: 'rd-lbl0' }, h('span', null, 'Glycogène et hydratation jusqu\'à l\'arrivée'), h('span', null, '%')), V.resCv,
+      h('div', { class: 'rd-lbl0' }, h('span', null, trad('Glycogène et hydratation jusqu\'à l\'arrivée')), h('span', null, '%')), V.resCv,
       h('div', { class: 'rd-legend' }, h('span', { class: 'gly' }, h('i'), V.lgG), h('span', { class: 'hyd' }, h('i'), V.lgH),
-        h('span', { class: 'key' }, '— roulé · – – prévu · ··· prévu au départ')));
-    V.rT = reserve('Chaleur interne', 'thin');      // modèle physiologique : température centrale, de 37 à 40 °C
+        h('span', { class: 'key' }, trad('— roulé · – – prévu · ··· prévu au départ'))));
+    V.rT = reserve(trad('Chaleur interne'), 'thin');      // modèle physiologique : température centrale, de 37 à 40 °C
     V.tCard = h('div', { class: 'rd-card rd-tcard', hidden: true }, V.rT.el);
     const stat = (label) => {
       const v = h('div', { class: 'v num' }), s = h('div', { class: 's' });
       return { el: h('div', { class: 'rd-stat' }, h('div', { class: 'l' }, label), v, s), v, s };
     };
-    V.sTime = stat('Temps'); V.sDist = stat('Distance'); V.sUp = stat('D+');
-    V.sAvg = stat('Moyenne'); V.sNp = stat('Normalisée'); V.sWork = stat('Travail');
-    V.stats = h('div', { class: 'rd-card rd-stats' }, h('div', { class: 'rd-lbl0' }, h('span', null, 'Sortie en cours')),
+    V.sTime = stat(trad('Temps')); V.sDist = stat('Distance'); V.sUp = stat('D+');
+    V.sAvg = stat(trad('Moyenne')); V.sNp = stat(trad('Normalisée')); V.sWork = stat(trad('Travail'));
+    V.stats = h('div', { class: 'rd-card rd-stats' }, h('div', { class: 'rd-lbl0' }, h('span', null, trad('Sortie en cours'))),
       h('div', { class: 'rd-stat-grid' }, V.sTime.el, V.sDist.el, V.sUp.el, V.sAvg.el, V.sNp.el, V.sWork.el));
     // rappels : manger, boire
     const slot = (ic, name) => {
-      const txt = h('span', { class: 'txt' }), btn = h('button', { class: 'btn', type: 'button' }, 'Pris');
+      const txt = h('span', { class: 'txt' }), btn = h('button', { class: 'btn', type: 'button' }, trad('Pris'));
       const el = h('div', { class: 'rd-nut-item', 'data-state': 'later' }, h('span', { class: 'ic' }, svgOf(ICON[ic])), h('span', { class: 'nm' }, name), txt, btn);
       return { el, txt, btn };
     };
-    V.nEat = slot('eat', 'Manger'); V.nDrink = slot('drink', 'Boire');
+    V.nEat = slot('eat', trad('Manger')); V.nDrink = slot('drink', trad('Boire'));
     V.nEat.btn.addEventListener('click', () => { const r = run.rem && run.rem.eat; takeFood(r && r.kind ? r.kind : defaultFood()); });
     V.nDrink.btn.addEventListener('click', () => takeDrink());
     V.stock = h('div', { class: 'rd-stock' });
     V.nutQuick = h('div', { class: 'rd-quick' },
       h('button', { class: 'btn', type: 'button', onclick: () => takeFood('gel') }, '+ Gel'),
-      h('button', { class: 'btn', type: 'button', onclick: () => takeFood('bar') }, '+ Barre'),
-      h('button', { class: 'btn', type: 'button', onclick: () => takeDrink() }, '+ Gorgée'),
-      h('button', { class: 'btn', type: 'button', onclick: () => openFood() }, 'Autre…'));
+      h('button', { class: 'btn', type: 'button', onclick: () => takeFood('bar') }, trad('+ Barre')),
+      h('button', { class: 'btn', type: 'button', onclick: () => takeDrink() }, trad('+ Gorgée')),
+      h('button', { class: 'btn', type: 'button', onclick: () => openFood() }, trad('Autre…')));
     V.nut = h('div', { class: 'rd-card rd-nut' }, V.nEat.el, V.nDrink.el, V.nutQuick, V.stock);
     V.body = h('div', { class: 'rd-view body' }, V.wCard, V.resCard, V.tCard, V.stats, V.nut);
 
     // ---------- vue Classement (défi contre des coureurs virtuels)
     V.mixHead = h('div', { class: 'rd-mix-head' });
     V.mixTabBtn = {};
-    for (const [k, label] of [['course', 'Course'], ['points', 'Points'], ['kom', 'Montagne']]) {
+    for (const [k, label] of [['course', trad('Course')], ['points', 'Points'], ['kom', trad('Montagne')]]) {
       V.mixTabBtn[k] = h('button', { class: 'rd-mbtn', type: 'button', onclick: () => { run.mixTab = k; run.mixSig = ''; if (run.sess) renderMix(); } }, label);
     }
     V.mixTabs = h('div', { class: 'rd-mix-tabs', hidden: true }, V.mixTabBtn.course, V.mixTabBtn.points, V.mixTabBtn.kom);
     V.mixBody = h('div', { class: 'rd-mix-body' });
-    V.mix = h('div', { class: 'rd-card rd-mix', hidden: true }, h('h3', null, 'Classement'), V.mixHead, V.mixTabs, V.mixBody);
+    V.mix = h('div', { class: 'rd-card rd-mix', hidden: true }, h('h3', null, trad('Classement')), V.mixHead, V.mixTabs, V.mixBody);
     V.mixView = h('div', { class: 'rd-view mixv', hidden: true }, V.mix);
 
     // ---------- vues, onglets, poches
     V.pager = h('div', { class: 'rd-pager' }, V.mapView, V.pow, V.body, V.mixView);
     V.pager.addEventListener('scroll', onPagerScroll, { passive: true });
-    V.dots = h('nav', { class: 'rd-dots', 'aria-label': 'Vues du compteur' });
-    V.pockets = h('div', { class: 'rd-pockets', hidden: true, role: 'dialog', 'aria-label': 'Poches' });   // aliments et boissons (renderPockets)
+    V.dots = h('nav', { class: 'rd-dots', 'aria-label': trad('Vues du compteur') });
+    V.pockets = h('div', { class: 'rd-pockets', hidden: true, role: 'dialog', 'aria-label': trad('Poches') });   // aliments et boissons (renderPockets)
     V.live.append(V.head, V.pager, V.dots, V.pockets, V.banner);
   }
 
@@ -1493,7 +1493,7 @@
     V.dSvg = { trk: svg.querySelector('.trk'), lo: svg.querySelector('.lo'), hi: svg.querySelector('.hi'), band: svg.querySelector('.band'),
       ticks: svg.querySelector('.ticks'), mk: svg.querySelector('.mk'), mk2: svg.querySelector('.mk2') };
     V.dTgt = h('div', { class: 't num' }); V.dCur = h('div', { class: 'c num' }); V.dZone = h('div', { class: 'rd-zone' });
-    box.append(svg, h('div', { class: 'ctr' }, h('div', { class: 'rd-tgt-lbl' }, 'Cible'), V.dTgt, V.dCur), V.dZone);
+    box.append(svg, h('div', { class: 'ctr' }, h('div', { class: 'rd-tgt-lbl' }, trad('Cible')), V.dTgt, V.dCur), V.dZone);
     return box;
   }
 
@@ -1510,8 +1510,8 @@
 
   function confirmEnd() {
     D.modal({
-      title: 'Terminer la sortie ?', body: [h('p', null, 'L\'enregistrement s\'arrête. Tu pourras exporter la trace en GPX.')],
-      actions: [{ label: 'Continuer' }, { label: 'Terminer', primary: true, onClick: () => { finish(true); } }],
+      title: trad('Terminer la sortie ?'), body: [h('p', null, trad('L\'enregistrement s\'arrête. Tu pourras exporter la trace en GPX.'))],
+      actions: [{ label: trad('Continuer') }, { label: trad('Terminer'), primary: true, onClick: () => { finish(true); } }],
     });
   }
 
@@ -1575,52 +1575,52 @@
   function renderHead(g) {
     const sess = run.sess;
     const sensor = (el, ok, say) => { setAttr(el, 'data-ok', ok); el._say = `${el._name} : ${say}`; };
-    sensor(V.chGps, g.offCourse ? 'off' : g.gpsLost ? 'no' : run.demo || run.lastFix ? 'yes' : 'no', g.offCourse ? 'hors du tracé' : g.gpsLost || !(run.demo || run.lastFix) ? 'pas de signal' : 'reçu');
-    sensor(V.chPwr, run.demo || run.powerOn ? 'yes' : g.powerEstimated ? 'est' : 'no', run.demo || run.powerOn ? 'mesurée' : g.powerEstimated ? 'estimée' : 'aucune');
+    sensor(V.chGps, g.offCourse ? 'off' : g.gpsLost ? 'no' : run.demo || run.lastFix ? 'yes' : 'no', g.offCourse ? trad('hors du tracé') : g.gpsLost || !(run.demo || run.lastFix) ? trad('pas de signal') : trad('reçu'));
+    sensor(V.chPwr, run.demo || run.powerOn ? 'yes' : g.powerEstimated ? 'est' : 'no', run.demo || run.powerOn ? trad('mesurée') : g.powerEstimated ? trad('estimée') : trad('aucune'));
     const hrIn = run.hrOn || (run.demo && run.demo.replay && sess.hr > 0);
-    sensor(V.chHr, hrIn ? 'yes' : 'none', hrIn ? 'mesuré' : 'pas de ceinture');
-    setAttr(V.sensBtn, 'aria-label', `Capteurs. ${V.chGps._say}. ${V.chPwr._say}. ${V.chHr._say}`);
-    const bad = run.paused ? 'En pause : toucher pour reprendre' : g.offCourse ? 'Hors du tracé' : g.gpsLost ? 'Signal GPS perdu' : '';
+    sensor(V.chHr, hrIn ? 'yes' : 'none', hrIn ? trad('mesuré') : trad('pas de ceinture'));
+    setAttr(V.sensBtn, 'aria-label', trad`Capteurs. ${V.chGps._say}. ${V.chPwr._say}. ${V.chHr._say}`);
+    const bad = run.paused ? trad('En pause : toucher pour reprendre') : g.offCourse ? trad('Hors du tracé') : g.gpsLost ? trad('Signal GPS perdu') : '';
     V.etat.hidden = !bad; setTxt(V.etat, bad); setAttr(V.etat, 'data-k', run.paused ? 'pause' : 'alerte');
     V.chPlan.hidden = !run.replanning;
     // vitesse, et celle du tronçon dans le plan
     setTxt(V.hSpeed.val, U.fmt(g.v * 3.6, 1));
-    setTxt(V.hSpeed.sub, g.seg ? `cible ${U.fmt(g.seg.kmh, 1)}` : '');
+    setTxt(V.hSpeed.sub, g.seg ? trad`cible ${U.fmt(g.seg.kmh, 1)}` : '');
     // puissance : la vignette prend la couleur de la consigne
     const tg = g.target;
     setAttr(V.hPow.el, 'data-cue', g.cue);
     setTxt(V.hPow.val, Math.round(g.pDisp) + '');
     const way = { under: '▲ ', way_under: '▲ ', over: '▼ ', way_over: '▼ ' }[g.cue] || '';      // monter ou relâcher : la couleur ne le dit pas seule
-    setTxt(V.hPow.sub, tg < 15 ? 'roue libre' : `${way}cible ${tg}`);
-    setAttr(V.hPow.el, 'title', g.pDispN === 1 ? 'Puissance instantanée (W)' : `Puissance moyenne sur ${g.pDispN} s (W)`);
+    setTxt(V.hPow.sub, tg < 15 ? trad('roue libre') : trad`${way}cible ${tg}`);
+    setAttr(V.hPow.el, 'title', g.pDispN === 1 ? trad('Puissance instantanée (W)') : trad`Puissance moyenne sur ${g.pDispN} s (W)`);
     // FC : ceinture, ou cœur de la sortie rejouée ; modèle physiologique : FC prévue
     const hr = hrIn && sess.hr > 0 ? Math.round(sess.hr) : 0;
     const ph = g.fuelStatus && g.fuelStatus.phys, hf = ph && ph.hrFit;
     setTxt(V.hHr.val, hr ? hr + '' : '–');
-    setTxt(V.hHr.sub, hr ? (ph ? `prévue ${Math.round(ph.HR)}` : 'mesurée') : ph ? `prévue ${Math.round(ph.HR)}` : run.hrOn ? 'en attente' : 'sans ceinture');
-    setAttr(V.hHr.el, 'title', hf ? `FC prévue par le modèle physiologique, recalé sur ta FC depuis ${hmm(hf.n)}.` : '');
+    setTxt(V.hHr.sub, hr ? (ph ? trad`prévue ${Math.round(ph.HR)}` : trad('mesurée')) : ph ? trad`prévue ${Math.round(ph.HR)}` : run.hrOn ? trad('en attente') : trad('sans ceinture'));
+    setAttr(V.hHr.el, 'title', hf ? trad`FC prévue par le modèle physiologique, recalé sur ta FC depuis ${hmm(hf.n)}.` : '');
     // écart au plan
     const gap = g.gap, state = Math.abs(gap) < 3 ? 'even' : gap > 0 ? 'ahead' : 'behind';
     setAttr(V.gap, 'data-state', state);
-    setTxt(V.gapLbl, state === 'even' ? 'dans le plan' : state === 'ahead' ? 'en avance' : 'en retard');
+    setTxt(V.gapLbl, state === 'even' ? trad('dans le plan') : state === 'ahead' ? trad('en avance') : trad('en retard'));
     setTxt(V.gapVal, (state === 'even' ? '±' : state === 'ahead' ? '+' : '−') + gapText(gap));
     const m = Math.round(g.gapM);
-    setAttr(V.gap, 'title', `${m >= 0 ? '+' : '−'}${Math.abs(m)} m · arrivée ${hmm(g.finishProj)}${Math.abs(g.finishDelta0) >= 1 ? ` (${U.fmtDelta(g.finishDelta0)} sur le plan de départ)` : ''}`);
+    setAttr(V.gap, 'title', trad`${m >= 0 ? '+' : '−'}${Math.abs(m)} m · arrivée ${hmm(g.finishProj)}${Math.abs(g.finishDelta0) >= 1 ? trad` (${U.fmtDelta(g.finishDelta0)} sur le plan de départ)` : ''}`);
     // hauteur de l'en-tête : les vues se placent dessous, la carte passe dessous
     const hh = V.head.offsetHeight;
     if (hh && hh !== run.headH) { run.headH = hh; V.live.style.setProperty('--head-h', hh + 'px'); document.body.style.setProperty('--tete-sortie', hh + 'px'); }
   }
 
   function renderPower(g) {
-    setTxt(V.segLine, g.seg ? `Tronçon ${g.segIndex + 1}/${g.segCount} · km ${km(g.seg.a)} → ${km(g.seg.b)} · pente ${U.fmt(g.grade * 100, 1)} %` : '');
+    setTxt(V.segLine, g.seg ? trad`Tronçon ${g.segIndex + 1}/${g.segCount} · km ${km(g.seg.a)} → ${km(g.seg.b)} · pente ${U.fmt(g.grade * 100, 1)} %` : '');
     const dial = cfg().powerView === 'dial', tg = g.target, coast = tg < 15;
     V.center.classList.toggle('dial', dial);
     setAttr(V.center, 'data-cue', g.cue);
     // plage affichée : la cible ± 30 % (roue libre : 0 à 150 W) ; la bande est le tube de la consigne
     const lo = coast ? 0 : Math.floor(tg * 0.7 / 10) * 10, hi = coast ? 150 : Math.ceil(tg * 1.3 / 10) * 10;
     const bLo = coast ? 0 : g.band[0], bHi = coast ? 40 : g.band[1], p = g.p3;
-    const zone = (g.zonePct === null ? '–' : Math.round(g.zonePct * 100) + ' %') + ' dans la cible' + (g.cad > 0 ? ` · ${Math.round(g.cad)} tr/min` : '');
-    const tgtTxt = coast ? 'Roue libre' : tg + '';
+    const zone = (g.zonePct === null ? '–' : Math.round(g.zonePct * 100) + ' %') + trad(' dans la cible') + (g.cad > 0 ? ` · ${Math.round(g.cad)} tr/min` : '');
+    const tgtTxt = coast ? trad('Roue libre') : tg + '';
     if (!dial) {
       const f = (x) => U.clamp((x - lo) / (hi - lo), 0, 1) * 100;
       setTxt(V.gTgt, tgtTxt); V.gTgt.classList.toggle('word', coast);
@@ -1638,19 +1638,19 @@
     setTxt(V.cdS, g.seg ? distTxt(g.toSegEnd) : '');
     if (g.next) {
       const to = round5(g.next.P), d = to - tg;
-      setTxt(V.nxL, `Ensuite · ${hmm(g.next.t1 - g.next.t0)}`);
-      setTxt(V.nxP, to < 15 ? 'Roue libre' : to + ' W'); setTxt(V.nxA, d >= 10 ? '▲' : d <= -10 ? '▼' : '');
-      setTxt(V.nxS, `pente ${U.fmt(g.next.grade * 100, 1)} %`);
+      setTxt(V.nxL, trad`Ensuite · ${hmm(g.next.t1 - g.next.t0)}`);
+      setTxt(V.nxP, to < 15 ? trad('Roue libre') : to + ' W'); setTxt(V.nxA, d >= 10 ? '▲' : d <= -10 ? '▼' : '');
+      setTxt(V.nxS, trad`pente ${U.fmt(g.next.grade * 100, 1)} %`);
       V.nx.style.setProperty('--zc', ZONE_FILL[PYR.physio.zoneIndex(g.next.P, run.sess.athlete.ftp)]);
-    } else { setTxt(V.nxL, 'Ensuite'); setTxt(V.nxP, 'Arrivée'); setTxt(V.nxA, ''); setTxt(V.nxS, 'dernier tronçon'); V.nx.style.removeProperty('--zc'); }
+    } else { setTxt(V.nxL, trad('Ensuite')); setTxt(V.nxP, trad('Arrivée')); setTxt(V.nxA, ''); setTxt(V.nxS, trad('dernier tronçon')); V.nx.style.removeProperty('--zc'); }
     // sans capteur : la puissance estimée sur 30 s
     const e = g.powerEstimated ? g.est30 : null;
     V.est.hidden = !e;
     if (e) {
       const pct = Math.round(e.alpha * 100), dh = (x) => (x >= 0 ? '+' : '−') + U.fmt(Math.abs(x), 1) + ' m';
-      setTxt(V.est, `Puissance estimée sur ${e.n} s : ${Math.round(e.P)} W`);
-      V.est.title = `Bilan d'énergie sur ${e.n} s d'après la vitesse, la météo et la dénivelée ${dh(e.dh)} : ${pct} % altitude mesurée`
-        + (Number.isFinite(e.dhMeas) ? ` (${dh(e.dhMeas)})` : ' (pas de mesure)') + `, ${100 - pct} % tracé (${dh(e.dhCourse)}).` + (g.altForced ? ' Hors parcours : l\'altitude du tracé ne compte plus.' : '');
+      setTxt(V.est, trad`Puissance estimée sur ${e.n} s : ${Math.round(e.P)} W`);
+      V.est.title = trad`Bilan d'énergie sur ${e.n} s d'après la vitesse, la météo et la dénivelée ${dh(e.dh)} : ${pct} % altitude mesurée`
+        + (Number.isFinite(e.dhMeas) ? ` (${dh(e.dhMeas)})` : trad(' (pas de mesure)')) + trad`, ${100 - pct} % tracé (${dh(e.dhCourse)}).` + (g.altForced ? trad(' Hors parcours : l\'altitude du tracé ne compte plus.') : '');
     }
     drawFrise(g);
   }
@@ -1692,50 +1692,50 @@
     // W′ et puissance critique du moment
     V.rW.fill.style.width = pct(g.wbalFrac) + '%';
     V.rW.tick.hidden = false; V.rW.tick.style.left = pct(g.wbalPlanFrac) + '%';
-    setTxt(V.rW.val, signed(g.wbalFrac) + ' %'); setTxt(V.rW.sub, `plan ${signed(g.wbalPlanFrac)} %`);
+    setTxt(V.rW.val, signed(g.wbalFrac) + ' %'); setTxt(V.rW.sub, trad`plan ${signed(g.wbalPlanFrac)} %`);
     setAttr(V.rW.el, 'data-lvl', g.wbalFrac < 0 ? 'neg' : g.wbalFrac < 0.15 ? 'low' : g.wbalFrac < 0.4 ? 'mid' : 'ok');
     const te = g.tenable;
-    setTxt(V.tenable, te && Number.isFinite(te.t) ? `À ${Math.round(g.p3)} W, tu tiens encore ${hmm(te.t)}${te.by === 'wprime' ? ' (W′)' : ' (courbe record)'}` : g.p3 > 20 ? `À ${Math.round(g.p3)} W, tu peux tenir jusqu'à l'arrivée` : '');
+    setTxt(V.tenable, te && Number.isFinite(te.t) ? trad`À ${Math.round(g.p3)} W, tu tiens encore ${hmm(te.t)}${te.by === 'wprime' ? ' (W′)' : trad(' (courbe record)')}` : g.p3 > 20 ? trad`À ${Math.round(g.p3)} W, tu peux tenir jusqu'à l'arrivée` : '');
     const gs = g.fuelStatus, ph = gs && gs.phys, hf = ph && ph.hrFit;
     V.cpNow.hidden = !ph;
     if (ph) {
-      setTxt(V.cpNow, `PC actuelle ${Math.round(ph.CP2e)} W · ${Math.round(ph.cpK * 100)} %`);
+      setTxt(V.cpNow, trad`PC actuelle ${Math.round(ph.CP2e)} W · ${Math.round(ph.cpK * 100)} %`);
       const hr = (run.hrOn || (run.demo && run.demo.replay)) && sess.hr > 0 ? Math.round(sess.hr) : 0, dHr = hr ? hr - Math.round(ph.HR) : 0;
       const sg = (x, d, u) => `${x >= 0 ? '+' : '−'}${U.fmt(Math.abs(x), d)} ${u}`;
-      V.cpNow.title = `Modèle physiologique : puissance critique du moment ${Math.round(ph.CP2e)} W (${Math.round(ph.cpK * 100)} % de la fraîche), glycémie ${U.fmt(ph.glu, 1)} mmol/L, `
-        + `glycogène des fibres lentes / rapides / du foie ${Math.round(ph.gI * 100)} / ${Math.round(ph.gII * 100)} / ${Math.round(ph.gL * 100)} %, FC prévue ${Math.round(ph.HR)}`
-        + `${hr ? ` (mesurée ${hr}, ${dHr >= 0 ? '+' : '−'}${Math.abs(dHr)})` : ''}, natrémie ${Math.round(ph.Na)} mmol/L.`
-        + (hf ? `\nRecalé sur ta FC depuis ${hmm(hf.n)} (filtre de Kalman) : FC de repos ${Math.round(hf.HRrest)} bpm (${sg(hf.dRest, 0, 'bpm')}), FC max ${Math.round(hf.HRmax)} bpm (${sg(hf.dMax, 0, 'bpm')}),`
-          + ` chaleur que la météo ne voit pas ${sg(hf.Q, 0, 'W')} ; incertitude sur le noyau ± ${U.fmt(hf.sdTc, 1)} °C.` : '');
+      V.cpNow.title = trad`Modèle physiologique : puissance critique du moment ${Math.round(ph.CP2e)} W (${Math.round(ph.cpK * 100)} % de la fraîche), glycémie ${U.fmt(ph.glu, 1)} mmol/L, `
+        + trad`glycogène des fibres lentes / rapides / du foie ${Math.round(ph.gI * 100)} / ${Math.round(ph.gII * 100)} / ${Math.round(ph.gL * 100)} %, FC prévue ${Math.round(ph.HR)}`
+        + trad`${hr ? trad` (mesurée ${hr}, ${dHr >= 0 ? '+' : '−'}${Math.abs(dHr)})` : ''}, natrémie ${Math.round(ph.Na)} mmol/L.`
+        + (hf ? trad`\nRecalé sur ta FC depuis ${hmm(hf.n)} (filtre de Kalman) : FC de repos ${Math.round(hf.HRrest)} bpm (${sg(hf.dRest, 0, 'bpm')}), FC max ${Math.round(hf.HRmax)} bpm (${sg(hf.dMax, 0, 'bpm')}),`
+          + trad` chaleur que la météo ne voit pas ${sg(hf.Q, 0, 'W')} ; incertitude sur le noyau ± ${U.fmt(hf.sdTc, 1)} °C.` : '');
       setAttr(V.cpNow, 'data-warn', ph.hypo || ph.hypoNa || ph.critical ? '1' : '');
     }
     // glycogène et hydratation : valeurs du moment dans la légende du graphique
     const tb = g.timeToBonk;
-    setTxt(V.lgG, `Glycogène ${pct(g.energy)} % · ${g.bonk ? 'fringale !' : tb < 5400 ? `fringale dans ${hmm(tb)}` : `${g.trend >= 0 ? '+' : '−'}${U.fmt(Math.abs(g.trend) * 100, 0)} %/h`}`);
+    setTxt(V.lgG, trad`Glycogène ${pct(g.energy)} % · ${g.bonk ? trad('fringale !') : tb < 5400 ? trad`fringale dans ${hmm(tb)}` : `${g.trend >= 0 ? '+' : '−'}${U.fmt(Math.abs(g.trend) * 100, 0)} %/h`}`);
     const sp = gs && gs.split;
-    setAttr(V.lgG.parentNode, 'title', (sp ? `Muscles ${pct(sp.muscle)} %, foie ${pct(sp.liver)} %. ` : '')
-      + (gs && gs.gut > 1 ? `Glucides avalés pas encore absorbés : ${Math.round(gs.gut)} g (absorption ${Math.round(gs.absorbing)} g/h).` : ''));
-    setTxt(V.lgH, `Hydratation ${pct(g.hydration)} % · −${U.fmt(g.lossPct, 1)} % du poids`);
+    setAttr(V.lgG.parentNode, 'title', (sp ? trad`Muscles ${pct(sp.muscle)} %, foie ${pct(sp.liver)} %. ` : '')
+      + (gs && gs.gut > 1 ? trad`Glucides avalés pas encore absorbés : ${Math.round(gs.gut)} g (absorption ${Math.round(gs.absorbing)} g/h).` : ''));
+    setTxt(V.lgH, trad`Hydratation ${pct(g.hydration)} % · −${U.fmt(g.lossPct, 1)} % du poids`);
     // chaleur interne (modèle physiologique) : barre fine de 37 à 40 °C
     V.tCard.hidden = !ph;
     if (ph) {
       V.rT.fill.style.width = pct((ph.Tc - 37) / 3) + '%';
       setTxt(V.rT.val, U.fmt(ph.Tc, 1) + ' °C');
-      setTxt(V.rT.sub, ph.critical ? 'trop chaud !' : ph.hot ? 'ralentis, bois' : `sueur ${U.fmt(ph.SR, 1)} L/h`);
+      setTxt(V.rT.sub, ph.critical ? trad('trop chaud !') : ph.hot ? trad('ralentis, bois') : `sueur ${U.fmt(ph.SR, 1)} L/h`);
       setAttr(V.rT.el, 'data-lvl', ph.Tc >= 39.5 ? 'low' : ph.Tc >= 38.8 ? 'mid' : 'ok');
-      setAttr(V.rT.el, 'title', (hf ? 'Température centrale du modèle, recalée sur la fréquence cardiaque mesurée (filtre de Kalman)' : 'Température centrale prévue par le modèle (sans ceinture cardio, rien ne la recale)')
+      setAttr(V.rT.el, 'title', (hf ? trad('Température centrale du modèle, recalée sur la fréquence cardiaque mesurée (filtre de Kalman)') : trad('Température centrale prévue par le modèle (sans ceinture cardio, rien ne la recale)'))
         + ` ; sueur ${U.fmt(ph.SR, 1)} L/h.`);
     }
     // statistiques de la sortie
     const st = updateStats(sess), n = sess.t;
-    setTxt(V.sTime.v, hmm(g.t)); setTxt(V.sTime.s, `reste ${hmm(g.remainPlanT)}`);
-    setTxt(V.sDist.v, km(g.s) + ' km'); setTxt(V.sDist.s, `reste ${km(g.remaining)} km`);
+    setTxt(V.sTime.v, hmm(g.t)); setTxt(V.sTime.s, trad`reste ${hmm(g.remainPlanT)}`);
+    setTxt(V.sDist.v, km(g.s) + ' km'); setTxt(V.sDist.s, trad`reste ${km(g.remaining)} km`);
     const up = upAt(g.s);
-    setTxt(V.sUp.v, U.fmt(up) + ' m'); setTxt(V.sUp.s, `reste ${U.fmt(Math.max(0, run.upTot - up))} m`);
+    setTxt(V.sUp.v, U.fmt(up) + ' m'); setTxt(V.sUp.s, trad`reste ${U.fmt(Math.max(0, run.upTot - up))} m`);
     setTxt(V.sAvg.v, n ? Math.round(st.work / n) + ' W' : '–'); setTxt(V.sAvg.s, n ? `${U.fmt(st.work / n / Math.max(1, sess.mass), 1)} W/kg` : '');
     const np = st.cnt ? Math.pow(st.s4 / st.cnt, 0.25) : 0, ftp = sess.athlete.ftp;
     setTxt(V.sNp.v, np ? Math.round(np) + ' W' : '–'); setTxt(V.sNp.s, np && ftp ? `IF ${U.fmt(np / ftp, 2)}` : '');
-    setTxt(V.sWork.v, U.fmt(st.work / 1000) + ' kJ'); setTxt(V.sWork.s, gs ? `${Math.round(sess.fuel.burned)} g de glucides` : '');
+    setTxt(V.sWork.v, U.fmt(st.work / 1000) + ' kJ'); setTxt(V.sWork.s, gs ? trad`${Math.round(sess.fuel.burned)} g de glucides` : '');
     drawReserves(g);
   }
 
@@ -1765,24 +1765,24 @@
   function renderNut(g) {
     const r = run.rem || coachTick();
     const show = (it, x, noun) => {
-      if (!x) { setAttr(it.el, 'data-state', 'off'); setTxt(it.txt, 'plus utile avant l\'arrivée'); return; }
+      if (!x) { setAttr(it.el, 'data-state', 'off'); setTxt(it.txt, trad('plus utile avant l\'arrivée')); return; }
       const st = x.inS <= 0 ? (x.urgent ? 'urgent' : 'due') : x.inS < 120 ? 'soon' : 'later';
       setAttr(it.el, 'data-state', x.deferred ? 'soon' : st);
-      setTxt(it.txt, x.empty ? 'plus rien dans les poches' : x.deferred ? 'après cet effort' : x.inS <= 0 ? (x.urgent ? 'maintenant !' : `maintenant${noun ? ' : ' + noun : ''}`) : `dans ${hmm(x.inS)}${noun ? ' · ' + noun : ''}`);
+      setTxt(it.txt, x.empty ? trad('plus rien dans les poches') : x.deferred ? trad('après cet effort') : x.inS <= 0 ? (x.urgent ? trad('maintenant !') : trad`maintenant${noun ? ' : ' + noun : ''}`) : trad`dans ${hmm(x.inS)}${noun ? ' · ' + noun : ''}`);
     };
-    const lbl = (k) => (k === 'gel' ? 'un gel' : k === 'bar' ? 'une barre' : '');
+    const lbl = (k) => (k === 'gel' ? trad('un gel') : k === 'bar' ? trad('une barre') : '');
     show(V.nEat, r && r.eat, r && r.eat && !r.eat.empty ? lbl(r.eat.kind) : '');
     show(V.nDrink, r && r.drink, '');
     // l'heure de manger ou de boire : une pastille dans l'en-tête, sur toutes les vues ; elle ouvre les poches
     const due = (x) => (x && !x.deferred && x.inS <= 0 ? (x.urgent ? 2 : 1) : 0);
     const dEat = due(r && r.eat), dDrink = due(r && r.drink), need = Math.max(dEat, dDrink);
     V.nutPill.hidden = !need;
-    setTxt(V.nutPill, dEat && dDrink ? 'Manger, boire' : dEat ? 'Manger' : 'Boire');
+    setTxt(V.nutPill, dEat && dDrink ? trad('Manger, boire') : dEat ? trad('Manger') : trad('Boire'));
     setAttr(V.nutPill, 'data-urgent', need === 2 ? '1' : '');
     renderPockets(g);
     const st = g.fuelStatus;
-    setTxt(V.stock, `${st.gels} gel${st.gels > 1 ? 's' : ''} · ${st.bars} barre${st.bars > 1 ? 's' : ''} · ${U.fmt(st.fluid, 1)} L`
-      + (st.gut > 1 ? ` · ${Math.round(st.gut)} g en cours d'absorption (${Math.round(st.absorbing)} g/h)` : ''));
+    setTxt(V.stock, trad`${st.gels} gel${st.gels > 1 ? 's' : ''} · ${st.bars} barre${st.bars > 1 ? 's' : ''} · ${U.fmt(st.fluid, 1)} L`
+      + (st.gut > 1 ? trad` · ${Math.round(st.gut)} g en cours d'absorption (${Math.round(st.absorbing)} g/h)` : ''));
   }
 
   /* ---------- prévision des réserves jusqu'à l'arrivée (ride.js, forecastJob) ---------- */
@@ -1883,7 +1883,7 @@
     const yc = Y(cp);
     ctx.strokeStyle = col.ink2; ctx.lineWidth = 1; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(0, yc); ctx.lineTo(w, yc); ctx.stroke(); ctx.setLineDash([]);
     ctx.textAlign = 'right'; ctx.textBaseline = 'top'; ctx.font = '700 12px "Sofia Sans", system-ui, sans-serif';
-    ctx.lineWidth = 3; ctx.strokeStyle = col.surface; ctx.strokeText('PC', w - 2, yc + 2); ctx.fillStyle = col.ink2; ctx.fillText('PC', w - 2, yc + 2);
+    ctx.lineWidth = 3; ctx.strokeStyle = col.surface; ctx.strokeText(trad('PC'), w - 2, yc + 2); ctx.fillStyle = col.ink2; ctx.fillText(trad('PC'), w - 2, yc + 2);
     // maintenant
     const nx = X(past);
     ctx.strokeStyle = col.ink; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(nx, top - 2); ctx.lineTo(nx, bot + 1); ctx.stroke();
@@ -1894,7 +1894,7 @@
     for (let m = 0; m <= FRISE_MIN; m += every) {
       const x = X(past + m * 60);
       ctx.textAlign = m === 0 ? (x < 20 ? 'left' : 'center') : x > w - 24 ? 'right' : 'center';
-      ctx.fillText(m === 0 ? 'maint.' : `+${m} min`, Math.min(w - 1, x), hgt - 3);
+      ctx.fillText(m === 0 ? trad('maint.') : `+${m} min`, Math.min(w - 1, x), hgt - 3);
     }
   }
 
@@ -1910,7 +1910,7 @@
     const X = (s) => left + U.clamp(s / L, 0, 1) * (w - left - right), Y = (f) => bot - U.clamp(f, 0, 1) * (bot - top);
     // fringale, grille et axes
     ctx.fillStyle = col.badBg; ctx.fillRect(left, Y(0.2), w - left - right, bot - Y(0.2));
-    ctx.font = '700 12px "Sofia Sans", system-ui, sans-serif'; ctx.fillStyle = col.bad; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillText('fringale', left + 4, bot - 4);
+    ctx.font = '700 12px "Sofia Sans", system-ui, sans-serif'; ctx.fillStyle = col.bad; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillText(trad('fringale'), left + 4, bot - 4);
     ctx.strokeStyle = col.border; ctx.lineWidth = 1;
     ctx.font = '12px "Sofia Sans", system-ui, sans-serif'; ctx.fillStyle = col.ink2; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
     for (const f of [0, 0.5, 1]) { ctx.beginPath(); ctx.moveTo(left, Y(f)); ctx.lineTo(w - right, Y(f)); ctx.stroke(); ctx.fillText(Math.round(f * 100) + '', left - 4, Y(f)); }
@@ -2053,7 +2053,7 @@
     const px = X(s);
     ctx.strokeStyle = ink; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(px, top - 4); ctx.lineTo(px, bot); ctx.stroke();
     ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(px, Y(PYR.course.eleAt(course, s)), 5, 0, Math.PI * 2); ctx.fill();
-    if (cap) setTxt(cap, near ? `km ${km(a)} → ${km(b)} · touche pour voir tout le parcours` : 'Parcours entier · touche pour zoomer autour de toi');
+    if (cap) setTxt(cap, near ? trad`km ${km(a)} → ${km(b)} · touche pour voir tout le parcours` : trad('Parcours entier · touche pour zoomer autour de toi'));
   }
 
   /* ---------- carte ---------- */
@@ -2146,7 +2146,7 @@
     V.segLeft.hidden = !g.seg;
     if (g.seg) {
       setTxt(V.segT, `${hmm(g.segTimeLeft)} · ${distTxt(g.toSegEnd)}`);
-      setTxt(V.segN, `fin du tronçon, puis ${g.next ? (g.next.P < 15 ? 'roue libre' : round5(g.next.P) + ' W') : 'l\'arrivée'}`);
+      setTxt(V.segN, trad`fin du tronçon, puis ${g.next ? (g.next.P < 15 ? trad('roue libre') : round5(g.next.P) + ' W') : trad('l\'arrivée')}`);
     }
     // la carte passe sous l'en-tête et sous les pastilles du bas : le cycliste est placé dans la partie visible (mapFrame)
     run.mapPad = { top: run.headH || 0, bottom: (prof ? 84 : 0) + (V.dots.offsetWidth > V.dots.offsetHeight ? V.dots.offsetHeight : 0) + 64 };
@@ -2170,7 +2170,7 @@
     if (t && dist < 800) {
       const d = PYR.nav.describe(t);
       setTxt(V.mTurnArrow, d.arrow);
-      setTxt(V.mTurnTxt, `${dist < 20 ? 'maintenant' : (dist < 100 ? Math.round(dist / 5) * 5 : Math.round(dist / 10) * 10) + ' m'} · ${d.text}`);
+      setTxt(V.mTurnTxt, `${dist < 20 ? trad('maintenant') : (dist < 100 ? Math.round(dist / 5) * 5 : Math.round(dist / 10) * 10) + ' m'} · ${d.text}`);
     }
     // zoom : plus près à l'approche d'un virage (au plus une fois par 4 s, sauf pour se rapprocher du virage) ; le zoom est animé par Leaflet
     const z = Math.min(map.getMaxZoom(), PYR.nav.zoomFor(dist, g.v));
@@ -2232,7 +2232,7 @@
     run.sockTxt = key;
     el.querySelector('b').textContent = String(kmh);
     el.querySelector('span').textContent = 'km/h';
-    el.title = `Vent de ${PYR.weather.compass(w.from)} : ${kmh} km/h`;
+    el.title = trad`Vent de ${PYR.weather.compass(w.from)} : ${kmh} km/h`;
   }
 
   /** Coureurs virtuels à l'instant t (fractionnaire) de la sortie, pour la carte ; recalculés au plus tous les 100 ms en gros peloton. */
@@ -2362,59 +2362,59 @@
     const sess = run.sess;
     if (!sess) return;
     const c = cfg();
-    const log = sess.planLog.map((p) => h('li', null, `${hmm(p.t)} · km ${km(p.s)} · ${p.reason} → arrivée ${hmm(p.tFinish)}`));
+    const log = sess.planLog.map((p) => h('li', null, trad`${hmm(p.t)} · km ${km(p.s)} · ${p.reason} → arrivée ${hmm(p.tFinish)}`));
     const sp = sensorPanel({   // les deux réglages s'appliquent aussitôt
       alpha: (a) => { sess.cfg.altAlpha = a; render(sess.guidance()); },
       avg: (n) => { sess.cfg.powerAvg = n; render(sess.guidance()); },
     });
     const act = (label, cls, fn) => h('button', { class: 'btn ' + cls, type: 'button', onclick: () => { dlg.close(); fn(); } }, label);
     const dlg = D.modal({
-      title: 'Sortie', wide: true,
+      title: trad('Sortie'), wide: true,
       body: [
         h('div', { class: 'rd-btns' },
-          act(run.paused ? 'Reprendre' : 'Pause', '', () => togglePause()),
-          act('Recalculer le plan', '', () => replan('à la demande')),
-          act('Terminer', 'danger', () => confirmEnd())),
-        h('p', { class: 'rd-note' }, run.paused ? 'En pause : alertes et recalculs automatiques suspendus.' : 'Pause : suspend les alertes et les recalculs automatiques.'),
-        rowEl('Mises à jour météo', selectEl([[5, 'toutes les 5 min'], [15, 'toutes les 15 min'], [30, 'toutes les 30 min'], [60, 'toutes les 60 min']], c.weatherMin, (v) => { store.set('ride.cfg.weatherMin', Number(v)); if (run.wxNextT !== undefined) run.wxNextT = sess.t + Number(v) * 60; })),
+          act(run.paused ? trad('Reprendre') : 'Pause', '', () => togglePause()),
+          act(trad('Recalculer le plan'), '', () => replan(trad('à la demande'))),
+          act(trad('Terminer'), 'danger', () => confirmEnd())),
+        h('p', { class: 'rd-note' }, run.paused ? trad('En pause : alertes et recalculs automatiques suspendus.') : trad('Pause : suspend les alertes et les recalculs automatiques.')),
+        rowEl(trad('Mises à jour météo'), selectEl([[5, trad('toutes les 5 min')], [15, trad('toutes les 15 min')], [30, trad('toutes les 30 min')], [60, trad('toutes les 60 min')]], c.weatherMin, (v) => { store.set('ride.cfg.weatherMin', Number(v)); if (run.wxNextT !== undefined) run.wxNextT = sess.t + Number(v) * 60; })),
         h('div', { class: 'rd-checks' },
-          checkEl('Recalcul automatique', c.auto && !run.paused, (v) => { store.set('ride.cfg.auto', v); sess.cfg.auto = v; }),
-          checkEl('Bips', c.sound, (v) => { store.set('ride.cfg.sound', v); if (v) Sx.alerts.unlock(); }),
+          checkEl(trad('Recalcul automatique'), c.auto && !run.paused, (v) => { store.set('ride.cfg.auto', v); sess.cfg.auto = v; }),
+          checkEl(trad('Bips'), c.sound, (v) => { store.set('ride.cfg.sound', v); if (v) Sx.alerts.unlock(); }),
           checkEl('Vibrations', c.vibrate, (v) => store.set('ride.cfg.vibrate', v)),
-          checkEl('Voix', c.voice, (v) => { store.set('ride.cfg.voice', v); if (v) Sx.alerts.unlock(); })),
+          checkEl(trad('Voix'), c.voice, (v) => { store.set('ride.cfg.voice', v); if (v) Sx.alerts.unlock(); })),
         h('div', { class: 'rd-checks' },
-          checkEl('Profil d\'élévation sur la carte', c.mapProfile, (v) => { store.set('ride.cfg.mapProfile', v); render(sess.guidance()); }),
+          checkEl(trad('Profil d\'élévation sur la carte'), c.mapProfile, (v) => { store.set('ride.cfg.mapProfile', v); render(sess.guidance()); }),
           ),
-        rowEl('Consigne (vue Puissance)', selectEl(POWER_VIEWS, c.powerView === 'dial' ? 'dial' : 'gauge', (v) => { store.set('ride.cfg.powerView', v); render(sess.guidance()); })),
-        rowEl('Fond de carte', selectEl(baseOptions(), baseMapId(), (v) => setBaseMap(v))),
-        rowEl('Sensibilité', selectEl(Object.entries(SENS_LABEL), c.sens, (v) => { store.set('ride.cfg.sens', v); sess.cfg.sens = v; })),
-        rowEl('Lissage de l\'écart', selectEl([[5, '5 s'], [8, '8 s'], [12, '12 s'], [20, '20 s']], c.gapTau, (v) => { store.set('ride.cfg.gapTau', Number(v)); sess.cfg.gapTau = Number(v); })),
-        rowEl('Forme du plan (% de mes capacités)', h('span', { class: 'rd-inline' }, (() => {
+        rowEl(trad('Consigne (vue Puissance)'), selectEl(POWER_VIEWS, c.powerView === 'dial' ? 'dial' : 'gauge', (v) => { store.set('ride.cfg.powerView', v); render(sess.guidance()); })),
+        rowEl(trad('Fond de carte'), selectEl(baseOptions(), baseMapId(), (v) => setBaseMap(v))),
+        rowEl(trad('Sensibilité'), selectEl(Object.entries(SENS_LABEL), c.sens, (v) => { store.set('ride.cfg.sens', v); sess.cfg.sens = v; })),
+        rowEl(trad('Lissage de l\'écart'), selectEl([[5, '5 s'], [8, '8 s'], [12, '12 s'], [20, '20 s']], c.gapTau, (v) => { store.set('ride.cfg.gapTau', Number(v)); sess.cfg.gapTau = Number(v); })),
+        rowEl(trad('Forme du plan (% de mes capacités)'), h('span', { class: 'rd-inline' }, (() => {
           const m = marginEl((v) => {
             if (run.base) run.base.margin = 1 - v / 100;                    // les recalculs de la sortie repartent de cette base
             dlg.close();
-            replan(`forme à ${v} %`);
+            replan(trad`forme à ${v} %`);
           });
           m.disabled = store.state.perf.formRef === 'form';                 // W′bal suit le profil ajusté au départ : la forme est figée pendant la sortie
           return m;
         })(), ' %')),
         h('p', { class: 'rd-note' }, store.state.perf.formRef === 'form'
-          ? 'W′bal suit le profil ajusté à la forme du départ : pour la changer en cours de sortie, choisis le profil de l\'athlète à 100 % dans la préparation.'
-          : 'Changer la forme recalcule aussitôt le plan du reste du parcours ; W′bal reste lu sur le profil de l\'athlète à 100 %.'),
-        h('h4', null, 'Capteurs'),
+          ? trad('W′bal suit le profil ajusté à la forme du départ : pour la changer en cours de sortie, choisis le profil de l\'athlète à 100 % dans la préparation.')
+          : trad('Changer la forme recalcule aussitôt le plan du reste du parcours ; W′bal reste lu sur le profil de l\'athlète à 100 %.')),
+        h('h4', null, trad('Capteurs')),
         sp.gps, ...sp.pwr, sp.avg, sp.alt, ...sp.hr,
-        h('h4', null, 'Plans successifs'), h('ol', { class: 'rd-events' }, ...log),
-        run.demo ? h('div', null, h('h4', null, run.demo.replay ? 'Mode démo : sortie rejouée' : 'Mode démo'),
+        h('h4', null, trad('Plans successifs')), h('ol', { class: 'rd-events' }, ...log),
+        run.demo ? h('div', null, h('h4', null, run.demo.replay ? trad('Mode démo : sortie rejouée') : trad('Mode démo')),
           h('div', { class: 'rd-btns' },
-            run.demo.replay ? null : h('button', { class: 'btn', type: 'button', onclick: () => { run.demo.mood(-0.25, 120); D.toast('Coup de mou : −25 % pendant 2 min.'); } }, 'Coup de mou'),
-            run.demo.replay ? null : h('button', { class: 'btn', type: 'button', onclick: () => { run.demo.mood(0.3, 60); D.toast('Attaque : +30 % pendant 1 min.'); } }, 'Attaque'),
-            h('button', { class: 'btn', type: 'button', onclick: () => { Sx.alerts.unlock(); notify('eat', 'Test des alertes', true); } }, 'Tester les alertes')),
-          rowEl('Vitesse du temps', selectEl(SPEEDS.map((x) => [x, '×' + x]), run.demoSpeed, (v) => {
+            run.demo.replay ? null : h('button', { class: 'btn', type: 'button', onclick: () => { run.demo.mood(-0.25, 120); D.toast(trad('Coup de mou : −25 % pendant 2 min.')); } }, trad('Coup de mou')),
+            run.demo.replay ? null : h('button', { class: 'btn', type: 'button', onclick: () => { run.demo.mood(0.3, 60); D.toast(trad('Attaque : +30 % pendant 1 min.')); } }, trad('Attaque')),
+            h('button', { class: 'btn', type: 'button', onclick: () => { Sx.alerts.unlock(); notify('eat', trad('Test des alertes'), true); } }, trad('Tester les alertes'))),
+          rowEl(trad('Vitesse du temps'), selectEl(SPEEDS.map((x) => [x, '×' + x]), run.demoSpeed, (v) => {
             const now = Date.now(), el = (now - run.demoWall) / 1000 * run.demoSpeed;
             run.demoSpeed = Number(v); run.demoWall = now - el / run.demoSpeed * 1000;   // le temps écoulé ne saute pas
           }))) : null,
       ],
-      actions: [{ label: 'Fermer' }],
+      actions: [{ label: trad('Fermer') }],
     });
     return dlg;
   }
@@ -2449,12 +2449,12 @@
     run.pkSig = sig;
     const item = (cls, label, sub, fn, disabled) => h('button', { class: 'rd-pk-item ' + cls, type: 'button', disabled: !!disabled, onclick: fn }, h('span', { class: 'nm' }, label), h('span', { class: 'q' }, sub));
     const eatNow = r && r.eat && !r.eat.deferred && r.eat.inS <= 0 ? r.eat.kind : null;
-    const list = [h('div', { class: 'rd-pk-sec first' }, 'Manger')];
-    if (!foods.length) list.push(h('div', { class: 'rd-pk-none' }, 'Plus rien à manger dans les poches.'));
+    const list = [h('div', { class: 'rd-pk-sec first' }, trad('Manger'))];
+    if (!foods.length) list.push(h('div', { class: 'rd-pk-none' }, trad('Plus rien à manger dans les poches.')));
     for (const k of foods) list.push(item(eatNow === k ? 'rec' : '', FOOD_LABEL[k], '× ' + st.stock[k], () => { armPockets(); takeFood(k); }));
-    list.push(h('div', { class: 'rd-pk-sec' }, 'Boire une gorgée'));
+    list.push(h('div', { class: 'rd-pk-sec' }, trad('Boire une gorgée')));
     const drinkNow = r && r.drink && !r.drink.deferred && r.drink.inS <= 0;
-    if (!st.containers.length) list.push(h('div', { class: 'rd-pk-none' }, 'Aucun bidon emporté.'));
+    if (!st.containers.length) list.push(h('div', { class: 'rd-pk-none' }, trad('Aucun bidon emporté.')));
     st.containers.forEach((c) => list.push(item(drinkNow && c.vol >= 0.001 ? 'rec' : '', `${SLOT_LABEL[Fu.SLOTS.indexOf(c.type) >= 0 ? c.i : 0] || c.type} · ${(Fu.MIXES[c.mix] || {}).label || c.mix}`, `${U.fmt(c.vol, 2)} L`,
       () => { armPockets(); takeDrink(c.i); }, c.vol < 0.001)));
     D.clear(V.pockets);
@@ -2465,18 +2465,18 @@
     const sess = run.sess;
     if (!sess) return;
     const f = sess.fuel, st = Fu.status(f);
-    const body = [h('h4', null, 'Manger')];
+    const body = [h('h4', null, trad('Manger'))];
     const foods = h('div', { class: 'rd-btns wrap' });
     for (const k of Fu.FOOD_IDS) foods.append(h('button', { class: 'btn', type: 'button', onclick: () => { takeFood(k); dlg.close(); } }, `${FOOD_LABEL[k]} (${st.stock[k]})`));
-    body.push(foods, h('h4', null, 'Boire une gorgée'));
+    body.push(foods, h('h4', null, trad('Boire une gorgée')));
     const cs = h('div', { class: 'rd-btns wrap' });
     st.containers.forEach((c) => cs.append(h('button', { class: 'btn', type: 'button', disabled: c.vol < 0.001, onclick: () => { takeDrink(c.i); dlg.close(); } },
       `${SLOT_LABEL[Fu.SLOTS.indexOf(c.type) >= 0 ? c.i : 0] || c.type} · ${(Fu.MIXES[c.mix] || {}).label || c.mix} · ${U.fmt(c.vol, 2)} L`)));
-    body.push(cs, h('h4', null, 'Ravitaillement'), h('div', { class: 'rd-btns wrap' },
-      h('button', { class: 'btn', type: 'button', onclick: () => { sess.refill(); D.toast('Bidons remplis.'); dlg.close(); } }, 'Remplir les bidons'),
-      h('button', { class: 'btn', type: 'button', onclick: () => { sess.addFood('gel', 1); D.toast('+1 gel dans les poches'); dlg.close(); } }, '+1 gel reçu'),
-      h('button', { class: 'btn', type: 'button', onclick: () => { sess.addFood('bar', 1); D.toast('+1 barre dans les poches'); dlg.close(); } }, '+1 barre reçue')));
-    const dlg = D.modal({ title: 'Alimentation', wide: true, body, actions: [{ label: 'Fermer' }] });
+    body.push(cs, h('h4', null, trad('Ravitaillement')), h('div', { class: 'rd-btns wrap' },
+      h('button', { class: 'btn', type: 'button', onclick: () => { sess.refill(); D.toast(trad('Bidons remplis.')); dlg.close(); } }, trad('Remplir les bidons')),
+      h('button', { class: 'btn', type: 'button', onclick: () => { sess.addFood('gel', 1); D.toast(trad('+1 gel dans les poches')); dlg.close(); } }, trad('+1 gel reçu')),
+      h('button', { class: 'btn', type: 'button', onclick: () => { sess.addFood('bar', 1); D.toast(trad('+1 barre dans les poches')); dlg.close(); } }, trad('+1 barre reçue'))));
+    const dlg = D.modal({ title: trad('Alimentation'), wide: true, body, actions: [{ label: trad('Fermer') }] });
   }
 
   /* ======================================================================
@@ -2501,7 +2501,7 @@
     const d = readSaved();
     const on = !!(d && d.session && !d.demo && run.mode === 'prep');
     V.R.notice(on ? V.resume : null);
-    if (on) setTxt(V.resumeTxt, `Interrompue à ${hmm(d.session.t)} (${km(d.session.S[0] !== undefined ? d.session.S.reduce((a, b) => a + b, 0) / 10 : 0)} km), enregistrée à ${new Date(d.savedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}.`);
+    if (on) setTxt(V.resumeTxt, trad`Interrompue à ${hmm(d.session.t)} (${km(d.session.S[0] !== undefined ? d.session.S.reduce((a, b) => a + b, 0) / 10 : 0)} km), enregistrée à ${new Date(d.savedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}.`);
   }
 
   function resumeSession() {
@@ -2514,8 +2514,8 @@
       course: base.course, setup: base.setup, athlete: sessionAthlete(base), mass: Number(rider.weight) || 72, kit: d.session.kit, gut: d.session.gut || 0,
       tempC: Number(st.env.temperature), startMs: d.session.startMs, cfg: Object.assign({}, st.ride.cfg), physio: physioCard(base),
     });
-    if (!sess.restore(d.session)) { D.toast('Sortie illisible.', 'error'); return; }
-    if (!sess.plan) { D.toast('Plan introuvable dans la sauvegarde.', 'error'); return; }
+    if (!sess.restore(d.session)) { D.toast(trad('Sortie illisible.'), 'error'); return; }
+    if (!sess.plan) { D.toast(trad('Plan introuvable dans la sauvegarde.'), 'error'); return; }
     run.base = base; run.sess = sess; run.demo = null;
     run.plan = sess.plan0 || sess.plan;
     run.nut = Nu.planNutrition({
@@ -2545,7 +2545,7 @@
     if (run.gpsOn) { Sx.gps.stop(); run.gpsOn = false; run.lastFix = null; }
     clearSaved();
     mixTick(sess);                                               // dernier passage (arrivée) du cycliste
-    if (!manual && !run.mix) notify('info', 'Arrivée. Bien joué !', true);   // avec le défi, l'annonce de l'arrivée donne la place
+    if (!manual && !run.mix) notify('info', trad('Arrivée. Bien joué !'), true);   // avec le défi, l'annonce de l'arrivée donne la place
     run.mode = 'done';
     buildDone();
     setMode('done');
@@ -2578,8 +2578,8 @@
         h('td', null, x.time !== null ? hmm(x.time) : '–')));
     }
     V.doneMix.append(
-      h('h3', null, `Défi : tu termines ${CV.ordinal(me ? me.rank : 0)} sur ${sd.general.length}`),
-      CV.scrollable(h('div', { class: 'table-wrap' }, h('table', { class: 'simple num leaderboard' }, h('thead', null, h('tr', null, ...['#', 'Cycliste', 'Temps'].map((x) => h('th', null, x)))), tb)), sd.general.length),
+      h('h3', null, trad`Défi : tu termines ${CV.ordinal(me ? me.rank : 0)} sur ${sd.general.length}`),
+      CV.scrollable(h('div', { class: 'table-wrap' }, h('table', { class: 'simple num leaderboard' }, h('thead', null, h('tr', null, ...['#', trad('Cycliste'), trad('Temps')].map((x) => h('th', null, x)))), tb)), sd.general.length),
       PYR.classif.active(m.cps) ? CV.block(m.cps, sd, { name, meId: 'me', full: true }) : null);
   }
 
@@ -2599,26 +2599,26 @@
     const wmin = (() => { let w = sess.athlete.w0, mn = w; for (let k = 0; k < n; k++) { w = PYR.physio.wbalStep(w, T.P[k], sess.athlete.cp, sess.athlete.w0, 1, sess.athlete.recF); if (w < mn) mn = w; } return mn; })();
     const done = sess.s >= sess.course.length - 50;
     V.done.append(h('div', { class: 'rd-card' },
-      h('h3', null, done ? 'Sortie terminée' : 'Sortie arrêtée'),
+      h('h3', null, done ? trad('Sortie terminée') : trad('Sortie arrêtée')),
       h('div', { class: 'stats' },
-        tile('Temps', hmm(n)), tile('Distance', km(sess.s) + ' km'),
-        tile('Plan de départ', plan0 ? hmm(plan0.tFinish) : '–'), tile('Écart', plan0 && done ? U.fmtDelta(n - plan0.tFinish) : '–'),
-        tile('Puissance moy.', n ? Math.round(work / n) + ' W' : '–'), tile('Puissance norm.', np ? Math.round(np) + ' W' : '–'),
-        tile('W′ minimal', Math.round(wmin / sess.athlete.w0 * 100) + ' %'), tile('Glycogène final', g ? Math.round(g.energy * 100) + ' %' : '–'),
-        tile('Recalculs', Math.max(0, sess.planLog.length - 1) + ''), tile('Prises', sess.intakes.length + ''),
+        tile(trad('Temps'), hmm(n)), tile('Distance', km(sess.s) + ' km'),
+        tile(trad('Plan de départ'), plan0 ? hmm(plan0.tFinish) : '–'), tile(trad('Écart'), plan0 && done ? U.fmtDelta(n - plan0.tFinish) : '–'),
+        tile(trad('Puissance moy.'), n ? Math.round(work / n) + ' W' : '–'), tile(trad('Puissance norm.'), np ? Math.round(np) + ' W' : '–'),
+        tile(trad('W′ minimal'), Math.round(wmin / sess.athlete.w0 * 100) + ' %'), tile(trad('Glycogène final'), g ? Math.round(g.energy * 100) + ' %' : '–'),
+        tile(trad('Recalculs'), Math.max(0, sess.planLog.length - 1) + ''), tile(trad('Prises'), sess.intakes.length + ''),
         ...(g && g.fuelStatus && g.fuelStatus.phys ? [
-          tile('Temp. centrale max', U.fmt(g.fuelStatus.phys.maxTc, 1) + ' °C'), tile('Glycémie min.', U.fmt(g.fuelStatus.phys.minGlu, 1) + ' mmol/L'),
-          tile('Sueur', U.fmt(g.fuelStatus.phys.sweatL, 1) + ' L'), tile('Glucides brûlés', Math.round(g.fuelStatus.phys.choTot) + ' g'),
+          tile(trad('Temp. centrale max'), U.fmt(g.fuelStatus.phys.maxTc, 1) + ' °C'), tile(trad('Glycémie min.'), U.fmt(g.fuelStatus.phys.minGlu, 1) + ' mmol/L'),
+          tile(trad('Sueur'), U.fmt(g.fuelStatus.phys.sweatL, 1) + ' L'), tile(trad('Glucides brûlés'), Math.round(g.fuelStatus.phys.choTot) + ' g'),
           tile('PC effective finale', Math.round(g.fuelStatus.phys.cpK * 100) + ' %'),
           // recalage par la FC : FC de repos et max apprises, à reporter dans la carte athlète (page Athlète) si elles se confirment
-          ...(g.fuelStatus.phys.hrFit && g.fuelStatus.phys.hrFit.n >= 600 ? [tile('FC repos / max recalées', `${Math.round(g.fuelStatus.phys.hrFit.HRrest)} / ${Math.round(g.fuelStatus.phys.hrFit.HRmax)} bpm`)] : [])] : [])),
-      h('h4', null, 'Enregistrer l\'activité'),
-      h('p', { class: 'rd-note' }, 'Un point par seconde : position, altitude, distance, vitesse, puissance, cardio, cadence, W′bal et glycogène dépensé (cardio et cadence s\'ils étaient mesurés).'),
+          ...(g.fuelStatus.phys.hrFit && g.fuelStatus.phys.hrFit.n >= 600 ? [tile(trad('FC repos / max recalées'), `${Math.round(g.fuelStatus.phys.hrFit.HRrest)} / ${Math.round(g.fuelStatus.phys.hrFit.HRmax)} bpm`)] : [])] : [])),
+      h('h4', null, trad('Enregistrer l\'activité')),
+      h('p', { class: 'rd-note' }, trad('Un point par seconde : position, altitude, distance, vitesse, puissance, cardio, cadence, W′bal et glycogène dépensé (cardio et cadence s\'ils étaient mesurés).')),
       h('div', { class: 'rd-btns' }, ...PYR.activityExport.FORMATS.map((fm, i) => h('button', { class: 'btn' + (i === 0 ? ' primary' : ''), type: 'button', title: fm.hint, onclick: () => exportActivity(fm.id) }, fm.label))),
       h('ul', { class: 'rd-export-hints' }, ...PYR.activityExport.FORMATS.map((fm) => h('li', null, h('strong', null, fm.label), ' : ' + fm.hint))),
       h('div', { class: 'rd-btns' },
-        h('button', { class: 'btn', type: 'button', onclick: () => newRide() }, 'Nouvelle sortie'))));
-    V.doneMix = h('div', { class: 'rd-card rd-done-mix', hidden: !run.mix }, h('p', { class: 'rd-note' }, 'Calcul des arrivées des coureurs virtuels…'));
+        h('button', { class: 'btn', type: 'button', onclick: () => newRide() }, trad('Nouvelle sortie')))));
+    V.doneMix = h('div', { class: 'rd-card rd-done-mix', hidden: !run.mix }, h('p', { class: 'rd-note' }, trad('Calcul des arrivées des coureurs virtuels…')));
     V.done.append(V.doneMix);
   }
 
@@ -2626,13 +2626,13 @@
   function exportActivity(id) {
     const sess = run.sess;
     if (!sess) return;
-    if (sess.t < 2) { D.toast('Sortie trop courte pour être enregistrée.', 'error'); return; }
+    if (sess.t < 2) { D.toast(trad('Sortie trop courte pour être enregistrée.'), 'error'); return; }
     try {
-      const out = PYR.activityExport.build(sess, id, `Sortie du ${new Date(sess.startMs).toLocaleDateString('fr-FR')}`);
+      const out = PYR.activityExport.build(sess, id, trad`Sortie du ${new Date(sess.startMs).toLocaleDateString('fr-FR')}`);
       D.download(out.filename, new Blob([out.data], { type: out.mime }), out.mime);
     } catch (e) {
       console.error(e);
-      D.toast('Export impossible : ' + e.message, 'error');
+      D.toast(trad('Export impossible : ') + e.message, 'error');
     }
   }
 
@@ -2652,7 +2652,7 @@
     const root = $('#ride');
     D.clear(root);
     V.root = root;
-    V.top = h('header', { class: 'rd-top' }, h('button', { class: 'btn ghost', type: 'button', onclick: () => newRide() }, svgOf(ICON.retour), 'Rouler'));
+    V.top = h('header', { class: 'rd-top' }, h('button', { class: 'btn ghost', type: 'button', onclick: () => newRide() }, svgOf(ICON.retour), trad('Rouler')));
     buildPrep(); buildLive();
     V.done = h('section', { class: 'rd-done', hidden: true });
     V.col = h('div', { class: 'rd-col' }, V.live, V.done);

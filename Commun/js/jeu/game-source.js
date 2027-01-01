@@ -50,7 +50,7 @@
 
   function onHr() { if (Date.now() - lastRender > 1000) render(); }
   let hrWas = 'off';
-  function onHrState(s) { if (s === 'lost' && hrWas !== s) D.toast('Capteur cardio perdu.', 'error'); hrWas = s; render(); }
+  function onHrState(s) { if (s === 'lost' && hrWas !== s) D.toast(trad('Capteur cardio perdu.'), 'error'); hrWas = s; render(); }
   async function connectHr(mode) {
     try { await (mode === 'again' ? Sx.hr.reconnect(onHr, onHrState) : Sx.hr.connect(mode, onHr, onHrState)); } catch (e) {
       if (!/cancel|annul|User/i.test(e.message || '')) D.toast(e.message || String(e), 'error');
@@ -71,7 +71,7 @@
     gpsErr = '';
     const ok = Sx.gps.start(onFix, (e) => { gpsErr = e && e.message ? e.message : 'GPS indisponible.'; gps = 'error'; render(); });
     gps = ok ? 'on' : 'error';
-    if (!ok) gpsErr = 'Géolocalisation indisponible sur cet appareil.';
+    if (!ok) gpsErr = trad('Géolocalisation indisponible sur cet appareil.');
     Sx.wake.request(); // l'écran reste allumé pendant la sortie
     render();
   }
@@ -109,8 +109,8 @@
   /** Avant le départ : ce qui manque pour participer ainsi (null si tout est prêt). */
   function missing() {
     const k = kind();
-    if (k === 'trainer' && pwr !== 'on') return 'Connecte ton home-trainer ou ton capteur de puissance (Bluetooth) pour participer avec tes watts réels.';
-    if (k === 'road' && gps !== 'on') return 'Active le GPS du téléphone pour participer depuis la vraie route.';
+    if (k === 'trainer' && pwr !== 'on') return trad('Connecte ton home-trainer ou ton capteur de puissance (Bluetooth) pour participer avec tes watts réels.');
+    if (k === 'road' && gps !== 'on') return trad('Active le GPS du téléphone pour participer depuis la vraie route.');
     return null;
   }
 
@@ -124,45 +124,45 @@
     D.clear(box);
     const line = (txt, cls) => h('p', { class: 'hint' + (cls ? ' ' + cls : '') }, txt);
     if (k === 'avatar') {
-      box.append(line('Ton cycliste numérique a ta physiologie (page Athlète) : c\'est elle qui limite l\'effort que tu lui demandes.'));
+      box.append(line(trad('Ton cycliste numérique a ta physiologie (page Athlète) : c\'est elle qui limite l\'effort que tu lui demandes.')));
       return;
     }
     const btns = h('div', { class: 'toolbar' });
     const pw = feed.at(Date.now());
     // capteur (indispensable sur home-trainer, facultatif sur la route)
-    const pState = pwr === 'on' ? `Relié : ${Sx.power.name || 'capteur'}${Sx.power.profile ? ` (${Sx.power.profile.replace(/^un /, '')})` : ''}${pw !== null ? ` · ${Math.round(pw)} W` : ''}`
-      : pwr === 'connecting' || pwr === 'reconnecting' ? 'Connexion au capteur…' : pwr === 'lost' ? 'Capteur perdu.' : null;
+    const pState = pwr === 'on' ? trad`Relié : ${Sx.power.name || trad('capteur')}${Sx.power.profile ? ` (${Sx.power.profile.replace(/^un /, '')})` : ''}${pw !== null ? ` · ${Math.round(pw)} W` : ''}`
+      : pwr === 'connecting' || pwr === 'reconnecting' ? trad('Connexion au capteur…') : pwr === 'lost' ? trad('Capteur perdu.') : null;
     if (pwr !== 'on') {
-      btns.append(h('button', { class: 'btn small' + (k === 'trainer' ? ' primary' : ''), type: 'button', onclick: () => connectPower('service') }, k === 'trainer' ? 'Connecter le home-trainer' : 'Capteur de puissance'));
+      btns.append(h('button', { class: 'btn small' + (k === 'trainer' ? ' primary' : ''), type: 'button', onclick: () => connectPower('service') }, k === 'trainer' ? trad('Connecter le home-trainer') : trad('Capteur de puissance')));
       if (Sx.power.canReconnect) btns.append(h('button', { class: 'btn small', type: 'button', onclick: () => connectPower('again') }, `Reconnecter ${Sx.power.known && Sx.power.known.name ? Sx.power.known.name : ''}`.trim()));
-      btns.append(h('button', { class: 'btn small ghost', type: 'button', onclick: () => connectPower('any') }, 'Autre appareil…'));
-    } else btns.append(h('button', { class: 'btn small ghost', type: 'button', onclick: () => { Sx.power.disconnect(); Sx.trainer.detach(); pwr = 'off'; render(); } }, 'Déconnecter'));
+      btns.append(h('button', { class: 'btn small ghost', type: 'button', onclick: () => connectPower('any') }, trad('Autre appareil…')));
+    } else btns.append(h('button', { class: 'btn small ghost', type: 'button', onclick: () => { Sx.power.disconnect(); Sx.trainer.detach(); pwr = 'off'; render(); } }, trad('Déconnecter')));
     if (k === 'road') {
       btns.prepend(gps === 'on'
-        ? h('button', { class: 'btn small ghost', type: 'button', onclick: stopGps }, 'Couper le GPS')
-        : h('button', { class: 'btn small primary', type: 'button', onclick: startGps }, 'Activer le GPS'));
+        ? h('button', { class: 'btn small ghost', type: 'button', onclick: stopGps }, trad('Couper le GPS'))
+        : h('button', { class: 'btn small primary', type: 'button', onclick: startGps }, trad('Activer le GPS')));
     }
     box.append(btns);
     if (pState) box.append(line(pState));
     if (k === 'trainer') {
       const H = Sx.hr, p = pulse(), known = H.canReconnect && H.known, b = (txt, f, cls) => h('button', { class: 'btn small' + (cls || ''), type: 'button', onclick: f }, txt);
       box.append(h('div', { class: 'toolbar' }, H.state === 'off' || H.state === 'lost'
-        ? [b('Connecter un capteur cardio', () => connectHr('service')), known ? b(`Reconnecter ${known.name || 'le capteur cardio'}`, () => connectHr('again')) : null, b('Autre capteur cardio…', () => connectHr('any'), ' ghost')]
-        : b('Déconnecter le capteur cardio', () => { H.disconnect(); render(); }, ' ghost')));
-      if (H.state !== 'off' || p) box.append(line(p && p.from === 'trainer' ? `Cardio relayé par le home-trainer · ${p.bpm} bpm` : H.state === 'on' ? `Cardio relié : ${H.name || 'capteur'} · ${p && p.bpm ? `${p.bpm} bpm` : 'en attente de mesure'}` : H.state === 'lost' ? 'Capteur cardio perdu.' : 'Connexion au capteur cardio…'));
+        ? [b(trad('Connecter un capteur cardio'), () => connectHr('service')), known ? b(trad`Reconnecter ${known.name || trad('le capteur cardio')}`, () => connectHr('again')) : null, b(trad('Autre capteur cardio…'), () => connectHr('any'), ' ghost')]
+        : b(trad('Déconnecter le capteur cardio'), () => { H.disconnect(); render(); }, ' ghost')));
+      if (H.state !== 'off' || p) box.append(line(p && p.from === 'trainer' ? trad`Cardio relayé par le home-trainer · ${p.bpm} bpm` : H.state === 'on' ? trad`Cardio relié : ${H.name || trad('capteur')} · ${p && p.bpm ? `${p.bpm} bpm` : trad('en attente de mesure')}` : H.state === 'lost' ? trad('Capteur cardio perdu.') : trad('Connexion au capteur cardio…')));
       const cb = h('input', { type: 'checkbox', checked: trainerSim(), onchange: (e) => { store.set('game.trainerSim', e.target.checked); if (!e.target.checked) Sx.trainer.detach(); else if (pwr === 'on' && Sx.power.device) Sx.trainer.attach(Sx.power.device).then(render); render(); } });
-      box.append(h('div', { class: 'field checks' }, h('label', null, cb, ' Le home-trainer suit la pente, le vent et l\'abri du peloton (FTMS)')));
-      if (pwr === 'on' && trainerSim()) box.append(line(Sx.trainer.state === 'on' ? 'Résistance pilotée par la course.' : 'Cet appareil ne se pilote pas (capteur de puissance seul, ou home-trainer sans FTMS) : la résistance reste la sienne.'));
-      box.append(line('Tes watts réels font avancer ton cycliste, sans plafond du modèle : ce sont les tiens. Le temps s\'écoule à ×1. L\'aspiration dans les roues allège la résistance.'));
+      box.append(h('div', { class: 'field checks' }, h('label', null, cb, trad(' Le home-trainer suit la pente, le vent et l\'abri du peloton (FTMS)'))));
+      if (pwr === 'on' && trainerSim()) box.append(line(Sx.trainer.state === 'on' ? trad('Résistance pilotée par la course.') : trad('Cet appareil ne se pilote pas (capteur de puissance seul, ou home-trainer sans FTMS) : la résistance reste la sienne.')));
+      box.append(line(trad('Tes watts réels font avancer ton cycliste, sans plafond du modèle : ce sont les tiens. Le temps s\'écoule à ×1. L\'aspiration dans les roues allège la résistance.')));
     } else {
       if (gps === 'on') {
         const p = lastProj, f = lastFix;
-        let txt = 'GPS : en attente d\'une position…';
-        if (f) txt = `GPS : précision ${Math.round(f.acc || 0)} m` + (p ? (p.ok ? ` · au km ${U.fmt(p.s / 1000, 2)} du tracé (à ${Math.round(p.d)} m)` : ` · à ${U.fmt((p.d || 0) / 1000, 1)} km du tracé : rejoins le départ`) : '');
+        let txt = trad('GPS : en attente d\'une position…');
+        if (f) txt = trad`GPS : précision ${Math.round(f.acc || 0)} m` + (p ? (p.ok ? trad` · au km ${U.fmt(p.s / 1000, 2)} du tracé (à ${Math.round(p.d)} m)` : trad` · à ${U.fmt((p.d || 0) / 1000, 1)} km du tracé : rejoins le départ`) : '');
         box.append(line(txt));
       } else if (gps === 'error') box.append(line(`GPS : ${gpsErr}`, 'warn'));
-      if (!secure()) box.append(line('Le GPS et le Bluetooth demandent une page en https (ou localhost).', 'warn'));
-      box.append(line('Fais le vrai parcours : ta position vient du GPS, tes watts du capteur (sinon 0). Les autres joueurs te voient sur la carte, le profil et la vue 3D. Pas d\'aspiration (tu roules pour de vrai), pas de pause, ni d\'incident tiré au sort. Garde l\'écran allumé et l\'onglet au premier plan.'));
+      if (!secure()) box.append(line(trad('Le GPS et le Bluetooth demandent une page en https (ou localhost).'), 'warn'));
+      box.append(line(trad('Fais le vrai parcours : ta position vient du GPS, tes watts du capteur (sinon 0). Les autres joueurs te voient sur la carte, le profil et la vue 3D. Pas d\'aspiration (tu roules pour de vrai), pas de pause, ni d\'incident tiré au sort. Garde l\'écran allumé et l\'onglet au premier plan.')));
     }
   }
 

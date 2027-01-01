@@ -58,7 +58,7 @@
   function decodeFit(bytes, opts) {
     const anyPos = !!(opts && opts.anyPos);
     const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-    if (!isFit(b)) throw new Error('Ce fichier n\'est pas un FIT.');
+    if (!isFit(b)) throw new Error(trad('Ce fichier n\'est pas un FIT.'));
     const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
     const hdr = b[0], end = Math.min(b.length, hdr + dv.getUint32(4, true));
     const defs = new Array(16).fill(null);
@@ -144,7 +144,7 @@
         power: r.power, hr: r.hr, cad: r.cad, speed: Number.isFinite(r.speed2) ? r.speed2 : r.speed,
       });
     }
-    if (points.length < 2) throw new Error(anyPos ? 'Aucun point horodaté dans le FIT.' : 'Aucune trace trouvée dans le FIT (il faut des points avec une position).');
+    if (points.length < 2) throw new Error(anyPos ? trad('Aucun point horodaté dans le FIT.') : trad('Aucune trace trouvée dans le FIT (il faut des points avec une position).'));
     const first = points.find((p) => Number.isFinite(p.ms)), t0 = first ? first.ms : NaN;
     for (const p of points) { p.t = Number.isFinite(t0) && Number.isFinite(p.ms) ? (p.ms - t0) / 1000 : NaN; delete p.ms; }
     const any = (k) => points.some((p) => Number.isFinite(p[k]));
@@ -181,7 +181,7 @@
     const pts = act.points.filter((p) => Number.isFinite(p.t)).sort((a, b) => a.t - b.t);
     const uniq = [];
     for (const p of pts) if (!uniq.length || p.t > uniq[uniq.length - 1].t) uniq.push(p);
-    if (uniq.length < 2) throw new Error('Cette sortie n\'a pas d\'horodatage : impossible de la rejouer à son rythme.');
+    if (uniq.length < 2) throw new Error(trad('Cette sortie n\'a pas d\'horodatage : impossible de la rejouer à son rythme.'));
     const tt = new Float64Array(uniq.length);
     for (let i = 1; i < uniq.length; i++) { const dt = uniq[i].t - uniq[i - 1].t; tt[i] = tt[i - 1] + (dt > PAUSE_S ? 1 : dt); }
     const n = Math.floor(tt[tt.length - 1]) + 1;
@@ -217,7 +217,7 @@
    */
   function create(o) {
     const act = o.activity, course = o.course;
-    if (!act || !act.points) throw new Error('Aucune sortie à rejouer.');
+    if (!act || !act.points) throw new Error(trad('Aucune sortie à rejouer.'));
     const { track: T, n: n0 } = resample(act);
     // la sortie rejouée commence au départ du parcours et finit à son dernier point sur le tracé (échauffement et retour sont écartés)
     const M = PYR.ride.createMatcher(course);
@@ -228,13 +228,13 @@
       onCourse.push({ k, s: r.s, d: r.d });
     }
     const startI = onCourse.findIndex((x) => x.d <= ON_COURSE_M && x.s <= START_ZONE_M);
-    if (startI < 0) throw new Error('Cette sortie ne passe pas au départ du parcours : ce n\'est pas le même tracé.');
+    if (startI < 0) throw new Error(trad('Cette sortie ne passe pas au départ du parcours : ce n\'est pas le même tracé.'));
     let endI = onCourse.length - 1;
     while (endI > startI && onCourse[endI].d > ON_COURSE_M) endI--;
-    if (onCourse[endI].s < Math.min(MIN_REACH_M, course.length / 2)) throw new Error('Cette sortie ne suit le parcours que sur ' + Math.round(onCourse[endI].s) + ' m : ce n\'est pas le même tracé.');
+    if (onCourse[endI].s < Math.min(MIN_REACH_M, course.length / 2)) throw new Error(trad('Cette sortie ne suit le parcours que sur ') + Math.round(onCourse[endI].s) + trad(' m : ce n\'est pas le même tracé.'));
     const inside = onCourse.slice(startI, endI + 1);
     const coverage = inside.filter((x) => x.d <= ON_COURSE_M).length / inside.length;
-    if (coverage < MIN_COVERAGE) throw new Error(`Cette sortie ne suit le parcours que sur ${Math.round(coverage * 100)} % de sa durée : ce n'est pas le même tracé.`);
+    if (coverage < MIN_COVERAGE) throw new Error(trad`Cette sortie ne suit le parcours que sur ${Math.round(coverage * 100)} % de sa durée : ce n'est pas le même tracé.`);
     const k0 = onCourse[startI].k, k1 = Math.min(n0 - 1, onCourse[endI].k + STRIDE - 1);
     const n = k1 - k0 + 1;
     let pSum = 0, pCnt = 0;

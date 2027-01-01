@@ -74,9 +74,9 @@
     return new Promise((resolve, reject) => {
       const img = new Image();
       img.crossOrigin = 'anonymous';           // sans quoi le canvas serait « souillé » et ne s'exporterait pas
-      const t = setTimeout(() => { img.src = ''; reject(new Error('délai dépassé')); }, 12000);
+      const t = setTimeout(() => { img.src = ''; reject(new Error(trad('délai dépassé'))); }, 12000);
       img.onload = () => { clearTimeout(t); resolve(img); };
-      img.onerror = () => { clearTimeout(t); reject(new Error('tuile illisible')); };
+      img.onerror = () => { clearTimeout(t); reject(new Error(trad('tuile illisible'))); };
       img.src = url;
     });
   }
@@ -102,7 +102,7 @@
     for (const spec of [SPEC, FALLBACK, ALT, ESRI]) {
       try { return await renderWith(pl, spec); } catch (e) { lastErr = e; }
     }
-    throw lastErr || new Error('fond de carte indisponible');
+    throw lastErr || new Error(trad('fond de carte indisponible'));
   }
 
   async function renderWith(pl, spec) {
@@ -120,9 +120,9 @@
       jobs.push(loadImage(urlOf(spec, pl.z, x, y)).then((img) => { sc.drawImage(img, i * 256, j * 256, 256, 256); ok++; const f = fingerprint(img); seen.set(f, (seen.get(f) || 0) + 1); }, () => {}));
     }
     await Promise.all(jobs);
-    if (ok < nx * ny * 0.75) throw new Error('fond de carte incomplet');
+    if (ok < nx * ny * 0.75) throw new Error(trad('fond de carte incomplet'));
     // la même image partout (message « API key required », « accès bloqué »…) : ce n'est pas un fond de carte
-    if (ok >= 3 && Math.max(...seen.values()) >= 0.8 * ok) throw new Error('le serveur de cartes renvoie une image d\'erreur (clé d\'API ou accès refusé)');
+    if (ok >= 3 && Math.max(...seen.values()) >= 0.8 * ok) throw new Error(trad('le serveur de cartes renvoie une image d\'erreur (clé d\'API ou accès refusé)'));
     const out = document.createElement('canvas');
     out.width = W; out.height = H;
     out.getContext('2d').drawImage(stitch, pl.x0 - pl.tx0 * 256, pl.y0 - pl.ty0 * 256, pl.x1 - pl.x0, pl.y1 - pl.y0, 0, 0, W, H);
@@ -195,7 +195,7 @@
         idbPut(tile, false);
         upload(tile);
         return tile;
-      })().catch((e) => { lastError = (e && e.message) || 'fond de carte indisponible'; mem.delete(pl.key); return null; });
+      })().catch((e) => { lastError = (e && e.message) || trad('fond de carte indisponible'); mem.delete(pl.key); return null; });
       mem.set(pl.key, p);
     }
     return mem.get(pl.key);
@@ -211,5 +211,5 @@
   /** Pixels (dans l'image de la tuile) d'un point de coordonnées (lat, lng). */
   const toPx = (tile, lat, lng) => [((lng - (tile.lngc - tile.dLng)) / (2 * tile.dLng)) * tile.w, (((tile.latc + tile.dLat) - lat) / (2 * tile.dLat)) * tile.h];
 
-  PYR.mapTile = { W, H, FRAME_W, FRAME_H, plan, get, image, toPx, attribution: '© OpenStreetMap · © CARTO · © Esri (selon le fond obtenu)', get lastError() { return lastError; } };
+  PYR.mapTile = { W, H, FRAME_W, FRAME_H, plan, get, image, toPx, attribution: trad('© OpenStreetMap · © CARTO · © Esri (selon le fond obtenu)'), get lastError() { return lastError; } };
 })(globalThis.PYR = globalThis.PYR || {});

@@ -129,7 +129,7 @@
     let seed = 0;
     for (let i = 0; i < geo.length; i++) seed = (Math.imul(seed, 31) + geo.charCodeAt(i)) >>> 0;
     const msg = {
-      type: 'course', seed: seed % 1000000, name: (PYR.store && st().route && st().route.name) || 'Parcours Wattlas',
+      type: 'course', seed: seed % 1000000, name: (PYR.store && st().route && st().route.name) || trad('Parcours Wattlas'),
       lat, lng, ele, length: course.length,
       cps: (cps || []).map((c) => ({ type: c.type, s: c.s, start: c.start, cat: c.cat })),
       feed: (feed || []).map((z) => ({ s: z.s, end: z.end })),
@@ -185,7 +185,7 @@
   function frameMessage(o) {
     const r2 = (x) => Math.round(x * 100) / 100;
     const rider = (x) => {
-      const e = { id: String(x.id), name: String(x.name || 'Cycliste'), color: x.color || '#6f6d66', kind: x.kind || 'bot', s: r2(Number(x.s) || 0), v: r2(Number(x.v) || 0) };
+      const e = { id: String(x.id), name: String(x.name || trad('Cycliste')), color: x.color || '#6f6d66', kind: x.kind || 'bot', s: r2(Number(x.s) || 0), v: r2(Number(x.v) || 0) };
       if (x.bc) e.bc = String(x.bc);      // peinture du cadre du joueur
       if (Number.isFinite(x.y)) e.y = r2(x.y);
       // physique des virages : cap par rapport à la route et inclinaison (rad, > 0 à droite), chute (côté), hors de la chaussée
@@ -255,7 +255,7 @@
       status.set(src, String(m.state || ''));
       if (frameEl && src === frameEl.contentWindow) { vrOk = !!m.vr; cam = PYR.camMenu ? PYR.camMenu.read(m) : null; if (PYR.hud3d && PYR.hud3d.cam) PYR.hud3d.cam(); }
       if (m.state === 'error' && film) film.message({ on: false });
-      if (m.state === 'error' && m.text) D.toast(`Vue 3D : ${String(m.text).slice(0, 160)}`, 'error');
+      if (m.state === 'error' && m.text) D.toast(trad`Vue 3D : ${String(m.text).slice(0, 160)}`, 'error');
       if (src === win && !!m.playing !== winPlays) { winPlays = !!m.playing; if (frameEl) sendSound(frameEl.contentWindow); }
       render();
     } else if (m.type === 'toast') {
@@ -293,7 +293,7 @@
   function ensureFrame() {
     if (frameEl) return frameEl;
     frameEl = h('iframe', {
-      class: 'v3d-frame', title: 'Vue 3D de la course', src: urlOf(false), hidden: true,
+      class: 'v3d-frame', title: trad('Vue 3D de la course'), src: urlOf(false), hidden: true,
       allow: 'autoplay; fullscreen; xr-spatial-tracking; gamepad',
     });
     $('.map-wrap').append(frameEl);
@@ -312,7 +312,7 @@
   function openWindow() {
     if (win && !win.closed) { win.focus(); return; }
     win = window.open(urlOf(true), 'pyr3d', 'popup=yes,width=1280,height=720');
-    if (!win) { D.toast('La fenêtre de la vue 3D a été bloquée par le navigateur : autorise les fenêtres surgissantes pour cette page.', 'error'); return; }
+    if (!win) { D.toast(trad('La fenêtre de la vue 3D a été bloquée par le navigateur : autorise les fenêtres surgissantes pour cette page.'), 'error'); return; }
     const watch = setInterval(() => { if (!win || win.closed) { clearInterval(watch); win = null; winPlays = false; if (frameEl) sendSound(frameEl.contentWindow); render(); } }, 1000);
     render();
   }

@@ -11,21 +11,21 @@
 
   /** Objectifs : ce que chaque macro-cycle travaille (familles de séances clés, la première est la plus importante). */
   const GOALS = {
-    col: { name: 'Passer un grand col', say: 'Cyclosportive, montagne, longues montées', dev: ['sweet', 'seuil', 'endurance'], spe: ['col', 'seuil', 'pma'], base: ['endurance', 'tempo'] },
-    course: { name: 'Gagner une course', say: 'Attaques, relances et final nerveux', dev: ['pma', 'seuil', 'sweet'], spe: ['course', 'anaerobie', 'pma'], base: ['endurance', 'tempo'] },
-    chrono: { name: 'Rouler vite tout seul', say: 'Contre la montre, triathlon, échappée', dev: ['seuil', 'sweet', 'pma'], spe: ['seuil', 'course', 'sweet'], base: ['tempo', 'endurance'] },
-    sprint: { name: 'Gagner au sprint', say: 'Vitesse, puissance maximale, dernier kilomètre', dev: ['sprint', 'anaerobie', 'sweet'], spe: ['sprint', 'course', 'anaerobie'], base: ['endurance', 'sprint'] },
-    distance: { name: 'Tenir la distance', say: 'Cent kilomètres et plus, sans finir vidé', dev: ['tempo', 'sweet', 'endurance'], spe: ['tempo', 'sweet', 'col'], base: ['endurance', 'tempo'] },
-    seuil: { name: 'Relever mon seuil', say: 'Plus de watts sur une heure', dev: ['sweet', 'seuil', 'pma'], spe: ['seuil', 'pma', 'sweet'], base: ['tempo', 'endurance'] },
-    reprise: { name: 'Reprendre en douceur', say: 'Après une coupure, ou pour débuter', dev: ['endurance', 'tempo', 'sweet'], spe: ['tempo', 'sweet', 'endurance'], base: ['endurance', 'recup'] },
+    col: { name: trad('Passer un grand col'), say: trad('Cyclosportive, montagne, longues montées'), dev: ['sweet', 'seuil', 'endurance'], spe: ['col', 'seuil', 'pma'], base: ['endurance', 'tempo'] },
+    course: { name: trad('Gagner une course'), say: trad('Attaques, relances et final nerveux'), dev: ['pma', 'seuil', 'sweet'], spe: ['course', 'anaerobie', 'pma'], base: ['endurance', 'tempo'] },
+    chrono: { name: trad('Rouler vite tout seul'), say: trad('Contre la montre, triathlon, échappée'), dev: ['seuil', 'sweet', 'pma'], spe: ['seuil', 'course', 'sweet'], base: ['tempo', 'endurance'] },
+    sprint: { name: trad('Gagner au sprint'), say: trad('Vitesse, puissance maximale, dernier kilomètre'), dev: ['sprint', 'anaerobie', 'sweet'], spe: ['sprint', 'course', 'anaerobie'], base: ['endurance', 'sprint'] },
+    distance: { name: trad('Tenir la distance'), say: trad('Cent kilomètres et plus, sans finir vidé'), dev: ['tempo', 'sweet', 'endurance'], spe: ['tempo', 'sweet', 'col'], base: ['endurance', 'tempo'] },
+    seuil: { name: trad('Relever mon seuil'), say: trad('Plus de watts sur une heure'), dev: ['sweet', 'seuil', 'pma'], spe: ['seuil', 'pma', 'sweet'], base: ['tempo', 'endurance'] },
+    reprise: { name: trad('Reprendre en douceur'), say: trad('Après une coupure, ou pour débuter'), dev: ['endurance', 'tempo', 'sweet'], spe: ['tempo', 'sweet', 'endurance'], base: ['endurance', 'recup'] },
   };
   const PHASES = {
-    base: { name: 'Fond', say: 'Du volume facile : le moteur grossit.', color: '#3f9bff' },
-    dev: { name: 'Développement', say: 'L\'intensité entre : le seuil et la PMA montent.', color: '#ffd23f' },
-    spe: { name: 'Spécifique', say: 'Des efforts qui ressemblent à ton objectif.', color: '#ff8a1f' },
-    taper: { name: 'Affûtage', say: 'Moins d\'heures, un peu d\'intensité : la fraîcheur revient.', color: '#33c27a' },
+    base: { name: trad('Fond'), say: trad('Du volume facile : le moteur grossit.'), color: '#3f9bff' },
+    dev: { name: trad('Développement'), say: trad('L\'intensité entre : le seuil et la PMA montent.'), color: '#ffd23f' },
+    spe: { name: trad('Spécifique'), say: trad('Des efforts qui ressemblent à ton objectif.'), color: '#ff8a1f' },
+    taper: { name: trad('Affûtage'), say: trad('Moins d\'heures, un peu d\'intensité : la fraîcheur revient.'), color: '#33c27a' },
   };
-  const DAYS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+  const DAYS = [trad('lundi'), trad('mardi'), trad('mercredi'), trad('jeudi'), trad('vendredi'), trad('samedi'), trad('dimanche')];
   const DAY = 86400000, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
   const iso = (t) => new Date(t).toISOString().slice(0, 10);
@@ -57,7 +57,7 @@
   function fond(m) {
     const t = Math.max(30, Math.round(m / 5) * 5);
     if (t <= 35) return Base.find('base:decrassage');
-    const w = Se.normalize({ id: `fond:${t}`, goal: 'endurance', name: `Fond, ${Se.fmt(t * 60)}`, note: 'De l\'endurance, à une allure où l\'on peut parler.',
+    const w = Se.normalize({ id: `fond:${t}`, goal: 'endurance', name: trad`Fond, ${Se.fmt(t * 60)}`, note: trad('De l\'endurance, à une allure où l\'on peut parler.'),
       blocks: [{ k: 'warm', s: 480, a: 0.45, b: 0.65 }, ...(t >= 80 ? [{ k: 'steady', s: Math.round((t - 15) * 30), a: 0.66 }, { k: 'steady', s: Math.round((t - 15) * 30), a: 0.69 }] : [{ k: 'steady', s: (t - 15) * 60, a: 0.67 }]), { k: 'cool', s: 420, a: 0.6, b: 0.42 }] });
     return w;
   }

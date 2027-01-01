@@ -19,16 +19,16 @@
     { id: 'carto', label: 'CARTO Voyager', url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', maxZoom: 20, subdomains: 'abcd',
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>' },
     // fond sombre : celui du compteur pendant la sortie (Compteur/js/tab-ride.js), choisissable ailleurs
-    { id: 'dark', label: 'CARTO sombre', url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', maxZoom: 20, subdomains: 'abcd',
+    { id: 'dark', label: trad('CARTO sombre'), url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', maxZoom: 20, subdomains: 'abcd',
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>' },
-    { id: 'cyclosm', label: 'CyclOSM (vélo)', url: 'https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png', maxZoom: 20, subdomains: 'abc',
+    { id: 'cyclosm', label: trad('CyclOSM (vélo)'), url: 'https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png', maxZoom: 20, subdomains: 'abc',
       attribution: '<a href="https://www.cyclosm.org">CyclOSM</a> | &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' },
     { id: 'topo', label: 'OpenTopoMap (relief)', url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', maxZoom: 17, subdomains: 'abc',
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, SRTM | &copy; <a href="https://opentopomap.org">OpenTopoMap</a>' },
     { id: 'ign', label: 'IGN Plan (France)', url: 'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&STYLE=normal&TILEMATRIXSET=PM&FORMAT=image/png&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}', maxZoom: 19,
       attribution: '&copy; <a href="https://www.ign.fr">IGN</a>' },
     { id: 'sat', label: 'Satellite (Esri)', url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', maxZoom: 19,
-      attribution: 'Imagerie &copy; Esri' },
+      attribution: trad('Imagerie &copy; Esri') },
   ];
 
   /** Rampe séquentielle « chaleur » pour la puissance (avec légende). */
@@ -224,7 +224,7 @@
       const loopEnd = i === wps.length - 1 && wps.length > 2 && U.haversine(w.lat, w.lng, wps[0].lat, wps[0].lng) < 5;
       const m = L.marker([w.lat, w.lng], {
         icon: wpIcon(loopEnd ? 'end' : kind, i), draggable: editable, keyboard: false, zIndexOffset: kind === 'mid' ? 0 : 500,
-        title: kind === 'start' ? 'Départ' : kind === 'end' ? 'Arrivée' : `Point ${i}`,
+        title: kind === 'start' ? trad('Départ') : kind === 'end' ? trad('Arrivée') : `Point ${i}`,
       });
       let leader = null;
       if (kind !== 'mid') { leader = leaderMarker(loopEnd ? 'end' : kind, m.getLatLng()); g.addLayer(leader); m.on('drag', (e) => leader.setLatLng(e.latlng)); }
@@ -234,8 +234,8 @@
         L.DomEvent.stop(e);
         if (!editable) return;
         const pop = D.h('div', null,
-          D.h('div', { style: { marginBottom: '6px', fontWeight: 600 } }, kind === 'start' ? 'Départ' : kind === 'end' ? 'Arrivée' : `Point de passage ${i}`),
-          D.h('button', { class: 'btn small danger', onclick: () => { M.map.closePopup(); PYR.routeModel.remove(i); } }, 'Supprimer ce point'));
+          D.h('div', { style: { marginBottom: '6px', fontWeight: 600 } }, kind === 'start' ? trad('Départ') : kind === 'end' ? trad('Arrivée') : trad`Point de passage ${i}`),
+          D.h('button', { class: 'btn small danger', onclick: () => { M.map.closePopup(); PYR.routeModel.remove(i); } }, trad('Supprimer ce point')));
         L.popup({ offset: [0, -6] }).setLatLng(m.getLatLng()).setContent(pop).openOn(M.map);
       });
       // appui long (mobile) = suppression
@@ -510,7 +510,7 @@
         const mk = L.marker(pos, {
           icon: L.divIcon({ className: '', html, iconSize: [size, size], iconAnchor: [size / 2, size / 2] }),
           interactive: true, keyboard: false,
-          title: `Vent de ${U.cardinal(w.dir)} (${Math.round(w.dir)}°), ${w.speed} km/h${w.gusty ? `, rafales ${w.gust} km/h` : ''}`,
+          title: trad`Vent de ${U.cardinal(w.dir)} (${Math.round(w.dir)}°), ${w.speed} km/h${w.gusty ? `, rafales ${w.gust} km/h` : ''}`,
         });
         M.layers.winds.addLayer(mk);
       }
@@ -524,13 +524,13 @@
     if (!store.profile) { el.hidden = true; return; }
     el.hidden = false;
     if (M.mode === 'power' && store.plan && !store.planStale) {
-      el.appendChild(D.h('div', null, 'Puissance planifiée'));
+      el.appendChild(D.h('div', null, trad('Puissance planifiée')));
       el.appendChild(D.h('div', { class: 'bar', style: { background: `linear-gradient(90deg, ${HEAT.join(',')})` } }));
       const pmax = store.plan.cp * 1.5;
       el.appendChild(D.h('div', { class: 'ticks' }, D.h('span', null, '0 W'), D.h('span', null, `PC ${Math.round(store.plan.cp)}`), D.h('span', null, `≥ ${Math.round(pmax)} W`)));
     } else if (M.mode === 'grade') {
       const cls = PYR.charts.GRADE_CLASSES;
-      el.appendChild(D.h('div', null, 'Pente'));
+      el.appendChild(D.h('div', null, trad('Pente')));
       el.appendChild(D.h('div', { class: 'bar', style: { background: `linear-gradient(90deg, ${cls.map((c) => c.color).join(',')})` } }));
       el.appendChild(D.h('div', { class: 'ticks' }, D.h('span', null, '−8 %'), D.h('span', null, '0'), D.h('span', null, '+14 %')));
     } else el.hidden = true;
@@ -634,7 +634,7 @@
       g.addLayer(L.marker(pos, {
         icon: L.divIcon({ className: '', html: D.h('div', { class: 'cp-icon feed' }, 'R'), iconSize: [24, 24], iconAnchor: [12, 12] }),
         keyboard: false, zIndexOffset: 500,
-        title: `Ravitaillement n°${z.n}, km ${PYR.util.fmt(z.s / 1000, 1)} à ${PYR.util.fmt(z.end / 1000, 1)}`,
+        title: trad`Ravitaillement n°${z.n}, km ${PYR.util.fmt(z.s / 1000, 1)} à ${PYR.util.fmt(z.end / 1000, 1)}`,
       }));
     }
     if (!cps) return;
@@ -688,7 +688,7 @@
     for (let k = 1; k <= want; k++) {
       const h = L.marker(M.latLngAt(list[k].a), {
         icon: L.divIcon({ className: '', html: D.h('div', { class: 'seg-handle' }), iconSize: [18, 18], iconAnchor: [9, 9] }),
-        draggable: true, keyboard: false, zIndexOffset: 800, title: 'Glisser pour déplacer la limite · double clic pour la supprimer',
+        draggable: true, keyboard: false, zIndexOffset: 800, title: trad('Glisser pour déplacer la limite · double clic pour la supprimer'),
       });
       let lastKept = list[k].a;
       h.on('dragstart', () => { cutDragging = true; h.dragging = true; });
@@ -725,7 +725,7 @@
       g.addLayer(L.marker(pos, {
         icon: L.divIcon({ className: '', html: pin, iconSize: [74, 40], iconAnchor: [37, 56] }),
         keyboard: false, zIndexOffset: 400,
-        title: `km ${PYR.util.fmt(it.s / 1000, 1)}, vers ${it.clock} : ${PYR.util.fmt(it.T, 1)} °C, vent ${PYR.util.fmt(it.ws * 3.6, 0)} km/h, pluie ${PYR.util.fmt(it.rain, 1)} mm/h`,
+        title: trad`km ${PYR.util.fmt(it.s / 1000, 1)}, vers ${it.clock} : ${PYR.util.fmt(it.T, 1)} °C, vent ${PYR.util.fmt(it.ws * 3.6, 0)} km/h, pluie ${PYR.util.fmt(it.rain, 1)} mm/h`,
       }));
     }
   };

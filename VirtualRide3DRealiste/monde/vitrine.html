@@ -4,6 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <script src="../../Commun/js/core/langue.js"></script>
   <title>Course 3D réaliste — vitrine</title>
   <script>if (/[?&]style=/.test(location.search)) document.documentElement.dataset.styles = '';   // style de rendu demandé (js/style.js)</script>
   <style>
@@ -35,6 +36,7 @@
     <button type="button" id="btn-rider" aria-pressed="true" title="Montrer ou cacher le cycliste">🚴</button>
     <button type="button" id="btn-reset" title="Vue de départ (double-clic)">⟲</button>
   </div>
+  <script>trad.page();</script>
   <script type="importmap">
     { "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }
   </script>
@@ -48,9 +50,9 @@
       if (host) host.postMessage({ pyr3d: 1, type: 'status', state: 'error', text }, '*');
     };
     if (!document.createElement('canvas').getContext('webgl2')) {
-      fail("Ce navigateur n'a pas WebGL 2. Essaie une version à jour de Chrome, Edge, Firefox ou Safari, et vérifie que l'accélération graphique est activée dans ses réglages.");
+      fail(trad("Ce navigateur n'a pas WebGL 2. Essaie une version à jour de Chrome, Edge, Firefox ou Safari, et vérifie que l'accélération graphique est activée dans ses réglages."));
     } else {
-      import('./js/vitrine.js').catch((e) => { console.error(e); fail("La carte graphique n'a pas pu démarrer la 3D. Ferme les autres onglets qui l'utilisent, puis recharge la page."); });
+      import('./js/vitrine.js').catch((e) => { console.error(e); fail(trad("La carte graphique n'a pas pu démarrer la 3D. Ferme les autres onglets qui l'utilisent, puis recharge la page.")); });
     }
   </script>
 </body>

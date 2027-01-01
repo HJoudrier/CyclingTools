@@ -14,7 +14,7 @@
     init() {
       // le nom, champ de la vue Profil, est rappelé au-dessus des vues
       const nameIn = $('#r-name'), title = $('#rider-title');
-      const showTitle = () => { title.textContent = String(store.state.rider.name || '').trim() || 'Cycliste sans nom'; };
+      const showTitle = () => { title.textContent = String(store.state.rider.name || '').trim() || trad('Cycliste sans nom'); };
       ['name', 'rider'].forEach((e) => store.on(e, showTitle));
       showTitle();
 
@@ -26,7 +26,7 @@
         avPrev.classList.toggle('has-photo', !!url);
         avPrev.textContent = '';
         avDel.hidden = !url;
-        avBtn.textContent = url ? 'Changer la photo' : 'Ajouter une photo';
+        avBtn.textContent = url ? trad('Changer la photo') : trad('Ajouter une photo');
       };
       avBtn.addEventListener('click', () => avFile.click());
       avPrev.addEventListener('click', () => avFile.click());
@@ -34,8 +34,8 @@
         const f = avFile.files && avFile.files[0];
         avFile.value = '';
         if (!f) return;
-        try { store.set('rider.avatar', await PYR.avatar.fromFile(f), true); showAvatar(); D.toast('Photo enregistrée : elle apparaît dans le mode course.'); }
-        catch (e) { D.toast(e.message || 'Photo illisible.', 'error'); }
+        try { store.set('rider.avatar', await PYR.avatar.fromFile(f), true); showAvatar(); D.toast(trad('Photo enregistrée : elle apparaît dans le mode course.')); }
+        catch (e) { D.toast(e.message || trad('Photo illisible.'), 'error'); }
       });
       avDel.addEventListener('click', () => { store.set('rider.avatar', '', true); showAvatar(); });
       store.on('rider', showAvatar);
@@ -47,7 +47,7 @@
       birth.max = `${d.getFullYear() - 8}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
       const showAge = () => {
         const r = store.state.rider, a = U.ageFrom(r.birthDate);
-        ageNote.textContent = a !== null ? `${a} an${a > 1 ? 's' : ''}` : `Âge supposé : ${Number(r.age) || 35} ans — renseigne ta date de naissance.`;
+        ageNote.textContent = a !== null ? trad`${a} an${a > 1 ? 's' : ''}` : trad`Âge supposé : ${Number(r.age) || 35} ans — renseigne ta date de naissance.`;
       };
       store.on('rider', showAge);
       showAge();
@@ -64,22 +64,22 @@
           const lib = Lib.normalize(raw), data = Lib.extract('athlete', store.state);
           let r = Lib.save(lib, 'athlete', name, data);
           if (r.exists) {
-            if (!confirm(`« ${r.exists.name} » existe déjà dans ta bibliothèque. Veux-tu vraiment l'écraser ?`)) return;
+            if (!confirm(trad`« ${r.exists.name} » existe déjà dans ta bibliothèque. Veux-tu vraiment l'écraser ?`)) return;
             r = Lib.save(lib, 'athlete', name, data, Date.now(), true);
           }
           PYR.kv.setItem(Lib.STORAGE_KEY, JSON.stringify(lib));
-          D.toast(`« ${r.item.name} » ${r.replaced ? 'mis à jour dans' : 'enregistré dans'} ta bibliothèque.`);
-        } catch (e) { D.toast('Enregistrement impossible : stockage du navigateur indisponible.', 'error'); }
+          D.toast(trad`« ${r.item.name} » ${r.replaced ? trad('mis à jour dans') : trad('enregistré dans')} ta bibliothèque.`);
+        } catch (e) { D.toast(trad('Enregistrement impossible : stockage du navigateur indisponible.'), 'error'); }
       });
 
       // catégorie : « Automatique » (d'après les watts par kilo) puis les sept catégories ; le texte de la première option dit celle qui en résulte (render)
-      D.fillSelect($('#r-division'), [{ id: '', label: 'Automatique' }].concat(PYR.riderRadar.DIVISIONS.map((d) => ({ id: d.id, label: d.full }))), store.state.rider.division || '');
+      D.fillSelect($('#r-division'), [{ id: '', label: trad('Automatique') }].concat(PYR.riderRadar.DIVISIONS.map((d) => ({ id: d.id, label: d.full }))), store.state.rider.division || '');
       D.fillSelect($('#r-gut'), PYR.fuel.GUT_LEVELS.map((l) => ({ id: String(l.value), label: l.label })), String(store.state.rider.gut));
 
       // tableau des records
       const tbody = $('#records-table tbody');
       for (const d of Pz.DURATIONS) {
-        const inp = h('input', { type: 'number', min: '10', max: '3000', step: '1', class: 'estimated', 'aria-label': `Record ${Pz.durationLabel(d)} (W)` });
+        const inp = h('input', { type: 'number', min: '10', max: '3000', step: '1', class: 'estimated', 'aria-label': trad`Record ${Pz.durationLabel(d)} (W)` });
         inp.addEventListener('change', () => {
           const v = Number(inp.value);
           const rec = store.state.rider.records;
@@ -118,20 +118,20 @@
         store.set('rider.wPrime', +(fit.wPrime / 1000).toFixed(1));
         $('#r-cp').value = store.state.rider.cp;
         $('#r-wprime').value = store.state.rider.wPrime;
-        D.toast(`CP2 ${Math.round(fit.cp)} W et W′ ${U.fmt(fit.wPrime / 1000, 1)} kJ calculés depuis la courbe (modèle travail–temps, 3 à 20 min).`);
+        D.toast(trad`CP2 ${Math.round(fit.cp)} W et W′ ${U.fmt(fit.wPrime / 1000, 1)} kJ calculés depuis la courbe (modèle travail–temps, 3 à 20 min).`);
       });
       $('#btn-curve-from-ftp').addEventListener('click', () => {
         const ftp = Number(store.state.rider.ftp);
-        if (!(ftp > 0)) { D.toast('Renseigne d\'abord ta FTP', 'error'); return; }
+        if (!(ftp > 0)) { D.toast(trad('Renseigne d\'abord ta FTP'), 'error'); return; }
         const has = Object.keys(store.state.rider.records).length;
-        if (has && !confirm('Remplacer les records saisis par une courbe type calculée depuis la FTP ?')) return;
+        if (has && !confirm(trad('Remplacer les records saisis par une courbe type calculée depuis la FTP ?'))) return;
         store.state.rider.records = Pz.curveFromFtp(ftp);
         store.emit('rider', { path: 'rider.records' });
         store.save();
       });
       $('#btn-clear-records').addEventListener('click', () => {
         if (!Object.keys(store.state.rider.records).length) return;
-        if (!confirm('Effacer tous les records saisis ?')) return;
+        if (!confirm(trad('Effacer tous les records saisis ?'))) return;
         store.state.rider.records = {};
         store.emit('rider', { path: 'rider.records' });
         store.save();
@@ -141,7 +141,7 @@
       $('#btn-export-rider').addEventListener('click', () => {
         const slug = String(store.state.rider.name || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
         D.download(`profil-${slug || 'cycliste'}.pyr-profil.json`, store.exportRider(), 'application/json');
-        D.toast('Athlète enregistré dans un fichier.');
+        D.toast(trad('Athlète enregistré dans un fichier.'));
       });
       $('#input-import-rider').addEventListener('change', async (e) => {
         const f = e.target.files[0];
@@ -150,12 +150,12 @@
         try {
           const obj = JSON.parse(await D.readFile(f));
           const who = obj && obj.rider && typeof obj.rider.name === 'string' && obj.rider.name ? ` « ${obj.rider.name.slice(0, 30)} »` : '';
-          if (!(obj && obj.rider && typeof obj.rider === 'object')) throw new Error('Fichier d\'athlète invalide');
-          if (!confirm(`Charger l'athlète${who} ? Il remplace l'athlète actuel (le parcours et le vélo sont conservés).`)) return;
+          if (!(obj && obj.rider && typeof obj.rider === 'object')) throw new Error(trad('Fichier d\'athlète invalide'));
+          if (!confirm(trad`Charger l'athlète${who} ? Il remplace l'athlète actuel (le parcours et le vélo sont conservés).`)) return;
           store.importRider(obj);
           PYR.app.refreshBindings();
-          D.toast(`Athlète${who} chargé.`);
-        } catch (err) { D.toast('Chargement impossible : ' + (err instanceof SyntaxError ? 'ce n\'est pas un fichier JSON' : err.message), 'error'); }
+          D.toast(trad`Athlète${who} chargé.`);
+        } catch (err) { D.toast(trad('Chargement impossible : ') + (err instanceof SyntaxError ? trad('ce n\'est pas un fichier JSON') : err.message), 'error'); }
       });
 
       if (PYR.riderPhysio) PYR.riderPhysio.init();   // modèle physiologique : carte athlète, substrats, recrutement, sortie simulée
@@ -193,7 +193,7 @@
       T.renderZones(bench.zones, ath, w);
       T.renderLevels(bench.efforts, w);
       T.renderReference(bench, w);
-      $('#bench-sex').textContent = bench.sex === 'f' ? 'Références publiées, femmes' : 'Références publiées, hommes';
+      $('#bench-sex').textContent = bench.sex === 'f' ? trad('Références publiées, femmes') : trad('Références publiées, hommes');
       // seuils : valeur estimée en gris et source sous chaque champ, comme CP1 et les autres champs de la carte athlète
       const ftpEst = Pz.estimateFtp(r.records) || ath.mmp(3600);
       [['cp', ath.fit.cp, 0, ath.cpSource], ['wprime', ath.fit.wPrime / 1000, 1, ath.w0Source],
@@ -201,40 +201,40 @@
         const inp = $('#r-' + k);
         inp.placeholder = U.fmt(est, dec);
         inp.classList.toggle('estimated', src !== 'saisie');
-        $(`#r-${k}-src`).textContent = src === 'saisie' ? 'saisie' : `estimée : ${U.fmt(est, dec)}`;
+        $(`#r-${k}-src`).textContent = src === 'saisie' ? 'saisie' : trad`estimée : ${U.fmt(est, dec)}`;
       });
       // catégorie et toile d'araignée de l'athlète, à l'échelle de sa catégorie
       const rs = PYR.riderRadar.scores(r);
       const sel = $('#r-division');
-      sel.options[0].textContent = `Automatique : ${rs.auto.full}`;
+      sel.options[0].textContent = trad`Automatique : ${rs.auto.full}`;
       if (document.activeElement !== sel) sel.value = r.division || '';
-      $('#r-division-note').textContent = rs.chosen ? `Catégorie choisie : ${rs.division.full} (d'après tes watts par kilo : ${rs.auto.full}).` : `D'après tes watts par kilo (FTP et 5 min) : ${rs.division.full}.`;
+      $('#r-division-note').textContent = rs.chosen ? trad`Catégorie choisie : ${rs.division.full} (d'après tes watts par kilo : ${rs.auto.full}).` : trad`D'après tes watts par kilo (FTP et 5 min) : ${rs.division.full}.`;
       const box = $('#r-radar');
       D.clear(box);
       box.appendChild(PYR.libPick.radarSvg(rs));
-      box.appendChild(h('div', { class: 'gs-ath-spec' }, 'Points forts : ', h('b', null, PYR.riderRadar.CATEGORIES.find((c) => c.id === rs.best[0]).label), ' · ', PYR.riderRadar.CATEGORIES.find((c) => c.id === rs.best[1]).short, ' — échelle : ', h('b', null, rs.division.full)));
+      box.appendChild(h('div', { class: 'gs-ath-spec' }, trad('Points forts : '), h('b', null, PYR.riderRadar.CATEGORIES.find((c) => c.id === rs.best[0]).label), ' · ', PYR.riderRadar.CATEGORIES.find((c) => c.id === rs.best[1]).short, trad(' — échelle : '), h('b', null, rs.division.full)));
       // CdA du corps seul : estimation d'après la taille et le poids en gris, source sous chaque champ
       const bc = PYR.physics.bodyCda(r);
       [['road', 'cda-road'], ['sprint', 'cda-sprint'], ['tt', 'cda-tt']].forEach(([k, id]) => {
         const inp = $('#r-' + id);
         inp.placeholder = U.fmt(bc.est[k], 3);
         inp.classList.toggle('estimated', bc.src[k] !== 'saisie');
-        $(`#r-${id}-src`).textContent = bc.src[k] === 'saisie' ? 'saisi' : `estimé : ${U.fmt(bc.est[k], 3)}`;
+        $(`#r-${id}-src`).textContent = bc.src[k] === 'saisie' ? 'saisi' : trad`estimé : ${U.fmt(bc.est[k], 3)}`;
       });
       // note du modèle
       const note = $('#rider-model-note');
       D.clear(note);
-      note.appendChild(h('div', null, 'En W/kg : ',
+      note.appendChild(h('div', null, trad('En W/kg : '),
         h('strong', null, `CP1 ${U.fmt(mc.CP1 / w, 2)}`), ' · ', h('strong', null, `CP2 ${U.fmt(ath.cp / w, 2)}`), ' · ',
         h('strong', null, `Pmax ${U.fmt(ath.pmax / w, 1)}`), ' · ', h('strong', null, `FTP ${U.fmt(ath.ftp / w, 2)}`), '.'));
-      note.appendChild(h('div', null, `Récupération du W′ : ×${U.fmt(ath.recF, 2)} (âge ${Number(r.age) || 35} ans). ${ath.curve.nUser} record${ath.curve.nUser > 1 ? 's' : ''} saisi${ath.curve.nUser > 1 ? 's' : ''}.`));
+      note.appendChild(h('div', null, trad`Récupération du W′ : ×${U.fmt(ath.recF, 2)} (âge ${Number(r.age) || 35} ans). ${ath.curve.nUser} record${ath.curve.nUser > 1 ? 's' : ''} saisi${ath.curve.nUser > 1 ? 's' : ''}.`));
       const warn = [];
-      if (ath.cp > ath.mmp(1200) * 1.02) warn.push('ta CP2 dépasse ton record sur 20 min');
-      if (ath.pmax < ath.cp * 1.5) warn.push('ta Pmax est à peine supérieure à ta CP2');
-      if (model(300) < ath.mmp(300) * 0.9) warn.push('le modèle CP1/CP2/W′/Pmax sous-estime nettement ton record 5 min');
-      if (ath.ftp > ath.mmp(1200)) warn.push('ta FTP dépasse ton record 20 min');
+      if (ath.cp > ath.mmp(1200) * 1.02) warn.push(trad('ta CP2 dépasse ton record sur 20 min'));
+      if (ath.pmax < ath.cp * 1.5) warn.push(trad('ta Pmax est à peine supérieure à ta CP2'));
+      if (model(300) < ath.mmp(300) * 0.9) warn.push(trad('le modèle CP1/CP2/W′/Pmax sous-estime nettement ton record 5 min'));
+      if (ath.ftp > ath.mmp(1200)) warn.push(trad('ta FTP dépasse ton record 20 min'));
       note.classList.toggle('warn', warn.length > 0);
-      if (warn.length) note.appendChild(h('div', null, 'À vérifier : ' + warn.join(' ; ') + '. La simulation retient toujours la contrainte la plus stricte.'));
+      if (warn.length) note.appendChild(h('div', null, trad('À vérifier : ') + warn.join(' ; ') + trad('. La simulation retient toujours la contrainte la plus stricte.')));
       T.renderGut();
       if (PYR.riderPhysio) PYR.riderPhysio.render();
     },
@@ -271,12 +271,12 @@
       for (const x of efforts) {
         const { c, e } = x;
         const next = c.next
-          ? `Encore ${U.fmt(c.next.wkg - x.wkg, 2)} W/kg (+${U.fmt((c.next.wkg - x.wkg) * w, 0)} W) pour « ${c.next.level.label} »`
-          : 'Niveau le plus élevé de la table';
+          ? trad`Encore ${U.fmt(c.next.wkg - x.wkg, 2)} W/kg (+${U.fmt((c.next.wkg - x.wkg) * w, 0)} W) pour « ${c.next.level.label} »`
+          : trad('Niveau le plus élevé de la table');
         box.appendChild(h('div', { class: 'level-card', style: { '--lvl': c.level.color } },
           h('div', { class: 'lc-head' }, h('b', null, e.label), h('span', null, e.what)),
           h('div', { class: 'lc-value' }, U.fmt(x.wkg, 2), ' ', h('small', null, 'W/kg')),
-          h('div', { class: 'lc-watts' }, `${U.fmt(x.p, 0)} W `, x.estimated ? h('span', { class: 'tag-est' }, '(estimé, pas de record saisi)') : null),
+          h('div', { class: 'lc-watts' }, `${U.fmt(x.p, 0)} W `, x.estimated ? h('span', { class: 'tag-est' }, trad('(estimé, pas de record saisi)')) : null),
           h('div', { class: 'lc-level' }, c.level.label),
           h('div', { class: 'lc-who' }, c.level.who),
           h('div', { class: 'lc-bar', title: next }, h('i', { style: { width: Math.round(c.progress * 100) + '%' } })),
@@ -289,9 +289,9 @@
       const B = PYR.bench;
       const head = $('#ref-table thead'), body = $('#ref-table tbody');
       D.clear(head); D.clear(body);
-      head.appendChild(h('tr', null, h('th', { scope: 'col' }, 'Niveau'),
+      head.appendChild(h('tr', null, h('th', { scope: 'col' }, trad('Niveau')),
         ...B.EFFORTS.map((e) => h('th', { scope: 'col' }, e.label + (e.derived ? ' *' : '')))));
-      body.appendChild(h('tr', { class: 'me-row' }, h('td', null, `Toi (${U.fmt(w, 0)} kg)`),
+      body.appendChild(h('tr', { class: 'me-row' }, h('td', null, trad`Toi (${U.fmt(w, 0)} kg)`),
         ...bench.efforts.map((x) => h('td', { class: 'me' }, U.fmt(x.wkg, 2), h('small', null, x.c.level.label)))));
       const ths = B.EFFORTS.map((e) => B.thresholds(bench.sex, e.id));
       B.LEVELS.forEach((lv, i) => {
@@ -302,15 +302,15 @@
       const el = $('#bench-sources');
       D.clear(el);
       el.appendChild(h('span', null,
-        'Seuils : Hunter Allen et Andrew Coggan, « Training and Racing with a Power Meter » (VeloPress, 2010), profil de puissance sur 5 s, 1 min, 5 min et FTP, ',
-        bench.sex === 'f' ? 'femmes' : 'hommes', '. * Valeurs déduites, absentes de la table : 15 s interpolée entre les seuils à 5 s et à 1 min ; 3 min interpolée entre ceux à 1 min et à 5 min ; 20 min = FTP ÷ 0,95. ',
-        'Les correspondances avec les catégories de course sont indicatives. Repère chez les professionnels (Valenzuela et al., Int J Sports Physiol Perform, 2022 ; 144 coureurs de 7 équipes WorldTour et ProTeam) : de 5,5 à 6,6 W/kg sur 20 min (du 10ᵉ au 90ᵉ centile).'));
+        trad('Seuils : Hunter Allen et Andrew Coggan, « Training and Racing with a Power Meter » (VeloPress, 2010), profil de puissance sur 5 s, 1 min, 5 min et FTP, '),
+        bench.sex === 'f' ? trad('femmes') : trad('hommes'), trad('. * Valeurs déduites, absentes de la table : 15 s interpolée entre les seuils à 5 s et à 1 min ; 3 min interpolée entre ceux à 1 min et à 5 min ; 20 min = FTP ÷ 0,95. '),
+        trad('Les correspondances avec les catégories de course sont indicatives. Repère chez les professionnels (Valenzuela et al., Int J Sports Physiol Perform, 2022 ; 144 coureurs de 7 équipes WorldTour et ProTeam) : de 5,5 à 6,6 W/kg sur 20 min (du 10ᵉ au 90ᵉ centile).')));
     },
 
     /** Plafonds d'absorption de l'intestin choisi. */
     renderGut() {
       const c = PYR.fuel.caps(store.state.rider.gut);
-      $('#r-gut-hint').textContent = `Glucose seul : ${U.fmt(c.glucose, 0)} g/h au plus (voie SGLT1) ; avec du fructose en plus (gels et boissons double source) : ${U.fmt(c.mix, 0)} g/h (voie GLUT5 : ${U.fmt(c.fructose, 0)} g/h).`;
+      $('#r-gut-hint').textContent = trad`Glucose seul : ${U.fmt(c.glucose, 0)} g/h au plus (voie SGLT1) ; avec du fructose en plus (gels et boissons double source) : ${U.fmt(c.mix, 0)} g/h (voie GLUT5 : ${U.fmt(c.fructose, 0)} g/h).`;
     },
   };
 

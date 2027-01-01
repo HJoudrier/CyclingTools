@@ -2,14 +2,15 @@
    (js/lite.js), les autres par le moteur complet (js/engine.js). Module sans dépendance (hors js/style.js) : tous les systèmes y lisent leurs réglages.
    Au premier lancement la qualité suit l'appareil ; ensuite, celle que le joueur a choisie est gardée.
    Le style « animé » (js/style.js) passe toujours par le moteur léger : voir settings. */
+import { trad } from './langue.js';
 import { ANIME } from './style.js';
 
 export const QUALITY = {
   // paliers légers (js/lite.js) : maxPx plafonne les pixels calculés, vrPx ceux d'un œil dans un casque (js/vr.js), msaa les échantillons par pixel, fps la cadence visée
   mobile: { level: 0, lite: 1, label: 'Mobile', renderScale: 1, shadowFar: 90, ao: false, maxDpr: 3, maxPx: 0.92e6, vrPx: 1.6e6, msaa: 2, fps: 45, terrain: [150, 700, 3200] },
-  portable: { level: 0, lite: 2, label: 'Portable', renderScale: 1, shadowFar: 200, ao: false, maxDpr: 2, maxPx: 1.08e6, vrPx: 2.6e6, msaa: 2, fps: 60, terrain: [260, 1000, 4200] },
-  moyenne: { level: 0, label: 'Moyenne', renderScale: 0.77, shadowFar: 450, ao: true, maxDpr: 1, terrain: [300, 1200, 5000] },
-  haute: { level: 1, label: 'Haute', renderScale: 1, shadowFar: 800, ao: true, maxDpr: 1.25, terrain: [420, 1700, 7500] },
+  portable: { level: 0, lite: 2, label: trad('Portable'), renderScale: 1, shadowFar: 200, ao: false, maxDpr: 2, maxPx: 1.08e6, vrPx: 2.6e6, msaa: 2, fps: 60, terrain: [260, 1000, 4200] },
+  moyenne: { level: 0, label: trad('Moyenne'), renderScale: 0.77, shadowFar: 450, ao: true, maxDpr: 1, terrain: [300, 1200, 5000] },
+  haute: { level: 1, label: trad('Haute'), renderScale: 1, shadowFar: 800, ao: true, maxDpr: 1.25, terrain: [420, 1700, 7500] },
   ultra: { level: 2, label: 'Ultra', renderScale: 1, shadowFar: 1300, ao: true, maxDpr: 2, terrain: [520, 2200, 10000] },
 };
 

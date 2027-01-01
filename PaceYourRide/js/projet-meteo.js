@@ -38,7 +38,7 @@
     /** Prévisions encore valables : même parcours, même départ ; celles du jour de la course viennent avec le parcours, sans date. */
     const fresh = (w) => !!(w.snapshot && !custom(w) && (!w.fetchedFor || w.fetchedFor === key(w.startAt)));
     const dayOf = (w) => !!(w.snapshot && !custom(w) && !w.fetchedFor);
-    const when = (at) => { const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(String(at || '')); return m ? `${m[3]}/${m[2]}/${m[1]} à ${+m[4]} h ${m[5]}` : ''; };
+    const when = (at) => { const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(String(at || '')); return m ? trad`${m[3]}/${m[2]}/${m[1]} à ${+m[4]} h ${m[5]}` : ''; };
     const local = (d) => new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
     const tomorrow = () => { const d = new Date(Date.now() + 86400000); d.setHours(9, 0, 0, 0); return local(d); };
     const portions = () => { const c = wx().custom || {}; return [c.temp, c.rain, S.p.winds].reduce((n, l) => n + (Array.isArray(l) ? l.length : 0), 0); };
@@ -51,11 +51,11 @@
     /** La météo du projet : { on, name, say, icon, old (prévisions à reprendre) }. */
     function sky() {
       const w = wx();
-      if (!w.enabled || !(w.snapshot || custom(w))) return { on: false, name: 'Air calme', say: `Ni vent ni pluie, ${fmt(mild())} °C`, icon: 'calme' };
-      if (custom(w)) { const t = L.sky(S.p), p = preset(w); return { on: true, name: p ? p[0] : 'Réglée à la main', say: t ? t.text.replace(/^./, (c) => c.toUpperCase()) : '', icon: p ? ICONS[p[0]] : 'nuage' }; }
-      if (dayOf(w)) return { on: true, name: 'Le jour de la course', say: 'Relevée sur le parcours', icon: 'date' };
-      if (!fresh(w)) return { on: false, old: true, name: 'Prévisions à reprendre', say: 'Ton parcours a changé depuis', icon: 'nuage' };
-      return { on: true, name: 'Prévisions', say: when(w.startAt) ? `Départ le ${when(w.startAt)}` : 'Départ non précisé', icon: 'nuage' };
+      if (!w.enabled || !(w.snapshot || custom(w))) return { on: false, name: trad('Air calme'), say: trad`Ni vent ni pluie, ${fmt(mild())} °C`, icon: 'calme' };
+      if (custom(w)) { const t = L.sky(S.p), p = preset(w); return { on: true, name: p ? p[0] : trad('Réglée à la main'), say: t ? t.text.replace(/^./, (c) => c.toUpperCase()) : '', icon: p ? ICONS[p[0]] : 'nuage' }; }
+      if (dayOf(w)) return { on: true, name: trad('Le jour de la course'), say: trad('Relevée sur le parcours'), icon: 'date' };
+      if (!fresh(w)) return { on: false, old: true, name: trad('Prévisions à reprendre'), say: trad('Ton parcours a changé depuis'), icon: 'nuage' };
+      return { on: true, name: trad('Prévisions'), say: when(w.startAt) ? trad`Départ le ${when(w.startAt)}` : trad('Départ non précisé'), icon: 'nuage' };
     }
 
     function save(patch, id) {
@@ -78,14 +78,14 @@
     async function forecast(startAt) {
       const pr = o.profile();
       if (M.busy || !pr) return;
-      if (!startAt) { M.bad = 'Indique le jour et l’heure du départ.'; H.render(); return; }
+      if (!startAt) { M.bad = trad('Indique le jour et l’heure du départ.'); H.render(); return; }
       M.busy = true; M.bad = ''; M.date = startAt; o.focus('previsions'); H.render();
       try {
         const r = await PYR.services.fetchWeather(We.stationsFor(pr), startAt);
         M.busy = false;
         useApi({ startAt, snapshot: r.snapshot, utcOffset: r.utcOffset, fetchedAt: Date.now(), fetchedFor: key(startAt) }, 'previsions');
       } catch (e) {
-        M.busy = false; M.bad = /^(Les prévisions|Open-Meteo ne|Pas de|Indique)/.test(e.message || '') ? e.message : 'Prévisions indisponibles pour l’instant. Vérifie ta connexion, puis réessaie.';
+        M.busy = false; M.bad = /^(Les prévisions|Open-Meteo ne|Pas de|Indique)/.test(e.message || '') ? e.message : trad('Prévisions indisponibles pour l’instant. Vérifie ta connexion, puis réessaie.');
         o.focus('previsions'); H.render();
       }
     }
@@ -106,22 +106,22 @@
       const at = (i) => `${(8 + (84 - w * z) / 2 + (X[i] - x0) * z).toFixed(1)} ${(8 + (84 - ht * z) / 2 + (Y[i] - y0) * z).toFixed(1)}`, parts = [];
       const col = (v) => (v > 0.7 ? 'face' : v < -0.7 ? 'dos' : 'cote');
       for (let i = 0; i < pts.length - 1; i++) { const c = snap ? col(pts[i].head) : 'cote', last = parts[parts.length - 1]; if (last && last.c === c) last.d += ` L${at(i + 1)}`; else parts.push({ c, d: `M${at(i)} L${at(i + 1)}` }); }
-      return h('div', { class: 'plan-vent' }, svg('svg', { viewBox: '0 0 100 100', role: 'img', 'aria-label': 'Ton parcours vu de dessus, coloré selon le vent' }, ...parts.map((p) => svg('path', { d: p.d, class: p.c }))));
+      return h('div', { class: 'plan-vent' }, svg('svg', { viewBox: '0 0 100 100', role: 'img', 'aria-label': trad('Ton parcours vu de dessus, coloré selon le vent') }, ...parts.map((p) => svg('path', { d: p.d, class: p.c }))));
     }
     /** Le vent au départ : sa flèche (vers où il souffle), sa vitesse, sa provenance. */
     function windOf(snap) {
       const x = snap && We.at(snap, 0, snap.start);
-      return x && x.ws >= 0.5 ? h('p', { class: 'souffle', title: 'Au départ, à hauteur de cycliste' }, svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', style: `transform:rotate(${Math.round(x.wd + 180)}deg)` }, svg('path', { d: 'M12 3l6 9h-4v9h-4v-9H6z' })), `${fmt(x.ws * We.WIND_K * 3.6)} km/h, vent ${We.FROM[Math.round(x.wd / 45) % 8][1]}`) : null;
+      return x && x.ws >= 0.5 ? h('p', { class: 'souffle', title: trad('Au départ, à hauteur de cycliste') }, svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', style: `transform:rotate(${Math.round(x.wd + 180)}deg)` }, svg('path', { d: 'M12 3l6 9h-4v9h-4v-9H6z' })), `${fmt(x.ws * We.WIND_K * 3.6)} km/h, vent ${We.FROM[Math.round(x.wd / 45) % 8][1]}`) : null;
     }
     function effect(k) {
       const pr = o.profile();
-      if (!pr) return h('section', { class: 'bloc effet', id: 'effet' }, h('p', null, 'Choisis un parcours pour voir ce que la météo y change.'), h('button', { type: 'button', class: 'second', onclick: () => o.open('parcours') }, 'Choisir un parcours'));
+      if (!pr) return h('section', { class: 'bloc effet', id: 'effet' }, h('p', null, trad('Choisis un parcours pour voir ce que la météo y change.')), h('button', { type: 'button', class: 'second', onclick: () => o.open('parcours') }, trad('Choisir un parcours')));
       const st = o.full(S.p), setup = o.setupOf(st), ftp = Number(st.rider.ftp) || 200, snap = snapshot(k), calm = ride(pr, setup, ftp, null, mild()), r = snap ? ride(pr, setup, ftp, snap, mild()) : calm;
       const d = Math.round((r.t - calm.t) / 5) * 5, L0 = r.pts.reduce((a, p) => a + p.len, 0), part = (f) => Math.round(100 * r.pts.reduce((a, p) => a + (f(p.head) ? p.len : 0), 0) / L0), face = part((v) => v > 0.7), dos = part((v) => v < -0.7);
-      const big = !snap ? 'Air calme' : Math.abs(d) < 5 ? 'Presque rien' : `${d > 0 ? '+' : '−'} ${U.fmtDuration(Math.abs(d))}`;
-      return h('section', { class: 'bloc effet', id: 'effet', 'aria-label': 'Ce que la météo change' }, mapOf(r.pts, snap),
-        h('div', { role: 'status' }, h('strong', null, big), h('p', null, snap ? `environ, par rapport à l’air calme à ${fmt(mild())} °C, à puissance égale.` : `${fmt(mild())} °C, ni vent ni pluie : rien ne te pousse, rien ne te retient.`),
-          windOf(snap), face + dos > 0 ? h('p', { class: 'vents' }, h('span', { class: 'face' }, `Vent de face ${face} %`), h('span', { class: 'dos' }, `Vent de dos ${dos} %`)) : null));
+      const big = !snap ? trad('Air calme') : Math.abs(d) < 5 ? trad('Presque rien') : `${d > 0 ? '+' : '−'} ${U.fmtDuration(Math.abs(d))}`;
+      return h('section', { class: 'bloc effet', id: 'effet', 'aria-label': trad('Ce que la météo change') }, mapOf(r.pts, snap),
+        h('div', { role: 'status' }, h('strong', null, big), h('p', null, snap ? trad`environ, par rapport à l’air calme à ${fmt(mild())} °C, à puissance égale.` : `${fmt(mild())} °C, ni vent ni pluie : rien ne te pousse, rien ne te retient.`),
+          windOf(snap), face + dos > 0 ? h('p', { class: 'vents' }, h('span', { class: 'face' }, trad`Vent de face ${face} %`), h('span', { class: 'dos' }, trad`Vent de dos ${dos} %`)) : null));
     }
     function preview(k) { const el = document.getElementById('effet'); if (el) el.replaceWith(effect(k)); }
 
@@ -136,9 +136,9 @@
       const input = h('input', { type: 'datetime-local', id: 'depart', value: M.date || w.startAt || tomorrow(), min: '1940-01-02T00:00', max: local(new Date(Date.now() + 15 * 86400000)), disabled: !pr, onchange: () => { M.date = input.value; if (on) forecast(input.value); } });
       const go = () => { if (back && back.startAt === input.value) useApi(back, 'previsions'); else forecast(input.value); };
       return h('form', { class: 'bloc' + (on ? ' mis' : ''), onsubmit: (e) => { e.preventDefault(); go(); } },
-        h('b', null, on ? 'Les prévisions, utilisées' : 'Les prévisions'), h('p', null, 'Vent, pluie et température heure par heure, là où tu passes. Une date passée donne le temps qu’il a fait.'),
-        h('div', { class: 'ligne' }, h('label', { class: 'champ', for: 'depart' }, h('span', null, 'Départ, heure du lieu'), input), h('button', { type: 'submit', class: on ? 'second' : 'blanc', 'data-o': 'previsions', disabled: !pr }, M.busy ? 'Un instant…' : on ? 'Actualiser' : back ? 'Utiliser' : 'Prendre les prévisions')),
-        M.bad ? h('p', { class: 'rappel', role: 'alert' }, M.bad) : old ? h('p', { class: 'rappel' }, 'Ton parcours a changé depuis ces prévisions : reprends-les.') : null);
+        h('b', null, on ? trad('Les prévisions, utilisées') : trad('Les prévisions')), h('p', null, trad('Vent, pluie et température heure par heure, là où tu passes. Une date passée donne le temps qu’il a fait.')),
+        h('div', { class: 'ligne' }, h('label', { class: 'champ', for: 'depart' }, h('span', null, trad('Départ, heure du lieu')), input), h('button', { type: 'submit', class: on ? 'second' : 'blanc', 'data-o': 'previsions', disabled: !pr }, M.busy ? trad('Un instant…') : on ? trad('Actualiser') : back ? trad('Utiliser') : trad('Prendre les prévisions'))),
+        M.bad ? h('p', { class: 'rappel', role: 'alert' }, M.bad) : old ? h('p', { class: 'rappel' }, trad('Ton parcours a changé depuis ces prévisions : reprends-les.')) : null);
     }
     function handBox() {
       const w = wx(), k = Object.assign({}, M.draft || base(w.custom)), on = !!w.enabled && custom(w) && !preset(w), n = portions();
@@ -148,23 +148,23 @@
         return h('label', { class: 'glisse', for: id }, h('span', null, text), out, el);
       };
       const gust = (v) => (v >= 15 ? Math.round(v * 1.5) : v);
-      const rain = (v) => (v <= 0 ? 'aucune' : `${v < 1 ? 'bruine' : v < 3 ? 'faible' : v < 7 ? 'soutenue' : 'forte'}, ${fmt(v, 1)} mm/h`);
-      const cell = (i) => { const [deg, text] = We.FROM[i]; return h('button', { type: 'button', 'data-o': 'vent-' + deg, 'aria-pressed': String(k.baseWind.speed > 0 && Math.round(k.baseWind.dir / 45) % 8 === i), 'aria-label': `Vent ${text}`, onclick: () => { const speed = k.baseWind.speed || 20; useSky(Object.assign(k, { baseWind: { dir: deg, speed, gust: k.baseWind.speed ? k.baseWind.gust : gust(speed) } }), 'vent-' + deg); } }, We.compass(deg)); };
-      return h('section', { class: 'bloc' + (on ? ' mis' : ''), 'aria-label': 'Régler le temps à la main' }, h('b', null, on ? 'Ton réglage, utilisé' : 'Ou règle-le toi-même'),
-        slider('m-temp', 'Température', k.baseT, -10, 45, 1, (v) => `${fmt(v)} °C`, (v) => { k.baseT = v; }),
-        slider('m-pluie', 'Pluie', k.baseRain, 0, 15, 0.5, rain, (v) => { k.baseRain = v; }),
-        slider('m-vent', 'Vent', k.baseWind.speed, 0, 80, 1, (v) => (v ? `${fmt(v)} km/h` : 'aucun'), (v) => { k.baseWind = { dir: k.baseWind.dir, speed: v, gust: gust(v) }; }),
-        h('div', { class: 'rose', role: 'group', 'aria-label': 'D’où vient le vent' }, h('span', null, 'Il vient du'), ...[0, 1, 2, 3, 4, 5, 6, 7].map(cell)),
-        n ? h('p', null, `${n} portion${n > 1 ? 's' : ''} du parcours ${n > 1 ? 'ont' : 'a'} déjà un autre temps.`) : null,
-        link(n ? 'Modifier ces portions sur la carte' : 'Un autre temps par endroits, sur la carte', `${H.PAGE.route}#meteo`));
+      const rain = (v) => (v <= 0 ? trad('aucune') : `${v < 1 ? trad('bruine') : v < 3 ? trad('faible') : v < 7 ? trad('soutenue') : trad('forte')}, ${fmt(v, 1)} mm/h`);
+      const cell = (i) => { const [deg, text] = We.FROM[i]; return h('button', { type: 'button', 'data-o': 'vent-' + deg, 'aria-pressed': String(k.baseWind.speed > 0 && Math.round(k.baseWind.dir / 45) % 8 === i), 'aria-label': trad`Vent ${text}`, onclick: () => { const speed = k.baseWind.speed || 20; useSky(Object.assign(k, { baseWind: { dir: deg, speed, gust: k.baseWind.speed ? k.baseWind.gust : gust(speed) } }), 'vent-' + deg); } }, We.compass(deg)); };
+      return h('section', { class: 'bloc' + (on ? ' mis' : ''), 'aria-label': trad('Régler le temps à la main') }, h('b', null, on ? trad('Ton réglage, utilisé') : trad('Ou règle-le toi-même')),
+        slider('m-temp', trad('Température'), k.baseT, -10, 45, 1, (v) => `${fmt(v)} °C`, (v) => { k.baseT = v; }),
+        slider('m-pluie', trad('Pluie'), k.baseRain, 0, 15, 0.5, rain, (v) => { k.baseRain = v; }),
+        slider('m-vent', trad('Vent'), k.baseWind.speed, 0, 80, 1, (v) => (v ? `${fmt(v)} km/h` : trad('aucun')), (v) => { k.baseWind = { dir: k.baseWind.dir, speed: v, gust: gust(v) }; }),
+        h('div', { class: 'rose', role: 'group', 'aria-label': trad('D’où vient le vent') }, h('span', null, trad('Il vient du')), ...[0, 1, 2, 3, 4, 5, 6, 7].map(cell)),
+        n ? h('p', null, trad`${n} portion${n > 1 ? 's' : ''} du parcours ${n > 1 ? trad('ont') : trad('a')} déjà un autre temps.`) : null,
+        link(n ? trad('Modifier ces portions sur la carte') : trad('Un autre temps par endroits, sur la carte'), `${H.PAGE.route}#meteo`));
     }
     function page() {
       const w = wx(), now = sky(), day = dayOf(w) ? w : M.api && dayOf(M.api) ? M.api : null, p = preset(w);
-      const tiles = [{ id: 'calme', name: 'Air calme', say: `Ni vent ni pluie, ${fmt(mild())} °C`, icon: 'calme', on: !now.on && !now.old, act: () => save({ enabled: false }, 'calme') }];
-      if (day) tiles.push({ id: 'jour', name: 'Le jour de la course', say: 'Relevée sur le parcours', icon: 'date', on: now.on && dayOf(w), act: () => useApi(day, 'jour') });
+      const tiles = [{ id: 'calme', name: trad('Air calme'), say: trad`Ni vent ni pluie, ${fmt(mild())} °C`, icon: 'calme', on: !now.on && !now.old, act: () => save({ enabled: false }, 'calme') }];
+      if (day) tiles.push({ id: 'jour', name: trad('Le jour de la course'), say: trad('Relevée sur le parcours'), icon: 'date', on: now.on && dayOf(w), act: () => useApi(day, 'jour') });
       for (const [name, k] of We.SKIES) tiles.push({ id: 'ciel-' + name, name, say: `${k.baseT} °C, ${k.baseRain ? `pluie, vent ${k.baseWind.speed} km/h` : `vent ${k.baseWind.speed} km/h`}`, icon: ICONS[name], on: !!w.enabled && p && p[0] === name, act: () => useSky(k, 'ciel-' + name) });
       const fx = effect(M.draft), list = [h('div', { class: 'ciels' }, tiles.map(tile)), forecastBox(), handBox()];
-      return { title: 'La météo', kind: 'meteo', extra: o.low() ? null : fx, list: o.low() ? [fx, ...list] : list };
+      return { title: trad('La météo'), kind: 'meteo', extra: o.low() ? null : fx, list: o.low() ? [fx, ...list] : list };
     }
 
     return { sky, page };

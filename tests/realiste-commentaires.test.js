@@ -1,6 +1,7 @@
 /* Commentateurs et sons enregistrés du monde 3D : ce qui est annoncé correspond à la course, chaque réplique a son fichier.
    node --test tests/realiste-commentaires.test.js */
 'use strict';
+require('../Commun/js/core/langue.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');

@@ -117,9 +117,9 @@
   /** Flèche et texte d'un virage. */
   function describe(t) {
     const right = t.angle > 0;
-    if (t.kind === 'sharp') return { arrow: right ? '↷' : '↶', text: right ? 'demi-tour à droite' : 'demi-tour à gauche' };
-    if (t.kind === 'slight') return { arrow: right ? '↗' : '↖', text: right ? 'légèrement à droite' : 'légèrement à gauche' };
-    return { arrow: right ? '↱' : '↰', text: right ? 'à droite' : 'à gauche' };
+    if (t.kind === 'sharp') return { arrow: right ? '↷' : '↶', text: right ? trad('demi-tour à droite') : trad('demi-tour à gauche') };
+    if (t.kind === 'slight') return { arrow: right ? '↗' : '↖', text: right ? trad('légèrement à droite') : trad('légèrement à gauche') };
+    return { arrow: right ? '↱' : '↰', text: right ? trad('à droite') : trad('à gauche') };
   }
 
   PYR.nav = { turns, nextTurn, zoomFor, bearingAt, headingAt, offsetAt, describe };

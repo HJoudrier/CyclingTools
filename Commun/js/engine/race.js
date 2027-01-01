@@ -30,7 +30,7 @@
     'Victor', 'Eva', 'Enzo', 'Louise', 'Baptiste', 'Romane', 'Axel', 'Maëlle', 'Clément', 'Océane', 'Mathis', 'Lola',
     'Quentin', 'Nina', 'Simon', 'Léna', 'Romain', 'Axelle', 'Samuel', 'Agathe', 'Yanis', 'Mila', 'Ethan', 'Salomé',
     'Valentin', 'Anaïs', 'Étienne', 'Pauline', 'Martin', 'Juliette', 'Kevin', 'Lou', 'Bastien', 'Mélanie', 'Florian', 'Capucine',
-    'Dylan', 'Rose', 'Alexis', 'Éloïse', 'Thomas', 'Charlotte', 'Matteo', 'Apolline', 'Pierre', 'Maya', 'Benoît', 'Iris',
+    'Dylan', trad('Rose'), 'Alexis', 'Éloïse', 'Thomas', 'Charlotte', 'Matteo', 'Apolline', 'Pierre', 'Maya', 'Benoît', 'Iris',
     'Sacha', 'Cécile', 'Damien', 'Noémie', 'Gaspard', 'Ambre', 'Léon', 'Violette', 'Marius', 'Sofia',
     'Hélène', 'Bruno', 'Justine', 'Cyril', 'Solène', 'David', 'Élodie', 'Denis', 'Fanny', 'Émile', 'Gaëlle', 'Félix',
     'Hortense', 'Franck', 'Ingrid', 'Gaël', 'Jeanne', 'Georges', 'Karine', 'Gilles', 'Laura', 'Guillaume', 'Lucie', 'Henri',

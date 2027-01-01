@@ -53,7 +53,7 @@
 
   async function unseal(key, text) {
     const b = C.fromB64u(text);
-    if (b.length < 12 + 16 + 2) throw new Error('Message trop court');
+    if (b.length < 12 + 16 + 2) throw new Error(trad('Message trop court'));
     const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.subarray(0, 12) }, key, b.subarray(12));
     return JSON.parse(new TextDecoder().decode(pt));
   }
@@ -110,7 +110,7 @@
         if (closed) return;
         const body = await seal(await keyP, obj);
         const res = await fetch(`${base}/${topic}?cache=no&firebase=no`, { method: 'POST', body });
-        if (!res.ok) throw new Error(`Relais : erreur ${res.status}`);
+        if (!res.ok) throw new Error(trad`Relais : erreur ${res.status}`);
       },
       close() {
         if (closed) return;

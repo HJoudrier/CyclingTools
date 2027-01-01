@@ -59,8 +59,8 @@
   /** Envoie l'utilisateur sur Dropbox pour qu'il autorise l'application ; il revient sur cette page, ou à l'adresse back, une fois relié (voir completeLogin). */
   async function login(back) {
     const key = appKey();
-    if (!key) throw new Error("Saisis d'abord la clé (App key) de ton application Dropbox.");
-    if (!(globalThis.crypto && crypto.subtle)) throw new Error('La connexion à Dropbox demande une page en HTTPS (ou localhost).');
+    if (!key) throw new Error(trad("Saisis d'abord la clé (App key) de ton application Dropbox."));
+    if (!(globalThis.crypto && crypto.subtle)) throw new Error(trad('La connexion à Dropbox demande une page en HTTPS (ou localhost).'));
     const verifier = randomString(48), state = randomString(16);
     const challenge = b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
     localStorage.setItem(PKCE_KEY, JSON.stringify({ verifier, state, redirect: redirectUri(), returnTo: typeof back === 'string' ? back : location.href.split('#')[0] }));
@@ -78,7 +78,7 @@
     try { pk = JSON.parse(localStorage.getItem(PKCE_KEY)); } catch (e) { /* illisible : connexion refusée plus bas */ }      // petite valeur de passage, restée dans localStorage
     try { localStorage.removeItem(PKCE_KEY); } catch (e) { /* stockage indisponible */ }
     if (!pk || pk.state !== q.get('state')) return '';
-    if (q.has('error')) { S.error = q.get('error') === 'access_denied' ? 'Connexion refusée.' : 'Connexion impossible : ' + (q.get('error_description') || q.get('error')); emit(); return 'error'; }
+    if (q.has('error')) { S.error = q.get('error') === 'access_denied' ? trad('Connexion refusée.') : trad('Connexion impossible : ') + (q.get('error_description') || q.get('error')); emit(); return 'error'; }
     try {
       const t = await tokenRequest({ grant_type: 'authorization_code', code: q.get('code'), code_verifier: pk.verifier, redirect_uri: pk.redirect });
       saveCfg({ access: t.access_token, refresh: t.refresh_token || '', expiresAt: Date.now() + (t.expires_in || 14400) * 1000, lastSync: 0 });
@@ -95,7 +95,7 @@
     const res = await fetch(TOKEN_URL, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams(Object.assign({ client_id: appKey() }, params)).toString() });
     const body = await res.json().catch(() => ({}));
-    if (!res.ok) { const e = new Error(body.error === 'invalid_grant' ? 'Autorisation expirée ou révoquée : reconnecte-toi.' : 'Dropbox a refusé la connexion (' + (body.error_description || body.error || res.status) + ').'); e.code = body.error; throw e; }
+    if (!res.ok) { const e = new Error(body.error === 'invalid_grant' ? trad('Autorisation expirée ou révoquée : reconnecte-toi.') : trad('Dropbox a refusé la connexion (') + (body.error_description || body.error || res.status) + ').'); e.code = body.error; throw e; }
     return body;
   }
 
@@ -106,7 +106,7 @@
   async function accessToken() {
     const c = cfg();
     if (c.access && (!c.refresh || Date.now() < (c.expiresAt || 0) - 60000)) return c.access;
-    if (!c.refresh) throw new Error('Session Dropbox expirée : reconnecte-toi.');
+    if (!c.refresh) throw new Error(trad('Session Dropbox expirée : reconnecte-toi.'));
     try {
       const t = await tokenRequest({ grant_type: 'refresh_token', refresh_token: c.refresh });
       saveCfg({ access: t.access_token, expiresAt: Date.now() + (t.expires_in || 14400) * 1000 });
@@ -120,7 +120,7 @@
   async function download() {
     const res = await fetch(DOWNLOAD_URL, { method: 'POST', headers: { Authorization: 'Bearer ' + await accessToken(), 'Dropbox-API-Arg': JSON.stringify({ path: FILE }) } });
     if (res.status === 409) return null;                           // path/not_found
-    if (!res.ok) throw new Error('Lecture sur Dropbox impossible (' + res.status + ').');
+    if (!res.ok) throw new Error(trad('Lecture sur Dropbox impossible (') + res.status + ').');
     let rev = '';
     try { rev = JSON.parse(res.headers.get('dropbox-api-result') || '{}').rev || ''; } catch (e) { /* pas de version : l'envoi écrasera */ }
     return { text: await res.text(), rev };
@@ -132,7 +132,7 @@
     const res = await fetch(UPLOAD_URL, { method: 'POST', headers: { Authorization: 'Bearer ' + await accessToken(), 'Content-Type': 'application/octet-stream',
       'Dropbox-API-Arg': JSON.stringify({ path: FILE, mode, autorename: false, mute: true }) }, body: text });
     if (res.status === 409) return false;
-    if (!res.ok) throw new Error(res.status === 507 ? 'Ton Dropbox est plein.' : 'Envoi sur Dropbox impossible (' + res.status + ').');
+    if (!res.ok) throw new Error(res.status === 507 ? trad('Ton Dropbox est plein.') : trad('Envoi sur Dropbox impossible (') + res.status + ').');
     return true;
   }
 
@@ -142,17 +142,17 @@
    */
   const SAFE_PATH = /^\/[A-Za-z0-9_\-]+\/[A-Za-z0-9_\-.]+$/;
   async function readFile(path) {
-    if (!SAFE_PATH.test(path)) throw new Error('Chemin Dropbox invalide.');
+    if (!SAFE_PATH.test(path)) throw new Error(trad('Chemin Dropbox invalide.'));
     const res = await fetch(DOWNLOAD_URL, { method: 'POST', headers: { Authorization: 'Bearer ' + await accessToken(), 'Dropbox-API-Arg': JSON.stringify({ path }) } });
     if (res.status === 409) return null;
-    if (!res.ok) throw new Error('Lecture sur Dropbox impossible (' + res.status + ').');
+    if (!res.ok) throw new Error(trad('Lecture sur Dropbox impossible (') + res.status + ').');
     return res.text();
   }
   async function writeFile(path, text) {
-    if (!SAFE_PATH.test(path)) throw new Error('Chemin Dropbox invalide.');
+    if (!SAFE_PATH.test(path)) throw new Error(trad('Chemin Dropbox invalide.'));
     const res = await fetch(UPLOAD_URL, { method: 'POST', headers: { Authorization: 'Bearer ' + await accessToken(), 'Content-Type': 'application/octet-stream',
       'Dropbox-API-Arg': JSON.stringify({ path, mode: { '.tag': 'overwrite' }, autorename: false, mute: true }) }, body: text });
-    if (!res.ok) throw new Error(res.status === 507 ? 'Ton Dropbox est plein.' : 'Envoi sur Dropbox impossible (' + res.status + ').');
+    if (!res.ok) throw new Error(res.status === 507 ? trad('Ton Dropbox est plein.') : trad('Envoi sur Dropbox impossible (') + res.status + ').');
     return true;
   }
 
@@ -167,8 +167,8 @@
     const remote = await download();
     let snap = null;
     if (remote) {
-      try { snap = JSON.parse(remote.text); } catch (e) { throw new Error('Le fichier sur Dropbox est illisible : renomme-le ou supprime-le dans Dropbox.'); }
-      if (!snap || typeof snap !== 'object' || snap.app !== 'PaceYourRide') throw new Error("Le fichier sur Dropbox n'est pas un fichier Wattlas.");
+      try { snap = JSON.parse(remote.text); } catch (e) { throw new Error(trad('Le fichier sur Dropbox est illisible : renomme-le ou supprime-le dans Dropbox.')); }
+      if (!snap || typeof snap !== 'object' || snap.app !== 'PaceYourRide') throw new Error(trad("Le fichier sur Dropbox n'est pas un fichier Wattlas."));
     }
     let project = readJSON(PROJECT_KEY), savedAt = hasProject(project) ? mtime() : 0, changed = false;
     if (!pushOnly && snap && hasProject(snap.project) && Number(snap.savedAt) > savedAt) {
@@ -199,11 +199,11 @@
           const r = await pass(pushOnly);
           changed = changed || r.changed;
           if (r.done) break;
-          if (i === 3) throw new Error('Un autre appareil modifie le fichier en même temps : réessaie dans un instant.');
+          if (i === 3) throw new Error(trad('Un autre appareil modifie le fichier en même temps : réessaie dans un instant.'));
         }
         saveCfg({ lastSync: Date.now() });
         if (changed) S.pulls++;                                    // l'interface relit le projet et la bibliothèque
-      } catch (e) { S.error = e instanceof TypeError ? 'Dropbox est injoignable (connexion ?).' : (e && e.message) || 'Synchronisation impossible.'; }
+      } catch (e) { S.error = e instanceof TypeError ? trad('Dropbox est injoignable (connexion ?).') : (e && e.message) || trad('Synchronisation impossible.'); }
       S.busy = false; running = null; emit();
       if (again && !S.error) { again = false; return sync(pushOnly).then((r) => changed || r); }
       again = false;
@@ -238,12 +238,12 @@
       const remote = await download();
       if (!remote) return null;
       let snap = null;
-      try { snap = JSON.parse(remote.text); } catch (e) { throw new Error('Le fichier sur Dropbox est illisible.'); }
-      if (!snap || typeof snap !== 'object' || snap.app !== 'PaceYourRide') throw new Error("Le fichier sur Dropbox n'est pas un fichier Wattlas.");
+      try { snap = JSON.parse(remote.text); } catch (e) { throw new Error(trad('Le fichier sur Dropbox est illisible.')); }
+      if (!snap || typeof snap !== 'object' || snap.app !== 'PaceYourRide') throw new Error(trad("Le fichier sur Dropbox n'est pas un fichier Wattlas."));
       saveCfg({ lastSync: Date.now() });
       return { library: L.normalize(snap.library), project: hasProject(snap.project) ? snap.project : null, savedAt: Number(snap.savedAt) || 0, pulledAt: Date.now() };
     } catch (e) {
-      S.error = e instanceof TypeError ? 'Dropbox est injoignable (connexion ?).' : (e && e.message) || 'Lecture impossible.';
+      S.error = e instanceof TypeError ? trad('Dropbox est injoignable (connexion ?).') : (e && e.message) || trad('Lecture impossible.');
       throw new Error(S.error);
     } finally { S.busy = false; emit(); }
   }
@@ -260,16 +260,16 @@
         const remote = await download();
         let snap = null;
         if (remote) {
-          try { snap = JSON.parse(remote.text); } catch (e) { throw new Error('Le fichier sur Dropbox est illisible.'); }
-          if (!snap || typeof snap !== 'object' || snap.app !== 'PaceYourRide') throw new Error("Le fichier sur Dropbox n'est pas un fichier Wattlas.");
+          try { snap = JSON.parse(remote.text); } catch (e) { throw new Error(trad('Le fichier sur Dropbox est illisible.')); }
+          if (!snap || typeof snap !== 'object' || snap.app !== 'PaceYourRide') throw new Error(trad("Le fichier sur Dropbox n'est pas un fichier Wattlas."));
         }
         const merged = L.merge(lib, snap ? snap.library : null);
         const out = Object.assign({ app: 'PaceYourRide', kind: 'cloud', version: 1, savedAt: 0, project: null }, snap || {}, { library: merged });
         if (await upload(JSON.stringify(out), remote ? remote.rev : '', !!remote)) { saveCfg({ lastSync: Date.now() }); return merged; }
       }
-      throw new Error('Un autre appareil modifie le fichier en même temps : réessaie dans un instant.');
+      throw new Error(trad('Un autre appareil modifie le fichier en même temps : réessaie dans un instant.'));
     } catch (e) {
-      S.error = e instanceof TypeError ? 'Dropbox est injoignable (connexion ?).' : (e && e.message) || 'Envoi impossible.';
+      S.error = e instanceof TypeError ? trad('Dropbox est injoignable (connexion ?).') : (e && e.message) || trad('Envoi impossible.');
       throw new Error(S.error);
     } finally { S.busy = false; emit(); }
   }

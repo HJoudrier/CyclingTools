@@ -4,6 +4,7 @@
    - la chaussée, par tronçons de 200 m, avec un sommet par mètre : bombée au centre, bords et accotements qui descendent vers le
      terrain, revêtement de chaque portion de PaceYourRide (enrobé, enrobé usé, pavés, chemin blanc, gravier, terre, herbe) à sa largeur ;
    - la matière au pixel est dans mat-road.js, les décalcomanies (réparations, peintures, plaques…) dans decals.js. */
+import { trad } from './langue.js';
 import * as THREE from 'three';
 import { ANIME } from './style.js';
 import { ANIME_PAVE, ANIME_WET, animeSolid, paveDefines } from './anime.js';
@@ -15,16 +16,16 @@ import { decalUniforms, WRAP, CELL } from './decals.js';
 /** Revêtements (mêmes identifiants que Bike3D, js/road.js) → couche de texture de la route. */
 export const SURFACE_IDS = ['asphalt', 'smooth', 'rough', 'cobbles', 'cobbles_hard', 'gravel_hard', 'gravel_loose', 'dirt', 'wet', 'grass'];
 export const SURFACE_INFO = {
-  asphalt: { name: 'Asphalte', layer: 0, paved: true, shake: 0 },
-  smooth: { name: 'Enrobé neuf', layer: 0, paved: true, shake: 0, fresh: true },
-  rough: { name: 'Asphalte dégradé', layer: 1, paved: true, shake: 0.35 },
-  cobbles: { name: 'Pavés', layer: 2, shake: 1, sector: 'SECTEUR PAVÉ', stars: 3 },
-  cobbles_hard: { name: 'Pavés difficiles', layer: 3, shake: 1.6, sector: 'SECTEUR PAVÉ', stars: 5 },
-  gravel_hard: { name: 'Chemin blanc', layer: 4, shake: 0.4, sector: 'CHEMIN BLANC', stars: 2, dust: '#e9e1cc' },
-  gravel_loose: { name: 'Gravier', layer: 4, shake: 0.7, sector: 'GRAVIER', stars: 4, loose: true, dust: '#e3d6b6' },
-  dirt: { name: 'Chemin de terre', layer: 5, shake: 0.6, sector: 'CHEMIN DE TERRE', stars: 3, dust: '#c4a27a' },
-  wet: { name: 'Route mouillée', layer: 0, paved: true, wet: true, shake: 0 },
-  grass: { name: 'Herbe', layer: 6, shake: 0.5, sector: 'HERBE ET SABLE', stars: 4, dust: '#d8c38e' },
+  asphalt: { name: trad('Asphalte'), layer: 0, paved: true, shake: 0 },
+  smooth: { name: trad('Enrobé neuf'), layer: 0, paved: true, shake: 0, fresh: true },
+  rough: { name: trad('Asphalte dégradé'), layer: 1, paved: true, shake: 0.35 },
+  cobbles: { name: trad('Pavés'), layer: 2, shake: 1, sector: trad('SECTEUR PAVÉ'), stars: 3 },
+  cobbles_hard: { name: trad('Pavés difficiles'), layer: 3, shake: 1.6, sector: trad('SECTEUR PAVÉ'), stars: 5 },
+  gravel_hard: { name: trad('Chemin blanc'), layer: 4, shake: 0.4, sector: 'CHEMIN BLANC', stars: 2, dust: '#e9e1cc' },
+  gravel_loose: { name: trad('Gravier'), layer: 4, shake: 0.7, sector: 'GRAVIER', stars: 4, loose: true, dust: '#e3d6b6' },
+  dirt: { name: trad('Chemin de terre'), layer: 5, shake: 0.6, sector: trad('CHEMIN DE TERRE'), stars: 3, dust: '#c4a27a' },
+  wet: { name: trad('Route mouillée'), layer: 0, paved: true, wet: true, shake: 0 },
+  grass: { name: trad('Herbe'), layer: 6, shake: 0.5, sector: trad('HERBE ET SABLE'), stars: 4, dust: '#d8c38e' },
 };
 
 /** Axe lissé de la route. route : B3D.Route (x, y, z, n, spacing). */

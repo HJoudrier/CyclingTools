@@ -33,9 +33,9 @@
       try { r = idb.open(DB_NAME, 1); } catch (e) { reject(e); return; }
       r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains(STORE)) r.result.createObjectStore(STORE); };
       r.onsuccess = () => resolve(r.result);
-      r.onerror = () => reject(r.error || new Error('IndexedDB indisponible'));
-      r.onblocked = () => reject(new Error('IndexedDB bloqué'));
-      setTimeout(() => reject(new Error('IndexedDB ne répond pas')), OPEN_TIMEOUT);
+      r.onerror = () => reject(r.error || new Error(trad('IndexedDB indisponible')));
+      r.onblocked = () => reject(new Error(trad('IndexedDB bloqué')));
+      setTimeout(() => reject(new Error(trad('IndexedDB ne répond pas'))), OPEN_TIMEOUT);
     });
     const tx = async (mode) => (await opened).transaction(STORE, mode);
     return {
@@ -47,7 +47,7 @@
       async get(key) { const v = await req((await tx('readonly')).objectStore(STORE).get(key)); return v === undefined ? null : v; },
       async write(entries) {
         const t = await tx('readwrite'), s = t.objectStore(STORE);
-        const done = new Promise((resolve, reject) => { t.oncomplete = () => resolve(); t.onerror = () => reject(t.error); t.onabort = () => reject(t.error || new Error('écriture annulée')); });
+        const done = new Promise((resolve, reject) => { t.oncomplete = () => resolve(); t.onerror = () => reject(t.error); t.onabort = () => reject(t.error || new Error(trad('écriture annulée'))); });
         for (const [k, v] of entries) { if (v === undefined) s.delete(k); else s.put(v, k); }
         return done;
       },
@@ -70,7 +70,7 @@
     let draining = null, inflight = null, mode = backend ? 'idb' : 'ls', channel = o.channel || null;
 
     const lsGet = (k) => { try { const s = ls(); return s ? s.getItem(k) : null; } catch (e) { return null; } };
-    const lsSet = (k, v) => { const s = ls(); if (!s) throw new Error('stockage indisponible'); s.setItem(k, v); };
+    const lsSet = (k, v) => { const s = ls(); if (!s) throw new Error(trad('stockage indisponible')); s.setItem(k, v); };
     const lsDel = (k) => { try { const s = ls(); if (s) s.removeItem(k); } catch (e) { /* stockage indisponible */ } };
 
     /** Écritures d'une page précédente restées en vol à sa fermeture (journal de localStorage) : reprises comme des écritures neuves. */
@@ -132,7 +132,7 @@
     if (backend && channel) channel.onmessage = onMessage;
 
     let skip = null;
-    const skipped = new Promise((ok, no) => { skip = () => no(new Error('lecture abandonnée')); });
+    const skipped = new Promise((ok, no) => { skip = () => no(new Error(trad('lecture abandonnée'))); });
     skipped.catch(() => {});                              // sans lecture en cours, l'abandon n'est pas une erreur
     const ready = load();
 

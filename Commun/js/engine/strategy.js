@@ -34,26 +34,26 @@
   /* ---------- catalogues ---------- */
 
   const GOALS = {
-    win: 'Gagner la course', kom: 'Points de la montagne', points: 'Points des sprints', combat: 'Dossard de combativité',
-    show: 'Montrer le maillot', work: 'Rouler pour un leader', save: "S'économiser", safe: 'Rester à l\'avant (chutes, cassures)',
-    echelon: 'Faire les bordures', control: 'Contrôler les échappées', protect: 'Protéger un coureur', pilot: 'Poisson pilote',
-    train: 'Faire le train', pace: 'Faire le train dans un col',
+    win: trad('Gagner la course'), kom: trad('Points de la montagne'), points: trad('Points des sprints'), combat: trad('Dossard de combativité'),
+    show: trad('Montrer le maillot'), work: trad('Rouler pour un leader'), save: trad("S'économiser"), safe: trad('Rester à l\'avant (chutes, cassures)'),
+    echelon: trad('Faire les bordures'), control: trad('Contrôler les échappées'), protect: trad('Protéger un coureur'), pilot: trad('Poisson pilote'),
+    train: trad('Faire le train'), pace: trad('Faire le train dans un col'),
   };
 
   /** Rôles : libellé et poids (0 à 1) de chaque objectif ; chaque coureur reçoit ceux de son rôle, à quelques points près. */
   const ROLES = {
     captain: { label: 'Leader', goals: { win: 1, safe: 0.9, save: 0.8, control: 0.3, kom: 0.2, points: 0.1, show: 0.2 } },
-    sprinter: { label: 'Sprinteur', goals: { win: 0.8, points: 1, safe: 1, save: 0.8, control: 0.3 } },
-    climber: { label: 'Grimpeur', goals: { win: 0.7, kom: 1, safe: 0.6, save: 0.7, combat: 0.3, show: 0.3 } },
-    baroudeur: { label: 'Baroudeur', goals: { win: 0.3, combat: 1, show: 0.8, kom: 0.5, points: 0.3, safe: 0.2, echelon: 0.4 } },
-    domestique: { label: 'Équipier', goals: { work: 1, protect: 0.8, control: 0.9, echelon: 0.8, pace: 0.9, safe: 0.5, save: 0.5 } },
-    leadout: { label: 'Poisson de tête (train)', goals: { train: 1, work: 0.6, safe: 0.8, control: 0.5, protect: 0.5 } },
-    pilot: { label: 'Poisson pilote', goals: { pilot: 1, safe: 0.9, protect: 0.6, work: 0.3 } },
+    sprinter: { label: trad('Sprinteur'), goals: { win: 0.8, points: 1, safe: 1, save: 0.8, control: 0.3 } },
+    climber: { label: trad('Grimpeur'), goals: { win: 0.7, kom: 1, safe: 0.6, save: 0.7, combat: 0.3, show: 0.3 } },
+    baroudeur: { label: trad('Baroudeur'), goals: { win: 0.3, combat: 1, show: 0.8, kom: 0.5, points: 0.3, safe: 0.2, echelon: 0.4 } },
+    domestique: { label: trad('Équipier'), goals: { work: 1, protect: 0.8, control: 0.9, echelon: 0.8, pace: 0.9, safe: 0.5, save: 0.5 } },
+    leadout: { label: trad('Poisson de tête (train)'), goals: { train: 1, work: 0.6, safe: 0.8, control: 0.5, protect: 0.5 } },
+    pilot: { label: trad('Poisson pilote'), goals: { pilot: 1, safe: 0.9, protect: 0.6, work: 0.3 } },
     rouleur: { label: 'Rouleur', goals: { echelon: 0.8, control: 0.5, pace: 0.6, show: 0.3, combat: 0.4, win: 0.2, safe: 0.5 } },
     gruppetto: { label: 'Gruppetto', goals: { save: 1, safe: 0.5 } },
     // coureurs sans équipe
-    favorite: { label: 'Favori', goals: { win: 1, safe: 0.9, save: 0.8, kom: 0.2, points: 0.1 } },
-    opportunist: { label: 'Opportuniste', goals: { win: 0.8, save: 1, safe: 0.7 } },
+    favorite: { label: trad('Favori'), goals: { win: 1, safe: 0.9, save: 0.8, kom: 0.2, points: 0.1 } },
+    opportunist: { label: trad('Opportuniste'), goals: { win: 0.8, save: 1, safe: 0.7 } },
   };
 
   /** Ambitions d'une équipe : le rôle de son leader. */
@@ -718,7 +718,7 @@
     // garde-fou : quoi qu'il arrive, un coureur de la stratégie qui ne roule plus alors que son paquet roule reprend les roues
     if (tac.mode === 'strat' && r.st.v < 2.5 && sit.pel.v > 6 && !r.incident) {
       tac.stall = (tac.stall || 0) + 1;
-      if (tac.stall >= 2) { tac.stall = 0; my.noPlanUntil = t + 20; Tac.setMode(r, 'follow', t); tac.plan = null; note(r, 'free', 'Reprend les roues'); return; }
+      if (tac.stall >= 2) { tac.stall = 0; my.noPlanUntil = t + 20; Tac.setMode(r, 'follow', t); tac.plan = null; note(r, 'free', trad('Reprend les roues')); return; }
     } else tac.stall = 0;
     const c = {
       r, my, team, S, sit, me, race, t, view, toGo: sit.L - r.st.s, wf: Tac.wFrac(r),
@@ -733,7 +733,7 @@
   /** Vidé : on ne se bat plus, on s'abrite. */
   function exhausted(c) {
     if (c.wf >= 0.1) return false;
-    usePlan(c.r, 'sit', { cap: 0.8, chase: 30 }, 'save', 'Au bout du rouleau : s\'économise');
+    usePlan(c.r, 'sit', { cap: 0.8, chase: 30 }, 'save', trad('Au bout du rouleau : s\'économise'));
     return true;
   }
 
@@ -748,17 +748,17 @@
     const pc = team && team.pace && team.pace.climb === climb ? team.pace : null, d = climb.end - r.st.s;
     const cur = pc && pc.cur && sit.by.get(pc.cur);
     if (pc && r.id !== team.leader) {
-      if (pc.spent.has(r.id)) { peelOnce(c, 'pace', 'Train du col : a fini son travail'); return true; }
+      if (pc.spent.has(r.id)) { peelOnce(c, 'pace', trad('Train du col : a fini son travail')); return true; }
       const k = pc.order.indexOf(r.id);
       if (k < 0 || !cur || cur.g !== me.g) return false;
       if (r.id === pc.cur && pc.phase === 'run') {
         // l'allure qui fait mal aux adversaires sans lâcher le leader : 6 % au-dessus de son seuil (il est abrité), au plus 15 % au-dessus de celui de l'équipier
         const ftp = Tac.levels(r).ftp, pow = clamp(1.06 * powerOf(rider(S, team.leader)) * r.setup.mass, 0.95 * ftp, 1.15 * ftp);
-        usePlan(r, 'drive', { pow, front: 0, mate: team.leader }, 'pace', `Train du col : mène pour son leader (${pc.spent.size + 1}/${pc.spent.size + pc.order.length})`);
+        usePlan(r, 'drive', { pow, front: 0, mate: team.leader }, 'pace', trad`Train du col : mène pour son leader (${pc.spent.size + 1}/${pc.spent.size + pc.order.length})`);
         return true;
       }
-      if (r.id === pc.cur || pc.phase === 'form' || cur.e.s < r.st.s) place(c, k, 'pace', 'Train du col : se place en tête', true, { cap: 1.15, chase: 60 });
-      else usePlan(r, 'escort', { target: k > 0 ? pc.order[k - 1] : pc.cur, mode: 'behind', cap: 1.2 }, 'pace', 'Train du col : attend son tour');
+      if (r.id === pc.cur || pc.phase === 'form' || cur.e.s < r.st.s) place(c, k, 'pace', trad('Train du col : se place en tête'), true, { cap: 1.15, chase: 60 });
+      else usePlan(r, 'escort', { target: k > 0 ? pc.order[k - 1] : pc.cur, mode: 'behind', cap: 1.2 }, 'pace', trad('Train du col : attend son tour'));
       return true;
     }
     const leads = team ? r.id === team.leader && (my.role === 'captain' || my.role === 'climber') : my.role === 'favorite' || my.role === 'climber';
@@ -768,13 +768,13 @@
     if (near && my.climbSeen !== climb && r.st.s > climb.start && d > 250 && wf > 0.5 && d < Math.max(my.climbAttack, alone ? 4000 : 0) && d < 0.75 * climb.len && c.rnd() < (alone ? 0.8 : 0.35)) {
       my.climbSeen = climb; my.lastAttack = t; my.attacked = true; noteAttack(S, r.id);
       Tac.setMode(r, 'attack', t, climb.end);
-      note(r, 'win', cur ? 'Attaque dans le col, lancé par son équipe' : 'Attaque dans le col');
+      note(r, 'win', cur ? trad('Attaque dans le col, lancé par son équipe') : trad('Attaque dans le col'));
       if (race.onEvent) race.onEvent({ t, id: r.id, name: r.name, type: 'attack' });
       return true;
     }
     if (cur && cur.g === me.g && cur.e.s > r.st.s - BIKE && toGo > 400) {
-      if (cur.e.s - r.st.s < 12) usePlan(r, 'escort', { target: cur.e.id, mode: 'behind', cap: 1.2 }, 'win', 'Leader : dans la roue de son équipier');
-      else place(c, cur.rank + 1, 'win', 'Leader : rejoint le train de son équipe', true, { cap: 1.2 });
+      if (cur.e.s - r.st.s < 12) usePlan(r, 'escort', { target: cur.e.id, mode: 'behind', cap: 1.2 }, 'win', trad('Leader : dans la roue de son équipier'));
+      else place(c, cur.rank + 1, 'win', trad('Leader : rejoint le train de son équipe'), true, { cap: 1.2 });
       return true;
     }
     return false;
@@ -790,54 +790,54 @@
     switch (my.role) {
       case 'sprinter': {
         const lg = my.launch + 4 * Math.max(0, v - 12);
-        if (wf > 0.1 && (toGo <= lg || (team && team.train && team.train.phase === 'done' && toGo < team.train.E + 60))) { Tac.setMode(r, 'sprint', t); note(r, 'points', 'Sprint !'); return true; }
+        if (wf > 0.1 && (toGo <= lg || (team && team.train && team.train.phase === 'done' && toGo < team.train.E + 60))) { Tac.setMode(r, 'sprint', t); note(r, 'points', trad('Sprint !')); return true; }
         // derrière le dernier du train (ou le poisson pilote) : sur sa roue quand elle est à portée, sinon à la place qui suit la sienne
         const lastE = train && train.phase === 'run' && train.last && sit.by.get(train.last);
         const pil = team && team.pilot && sit.by.get(team.pilot);
         const guide = lastE || (pil && toGo < PILOT_START && pil.g === me.g ? pil : null);
         if (guide && guide.e.s > r.st.s - BIKE) {
-          if (guide.e.s - r.st.s < 12) usePlan(r, 'escort', { target: guide.e.id, mode: 'behind', cap: 1.25 }, 'points', lastE ? 'Sprinteur : dans la roue du train' : 'Sprinteur : dans la roue du poisson pilote');
-          else place(c, guide.rank + 1, 'points', lastE ? 'Sprinteur : rejoint son train' : 'Sprinteur : rejoint son poisson pilote', true, { cap: 1.25 });
+          if (guide.e.s - r.st.s < 12) usePlan(r, 'escort', { target: guide.e.id, mode: 'behind', cap: 1.25 }, 'points', lastE ? trad('Sprinteur : dans la roue du train') : trad('Sprinteur : dans la roue du poisson pilote'));
+          else place(c, guide.rank + 1, 'points', lastE ? trad('Sprinteur : rejoint son train') : trad('Sprinteur : rejoint son poisson pilote'), true, { cap: 1.25 });
           return true;
         }
-        place(c, want, 'points', 'Sprinteur : se place pour le sprint', true);
+        place(c, want, 'points', trad('Sprinteur : se place pour le sprint'), true);
         return true;
       }
       case 'leadout': {
         const sp = team && team.sprinter && sit.by.get(team.sprinter);
         if (!train || !sp) { // pas de train (sprinteur absent, arrivé trop tard) : il lance pour lui s'il est bien placé, sinon il s'écarte
-          if (toGo <= launchStd && wf > 0.2 && me.rank < 8) { Tac.setMode(r, 'sprint', t); note(r, 'win', 'Sprint pour lui-même'); } else usePlan(r, 'sit', { cap: 0.85, chase: 40 }, 'save', 'Lanceur : a terminé son travail');
+          if (toGo <= launchStd && wf > 0.2 && me.rank < 8) { Tac.setMode(r, 'sprint', t); note(r, 'win', trad('Sprint pour lui-même')); } else usePlan(r, 'sit', { cap: 0.85, chase: 40 }, 'save', trad('Lanceur : a terminé son travail'));
           return true;
         }
         const idx = train.order.indexOf(r.id), ci = train.order.indexOf(train.cur);
-        if (idx < 0) { usePlan(r, 'sit', { cap: 0.9 }, 'work', 'Lanceur : arrivé trop tard pour le train'); return true; }
+        if (idx < 0) { usePlan(r, 'sit', { cap: 0.9 }, 'work', trad('Lanceur : arrivé trop tard pour le train')); return true; }
         if (train.cur === r.id && train.phase !== 'form') {
-          usePlan(r, 'drive', { frac: 1.2 + 0.07 * idx, front: 0 }, 'train', `Train : mène à fond (${idx + 1}/${train.order.length})`);
+          usePlan(r, 'drive', { frac: 1.2 + 0.07 * idx, front: 0 }, 'train', trad`Train : mène à fond (${idx + 1}/${train.order.length})`);
           return true;
         }
         if (train.phase === 'form' || idx >= ci) {
           // pas encore son tour : au sec derrière celui qui mène, ou rassemblé en tête avant le départ du train
           const prev = idx > 0 ? train.order.slice(0, idx).reverse().find((id) => sit.by.get(id) && train.order.indexOf(id) >= ci) : null;
-          if (train.phase === 'form' || !prev || train.cur === r.id) place(c, Math.min(2 + idx, 6), 'train', 'Train : se place en tête', true, { cap: 1.15, chase: 60 });
-          else usePlan(r, 'escort', { target: prev, mode: 'behind', cap: 1.2 }, 'train', 'Train : dans la roue du train');
+          if (train.phase === 'form' || !prev || train.cur === r.id) place(c, Math.min(2 + idx, 6), 'train', trad('Train : se place en tête'), true, { cap: 1.15, chase: 60 });
+          else usePlan(r, 'escort', { target: prev, mode: 'behind', cap: 1.2 }, 'train', trad('Train : dans la roue du train'));
           return true;
         }
-        peelOnce(c, 'train', 'Train : s\'écarte, le sprint est lancé');
+        peelOnce(c, 'train', trad('Train : s\'écarte, le sprint est lancé'));
         return true;
       }
       case 'pilot': {
         const sp = team && team.sprinter && sit.by.get(team.sprinter);
-        if (!sp || sp.g !== me.g) { if (toGo <= launchStd && wf > 0.2) { Tac.setMode(r, 'sprint', t); note(r, 'win', 'Sprint pour lui-même'); return true; } place(c, want, 'save', 'Poisson pilote : sans sprinteur, se place', false, { cap: 1.1, chase: 40 }); return true; }
-        if (sp.e.mode === 'sprint') { peelOnce(c, 'pilot', 'Poisson pilote : le sprinteur est lancé'); return true; }
-        if (train || toGo < 600) { usePlan(r, 'escort', { target: team.sprinter, mode: 'behind', cap: 1.15 }, 'pilot', 'Poisson pilote : couvre le sprinteur'); return true; }
-        if (toGo < PILOT_START) { usePlan(r, 'guide', { target: team.sprinter, front: want, cap: 1.25 }, 'pilot', 'Poisson pilote : guide le sprinteur vers l\'avant'); return true; }
-        place(c, want + 2, 'pilot', 'Poisson pilote : se place', true, { cap: 1.1, chase: 40 });
+        if (!sp || sp.g !== me.g) { if (toGo <= launchStd && wf > 0.2) { Tac.setMode(r, 'sprint', t); note(r, 'win', trad('Sprint pour lui-même')); return true; } place(c, want, 'save', trad('Poisson pilote : sans sprinteur, se place'), false, { cap: 1.1, chase: 40 }); return true; }
+        if (sp.e.mode === 'sprint') { peelOnce(c, 'pilot', trad('Poisson pilote : le sprinteur est lancé')); return true; }
+        if (train || toGo < 600) { usePlan(r, 'escort', { target: team.sprinter, mode: 'behind', cap: 1.15 }, 'pilot', trad('Poisson pilote : couvre le sprinteur')); return true; }
+        if (toGo < PILOT_START) { usePlan(r, 'guide', { target: team.sprinter, front: want, cap: 1.25 }, 'pilot', trad('Poisson pilote : guide le sprinteur vers l\'avant')); return true; }
+        place(c, want + 2, 'pilot', trad('Poisson pilote : se place'), true, { cap: 1.1, chase: 40 });
         return true;
       }
       case 'domestique': {
         const ldr = team && my.protectee && sit.by.get(my.protectee);
-        if (ldr && ldr.g === me.g && toGo > 600) { place(c, Math.max(0, ldr.rank - 2), 'protect', 'Équipier : protège son leader jusqu\'au bout', false, { shield: my.protectee, cap: 1.1, up: 1.25 }); return true; }
-        usePlan(r, 'sit', { cap: 0.85, chase: 40 }, 'save', 'Équipier : a terminé son travail');
+        if (ldr && ldr.g === me.g && toGo > 600) { place(c, Math.max(0, ldr.rank - 2), 'protect', trad('Équipier : protège son leader jusqu\'au bout'), false, { shield: my.protectee, cap: 1.1, up: 1.25 }); return true; }
+        usePlan(r, 'sit', { cap: 0.85, chase: 40 }, 'save', trad('Équipier : a terminé son travail'));
         return true;
       }
       case 'gruppetto': return false;
@@ -850,11 +850,11 @@
           my.attacked = true; my.lastAttack = t; noteAttack(c.S, r.id);
           if (!strong) c.S.longShot = false;
           Tac.setMode(r, 'attack', t);
-          note(r, 'win', 'Attaque dans le final');
+          note(r, 'win', trad('Attaque dans le final'));
           if (race.onEvent) race.onEvent({ t, id: r.id, name: r.name, type: 'attack' });
           return true;
         }
-        if (me.g.n > 1 && my.goals.safe >= 0.3) { place(c, want, 'safe', 'Se place pour le final'); return true; }
+        if (me.g.n > 1 && my.goals.safe >= 0.3) { place(c, want, 'safe', trad('Se place pour le final')); return true; }
         return false;
       }
     }
@@ -878,10 +878,10 @@
         my.spSeen = r.nextCp;
         let ahead = 0;
         for (const o of sit.act) if (o.id !== r.id && o.s > r.st.s + 30) ahead++;
-        if (Cl.pointsFor(cp, ahead + 1) > 0 && c.rnd() < clamp(keen * (0.5 + w), 0, 1)) { Tac.setMode(r, 'sprint', t, cp.s); note(r, 'points', 'Sprint intermédiaire'); return true; }
+        if (Cl.pointsFor(cp, ahead + 1) > 0 && c.rnd() < clamp(keen * (0.5 + w), 0, 1)) { Tac.setMode(r, 'sprint', t, cp.s); note(r, 'points', trad('Sprint intermédiaire')); return true; }
         return false;
       }
-      if (d > lg && me.g.n > 1) { place(c, Math.max(3, rankWanted(1000, me.g.n)), 'points', 'Se place pour le sprint intermédiaire'); return true; }
+      if (d > lg && me.g.n > 1) { place(c, Math.max(3, rankWanted(1000, me.g.n)), 'points', trad('Se place pour le sprint intermédiaire')); return true; }
       return false;
     }
     // côte classée
@@ -895,13 +895,13 @@
       if (Cl.pointsFor(cp, ahead + 1) > 0 && c.rnd() < clamp(keen * (0.5 + w), 0, 1)) {
         Tac.setMode(r, 'attack', t, cp.s);
         my.lastAttack = t; noteAttack(S, r.id);
-        note(r, 'kom', 'Attaque pour les points du sommet');
+        note(r, 'kom', trad('Attaque pour les points du sommet'));
         if (race.onEvent) race.onEvent({ t, id: r.id, name: r.name, type: 'attack', kom: true });
         return true;
       }
       return false;
     }
-    if (d > reach && me.g.n > 1) { place(c, Math.max(3, rankWanted(1500, me.g.n)), 'kom', 'Se place avant la côte'); return true; }
+    if (d > reach && me.g.n > 1) { place(c, Math.max(3, rankWanted(1500, me.g.n)), 'kom', trad('Se place avant la côte')); return true; }
     return false;
   }
 
@@ -915,16 +915,16 @@
     if (!field || field.finished) return false;
     // arrêté (crevaison, chute) : seul le protecteur, plus un équipier, l'attend
     if (!pe) {
-      if (my.protector || (team.ids.indexOf(r.id) % 3 === 1)) { usePlan(r, 'escort', { target: pid, mode: 'ahead', gap: 3, cap: 1, until: t + 90 }, 'protect', 'Protège : attend son leader'); return true; }
+      if (my.protector || (team.ids.indexOf(r.id) % 3 === 1)) { usePlan(r, 'escort', { target: pid, mode: 'ahead', gap: 3, cap: 1, until: t + 90 }, 'protect', trad('Protège : attend son leader')); return true; }
       return false;
     }
     // décroché dans un groupe derrière nous : on se laisse glisser pour le rejoindre, puis on roule à plusieurs pour revenir
     if (pe.g.i > me.g.i && pe.g.gapT < 120) {
-      if (my.protector || r.id === team.protector) { usePlan(r, 'escort', { target: pid, mode: 'ahead', gap: 3, cap: 1, until: t + 90 }, 'protect', 'Protège : va chercher son leader'); return true; }
+      if (my.protector || r.id === team.protector) { usePlan(r, 'escort', { target: pid, mode: 'ahead', gap: 3, cap: 1, until: t + 90 }, 'protect', trad('Protège : va chercher son leader')); return true; }
       return false;
     }
     if (team.control && team.control.late && team.control.workers.has(r.id)) return false; // il est désigné pour rouler (control)
-    if (me.g.i > sit.pel.i && pe.g === me.g && c.wf > 0.3) { relay(r, 1.0 * Tac.levels(r).ftp, 'protect', 'Protège : ramène son leader'); return true; }
+    if (me.g.i > sit.pel.i && pe.g === me.g && c.wf > 0.3) { relay(r, 1.0 * Tac.levels(r).ftp, 'protect', trad('Protège : ramène son leader')); return true; }
     return false;
   }
 
@@ -935,12 +935,12 @@
     const ftp = Tac.levels(r).ftp;
     const driver = my.goals.echelon >= 0.5 && wf > 0.4 && (team ? team.echelon : sit.pel.v > 8 && c.rnd() < 0.5);
     if (driver) {
-      if (me.rank > FRONT_RELAY - 3) place(c, 3, 'echelon', 'Bordures : remonte en tête', true, { cap: 1.25, chase: 60 });
-      else relay(r, 1.12 * ftp, 'echelon', 'Bordures : mène à fond côté vent');
+      if (me.rank > FRONT_RELAY - 3) place(c, 3, 'echelon', trad('Bordures : remonte en tête'), true, { cap: 1.25, chase: 60 });
+      else relay(r, 1.12 * ftp, 'echelon', trad('Bordures : mène à fond côté vent'));
       return true;
     }
     if (my.goals.safe >= 0.5 || my.goals.win >= 0.6) {
-      place(c, Math.max(4, Math.round(0.12 * sit.pel.n)), 'safe', 'Vent de côté : reste dans la première bordure');
+      place(c, Math.max(4, Math.round(0.12 * sit.pel.n)), 'safe', trad('Vent de côté : reste dans la première bordure'));
       return true;
     }
     return false;
@@ -952,18 +952,18 @@
     const ftp = Tac.levels(r).ftp;
     if (team && team.control && team.control.late && team.control.workers.has(r.id)) return false; // il roule pour ramener son leader (control)
     if (c.inBreak) {
-      if (wf < 0.3) { usePlan(r, 'sit', { cap: 0.9, chase: 60 }, 'save', 'Échappée : sur la réserve'); return true; }
+      if (wf < 0.3) { usePlan(r, 'sit', { cap: 0.9, chase: 60 }, 'save', trad('Échappée : sur la réserve')); return true; }
       const brk = me.g, gap = brk.gapT;
       const frac = toGo < 3000 ? 1.0 : gap > 90 ? 0.86 : gap > 30 ? 0.92 : 0.98;
-      if (brk.n === 1) usePlan(r, 'drive', { frac: Math.max(frac, 0.9), front: 0 }, 'combat', 'Seul devant : tient son avance');
-      else relay(r, frac * ftp, my.goals.combat >= 0.5 ? 'combat' : 'break', my.goals.show >= 0.5 ? 'Dans l\'échappée : montre son maillot' : 'Dans l\'échappée : relaie');
+      if (brk.n === 1) usePlan(r, 'drive', { frac: Math.max(frac, 0.9), front: 0 }, 'combat', trad('Seul devant : tient son avance'));
+      else relay(r, frac * ftp, my.goals.combat >= 0.5 ? 'combat' : 'break', my.goals.show >= 0.5 ? trad('Dans l\'échappée : montre son maillot') : trad('Dans l\'échappée : relaie'));
       return true;
     }
     if (c.behind) {
       const g = me.g;
       const hasLeader = team && sit.by.get(team.leader) && sit.by.get(team.leader).g === g;
       if (g.n >= 2 && g.gapT < 150 && toGo > 3000 && wf > 0.3 && (hasLeader || my.goals.win >= 0.7 || my.goals.control >= 0.5) && r.id !== (team && team.leader)) {
-        relay(r, 1.0 * ftp, 'control', 'Groupe de poursuite : revient sur le peloton');
+        relay(r, 1.0 * ftp, 'control', trad('Groupe de poursuite : revient sur le peloton'));
         return true;
       }
     }
@@ -976,9 +976,9 @@
     const k = solo || (team && team.control && team.control.workers.has(r.id) && team.lead && team.lead.g === me.g ? team.control : null);
     if (!k) return false;
     const gap = Math.round(k.gapT);
-    if (me.rank > FRONT_RELAY) { place(c, FRONT_RELAY - 2, 'control', solo ? 'Poursuite : remonte en tête' : 'Contrôle : remonte en tête', true, { cap: 1.2, chase: 60 }); return true; }
-    relay(r, k.frac * Tac.levels(r).ftp, 'control', solo ? `Poursuite : revient sur l'échappée (${gap} s)`
-      : k.late ? `Poursuite : ramène son leader sur le groupe de devant (${gap} s)` : `Contrôle : l'échappée est à ${gap} s (voulu : ${Math.round(k.target)} s)`);
+    if (me.rank > FRONT_RELAY) { place(c, FRONT_RELAY - 2, 'control', solo ? trad('Poursuite : remonte en tête') : trad('Contrôle : remonte en tête'), true, { cap: 1.2, chase: 60 }); return true; }
+    relay(r, k.frac * Tac.levels(r).ftp, 'control', solo ? trad`Poursuite : revient sur l'échappée (${gap} s)`
+      : k.late ? trad`Poursuite : ramène son leader sur le groupe de devant (${gap} s)` : trad`Contrôle : l'échappée est à ${gap} s (voulu : ${Math.round(k.target)} s)`);
     return true;
   }
 
@@ -994,7 +994,7 @@
     if (brk && brk.gapT < 25 && brk.n < 6 && wf > 0.85 && c.rnd() < 0.04 * w * (0.5 + 2 * aggr)) {
       const tail = sit.by.get(brk.ids[brk.ids.length - 1]);
       my.lastAttack = t; S.lastBreakAttack = t; noteAttack(S, r.id);
-      usePlan(r, 'escort', { target: tail.e.id, mode: 'behind', cap: 1.2, until: t + 120 }, 'combat', 'Saute dans l\'échappée');
+      usePlan(r, 'escort', { target: tail.e.id, mode: 'behind', cap: 1.2, until: t + 120 }, 'combat', trad('Saute dans l\'échappée'));
       return true;
     }
     if (brk && brk.gapT >= 25) return false;
@@ -1004,7 +1004,7 @@
     if (c.rnd() < p) {
       my.lastAttack = t; S.lastBreakAttack = t; noteAttack(S, r.id);
       Tac.setMode(r, 'attack', t);
-      note(r, 'combat', 'Attaque pour l\'échappée');
+      note(r, 'combat', trad('Attaque pour l\'échappée'));
       if (race.onEvent) race.onEvent({ t, id: r.id, name: r.name, type: 'attack' });
       return true;
     }
@@ -1018,10 +1018,10 @@
     if (!(my.role === 'domestique' || my.role === 'leadout' || my.role === 'pilot')) return false;
     const pe = sit.by.get(my.protectee);
     if (!pe || pe.g !== me.g || wf < 0.2) return false;
-    if (my.protector) { place(c, Math.max(0, pe.rank - 2), 'protect', 'Protège son leader : devant lui, côté vent', false, { shield: my.protectee, cap: 1.0, up: 1.25 }); return true; }
+    if (my.protector) { place(c, Math.max(0, pe.rank - 2), 'protect', trad('Protège son leader : devant lui, côté vent'), false, { shield: my.protectee, cap: 1.0, up: 1.25 }); return true; }
     // les autres : devant le leader, aux places qui l'abritent
     const front = Math.max(0, pe.rank - 3);
-    if (me.rank > front) { place(c, front, 'work', 'Équipier : se place devant son leader', false, { cap: 1.05, chase: 40 }); return true; }
+    if (me.rank > front) { place(c, front, 'work', trad('Équipier : se place devant son leader'), false, { cap: 1.05, chase: 40 }); return true; }
     return false;
   }
 
@@ -1031,8 +1031,8 @@
     const J = S.jersey, wears = J.points === r.id || J.kom === r.id;
     if (!(wears || my.goals.show >= 0.7) || wf < 0.5) return false;
     if (1 - toGo / sit.L > my.showUntil || me.g.n < 4) return false;
-    if (me.rank > 4) place(c, 3, 'show', wears ? 'Montre son maillot : remonte' : 'Se montre aux avant-postes', false, { cap: 1.1, chase: 60 });
-    else relay(r, 0.88 * Tac.levels(r).ftp, 'show', wears ? 'Montre son maillot en tête' : 'Se montre en tête');
+    if (me.rank > 4) place(c, 3, 'show', wears ? trad('Montre son maillot : remonte') : trad('Se montre aux avant-postes'), false, { cap: 1.1, chase: 60 });
+    else relay(r, 0.88 * Tac.levels(r).ftp, 'show', wears ? trad('Montre son maillot en tête') : trad('Se montre en tête'));
     return true;
   }
 
@@ -1044,16 +1044,16 @@
     if (d < 0.3) return false;
     const front = Math.max(3, Math.round((0.28 - 0.18 * d) * me.g.n * (my.goals.safe))); // plus la route est risquée, plus on veut être devant
     if (me.rank <= front) return false;
-    place(c, front, 'safe', 'Reste à l\'avant avant un passage à risque');
+    place(c, front, 'safe', trad('Reste à l\'avant avant un passage à risque'));
     return true;
   }
 
   /** S'économiser : chefs de file, sprinteurs et grimpeurs jusqu'au moment clé ; gruppetto tout le temps. */
   function saveEnergy(c) {
     const { r, my, me, toGo, sit } = c;
-    if (my.role === 'gruppetto') { usePlan(r, 'sit', { cap: r.cond.grade > 0.03 ? 0.92 : 0.85, chase: 40 }, 'save', 'Gruppetto : roule à son rythme'); return true; }
+    if (my.role === 'gruppetto') { usePlan(r, 'sit', { cap: r.cond.grade > 0.03 ? 0.92 : 0.85, chase: 40 }, 'save', trad('Gruppetto : roule à son rythme')); return true; }
     if ((my.role === 'captain' || my.role === 'sprinter' || my.role === 'climber' || my.role === 'favorite' || my.role === 'opportunist') && my.goals.save >= 0.5 && me.g.n > 1) {
-      place(c, Math.round(0.4 * me.g.n), 'save', 'S\'économise, abrité, pour le moment clé'); // abrité dans le ventre du peloton, pas à l'arrière
+      place(c, Math.round(0.4 * me.g.n), 'save', trad('S\'économise, abrité, pour le moment clé')); // abrité dans le ventre du peloton, pas à l'arrière
       return true;
     }
     return false;

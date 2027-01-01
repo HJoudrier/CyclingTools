@@ -8,9 +8,9 @@
   const { h } = D;
 
   const JERSEYS = {
-    yellow: 'Maillot jaune : en tête de la course',
-    green: 'Maillot vert : premier du classement par points',
-    kom: 'Maillot à pois : meilleur grimpeur',
+    yellow: trad('Maillot jaune : en tête de la course'),
+    green: trad('Maillot vert : premier du classement par points'),
+    kom: trad('Maillot à pois : meilleur grimpeur'),
   };
 
   const ordinal = (r) => (r === 1 ? '1ᵉʳ' : `${r}ᵉ`);
@@ -50,18 +50,18 @@
     const part = (list, kind, label, say = (x) => pts(x.pts)) => {
       const lead = list[0], me = list.find((x) => x.id === meId);
       return h('div', { class: 'classif-lead' }, kind ? jersey(kind) : null, h('span', null, `${label} : `),
-        lead ? h('strong', null, `${name(lead.id)}, ${say(lead)}`) : h('span', { class: 'muted' }, 'personne pour l\'instant'),
-        me && me !== lead ? h('span', { class: 'muted' }, ` · toi ${ordinal(me.rank)}, ${say(me)}`) : null);
+        lead ? h('strong', null, `${name(lead.id)}, ${say(lead)}`) : h('span', { class: 'muted' }, trad('personne pour l\'instant')),
+        me && me !== lead ? h('span', { class: 'muted' }, trad` · toi ${ordinal(me.rank)}, ${say(me)}`) : null);
     };
     return h('div', { class: 'classif-leads' },
       part(sd.points, 'green', 'Points'),
-      cps.some((c) => c.type === 'kom') ? part(sd.kom, 'kom', 'Montagne') : null,
-      Cl.hasPurse(cps) ? part(sd.gains, null, 'Primes', (x) => euros(x.eur)) : null);
+      cps.some((c) => c.type === 'kom') ? part(sd.kom, 'kom', trad('Montagne')) : null,
+      Cl.hasPurse(cps) ? part(sd.gains, null, trad('Primes'), (x) => euros(x.eur)) : null);
   }
 
   /** Sous le nom court d'un point : son vrai nom, et si sa position est estimée. */
   function sub(cp) {
-    const t = [cp.hors || cp.type === 'finish' ? '' : cp.name, cp.est ? 'position estimée' : ''].filter(Boolean).join(', ');
+    const t = [cp.hors || cp.type === 'finish' ? '' : cp.name, cp.est ? trad('position estimée') : ''].filter(Boolean).join(', ');
     return t ? h('small', { class: 'cp-sub' }, t) : null;
   }
 
@@ -72,12 +72,12 @@
   function sheet(cps) {
     const paid = Cl.hasPurse(cps), first = (l, unit) => l.slice(0, 3).map((x) => U.fmt(x, 0)).join(' / ') + (l.length > 3 ? '…' : '') + '\u00a0' + unit;
     const tb = h('tbody', null, ...cps.map((cp) => h('tr', { title: Cl.longLabel(cp, cps) },
-      h('td', null, cpBadge(cp), ' ', cp.type === 'finish' ? 'Arrivée' : cp.name || Cl.shortLabel(cp, cps),
-        h('small', { class: 'cp-sub' }, [cp.type === 'kom' ? `${Cl.catOf(cp.cat).name}, ${Cl.climbText(cp)}` : cp.hors ? 'sprint à part' : cp.type === 'sprint' ? 'sprint intermédiaire' : '', cp.est ? 'position estimée' : ''].filter(Boolean).join(', '))),
+      h('td', null, cpBadge(cp), ' ', cp.type === 'finish' ? trad('Arrivée') : cp.name || Cl.shortLabel(cp, cps),
+        h('small', { class: 'cp-sub' }, [cp.type === 'kom' ? `${Cl.catOf(cp.cat).name}, ${Cl.climbText(cp)}` : cp.hors ? trad('sprint à part') : cp.type === 'sprint' ? trad('sprint intermédiaire') : '', cp.est ? trad('position estimée') : ''].filter(Boolean).join(', '))),
       h('td', null, U.fmt(cp.s / 1000, 1)),
-      h('td', null, cp.hors ? 'sans points' : first(Cl.scale(cp), 'pts'), paid ? h('small', { class: 'cp-sub' }, cp.eur ? first(cp.eur, '€') : '–') : null))));
+      h('td', null, cp.hors ? trad('sans points') : first(Cl.scale(cp), 'pts'), paid ? h('small', { class: 'cp-sub' }, cp.eur ? first(cp.eur, '€') : '–') : null))));
     return h('div', { class: 'table-wrap' }, h('table', { class: 'simple num classif-table cp-sheet' },
-      h('thead', null, h('tr', null, ...['Sprints et côtes', 'km', paid ? 'Points et primes' : 'Points'].map((x) => h('th', null, x)))), tb));
+      h('thead', null, h('tr', null, ...[trad('Sprints et côtes'), 'km', paid ? trad('Points et primes') : 'Points'].map((x) => h('th', null, x)))), tb));
   }
 
   /**
@@ -98,22 +98,22 @@
         h('td', null, cell, withMe ? won(other) : null)));
     });
     return h('div', { class: 'table-wrap' }, h('table', { class: 'simple num classif-table' },
-      h('thead', null, h('tr', null, ...['Point', 'km', 'En tête', withMe ? 'Toi' : '2ᵉ'].map((x) => h('th', null, x)))), tb));
+      h('thead', null, h('tr', null, ...['Point', 'km', trad('En tête'), withMe ? trad('Toi') : '2ᵉ'].map((x) => h('th', null, x)))), tb));
   }
 
   /** Classement complet (points ou montagne ; kind 'eur' : les primes gagnées, sans maillot). */
   function table(list, name, meId, kind) {
     const paid = kind === 'eur';
-    if (!list.length) return h('p', { class: 'hint' }, paid ? 'Aucune prime gagnée.' : 'Aucun point marqué.');
+    if (!list.length) return h('p', { class: 'hint' }, paid ? trad('Aucune prime gagnée.') : trad('Aucun point marqué.'));
     const tb = h('tbody');
     for (const x of list) {
       tb.appendChild(h('tr', { class: x.id === meId ? 'me' : '' },
         h('td', null, String(x.rank)),
-        h('td', null, x.rank === 1 && !paid ? jersey(kind) : null, name(x.id), x.id === meId ? ' (toi)' : ''),
+        h('td', null, x.rank === 1 && !paid ? jersey(kind) : null, name(x.id), x.id === meId ? trad(' (toi)') : ''),
         h('td', null, paid ? euros(x.eur) : String(x.pts))));
     }
     return scrollable(h('div', { class: 'table-wrap' }, h('table', { class: 'simple num leaderboard' },
-      h('thead', null, h('tr', null, ...['#', 'Cycliste', paid ? 'Primes' : 'Points'].map((x) => h('th', null, x)))), tb)), list.length);
+      h('thead', null, h('tr', null, ...['#', trad('Cycliste'), paid ? trad('Primes') : 'Points'].map((x) => h('th', null, x)))), tb)), list.length);
   }
 
   /** Longue liste (gros peloton) : le tableau défile dans son cadre ; la ligne « toi » est amenée en vue. */
@@ -136,14 +136,14 @@
     wrap.appendChild(leaders(cps, sd, opts.name, opts.meId));
     wrap.appendChild(passages(cps, sd, opts.name, opts.meId));
     if (opts.full) {
-      wrap.appendChild(h('h4', null, jersey('green'), ' Classement par points'));
+      wrap.appendChild(h('h4', null, jersey('green'), trad(' Classement par points')));
       wrap.appendChild(table(sd.points, opts.name, opts.meId, 'green'));
       if (cps.some((c) => c.type === 'kom')) {
-        wrap.appendChild(h('h4', null, jersey('kom'), ' Grand prix de la montagne'));
+        wrap.appendChild(h('h4', null, jersey('kom'), trad(' Grand prix de la montagne')));
         wrap.appendChild(table(sd.kom, opts.name, opts.meId, 'kom'));
       }
       if (Cl.hasPurse(cps)) {
-        wrap.appendChild(h('h4', null, 'Primes gagnées'));
+        wrap.appendChild(h('h4', null, trad('Primes gagnées')));
         wrap.appendChild(table(sd.gains, opts.name, opts.meId, 'eur'));
       }
     }
@@ -154,7 +154,7 @@
   function cpsText(cps) {
     if (!cps) return '';
     const ns = cps.filter((c) => c.type === 'sprint').length, nk = cps.filter((c) => c.type === 'kom').length;
-    return [ns && `${ns} sprint${ns > 1 ? 's' : ''}`, nk && `${nk} côte${nk > 1 ? 's' : ''}`].filter(Boolean).join(', ');
+    return [ns && `${ns} sprint${ns > 1 ? 's' : ''}`, nk && trad`${nk} côte${nk > 1 ? 's' : ''}`].filter(Boolean).join(', ');
   }
 
   PYR.classifView = { scrollable, ordinal, pts, euros, reward, gapText, jersey, cpBadge, holders, jerseysOf, leaders, passages, sheet, table, block, cpsText };

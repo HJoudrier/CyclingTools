@@ -685,7 +685,7 @@ self.onmessage = (e) => {
   const m = e.data;
   try {
     if (m.type === 'init') {
-      importScripts(m.base + 'util.js', m.base + 'ambiances.js', m.base + 'anneau.js', m.base + 'route.js', m.base + 'reel.js', m.base + 'landscape.js', 'slopes.js');
+      importScripts(m.base + '../core/langue.js', m.base + 'util.js', m.base + 'ambiances.js', m.base + 'anneau.js', m.base + 'route.js', m.base + 'reel.js', m.base + 'landscape.js', 'slopes.js');
       B3D = self.B3D;
       COVER = B3D.Landscape.COVER; STRIPE = B3D.Landscape.STRIPE;
       route = new B3D.Route({ name: m.name, points: m.points }, { real: m.real });

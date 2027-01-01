@@ -5,6 +5,7 @@
    Compteur, annonces et effet tunnel sont posés dans la nacelle et dessinés après l'image finale, à leur vraie couleur.
    Les manettes sont relayées à Wattlas (bridge.vrPad) : R3 change de vue ; sans manette, un
    pincement des doigts fait de même. */
+import { trad } from './langue.js';
 import * as THREE from 'three';
 import { Journal, needSafe, readJournal } from './vr-journal.js';
 import { readDevice } from './quality.js';
@@ -110,7 +111,7 @@ export class VRView {
       c = document.createElement('div');
       c.id = 'casque'; c.className = 'casque';
       const go = document.createElement('button'), no = document.createElement('button');
-      go.type = no.type = 'button'; go.textContent = 'Touche ici pour passer dans le casque'; no.textContent = 'Annuler';
+      go.type = no.type = 'button'; go.textContent = trad('Touche ici pour passer dans le casque'); no.textContent = trad('Annuler');
       go.addEventListener('click', () => { this.arm(false); this.enter(); });
       no.addEventListener('click', () => this.arm(false));
       c.append(go, no);
@@ -137,16 +138,16 @@ export class VRView {
     const L = this._journal();
     try {
       s = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] });
-      L.step('casque accordé');
+      L.step(trad('casque accordé'));
       if (gl.makeXRCompatible) await gl.makeXRCompatible();
       // sur un PC à deux cartes graphiques, le navigateur peut refaire le contexte sur celle du casque : il revient vide, plus rien ne s'y dessine
-      if (gl.isContextLost() || !this.app.ready) throw new Error('La carte graphique a été reprise par le casque.');
+      if (gl.isContextLost() || !this.app.ready) throw new Error(trad('La carte graphique a été reprise par le casque.'));
       this._layer(s, 0);
       this.space = await s.requestReferenceSpace('local');          // assis : l'origine est la tête au lancement
     } catch (e) {
       L.data.err = String(e.message || e); L.step('refus');
       if (s) s.end().catch(() => {});
-      if (!(o && o.quiet)) this.app.toast('Impossible de passer dans le casque<small>' + String(e.message || e).replace(/</g, '') + '</small>', 4000);
+      if (!(o && o.quiet)) this.app.toast(trad('Impossible de passer dans le casque<small>') + String(e.message || e).replace(/</g, '') + '</small>', 4000);
       return false;
     } finally { this.entering = false; }
     this.session = s; this.faults = 0; this.why = '';
@@ -157,13 +158,13 @@ export class VRView {
     // sans manette (les mains sont sur le guidon du home trainer) : un pincement des doigts change de vue
     s.addEventListener('select', (e) => { if (!e.inputSource || !e.inputSource.gamepad) this.next(); });
     if (this.space.addEventListener) this.space.addEventListener('reset', () => { this.home = null; });   // recentrage du casque
-    s.addEventListener('visibilitychange', () => L.step('visibilité : ' + s.visibilityState));
-    L.step('prêt, attend les images');
+    s.addEventListener('visibilitychange', () => L.step(trad('visibilité : ') + s.visibilityState));
+    L.step(trad('prêt, attend les images'));
     this._panels();
     this.home = null; this.fresh = true; this.last = 0; this.msg = null;
     this.app.sound.hush(false);
     this._tell(true);
-    this.toast('Dans la course', this.manual());
+    this.toast(trad('Dans la course'), this.manual());
     s.requestAnimationFrame((t, f) => this._frame(t, f));
     return true;
   }
@@ -189,10 +190,10 @@ export class VRView {
     gl.readPixels(this.layer.framebufferWidth >> 2, this.layer.framebufferHeight >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
     const e = drain(gl), ok = st === gl.FRAMEBUFFER_COMPLETE && px[2] > 60;
     this.engine.renderer.resetState();
-    L.step(`tampon ${this.layerN + 1} ${name} : ${ok ? 'bon' : `refusé (état ${st}, erreurs ${e || 'aucune'}, lu ${Array.from(px).join(' ')})`}`);
+    L.step(trad`tampon ${this.layerN + 1} ${name} : ${ok ? trad('bon') : trad`refusé (état ${st}, erreurs ${e || trad('aucune')}, lu ${Array.from(px).join(' ')})`}`);
     if (ok) return true;
     if (this.layerN + 1 < LAYERS.length) { try { this._layer(this.session, this.layerN + 1); return false; } catch (x) { L.data.err = String(x.message || x); } }
-    this._quit('Le casque refuse l\'image du jeu.');
+    this._quit(trad('Le casque refuse l\'image du jeu.'));
     return false;
   }
 
@@ -204,14 +205,14 @@ export class VRView {
     if (D.drawn > 1) return;
     const st = gl.checkFramebufferStatus(gl.FRAMEBUFFER), e = drain(gl);
     if (st === gl.FRAMEBUFFER_COMPLETE && !e) return;
-    D.bad = (D.bad ? D.bad + ' ; ' : '') + `${name} (état ${st}, erreurs ${e || 'aucune'})`;
+    D.bad = (D.bad ? D.bad + ' ; ' : '') + trad`${name} (état ${st}, erreurs ${e || trad('aucune')})`;
     if (name === 'scène') this.rough = true;               // la cible antialiasée est refusée : sans antialiasage dès l'image suivante
   }
 
   _journal() {
     let gpu = ''; try { gpu = readDevice(this.engine.gl).gpu; } catch (e) { /* inconnue */ }
     let deep = 0; try { for (let w = window; w.parent !== w; w = w.parent) deep++; } catch (e) { /* hors navigateur */ }
-    const L = this.log = new Journal({ ua: navigator.userAgent || '', gpu, q: this.engine.qName, style: STYLE, safe: this.safe, where: deep ? `dans ${deep} cadre${deep > 1 ? 's' : ''}` : 'seule' });
+    const L = this.log = new Journal({ ua: navigator.userAgent || '', gpu, q: this.engine.qName, style: STYLE, safe: this.safe, where: deep ? trad`dans ${deep} cadre${deep > 1 ? 's' : ''}` : trad('seule') });
     L.step('demande');
     return L;
   }
@@ -219,7 +220,7 @@ export class VRView {
   exit() { if (this.session) this.session.end().catch(() => {}); }
 
   /** Rappel des commandes, dans le casque. */
-  manual() { if (this.app.driver && this.app.driver.vrManual) return this.app.driver.vrManual(); return this.app.driver && this.app.driver.vrPad ? 'Stick droit appuyé : changer de vue. Stick droit haut et bas : effort. Gâchette gauche : frein' : 'Pince les doigts pour changer de vue'; }
+  manual() { if (this.app.driver && this.app.driver.vrManual) return this.app.driver.vrManual(); return this.app.driver && this.app.driver.vrPad ? trad('Stick droit appuyé : changer de vue. Stick droit haut et bas : effort. Gâchette gauche : frein') : trad('Pince les doigts pour changer de vue'); }
 
   _tell(on) { const d = this.app.driver; if (d && d.post) d.post({ type: 'vr', on }); }
 
@@ -233,7 +234,7 @@ export class VRView {
     if (this.app.director) this.app.director._cut();
     this.app.last = 0;
     this._tell(false);
-    if (this.why) this.app.toast('Sortie du casque<small>' + this.why.replace(/</g, '') + '</small>', 6000);
+    if (this.why) this.app.toast(trad('Sortie du casque<small>') + this.why.replace(/</g, '') + '</small>', 6000);
   }
 
   next() {
@@ -241,7 +242,7 @@ export class VRView {
     this.fresh = true;
     this.toast(this.name(), '', 1200);
   }
-  name() { return this.view === 'rider' ? 'Vue cycliste' : 'Poursuite'; }
+  name() { return this.view === 'rider' ? trad('Vue cycliste') : trad('Poursuite'); }
 
   /* ---------- une image ---------- */
 
@@ -250,8 +251,8 @@ export class VRView {
     if (!s) return;
     s.requestAnimationFrame((a, b) => this._frame(a, b));
     const L = this.log, D = L.data, pose = frame.getViewerPose(this.space);
-    if (!D.frames++) L.step('première image');
-    if (!pose || !pose.views.length) { if (!D.noPose++) L.step('pas de position de la tête'); this._plain(); return; }      // casque posé, suivi perdu
+    if (!D.frames++) L.step(trad('première image'));
+    if (!pose || !pose.views.length) { if (!D.noPose++) L.step(trad('pas de position de la tête')); this._plain(); return; }      // casque posé, suivi perdu
     if (!this.sure) { this.sure = this._sound(); return; }
     if (++this.curtain <= CURTAIN) { this._plain(); return; }
     const dt = clamp((t - (this.last || t - 14)) / 1000, 0.0005, 0.1);
@@ -260,7 +261,7 @@ export class VRView {
     this._size(pose);
     this._pads();
     // une image en erreur n'arrive pas jusqu'au casque, qui montre alors du noir : si cela dure, on rend la main avec la raison
-    if (D.drawn < 3) L.step(`dessine le monde, image ${D.drawn + 1}`);
+    if (D.drawn < 3) L.step(trad`dessine le monde, image ${D.drawn + 1}`);
     try { this.app.step(dt); this.faults = 0; this._drawnOk(); } catch (e) {
       D.err = String((e && e.stack) || e).slice(0, 400);
       if (!this.faults++) console.error(e);
@@ -280,17 +281,17 @@ export class VRView {
   /** Le monde vient d'être dessiné : journal, et contrôle de ce que le casque a reçu, aux premières images seulement. */
   _drawnOk() {
     const D = this.log.data, gl = this.engine.gl, n = ++D.drawn;
-    if (this.rough) { this.rough = false; const T = this.engine.rtScene; if (T.samples) { T.samples = 0; T.dispose(); this.log.step('sans antialiasage'); } }
-    if ((n <= 3 || n === 10) && gl.getError) { const e = drain(gl); if (e) { D.gl = (D.gl ? D.gl + ' ' : '') + e; if (n === 10) { this._quit('Le casque refuse l\'image du jeu (' + e + ').'); return; } } }
+    if (this.rough) { this.rough = false; const T = this.engine.rtScene; if (T.samples) { T.samples = 0; T.dispose(); this.log.step(trad('sans antialiasage')); } }
+    if ((n <= 3 || n === 10) && gl.getError) { const e = drain(gl); if (e) { D.gl = (D.gl ? D.gl + ' ' : '') + e; if (n === 10) { this._quit(trad('Le casque refuse l\'image du jeu (') + e + ').'); return; } } }
     if (n === 5 && gl.readPixels) {
       const px = new Uint8Array(8 * 8 * 4), v = this.eyes[0] && this.eyes[0].rect, t = [0, 0, 0];
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.layer.framebuffer);
       if (v) gl.readPixels(v.x + (v.width >> 1), v.y + (v.height >> 1), 8, 8, gl.RGBA, gl.UNSIGNED_BYTE, px);
       this.engine.renderer.resetState();
       for (let i = 0; i < 64; i++) for (let k = 0; k < 3; k++) t[k] += px[i * 4 + k] / 64;
-      D.pixel = t.map(Math.round).join(', '); this.log.step('image contrôlée');
+      D.pixel = t.map(Math.round).join(', '); this.log.step(trad('image contrôlée'));
     }
-    if (n === STEADY) { D.ok = true; this.log.step(`${STEADY} images du monde`); } else if (n % 300 === 0) this.log.save();
+    if (n === STEADY) { D.ok = true; this.log.step(trad`${STEADY} images du monde`); } else if (n % 300 === 0) this.log.save();
   }
 
   /** Taille de rendu : d'après la fenêtre d'un œil. */
@@ -455,7 +456,7 @@ export class VRView {
     }
     c.fillStyle = '#ffffff'; c.font = `600 44px ${FONT}`;
     c.textAlign = 'left'; c.fillText(D.time, 40, 334);
-    c.textAlign = 'right'; if (D.total > 1) c.fillText(`${D.rank}${D.rank === 1 ? 'er' : 'e'} sur ${D.total}`, W - 40, 334);
+    c.textAlign = 'right'; if (D.total > 1) c.fillText(trad`${D.rank}${D.rank === 1 ? 'er' : 'e'} sur ${D.total}`, W - 40, 334);
     map.needsUpdate = true;
   }
 }

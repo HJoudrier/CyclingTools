@@ -3,7 +3,8 @@
    recharge le monde, comme la qualité. Seule une page qui l'annonce (<html data-styles>) propose les styles ; la vitrine
    ne l'annonce que si son adresse demande un style.
    Module sans dépendance. */
-export const STYLES = { realiste: 'Réaliste', anime: 'Animé' };
+import { trad } from './langue.js';
+export const STYLES = { realiste: trad('Réaliste'), anime: trad('Animé') };
 export const STYLE_KEY = 'pyr.realiste.style';
 
 /** Style à prendre : celui de l'adresse (style=), sinon celui déjà choisi, sinon le réaliste. */

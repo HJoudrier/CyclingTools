@@ -5,7 +5,7 @@
 
   const list = [
     {
-      id: 'printemps', name: 'Printemps fleuri',
+      id: 'printemps', name: trad('Printemps fleuri'),
       sky: { top: '#4aa8f0', horizon: '#d4f0ff', fog: '#cfe9fb' },
       sun: { color: '#fff4dc', intensity: 3.3, elev: 52, azim: 135 },
       hemi: { sky: '#cfe8ff', ground: '#86b860', intensity: 1.7 },
@@ -18,7 +18,7 @@
       water: { deep: '#2f8fd1', shallow: '#5fd0e8' }, rockTint: ['#b1b1b6', '#9a9aa2', '#bdb8b2']
     },
     {
-      id: 'ete', name: 'Plein été',
+      id: 'ete', name: trad('Plein été'),
       sky: { top: '#2f95e8', horizon: '#c7ebff', fog: '#c4e4f6' },
       sun: { color: '#fff1cf', intensity: 3.6, elev: 62, azim: 160 },
       hemi: { sky: '#c2e2ff', ground: '#9aa85a', intensity: 1.6 },
@@ -31,7 +31,7 @@
       water: { deep: '#2582c9', shallow: '#4cc6e3' }, rockTint: ['#b4b1ae', '#9e9b9a', '#c4bdb3']
     },
     {
-      id: 'automne', name: 'Automne doré',
+      id: 'automne', name: trad('Automne doré'),
       sky: { top: '#5aa2dc', horizon: '#f2e6cf', fog: '#eadfcc' },
       sun: { color: '#ffe2b0', intensity: 3.2, elev: 38, azim: 210 },
       hemi: { sky: '#e6dccb', ground: '#a8884f', intensity: 1.6 },
@@ -44,7 +44,7 @@
       water: { deep: '#2a7fb8', shallow: '#58bcd6' }, rockTint: ['#b3a79c', '#9d9086', '#c4b6a6']
     },
     {
-      id: 'soir', name: 'Fin de journée',
+      id: 'soir', name: trad('Fin de journée'),
       sky: { top: '#5b7fd6', horizon: '#ffd2a1', fog: '#f4cfae' },
       sun: { color: '#ffc68a', intensity: 3.4, elev: 30, azim: 250 },
       hemi: { sky: '#ffd9c0', ground: '#7d8f55', intensity: 1.45 },
@@ -57,7 +57,7 @@
       water: { deep: '#3b78c4', shallow: '#7cc4e0' }, rockTint: ['#b9a79d', '#a18f86', '#cbb5a7']
     },
     {
-      id: 'hiver', name: 'Hiver enneigé',
+      id: 'hiver', name: trad('Hiver enneigé'),
       sky: { top: '#6fa3d8', horizon: '#e4eef6', fog: '#dfe8f0' },
       sun: { color: '#fff1dc', intensity: 3.0, elev: 18, azim: 180 },
       hemi: { sky: '#dbe7f4', ground: '#b9c2cc', intensity: 1.8 },

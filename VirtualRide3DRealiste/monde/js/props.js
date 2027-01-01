@@ -6,6 +6,7 @@
      grand col (camping-cars, tentes, drapeaux), aire d'arrivée (podium, tribune, voitures et motos de l'organisation) ;
    - entre elles, rien : les longues portions vides font exister les autres.
    Les ouvrages en ligne vont au flux (js/build-stream.js), les objets répétés au lot instancié (js/props-batch.js). */
+import { trad } from './langue.js';
 import { dryWall, fence, powerLine } from './build-lines.js';
 import { house, designHouse, chimneyTops } from './build-house.js';
 import { boxOf, footprint } from './village-plan.js';
@@ -103,7 +104,7 @@ export class Props {
       const a = S0 + c.d0, b = S0 + c.d1, p = Math.max(4, Math.min(18, Math.round(c.gain / Math.max(1, c.length) * 100)));
       if (!this.inVillage(a + 30)) this.sign(a + 30, [A.slope(p)], 1.0, 1.0, { cut: 't' });
       if (c.cat > 2 && c.gain < 180) return;
-      const top = Math.min(S1 - 12, b + 6), alt = Math.round(R.y[this.idx(b)] + (R.altOffset || 0)); this.sign(top, [A.col(L.climbNames[i] || 'Col', alt)], 1.9, 1.1, { top: 1.0, off: 2.2, turn: 0.35, far: 420 });
+      const top = Math.min(S1 - 12, b + 6), alt = Math.round(R.y[this.idx(b)] + (R.altOffset || 0)); this.sign(top, [A.col(L.climbNames[i] || trad('Col'), alt)], 1.9, 1.1, { top: 1.0, off: 2.2, turn: 0.35, far: 420 });
     });
   }
 

@@ -12,7 +12,7 @@
   const U = PYR.util;
   const KINDS = ['avatar', 'trainer', 'road'];
   const CODE = { avatar: 'a', trainer: 't', road: 'r' };          // dans les messages de la course en direct
-  const LABEL = { avatar: 'Avatar', trainer: 'Home-trainer', road: 'Sur la route' };
+  const LABEL = { avatar: 'Avatar', trainer: trad('Home-trainer'), road: trad('Sur la route') };
   const ICON = { avatar: '🎮', trainer: '🏠', road: '🚴' };
   const STALE_MS = 3000;     // une mesure de puissance plus vieille compte pour 0 W (on ne pédale plus, ou le capteur est perdu)
   const AVG_MS = 1500;       // puissance d'une seconde de course : moyenne des mesures des 1,5 dernières secondes

@@ -43,25 +43,25 @@
   const STEP = {
     parcours() {
       const data = L.extract('route', S.p), pr = profile();
-      if (!pr) return { label: 'Parcours', name: 'Aucun parcours', say: 'À choisir pour calculer', icon: 'route', todo: true };
-      return { label: 'Parcours', name: H.projectName('route', S.p) || 'Parcours sans nom', say: `${fmt(pr.length / 1000, 1)} km` + (pr.hasEle ? `, ${fmt(L.routeAscent(data) || pr.up)} m à grimper` : ', sans altitude'), art: () => profileArt(pr) };
+      if (!pr) return { label: trad('Parcours'), name: trad('Aucun parcours'), say: trad('À choisir pour calculer'), icon: 'route', todo: true };
+      return { label: trad('Parcours'), name: H.projectName('route', S.p) || trad('Parcours sans nom'), say: `${fmt(pr.length / 1000, 1)} km` + (pr.hasEle ? trad`, ${fmt(L.routeAscent(data) || pr.up)} m à grimper` : trad(', sans altitude')), art: () => profileArt(pr) };
     },
     athlete() {
-      const on = H.hasData('athlete', S.p), r = full(S.p).rider, name = on ? r.name || 'Athlète sans nom' : 'Profil par défaut';
-      return { label: 'Athlète', name, say: `${fmt(r.weight, r.weight % 1 ? 1 : 0)} kg, ${fmt(r.ftp)} W au seuil`, letters: on ? initials(name) : 'Toi', photoSrc: r.avatar, photo: !r.avatar && PYR.athletes.known(name) ? name : '', face: true, todo: !on };
+      const on = H.hasData('athlete', S.p), r = full(S.p).rider, name = on ? r.name || trad('Athlète sans nom') : trad('Profil par défaut');
+      return { label: trad('Athlète'), name, say: trad`${fmt(r.weight, r.weight % 1 ? 1 : 0)} kg, ${fmt(r.ftp)} W au seuil`, letters: on ? initials(name) : trad('Toi'), photoSrc: r.avatar, photo: !r.avatar && PYR.athletes.known(name) ? name : '', face: true, todo: !on };
     },
-    velo() { const st = full(S.p), o = mounted(st, 'frame'), w = mounted(st, 'wheels'); return { label: 'Vélo', name: st.bike.name || (o ? o.name : cut(label(Ph.FRAMES, st.bike.frame))), say: [st.bike.name && o ? o.name : w ? w.name : cut(label(Ph.WHEELS, st.bike.wheels)), `${fmt(st.bike.weight, 1)} kg`].join(', '), img: thumb(o || Kit.options(partOf('frame'))[0], st), clair: true }; },
-    tenue() { const st = full(S.p), o = mounted(st, 'clothing'), c = mounted(st, 'helmet'); return { label: 'Tenue', name: st.rider.outfitName || (o ? o.name : cut(label(Ph.CLOTHING, st.rider.clothing))), say: c ? (/^casque/i.test(c.name) ? c.name : `Casque ${c.name.toLowerCase()}`) : cut(label(Ph.HELMETS, st.rider.helmet)), img: thumb(o || Kit.options(partOf('clothing'))[0], st), clair: true }; },
-    position() { const st = full(S.p), o = mounted(st, 'position'), [name, ...rest] = (o ? o.name : 'À toi').split(/,\s*|\s*\(/); return { label: 'Position', name, say: rest.join(', ').replace(/\)$/, '').replace(/^./, (c) => c.toUpperCase()), img: o ? thumb(o, st) : '', clair: true }; },
+    velo() { const st = full(S.p), o = mounted(st, 'frame'), w = mounted(st, 'wheels'); return { label: trad('Vélo'), name: st.bike.name || (o ? o.name : cut(label(Ph.FRAMES, st.bike.frame))), say: [st.bike.name && o ? o.name : w ? w.name : cut(label(Ph.WHEELS, st.bike.wheels)), `${fmt(st.bike.weight, 1)} kg`].join(', '), img: thumb(o || Kit.options(partOf('frame'))[0], st), clair: true }; },
+    tenue() { const st = full(S.p), o = mounted(st, 'clothing'), c = mounted(st, 'helmet'); return { label: trad('Tenue'), name: st.rider.outfitName || (o ? o.name : cut(label(Ph.CLOTHING, st.rider.clothing))), say: c ? (/^casque/i.test(c.name) ? c.name : trad`Casque ${c.name.toLowerCase()}`) : cut(label(Ph.HELMETS, st.rider.helmet)), img: thumb(o || Kit.options(partOf('clothing'))[0], st), clair: true }; },
+    position() { const st = full(S.p), o = mounted(st, 'position'), [name, ...rest] = (o ? o.name : trad('À toi')).split(/,\s*|\s*\(/); return { label: 'Position', name, say: rest.join(', ').replace(/\)$/, '').replace(/^./, (c) => c.toUpperCase()), img: o ? thumb(o, st) : '', clair: true }; },
     cda() {
       const st = full(S.p), s = setupOf(st), a = measured.crr(st), b = measured.cda(st);
-      return { label: 'Frottements et CdA', libre: !a && !b, parts: [{ label: 'Frottements', name: fmt(s.crr, 4), say: a ? 'Crr estimé, remplace celui des pneus' : 'Crr déduit de tes pneus' }, { label: 'CdA', name: m2(s.cda), say: b ? 'Estimé, remplace celui du matériel' : 'Déduit de ton matériel' }] };
+      return { label: trad('Frottements et CdA'), libre: !a && !b, parts: [{ label: trad('Frottements'), name: fmt(s.crr, 4), say: a ? trad('Crr estimé, remplace celui des pneus') : trad('Crr déduit de tes pneus') }, { label: 'CdA', name: m2(s.cda), say: b ? trad('Estimé, remplace celui du matériel') : trad('Déduit de ton matériel') }] };
     },
-    meteo() { const w = Meteo.sky(); return { label: 'Météo', name: w.name, say: w.say, icon: w.icon, todo: w.old }; },
+    meteo() { const w = Meteo.sky(); return { label: trad('Météo'), name: w.name, say: w.say, icon: w.icon, todo: w.old }; },
   };
   const steps = () => {
     const of = (k) => Object.assign(STEP[k](), { id: k }), st = full(S.p);
-    return [of('athlete'), of('parcours'), { voies: [{ label: 'Tu choisis', steps: ['velo', 'tenue', 'position'].map(of) }, { label: 'Tu estimes', steps: [of('cda')], prise: measured.cda(st) || measured.crr(st) }] }, of('meteo')];
+    return [of('athlete'), of('parcours'), { voies: [{ label: trad('Tu choisis'), steps: ['velo', 'tenue', 'position'].map(of) }, { label: trad('Tu estimes'), steps: [of('cda')], prise: measured.cda(st) || measured.crr(st) }] }, of('meteo')];
   };
 
   const ICO = { route: 'M8.5 18H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.5M3.5 18a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M15.5 5a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0', retour: 'M14 5l-7 7 7 7', nuage: 'M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 10.5a3.75 3.75 0 0 1-.5 7.5z', calme: 'M3 9h11a3 3 0 1 0-2.6-4.5M3 14h15a3 3 0 1 1-2.6 4.5M4 3l16 18',
@@ -98,38 +98,38 @@
     const now = setupOf(st), t = clone(st);
     Kit.equip(t, o);
     const s = setupOf(t), sign = (x, d) => (x > 0 ? '+' : '−') + fmt(Math.abs(x), d), air = s.cdaEstimated - now.cdaEstimated, kg = s.mass - now.mass;
-    return [Math.abs(air) >= 0.0005 ? `CdA ${sign(air, 3)} m²` : '', Math.abs(s.crr - now.crr) >= 0.00005 ? `Crr ${fmt(s.crr, 4)}` : '', Math.abs(kg) >= 0.05 ? `${sign(kg, 1)} kg` : ''].filter(Boolean).join(', ') || 'Rien de plus, rien de moins';
+    return [Math.abs(air) >= 0.0005 ? `CdA ${sign(air, 3)} m²` : '', Math.abs(s.crr - now.crr) >= 0.00005 ? `Crr ${fmt(s.crr, 4)}` : '', Math.abs(kg) >= 0.05 ? `${sign(kg, 1)} kg` : ''].filter(Boolean).join(', ') || trad('Rien de plus, rien de moins');
   }
   const row = (o) => {
     const b = h('button', { type: 'button', 'data-o': o.id, 'aria-pressed': String(!!o.on), onclick: () => { S.focus = o.id; o.act(); } }, vignette(o), h('span', null, h('b', null, o.name), o.say ? h('small', null, o.say) : null));
     return b;
   };
-  const articles = (part, st) => Kit.options(part).map((o) => ({ id: `${o.cat}-${o.id}`, name: o.name, say: Kit.isOn(st, o) ? 'Ton choix' : gain(st, o), img: thumb(o, st), on: Kit.isOn(st, o), act: () => { const t = full(H.readProject()); Kit.equip(t, o); saveGear(t); } }));
+  const articles = (part, st) => Kit.options(part).map((o) => ({ id: `${o.cat}-${o.id}`, name: o.name, say: Kit.isOn(st, o) ? trad('Ton choix') : gain(st, o), img: thumb(o, st), on: Kit.isOn(st, o), act: () => { const t = full(H.readProject()); Kit.equip(t, o); saveGear(t); } }));
 
   /** « Mes vélos », « Mes tenues » : ceux de la bibliothèque, à monter, renommer ou retirer ; et ranger celui du projet. */
   function mine(kind) {
-    const lib = H.readLibrary(), list = lib[L.KINDS[kind].list], now = H.projectName(kind, S.p), what = kind === 'bike' ? 'ce vélo' : 'cette tenue';
+    const lib = H.readLibrary(), list = lib[L.KINDS[kind].list], now = H.projectName(kind, S.p), what = kind === 'bike' ? trad('ce vélo') : trad('cette tenue');
     const keep = (r) => { if (H.saveLibrary(lib)) { if (r) D.toast(r); H.render(); } };
-    const name = h('input', { type: 'text', maxlength: '60', 'aria-label': 'Nom à donner', placeholder: kind === 'bike' ? 'Mon vélo' : 'Ma tenue', value: now });
+    const name = h('input', { type: 'text', maxlength: '60', 'aria-label': trad('Nom à donner'), placeholder: kind === 'bike' ? trad('Mon vélo') : trad('Ma tenue'), value: now });
     const save = () => {
       const n = name.value.trim() || name.placeholder, p = H.readProject(), st = full(p), data = L.extract(kind, st);
       let r = L.save(lib, kind, n, data);
-      if (r.exists) { if (!confirm(`« ${r.exists.name} » existe déjà dans ta bibliothèque. Veux-tu vraiment l'écraser ?`)) return; r = L.save(lib, kind, n, data, Date.now(), true); }
+      if (r.exists) { if (!confirm(trad`« ${r.exists.name} » existe déjà dans ta bibliothèque. Veux-tu vraiment l'écraser ?`)) return; r = L.save(lib, kind, n, data, Date.now(), true); }
       p.bike = st.bike; p.shop = st.shop; H.setProjectName(kind, p, r.item.name);
-      if (H.saveProject(p)) keep(`« ${r.item.name} » ${r.replaced ? 'mis à jour dans' : 'enregistré dans'} ta bibliothèque.`);
+      if (H.saveProject(p)) keep(trad`« ${r.item.name} » ${r.replaced ? trad('mis à jour dans') : trad('enregistré dans')} ta bibliothèque.`);
     };
     name.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
     return list.map((it) => {
       const s = L.summary(kind, it.data) || { title: '', detail: '' };
       return h('div', { class: 'mien' }, row({ id: it.id, name: it.name, say: [s.title, s.detail].filter(Boolean).join(', '), on: it.name === now, act: () => { const p = H.readProject(); L.apply(kind, p, it.data); H.setProjectName(kind, p, it.name); if (H.saveProject(p)) H.render(); } }),
-        h('button', { type: 'button', class: 'geste', 'aria-label': `Renommer « ${it.name} »`, title: 'Renommer', onclick: () => { const n = prompt('Nouveau nom :', it.name); if (n && n.trim()) { L.rename(lib, kind, it.id, n); keep(); } } }, '✎'),
-        h('button', { type: 'button', class: 'geste', 'aria-label': `Retirer « ${it.name} » de la bibliothèque`, title: 'Retirer de la bibliothèque', onclick: () => { if (confirm(`Retirer « ${it.name} » de la bibliothèque ?`)) { L.remove(lib, kind, it.id); keep(); } } }, '✕'));
-    }).concat(h('div', { class: 'bloc' }, h('p', null, list.length ? `Range aussi ${what} :` : `Range ${what} pour ${kind === 'bike' ? 'le' : 'la'} retrouver ici :`), h('div', { class: 'ligne' }, name, h('button', { type: 'button', class: 'blanc', onclick: save }, 'Enregistrer'))));
+        h('button', { type: 'button', class: 'geste', 'aria-label': trad`Renommer « ${it.name} »`, title: trad('Renommer'), onclick: () => { const n = prompt(trad('Nouveau nom :'), it.name); if (n && n.trim()) { L.rename(lib, kind, it.id, n); keep(); } } }, '✎'),
+        h('button', { type: 'button', class: 'geste', 'aria-label': trad`Retirer « ${it.name} » de la bibliothèque`, title: trad('Retirer de la bibliothèque'), onclick: () => { if (confirm(trad`Retirer « ${it.name} » de la bibliothèque ?`)) { L.remove(lib, kind, it.id); keep(); } } }, '✕'));
+    }).concat(h('div', { class: 'bloc' }, h('p', null, list.length ? trad`Range aussi ${what} :` : trad`Range ${what} pour ${kind === 'bike' ? trad('le') : trad('la')} retrouver ici :`), h('div', { class: 'ligne' }, name, h('button', { type: 'button', class: 'blanc', onclick: save }, trad('Enregistrer')))));
   }
   /** Rappel sur les pages du matériel : un CdA ou un Crr estimé l'emporte sur elles. */
   function override(st, what) {
     if (!measured[what](st)) return null;
-    return h('p', { class: 'rappel' }, what === 'cda' ? `Ton CdA estimé (${m2(setupOf(st).cda)}) remplace celui de ce matériel : ces choix ne changent plus l’air. ` : `Ton Crr estimé (${fmt(setupOf(st).crr, 4)}) remplace celui de tes pneus. `, h('button', { type: 'button', onclick: () => back(what) }, 'Revenir au matériel'));
+    return h('p', { class: 'rappel' }, what === 'cda' ? trad`Ton CdA estimé (${m2(setupOf(st).cda)}) remplace celui de ce matériel : ces choix ne changent plus l’air. ` : trad`Ton Crr estimé (${fmt(setupOf(st).crr, 4)}) remplace celui de tes pneus. `, h('button', { type: 'button', onclick: () => back(what) }, trad('Revenir au matériel')));
   }
   /** Rendre la main au matériel dans st : sans CdA mesuré ; avec les pneus d'avant, s'ils sont connus. La valeur quittée reste proposée sur la page des estimations. */
   const release = {
@@ -139,10 +139,10 @@
   function back(...what) { const st = full(H.readProject()); for (const k of what) release[k](st); saveGear(st); }
   function gearPage(k) {
     const st = full(S.p), of = { velo: ['frame', 'wheels', 'tires'], tenue: ['clothing', 'helmet', 'glasses', 'socks', 'shoes'], position: ['position'] }[k];
-    const tabs = of.map((id) => ({ id, label: id === 'clothing' ? 'Coupe' : partOf(id).label, part: partOf(id) })).concat(k === 'position' ? [] : [{ id: 'biblio', label: k === 'velo' ? 'Mes vélos' : 'Mes tenues' }]), tab = tabs.find((t) => t.id === S.part[k]) || tabs[0], s = setupOf(st);
-    return { title: { velo: 'Ton vélo', tenue: 'Ta tenue', position: 'Ta position' }[k], say: `Avec ce matériel : CdA ${m2(s.cdaEstimated)}, ${fmt(s.mass, 1)} kg en tout.`, kind: tab.part ? 'articles' : 'sobre', list: [override(st, 'cda'), k === 'velo' && tab.id === 'tires' ? override(st, 'crr') : null].concat(tab.part ? articles(tab.part, st).map(row) : mine(k === 'velo' ? 'bike' : 'outfit'),
-      link(k === 'velo' ? 'Poids, charge et braquet au détail' : k === 'tenue' ? 'Pilosité et réglages au détail' : 'Voir ce qui compte dans le CdA', `${H.PAGE.bike}#${k === 'velo' ? 'velo' : 'tenue'}`)),
-      extra: tabs.length > 1 ? h('div', { class: 'puces', role: 'group', 'aria-label': 'Partie à changer' }, tabs.map((t) => h('button', { type: 'button', 'aria-pressed': String(t === tab), onclick: () => { S.part[k] = t.id; S.top = 0; render(); } }, t.label))) : null };
+    const tabs = of.map((id) => ({ id, label: id === 'clothing' ? trad('Coupe') : partOf(id).label, part: partOf(id) })).concat(k === 'position' ? [] : [{ id: 'biblio', label: k === 'velo' ? trad('Mes vélos') : trad('Mes tenues') }]), tab = tabs.find((t) => t.id === S.part[k]) || tabs[0], s = setupOf(st);
+    return { title: { velo: trad('Ton vélo'), tenue: trad('Ta tenue'), position: trad('Ta position') }[k], say: trad`Avec ce matériel : CdA ${m2(s.cdaEstimated)}, ${fmt(s.mass, 1)} kg en tout.`, kind: tab.part ? 'articles' : 'sobre', list: [override(st, 'cda'), k === 'velo' && tab.id === 'tires' ? override(st, 'crr') : null].concat(tab.part ? articles(tab.part, st).map(row) : mine(k === 'velo' ? 'bike' : 'outfit'),
+      link(k === 'velo' ? trad('Poids, charge et braquet au détail') : k === 'tenue' ? trad('Pilosité et réglages au détail') : trad('Voir ce qui compte dans le CdA'), `${H.PAGE.bike}#${k === 'velo' ? 'velo' : 'tenue'}`)),
+      extra: tabs.length > 1 ? h('div', { class: 'puces', role: 'group', 'aria-label': trad('Partie à changer') }, tabs.map((t) => h('button', { type: 'button', 'aria-pressed': String(t === tab), onclick: () => { S.part[k] = t.id; S.top = 0; render(); } }, t.label))) : null };
   }
   const link = (text, href) => h('a', { class: 'detail', href, onclick: (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); H.goTo(href); } }, text, h('span', { 'aria-hidden': 'true' }, ' ›'));
 
@@ -156,8 +156,8 @@
     Object.assign(M, { file: f.name, act: null, bad: '', res: null });
     try {
       M.act = A.parse(await D.readFile(f));
-      const miss = [M.act.hasTime ? '' : 'l’heure', M.act.hasEle ? '' : 'l’altitude', M.act.hasPower ? '' : 'la puissance'].filter(Boolean);
-      if (miss.length) M.bad = `Il manque ${miss.join(' et ')} dans ce fichier. Prends une sortie enregistrée avec un capteur de puissance.`; else A.prepare(M.act, { windKmh: 0, windDir: 0, tempC: 15 });
+      const miss = [M.act.hasTime ? '' : trad('l’heure'), M.act.hasEle ? '' : trad('l’altitude'), M.act.hasPower ? '' : trad('la puissance')].filter(Boolean);
+      if (miss.length) M.bad = trad`Il manque ${miss.join(trad(' et '))} dans ce fichier. Prends une sortie enregistrée avec un capteur de puissance.`; else A.prepare(M.act, { windKmh: 0, windDir: 0, tempC: 15 });
     } catch (e) { M.act = null; M.bad = e.message; }
     render();
   }
@@ -172,25 +172,25 @@
     if (what !== 'crr') patch.cdaOverride = +M.res.cda.toFixed(3);
     if (what !== 'cda') Object.assign(patch, { tire: 'custom', crrCustom: +M.res.crr.toFixed(4) });
     setBike(patch);
-    D.toast(what === 'both' ? 'CdA et frottements repris de ta sortie.' : what === 'cda' ? 'CdA repris de ta sortie.' : 'Frottements repris de ta sortie.');
+    D.toast(what === 'both' ? trad('CdA et frottements repris de ta sortie.') : what === 'cda' ? trad('CdA repris de ta sortie.') : trad('Frottements repris de ta sortie.'));
   }
   const field = (text, key, o) => h('label', { class: 'champ' }, h('span', null, text), h('input', Object.assign({ type: 'text', inputmode: 'decimal', value: M[key], oninput: (e) => { M[key] = e.target.value; if (M.res) { M.res = null; const r = $('#resultat'); if (r) r.remove(); } } }, o)));
   function rideBox() {
     const s = setupOf(full(S.p)), pm = (v, se, d) => fmt(v, d) + (Number.isFinite(se) ? ` ± ${fmt(se, d)}` : ''), r = M.res, use = (what, text, main) => h('button', { type: 'button', class: main ? 'blanc' : 'second', onclick: () => useRide(what) }, text);
     const file = h('input', { type: 'file', id: 'sortie', accept: '.gpx,.tcx,application/gpx+xml,application/xml,text/xml', class: 'cache', onchange: (e) => readRide(e.target.files[0]) });
-    return h('section', { class: 'bloc', 'aria-label': 'Estimer d’après une sortie' },
-      h('b', null, 'D’après une sortie'), h('p', null, 'Un fichier GPX ou TCX avec la puissance, l’heure et l’altitude. Il est lu sur ton appareil, rien n’est envoyé.'),
-      h('div', { class: 'ligne' }, file, h('label', { class: M.act ? 'second' : 'blanc', for: 'sortie' }, M.act ? 'Changer de fichier' : 'Choisir un fichier'), M.file ? h('span', { class: 'nom' }, M.file) : null),
+    return h('section', { class: 'bloc', 'aria-label': trad('Estimer d’après une sortie') },
+      h('b', null, trad('D’après une sortie')), h('p', null, trad('Un fichier GPX ou TCX avec la puissance, l’heure et l’altitude. Il est lu sur ton appareil, rien n’est envoyé.')),
+      h('div', { class: 'ligne' }, file, h('label', { class: M.act ? 'second' : 'blanc', for: 'sortie' }, M.act ? trad('Changer de fichier') : trad('Choisir un fichier')), M.file ? h('span', { class: 'nom' }, M.file) : null),
       M.bad ? h('p', { class: 'rappel', role: 'alert' }, M.bad) : null,
       M.act && M.act.hasPower && M.act.hasEle && M.act.hasTime ? [
-        h('div', { class: 'segments', role: 'group', 'aria-label': 'Ce qu’on estime' }, [['both', 'Les deux'], ['crr', 'Frottements'], ['cda', 'CdA']].map(([m, t]) => h('button', { type: 'button', 'aria-pressed': String(M.mode === m), onclick: () => { M.mode = m; M.res = null; render(); } }, t))),
-        h('div', { class: 'champs' }, field('Vent à 10 m (km/h)', 'wind'), field('Il vient de (°, 0 = nord)', 'dir'), field('Température (°C)', 'temp'), field('Masse totale (kg)', 'mass', { placeholder: fmt(s.mass, 1) })),
-        h('button', { type: 'button', class: r ? 'second' : 'blanc', onclick: estimate }, 'Estimer')] : null,
+        h('div', { class: 'segments', role: 'group', 'aria-label': trad('Ce qu’on estime') }, [['both', trad('Les deux')], ['crr', trad('Frottements')], ['cda', 'CdA']].map(([m, t]) => h('button', { type: 'button', 'aria-pressed': String(M.mode === m), onclick: () => { M.mode = m; M.res = null; render(); } }, t))),
+        h('div', { class: 'champs' }, field(trad('Vent à 10 m (km/h)'), 'wind'), field(trad('Il vient de (°, 0 = nord)'), 'dir'), field(trad('Température (°C)'), 'temp'), field(trad('Masse totale (kg)'), 'mass', { placeholder: fmt(s.mass, 1) })),
+        h('button', { type: 'button', class: r ? 'second' : 'blanc', onclick: estimate }, trad('Estimer'))] : null,
       r ? h('div', { id: 'resultat', class: 'resultat', role: 'status' },
-        h('dl', null, r.mode !== 'crr' ? [h('dt', null, 'CdA'), h('dd', null, `${pm(r.cda, r.seCda, 3)} m²`)] : null, r.mode !== 'cda' ? [h('dt', null, 'Frottements (Crr)'), h('dd', null, pm(r.crr, r.seCrr, 4))] : null, h('dt', null, 'Écart avec ta puissance'), h('dd', null, `${fmt(r.rmse, 1)} W`)),
+        h('dl', null, r.mode !== 'crr' ? [h('dt', null, 'CdA'), h('dd', null, `${pm(r.cda, r.seCda, 3)} m²`)] : null, r.mode !== 'cda' ? [h('dt', null, trad('Frottements (Crr)')), h('dd', null, pm(r.crr, r.seCrr, 4))] : null, h('dt', null, trad('Écart avec ta puissance')), h('dd', null, `${fmt(r.rmse, 1)} W`)),
         r.warnings.length ? h('ul', null, r.warnings.map((w) => h('li', null, w))) : null,
-        h('div', { class: 'ligne' }, r.mode === 'both' ? [use('both', 'Utiliser les deux', true), use('crr', 'Les frottements'), use('cda', 'Le CdA')] : use(r.mode, r.mode === 'cda' ? 'Utiliser ce CdA' : 'Utiliser ces frottements', true))) : null,
-      link('Voir les courbes de la sortie', `${H.PAGE.bike}#calibrer`));
+        h('div', { class: 'ligne' }, r.mode === 'both' ? [use('both', trad('Utiliser les deux'), true), use('crr', trad('Les frottements')), use('cda', trad('Le CdA'))] : use(r.mode, r.mode === 'cda' ? trad('Utiliser ce CdA') : trad('Utiliser ces frottements'), true))) : null,
+      link(trad('Voir les courbes de la sortie'), `${H.PAGE.bike}#calibrer`));
   }
   /** Saisir les valeurs à la main ; une case vide rend la main au matériel. */
   function typed(st, own) {
@@ -202,26 +202,26 @@
       for (const [k, lo, hi, d] of [['crr', 0.001, 0.03, 2], ['cda', 0.12, 0.8, 1]]) {
         const el = $('#valeur-' + k), x = n0(el.value);
         if (!el.value.trim()) { release[k](t); S[k] = ''; continue; }
-        if (!(x >= lo && x <= hi)) { D.toast(`${k === 'cda' ? 'CdA' : 'Frottements'} : donne une valeur entre ${fmt(lo, k === 'cda' ? 2 : 3)} et ${fmt(hi, d)}.`, 'error'); el.focus(); return; }
+        if (!(x >= lo && x <= hi)) { D.toast(trad`${k === 'cda' ? 'CdA' : trad('Frottements')} : donne une valeur entre ${fmt(lo, k === 'cda' ? 2 : 3)} et ${fmt(hi, d)}.`, 'error'); el.focus(); return; }
         Object.assign(t.bike, k === 'cda' ? { cdaOverride: x } : { tire: 'custom', crrCustom: x });
       }
       saveGear(t);
     };
-    return h('form', { class: 'bloc' + (on ? ' mis' : ''), onsubmit: use }, h('b', null, on ? 'Tes valeurs, utilisées' : 'Des valeurs que tu connais'), h('div', { class: 'champs' }, box('crr', 'Frottements (Crr)', st.bike.crrCustom, fmt(own.crr, 4)), box('cda', 'CdA (m²)', st.bike.cdaOverride, fmt(own.cda, 3))),
-      h('p', null, 'Une case vide garde la valeur de ton matériel.'), h('button', { type: 'submit', class: 'blanc' }, 'Utiliser'));
+    return h('form', { class: 'bloc' + (on ? ' mis' : ''), onsubmit: use }, h('b', null, on ? trad('Tes valeurs, utilisées') : trad('Des valeurs que tu connais')), h('div', { class: 'champs' }, box('crr', trad('Frottements (Crr)'), st.bike.crrCustom, fmt(own.crr, 4)), box('cda', 'CdA (m²)', st.bike.cdaOverride, fmt(own.cda, 3))),
+      h('p', null, trad('Une case vide garde la valeur de ton matériel.')), h('button', { type: 'submit', class: 'blanc' }, trad('Utiliser')));
   }
   /** Où partent les watts, sur le plat, à une vitesse d'exemple. */
   function split(st) {
     const s = setupOf(st), v = 35 / 3.6, rho = Ph.airDensity(200, 20), all = Ph.steadyPower(s, v, 0, 1, rho, 0, 0), roll = s.mass * 9.80665 * s.crr * v, chain = all * (1 - s.eta);
-    return h('div', { class: 'bloc bilan' }, h('b', null, `${fmt(all)} W pour rouler à 35 km/h sur le plat`), h('dl', null, h('dt', null, 'Air'), h('dd', null, `${fmt(all - roll - chain)} W`), h('dt', null, 'Pneus'), h('dd', null, `${fmt(roll)} W`), h('dt', null, 'Chaîne'), h('dd', null, `${fmt(chain)} W`)));
+    return h('div', { class: 'bloc bilan' }, h('b', null, trad`${fmt(all)} W pour rouler à 35 km/h sur le plat`), h('dl', null, h('dt', null, 'Air'), h('dd', null, `${fmt(all - roll - chain)} W`), h('dt', null, trad('Pneus')), h('dd', null, `${fmt(roll)} W`), h('dt', null, trad('Chaîne')), h('dd', null, `${fmt(chain)} W`)));
   }
   function valuePage() {
     const st = full(S.p), on = measured.cda(st) || measured.crr(st), t = clone(st), keep = [S.cda, S.crr];
     release.cda(t); release.crr(t); [S.cda, S.crr] = keep;
     const own = setupOf(t);
-    return { title: 'Tes frottements et ton CdA', say: 'Ce qui te freine : tes pneus et ta chaîne, et ta prise à l’air. Plus c’est petit, plus tu vas vite.', kind: 'sobre',
-      list: [split(st), row({ id: 'materiel', name: 'D’après ton matériel', say: `Crr ${fmt(own.crr, 4)}, CdA ${m2(own.cda)}`, on: !on, act: () => { if (on) back('cda', 'crr'); } }), typed(st, own), rideBox(), h('h2', null, 'La chaîne')]
-        .concat(Ph.DRIVETRAINS.filter((x) => x.eff !== null || x.id === st.bike.drivetrain).map((x) => row({ id: x.id, name: x.label, say: `${fmt((x.eff || st.bike.effCustom / 100) * 100, 1)} % de ta puissance arrive à la roue`, on: x.id === st.bike.drivetrain, act: () => setBike({ drivetrain: x.id }) }))) };
+    return { title: trad('Tes frottements et ton CdA'), say: trad('Ce qui te freine : tes pneus et ta chaîne, et ta prise à l’air. Plus c’est petit, plus tu vas vite.'), kind: 'sobre',
+      list: [split(st), row({ id: 'materiel', name: trad('D’après ton matériel'), say: `Crr ${fmt(own.crr, 4)}, CdA ${m2(own.cda)}`, on: !on, act: () => { if (on) back('cda', 'crr'); } }), typed(st, own), rideBox(), h('h2', null, trad('La chaîne'))]
+        .concat(Ph.DRIVETRAINS.filter((x) => x.eff !== null || x.id === st.bike.drivetrain).map((x) => row({ id: x.id, name: x.label, say: trad`${fmt((x.eff || st.bike.effCustom / 100) * 100, 1)} % de ta puissance arrive à la roue`, on: x.id === st.bike.drivetrain, act: () => setBike({ drivetrain: x.id }) }))) };
   }
 
   /* ---------- météo ---------- */
@@ -234,14 +234,14 @@
   const Ath = PYR.athletes();
   function athletePage() {
     const rows = PYR.athletes.rows({ lib: H.readLibrary().athletes, project: H.hasData('athlete', S.p) ? H.itemOf('current') : null, id: H.hasData('athlete', S.p) ? 'current' : '' });
-    return { rows, pick: (id) => { if (id) H.chooseAthlete(id); }, tool: { text: 'Créer ou modifier', on: false, act: () => gestures(rows.find((o) => o.on)) } };
+    return { rows, pick: (id) => { if (id) H.chooseAthlete(id); }, tool: { text: trad('Créer ou modifier'), on: false, act: () => gestures(rows.find((o) => o.on)) } };
   }
   /** Créer un athlète, modifier, dupliquer ou retirer celui qui est choisi. */
   function gestures(o) {
-    const it = o && o.id && H.itemOf(o.id), go = (url) => () => H.goTo(url), list = [['Nouvel athlète', 'Son nom, son gabarit et sa FTP', H.addAthlete]];
-    if (it) for (const a of H.athleteActions(it)) list.push([a.label.replace(/^\S+ /, '') + ` « ${it.name} »`, { M: 'Son profil complet, sur la page Athlète', D: 'Une copie dans ta bibliothèque', S: 'Il quitte ta bibliothèque', R: 'Son profil d’origine revient' }[a.label.split(' ')[1][0]], a.fn]);
-    list.push(['Importer mes sorties', 'Pour lire tes records de puissance', go(`${H.PAGE.rider}#importer`)]);
-    const box = PYR.filtres.sheet('Créer ou modifier', h('div', { class: 'gestes' }, list.map(([t, s, fn]) => h('button', { type: 'button', onclick: () => { box.close(); fn(); } }, h('b', null, t), h('small', null, s)))), () => { const b = $('.outil'); if (b) b.focus({ preventScroll: true }); });
+    const it = o && o.id && H.itemOf(o.id), go = (url) => () => H.goTo(url), list = [[trad('Nouvel athlète'), trad('Son nom, son gabarit et sa FTP'), H.addAthlete]];
+    if (it) for (const a of H.athleteActions(it)) list.push([a.label.replace(/^\S+ /, '') + ` « ${it.name} »`, { M: trad('Son profil complet, sur la page Athlète'), D: trad('Une copie dans ta bibliothèque'), S: trad('Il quitte ta bibliothèque'), R: trad('Son profil d’origine revient') }[a.label.split(' ')[1][0]], a.fn]);
+    list.push([trad('Importer mes sorties'), trad('Pour lire tes records de puissance'), go(`${H.PAGE.rider}#importer`)]);
+    const box = PYR.filtres.sheet(trad('Créer ou modifier'), h('div', { class: 'gestes' }, list.map(([t, s, fn]) => h('button', { type: 'button', onclick: () => { box.close(); fn(); } }, h('b', null, t), h('small', null, s)))), () => { const b = $('.outil'); if (b) b.focus({ preventScroll: true }); });
   }
 
   /* ---------- la scène, derrière : le parcours en maquette, ou le cycliste équipé ---------- */
@@ -284,7 +284,7 @@
     const st = full(S.p), part = partOf(S.part[S.tab]) || partOf({ velo: 'frame', tenue: 'clothing' }[S.tab] || 'position'), o = mounted(st, part.id) || Kit.options(part)[0];
     if (!V3.box) {
       V3.still = h('img', { alt: '' }); V3.box = h('div', { class: 'cycliste' }, V3.still); $('#scene').append(V3.box);
-      V3.timer = setTimeout(() => { V3.frame = h('iframe', { src: `${PYR.root}VirtualRide3DRealiste/monde/vitrine.html?nu=1&style=${P.read().style}`, title: 'Ton cycliste et son vélo en 3D : glisse pour tourner autour', tabindex: '-1' }); V3.box.append(V3.frame); }, 250);
+      V3.timer = setTimeout(() => { V3.frame = h('iframe', { src: `${PYR.root}VirtualRide3DRealiste/monde/vitrine.html?nu=1&style=${P.read().style}`, title: trad('Ton cycliste et son vélo en 3D : glisse pour tourner autour'), tabindex: '-1' }); V3.box.append(V3.frame); }, 250);
     }
     if (!V3.box.classList.contains('vu')) V3.still.src = thumb(o, st);
     if (!V3.ready) return;
@@ -302,7 +302,7 @@
   /* ---------- affichage ---------- */
 
   const PAGE = {
-    parcours: () => ({ title: 'Choisis ton parcours', hosts: 'hm-carousel' }),
+    parcours: () => ({ title: trad('Choisis ton parcours'), hosts: 'hm-carousel' }),
     athlete: athletePage, velo: () => gearPage('velo'), tenue: () => gearPage('tenue'), position: () => gearPage('position'), cda: valuePage, meteo: Meteo.page,
   };
 
@@ -345,7 +345,7 @@
     H.render();
   }
   function plan() {
-    if (!profile()) { D.toast('Choisis d’abord un parcours.'); open('parcours'); return; }
+    if (!profile()) { D.toast(trad('Choisis d’abord un parcours.')); open('parcours'); return; }
     H.goTo(H.PAGE.perf + '?do=optimize');
   }
 

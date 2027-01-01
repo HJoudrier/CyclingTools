@@ -1,6 +1,7 @@
 /* Virtual Ride 3D Réaliste — démonstration (la vue ouverte seule, sans PaceYourRide) : un parcours d'exemple de Bike3D et un petit
    peloton qui roule tout seul (puissance constante, vitesse d'après la pente, aspiration dans les roues). Le joueur est le coureur
    orange ; ↑ ↓ changent sa puissance, ← → sa place sur la route. Sert aussi aux captures d'écran et aux essais de performance. */
+import { trad } from './langue.js';
 import { posOf } from './rider-anim.js';
 const SAMPLES = {
   marmottes: 'col-des-marmottes.gpx',
@@ -32,11 +33,11 @@ export class Demo {
   async start() {
     const app = this.app;
     try {
-      app.progress(0.01, 'Parcours d\'exemple…');
+      app.progress(0.01, trad('Parcours d\'exemple…'));
       const q = new URLSearchParams(location.search), wt = STAGE.exec(this.which), gpx = wt ? await this._stage(wt[1], +wt[2] || 0) : await this._sample();
       const course = {
         name: gpx.name, surfaces: gpx.surfaces, roadW: gpx.roadW, points: gpx.points, seed: parseInt(q.get('seed') || '1234', 10),
-        me: { name: 'Toi', color: '#eb6834', gear: { frame: q.get('frame') || 'aero', wheels: q.get('wheels') || 'c65', position: q.get('position') || 'hoods', helmet: 'road', clothing: 'fitted', glasses: 'sport', socks: 'classic', shoes: 'road', sex: q.get('sex') === 'f' ? 'f' : 'm' } },
+        me: { name: trad('Toi'), color: '#eb6834', gear: { frame: q.get('frame') || 'aero', wheels: q.get('wheels') || 'c65', position: q.get('position') || 'hoods', helmet: 'road', clothing: 'fitted', glasses: 'sport', socks: 'classic', shoes: 'road', sex: q.get('sex') === 'f' ? 'f' : 'm' } },
       };
       const hour = q.get('hour') ? +q.get('hour') : 10.5;
       const doy = q.get('doy') ? +q.get('doy') : undefined;
@@ -57,7 +58,7 @@ export class Demo {
 
   /** Étape World Tour, ou ses derniers kilomètres : tracé, secteurs et largeur de route. */
   async _stage(key, final) {
-    const load = (f) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = new URL('../../../Commun/' + f, import.meta.url); s.onload = ok; s.onerror = () => no(new Error('Étape introuvable : ' + key)); document.head.appendChild(s); });
+    const load = (f) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = new URL('../../../Commun/' + f, import.meta.url); s.onload = ok; s.onerror = () => no(new Error(trad('Étape introuvable : ') + key)); document.head.appendChild(s); });
     await load('js/jeu/world-tour.js'); await load('donnees/world-tour/index.js'); await load('donnees/world-tour/' + key + '.js');
     const P = window.PYR, d = P.worldTour.build(Object.assign({}, P.wtData[key], { wx: null }), P.worldTour.lookup(key), final).data;
     return { name: d.route.name, points: d.route.points.map(([lat, lon, ele]) => ({ lat, lon, ele })), roadW: 6, surfaces: d.surfaces.map((s) => ({ s: s.startKm * 1000, end: s.endKm * 1000, kind: s.surface, w: /cobbles/.test(s.surface) ? 3.4 : 6 })) };
@@ -66,7 +67,7 @@ export class Demo {
   _spawn(n, at) {
     const W = this.world, s0 = W.route.sStart + at;
     const list = [];
-    this.me = { id: 'me', name: 'Toi', color: '#eb6834', kind: 'avatar', s: s0, lat: 0.4, laneT: 0.4, v: 9, P: 230, cp: 300 };
+    this.me = { id: 'me', name: trad('Toi'), color: '#eb6834', kind: 'avatar', s: s0, lat: 0.4, laneT: 0.4, v: 9, P: 230, cp: 300 };
     list.push(this.me);
     for (let i = 0; i < n; i++) {
       const row = Math.floor((i + 1) / 3), col = (i + 1) % 3;

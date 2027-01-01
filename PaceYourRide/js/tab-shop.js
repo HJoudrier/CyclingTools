@@ -16,8 +16,8 @@
   const { h, $ } = D;
 
   const PAGES = [
-    { id: 'bike', label: 'Vélo', art: 'Ton vélo', value: 'Valeur du vélo' },
-    { id: 'rider', label: 'Cycliste', art: 'Toi sur ton vélo', value: 'Valeur de ta tenue' },
+    { id: 'bike', label: trad('Vélo'), art: trad('Ton vélo'), value: trad('Valeur du vélo') },
+    { id: 'rider', label: trad('Cycliste'), art: trad('Toi sur ton vélo'), value: trad('Valeur de ta tenue') },
   ];
 
   let pending = null, dirty = true, preview = null;
@@ -56,7 +56,7 @@
   /** Crée le cadre de la vitrine (une fois : il garde son état quand on passe aux photos et qu'on revient). */
   function showroom() {
     if (v3.frame) return;
-    v3.frame = h('iframe', { src: SHOWROOM, title: 'Ton vélo en 3D : glisse pour tourner autour du cycliste, molette ou pincement pour zoomer', allow: 'fullscreen' });
+    v3.frame = h('iframe', { src: SHOWROOM, title: trad('Ton vélo en 3D : glisse pour tourner autour du cycliste, molette ou pincement pour zoomer'), allow: 'fullscreen' });
     $('#shop-art-3d').appendChild(v3.frame);
     // pas de réponse (fichiers du monde 3D absents, navigateur trop ancien) : les photos
     v3.timer = setTimeout(() => { if (!v3.ready) fail3d(); }, 10000);
@@ -66,7 +66,7 @@
     if (v3.failed) return;
     v3.failed = true;
     clearTimeout(v3.timer);
-    D.toast(text || 'La vue 3D du vélo ne répond pas : retour aux photos.', 'error');
+    D.toast(text || trad('La vue 3D du vélo ne répond pas : retour aux photos.'), 'error');
     T.renderArt();
   }
 
@@ -75,7 +75,7 @@
       const m = e.data;
       if (!m || m.pyr3d !== 1 || !v3.frame || e.source !== v3.frame.contentWindow) return;
       if (m.type === 'hello') { v3.ready = true; clearTimeout(v3.timer); v3.sent = null; send3d(); post3d({ type: 'run', on: visible() }); }
-      else if (m.type === 'status' && m.state === 'error') fail3d('La 3D n\'est pas disponible dans ce navigateur : retour aux photos.');
+      else if (m.type === 'status' && m.state === 'error') fail3d(trad('La 3D n\'est pas disponible dans ce navigateur : retour aux photos.'));
     });
   }
 
@@ -115,15 +115,15 @@
   /** Caractéristiques techniques d'un article. */
   function specs(cat, it) {
     switch (cat) {
-      case 'frame': return `${U.fmt(it.mass, 1)} kg sans les roues · ${dcdaText(Ph.byId(Ph.FRAMES, it.bike.frame).dcda)}`;
-      case 'wheels': return `${U.fmt(it.mass, 2)} kg la paire · ${dcdaText(Ph.byId(Ph.WHEELS, it.bike.wheels).dcda)}`;
+      case 'frame': return trad`${U.fmt(it.mass, 1)} kg sans les roues · ${dcdaText(Ph.byId(Ph.FRAMES, it.bike.frame).dcda)}`;
+      case 'wheels': return trad`${U.fmt(it.mass, 2)} kg la paire · ${dcdaText(Ph.byId(Ph.WHEELS, it.bike.wheels).dcda)}`;
       case 'tires': {
         const t = Ph.byId(Ph.TIRES, it.bike.tire);
         // risque de crevaison par terrain (route, pavés, gravier, chemins), par rapport au pneu route standard
         const pt = Ph.PUNCT_TERRAINS.map((x, k) => `${x.label} ×${U.fmt(t.pt[k], 2)}`).join(', ');
-        return `Crr ${U.fmt(t.crr, 4)} · crevaisons : ${pt}${t.sealant ? ' · préventif' : ''} · ${U.fmt(it.mass * 1000, 0)} g`;
+        return trad`Crr ${U.fmt(t.crr, 4)} · crevaisons : ${pt}${t.sealant ? trad(' · préventif') : ''} · ${U.fmt(it.mass * 1000, 0)} g`;
       }
-      case 'drivetrain': return `rendement ${U.fmt(Ph.byId(Ph.DRIVETRAINS, it.bike.drivetrain).eff * 100, 1)} %`;
+      case 'drivetrain': return trad`rendement ${U.fmt(Ph.byId(Ph.DRIVETRAINS, it.bike.drivetrain).eff * 100, 1)} %`;
       case 'helmet': return dcdaText(Ph.byId(Ph.HELMETS, it.rider.helmet).dcda);
       case 'glasses': return dcdaText(Ph.byId(Ph.GLASSES, it.rider.glasses).dcda);
       case 'kit': case 'suit': return dcdaText(Ph.byId(Ph.CLOTHING, it.rider.clothing).dcda);
@@ -131,7 +131,7 @@
       case 'shave': return dcdaText(Ph.byId(Ph.SHAVE, it.rider.shave).dcda);
       case 'shoes': {
         const s = Ph.byId(Ph.SHOES, it.bike.shoes);
-        const parts = [`puissance transmise ${U.fmt(s.k * 100, 1)} %`];
+        const parts = [trad`puissance transmise ${U.fmt(s.k * 100, 1)} %`];
         if (s.mass) parts.push(`${s.mass > 0 ? '+' : '−'}${U.fmt(Math.abs(s.mass) * 1000, 0)} g`);
         if (s.dcda) parts.push(dcdaText(s.dcda));
         return parts.join(' · ');
@@ -164,9 +164,9 @@
     const round = (d) => (Math.abs(d) < 0.05 ? 0 : d);
     const dFlat = round(speedOf(s1, P, 0) - cur.flat), dClimb = round(speedOf(s1, P, 0.06) - cur.climb);
     const fmt = (d, where) => (d ? `${d > 0 ? '+' : '−'}${U.fmt(Math.abs(d), 1)} km/h ${where}` : `= ${where}`);
-    if (!dFlat && !dClimb) return { text: 'même vitesse', sign: 0 };
+    if (!dFlat && !dClimb) return { text: trad('même vitesse'), sign: 0 };
     const sign = dFlat >= 0 && dClimb >= 0 ? 1 : dFlat <= 0 && dClimb <= 0 ? -1 : 0;
-    return { text: `${fmt(dFlat, 'sur le plat')} · ${fmt(dClimb, 'en côte')}`, sign };
+    return { text: `${fmt(dFlat, trad('sur le plat'))} · ${fmt(dClimb, trad('en côte'))}`, sign };
   }
 
   const signed = (x) => (Math.abs(x) < 0.0005 ? '0' : `${x > 0 ? '+' : '−'}${U.fmt(Math.abs(x), 3)}`);
@@ -231,7 +231,7 @@
       store.save();
       PYR.app.refreshBindings();
       store.emit('rider', { path: 'rider.position' });
-      D.toast(`Position : ${pos.label.toLowerCase()}`);
+      D.toast(trad`Position : ${pos.label.toLowerCase()}`);
     },
 
     /** Achat (ou remontage) d'un article. */
@@ -249,7 +249,7 @@
       PYR.app.refreshBindings();
       if (Object.keys(p.rider).length) store.emit('rider', { path: 'rider.shop' });
       if (Object.keys(p.bike).length) store.emit('bike', { path: 'bike.shop' });
-      D.toast(`${Cat.get(cat, id).name} : c'est monté !`);
+      D.toast(trad`${Cat.get(cat, id).name} : c'est monté !`);
     },
 
     /** Ce que montre l'illustration : l'équipement monté, ou avec l'article `item` ({cat, id}) en aperçu. */
@@ -292,7 +292,7 @@
       const cap = $('#shop-preview');
       if (cap) {
         const it = preview && (preview.cat === 'position' ? Ph.POSITIONS.find((x) => x.id === preview.id) : Cat.get(preview.cat, preview.id));
-        cap.textContent = !it ? '' : preview.cat === 'position' ? `Aperçu : ${it.label.toLowerCase()} — clique pour la prendre` : `Aperçu : ${it.name} — clique pour le monter`;
+        cap.textContent = !it ? '' : preview.cat === 'position' ? trad`Aperçu : ${it.label.toLowerCase()} — clique pour la prendre` : trad`Aperçu : ${it.name} — clique pour le monter`;
         cap.hidden = !it;
       }
     },
@@ -322,8 +322,8 @@
         const rep = on ? null : replacedBy(cat.id);
         let status;
         if (on) status = Cat.get(cat.id, on).name;
-        else if (rep) status = `remplacé par : ${rep.item.name.toLowerCase()}`;
-        else status = bought ? 'réglage modifié depuis l\'achat' : `réglage personnalisé (vue Vélo)`;
+        else if (rep) status = trad`remplacé par : ${rep.item.name.toLowerCase()}`;
+        else status = bought ? trad('réglage modifié depuis l\'achat') : trad`réglage personnalisé (vue Vélo)`;
         const sec = h('section', { class: 'shop-cat', 'data-cat': cat.id });
         sec.appendChild(h('div', { class: 'shop-cat-head' }, h('h3', null, cat.label), h('span', { class: 'shop-cur' + (on ? '' : ' none') }, status)));
         sec.appendChild(h('p', { class: 'hint' }, cat.hint));
@@ -336,10 +336,10 @@
             onclick: () => { if (!isOn) T.buy(cat.id, it.id); },
           },
           h('span', { class: 'name' }, it.name),
-          h('span', { class: 'price' }, it.price ? `${U.fmt(it.price, 0)} €` : 'gratuit'),
+          h('span', { class: 'price' }, it.price ? `${U.fmt(it.price, 0)} €` : trad('gratuit')),
           h('span', { class: 'desc' }, it.desc),
           h('span', { class: 'specs' }, specs(cat.id, it)),
-          isOn ? h('span', { class: 'gain on' }, 'Monté') : h('span', { class: 'gain' + (gain.sign > 0 ? ' up' : gain.sign < 0 ? ' down' : '') }, gain.text));
+          isOn ? h('span', { class: 'gain on' }, trad('Monté')) : h('span', { class: 'gain' + (gain.sign > 0 ? ' up' : gain.sign < 0 ? ' down' : '') }, gain.text));
           const show = () => T.setPreview(isOn ? null : { cat: cat.id, id: it.id });
           btn.addEventListener('pointerenter', show);
           btn.addEventListener('focus', show);
@@ -351,7 +351,7 @@
         box.appendChild(sec);
       }
       const note = $('#shop-gain-note');
-      if (note) note.textContent = `Vitesses à ${P} W (80 % de ta FTP), par rapport à ce qui est monté.`;
+      if (note) note.textContent = trad`Vitesses à ${P} W (80 % de ta FTP), par rapport à ce qui est monté.`;
       T.renderArt();
       // images des articles de la page, chargées d'avance pour un aperçu immédiat au survol
       const cats = Cat.CATEGORIES.filter((c) => c.page === pg);
@@ -363,9 +363,9 @@
     positionSection(cur, P) {
       const now = Ph.byId(Ph.POSITIONS, store.state.rider.position, 3).id;
       const sec = h('section', { class: 'shop-cat', 'data-cat': 'position' });
-      sec.appendChild(h('div', { class: 'shop-cat-head' }, h('h3', null, 'Position sur le vélo'), h('span', { class: 'shop-cur' }, Ph.byId(Ph.POSITIONS, now).label)));
-      sec.appendChild(h('p', { class: 'hint' }, 'Un réglage, pas un achat (aussi dans la vue Tenue et position) : plus le buste est couché, moins l\'air freine. Les positions contre-la-montre montent des prolongateurs sur le cintre.'));
-      const list = h('div', { class: 'shop-opts', role: 'group', 'aria-label': 'Position sur le vélo' });
+      sec.appendChild(h('div', { class: 'shop-cat-head' }, h('h3', null, trad('Position sur le vélo')), h('span', { class: 'shop-cur' }, Ph.byId(Ph.POSITIONS, now).label)));
+      sec.appendChild(h('p', { class: 'hint' }, trad('Un réglage, pas un achat (aussi dans la vue Tenue et position) : plus le buste est couché, moins l\'air freine. Les positions contre-la-montre montent des prolongateurs sur le cintre.')));
+      const list = h('div', { class: 'shop-opts', role: 'group', 'aria-label': trad('Position sur le vélo') });
       for (const pos of Ph.POSITIONS) {
         const isOn = pos.id === now;
         const gain = isOn ? null : gainText('position', pos.id, cur, P);
@@ -374,9 +374,9 @@
           onclick: () => { if (!isOn) T.setPosition(pos.id); },
         },
         h('span', { class: 'name' }, pos.label),
-        h('span', { class: 'price' }, 'réglage'),
-        h('span', { class: 'specs' }, `surface frontale ×${U.fmt(pos.factor, 2)}`),
-        isOn ? h('span', { class: 'gain on' }, 'Ta position') : h('span', { class: 'gain' + (gain.sign > 0 ? ' up' : gain.sign < 0 ? ' down' : '') }, gain.text));
+        h('span', { class: 'price' }, trad('réglage')),
+        h('span', { class: 'specs' }, trad`surface frontale ×${U.fmt(pos.factor, 2)}`),
+        isOn ? h('span', { class: 'gain on' }, trad('Ta position')) : h('span', { class: 'gain' + (gain.sign > 0 ? ' up' : gain.sign < 0 ? ' down' : '') }, gain.text));
         const show = () => T.setPreview(isOn ? null : { cat: 'position', id: pos.id });
         btn.addEventListener('pointerenter', show);
         btn.addEventListener('focus', show);
@@ -409,21 +409,21 @@
         D.clear(box);
         const pgInfo = PAGES.find((x) => x.id === pg);
         const stats = pg === 'bike'
-          ? [D.stat('Vélo complet', U.fmt(st.bike.weight, 1), 'kg'), D.stat('Crr', U.fmt(setup.crr, 4)), D.stat('Rendement', U.fmt(setup.eta * 100, 1), '%'), D.stat('CdA', U.fmt(setup.cda, 3), 'm²')]
-          : [D.stat('CdA', U.fmt(setup.cda, 3), 'm²'), D.stat('Gain aéro de ta tenue', signed(riderGain()), 'm²')];
-        stats.push(D.stat(unknown ? `${pgInfo.value} (articles connus)` : pgInfo.value, U.fmt(value, 0), '€'));
+          ? [D.stat(trad('Vélo complet'), U.fmt(st.bike.weight, 1), 'kg'), D.stat('Crr', U.fmt(setup.crr, 4)), D.stat(trad('Rendement'), U.fmt(setup.eta * 100, 1), '%'), D.stat('CdA', U.fmt(setup.cda, 3), 'm²')]
+          : [D.stat('CdA', U.fmt(setup.cda, 3), 'm²'), D.stat(trad('Gain aéro de ta tenue'), signed(riderGain()), 'm²')];
+        stats.push(D.stat(unknown ? trad`${pgInfo.value} (articles connus)` : pgInfo.value, U.fmt(value, 0), '€'));
         box.appendChild(h('div', { class: 'stats' }, ...stats));
         const cmp = (a, b, unit, digits) => {
           const d = a - b;
           return `${U.fmt(a, digits)} ${unit}${Math.abs(d) >= Math.pow(10, -digits) / 2 ? ` (${d > 0 ? '+' : '−'}${U.fmt(Math.abs(d), digits)})` : ''}`;
         };
         const lines = [
-          `À ${P} W : ${cmp(v(setup, 0), v(baseSetup, 0), 'km/h', 1)} sur le plat, ${cmp(v(setup, 0.06), v(baseSetup, 0.06), 'km/h', 1)} dans une pente à 6 %, par rapport à un équipement d'entrée de gamme.`,
+          trad`À ${P} W : ${cmp(v(setup, 0), v(baseSetup, 0), 'km/h', 1)} sur le plat, ${cmp(v(setup, 0.06), v(baseSetup, 0.06), 'km/h', 1)} dans une pente à 6 %, par rapport à un équipement d'entrée de gamme.`,
         ];
         const tNow = courseTime(st.rider, st.bike, P), tBase = courseTime(base.rider, base.bike, P);
         if (tNow && tBase) {
           const d = tNow - tBase;
-          lines.push(`Sur ton parcours : ${U.fmtDuration(tNow)}${Math.abs(d) >= 1 ? `, soit ${U.fmtDuration(Math.abs(d))} ${d < 0 ? 'de moins' : 'de plus'}` : ''}.`);
+          lines.push(trad`Sur ton parcours : ${U.fmtDuration(tNow)}${Math.abs(d) >= 1 ? trad`, soit ${U.fmtDuration(Math.abs(d))} ${d < 0 ? trad('de moins') : trad('de plus')}` : ''}.`);
         }
         box.appendChild(h('p', { class: 'hint' }, lines.join(' ')));
       }, 30);

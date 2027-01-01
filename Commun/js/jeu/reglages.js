@@ -15,23 +15,23 @@
 
   /** Éléments du HUD qu'on peut masquer, dans l'ordre du menu. court : nom sur une pastille ; off : masqué d'office (store.js, ui.hud3d). */
   const WIDGETS = [
-    { id: 'hr', court: 'Cœur', label: 'Fréquence cardiaque' }, { id: 'power', court: 'Puissance', label: 'Puissance' }, { id: 'draft', court: 'Abri', label: 'Abri (watts économisés)' },
-    { id: 'speed', court: 'Vitesse', label: 'Vitesse' }, { id: 'grade', court: 'Pente', label: 'Pente' }, { id: 'togo', court: 'Distance', label: 'Distance (parcourue ou restante)' },
-    { id: 'dials', court: 'Compteurs du bas', label: 'Compteurs du bas (effort, réserves, Accélérer, Freiner)' }, { id: 'rank', court: 'Ta place', label: 'Ta place dans la course' },
-    { id: 'time', court: 'Temps de course', label: 'Temps de course', off: true }, { id: 'point', court: 'Prochain point', label: 'Prochain point (sprint, sommet, arrivée)', off: true }, { id: 'wx', court: 'Météo', label: 'Météo à ta position', off: true },
-    { id: 'banner', court: 'Alertes', label: 'Alertes de course (fringale, chute, W′ épuisé…)' },
+    { id: 'hr', court: trad('Cœur'), label: trad('Fréquence cardiaque') }, { id: 'power', court: trad('Puissance'), label: trad('Puissance') }, { id: 'draft', court: trad('Abri'), label: trad('Abri (watts économisés)') },
+    { id: 'speed', court: trad('Vitesse'), label: trad('Vitesse') }, { id: 'grade', court: trad('Pente'), label: trad('Pente') }, { id: 'togo', court: 'Distance', label: trad('Distance (parcourue ou restante)') },
+    { id: 'dials', court: trad('Compteurs du bas'), label: trad('Compteurs du bas (effort, réserves, Accélérer, Freiner)') }, { id: 'rank', court: trad('Ta place'), label: trad('Ta place dans la course') },
+    { id: 'time', court: trad('Temps de course'), label: trad('Temps de course'), off: true }, { id: 'point', court: trad('Prochain point'), label: trad('Prochain point (sprint, sommet, arrivée)'), off: true }, { id: 'wx', court: trad('Météo'), label: trad('Météo à ta position'), off: true },
+    { id: 'banner', court: trad('Alertes'), label: trad('Alertes de course (fringale, chute, W′ épuisé…)') },
   ];
   /** Sensations : actives par défaut. */
   const FEEL = [
-    { id: 'redEdge', court: 'Bord rouge à bout de souffle', label: 'Bord de l\'écran rouge qui bat au rythme du cœur quand l\'anaérobie se vide (téléphone)' },
-    { id: 'vibe', court: 'Vibrations du téléphone', label: 'Vibrations (téléphone Android : battements, bas-côté, chute, freinage)' },
+    { id: 'redEdge', court: trad('Bord rouge à bout de souffle'), label: trad('Bord de l\'écran rouge qui bat au rythme du cœur quand l\'anaérobie se vide (téléphone)') },
+    { id: 'vibe', court: trad('Vibrations du téléphone'), label: trad('Vibrations (téléphone Android : battements, bas-côté, chute, freinage)') },
   ];
   /** Qualités du monde 3D (VirtualRide3DRealiste/monde/js/quality.js) ; '' : celle qui convient à l'appareil. */
-  const QUALITY = [['', 'Selon l’appareil'], ['mobile', 'Mobile'], ['portable', 'Portable'], ['moyenne', 'Moyenne'], ['haute', 'Haute'], ['ultra', 'Ultra']];
+  const QUALITY = [['', trad('Selon l’appareil')], ['mobile', 'Mobile'], ['portable', trad('Portable')], ['moyenne', trad('Moyenne')], ['haute', trad('Haute')], ['ultra', 'Ultra']];
   /** Caméras de la route (cameras.js) et du vélodrome (velodrome-camera.js). */
   const CAMERAS = {
-    route: [['chase', 'Poursuite'], ['tv', 'Moto TV'], ['heli', 'Hélicoptère'], ['rider', 'Vue cycliste'], ['roadside', 'Bord de route'], ['drone', 'Drone'], ['auto', 'Réalisation automatique']],
-    piste: [['chase', 'Poursuite'], ['infield', 'Centre de la piste'], ['stands', 'Tribunes'], ['tv', 'De face'], ['cable', 'Caméra volante'], ['rider', 'Vue cycliste'], ['auto', 'Réalisation automatique']],
+    route: [['chase', trad('Poursuite')], ['tv', trad('Moto TV')], ['heli', trad('Hélicoptère')], ['rider', trad('Vue cycliste')], ['roadside', trad('Bord de route')], ['drone', 'Drone'], ['auto', trad('Réalisation automatique')]],
+    piste: [['chase', trad('Poursuite')], ['infield', trad('Centre de la piste')], ['stands', trad('Tribunes')], ['tv', trad('De face')], ['cable', trad('Caméra volante')], ['rider', trad('Vue cycliste')], ['auto', trad('Réalisation automatique')]],
   };
   const PISTE_SPEEDS = [1, 2, 5, 10];
 
@@ -92,49 +92,49 @@
     const cases = (sec, id, name, items) => L.push({ sec, id, kind: 'cases', name, list: items.map((w) => [w.id, w.court, !!get('ui.hud3d.' + w.id, !w.off)]), set: (k, v) => set('ui.hud3d.' + k, !!v) });
 
     // affichage
-    choix('affichage', 'qualite', 'Qualité graphique', 'Mobile et Portable pour un téléphone ou une console portable ; les autres pour une carte graphique.', text(KEYS.quality) || '', QUALITY, (v) => keep(KEYS.quality, v || null));
-    box('affichage', 'resolution', 'Résolution adaptative', 'Baisse un peu la finesse quand l’image ralentit', KEYS.scale, true);
-    box('affichage', 'images', 'Images par seconde', 'Affichées dans un coin de la vue', KEYS.stats, false);
-    if (road) box('affichage', 'creatures', 'Créatures fantastiques', 'Dinosaures, licornes, dragon', KEYS.creatures, true);
-    head('affichage', 'Caméra');
+    choix('affichage', 'qualite', trad('Qualité graphique'), trad('Mobile et Portable pour un téléphone ou une console portable ; les autres pour une carte graphique.'), text(KEYS.quality) || '', QUALITY, (v) => keep(KEYS.quality, v || null));
+    box('affichage', 'resolution', trad('Résolution adaptative'), trad('Baisse un peu la finesse quand l’image ralentit'), KEYS.scale, true);
+    box('affichage', 'images', trad('Images par seconde'), trad('Affichées dans un coin de la vue'), KEYS.stats, false);
+    if (road) box('affichage', 'creatures', trad('Créatures fantastiques'), trad('Dinosaures, licornes, dragon'), KEYS.creatures, true);
+    head('affichage', trad('Caméra'));
     const camKey = piste ? KEYS.camPiste : KEYS.camRoute, cam = parse(text(camKey)), cams = CAMERAS[piste ? 'piste' : 'route'];
-    choix('affichage', 'camera', 'Caméra', '', cams.some((c) => c[0] === cam.cam) ? cam.cam : 'chase', cams, (v) => keep(camKey, JSON.stringify(Object.assign(parse(text(camKey)), { cam: v }))));
-    oui('affichage', 'verrou', 'Verrouiller l’angle', 'Les gestes sur la vue ne bougent plus la caméra', cam.lock, (v) => keep(camKey, JSON.stringify(Object.assign(parse(text(camKey)), { lock: v }))));
+    choix('affichage', 'camera', trad('Caméra'), '', cams.some((c) => c[0] === cam.cam) ? cam.cam : 'chase', cams, (v) => keep(camKey, JSON.stringify(Object.assign(parse(text(camKey)), { cam: v }))));
+    oui('affichage', 'verrou', trad('Verrouiller l’angle'), trad('Les gestes sur la vue ne bougent plus la caméra'), cam.lock, (v) => keep(camKey, JSON.stringify(Object.assign(parse(text(camKey)), { lock: v }))));
     if (road) {
-      head('affichage', 'À l’écran pendant la course');
-      cases('affichage', 'elements', 'Éléments affichés', WIDGETS);
-      choix('affichage', 'distance', 'Distance', '', get('ui.hudDist', 'rest') === 'done' ? 'done' : 'rest', [['rest', 'Restante'], ['done', 'Parcourue']], (v) => set('ui.hudDist', v));
+      head('affichage', trad('À l’écran pendant la course'));
+      cases('affichage', 'elements', trad('Éléments affichés'), WIDGETS);
+      choix('affichage', 'distance', 'Distance', '', get('ui.hudDist', 'rest') === 'done' ? 'done' : 'rest', [['rest', trad('Restante')], ['done', trad('Parcourue')]], (v) => set('ui.hudDist', v));
     }
     head('affichage', 'Sensations');
-    if (road) cases('affichage', 'sensations', 'Sur le téléphone', FEEL.filter((f) => f.id !== 'vibe' || o.vibrate));
-    box('affichage', 'secousses', 'Secousses et vibrations', 'De la caméra et de la manette', KEYS.shake, true);
+    if (road) cases('affichage', 'sensations', trad('Sur le téléphone'), FEEL.filter((f) => f.id !== 'vibe' || o.vibrate));
+    box('affichage', 'secousses', trad('Secousses et vibrations'), trad('De la caméra et de la manette'), KEYS.shake, true);
 
     // pilotage
     if (road) {
       const steer = get('game.steer', 'auto') === 'manual' ? 'manual' : 'auto', aid = get('game.steerAid', '') || (o.phone ? 'light' : 'none'), A = PYR.handling.AIDS;
-      choix('pilotage', 'trajectoire', 'Trajectoire', steer === 'manual' ? 'Tu accélères, tu pilotes et tu freines ; le temps reste à ×1' : 'Le pilote prend les virages et freine pour toi ; tu donnes des ordres', steer, [['auto', 'Automatique'], ['manual', 'Manuelle']], (v) => set('game.steer', v));
-      choix('pilotage', 'aide', 'Aide au pilotage', `${(A.find((a) => a.id === aid) || A[0]).help}. Pour la trajectoire manuelle.`, aid, A.map((a) => [a.id, a.label]), (v) => set('game.steerAid', v));
-      oui('pilotage', 'garde', 'Rester sur la route', 'Freine tout seul avant un virage pris trop vite, et garde le vélo sur la chaussée. Pour la trajectoire manuelle.', get('game.roadGuard', false) === true, (v) => set('game.roadGuard', v));
+      choix('pilotage', 'trajectoire', trad('Trajectoire'), steer === 'manual' ? trad('Tu accélères, tu pilotes et tu freines ; le temps reste à ×1') : trad('Le pilote prend les virages et freine pour toi ; tu donnes des ordres'), steer, [['auto', trad('Automatique')], ['manual', trad('Manuelle')]], (v) => set('game.steer', v));
+      choix('pilotage', 'aide', trad('Aide au pilotage'), trad`${(A.find((a) => a.id === aid) || A[0]).help}. Pour la trajectoire manuelle.`, aid, A.map((a) => [a.id, a.label]), (v) => set('game.steerAid', v));
+      oui('pilotage', 'garde', trad('Rester sur la route'), trad('Freine tout seul avant un virage pris trop vite, et garde le vélo sur la chaussée. Pour la trajectoire manuelle.'), get('game.roadGuard', false) === true, (v) => set('game.roadGuard', v));
     }
-    if (o.phone && o.touch) oui('pilotage', 'inclinaison', 'Incliner le téléphone', piste ? 'Pour monter et descendre sur la piste' : 'Pour diriger, en trajectoire manuelle', tilt(), (v) => tilt(v));
+    if (o.phone && o.touch) oui('pilotage', 'inclinaison', trad('Incliner le téléphone'), piste ? trad('Pour monter et descendre sur la piste') : trad('Pour diriger, en trajectoire manuelle'), tilt(), (v) => tilt(v));
 
     // vitesse du temps
     const slow = PYR.slowdown, speeds = (l) => l.map((n) => [n, `×${n}`]), near = (n, l) => (l.includes(n) ? n : l[0]);
-    const real = o.trainer ? 'Sur home trainer, le temps reste réel' : '';
+    const real = o.trainer ? trad('Sur home trainer, le temps reste réel') : '';
     if (piste) {
       const m = pisteGet();
-      choix('temps', 'vitesse', 'Vitesse du temps', real, near(m.speed, PISTE_SPEEDS), speeds(PISTE_SPEEDS), (v) => pisteSet({ speed: v }));
-      oui('temps', 'ralentir', 'Ralentir quand ça compte', 'Retour à ×1 avant un sprint, à la sortie du derny, à l’arrivée ou quand on attaque', m.calm !== 0, (v) => pisteSet({ calm: v ? 1 : 0 }));
+      choix('temps', 'vitesse', trad('Vitesse du temps'), real, near(m.speed, PISTE_SPEEDS), speeds(PISTE_SPEEDS), (v) => pisteSet({ speed: v }));
+      oui('temps', 'ralentir', trad('Ralentir quand ça compte'), trad('Retour à ×1 avant un sprint, à la sortie du derny, à l’arrivée ou quand on attaque'), m.calm !== 0, (v) => pisteSet({ calm: v ? 1 : 0 }));
     } else {
       const g = get('game', {}), arcade = g.realism === 'arcade', key = arcade ? 'slowArcade' : 'slowSim', on = g[key] === undefined ? slow.defaults()[key] : !!g[key];
-      choix('temps', 'vitesse', 'Vitesse du temps', real, near(Number(get('game.timeScale', 5)), slow.SPEEDS), speeds(slow.SPEEDS), (v) => set('game.timeScale', v));
-      oui('temps', 'ralentir', 'Ralentir aux évènements', 'Quand le temps est accéléré : retour à ×1, ou pause', on, (v) => set('game.' + key, v));
+      choix('temps', 'vitesse', trad('Vitesse du temps'), real, near(Number(get('game.timeScale', 5)), slow.SPEEDS), speeds(slow.SPEEDS), (v) => set('game.timeScale', v));
+      oui('temps', 'ralentir', trad('Ralentir aux évènements'), trad('Quand le temps est accéléré : retour à ×1, ou pause'), on, (v) => set('game.' + key, v));
       if (on) for (const c of slow.CASES) choix('temps', 'cas-' + c.id, c.label, '', slow.setting(Object.assign(slow.defaults(), g), c.id).act, slow.ACTS.map((a) => [a.id, a.label]), (v) => set(`game.${c.key}Mode`, v));
     }
 
     // son
-    oui('son', 'son', 'Son', 'La course, le public, la nature', text(KEYS.mute) !== '1', (v) => keep(KEYS.mute, v ? null : '1'));
-    box('son', 'voix', 'Commentateurs', 'Les voix qui racontent la course', KEYS.voices, true);
+    oui('son', 'son', trad('Son'), trad('La course, le public, la nature'), text(KEYS.mute) !== '1', (v) => keep(KEYS.mute, v ? null : '1'));
+    box('son', 'voix', trad('Commentateurs'), trad('Les voix qui racontent la course'), KEYS.voices, true);
     return L;
   }
 

@@ -175,13 +175,13 @@
         status: 'ok',
         eleMissing: !!eleError || coords.some((c) => c[2] === null || c[2] === undefined),
       });
-      if (res.fallback === 'straight') PYR.dom.toast('Itinéraire introuvable (service indisponible ?) : tronçon tracé en ligne droite.', 'error');
-      else if (res.fallback === 'osrm') PYR.dom.toast('BRouter indisponible : tronçon calculé avec OSRM.');
-      if (eleError) PYR.dom.toast('Altitude indisponible pour une partie du parcours (service Open-Meteo injoignable).', 'error');
+      if (res.fallback === 'straight') PYR.dom.toast(trad('Itinéraire introuvable (service indisponible ?) : tronçon tracé en ligne droite.'), 'error');
+      else if (res.fallback === 'osrm') PYR.dom.toast(trad('BRouter indisponible : tronçon calculé avec OSRM.'));
+      if (eleError) PYR.dom.toast(trad('Altitude indisponible pour une partie du parcours (service Open-Meteo injoignable).'), 'error');
       store.emit('route-geometry');
     })().catch((e) => {
       console.error(e);
-      setStatus('Erreur de calcul du tronçon : ' + e.message, true);
+      setStatus(trad('Erreur de calcul du tronçon : ') + e.message, true);
     }).finally(() => {
       pending--;
       refreshStatus();
@@ -190,7 +190,7 @@
   }
 
   function refreshStatus() {
-    if (pending > 0) setStatus(`Calcul de l'itinéraire et de l'altitude… (${pending} tronçon${pending > 1 ? 's' : ''})`);
+    if (pending > 0) setStatus(trad`Calcul de l'itinéraire et de l'altitude… (${pending} tronçon${pending > 1 ? 's' : ''})`);
     else if (!status.error) setStatus('');
   }
 
@@ -298,14 +298,14 @@
 
     undo() {
       const h = history.pop();
-      if (!h) { PYR.dom.toast('Rien à annuler'); return; }
+      if (!h) { PYR.dom.toast(trad('Rien à annuler')); return; }
       future.push(current());
       restoreState(h);
     },
 
     redo() {
       const h = future.pop();
-      if (!h) { PYR.dom.toast('Rien à rétablir'); return; }
+      if (!h) { PYR.dom.toast(trad('Rien à rétablir')); return; }
       history.push(current());
       restoreState(h);
     },

@@ -11,13 +11,13 @@
 
   /** Rubriques : clé dans la bibliothèque, libellé. */
   const KINDS = {
-    route: { list: 'routes', label: 'Parcours' },
-    athlete: { list: 'athletes', label: 'Athlète' },
-    bike: { list: 'bikes', label: 'Vélo' },
-    outfit: { list: 'outfits', label: 'Tenue et position' },
+    route: { list: 'routes', label: trad('Parcours') },
+    athlete: { list: 'athletes', label: trad('Athlète') },
+    bike: { list: 'bikes', label: trad('Vélo') },
+    outfit: { list: 'outfits', label: trad('Tenue et position') },
     // entraînement (Entrainer/) : les séances du cycliste (engine/seance.js) et ses plans (engine/plan-entrainement.js)
-    workout: { list: 'workouts', label: 'Séance' },
-    plan: { list: 'plans', label: 'Plan d\'entraînement' },
+    workout: { list: 'workouts', label: trad('Séance') },
+    plan: { list: 'plans', label: trad('Plan d\'entraînement') },
   };
   /** Réglages du cycliste qui appartiennent à l'athlète (le reste du `rider` est la tenue et la position). */
   const OUTFIT_RIDER = ['position', 'helmet', 'clothing', 'glasses', 'socks', 'shave', 'outfitName'];
@@ -68,12 +68,12 @@
       for (const k of Object.keys(shop)) if (!BIKE_SHOP.includes(k)) shopRider[k] = shop[k];
       return { rider: pick(s.rider, OUTFIT_RIDER), shoes: s.bike ? s.bike.shoes : undefined, shop: shopRider };
     }
-    throw new Error('Rubrique inconnue : ' + kind);
+    throw new Error(trad('Rubrique inconnue : ') + kind);
   }
 
   /** Recopie `data` dans le projet `state` (modifié sur place, sans toucher au reste) et le renvoie. */
   function apply(kind, state, data) {
-    if (!isObj(state) || !isObj(data)) throw new Error('Élément invalide');
+    if (!isObj(state) || !isObj(data)) throw new Error(trad('Élément invalide'));
     const d = clone(data);
     if (kind === 'route') {
       for (const k of ROUTE_KEYS) if (d[k] !== undefined) state[k] = d[k];
@@ -94,7 +94,7 @@
       const shop = isObj(state.shop) ? state.shop : {};
       for (const k of Object.keys(shop)) if (!BIKE_SHOP.includes(k)) delete shop[k];
       state.shop = Object.assign(shop, d.shop);
-    } else throw new Error('Rubrique inconnue : ' + kind);
+    } else throw new Error(trad('Rubrique inconnue : ') + kind);
     return state;
   }
 
@@ -118,13 +118,13 @@
   /** Nom donné à un nouveau parcours : « Parcours du 19/10/2026 20:26:00 » (date et heure de sa création). */
   function defaultRouteName(now) {
     const d = new Date(now || Date.now()), p = (x) => String(x).padStart(2, '0');
-    return `Parcours du ${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+    return trad`Parcours du ${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
   }
 
   /** Nom donné à un nouvel athlète : « Athlète #20261019225932 » (année, mois, jour, heure, minute, seconde de sa création, collés). */
   function defaultAthleteName(now) {
     const d = new Date(now || Date.now()), p = (x) => String(x).padStart(2, '0');
-    return `Athlète #${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+    return trad`Athlète #${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
   }
 
   /** Remplace le parcours du projet `state` par un parcours vide et nommé (par défaut d'après la date et l'heure) : sprints, côtes, ravitaillements,
@@ -324,12 +324,12 @@
       const extras = [];
       const n = (a) => (Array.isArray(a) ? a.length : 0);
       const cps = n(data.checkpoints) && data.checkpoints.filter((c) => c && c.type !== 'finish').length;
-      if (cps) extras.push(cps + ' point' + (cps > 1 ? 's' : '') + ' en jeu');
+      if (cps) extras.push(cps + ' point' + (cps > 1 ? 's' : '') + trad(' en jeu'));
       if (n(data.feedZones)) extras.push(n(data.feedZones) + ' ravito' + (n(data.feedZones) > 1 ? 's' : ''));
-      if (data.weather && data.weather.enabled && (data.weather.snapshot || sky(data))) extras.push('météo');
-      if (n(data.surfaces)) extras.push('revêtements');
-      if (n(data.winds)) extras.push('vent');
-      return { title: fmt(km, 1) + ' km' + (up === null ? '' : ' · D+ ' + fmt(up) + ' m'), detail: extras.join(' · ') || 'Tracé seul' };
+      if (data.weather && data.weather.enabled && (data.weather.snapshot || sky(data))) extras.push(trad('météo'));
+      if (n(data.surfaces)) extras.push(trad('revêtements'));
+      if (n(data.winds)) extras.push(trad('vent'));
+      return { title: fmt(km, 1) + ' km' + (up === null ? '' : ' · D+ ' + fmt(up) + ' m'), detail: extras.join(' · ') || trad('Tracé seul') };
     }
     if (kind === 'athlete') {
       const r = data && data.rider;
@@ -339,7 +339,7 @@
       if (w) parts.push(fmt(w, 1) + ' kg');
       if (ftp) parts.push('FTP ' + fmt(ftp) + ' W');
       if (w && ftp) parts.push(fmt(ftp / w, 2) + ' W/kg');
-      return { title: r.name || 'Athlète sans nom', detail: parts.join(' · ') };
+      return { title: r.name || trad('Athlète sans nom'), detail: parts.join(' · ') };
     }
     if (kind === 'bike') {
       const b = data && data.bike;
@@ -348,7 +348,7 @@
       const frame = (C && shop.frame && C.get('frame', shop.frame)) ? C.get('frame', shop.frame).name : short(labelOf(P.FRAMES, b.frame));
       const wheels = (C && shop.wheels && C.get('wheels', shop.wheels)) ? C.get('wheels', shop.wheels).name : short(labelOf(P.WHEELS, b.wheels));
       const mass = Number(b.weight) + (Number(b.load) || 0);
-      return { title: [frame, wheels].filter(Boolean).join(' · ') || 'Vélo', detail: [mass ? fmt(mass, 1) + ' kg avec la charge' : '', short(labelOf(P.TIRES, b.tire))].filter(Boolean).join(' · ') };
+      return { title: [frame, wheels].filter(Boolean).join(' · ') || trad('Vélo'), detail: [mass ? fmt(mass, 1) + trad(' kg avec la charge') : '', short(labelOf(P.TIRES, b.tire))].filter(Boolean).join(' · ') };
     }
     if (kind === 'outfit') {
       const r = data && data.rider;
@@ -358,7 +358,7 @@
     return null;
   }
 
-  const WINDS = ['du nord', 'du nord-est', 'de l’est', 'du sud-est', 'du sud', 'du sud-ouest', 'de l’ouest', 'du nord-ouest'];
+  const WINDS = [trad('du nord'), trad('du nord-est'), trad('de l’est'), trad('du sud-est'), trad('du sud'), trad('du sud-ouest'), trad('de l’ouest'), trad('du nord-ouest')];
   /**
    * La météo par défaut d'un parcours : celle qu'on lui a écrite sur la page Parcours, ou celle relevée le jour de la course pour une étape du World Tour.
    * Des prévisions récupérées pour une date n'en sont pas une. Renvoie { own (écrite à la main), text }, ou null.
@@ -366,13 +366,13 @@
   function sky(data) {
     const w = data && data.weather;
     if (!w || !w.enabled) return null;
-    if (w.source !== 'custom') return w.snapshot && !w.fetchedFor ? { own: false, text: 'la météo du jour de la course' } : null;
+    if (w.source !== 'custom') return w.snapshot && !w.fetchedFor ? { own: false, text: trad('la météo du jour de la course') } : null;
     const c = w.custom || {}, b = c.baseWind || {}, list = (a) => (Array.isArray(a) ? a : []), n = (x) => Number(x) || 0;
     const T = [Number.isFinite(Number(c.baseT)) ? Number(c.baseT) : 20].concat(list(c.temp).map((p) => n(p.T))), rain = Math.max(n(c.baseRain), ...list(c.rain).map((p) => n(p.rain)));
     const some = list(data.winds), wind = Math.max(n(b.speed), ...some.map((p) => n(p.speed))), lo = Math.round(Math.min(...T)), hi = Math.round(Math.max(...T));
     const from = !some.length && wind > 0 ? ' ' + WINDS[Math.round((((n(b.dir) % 360) + 360) % 360) / 45) % 8] : '';
-    return { own: true, text: [lo === hi ? `${hi} °C` : `${lo} à ${hi} °C`, rain < 0.2 ? 'sec' : rain < 1 ? 'bruine' : rain < 3 ? 'pluie faible' : rain < 7 ? 'pluie' : 'forte pluie',
-      wind < 1 ? 'sans vent' : `vent${from} ${some.length ? 'jusqu’à ' : 'à '}${Math.round(wind)} km/h`].join(', ') };
+    return { own: true, text: [lo === hi ? `${hi} °C` : trad`${lo} à ${hi} °C`, rain < 0.2 ? trad('sec') : rain < 1 ? trad('bruine') : rain < 3 ? trad('pluie faible') : rain < 7 ? trad('pluie') : trad('forte pluie'),
+      wind < 1 ? trad('sans vent') : `vent${from} ${some.length ? trad('jusqu’à ') : trad('à ')}${Math.round(wind)} km/h`].join(', ') };
   }
 
   PYR.library = { sky, STORAGE_KEY, KINDS, empty, normalize, extract, apply, newAthlete, defaultRouteName, defaultAthleteName, startRoute, add, findByName, save, find, rename, remove, merge, summary, routeChains, routeLength, routeAscent, routeProfile };

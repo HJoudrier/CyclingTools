@@ -24,7 +24,7 @@
   const post = (m) => { if (W.el && W.el.contentWindow) W.el.contentWindow.postMessage(Object.assign({ pyr3d: 1 }, m), '*'); };
   const film = PYR.arrivalFilm((on) => post({ type: 'cmd', cmd: 'film', on }));
   function openView() {
-    W.el = D.h('iframe', { class: 'v3d-frame', title: 'Le vélodrome en 3D', src: `${PYR.root}VirtualRide3DRealiste/monde/index.html?pyr&piste=1${G.p.vr ? '&vr=1' : ''}`, allow: 'autoplay; fullscreen; xr-spatial-tracking; gamepad' });
+    W.el = D.h('iframe', { class: 'v3d-frame', title: trad('Le vélodrome en 3D'), src: `${PYR.root}VirtualRide3DRealiste/monde/index.html?pyr&piste=1${G.p.vr ? '&vr=1' : ''}`, allow: 'autoplay; fullscreen; xr-spatial-tracking; gamepad' });
     D.$('#vue').prepend(W.el);
   }
   function courseMessage() {
@@ -37,9 +37,9 @@
     const m = e.data;
     if (!m || m.pyr3d !== 1 || !W.el || e.source !== W.el.contentWindow) return;
     if (m.type === 'hello') { document.body.removeAttribute('data-h3-monde'); W.ready = false; if (W.course) { post(W.course); if (W.frame) post(W.frame); } post({ type: 'cmd', cmd: 'sound', on: W.sound }); }
-    else if (m.type === 'status') { W.vr = !!m.vr; W.cam = PYR.camMenu.read(m); H.cam(); if (m.state === 'error' && m.text) D.toast(`Vue 3D : ${String(m.text).slice(0, 160)}`, 'error'); if ((m.state === 'ready' || m.state === 'error') && !W.ready) { W.ready = true; begin(); } }
+    else if (m.type === 'status') { W.vr = !!m.vr; W.cam = PYR.camMenu.read(m); H.cam(); if (m.state === 'error' && m.text) D.toast(trad`Vue 3D : ${String(m.text).slice(0, 160)}`, 'error'); if ((m.state === 'ready' || m.state === 'error') && !W.ready) { W.ready = true; begin(); } }
     else if (m.type === 'toast' && typeof m.text === 'string') D.toast(m.sub ? `${m.text.slice(0, 120)} · ${String(m.sub).slice(0, 160)}` : m.text.slice(0, 120), null, 2200);
-    else if (m.type === 'celebration') D.toast(`Célébration : ${String(m.text).slice(0, 80)}`, null, 4000);
+    else if (m.type === 'celebration') D.toast(trad`Célébration : ${String(m.text).slice(0, 80)}`, null, 4000);
     else if (m.type === 'film') film.message(m);
     else if (m.type === 'settings' && !m.open) document.body.removeAttribute('data-h3-monde');
     else if (m.type === 'key' && typeof m.key === 'string' && m.key.length <= 20) T.onKey({ key: m.key, code: String(m.code || ''), shiftKey: !!m.shift, ctrlKey: !!m.ctrl, altKey: !!m.alt, metaKey: !!m.meta, target: document.body, preventDefault() {} });
@@ -74,10 +74,10 @@
     const Ro = PYR.rollout; G.cel = Ro.pick(memo.seen, Ro.CELEBRATIONS, Math.random);
     Y.mark(race); I.release(); I.recalibrate();
     H.show();
-    const rules = race.rules, say = { keirin: 'Six tours. Personne ne double le derny ; il sort à trois tours de la fin.', points: `${rules.laps} tours. Un sprint tous les dix tours : 5, 3, 2, 1 points, le double au dernier. Un tour pris : 20 points.`, scratch: `${rules.laps} tours. Le premier sur la ligne gagne, sauf si un autre a pris un tour.`,
-      tempo: `${rules.laps} tours. Dès le cinquième, un point au premier de chaque tour. Un tour pris : 20 points.`, elimination: 'Tous les deux tours, le dernier dont la roue arrière passe la ligne quitte la course.' }[rules.kind];
+    const rules = race.rules, say = { keirin: trad('Six tours. Personne ne double le derny ; il sort à trois tours de la fin.'), points: trad`${rules.laps} tours. Un sprint tous les dix tours : 5, 3, 2, 1 points, le double au dernier. Un tour pris : 20 points.`, scratch: trad`${rules.laps} tours. Le premier sur la ligne gagne, sauf si un autre a pris un tour.`,
+      tempo: trad`${rules.laps} tours. Dès le cinquième, un point au premier de chaque tour. Un tour pris : 20 points.`, elimination: trad('Tous les deux tours, le dernier dont la roue arrière passe la ligne quitte la course.') }[rules.kind];
     const [head, name] = G.M.title.split(' : ');
-    H.intro({ title: name ? name.replace(/^./, (x) => x.toUpperCase()) : head, over: name ? head.replace(/ (\d) \/ (\d)/, ', course $1 sur $2') : '', say, help: !memo.help });
+    H.intro({ title: name ? name.replace(/^./, (x) => x.toUpperCase()) : head, over: name ? head.replace(/ (\d) \/ (\d)/, trad(', course $1 sur $2')) : '', say, help: !memo.help });
     save({ help: 1 });
     if (G.vr) post({ type: 'cmd', cmd: 'dire', text: G.M.title, sub: say, ms: 5000 });
     post({ type: 'cmd', cmd: 'piste', ev: 'ola' });
@@ -136,7 +136,7 @@
     const c = I.read(dt), r = G.me, s = speed();
     r.ctl.u = c.u; r.ctl.brake = c.brake;
     if (!G.paused && Tac.cool(r, dt)) { r.ctl.mode = G.before; H.update(true); }
-    if (r.ctl.auto && (Math.abs(c.u) > 0.2 || (I.stick !== null && c.u)) && R.racing(r)) { r.ctl.auto = false; if (!memo.main) { save({ main: 1 }); D.toast(H.ACTIONS && document.body.dataset.race === 'phone' ? 'Tu tiens la ligne. « Ligne auto » la rend à ton coureur.' : 'Tu tiens la ligne. La touche V la rend à ton coureur.', null, 5000); } }
+    if (r.ctl.auto && (Math.abs(c.u) > 0.2 || (I.stick !== null && c.u)) && R.racing(r)) { r.ctl.auto = false; if (!memo.main) { save({ main: 1 }); D.toast(H.ACTIONS && document.body.dataset.race === 'phone' ? trad('Tu tiens la ligne. « Ligne auto » la rend à ton coureur.') : trad('Tu tiens la ligne. La touche V la rend à ton coureur.'), null, 5000); } }
     if (r.measured) { const w = power ? power.at(Date.now()) : 0; r.ctl.P = w === null ? 0 : w; }
     if (!G.paused && (G.vr || !H.upright())) {
       if (G.intro > 0) { G.intro -= dt; if (G.intro <= 0) H.closeCard(); }
@@ -168,32 +168,32 @@
     if (G.cel) save({ seen: G.cel.seen });
     M.close();
     const rk = Y.ranks(race), mine = rk.find((x) => x.r === me), kind = race.rules.kind, win = race.rules.tWin;
-    const where = mine.rank === 1 ? (M.event === 'omnium' && !M.done ? 'Tu gagnes cette course' : 'Victoire !') : `Tu finis ${Y.ORD(mine.rank, f)}`;
-    const clock = (x) => (x.r.out ? (x.r.out.why === 'tours' ? 'arrêt' : 'éliminé' + (f ? 'e' : '')) : x.rank === 1 ? PYR.util.fmtClock(Math.round(x.r.fin)) : x.laps < 0 ? Y.lapsText(x.laps) : `+${PYR.util.fmt(Math.max(0, x.r.fin - win), 2)} s`);
+    const where = mine.rank === 1 ? (M.event === 'omnium' && !M.done ? trad('Tu gagnes cette course') : trad('Victoire !')) : trad`Tu finis ${Y.ORD(mine.rank, f)}`;
+    const clock = (x) => (x.r.out ? (x.r.out.why === 'tours' ? trad('arrêt') : trad('éliminé') + (f ? 'e' : '')) : x.rank === 1 ? PYR.util.fmtClock(Math.round(x.r.fin)) : x.laps < 0 ? Y.lapsText(x.laps) : `+${PYR.util.fmt(Math.max(0, x.r.fin - win), 2)} s`);
     let title = where, say, cols, rows, buttons;
-    const st = me.stats, mean = st.n ? st.sumP / st.n : 0, info = `${Math.round(mean)} W de moyenne, ${Math.round(st.pMax)} W au plus fort, ${PYR.util.fmt(st.vMax * 3.6, 1)} km/h de pointe.`;
+    const st = me.stats, mean = st.n ? st.sumP / st.n : 0, info = trad`${Math.round(mean)} W de moyenne, ${Math.round(st.pMax)} W au plus fort, ${PYR.util.fmt(st.vMax * 3.6, 1)} km/h de pointe.`;
     if (M.event === 'omnium') {
       const at = M.standing.findIndex((x) => x.id === 'me') + 1;
-      if (M.done) title = at === 1 ? 'Tu gagnes l’omnium !' : `Omnium : ${Y.ORD(at, f)}`;
-      say = M.done ? info : `${Y.ORD(at, f).replace(/^./, (x) => x.toUpperCase())} au général après ${Y.nb(M.step, 'course')}. ${info}`;
-      cols = ['Scratch', 'Tempo', 'Élim.', 'Points'].slice(0, M.step).concat('Total');
+      if (M.done) title = at === 1 ? trad('Tu gagnes l’omnium !') : trad`Omnium : ${Y.ORD(at, f)}`;
+      say = M.done ? info : trad`${Y.ORD(at, f).replace(/^./, (x) => x.toUpperCase())} au général après ${Y.nb(M.step, 'course')}. ${info}`;
+      cols = ['Scratch', 'Tempo', trad('Élim.'), 'Points'].slice(0, M.step).concat('Total');
       rows = M.standing.map((x, i) => ({ rank: i + 1, name: x.name, nat: x.nat, me: x.id === 'me', cells: x.detail.map(String).concat(String(x.pts)) }));
-      if (!M.done) buttons = [[`Course suivante : ${R.KINDS[Q.OMNIUM[M.step]].name.toLowerCase()}`, go, true]];
+      if (!M.done) buttons = [[trad`Course suivante : ${R.KINDS[Q.OMNIUM[M.step]].name.toLowerCase()}`, go, true]];
     } else {
       const pts = kind === 'points' || kind === 'tempo';
       say = M.event === 'tournoi' && M.after ? `${M.after} ${info}` : info;
-      cols = pts ? ['Tours', 'Points'] : [kind === 'elimination' ? '' : 'Temps'];
-      rows = rk.map((x) => ({ rank: x.rank, name: x.r.name, nat: x.r.nat, me: x.r === me, cells: pts ? [x.r.out ? 'arrêt' : Y.lapsText(x.laps), String(x.pts)] : [kind === 'elimination' ? (x.r.out ? 'éliminé' + (f ? 'e' : '') : x.rank === 1 ? 'vainqueur' : '') : clock(x)] }));
-      if (M.event === 'tournoi' && !M.done) buttons = [['Tour suivant', go, true]];
+      cols = pts ? [trad('Tours'), 'Points'] : [kind === 'elimination' ? '' : trad('Temps')];
+      rows = rk.map((x) => ({ rank: x.rank, name: x.r.name, nat: x.r.nat, me: x.r === me, cells: pts ? [x.r.out ? trad('arrêt') : Y.lapsText(x.laps), String(x.pts)] : [kind === 'elimination' ? (x.r.out ? trad('éliminé') + (f ? 'e' : '') : x.rank === 1 ? trad('vainqueur') : '') : clock(x)] }));
+      if (M.event === 'tournoi' && !M.done) buttons = [[trad('Tour suivant'), go, true]];
     }
-    if (!buttons) buttons = [[M.event === 'tournoi' || M.event === 'omnium' ? 'Recommencer' : 'Refaire une course', restart, true], ['Changer d’épreuve', quit]];
-    else buttons.push(['Quitter', quit]);
+    if (!buttons) buttons = [[M.event === 'tournoi' || M.event === 'omnium' ? trad('Recommencer') : trad('Refaire une course'), restart, true], [trad('Changer d’épreuve'), quit]];
+    else buttons.push([trad('Quitter'), quit]);
     H.closeCard();
     H.result({ title, say: `${G.M.title}. ${say}`, cols, rows, buttons, event: q.event });
-    if (G.vr) post({ type: 'cmd', cmd: 'dire', text: title, sub: `Appuie sur A : ${buttons[0][0].toLowerCase()}`, ms: 20000 });
+    if (G.vr) post({ type: 'cmd', cmd: 'dire', text: title, sub: trad`Appuie sur A : ${buttons[0][0].toLowerCase()}`, ms: 20000 });
   }
   /** Course suivante de l'omnium ou du tournoi. */
-  function go() { H.closeCard(); if (!next()) { D.toast('Le concours est terminé.'); restart(); } }
+  function go() { H.closeCard(); if (!next()) { D.toast(trad('Le concours est terminé.')); restart(); } }
   function restart() { G.seed = 1 + Math.floor(Math.random() * 1e6); H.closeCard(); setup(); const key = W.course && W.course.key; W.course = Object.assign(courseMessage(), { key }); next(); }
   /** Rend la main à l'écran de jeu : « Ta course », ou sa page des réglages (where : 'reglages'). */
   function quit(where) {
@@ -216,8 +216,8 @@
       const c = G.me.ctl, on = c.mode === 'sprint';
       if (!on) {
         G.before = c.mode === 'attaque' ? 'seuil' : c.mode;
-        if (G.race.derny && G.race.derny.on && G.warned !== G.race) { G.warned = G.race; D.toast('On ne double pas le derny : garde tes forces.', null, 2500); }
-        else if (!memo.tap) { save({ tap: 1 }); D.toast(`Tapote Sprint${document.body.dataset.race === 'phone' ? '' : ' (touche 7)'} pour monter et garder l’effort : il retombe dès que tu arrêtes.`, null, 6000); }
+        if (G.race.derny && G.race.derny.on && G.warned !== G.race) { G.warned = G.race; D.toast(trad('On ne double pas le derny : garde tes forces.'), null, 2500); }
+        else if (!memo.tap) { save({ tap: 1 }); D.toast(trad`Tapote Sprint${document.body.dataset.race === 'phone' ? '' : trad(' (touche 7)')} pour monter et garder l’effort : il retombe dès que tu arrêtes.`, null, 6000); }
       }
       Tac.tap(G.me); H.update(true);
     },
@@ -237,7 +237,7 @@
       else if (k === 'Escape') H.menu();
       else if (k === ' ') T.pause();
       else if (up === 'C') PYR.view3d.command('camera');
-      else if (up === 'V') { T.setAuto(!T.auto()); D.toast(T.auto() ? 'Ligne auto' : 'Tu tiens la ligne'); H.update(true); }
+      else if (up === 'V') { T.setAuto(!T.auto()); D.toast(T.auto() ? trad('Ligne auto') : trad('Tu tiens la ligne')); H.update(true); }
       else if (up === 'P') H.toggle('rank');
       else if (k === '+' || k === '=') T.setSpeed(SPEEDS[Math.min(SPEEDS.length - 1, SPEEDS.indexOf(G.base) + 1)]);
       else if (k === '-') T.setSpeed(SPEEDS[Math.max(0, SPEEDS.indexOf(G.base) - 1)]);
@@ -251,7 +251,7 @@
   };
   /** Manette et manettes VR (steer-input.js, PAD_ACTIONS). */
   const PAD = { follow: () => T.act('roue'), moveup: () => T.act('remonter'), front: () => T.act('seuil'), attack: () => T.act('attaque'), cover: () => T.act('remonter'), accel: () => T.tap(), eat: () => T.act('recup'), relay: () => T.act('recup'), up: () => T.nudge(5), down: () => T.nudge(-5),
-    steer: () => T.setAuto(!T.auto()), camera: () => PYR.view3d.command('camera'), menu: () => H.menu(), prev: () => T.setSpeed(SPEEDS[Math.max(0, SPEEDS.indexOf(G.base) - 1)]), next: () => T.setSpeed(SPEEDS[Math.min(SPEEDS.length - 1, SPEEDS.indexOf(G.base) + 1)]), 'pad-on': () => D.toast('Manette : stick gauche, monter ou descendre ; stick droit, effort ; RT à tapoter, sprint ; LT, retenir.', null, 6000) };
+    steer: () => T.setAuto(!T.auto()), camera: () => PYR.view3d.command('camera'), menu: () => H.menu(), prev: () => T.setSpeed(SPEEDS[Math.max(0, SPEEDS.indexOf(G.base) - 1)]), next: () => T.setSpeed(SPEEDS[Math.min(SPEEDS.length - 1, SPEEDS.indexOf(G.base) + 1)]), 'pad-on': () => D.toast(trad('Manette : stick gauche, monter ou descendre ; stick droit, effort ; RT à tapoter, sprint ; LT, retenir.'), null, 6000) };
   const EFFORT = new Set(['follow', 'moveup', 'front', 'attack', 'cover', 'accel', 'eat', 'relay', 'up', 'down']);
   function onAction(act) {
     if (!G.race || !PAD[act]) return;
@@ -269,7 +269,7 @@
     H.init(T);
     if (G.p.source === 'trainer') {
       const host = P.host(); Sx = (host && host.sensors) || Sx; power = PYR.presence.createPowerFeed();
-      const lost = (s) => { if (s === 'lost') D.toast('Home trainer perdu : relie-le depuis l’écran de jeu.', 'error'); if (s === 'on' && Sx.power.device) Sx.trainer.attach(Sx.power.device).catch(() => {}); };
+      const lost = (s) => { if (s === 'lost') D.toast(trad('Home trainer perdu : relie-le depuis l’écran de jeu.'), 'error'); if (s === 'on' && Sx.power.device) Sx.trainer.attach(Sx.power.device).catch(() => {}); };
       Sx.power.listen((v, ts) => { if (v && Number.isFinite(v.w)) power.push(v.w, ts || Date.now()); }, lost);
     }
     setup();

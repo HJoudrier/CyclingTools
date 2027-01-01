@@ -39,7 +39,7 @@
     const b = document.createElement('button');
     p.id = p.id || 'aide-' + (n += 1); p.classList.add('long');
     b.type = 'button'; b.className = 'suite'; b.setAttribute('aria-controls', p.id);
-    const set = (open) => { p.classList.toggle('ouvert', open); b.textContent = open ? 'Replier' : 'Lire la suite'; b.setAttribute('aria-expanded', String(open)); };
+    const set = (open) => { p.classList.toggle('ouvert', open); b.textContent = open ? trad('Replier') : trad('Lire la suite'); b.setAttribute('aria-expanded', String(open)); };
     b.addEventListener('click', () => set(!p.classList.contains('ouvert')));
     p.addEventListener('focusin', () => set(true));          // un lien caché dans la suite, atteint au clavier
     set(false); p.after(b);
@@ -60,7 +60,7 @@
     const ids = el.dataset.vue.split(' ');
     for (let n = el; n && (n === el || !n.dataset.vue); n = n.nextElementSibling) parts.push([n, ids]);
   }
-  bar.className = 'vues'; bar.setAttribute('aria-label', 'Vues de la page');
+  bar.className = 'vues'; bar.setAttribute('aria-label', trad('Vues de la page'));
   let cur = '';
   const of = (el) => { let v = null; for (const [n, ids] of parts) if (ids[0] !== '*' && n.contains(el)) v = ids; return v; };      // la plus proche : la dernière du document
   function show(id) {

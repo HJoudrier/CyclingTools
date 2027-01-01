@@ -115,7 +115,7 @@
       setBody(nodes) { D.clear(content); for (const n of [].concat(nodes || [])) if (n) content.appendChild(n); },
       setActions(list) {
         D.clear(bar);
-        for (const a of list || [{ label: 'Fermer' }]) {
+        for (const a of list || [{ label: trad('Fermer') }]) {
           const b = D.h('button', { class: 'btn' + (a.primary ? ' primary' : '') + (a.danger ? ' danger' : ''), type: 'button' }, a.label);
           b.addEventListener('click', async () => {
             if (!a.onClick) { api.close(); return; }

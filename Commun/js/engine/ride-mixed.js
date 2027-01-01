@@ -158,7 +158,7 @@
    */
   function board(m, sess, t) {
     const x = tau(m, t), sMe = sess.s;
-    const rows = [{ id: ME, name: 'Toi', color: null, s: sMe, me: true, dt: 0, dm: 0 }];
+    const rows = [{ id: ME, name: trad('Toi'), color: null, s: sMe, me: true, dt: 0, dm: 0 }];
     for (const r of m.race.riders) {
       const s = m.t0 === null ? 0 : (r.finished && x >= r.time ? m.length : posAt(r.trace.s, x));
       let dt = 0;
@@ -182,7 +182,7 @@
 
   /** Noms et couleurs, par identifiant. */
   function names(m) {
-    const map = new Map([[ME, { name: 'Toi', color: null }]]);
+    const map = new Map([[ME, { name: trad('Toi'), color: null }]]);
     for (const r of m.race.riders) map.set(r.id, { name: r.name, color: r.color });
     return map;
   }

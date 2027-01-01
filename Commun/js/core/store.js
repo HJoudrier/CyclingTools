@@ -162,7 +162,7 @@
         const now = Date.now();
         if (PYR.dom && PYR.dom.toast && now - (this._warnedAt || 0) > 60000) {      // au plus un message par minute
           this._warnedAt = now;
-          PYR.dom.toast(e && (e.name === 'QuotaExceededError' || e.code === 22 || e.code === 1014) ? 'Sauvegarde impossible : l\'espace de stockage du navigateur est plein (parcours très long ?).' : 'Sauvegarde locale impossible.', 'error');
+          PYR.dom.toast(e && (e.name === 'QuotaExceededError' || e.code === 22 || e.code === 1014) ? trad('Sauvegarde impossible : l\'espace de stockage du navigateur est plein (parcours très long ?).') : trad('Sauvegarde locale impossible.'), 'error');
         }
       }
     },
@@ -189,7 +189,7 @@
     },
 
     importProject(obj) {
-      if (!obj || typeof obj !== 'object' || !obj.route) throw new Error('Fichier de projet invalide');
+      if (!obj || typeof obj !== 'object' || !obj.route) throw new Error(trad('Fichier de projet invalide'));
       this.state = sanitize(merge(defaults(), upgrade(obj)));
       this.plan = null;
       this.saveNow();
@@ -199,7 +199,7 @@
      *  les revêtements, le vent, la météo et la largeur de route du projet (ce qui manque repart des valeurs par défaut), champs vérifiés comme
      *  à l'ouverture ; le cycliste, l'équipement et les réglages sont conservés. */
     importRoute(data) {
-      if (!data || typeof data !== 'object' || !data.route) throw new Error('Fichier de parcours invalide');
+      if (!data || typeof data !== 'object' || !data.route) throw new Error(trad('Fichier de parcours invalide'));
       const s = serialize(this.state);
       PYR.library.startRoute(s);
       PYR.library.apply('route', s, data);
@@ -218,7 +218,7 @@
     /** Charge un profil exporté (ou le cycliste d'un projet complet) : champs vérifiés, le reste du projet est conservé, tenue et position comprises. Renvoie le profil retenu. */
     importRider(obj) {
       const src = obj && typeof obj === 'object' && obj.rider && typeof obj.rider === 'object' ? obj.rider : null;
-      if (!src || obj.kind === 'challenge') throw new Error('Fichier de profil invalide');
+      if (!src || obj.kind === 'challenge') throw new Error(trad('Fichier de profil invalide'));
       const rider = cleanRider(src);
       for (const k of EQUIPMENT_KEYS) { if (this.state.rider[k] === undefined) delete rider[k]; else rider[k] = this.state.rider[k]; }
       this.state.rider = rider;

@@ -46,7 +46,7 @@
       $('#sel-keep').addEventListener('click', () => {
         const { a, b } = selection || {};
         T.cancelSelection();
-        if (PYR.routeModel.keep(a, b)) { D.toast('Le parcours va du début à la fin de cette zone. Annuler rend le reste.'); setTimeout(() => PYR.map.fit(), 50); } else D.toast(PYR.routeModel.pending ? 'La route se calcule encore : réessaie dans un instant.' : 'Zone trop courte : 100 m au moins.', 'error');
+        if (PYR.routeModel.keep(a, b)) { D.toast(trad('Le parcours va du début à la fin de cette zone. Annuler rend le reste.')); setTimeout(() => PYR.map.fit(), 50); } else D.toast(PYR.routeModel.pending ? trad('La route se calcule encore : réessaie dans un instant.') : trad('Zone trop courte : 100 m au moins.'), 'error');
       });
       $('#sel-add-wind').addEventListener('click', () => { if (selection) T.addWind(selection.a / 1000, selection.b / 1000); T.cancelSelection(); });
       $('#sel-add-sprint').addEventListener('click', () => { if (selection) T.addSprint(selection.b / 1000); T.cancelSelection(); });
@@ -58,7 +58,7 @@
       $('#btn-add-kom').addEventListener('click', () => T.autoKom());
       $('#btn-add-feed').addEventListener('click', () => {
         const L = store.profile ? store.profile.length / 1000 : 0;
-        if (!L) { D.toast('Trace d\'abord un parcours', 'error'); return; }
+        if (!L) { D.toast(trad('Trace d\'abord un parcours'), 'error'); return; }
         const mid = L / 2;
         T.addFeed(Math.max(0, mid - PYR.feed.ZONE_LEN / 2000), Math.min(L, mid + PYR.feed.ZONE_LEN / 2000));
       });
@@ -69,7 +69,7 @@
         T.addSurface(0, Math.min(L, 1));
       });
       $('#btn-add-surface-all').addEventListener('click', () => {
-        if (!store.profile) { D.toast('Trace d\'abord un parcours', 'error'); return; }
+        if (!store.profile) { D.toast(trad('Trace d\'abord un parcours'), 'error'); return; }
         T.addSurface(0, +(store.profile.length / 1000).toFixed(3), true);
       });
       $('#btn-add-width').addEventListener('click', () => {
@@ -119,7 +119,7 @@
       const showName = () => {
         const r = store.state.route, name = r.name || '';
         if (document.activeElement !== nameIn) nameIn.value = name;
-        title.textContent = name || (r.waypoints.length || r.fixed ? 'Parcours sans nom' : 'Nouveau parcours');
+        title.textContent = name || (r.waypoints.length || r.fixed ? trad('Parcours sans nom') : trad('Nouveau parcours'));
         title.classList.toggle('unnamed', !name);
       };
       const edit = (on) => { nameIn.hidden = !on; title.hidden = on; pen.hidden = on; };
@@ -141,7 +141,7 @@
       $('#btn-save-lib').addEventListener('click', () => {
         if (PYR.routeDraft && PYR.routeDraft.on) { PYR.routeDraft.save(); return; }      // ouvert par l'éditeur : le parcours s'enregistre à sa place
         const Lib = PYR.library, p = store.profile;
-        if (!p) { D.toast('Aucun parcours à enregistrer', 'error'); return; }
+        if (!p) { D.toast(trad('Aucun parcours à enregistrer'), 'error'); return; }
         if (!store.state.route.name.trim()) { store.state.route.name = Lib.defaultRouteName(); showName(); store.save(); }
         const name = store.state.route.name.trim();
         try {
@@ -150,12 +150,12 @@
           const lib = Lib.normalize(raw), data = Lib.extract('route', JSON.parse(store.exportProject()));
           let r = Lib.save(lib, 'route', name, data);
           if (r.exists) {
-            if (!confirm(`Un parcours nommé « ${r.exists.name} » existe déjà dans ta bibliothèque. Veux-tu vraiment l'écraser ?`)) return;
+            if (!confirm(trad`Un parcours nommé « ${r.exists.name} » existe déjà dans ta bibliothèque. Veux-tu vraiment l'écraser ?`)) return;
             r = Lib.save(lib, 'route', name, data, Date.now(), true);
           }
           PYR.kv.setItem(Lib.STORAGE_KEY, JSON.stringify(lib));
-          D.toast(`« ${r.item.name} » ${r.replaced ? 'mis à jour dans' : 'enregistré dans'} ta bibliothèque.`);
-        } catch (e) { D.toast('Enregistrement impossible : stockage du navigateur indisponible.', 'error'); }
+          D.toast(trad`« ${r.item.name} » ${r.replaced ? trad('mis à jour dans') : trad('enregistré dans')} ta bibliothèque.`);
+        } catch (e) { D.toast(trad('Enregistrement impossible : stockage du navigateur indisponible.'), 'error'); }
       });
 
       // import : une simple trace, ou un parcours complet exporté par PaceYourRide (reconnu à son extension)
@@ -168,7 +168,7 @@
           const full = PYR.routeFile.restore(parsed);
           if (full) { T.importFull(full); return; }
           PYR.routeModel.importGpx(parsed);
-          D.toast(`GPX importé : ${parsed.points.length} points${parsed.hasEle ? '' : ' (altitude récupérée en ligne)'}.`);
+          D.toast(trad`GPX importé : ${parsed.points.length} points${parsed.hasEle ? '' : trad(' (altitude récupérée en ligne)')}.`);
           setTimeout(() => PYR.map.fit(), 50);
         } catch (err) { D.toast(err.message, 'error'); }
       });
@@ -207,7 +207,7 @@
       };
       const setMode = (id) => { RM.setMode(id); showMode(); };
       for (const m of PYR.services.ROUTING_MODES) {
-        seg.appendChild(h('button', { type: 'button', role: 'radio', class: 'tool', 'data-mode': m.id, title: `Nouveaux tronçons : ${m.label.toLowerCase()}`, onclick: () => setMode(m.id) }, m.short));
+        seg.appendChild(h('button', { type: 'button', role: 'radio', class: 'tool', 'data-mode': m.id, title: trad`Nouveaux tronçons : ${m.label.toLowerCase()}`, onclick: () => setMode(m.id) }, m.short));
       }
       D.fillSelect(pick, PYR.services.ROUTING_MODES.map((m) => ({ id: m.id, label: m.short })), store.state.route.mode);
       pick.addEventListener('change', () => setMode(pick.value));
@@ -219,7 +219,7 @@
       $('#btn-reverse').addEventListener('click', () => RM.reverse());
       $('#btn-fit').addEventListener('click', () => PYR.map.fit());
       $('#btn-here').addEventListener('click', () => {
-        const no = () => D.toast('Position refusée ou introuvable. Cherche plutôt ta ville.', 'error');
+        const no = () => D.toast(trad('Position refusée ou introuvable. Cherche plutôt ta ville.'), 'error');
         if (!navigator.geolocation) { no(); return; }
         navigator.geolocation.getCurrentPosition((g) => PYR.map.map.setView([g.coords.latitude, g.coords.longitude], 14), no, { timeout: 10000, maximumAge: 60000 });
       });
@@ -227,7 +227,7 @@
       $('#map').addEventListener('pointerdown', () => $('#map').classList.remove('clavier'));
       $('#map').addEventListener('keydown', (e) => { $('#map').classList.add('clavier'); if (e.key === 'Enter' && e.target === $('#map') && PYR.map.drawEnabled) { e.preventDefault(); RM.add(PYR.map.map.getCenter()); } });
       $('#btn-clear').addEventListener('click', () => {
-        if (!store.state.route.waypoints.length || confirm('Effacer tout le parcours ?')) PYR.routeModel.clear();
+        if (!store.state.route.waypoints.length || confirm(trad('Effacer tout le parcours ?'))) PYR.routeModel.clear();
       });
       // Ctrl+Z annule, Ctrl+Y (ou Ctrl+Maj+Z) rétablit, sur la page Parcours et hors des champs de saisie
       document.addEventListener('keydown', (e) => {
@@ -262,11 +262,11 @@
         if (!q) return;
         D.clear(results);
         results.hidden = false;
-        results.appendChild(h('li', null, 'Recherche…'));
+        results.appendChild(h('li', null, trad('Recherche…')));
         try {
           const list = await PYR.services.geocode(q);
           D.clear(results);
-          if (!list.length) results.appendChild(h('li', null, 'Aucun résultat'));
+          if (!list.length) results.appendChild(h('li', null, trad('Aucun résultat')));
           for (const r of list) {
             const li = h('li', { tabindex: 0 }, r.label, r.sub ? h('small', null, r.sub) : null);
             const go = () => { PYR.map.map.setView([r.lat, r.lng], 13); input.value = r.label; close(); input.blur(); };
@@ -276,7 +276,7 @@
           }
         } catch (err) {
           D.clear(results);
-          results.appendChild(h('li', null, 'Recherche indisponible (connexion ?)'));
+          results.appendChild(h('li', null, trad('Recherche indisponible (connexion ?)')));
         }
       });
       input.addEventListener('keydown', (e) => {
@@ -293,37 +293,37 @@
     /** Nom de fichier tiré du nom du parcours : « Tour du lac » → « tour-du-lac ». */
     fileBase() {
       const slug = String(store.state.route.name || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-      return slug.slice(0, 50) || 'parcours';
+      return slug.slice(0, 50) || trad('parcours');
     },
 
     /** Trace seule (profil rééchantillonné tous les ~10 m), pour un compteur ou une autre appli. */
     exportTrace() {
       const p = store.profile;
-      if (!p) { D.toast('Aucun parcours à exporter', 'error'); return; }
-      D.download(`${T.fileBase()}.gpx`, PYR.services.toGpx(store.state.route.name || 'Parcours Wattlas', p.lat, p.lng, p.ele, p.n), 'application/gpx+xml');
+      if (!p) { D.toast(trad('Aucun parcours à exporter'), 'error'); return; }
+      D.download(`${T.fileBase()}.gpx`, PYR.services.toGpx(store.state.route.name || trad('Parcours Wattlas'), p.lat, p.lng, p.ele, p.n), 'application/gpx+xml');
     },
 
     /** Parcours complet : GPX enrichi des sprints, côtes, ravitaillements, portions et de la météo (Commun/js/core/route-file.js). */
     exportRoute() {
       const p = store.profile;
-      if (!p) { D.toast(PYR.routeModel.pending ? 'Le tracé est en cours de calcul : réessaie dans un instant.' : 'Aucun parcours à exporter', 'error'); return; }
+      if (!p) { D.toast(PYR.routeModel.pending ? trad('Le tracé est en cours de calcul : réessaie dans un instant.') : trad('Aucun parcours à exporter'), 'error'); return; }
       try {
         D.download(`${T.fileBase()}.pyr-parcours.gpx`, PYR.routeFile.build(store.state, p), 'application/gpx+xml');
         const what = PYR.routeFile.summary(store.state);
-        D.toast(`Parcours complet exporté${what ? ` : ${what}` : ''}.`);
+        D.toast(trad`Parcours complet exporté${what ? ` : ${what}` : ''}.`);
       } catch (err) { D.toast(err.message, 'error'); }
     },
 
     /** Charge un parcours complet lu d'un GPX enrichi : il remplace celui du projet, puis la page se recharge. */
     importFull(data) {
-      const cur = store.state.route, name = data.route.name || 'sans nom';
-      if ((cur.waypoints.length || cur.fixed) && !confirm(`Remplacer le parcours « ${cur.name || 'sans nom'} » par « ${name} », avec ses sprints, côtes, ravitaillements, portions et sa météo ?`)) return;
+      const cur = store.state.route, name = data.route.name || trad('sans nom');
+      if ((cur.waypoints.length || cur.fixed) && !confirm(trad`Remplacer le parcours « ${cur.name || trad('sans nom')} » par « ${name} », avec ses sprints, côtes, ravitaillements, portions et sa météo ?`)) return;
       store.state.ui.center = null;      // au rechargement, la carte se centre sur le nouveau parcours
       store.state.ui.zoom = null;
       store.importRoute(data);
       if (PYR.routeDraft && PYR.routeDraft.on) PYR.routeDraft.reload();
       const what = PYR.routeFile.summary(data);
-      D.flash(`Parcours « ${name} » importé${what ? ` : ${what}` : ''}.`);
+      D.flash(trad`Parcours « ${name} » importé${what ? ` : ${what}` : ''}.`);
       location.reload();
     },
 
@@ -351,12 +351,12 @@
       const keyStat = (cls, label, value, unit) => key.appendChild(h('span', { class: 'rh-stat ' + cls },
         h('span', { class: 'rh-label' }, label), h('strong', null, value), h('em', null, unit)));
       if (PYR.routeDraft && PYR.routeDraft.on) {      // la phrase du jeu et de l'Éditeur
-        key.append(p ? `${U.fmt(p.stats.length / 1000, 1)} km, ${U.fmt(p.stats.up, 0)} m à grimper, ${U.fmt(p.stats.down, 0)} m à descendre.` : wps ? 'Touche la carte pour poser la suite.' : 'Touche la carte pour poser le départ.');
+        key.append(p ? trad`${U.fmt(p.stats.length / 1000, 1)} km, ${U.fmt(p.stats.up, 0)} m à grimper, ${U.fmt(p.stats.down, 0)} m à descendre.` : wps ? trad('Touche la carte pour poser la suite.') : trad('Touche la carte pour poser le départ.'));
         if (!p) return;
       } else if (!p) {
         keyStat('dist', 'Distance', '–', 'km'); keyStat('up', 'D+', '–', 'm'); keyStat('down', 'D−', '–', 'm');
         key.classList.add('empty');
-        el.appendChild(D.stat('Points de passage', String(wps)));
+        el.appendChild(D.stat(trad('Points de passage'), String(wps)));
         return;
       }
       key.classList.remove('empty');
@@ -366,24 +366,24 @@
         keyStat('up', 'D+', U.fmt(s.up, 0), 'm');
         keyStat('down', 'D−', U.fmt(s.down, 0), 'm');
       }
-      el.appendChild(D.stat('Altitude max', U.fmt(s.emax, 0), 'm'));
-      el.appendChild(D.stat('Altitude min', U.fmt(s.emin, 0), 'm'));
-      el.appendChild(D.stat('Pente max (100 m)', U.fmt(s.gmax * 100, 1), '%'));
-      el.appendChild(D.stat('Descente max', U.fmt(-s.gmin * 100, 1), '%'));
-      el.appendChild(D.stat('Points de passage', String(wps)));
-      if (p.eleMissing) extra.appendChild(h('div', { class: 'note warn' }, 'Altitude indisponible pour tout ou partie du parcours : le profil y est interpolé (vérifie ta connexion, ou importe un GPX avec altitude).'));
+      el.appendChild(D.stat(trad('Altitude max'), U.fmt(s.emax, 0), 'm'));
+      el.appendChild(D.stat(trad('Altitude min'), U.fmt(s.emin, 0), 'm'));
+      el.appendChild(D.stat(trad('Pente max (100 m)'), U.fmt(s.gmax * 100, 1), '%'));
+      el.appendChild(D.stat(trad('Descente max'), U.fmt(-s.gmin * 100, 1), '%'));
+      el.appendChild(D.stat(trad('Points de passage'), String(wps)));
+      if (p.eleMissing) extra.appendChild(h('div', { class: 'note warn' }, trad('Altitude indisponible pour tout ou partie du parcours : le profil y est interpolé (vérifie ta connexion, ou importe un GPX avec altitude).')));
       if (p.climbs && p.climbs.length) {
         // les plus dures d'abord (indice FIETS), puis dans l'ordre du parcours
         const shown = p.climbs.slice().sort((a, b) => b.fiets - a.fiets).slice(0, 8).sort((a, b) => a.start - b.start);
-        const list = h('div', { class: 'note' }, h('strong', null, `Montées principales (${p.climbs.length})`));
+        const list = h('div', { class: 'note' }, h('strong', null, trad`Montées principales (${p.climbs.length})`));
         for (const c of shown) {
           const cat = c.cat ? PYR.classif.catOf(c.cat) : null;
           list.appendChild(h('div', null,
             cat ? PYR.classifView.cpBadge({ type: 'kom', cat: c.cat }) : null, cat ? ' ' : '',
-            `km ${U.fmt(c.start / 1000, 1)} → ${U.fmt(c.end / 1000, 1)} : ${U.fmt(c.len / 1000, 1)} km à ${U.fmt(c.grade * 100, 1)} % (+${U.fmt(c.gain, 0)} m)`,
-            cat ? ` · ${cat.name}` : ' · non classée'));
+            trad`km ${U.fmt(c.start / 1000, 1)} → ${U.fmt(c.end / 1000, 1)} : ${U.fmt(c.len / 1000, 1)} km à ${U.fmt(c.grade * 100, 1)} % (+${U.fmt(c.gain, 0)} m)`,
+            cat ? ` · ${cat.name}` : trad(' · non classée')));
         }
-        list.appendChild(h('div', { class: 'hint' }, 'Catégories du grand prix de la montagne (mode jeu), de la 4ᵉ à « hors catégorie », selon la longueur, la pente et l\'altitude.'));
+        list.appendChild(h('div', { class: 'hint' }, trad('Catégories du grand prix de la montagne (mode jeu), de la 4ᵉ à « hors catégorie », selon la longueur, la pente et l\'altitude.')));
         extra.appendChild(list);
       }
     },
@@ -409,17 +409,17 @@
       const status = $('#surface-detect-status');
       const say = (m) => { if (status) status.textContent = m; };
       if (detecting) { detecting.abort(); return; }
-      if (!p) { D.toast('Trace d\'abord un parcours', 'error'); return; }
-      if (store.state.surfaces.length && !confirm('Remplacer les portions de revêtement existantes par celles d\'OpenStreetMap ?')) return;
+      if (!p) { D.toast(trad('Trace d\'abord un parcours'), 'error'); return; }
+      if (store.state.surfaces.length && !confirm(trad('Remplacer les portions de revêtement existantes par celles d\'OpenStreetMap ?'))) return;
       const ctrl = detecting = new AbortController();
       const btns = ['#btn-detect-surfaces', '#btn-detect-surfaces-2'].map((id) => $(id));
       const busy = (on) => btns.forEach((b) => { b.classList.toggle('busy', on); b.setAttribute('aria-busy', String(on)); });
       btns.forEach((b) => { if (!b.dataset.title) b.dataset.title = b.title; });
       busy(true);
-      const start = 'Lecture des revêtements dans OpenStreetMap… (un nouveau clic annule)';
-      say(start); D.toast('Lecture des revêtements dans OpenStreetMap…');
+      const start = trad('Lecture des revêtements dans OpenStreetMap… (un nouveau clic annule)');
+      say(start); D.toast(trad('Lecture des revêtements dans OpenStreetMap…'));
       try {
-        const res = await PYR.surfaceOsm.detect(p, { signal: ctrl.signal, onProgress: (i, n) => { const m = `Lecture des revêtements dans OpenStreetMap… ${i}/${n} (un nouveau clic annule)`; say(m); btns.forEach((b) => { b.title = m; }); } });
+        const res = await PYR.surfaceOsm.detect(p, { signal: ctrl.signal, onProgress: (i, n) => { const m = trad`Lecture des revêtements dans OpenStreetMap… ${i}/${n} (un nouveau clic annule)`; say(m); btns.forEach((b) => { b.title = m; }); } });
         if (!store.profile || Math.abs(store.profile.length - p.length) > 1) { say(''); return; }       // le tracé a changé pendant la lecture
         store.state.surfaces.splice(0, store.state.surfaces.length, ...res.portions.map((r) => Object.assign({ id: U.uid(), factor: Ph.SURFACES.find((s) => s.id === r.surface).f }, r)));
         activeId = null;
@@ -427,17 +427,17 @@
         store.save();
         T.renderPortions();
         const km = (ids) => res.portions.filter((r) => ids.includes(r.surface)).reduce((t, r) => t + r.endKm - r.startKm, 0);
-        const parts = [['pavés', km(['cobbles', 'cobbles_hard'])], ['gravier', km(['gravel_hard', 'gravel_loose', 'rough'])], ['chemin', km(['dirt', 'grass'])]].filter((x) => x[1] > 0.05);
-        const part = res.failed ? ` (${res.failed} morceau(x) sur ${res.chunks} illisible(s) : relance pour compléter)` : '';
-        const msg = (res.portions.length ? `${res.portions.length} portion(s) détectée(s) : ${parts.map((x) => U.fmt(x[1], 1) + ' km de ' + x[0]).join(', ')}. Le reste est de l'asphalte.`
-          : 'Aucun revêtement particulier : asphalte partout (ou revêtement non renseigné dans OpenStreetMap).') + part;
+        const parts = [[trad('pavés'), km(['cobbles', 'cobbles_hard'])], [trad('gravier'), km(['gravel_hard', 'gravel_loose', 'rough'])], [trad('chemin'), km(['dirt', 'grass'])]].filter((x) => x[1] > 0.05);
+        const part = res.failed ? trad` (${res.failed} morceau(x) sur ${res.chunks} illisible(s) : relance pour compléter)` : '';
+        const msg = (res.portions.length ? trad`${res.portions.length} portion(s) détectée(s) : ${parts.map((x) => U.fmt(x[1], 1) + trad(' km de ') + x[0]).join(', ')}. Le reste est de l'asphalte.`
+          : trad('Aucun revêtement particulier : asphalte partout (ou revêtement non renseigné dans OpenStreetMap).')) + part;
         say(msg); D.toast(msg);
       } catch (e) {
-        if (ctrl.signal.aborted) { say('Détection annulée.'); D.toast('Détection annulée.'); }
+        if (ctrl.signal.aborted) { say(trad('Détection annulée.')); D.toast(trad('Détection annulée.')); }
         else {
           const why = e && e.reasons ? ' — ' + e.reasons.slice(-3).join(' ; ') : '';
-          say('OpenStreetMap n\'a pas répondu' + why);
-          D.toast('OpenStreetMap n\'a pas répondu' + why, 'error', 8000);
+          say(trad('OpenStreetMap n\'a pas répondu') + why);
+          D.toast(trad('OpenStreetMap n\'a pas répondu') + why, 'error', 8000);
         }
       } finally {
         detecting = null;
@@ -476,7 +476,7 @@
     /** Sprint intermédiaire au kilomètre km. */
     addSprint(km) {
       const L = store.profile ? store.profile.length / 1000 : 0;
-      if (!L) { D.toast('Trace d\'abord un parcours', 'error'); return; }
+      if (!L) { D.toast(trad('Trace d\'abord un parcours'), 'error'); return; }
       const it = { id: U.uid(), type: 'sprint', km: +U.clamp(km, 0.1, L).toFixed(2) };
       store.state.checkpoints.push(it);
       T.cpChanged(it.id);
@@ -485,7 +485,7 @@
     /** Côte classée du pied (startKm) au sommet (km) ; catégorie proposée d'après sa longueur, sa pente et son altitude. */
     addKom(startKm, km) {
       const L = store.profile ? store.profile.length / 1000 : 0;
-      if (!L) { D.toast('Trace d\'abord un parcours', 'error'); return; }
+      if (!L) { D.toast(trad('Trace d\'abord un parcours'), 'error'); return; }
       const top = +U.clamp(Math.max(km, startKm), 0.1, L).toFixed(2), foot = +U.clamp(Math.min(km, startKm), 0, top).toFixed(2);
       const it = { id: U.uid(), type: 'kom', km: top, startKm: foot, cat: '4' };
       it.cat = suggestedCat(it) || '4';
@@ -496,38 +496,38 @@
     /** Un sprint intermédiaire de plus, placé automatiquement : sur du plat, au milieu du plus grand écart sans sprint, loin des côtes et des ravitaillements. */
     autoSprint() {
       const p = store.profile;
-      if (!p) { D.toast('Trace d\'abord un parcours', 'error'); return; }
+      if (!p) { D.toast(trad('Trace d\'abord un parcours'), 'error'); return; }
       const cps = store.state.checkpoints;
       const taken = cps.filter((c) => c.type === 'sprint').map((c) => c.km * 1000);
       const avoid = cps.filter((c) => c.type === 'kom').map((c) => ({ start: c.startKm * 1000, end: c.km * 1000 }))
         .concat(store.state.feedZones.map((z) => ({ start: z.startKm * 1000, end: z.endKm * 1000 })));
       const s = Cl.nextSprint(p.ele, p.step, p.climbs || Cl.findClimbs(p.ele, p.step), taken, avoid);
       if (s === null) {
-        D.toast(taken.length ? 'Plus de place pour un autre sprint sur du plat (2 km au moins entre deux sprints) : pose-le à la main sur le profil.'
-          : 'Pas assez de plat pour un sprint intermédiaire : pose-le à la main sur le profil.', 'error');
+        D.toast(taken.length ? trad('Plus de place pour un autre sprint sur du plat (2 km au moins entre deux sprints) : pose-le à la main sur le profil.')
+          : trad('Pas assez de plat pour un sprint intermédiaire : pose-le à la main sur le profil.'), 'error');
         return;
       }
       T.addSprint(s / 1000);
       T.revealCp();
-      D.toast(`Sprint intermédiaire ajouté au km ${U.fmt(s / 1000, 1)}.`);
+      D.toast(trad`Sprint intermédiaire ajouté au km ${U.fmt(s / 1000, 1)}.`);
     },
 
     /** Une côte classée de plus : la plus dure de celles du parcours qui ne sont pas encore dans la liste. */
     autoKom() {
       const p = store.profile;
-      if (!p) { D.toast('Trace d\'abord un parcours', 'error'); return; }
+      if (!p) { D.toast(trad('Trace d\'abord un parcours'), 'error'); return; }
       const taken = store.state.checkpoints.filter((c) => c.type === 'kom').map((c) => ({ start: c.startKm * 1000, end: c.km * 1000 }));
       const c = Cl.nextClimb(p.ele, p.step, taken);
       if (!c) {
-        D.toast(taken.length ? 'Toutes les côtes classables du parcours sont déjà dans la liste : pose les autres à la main sur le profil.'
-          : 'Aucune côte classable sur ce parcours : pose-la à la main sur le profil.', 'error');
+        D.toast(taken.length ? trad('Toutes les côtes classables du parcours sont déjà dans la liste : pose les autres à la main sur le profil.')
+          : trad('Aucune côte classable sur ce parcours : pose-la à la main sur le profil.'), 'error');
         return;
       }
       const it = Cl.toItems([c])[0];
       store.state.checkpoints.push(it);
       T.cpChanged(it.id);
       T.revealCp();
-      D.toast(`Côte classée ajoutée : ${Cl.longLabel(c, [{ s: p.length }])}, ${Cl.climbText(c)}.`);
+      D.toast(trad`Côte classée ajoutée : ${Cl.longLabel(c, [{ s: p.length }])}, ${Cl.climbText(c)}.`);
     },
 
     /** Montre dans la liste le point en jeu qui vient d'être ajouté. */
@@ -539,7 +539,7 @@
     /** Zone de ravitaillement du kilomètre a au kilomètre b (au moins MIN_LEN de long). */
     addFeed(a, b) {
       const L = store.profile ? store.profile.length / 1000 : 0;
-      if (!L) { D.toast('Trace d\'abord un parcours', 'error'); return; }
+      if (!L) { D.toast(trad('Trace d\'abord un parcours'), 'error'); return; }
       const minLen = PYR.feed.MIN_LEN / 1000;
       let x = U.clamp(Math.min(a, b), 0, L), y = U.clamp(Math.max(a, b), 0, L);
       if (y - x < minLen) { x = Math.max(0, y - PYR.feed.ZONE_LEN / 1000); y = Math.min(L, x + PYR.feed.ZONE_LEN / 1000); }
@@ -551,14 +551,14 @@
     /** Ajoute automatiquement des zones de ravitaillement (une tous les 50 km environ, à partir de 75 km) : remplace celles qui existent. */
     autoFeed() {
       const p = store.profile;
-      if (!p) { D.toast('Trace d\'abord un parcours', 'error'); return; }
+      if (!p) { D.toast(trad('Trace d\'abord un parcours'), 'error'); return; }
       const found = PYR.feed.toItems(PYR.feed.build(p, { fuel: true }));
-      if (!found.length) { D.toast('Parcours trop court pour un placement automatique (75 km au moins) : ajoute les zones à la main.', 'error'); return; }
+      if (!found.length) { D.toast(trad('Parcours trop court pour un placement automatique (75 km au moins) : ajoute les zones à la main.'), 'error'); return; }
       const have = store.state.feedZones.length;
-      if (have && !confirm(`Remplacer les ${have} zone(s) de ravitaillement existante(s) ?`)) return;
+      if (have && !confirm(trad`Remplacer les ${have} zone(s) de ravitaillement existante(s) ?`)) return;
       store.state.feedZones = found;
       T.feedChanged(null);
-      D.toast(`${found.length} zone${found.length > 1 ? 's' : ''} de ravitaillement ajoutée${found.length > 1 ? 's' : ''}.`);
+      D.toast(trad`${found.length} zone${found.length > 1 ? 's' : ''} de ravitaillement ajoutée${found.length > 1 ? 's' : ''}.`);
     },
 
     feedChanged(focusId) {
@@ -625,8 +625,8 @@
   /* ---------- Éditeurs de portions ---------- */
   function kmInputs(item, onChange) {
     const L = store.profile ? store.profile.length / 1000 : 9999;
-    const a = h('input', { type: 'number', step: '0.1', min: '0', max: String(L.toFixed(2)), value: item.startKm, 'aria-label': 'Début (km)' });
-    const b = h('input', { type: 'number', step: '0.1', min: '0', max: String(L.toFixed(2)), value: item.endKm, 'aria-label': 'Fin (km)' });
+    const a = h('input', { type: 'number', step: '0.1', min: '0', max: String(L.toFixed(2)), value: item.startKm, 'aria-label': trad('Début (km)') });
+    const b = h('input', { type: 'number', step: '0.1', min: '0', max: String(L.toFixed(2)), value: item.endKm, 'aria-label': trad('Fin (km)') });
     const apply = () => {
       let x = Number(a.value), y = Number(b.value);
       if (!isFinite(x) || !isFinite(y)) return;
@@ -641,9 +641,9 @@
 
   function headButtons(kind, item, list, evt) {
     return [
-      h('button', { class: 'btn icon ghost', title: 'Voir sur la carte et le profil', 'aria-label': 'Voir', onclick: () => T.focusPortion(kind, item.id) }, target()),
+      h('button', { class: 'btn icon ghost', title: trad('Voir sur la carte et le profil'), 'aria-label': trad('Voir'), onclick: () => T.focusPortion(kind, item.id) }, target()),
       h('button', {
-        class: 'btn icon ghost danger', title: 'Supprimer la portion', 'aria-label': 'Supprimer',
+        class: 'btn icon ghost danger', title: trad('Supprimer la portion'), 'aria-label': trad('Supprimer'),
         onclick: () => {
           const i = list.indexOf(item);
           if (i >= 0) list.splice(i, 1);
@@ -658,22 +658,22 @@
     const box = $('#surface-list');
     D.clear(box);
     const list = store.state.surfaces;
-    if (!list.length) { box.appendChild(h('div', { class: 'empty-list' }, 'Aucune portion : asphalte standard partout.')); return; }
+    if (!list.length) { box.appendChild(h('div', { class: 'empty-list' }, trad('Aucune portion : asphalte standard partout.'))); return; }
     const crrTire = Ph.buildSetup(store.state.rider, store.state.bike).crr;
     const dfltW = () => Ph.roadWidth(store.state.road ? store.state.road.width : undefined);
     for (const sp of list) {
       const changed = () => { store.emit('surfaces'); store.save(); updateEffect(); card.style.setProperty('--swatch', surfaceColor(sp)); };
-      const sel = h('select', { 'aria-label': 'Revêtement' });
+      const sel = h('select', { 'aria-label': trad('Revêtement') });
       D.fillSelect(sel, Ph.SURFACES, sp.surface);
-      const factor = h('input', { type: 'number', step: '0.05', min: '0.3', max: '10', value: U.fmt(surfaceFactor(sp), 2).replace(',', '.'), 'aria-label': 'Coefficient de friction' });
+      const factor = h('input', { type: 'number', step: '0.05', min: '0.3', max: '10', value: U.fmt(surfaceFactor(sp), 2).replace(',', '.'), 'aria-label': trad('Coefficient de friction') });
       // largeur de la portion : vide = celle du revêtement (placeholder) ; elle ne touche que le peloton du mode jeu (pas la stratégie)
-      const width = h('input', { type: 'number', step: '0.5', min: String(Ph.ROAD_W_MIN), max: String(Ph.ROAD_W_MAX), value: Number(sp.width) > 0 ? sp.width : '', 'aria-label': 'Largeur de la route (m)' });
+      const width = h('input', { type: 'number', step: '0.5', min: String(Ph.ROAD_W_MIN), max: String(Ph.ROAD_W_MAX), value: Number(sp.width) > 0 ? sp.width : '', 'aria-label': trad('Largeur de la route (m)') });
       const widthHint = () => { width.placeholder = U.fmt(Ph.surfaceWidth({ surface: sp.surface }, dfltW()), 1); };
       widthHint();
       const effect = h('p', { class: 'effect' });
       const updateEffect = () => {
         const f = surfaceFactor(sp);
-        effect.textContent = `Crr effectif : ${U.fmt(crrTire, 4)} × ${U.fmt(f, 2)} = ${U.fmt(crrTire * f, 4)} · largeur ${U.fmt(Ph.surfaceWidth(sp, dfltW()), 1)} m`;
+        effect.textContent = trad`Crr effectif : ${U.fmt(crrTire, 4)} × ${U.fmt(f, 2)} = ${U.fmt(crrTire * f, 4)} · largeur ${U.fmt(Ph.surfaceWidth(sp, dfltW()), 1)} m`;
       };
       sel.addEventListener('change', () => {
         sp.surface = sel.value;
@@ -696,9 +696,9 @@
       const card = h('div', { class: 'portion' + (activeId === sp.id ? ' active' : ''), 'data-portion': sp.id, style: { '--swatch': surfaceColor(sp) } },
         h('div', { class: 'portion-head' }, kmInputs(sp, changed), ...headButtons('surface', sp, list, 'surfaces')),
         h('div', { class: 'row' },
-          h('div', { class: 'field' }, h('label', null, 'Revêtement'), sel),
+          h('div', { class: 'field' }, h('label', null, trad('Revêtement')), sel),
           h('div', { class: 'field', style: { flex: '0 0 110px' } }, h('label', null, 'Friction ×'), factor),
-          h('div', { class: 'field', style: { flex: '0 0 110px' } }, h('label', null, 'Largeur (m)'), width)),
+          h('div', { class: 'field', style: { flex: '0 0 110px' } }, h('label', null, trad('Largeur (m)')), width)),
         effect);
       card.style.setProperty('--swatch', surfaceColor(sp));
       updateEffect();
@@ -712,7 +712,7 @@
     if (!box) return;
     D.clear(box);
     const list = store.state.feedZones;
-    if (!list.length) { box.appendChild(h('div', { class: 'empty-list' }, 'Aucune zone de ravitaillement.')); return; }
+    if (!list.length) { box.appendChild(h('div', { class: 'empty-list' }, trad('Aucune zone de ravitaillement.'))); return; }
     const L = store.profile ? store.profile.length / 1000 : 9999;
     list.forEach((z, i) => {
       const effect = h('p', { class: 'effect' });
@@ -724,15 +724,15 @@
       const updateEffect = () => {
         const len = Math.max(0, (z.endKm - z.startKm) * 1000);
         const grade = len > 0 ? (eleAtKm(z.endKm) - eleAtKm(z.startKm)) / len : 0;
-        const bits = [`${U.fmt(len, 0)} m`, `pente ${U.fmt(grade * 100, 1)} %`];
-        if (len < PYR.feed.MIN_LEN) bits.push(`trop courte (${PYR.feed.MIN_LEN} m au moins) : ignorée`);
-        if (z.startKm > L + 0.001) bits.push('au-delà de l\'arrivée : ignorée');
+        const bits = [`${U.fmt(len, 0)} m`, trad`pente ${U.fmt(grade * 100, 1)} %`];
+        if (len < PYR.feed.MIN_LEN) bits.push(trad`trop courte (${PYR.feed.MIN_LEN} m au moins) : ignorée`);
+        if (z.startKm > L + 0.001) bits.push(trad('au-delà de l\'arrivée : ignorée'));
         effect.textContent = bits.join(' · ');
       };
       const card = h('div', { class: 'portion' + (activeId === z.id ? ' active' : ''), 'data-portion': z.id, style: { '--swatch': FEED_COLOR } },
         h('div', { class: 'portion-head' },
           h('span', { class: 'cp-badge feed', 'aria-hidden': 'true' }, 'R'),
-          h('strong', null, `Ravitaillement n°${i + 1}`),
+          h('strong', null, trad`Ravitaillement n°${i + 1}`),
           kmInputs(z, changed),
           ...headButtons('feed', z, list, 'feedZones')),
         effect);
@@ -762,7 +762,7 @@
     if (!box) return;
     D.clear(box);
     const list = store.state.checkpoints;
-    if (!list.some((x) => x.type !== 'finish')) { box.appendChild(h('div', { class: 'empty-list' }, 'Aucun point en jeu : seule l\'arrivée donne des points.')); return; }
+    if (!list.some((x) => x.type !== 'finish')) { box.appendChild(h('div', { class: 'empty-list' }, trad('Aucun point en jeu : seule l\'arrivée donne des points.'))); return; }
     const L = store.profile ? store.profile.length / 1000 : 9999;
     for (const it of list) {
       if (it.type === 'finish') continue;                 // barème de l'arrivée d'une vraie course : rien à régler ici
@@ -775,11 +775,11 @@
         store.emit('checkpoints'); store.save();
         if (moved) { list.sort((a, b) => a.km - b.km); renderCpList(); } else updateEffect();
       };
-      const km = h('input', { type: 'number', step: '0.1', min: '0', max: L.toFixed(2), value: it.km, 'aria-label': isKom ? 'Sommet (km)' : 'Position (km)' });
+      const km = h('input', { type: 'number', step: '0.1', min: '0', max: L.toFixed(2), value: it.km, 'aria-label': isKom ? trad('Sommet (km)') : 'Position (km)' });
       km.addEventListener('change', () => { const x = Number(km.value); if (!isFinite(x)) return; it.km = +U.clamp(x, 0.1, L).toFixed(3); delete it.est; if (isKom) it.startKm = Math.min(it.startKm, it.km); changed(); if (isKom) foot.value = it.startKm; });
-      const foot = isKom ? h('input', { type: 'number', step: '0.1', min: '0', max: L.toFixed(2), value: it.startKm, 'aria-label': 'Pied de la côte (km)' }) : null;
+      const foot = isKom ? h('input', { type: 'number', step: '0.1', min: '0', max: L.toFixed(2), value: it.startKm, 'aria-label': trad('Pied de la côte (km)') }) : null;
       if (foot) foot.addEventListener('change', () => { const x = Number(foot.value); if (!isFinite(x)) return; it.startKm = +U.clamp(x, 0, it.km).toFixed(3); foot.value = it.startKm; changed(); });
-      const pts = h('input', { type: 'text', inputmode: 'numeric', 'aria-label': 'Points distribués, du premier au dernier', value: it.pts ? ptsText(it.pts) : '' });
+      const pts = h('input', { type: 'text', inputmode: 'numeric', 'aria-label': trad('Points distribués, du premier au dernier'), value: it.pts ? ptsText(it.pts) : '' });
       const defaultPts = () => ptsText(Cl.defaultScale(it.type, it.cat));
       const setPlaceholder = () => { pts.placeholder = defaultPts(); };
       pts.addEventListener('change', () => {
@@ -788,35 +788,35 @@
         pts.value = it.pts ? ptsText(it.pts) : '';
         changed();
       });
-      const name = isKom ? h('input', { type: 'text', maxlength: 40, value: it.name || '', placeholder: 'Facultatif', 'aria-label': 'Nom de la côte' }) : null;
+      const name = isKom ? h('input', { type: 'text', maxlength: 40, value: it.name || '', placeholder: trad('Facultatif'), 'aria-label': trad('Nom de la côte') }) : null;
       if (name) name.addEventListener('change', () => { const v = name.value.trim(); if (v) it.name = v; else delete it.name; name.value = v; changed(); });
-      const cat = isKom ? h('select', { 'aria-label': 'Catégorie' }) : null;
+      const cat = isKom ? h('select', { 'aria-label': trad('Catégorie') }) : null;
       if (cat) {
         D.fillSelect(cat, Cl.CATS.map((c) => ({ id: c.id, label: c.name })), it.cat);
         cat.addEventListener('change', () => { it.cat = cat.value; setPlaceholder(); changed(); });
       }
       function updateEffect() {
         const bits = [];
-        if (it.km > L + 0.001) bits.push('au-delà de l\'arrivée : ignoré');
+        if (it.km > L + 0.001) bits.push(trad('au-delà de l\'arrivée : ignoré'));
         if (isKom) {
           const c = climbInfo(it);
-          bits.push(c.len > 0 ? `${U.fmt(c.len / 1000, 1)} km à ${U.fmt((c.gain / c.len) * 100, 1)} % (+${U.fmt(c.gain, 0)} m), sommet à ${U.fmt(c.top, 0)} m` : 'pied et sommet confondus');
-          const sug = c.cat ? Cl.catOf(c.cat).name : 'non classée';
-          if (c.cat !== it.cat) bits.push(`d'après l'indice FIETS (${U.fmt(c.fiets, 1)}) : ${sug}`);
+          bits.push(c.len > 0 ? trad`${U.fmt(c.len / 1000, 1)} km à ${U.fmt((c.gain / c.len) * 100, 1)} % (+${U.fmt(c.gain, 0)} m), sommet à ${U.fmt(c.top, 0)} m` : trad('pied et sommet confondus'));
+          const sug = c.cat ? Cl.catOf(c.cat).name : trad('non classée');
+          if (c.cat !== it.cat) bits.push(trad`d'après l'indice FIETS (${U.fmt(c.fiets, 1)}) : ${sug}`);
         } else bits.push(`altitude ${U.fmt(eleAtKm(it.km), 0)} m`);
         effect.textContent = bits.join(' · ');
       }
       const head = h('div', { class: 'portion-head' },
         PYR.classifView.cpBadge({ type: it.type, cat: it.cat }),
-        h('strong', null, isKom ? 'Côte classée' : 'Sprint intermédiaire'),
+        h('strong', null, isKom ? trad('Côte classée') : trad('Sprint intermédiaire')),
         h('div', { class: 'km' }, ...(isKom ? [foot, h('span', null, '→')] : []), km, h('span', null, 'km')),
         ...headButtons('cp', it, list, 'checkpoints'));
       const card = h('div', { class: 'portion' + (activeId === it.id ? ' active' : ''), 'data-portion': it.id, style: { '--swatch': color } },
         head,
         h('div', { class: 'row' },
-          isKom ? h('div', { class: 'field' }, h('label', null, 'Nom de la côte'), name) : null,
-          isKom ? h('div', { class: 'field' }, h('label', null, 'Catégorie'), cat) : null,
-          h('div', { class: 'field' }, h('label', null, 'Points distribués (1ᵉʳ, 2ᵉ…)'), pts)),
+          isKom ? h('div', { class: 'field' }, h('label', null, trad('Nom de la côte')), name) : null,
+          isKom ? h('div', { class: 'field' }, h('label', null, trad('Catégorie')), cat) : null,
+          h('div', { class: 'field' }, h('label', null, trad('Points distribués (1ᵉʳ, 2ᵉ…)')), pts)),
         effect);
       setPlaceholder();
       updateEffect();
@@ -828,7 +828,7 @@
     const S = D.svg;
     const needle = S('path', { class: 'needle', d: 'M32 8 L37 34 L32 30 L27 34 Z' });
     const g = S('g', null, needle);
-    const svg = S('svg', { class: 'compass', viewBox: '0 0 64 64', role: 'img', 'aria-label': 'Provenance du vent' },
+    const svg = S('svg', { class: 'compass', viewBox: '0 0 64 64', role: 'img', 'aria-label': trad('Provenance du vent') },
       S('circle', { class: 'ring', cx: 32, cy: 32, r: 30 }),
       S('text', { x: 32, y: 8 }, 'N'), S('text', { x: 57, y: 33 }, 'E'), S('text', { x: 32, y: 57 }, 'S'), S('text', { x: 7, y: 33 }, 'O'),
       g);
@@ -862,31 +862,31 @@
       head += Math.cos(dir - b); cross += Math.abs(Math.sin(dir - b)); n++;
     }
     head = (head / n) * w.speed; cross = (cross / n) * w.speed;
-    const kind = head > 1 ? `vent de face ${U.fmt(head, 0)} km/h` : head < -1 ? `vent de dos ${U.fmt(-head, 0)} km/h` : 'ni de face ni de dos';
-    return `Effet moyen sur la portion : ${kind}, latéral ${U.fmt(cross, 0)} km/h.`;
+    const kind = head > 1 ? trad`vent de face ${U.fmt(head, 0)} km/h` : head < -1 ? trad`vent de dos ${U.fmt(-head, 0)} km/h` : trad('ni de face ni de dos');
+    return trad`Effet moyen sur la portion : ${kind}, latéral ${U.fmt(cross, 0)} km/h.`;
   }
 
   function renderWindList() {
     const box = $('#wind-list');
     D.clear(box);
     const list = store.state.winds;
-    if (!list.length) { box.appendChild(h('div', { class: 'empty-list' }, 'Le même partout.')); return; }
+    if (!list.length) { box.appendChild(h('div', { class: 'empty-list' }, trad('Le même partout.'))); return; }
     for (const w of list) {
       const effect = h('p', { class: 'effect' });
-      const dirIn = h('input', { type: 'number', min: '0', max: '359', step: '5', value: w.dir, 'aria-label': 'Provenance en degrés' });
+      const dirIn = h('input', { type: 'number', min: '0', max: '359', step: '5', value: w.dir, 'aria-label': trad('Provenance en degrés') });
       const card = h('div', { class: 'portion' + (activeId === w.id ? ' active' : ''), 'data-portion': w.id, style: { '--swatch': WIND_COLOR } });
-      const dirLabel = h('label', null, `Provenance : ${U.cardinal(w.dir)}`);
+      const dirLabel = h('label', null, trad`Provenance : ${U.cardinal(w.dir)}`);
       const changed = (live) => {
         dirIn.value = w.dir;
-        dirLabel.textContent = `Provenance : ${U.cardinal(w.dir)}`;
+        dirLabel.textContent = trad`Provenance : ${U.cardinal(w.dir)}`;
         effect.textContent = windEffect(w);
         if (!live) { store.emit('winds'); store.save(); }
       };
       const cmp = compass(w, changed);
       dirIn.addEventListener('change', () => { w.dir = ((Number(dirIn.value) % 360) + 360) % 360; cmp.update(); changed(false); });
-      const speed = h('input', { type: 'number', min: '0', max: '150', step: '1', value: w.speed, 'aria-label': 'Vitesse moyenne (km/h)' });
+      const speed = h('input', { type: 'number', min: '0', max: '150', step: '1', value: w.speed, 'aria-label': trad('Vitesse moyenne (km/h)') });
       speed.addEventListener('change', () => { w.speed = U.clamp(Number(speed.value) || 0, 0, 150); if (w.gust < w.speed) { w.gust = w.speed; gust.value = w.gust; } changed(false); });
-      const gust = h('input', { type: 'number', min: '0', max: '200', step: '1', value: w.gust, disabled: !w.gusty, 'aria-label': 'Rafales (km/h)' });
+      const gust = h('input', { type: 'number', min: '0', max: '200', step: '1', value: w.gust, disabled: !w.gusty, 'aria-label': trad('Rafales (km/h)') });
       gust.addEventListener('change', () => { w.gust = Math.max(w.speed, Number(gust.value) || 0); gust.value = w.gust; changed(false); });
       const name = 'type-' + w.id;
       const rCont = h('input', { type: 'radio', name, checked: !w.gusty });
@@ -898,10 +898,10 @@
         h('div', { class: 'row' },
           cmp,
           h('div', { class: 'field' }, dirLabel, dirIn),
-          h('div', { class: 'field' }, h('label', null, 'Vitesse moyenne (km/h)'), speed)),
+          h('div', { class: 'field' }, h('label', null, trad('Vitesse moyenne (km/h)')), speed)),
         h('div', { class: 'row' },
-          h('div', { class: 'field' }, h('label', null, 'Type'), h('div', { class: 'radio-row' }, h('label', null, rCont, 'Continu'), h('label', null, rGust, 'En rafales'))),
-          h('div', { class: 'field' }, h('label', null, 'Rafales jusqu\'à (km/h)'), gust)),
+          h('div', { class: 'field' }, h('label', null, 'Type'), h('div', { class: 'radio-row' }, h('label', null, rCont, trad('Continu')), h('label', null, rGust, trad('En rafales')))),
+          h('div', { class: 'field' }, h('label', null, trad('Rafales jusqu\'à (km/h)')), gust)),
         effect);
       effect.textContent = windEffect(w);
       box.appendChild(card);

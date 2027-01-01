@@ -11,11 +11,11 @@
   // Points d'eau potable : fontaines et robinets signalés buvables, sources, points de remplissage (sauf ceux notés « non potable »).
   const TYPES = {
     water: {
-      label: 'Points d’eau', emoji: '💧', color: '#2a78d6', minZoom: 11, noun: 'point d’eau',
+      label: trad('Points d’eau'), emoji: '💧', color: '#2a78d6', minZoom: 11, noun: trad('point d’eau'),
       query: (b) => `nwr["amenity"="drinking_water"]["drinking_water"!="no"]${b};nwr["natural"="spring"]["drinking_water"="yes"]${b};`
         + `nwr["amenity"="fountain"]["drinking_water"="yes"]${b};nwr["man_made"="water_tap"]["drinking_water"!="no"]${b};nwr["amenity"="water_point"]${b};`,
     },
-    bakery: { label: 'Boulangeries', emoji: '🥖', color: '#c9822b', minZoom: 12, noun: 'boulangerie', query: (b) => `nwr["shop"="bakery"]${b};` },
+    bakery: { label: trad('Boulangeries'), emoji: '🥖', color: '#c9822b', minZoom: 12, noun: trad('boulangerie'), query: (b) => `nwr["shop"="bakery"]${b};` },
     cafe: { label: 'Cafés', emoji: '☕', color: '#7b4a2a', minZoom: 12, noun: 'café', query: (b) => `nwr["amenity"="cafe"]${b};` },
   };
   const IDS = Object.keys(TYPES);
@@ -47,7 +47,7 @@
         signal.removeEventListener('abort', onAbort);
       }
     }
-    throw last || new Error('Overpass indisponible');
+    throw last || new Error(trad('Overpass indisponible'));
   }
 
   function icon(t) {
@@ -58,12 +58,12 @@
   function popup(t, el) {
     const tg = el.tags || {};
     const rows = [h('b', null, tg.name || t.label.replace(/s$/, ''))];
-    if (tg.opening_hours) rows.push(h('div', { class: 'poi-line' }, 'Horaires : ' + tg.opening_hours));
-    if (tg.cuisine && tg.amenity === 'cafe') rows.push(h('div', { class: 'poi-line' }, 'Cuisine : ' + tg.cuisine));
-    if (tg.drinking_water === 'yes' || tg.amenity === 'drinking_water') rows.push(h('div', { class: 'poi-line' }, 'Eau potable'));
-    if (tg.seasonal === 'yes' || tg.seasonal === 'summer') rows.push(h('div', { class: 'poi-line' }, 'Saisonnier : peut être fermé hors saison'));
-    if (tg.phone) rows.push(h('div', { class: 'poi-line' }, 'Tél. ' + tg.phone));
-    rows.push(h('a', { class: 'poi-line', href: `https://www.openstreetmap.org/${el.type}/${el.id}`, target: '_blank', rel: 'noopener' }, 'Fiche OpenStreetMap'));
+    if (tg.opening_hours) rows.push(h('div', { class: 'poi-line' }, trad('Horaires : ') + tg.opening_hours));
+    if (tg.cuisine && tg.amenity === 'cafe') rows.push(h('div', { class: 'poi-line' }, trad('Cuisine : ') + tg.cuisine));
+    if (tg.drinking_water === 'yes' || tg.amenity === 'drinking_water') rows.push(h('div', { class: 'poi-line' }, trad('Eau potable')));
+    if (tg.seasonal === 'yes' || tg.seasonal === 'summer') rows.push(h('div', { class: 'poi-line' }, trad('Saisonnier : peut être fermé hors saison')));
+    if (tg.phone) rows.push(h('div', { class: 'poi-line' }, trad('Tél. ') + tg.phone));
+    rows.push(h('a', { class: 'poi-line', href: `https://www.openstreetmap.org/${el.type}/${el.id}`, target: '_blank', rel: 'noopener' }, trad('Fiche OpenStreetMap')));
     return h('div', { class: 'poi-pop' }, ...rows);
   }
 
@@ -81,9 +81,9 @@
     const z = map.getZoom();
     const far = active.filter((id) => z < TYPES[id].minZoom);
     const failed = active.some((id) => S[id].error);
-    if (failed) return setHint('Données OpenStreetMap indisponibles pour le moment', true);
-    if (active.some((id) => S[id].ctrl)) return setHint('Chargement…');
-    if (far.length) return setHint('Zoome pour voir : ' + far.map((id) => TYPES[id].label.toLowerCase()).join(', '));
+    if (failed) return setHint(trad('Données OpenStreetMap indisponibles pour le moment'), true);
+    if (active.some((id) => S[id].ctrl)) return setHint(trad('Chargement…'));
+    if (far.length) return setHint(trad('Zoome pour voir : ') + far.map((id) => TYPES[id].label.toLowerCase()).join(', '));
     setHint('');
   }
 
@@ -157,7 +157,7 @@
       store.save();
       if (e.type === 'overlayadd' && !attributed) {
         attributed = true;
-        map.attributionControl.addAttribution('Points : &copy; contributeurs <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (Overpass)');
+        map.attributionControl.addAttribution(trad('Points : &copy; contributeurs <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (Overpass)'));
       }
       refresh();
     };
@@ -165,7 +165,7 @@
     map.on('moveend', PYR.util.debounce(refresh, 400));
     if (IDS.some((id) => saved[id])) {
       attributed = true;
-      map.attributionControl.addAttribution('Points : &copy; contributeurs <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (Overpass)');
+      map.attributionControl.addAttribution(trad('Points : &copy; contributeurs <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (Overpass)'));
     }
     refresh();
   }

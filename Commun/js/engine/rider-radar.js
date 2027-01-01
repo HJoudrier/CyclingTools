@@ -15,13 +15,13 @@
 
   /** Spécialités, dans l'ordre des branches du graphique (en partant du haut, dans le sens des aiguilles d'une montre). */
   const CATEGORIES = [
-    { id: 'climb', label: 'Grimpeur', short: 'Grimpeur', info: 'Watts par kilo à 5 min, 20 min et 1 h, VO₂max.' },
-    { id: 'sprint', label: 'Sprinteur', short: 'Sprint', info: 'Puissance sur 5, 15 et 30 s, sur 1 min (approche du sprint), W′, fibres rapides.' },
-    { id: 'flat', label: 'Rouleur', short: 'Rouleur', info: 'Puissance absolue et watts par m² de CdA en position route, endurance.' },
-    { id: 'tt', label: 'Contre-la-montre', short: 'CLM', info: 'Watts par m² de CdA en position chrono, puissance à 20–60 min.' },
-    { id: 'stage', label: 'Courses par étapes', short: 'Étapes', info: 'Montée, chrono et récupération : fibres lentes, lipides, VO₂max.' },
-    { id: 'classic', label: 'Classiques', short: 'Classiques', info: 'Puissance absolue, Pmax, W′, aérodynamisme, endurance.' },
-    { id: 'punch', label: 'Puncheur', short: 'Puncheur', info: 'Efforts de 1 à 5 min : puissance par kilo, W′, pouvoir tampon.' },
+    { id: 'climb', label: trad('Grimpeur'), short: trad('Grimpeur'), info: trad('Watts par kilo à 5 min, 20 min et 1 h, VO₂max.') },
+    { id: 'sprint', label: trad('Sprinteur'), short: 'Sprint', info: trad('Puissance sur 5, 15 et 30 s, sur 1 min (approche du sprint), W′, fibres rapides.') },
+    { id: 'flat', label: 'Rouleur', short: 'Rouleur', info: trad('Puissance absolue et watts par m² de CdA en position route, endurance.') },
+    { id: 'tt', label: trad('Contre-la-montre'), short: 'CLM', info: trad('Watts par m² de CdA en position chrono, puissance à 20–60 min.') },
+    { id: 'stage', label: trad('Courses par étapes'), short: trad('Étapes'), info: trad('Montée, chrono et récupération : fibres lentes, lipides, VO₂max.') },
+    { id: 'classic', label: trad('Classiques'), short: trad('Classiques'), info: trad('Puissance absolue, Pmax, W′, aérodynamisme, endurance.') },
+    { id: 'punch', label: 'Puncheur', short: 'Puncheur', info: trad('Efforts de 1 à 5 min : puissance par kilo, W′, pouvoir tampon.') },
   ];
 
   const STRETCH_LO = 30, STRETCH_HI = 98;
@@ -37,12 +37,12 @@
    */
   const DIVISIONS = [
     { id: 'pro', label: 'Pro (World Tour)', full: 'Pro World Tour', short: 'Pro', min: 0.91, rho: 1.0 },
-    { id: 'elite', label: 'Élite', full: 'Élite nationale / pro continental', short: 'Élite', min: 0.85, rho: 0.92 },
-    { id: 'cat1', full: '1ʳᵉ catégorie', label: '1ʳᵉ catégorie', short: '1ʳᵉ cat.', min: 0.78, rho: 0.85 },
-    { id: 'cat2', full: '2ᵉ catégorie', label: '2ᵉ catégorie', short: '2ᵉ cat.', min: 0.70, rho: 0.77 },
-    { id: 'cat3', full: '3ᵉ catégorie', label: '3ᵉ catégorie', short: '3ᵉ cat.', min: 0.61, rho: 0.68 },
-    { id: 'cat4', full: '4ᵉ catégorie (cyclosportif)', label: '4ᵉ catégorie', short: '4ᵉ cat.', min: 0.52, rho: 0.59 },
-    { id: 'leisure', label: 'Loisir', full: 'Loisir', short: 'Loisir', min: 0, rho: 0.47 },
+    { id: 'elite', label: trad('Élite'), full: trad('Élite nationale / pro continental'), short: trad('Élite'), min: 0.85, rho: 0.92 },
+    { id: 'cat1', full: trad('1ʳᵉ catégorie'), label: trad('1ʳᵉ catégorie'), short: trad('1ʳᵉ cat.'), min: 0.78, rho: 0.85 },
+    { id: 'cat2', full: trad('2ᵉ catégorie'), label: trad('2ᵉ catégorie'), short: trad('2ᵉ cat.'), min: 0.70, rho: 0.77 },
+    { id: 'cat3', full: trad('3ᵉ catégorie'), label: trad('3ᵉ catégorie'), short: trad('3ᵉ cat.'), min: 0.61, rho: 0.68 },
+    { id: 'cat4', full: trad('4ᵉ catégorie (cyclosportif)'), label: trad('4ᵉ catégorie'), short: trad('4ᵉ cat.'), min: 0.52, rho: 0.59 },
+    { id: 'leisure', label: trad('Loisir'), full: trad('Loisir'), short: trad('Loisir'), min: 0, rho: 0.47 },
   ];
 
   /** x ramené de [lo, hi] à [0, 100]. */
@@ -89,7 +89,7 @@
   function facts(rider, m) {
     const f = PYR.util.fmt, born = PYR.util.ageFrom(rider.birthDate), age = born !== null ? born : Number(rider.age) || 0, cm = Number(rider.height) || 0;
     return [
-      [['age', 'Âge', age ? `${age} ans` : '—'], ['taille', 'Taille', cm ? `${f(cm, 0)} cm` : '—'], ['poids', 'Poids', `${f(m.kg, m.kg % 1 ? 1 : 0)} kg`]],
+      [['age', trad('Âge'), age ? trad`${age} ans` : '—'], [trad('taille'), trad('Taille'), cm ? `${f(cm, 0)} cm` : '—'], [trad('poids'), trad('Poids'), `${f(m.kg, m.kg % 1 ? 1 : 0)} kg`]],
       [['cp', 'CP2', `${f(m.cp, 0)} W`], ['wprime', 'W′', `${f(m.wPrime, 1)} kJ`], ['pmax', 'Pmax', `${f(m.pmax, 0)} W`]],
       [['wkg', 'CP2', `${f(m.cpKg, 2)} W/kg`], ['cda', 'CP2', `${f(m.cpCda, 0)} W/CdA`]],
       [['cp1', 'CP1', `${f(m.cp1, 0)} W`], ['ftp', 'FTP', `${f(m.ftp, 0)} W`]],

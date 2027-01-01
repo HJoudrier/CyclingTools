@@ -72,7 +72,7 @@
         } catch (e) {
           if (signal && signal.aborted) throw e;
           strikes[url] = (strikes[url] || 0) + 1;
-          why.push(new URL(url).hostname + ' : ' + (ctrl.signal.aborted ? 'délai dépassé' : e.message === 'Failed to fetch' ? 'injoignable (réseau, blocage ou CORS)' : e.message));
+          why.push(new URL(url).hostname + ' : ' + (ctrl.signal.aborted ? trad('délai dépassé') : e.message === 'Failed to fetch' ? trad('injoignable (réseau, blocage ou CORS)') : e.message));
         } finally {
           clearTimeout(timer);
           if (signal) signal.removeEventListener('abort', onAbort);
@@ -82,7 +82,7 @@
       await wait(4000, signal);                     // serveurs saturés : on laisse souffler avant le second tour
       if (signal && signal.aborted) break;
     }
-    const err = new Error('Overpass indisponible : ' + why.join(' ; '));
+    const err = new Error(trad('Overpass indisponible : ') + why.join(' ; '));
     err.reasons = why;
     throw err;
   }
@@ -228,7 +228,7 @@
       todo = next;
     }
     const failed = todo.length;
-    if (failed === chunks.length) throw lastErr || new Error('Overpass indisponible : trop long');
+    if (failed === chunks.length) throw lastErr || new Error(trad('Overpass indisponible : trop long'));
     if (o.onProgress) o.onProgress(chunks.length, chunks.length);
     const list = [...ways.values()];
     return { portions: toPortions(matchWays(profile, list, stride), stride, profile.step, profile.length), ways: list.length, failed, chunks: chunks.length };
