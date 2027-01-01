@@ -2,7 +2,7 @@
    moment de les dire et les joue l'une après l'autre sur le bus « voix » ; le reste du mixage s'efface pendant qu'ils parlent (speaking). */
 import { RaceReader, Booth, filmKey } from './commentary-core.js';
 import { fetchBuffer } from './audio-files.js';
-import { FEMININE, SCENES, ready, loadCulture, loadRiders, loadCoach } from './commentary-lines.js';
+import { FEMININE, SCENES, VOIX, recorded, ready, loadCulture, loadRiders, loadCoach } from './commentary-lines.js';
 import { roadbook, spotsOn } from './commentary-course.js';
 import { frameOf } from './commentary-places.js';
 import { isWheelie } from './celebrations.js';
@@ -19,6 +19,7 @@ export class Commentary {
     this.out = mx.ctx.createGain(); this.out.gain.value = 1.15; this.out.connect(mx.bus.voix);
     this.playing = []; this.from = this.until = 0; this.loading = false; this.turn = 0; this.o = {}; this.place = {}; this.q = {}; this.legend = null; this.legendT = 0;
     this.texts = false; this.world = this.book = null; ready.then((ok) => { this.texts = ok; });
+    this.mute = true; recorded().then((ok) => { this.mute = !ok; });   // une langue pas encore enregistrée : ils se taisent, sans rien demander au réseau
     try { this.booth.remember(JSON.parse(localStorage.getItem(HEARD) || '[]')); } catch (e) { /* stockage indisponible */ }
   }
 
@@ -95,8 +96,9 @@ export class Commentary {
   }
 
   _load(id) {
+    if (this.mute) return Promise.resolve(null);
     let b = this.cache.get(id);
-    if (b) this.cache.delete(id); else b = fetchBuffer(this.mx.ctx, `voix/${id}`).catch(() => null);
+    if (b) this.cache.delete(id); else b = fetchBuffer(this.mx.ctx, VOIX + id).catch(() => null);
     this.cache.set(id, b);
     if (this.cache.size > KEEP) this.cache.delete(this.cache.keys().next().value);
     return b;

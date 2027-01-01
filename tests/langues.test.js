@@ -145,3 +145,46 @@ test('réglages : la langue se choisit avec un drapeau, le nom écrit dans sa la
   for (const [l] of trad.langues) assert.ok(src.includes(`    ${l}: [[`), 'un drapeau pour ' + l);
   assert.equal(JSON.parse(read('Jouer/jeu.en.webmanifest')).lang, 'en');
 });
+
+/* ---------- les commentateurs (VirtualRide3DRealiste/monde/commentaires/, et en/ pour l'anglais) ---------- */
+const MONDE = 'VirtualRide3DRealiste/monde/', TEXTES = MONDE + 'commentaires/';
+const MD = [...fs.readdirSync(path.join(ROOT, TEXTES)).filter((f) => f.endsWith('.md') && !/^(LISEZMOI|feminin)/.test(f)), ...fs.readdirSync(path.join(ROOT, TEXTES, 'culture')).filter((f) => f.endsWith('.md')).map((f) => 'culture/' + f)];
+/** Un fichier de commentaires, ligne à ligne : ce qui doit être pareil dans les deux langues (marque de course, voix, ton, valeurs, lieux, sources) et la phrase. */
+const squelette = (f) => read(TEXTES + f).split('\n').map((l) => {
+  const m = /^(- (?:\[[a-z0-9 ]+\] )?| {2})([MCRSDE]!?) (.*)$/.exec(l), c = l.split('|').map((x) => x.trim());
+  if (m) return { dur: m[1] + m[2] + ' ' + [...new Set((m[3].match(/\{[^}]*\}/g) || []).map((x) => x.toLowerCase()))].sort(), dit: m[3] };
+  if (c.length === 10 && /^\d/.test(c[3])) return { dur: c.slice(3).join('|'), lieu: c[1] };
+  if (l.startsWith('## ')) return /lieux-/.test(f) ? { dur: '##', titre: l.slice(3) } : { dur: l };
+  return { dur: l.startsWith('>') ? l : l ? 'texte' : '' };
+});
+
+test('commentateurs en anglais : mêmes fichiers, mêmes situations, mêmes voix, mêmes courses que le français', () => {
+  const bad = [], francais = /[«»]|\s[;:!?](\s|$)|\d|\b(est|dans|avec|cette|était|c'est|n'est|qu'il)\b/;
+  for (const f of MD) {
+    const a = squelette(f), b = squelette('en/' + f);
+    if (a.length !== b.length) { bad.push(`${f} : ${a.length} lignes en français, ${b.length} en anglais`); continue; }
+    a.forEach((x, i) => {
+      if (x.dur !== b[i].dur) bad.push(`${f}:${i + 1} ${x.dur} ≠ ${b[i].dur}`);
+      if (b[i].dit !== undefined && (francais.test(b[i].dit) || !/[.!?…”"]$/.test(b[i].dit))) bad.push(`en/${f}:${i + 1} ${b[i].dit}`);
+      if (b[i].dit && b[i].dit === x.dit && x.dit.length > 30) bad.push(`en/${f}:${i + 1} pas traduite`);
+    });
+  }
+  assert.deepEqual(bad, []);
+  const lieux = new Set(MD.filter((f) => /^lieux-/.test(f)).flatMap((f) => squelette('en/' + f)).map((x) => x.lieu).filter(Boolean));
+  for (const x of squelette('en/lieux-recits.md')) if (x.titre) assert.ok(lieux.has(x.titre), 'récit sans lieu : ' + x.titre);
+});
+
+test('commentateurs en anglais : le jeu lit leurs textes, nombres en toutes lettres ; sans voix enregistrées, ils se taisent', () => {
+  const out = JSON.parse(english(`import('./${MONDE}js/commentary-lines.js').then(async (m) => {
+    await m.ready; const c = await m.loadCulture(), r = await m.loadRiders(); await m.loadCoach(); const S = m.SCENES, t = (k) => S[k][0][0].text;
+    console.log(JSON.stringify({ keys: Object.keys(S).length, c: c.length, r: r.size, p: m.PLACES.map((p) => [p.kind, p.paved, p.notable, p.major].join()), dit: ['attaque.3', 'ecart.plus.90', 'ecart.plus.150', 'longueur.1000', 'longueur.1500', 'longueur.2200', 'pente.moyenne.7.5', 'denivele.1100', 'km.25'].map(t), n: [0, 21, 100, 101, 342, 1000, 1005, 9999, 26000].map(m.words), voix: m.VOIX, ids: m.allLines().map((l) => l.id), ok: await m.recorded() })); })`).split('\n').at(-1));
+  const fr = JSON.parse(execFileSync(process.execPath, ['-e', `import('./${MONDE}js/commentary-lines.js').then(async (m) => { await m.ready; const c = await m.loadCulture(), r = await m.loadRiders(); await m.loadCoach(); console.log(JSON.stringify({ keys: Object.keys(m.SCENES).length, c: c.length, r: r.size, p: m.PLACES.map((p) => [p.kind, p.paved, p.notable, p.major].join()) })); })`], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim().split('\n').at(-1));
+  assert.deepEqual([out.keys, out.c, out.r], [fr.keys, fr.c, fr.r]); assert.deepEqual(out.p, fr.p);
+  assert.deepEqual(out.n, ['zero', 'twenty-one', 'one hundred', 'one hundred and one', 'three hundred and forty-two', 'one thousand', 'one thousand and five', 'nine thousand nine hundred and ninety-nine', 'twenty-six thousand']);
+  for (const [i, x] of ['three riders', 'one minute thirty', 'two and a half minutes', 'one kilometre long', 'one and a half kilometres', 'two point two kilometres', 'seven point five per cent', 'one thousand one hundred metres', 'twenty-five kilometres'].entries()) assert.ok(out.dit[i].toLowerCase().includes(x), out.dit[i]);
+  assert.equal(out.voix, 'voix/en/');
+  // les voix : une langue annoncée dans langues.json les a toutes ; sinon, aucune ne traîne
+  const langues = JSON.parse(read(MONDE + 'sons/voix/langues.json')), dir = path.join(ROOT, MONDE, 'sons/voix/en'), faites = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.mp3')) : [];
+  assert.ok(langues.includes('fr')); assert.equal(out.ok, langues.includes('en')); assert.equal(faites.length > 0, langues.includes('en'), 'sons/voix/langues.json à refaire (tools/voix.py)');
+  if (faites.length) assert.deepEqual(out.ids.filter((id) => !faites.includes(id + '.mp3')), [], 'à enregistrer : python3 tools/voix.py --projet … --langue en');
+});
