@@ -106,3 +106,23 @@ Histoires du savant. Format : [LISEZMOI.md](../LISEZMOI.md). Chaque fait vient d
 > 40.9480 15.6350 · 23 km · [source](https://en.wikipedia.org/wiki/Monte_Vulture) · [source](https://en.wikipedia.org/wiki/Aglianico_del_Vulture)
 
 - S Ce sommet, c'est le Vulture, un volcan éteint depuis plus de cent mille ans. Dans son cratère, il y a deux petits lacs. Sur ses pentes, la lave est devenue terre, et la terre est devenue vigne : l'aglianico, un vin noir, puissant, sérieux. Un volcan à la retraite, et qui s'est mis au vin. On le comprend.
+
+## Lauria
+> 40.0470 15.8360 · 9 km · [source](https://fr.wikipedia.org/wiki/Roger_de_Lauria) · [source](https://fr.wikipedia.org/wiki/Lauria)
+
+- S Lauria a donné un amiral, Roger de Lauria, qui n'a jamais perdu une bataille. Il commandait la flotte d'Aragon, et il disait qu'aucun poisson n'oserait montrer le dos en Méditerranée sans porter le blason de son roi. C'est une façon de contrôler la tête de course. Né à la montagne, loin de l'eau. On se spécialise tard, parfois.
+
+## Aliano
+> 40.3130 16.2300 · 10 km · [source](https://fr.wikipedia.org/wiki/Aliano) · [source](https://fr.wikipedia.org/wiki/Carlo_Levi)
+
+- S Aliano, mille neuf cent trente-cinq. Mussolini exile ici un médecin, peintre, de Turin, Carlo Levi. Il découvre un pays de craie et de fièvres, oublié de tous, et il en tire un livre : Le Christ s'est arrêté à Eboli. Il ne serait donc jamais venu jusque-là. Levi a demandé à être enterré parmi ces paysans. Il y est.
+
+## Le val d'Agri
+> 40.2850 15.9100 · 12 km · [source](https://fr.wikipedia.org/wiki/Grumentum) · [source](https://en.wikipedia.org/wiki/Grumento_Nova)
+
+- S Sous cette vallée, il y a le plus grand gisement de pétrole d'Europe continentale, et au-dessus, des haricots renommés, et une ville romaine, Grumentum, avec son théâtre et ses thermes. Hannibal est venu s'y battre deux fois. Les haricots, le pétrole, les Romains : on creuse toujours, ici, sans savoir ce que l'on va remonter.
+
+## Le mariage des arbres
+> 40.4700 15.9000 · 14 km · [source](https://en.wikipedia.org/wiki/Accettura) · [source](https://fr.wikipedia.org/wiki/Parc_national_de_l%27Apennin_lucanien-Val_d%27Agri-Lagonegrese)
+
+- S Dans ces montagnes, on marie les arbres. Au printemps, un grand chêne, tiré par des bœufs, descend d'une forêt, et un houx, porté à l'épaule, arrive de l'autre. On les greffe l'un sur l'autre, sur la place, on les dresse, et le village danse. Le houx fait la mariée, avec ses piquants. C'est un mariage réaliste.

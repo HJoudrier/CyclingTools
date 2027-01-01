@@ -111,3 +111,73 @@ Histoires du savant. Format : [LISEZMOI.md](../LISEZMOI.md). Chaque fait vient d
 > 37.6710 -1.7000 · 10 km · [source](https://fr.wikipedia.org/wiki/Lorca_%28Espagne%29) · [source](https://en.wikipedia.org/wiki/Lorca,_Spain)
 
 - S Lorca brode. Pour la semaine sainte, deux confréries, les Bleus et les Blancs, font défiler des manteaux de soie, avec des chars, des empereurs, Cléopâtre et Néron. Chacun affirme que l'autre a des points trop gros. La ville entière a choisi son camp, et il y a des couples mixtes. Ils ne se parlent pas, cette semaine-là.
+
+## Le Priorat
+> 41.1430 0.8200 · 10 km · [source](https://fr.wikipedia.org/wiki/Priorat_%28DOC%29) · [source](https://fr.wikipedia.org/wiki/Chartreuse_de_Scala_Dei)
+
+- S Dans le Priorat, un berger avait vu des anges monter au ciel par une échelle, appuyée contre un pin. On y a bâti une chartreuse, Scala Dei, et les moines ont planté la vigne dans une ardoise noire, qui brille. Les racines descendent à quinze mètres pour trouver une goutte. C'est un vin qui a beaucoup souffert. Il le raconte très bien.
+
+## Miravet
+> 41.0360 0.5960 · 10 km · [source](https://fr.wikipedia.org/wiki/Ch%C3%A2teau_de_Miravet) · [source](https://en.wikipedia.org/wiki/Miravet)
+
+- S Le château de Miravet appartenait aux Templiers. En mille trois cent huit, quand le roi a voulu les arrêter, ils se sont enfermés, et ils ont tenu un an. Six n'ont pas voulu se rendre du tout. En bas, un bac sans moteur traverse l'Èbre, avec deux barques et un câble, et trois voitures dessus. Le courant pousse. Personne ne l'a jamais payé.
+
+## Le désert de las Palmas
+> 40.0700 0.1000 · 11 km · [source](https://fr.wikipedia.org/wiki/Orpesa) · [source](https://fr.wikipedia.org/wiki/Festival_international_de_Benic%C3%A0ssim)
+
+- S À Benicàssim, le désert de las Palmas n'est pas un désert. Chez les Carmes, un désert, c'est un endroit où l'on se retire, même sous les pins, même avec la mer. Les moines distillent une liqueur depuis mille huit cent quatre-vingt-seize. En bas, l'été, il y a un festival, trois jours de guitares. Chacun sa façon de s'isoler.
+
+## L'arc de Cabanes
+> 40.1550 0.0440 · 10 km · [source](https://fr.wikipedia.org/wiki/Arc_romain_de_Cabanes) · [source](https://fr.wikipedia.org/wiki/Via_Augusta)
+
+- S Un arc romain, tout seul, au milieu des champs. C'est l'arc de Cabanes, sur la voie Auguste, la route qui allait de Rome à Cadix. Douze pierres en équilibre, sans une inscription. Personne ne sait qui l'a payé, ni pour quelle victoire. Il est peut-être pour celui qui passera dessous en premier. Je dis cela comme je le pense.
+
+## La pierre sèche
+> 40.3530 0.0250 · 13 km · [source](https://fr.wikipedia.org/wiki/Pierre_s%C3%A8che) · [source](https://fr.wikipedia.org/wiki/Alboc%C3%A0sser)
+
+- S Dans ces collines, tout est en pierre sèche : les murs, les cabanes, les puits, les enclos. Des milliers de kilomètres, sans une poignée de ciment. Chaque homme ramassait ce qui gênait la charrue, et il le posait là où cela servirait. Au fond d'un ravin, près d'Albocàsser, des archers courent sur un rocher depuis sept mille ans. Ils sont partis avant nous.
+
+## L'Alcora
+> 40.0750 -0.2130 · 10 km · [source](https://fr.wikipedia.org/wiki/L%27Alcora) · [source](https://en.wikipedia.org/wiki/L%27Alcora)
+
+- S L'Alcora, mille sept cent vingt-sept. Un comte ouvre une manufacture de faïence, avec des maîtres venus de France, et il y ajoute une école de dessin pour les enfants du village. Les rois d'Espagne y mangent leur soupe. On en voit au Louvre, au Metropolitan. Le vendredi saint, ici, on tape sur des tambours, et l'on fait attention aux assiettes.
+
+## Montanejos
+> 40.0670 -0.5240 · 10 km · [source](https://fr.wikipedia.org/wiki/Montanejos) · [source](https://en.wikipedia.org/wiki/Montanejos)
+
+- S À Montanejos, une source sort toute l'année à vingt-cinq degrés. Un roi maure y envoyait ses épouses se baigner, pour qu'elles restent jeunes et belles, et cela s'appelle toujours la fontaine des Bains. Il n'y allait pas lui-même, ou il ne l'a pas dit. Vingt-cinq degrés, dans ces gorges, à deux heures de l'après-midi. Gardez vos dossards.
+
+## Rubielos de Mora
+> 40.1890 -0.6530 · 10 km · [source](https://fr.wikipedia.org/wiki/Rubielos_de_Mora) · [source](https://fr.wikipedia.org/wiki/Teruel)
+
+- S Dans cette province de Teruel, il y a si peu de monde qu'ils ont inventé un slogan : Teruel existe. Et il a fait élire un député ! On raconte ici l'histoire des amants de Teruel : il part faire fortune, il revient un jour trop tard, il demande un baiser, elle refuse, il en meurt. Elle le lui donne aux obsèques. Il ne faut pas rater les délais.
+
+## Les truffes de Teruel
+> 40.1000 -0.7200 · 12 km · [source](https://fr.wikipedia.org/wiki/Truffe_noire) · [source](https://en.wikipedia.org/wiki/Javalambre)
+
+- S Ces plateaux froids, autour de Javalambre, donnent la moitié des truffes noires du monde, ou peu s'en faut. Il y a cinquante ans, il n'y avait rien, et les jeunes partaient. On a planté des chênes, on a attendu dix ans, en espérant, et maintenant les Français viennent acheter, discrètement. Nous passons vite. Le chien, lui, ne s'est pas trompé.
+
+## Benidorm
+> 38.5400 -0.1230 · 10 km · [source](https://fr.wikipedia.org/wiki/Benidorm) · [source](https://fr.wikipedia.org/wiki/Bikini)
+
+- S Benidorm, un port de pêche, en mille neuf cent cinquante-deux. Le maire, Pedro Zaragoza, autorise le bikini, et l'évêque veut l'excommunier. Alors il prend sa Vespa, et il roule neuf heures, jusqu'à Madrid, pour voir Franco, avec de l'huile sur son pantalon. Franco a ri. C'est une course en solitaire, et elle a rempli huit cents hôtels.
+
+## Guadalest
+> 38.6760 -0.1980 · 10 km · [source](https://en.wikipedia.org/wiki/El_Castell_de_Guadalest) · [source](https://en.wikipedia.org/wiki/Callosa_d%27en_Sarri%C3%A0)
+
+- S Ces vallées sont le pays des nèfles, et des cerises. Les villages s'appellent Beni quelque chose, Benimassot, Benilloba, Beniardà : les fils de quelqu'un, en arabe. Les fils ont été chassés en mille six cent neuf, et on a fait venir des familles de Majorque, qui ont gardé les noms, les terrasses, et le goût du piment. Les noms sont polis.
+
+## Totana
+> 37.7690 -1.5040 · 10 km · [source](https://fr.wikipedia.org/wiki/Totana) · [source](https://en.wikipedia.org/wiki/Totana)
+
+- S Totana fait des cruches, et des clochettes, et tout ce qui peut contenir de l'eau ou l'appeler. Dans la sierra, derrière, une forêt entière a été replantée à la main, au dix-neuvième siècle, par un ingénieur, Ricardo Codorníu, qu'on surnommait l'apôtre de l'arbre. Il parlait aussi l'espéranto. Les arbres ne lui ont jamais répondu. Ils ont poussé.
+
+## Les moulins de Torre-Pacheco
+> 37.7430 -0.9540 · 11 km · [source](https://en.wikipedia.org/wiki/Torre-Pacheco) · [source](https://fr.wikipedia.org/wiki/Moulin_%C3%A0_vent)
+
+- S Dans cette plaine, le campo de Carthagène, il y a des moulins avec des voiles de bateau, des triangles de toile, comme des focs. Ils montaient l'eau, ils écrasaient le sel et le sparte. Des marins à la retraite, sans doute, qui n'avaient pas su s'arrêter. Quand le vent tourne, il faut que tout le toit tourne. Et nous, l'éventail.
+
+## La Unión
+> 37.6190 -0.8770 · 10 km · [source](https://fr.wikipedia.org/wiki/La_Uni%C3%B3n_%28r%C3%A9gion_de_Murcie%29) · [source](https://en.wikipedia.org/wiki/Festival_Internacional_del_Cante_de_las_Minas)
+
+- S La Unión, une ville de mineurs, l'argent, le plomb, et des mains noires. Le soir, on chantait la taranta, la cartagenera, des plaintes qui ne ressemblent à aucune autre, et l'on buvait un mélange de café et de cognac, l'asiático. Le marché couvert, grand comme une gare, accueille chaque été le concours du chant des mines. On gagne une lampe.

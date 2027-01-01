@@ -161,3 +161,28 @@ Histoires du savant. Format : [LISEZMOI.md](../LISEZMOI.md). Chaque fait vient d
 > 45.8560 11.8780 · 8 km · [source](https://fr.wikipedia.org/wiki/Antonio_Canova)
 
 - S Possagno est le village de Canova, le sculpteur de Napoléon et des trois Grâces. Petit, il aurait sculpté un lion dans du beurre, pour un dîner, et le seigneur de l'endroit aurait dit : occupez-vous de cet enfant. Il a offert à son village une église énorme, avec des colonnes grecques. Le beurre mène à tout.
+
+## Le musée des papillons
+> 46.3150 13.1050 · 9 km · [source](https://fr.wikipedia.org/wiki/Maison_des_papillons_%28Bordano%29) · [source](https://en.wikipedia.org/wiki/Bordano)
+
+- S Bordano, c'est le village des papillons. Six cents espèces volent autour du mont San Simeone, plus que dans bien des pays. Après le tremblement de terre, on a repeint les maisons avec des ailes de toutes les couleurs, et bâti des serres où ils se posent sur votre épaule. Ils vivent deux semaines. Ils ne les passent pas à attendre.
+
+## Venzone
+> 46.3330 13.1390 · 8 km · [source](https://fr.wikipedia.org/wiki/Venzone) · [source](https://en.wikipedia.org/wiki/Venzone)
+
+- S La cathédrale de Venzone s'était écroulée, en mille neuf cent soixante-seize, et le village a dit non au béton. On a numéroté huit mille pierres, étalées dans un pré, et on a tout remonté, pièce par pièce. Le plus grand puzzle du monde ! Dans la crypte, il y a des momies, naturelles, à cause d'un champignon. Elles ont supervisé.
+
+## Primo Carnera
+> 46.1660 12.8290 · 9 km · [source](https://fr.wikipedia.org/wiki/Primo_Carnera) · [source](https://fr.wikipedia.org/wiki/Sequals)
+
+- S À Sequals est né un bébé de dix kilos, Primo Carnera. Deux mètres, cent vingt kilos, du cinquante-deux de pointure. Il fut lutteur de foire, puis, en mille neuf cent trente-trois, champion du monde de boxe des poids lourds. Dans ce village, on faisait de la mosaïque, avec des carrés d'un centimètre. Lui n'aurait pas pu en ramasser un.
+
+## Maniago
+> 46.1660 12.7070 · 9 km · [source](https://fr.wikipedia.org/wiki/Maniago) · [source](https://en.wikipedia.org/wiki/Maniago)
+
+- S Maniago, la ville des couteaux, depuis mille quatre cent cinquante-trois : un comte avait dévié un torrent pour faire tourner les marteaux. On y a forgé des serpes, des ciseaux, des baïonnettes, des scalpels, et les épées de plus d'un film d'Hollywood, Braveheart, le Gladiateur. Ici, avoir les jambes coupées, c'est une expression maîtrisée.
+
+## Le lac de Barcis
+> 46.1900 12.5600 · 9 km · [source](https://fr.wikipedia.org/wiki/Lac_de_Barcis) · [source](https://fr.wikipedia.org/wiki/Barcis)
+
+- S Barcis a un lac si vert qu'on le croirait peint. C'est un barrage de mille neuf cent cinquante-quatre, et un poète, Giuseppe Malattia, habitait au-dessus. Il chantait l'Italie, et il vendait des lunettes, à travers toute l'Europe, sur une charrette. Il y avait donc un homme, ici, qui vous faisait voir la vie en rose, et sur mesure.

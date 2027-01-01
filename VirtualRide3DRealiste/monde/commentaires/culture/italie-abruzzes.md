@@ -91,3 +91,13 @@ Histoires du savant. Format : [LISEZMOI.md](../LISEZMOI.md). Chaque fait vient d
 > 42.1260 13.3400 · 9 km · [source](https://fr.wikipedia.org/wiki/%C3%89glise_Santa_Maria_in_Valle_Porclaneta)
 
 - S Sur la pente du mont Velino, toute seule dans les bois, il y a une petite église, Santa Maria in Valle Porclaneta. Dehors, trois fois rien. Dedans, des monstres, des feuillages, des saints, sculptés au douzième siècle par un maître qui connaissait l'art arabe. Il faut demander la clé au village. Et la mériter, en montant.
+
+## D'Annunzio
+> 42.4640 14.2140 · 12 km · [source](https://fr.wikipedia.org/wiki/Gabriele_D%27Annunzio) · [source](https://fr.wikipedia.org/wiki/Pescara)
+
+- S Gabriele D'Annunzio est né à Pescara, et il ne faisait rien comme tout le monde. Poète, aviateur, il a jeté des tracts sur Vienne, pris une ville avec une bande d'amis, et dormi dans un cercueil. C'est lui qui a décidé que le mot automobile serait féminin en italien. On a demandé son avis, et il l'a donné. Il donnait tout.
+
+## La tour de Cerrano
+> 42.5850 14.0900 · 8 km · [source](https://fr.wikipedia.org/wiki/Tour_de_Cerrano) · [source](https://fr.wikipedia.org/wiki/Aire_marine_prot%C3%A9g%C3%A9e_de_Torre_del_Cerrano)
+
+- S La tour de Cerrano avait des canons contre les pirates. Maintenant, elle protège les poissons. Devant elle, sous l'eau, dorment les pierres du vieux port d'Atri, et des bancs entiers de petits vers qui se bâtissent des maisons en sable. On surveille l'horizon, comme avant. Mais quand une voile arrive, on lui demande simplement de ralentir.

@@ -151,3 +151,43 @@ Histoires du savant. Format : [LISEZMOI.md](../LISEZMOI.md). Chaque fait vient d
 > 46.3210 9.3990 · 9 km · [source](https://fr.wikipedia.org/wiki/Chiavenna) · [source](https://en.wikipedia.org/wiki/Chiavenna)
 
 - S À Chiavenna, l'air froid sort de la montagne par des fissures, toujours à la même température. On a bâti dessus de petites caves, les crotti, pour le vin et les jambons. Et puis, comme il faisait bon, on a mis une table. Puis deux. Il y a une fête, en septembre. Certains en cherchent encore la sortie.
+
+## Biasca
+> 46.3590 8.9700 · 9 km · [source](https://fr.wikipedia.org/wiki/Biasca)
+
+- S Septembre mille cinq cent treize, à Biasca : la montagne tombe, et elle barre la vallée. Un lac se forme, et il grandit pendant deux ans. Un jour de mai mille cinq cent quinze, le barrage lâche, et la vague descend jusqu'au lac Majeur. On a accusé des sorciers d'avoir prévenu la montagne. La rivière, elle, avait seulement insisté.
+
+## Le val Blenio
+> 46.4500 8.9500 · 12 km · [source](https://fr.wikipedia.org/wiki/Olivone) · [source](https://en.wikipedia.org/wiki/Blenio_Valley)
+
+- S Du val Blenio, au dix-neuvième siècle, partaient les marchands de marrons et les chocolatiers. Ils ont ouvert des cafés à Milan, à Londres, à Nice, et les frères Gatti en ont fait une dynastie, avec des glaces à un sou. Ils revenaient l'été, avec des montres en or. Ils disaient que tout allait bien, et ils repartaient en octobre.
+
+## Giornico
+> 46.4010 8.8740 · 9 km · [source](https://fr.wikipedia.org/wiki/Bataille_de_Giornico) · [source](https://fr.wikipedia.org/wiki/Giornico)
+
+- S Giornico, vingt-huit décembre mille quatre cent soixante-dix-huit. Dix mille hommes de Milan montent la vallée, et six cents montagnards les attendent. La nuit, on dit qu'ils ont inondé les prés, et au matin, tout est gelé. Eux ont des crampons. En face, c'est une patinoire. L'adhérence, messieurs, et toujours l'adhérence.
+
+## Ambrì
+> 46.4820 8.8100 · 12 km · [source](https://fr.wikipedia.org/wiki/HC_Ambr%C3%AC-Piotta) · [source](https://fr.wikipedia.org/wiki/L%C3%A9ventine)
+
+- S Ambrì, trois cents habitants, et un club de hockey en première division, avec une patinoire de sept mille places. C'est le village d'Astérix de la glace. Chaque victoire se fête avec La Montanara, un chant de montagne, et tout le monde se lève, les adversaires aussi, par politesse. Ils n'ont jamais été champions. On s'en moque complètement.
+
+## Bianchi
+> 45.5310 9.5900 · 9 km · [source](https://fr.wikipedia.org/wiki/Bianchi_%28entreprise%29) · [source](https://fr.wikipedia.org/wiki/Treviglio)
+
+- S À Treviglio, on fabrique des Bianchi, et cette couleur, le céleste. D'où vient-elle ? Des yeux de la reine Marguerite, à qui le patron apprenait à pédaler, disent les romantiques. D'un fond de peinture militaire mal mélangé, disent les comptables. Mille huit cent quatre-vingt-cinq, la plus vieille marque de vélos en activité. Cela va à tout le monde.
+
+## Le Val Trompia
+> 45.6900 10.1850 · 9 km · [source](https://fr.wikipedia.org/wiki/Beretta) · [source](https://fr.wikipedia.org/wiki/Gardone_Val_Trompia)
+
+- S Gardone Val Trompia, et la maison Beretta. En mille cinq cent vingt-six, un maître armurier livre cent quatre-vingt-cinq canons d'arquebuse à Venise, et il garde la facture. L'affaire est toujours dans la même famille, quinze générations plus tard. James Bond en avait un, et on le lui a retiré. Trop léger, disaient ses chefs.
+
+## Bagolino
+> 45.8220 10.4620 · 10 km · [source](https://fr.wikipedia.org/wiki/Bagolino) · [source](https://en.wikipedia.org/wiki/Bagolino)
+
+- S Bagolino a son fromage, le bagòss, avec une pincée de safran, souvenir de Venise, et son carnaval, où les danseurs ont des chapeaux couverts de tous les bijoux du village. On prête l'or de la grand-mère, de la tante, de la voisine, et on le coud, une nuit entière. Après la danse, on recompte. On n'a jamais perdu une boucle. Officiellement.
+
+## Le lac d'Idro
+> 45.7700 10.5000 · 10 km · [source](https://fr.wikipedia.org/wiki/Rocca_d%27Anfo) · [source](https://fr.wikipedia.org/wiki/Lac_d%27Idro)
+
+- S Cet escalier de murailles, au-dessus du lac d'Idro, c'est la Rocca d'Anfo, la plus grande forteresse napoléonienne d'Italie. Des kilomètres de galeries, et des milliers de marches. En juillet mille huit cent soixante-six, Garibaldi avait son bureau dans le coin, et il reçut l'ordre de se retirer. Il a répondu d'un seul mot, par télégramme : j'obéis.

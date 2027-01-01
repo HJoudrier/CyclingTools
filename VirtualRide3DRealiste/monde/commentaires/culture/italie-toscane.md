@@ -156,3 +156,23 @@ Histoires du savant. Format : [LISEZMOI.md](../LISEZMOI.md). Chaque fait vient d
 > 43.0490 10.8880 · 15 km · [source](https://fr.wikipedia.org/wiki/Massa_Marittima)
 
 - S Massa Marittima n'est pas au bord de la mer, malgré son nom. Elle a des mines, une cathédrale posée de travers sur un escalier magnifique, et une fontaine peinte au Moyen Âge, que l'on a retrouvée sous la chaux. Sur la fresque, il y a un arbre, et ses fruits… Non. Il est trop tôt. Cherchez vous-mêmes.
+
+## Le carnaval de Viareggio
+> 43.8700 10.2460 · 8 km · [source](https://fr.wikipedia.org/wiki/Carnaval_de_Viareggio)
+
+- S Le carnaval de Viareggio est né d'une colère, en mille huit cent soixante-treize. Des bourgeois avaient trop d'impôts, et ils ont défilé masqués pour se moquer du percepteur. Aujourd'hui, les chars ont vingt mètres de haut, en papier journal, et toute la politique y passe. Les ministres y sont très ressemblants. Ils font semblant de rire.
+
+## Pietrasanta
+> 43.9590 10.2280 · 9 km · [source](https://fr.wikipedia.org/wiki/Pietrasanta) · [source](https://fr.wikipedia.org/wiki/Seravezza)
+
+- S Pietrasanta vit dans la poussière blanche. Michel-Ange est venu lui-même, à cheval, choisir son marbre dans ces montagnes, et il a passé trois ans à tracer une route pour le descendre. On n'a jamais bâti la façade qu'il préparait. Il reste la route. Botero avait sa maison ici. Ses grosses dames sont sur la place. Elles ne montent pas.
+
+## Forte dei Marmi
+> 43.9620 10.1700 · 8 km · [source](https://fr.wikipedia.org/wiki/Forte_dei_Marmi) · [source](https://en.wikipedia.org/wiki/Forte_dei_Marmi)
+
+- S Forte dei Marmi, c'était un fortin et un quai, pour embarquer le marbre. Puis les familles de Turin et de Milan ont planté des cabines. L'inventeur de la machine à écrire, un baron, un chanteur : tout le monde y a son pin et sa bicyclette. Ici, à trois heures, l'été, on ne fait rien. C'est un art. Il y a des maîtres.
+
+## Massa
+> 44.0350 10.1410 · 8 km · [source](https://fr.wikipedia.org/wiki/Forteresse_Malaspina) · [source](https://en.wikipedia.org/wiki/Massa,_Tuscany)
+
+- S Massa vivait sous la forteresse des Malaspina, la mauvaise épine. Un ancêtre aurait tué un roi avec une épine, pour venger son père. C'est leur légende, et ils en étaient fiers, avec un buisson sur le blason. La montagne, derrière, semble couverte de neige, et c'est du marbre, même en août. L'épine, elle, est restée dans le nom.

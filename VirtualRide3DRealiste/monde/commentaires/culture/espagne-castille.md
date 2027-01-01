@@ -96,3 +96,53 @@ Histoires du savant. Format : [LISEZMOI.md](../LISEZMOI.md). Chaque fait vient d
 > 40.4193 -3.6931 · 6 km · [source](https://fr.wikipedia.org/wiki/Plaza_de_Cibeles)
 
 - S Sur la place de Cibeles, à Madrid, une déesse conduit un char tiré par deux lions. Pendant la guerre, on l'a protégée par une montagne de sable, et on la surnommait la jolie couverte. Sous la place, dit-on, une chambre forte garde l'or de la Banque d'Espagne, et la fontaine l'inonderait, en cas de vol. Les lions sont en surplus.
+
+## La mort de Colomb
+> 41.6570 -4.7240 · 7 km · [source](https://fr.wikipedia.org/wiki/Christophe_Colomb) · [source](https://fr.wikipedia.org/wiki/Mus%C3%A9e_national_de_la_Sculpture)
+
+- S Christophe Colomb est mort à Valladolid, le vingt mai mille cinq cent six, presque oublié. Il était persuadé d'être allé en Asie. On ne lui avait pas donné son pourcentage, et il écrivait à tout le monde. Un continent entier allait porter le nom d'un autre. Il avait découvert la sortie, et il pensait toujours au sommet.
+
+## Le mariage secret
+> 41.6590 -4.7210 · 7 km · [source](https://fr.wikipedia.org/wiki/Isabelle_la_Catholique) · [source](https://fr.wikipedia.org/wiki/Ferdinand_II_d%27Aragon)
+
+- S Octobre mille quatre cent soixante-neuf, à Valladolid. Isabelle de Castille, dix-huit ans, se marie en cachette. Ferdinand est arrivé déguisé en muletier, et il servait à table ses propres compagnons. Ils étaient cousins, et il manquait la permission du pape : on en a fait une fausse. L'Espagne est née d'un faux papier et d'un vrai coup de foudre.
+
+## Simancas
+> 41.5910 -4.8290 · 10 km · [source](https://fr.wikipedia.org/wiki/Bataille_de_Simancas) · [source](https://fr.wikipedia.org/wiki/Simancas)
+
+- S Simancas, sur sa butte, garde dans un château toutes les archives de l'Espagne des rois. Des kilomètres de papiers, trente-cinq millions de feuilles, les comptes, les espions, les lettres d'amour. Philippe deux lisait tout, et il notait dans la marge. Il est même tombé sur un mot inconnu. Il a écrit : je ne comprends pas. Rangé. Classé.
+
+## Valle de los Caídos
+> 40.6420 -4.1550 · 10 km · grave · [source](https://fr.wikipedia.org/wiki/Valle_de_los_Ca%C3%ADdos)
+
+- S Cette croix, sur la montagne, a cent cinquante mètres de haut. Franco l'a fait dresser après la guerre civile, et des prisonniers ont creusé la basilique dans le rocher. Plus de trente-trois mille morts des deux camps y sont enterrés, beaucoup sans l'accord des familles. On les cherche, un par un. En deux mille dix-neuf, lui en est sorti.
+
+## La fabrique de cristal
+> 40.9010 -4.0100 · 8 km · [source](https://fr.wikipedia.org/wiki/Fabrique_royale_de_cristal_de_la_Granja)
+
+- S Pour son palais, le roi d'Espagne voulait des miroirs plus grands que ceux de Versailles. Alors on a bâti ici une fabrique de verre, loin de tout, parce qu'il y avait la forêt pour les fours, et du sable. Des maîtres sont venus de France, d'Allemagne, de Suède. Ils ne se comprenaient pas, et l'on soufflait quand même. On souffle encore.
+
+## Cercedilla
+> 40.7410 -4.0560 · 10 km · [source](https://fr.wikipedia.org/wiki/Paquito_Fern%C3%A1ndez_Ochoa) · [source](https://fr.wikipedia.org/wiki/Cercedilla)
+
+- S Cercedilla, c'est la patrie de Paquito Fernández Ochoa. En mille neuf cent soixante-douze, à Sapporo, il gagne le slalom, et il donne à l'Espagne sa première médaille d'or des Jeux d'hiver. Personne ne l'attendait, pas même lui. À la télévision, il a dit qu'il avait senti qu'il allait bien. Il y a sa statue, avec des skis, en plein soleil.
+
+## Le Palais royal
+> 40.4180 -3.7140 · 6 km · [source](https://fr.wikipedia.org/wiki/Palais_royal_de_Madrid)
+
+- S Le palais royal de Madrid est le plus vaste d'Europe de l'Ouest : trois mille quatre cent dix-huit pièces. L'ancien avait brûlé la nuit de Noël mille sept cent trente-quatre, et l'on a donc tout refait sans bois. Il y a quatre Stradivarius décorés, qui vont ensemble, et le roi n'y dort pas. Il habite plus petit, en banlieue. On le comprend.
+
+## Le vingt-trois février
+> 40.4160 -3.6970 · 6 km · grave · [source](https://fr.wikipedia.org/wiki/Tentative_de_coup_d%27%C3%89tat_de_1981_en_Espagne)
+
+- S Madrid, vingt-trois février mille neuf cent quatre-vingt-un, dix-huit heures vingt-trois. Un lieutenant-colonel entre au Parlement, le pistolet à la main, et tire au plafond. Tous les députés se couchent, sauf trois. Un cameraman laisse tourner. Dans la nuit, le roi parle à la télévision, et tout s'arrête. On a laissé les trous au plafond.
+
+## La Puerta del Sol
+> 40.4169 -3.7035 · 6 km · [source](https://fr.wikipedia.org/wiki/Puerta_del_Sol) · [source](https://en.wikipedia.org/wiki/Puerta_del_Sol)
+
+- S La Puerta del Sol, à Madrid, c'est le kilomètre zéro de toutes les routes d'Espagne. Une plaque, par terre, et des gens posent le pied dessus. Il y a un ours et un arbousier, le blason de la ville, et une horloge qui commande à tout le pays, le trente et un décembre : douze coups, douze raisins. C'est aussi un final au sprint.
+
+## Les chats de Madrid
+> 40.4320 -3.6630 · 7 km · [source](https://en.wikipedia.org/wiki/Madrid) · [source](https://fr.wikipedia.org/wiki/Madrid)
+
+- S Madrid a inventé une petite excuse très noble : le chat. On appelle gatos, les chats, ceux dont les quatre grands-parents sont nés ici. Un soldat du roi, en mille quatre-vingt-cinq, aurait escaladé la muraille, un poignard à la main, avec tant d'agilité que l'on a crié : on dirait un chat ! Il y a de moins en moins de vrais chats. On les compte.

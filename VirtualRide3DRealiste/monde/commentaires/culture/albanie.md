@@ -76,3 +76,8 @@ Histoires du savant. Format : [LISEZMOI.md](../LISEZMOI.md). Chaque fait vient d
 > 40.1986 19.5918 · 8 km · [source](https://fr.wikipedia.org/wiki/Col_de_Llogara) · [source](https://en.wikipedia.org/wiki/Llogara_Pass)
 
 - S Le col de Llogara : on part des plages, et en quelques kilomètres, on est à plus de mille mètres, au milieu des pins. En bas, c'est la mer Ionienne. Jules César avait débarqué sur ces plages avec ses légions, pour poursuivre Pompée. Il y a toujours eu, dans ce col, des gens pressés.
+
+## Borsh
+> 40.0650 19.8600 · 9 km · [source](https://fr.wikipedia.org/wiki/Borsh)
+
+- S Cette côte a des oliviers par dizaines de milliers, sur des terrasses au-dessus de la mer Ionienne. On raconte qu'au temps des Ottomans, un jeune homme ne pouvait pas se marier avant d'en avoir planté un certain nombre. Cela calmait les ardeurs, et cela faisait de l'huile. Borsh en a planté beaucoup. On devait être très amoureux.

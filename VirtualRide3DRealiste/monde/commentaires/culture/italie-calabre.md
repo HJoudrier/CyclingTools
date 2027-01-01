@@ -46,3 +46,18 @@ Histoires du savant. Format : [LISEZMOI.md](../LISEZMOI.md). Chaque fait vient d
 > 40.3400 15.9000 · 16 km · [source](https://en.wikipedia.org/wiki/Viggiano) · [source](https://en.wikipedia.org/wiki/Zampogna)
 
 - S Viggiano a envoyé des musiciens dans le monde entier. Des harpistes des rues ! Au dix-neuvième siècle, ils partaient à pied avec leur harpe sur le dos, à Paris, à New York, à Sydney. Certains ont fini dans les grands orchestres. Une harpe sur le dos, à travers les montagnes. Et l'on se plaint d'un bidon.
+
+## Maida
+> 38.8600 16.3600 · 13 km · [source](https://fr.wikipedia.org/wiki/Bataille_de_Maida)
+
+- S Maida, quatre juillet mille huit cent six. Les Anglais y battent les soldats de Napoléon, en un quart d'heure, sur la plaine. Londres est folle de joie, et donne le nom de la bataille à un quartier, Maida Vale, avec des rues blanches et un studio de musique. Ici, à Maida, beaucoup de gens ne sont pas au courant.
+
+## Amantea
+> 39.1330 16.0740 · 9 km · [source](https://fr.wikipedia.org/wiki/Amantea) · [source](https://fr.wikipedia.org/wiki/Si%C3%A8ge_d%27Amantea)
+
+- S Amantea sale l'anchois et sèche la figue. On la garnit d'une amande ou d'une noix, d'un peu d'écorce d'orange, on la croise avec une autre, et on passe au four. Puis on l'habille de chocolat. En mille huit cent six, la ville tint des semaines contre les Français. Quand on a des réserves pareilles, on peut patienter.
+
+## Saint François de Paule
+> 39.3610 16.0410 · 9 km · [source](https://fr.wikipedia.org/wiki/Fran%C3%A7ois_de_Paule) · [source](https://fr.wikipedia.org/wiki/Paola_%28Italie%29)
+
+- S François de Paule, l'ermite d'ici, voulait passer en Sicile, et le batelier demandait à être payé. Alors il a étendu son manteau sur l'eau, et il a traversé debout, avec le vent. Louis onze, mourant, l'a fait venir en France. Le saint ne l'a pas guéri, mais il l'a aidé à mourir. Il est le patron des marins. Cela s'imposait.

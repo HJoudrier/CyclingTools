@@ -86,3 +86,43 @@ Histoires du savant. Format : [LISEZMOI.md](../LISEZMOI.md). Chaque fait vient d
 > 44.4800 11.0100 · 14 km · [source](https://en.wikipedia.org/wiki/Vignola) · [source](https://fr.wikipedia.org/wiki/Cerise)
 
 - S Vignola, c'est la cerise. Noire, ferme, croquante, et au printemps toute la vallée est blanche. La ville a aussi donné un architecte, Vignole, qui a écrit les règles des colonnes, et un dessert, une tarte au café et au chocolat, dont on garde la recette secrète. Les colonnes, tout le monde peut les copier.
+
+## Dante à Ravenne
+> 44.4160 12.2010 · 15 km · [source](https://fr.wikipedia.org/wiki/Tombe_de_Dante) · [source](https://fr.wikipedia.org/wiki/Ravenne)
+
+- S Dante est enterré à Ravenne, et Florence, qui l'avait chassé, réclame son corps depuis sept siècles. Les moines l'avaient même caché dans un mur, et oublié. On l'a retrouvé par hasard, en mille huit cent soixante-cinq. Florence envoie chaque année l'huile de la lampe, pour se faire pardonner. Ravenne garde l'huile. Et Dante.
+
+## Forlì
+> 44.2220 12.0410 · 11 km · [source](https://en.wikipedia.org/wiki/Forl%C3%AC) · [source](https://fr.wikipedia.org/wiki/Caterina_Sforza)
+
+- S Forlì, et Caterina Sforza, la dame de fer. Des conjurés tuent son mari, prennent ses enfants en otage, et la menacent devant la forteresse. Du haut des remparts, elle relève sa robe et elle crie : allez-y, j'ai de quoi en faire d'autres ! Elle a gagné. Machiavel l'a raconté, en rougissant un peu. Les enfants s'en sont remis.
+
+## Faenza
+> 44.2860 11.8830 · 11 km · [source](https://fr.wikipedia.org/wiki/Fa%C3%AFence) · [source](https://fr.wikipedia.org/wiki/Faenza)
+
+- S Faenza a donné son nom à la faïence. Au seizième siècle, tous les rois voulaient ces plats blancs, légers, avec trois coups de bleu. Il y a un musée du monde entier : un bombardement l'avait réduit en miettes, et l'on a tout recollé. Des années de patience, à genoux. C'est un puzzle de plusieurs milliers d'assiettes.
+
+## Le cheval cabré
+> 44.4210 11.9110 · 9 km · [source](https://fr.wikipedia.org/wiki/Francesco_Baracca) · [source](https://en.wikipedia.org/wiki/Lugo,_Emilia-Romagna)
+
+- S Lugo avait un aviateur, Francesco Baracca, trente-quatre victoires, et un cheval noir cabré peint sur son avion. Il est mort en mille neuf cent dix-huit. Cinq ans plus tard, ses parents disent à un jeune pilote de course : mettez-le sur vos voitures, cela vous portera chance. Il s'appelait Enzo Ferrari. Il a ajouté du jaune.
+
+## Imola
+> 44.3440 11.7130 · 9 km · grave · [source](https://fr.wikipedia.org/wiki/Ayrton_Senna) · [source](https://fr.wikipedia.org/wiki/Imola)
+
+- S Imola, premier mai mille neuf cent quatre-vingt-quatorze. Dans le virage de Tamburello, Ayrton Senna quitte la piste. Dans sa voiture, on a trouvé un petit drapeau autrichien, plié : il voulait le brandir pour Roland Ratzenberger, mort la veille. Il y a une statue, dans le parc. On y laisse des fleurs, et des casques.
+
+## Les portiques de Bologne
+> 44.4790 11.3000 · 8 km · [source](https://fr.wikipedia.org/wiki/Portiques_de_Bologne) · [source](https://en.wikipedia.org/wiki/Sanctuary_of_the_Madonna_di_San_Luca,_Bologna)
+
+- S Bologne a soixante-deux kilomètres d'arcades. Au Moyen Âge, l'université débordait d'étudiants, et l'on agrandissait les maisons par-dessus la rue, sur des poteaux, avec la consigne qu'un homme à cheval passe dessous. Le plus long portique grimpe jusqu'à San Luca : six cent soixante-six arches. Le diable comptait bien.
+
+## Les tours de Bologne
+> 44.4943 11.3466 · 7 km · [source](https://fr.wikipedia.org/wiki/Tours_de_Bologne)
+
+- S Les familles de Bologne se détestaient en hauteur. Au douzième siècle, il y avait près de cent tours dans la ville, toutes plus hautes que celle du voisin. Il en reste une vingtaine. La plus célèbre a quatre-vingt-dix-sept mètres, et sa petite sœur penche de plus de trois. Les étudiants n'y montent pas : ils n'auraient jamais leur diplôme.
+
+## Marconi
+> 44.4300 11.2670 · 8 km · [source](https://fr.wikipedia.org/wiki/Guglielmo_Marconi) · [source](https://fr.wikipedia.org/wiki/Sasso_Marconi)
+
+- S À Sasso Marconi, un garçon de vingt et un ans, Guglielmo Marconi, envoie un signal par-dessus la colline, en mille huit cent quatre-vingt-quinze. Son frère, de l'autre côté, tire un coup de fusil : reçu ! C'était la radio. Sans ce coup de fusil, je serais en train de crier, tout seul, dans un pré. Merci au frère.

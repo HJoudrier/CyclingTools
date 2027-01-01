@@ -151,3 +151,48 @@ Histoires du savant. Format : [LISEZMOI.md](../LISEZMOI.md). Chaque fait vient d
 > 36.6860 -6.1370 · 35 km · [source](https://fr.wikipedia.org/wiki/X%C3%A9r%C3%A8s_%28vin%29) · [source](https://fr.wikipedia.org/wiki/Jerez_de_la_Frontera)
 
 - S Jerez a donné son nom au sherry : les Anglais n'arrivaient pas à le prononcer. Francis Drake en avait volé près de trois mille tonneaux, à Cadix, en mille cinq cent quatre-vingt-sept, et Londres est tombée amoureuse. Dans certaines caves, on laisse un petit verre avec une échelle, pour les souris. Elles montent droites. Elles redescendent moins bien.
+
+## Les frères Carvajal
+> 37.7210 -3.9730 · 10 km · [source](https://fr.wikipedia.org/wiki/Martos) · [source](https://fr.wikipedia.org/wiki/Ferdinand_IV_de_Castille)
+
+- S Martos, mille trois cent douze. Le roi Ferdinand quatre fait jeter deux frères du haut de ce rocher, sans les écouter. Ils lui donnent rendez-vous devant Dieu, dans trente jours. Trente jours plus tard, le roi fait la sieste, et il ne se réveille pas. Il avait vingt-six ans. On l'appelle Ferdinand l'Ajourné. Il y a des convocations qu'on ne rate pas.
+
+## Sierra Mágina
+> 37.7600 -3.4900 · 11 km · [source](https://fr.wikipedia.org/wiki/Parc_naturel_de_la_Sierra_M%C3%A1gina) · [source](https://en.wikipedia.org/wiki/Albanchez_de_M%C3%A1gina)
+
+- S Sierra Mágina, et Bélmez, un village juste derrière. En mille neuf cent soixante et onze, un visage apparaît dans le ciment d'une cuisine. On le casse, il revient, et d'autres avec lui. Des savants, des journalistes, des curés : on a tout analysé, et l'on soupçonne toujours un pinceau. La dame a dit : ce sont des gens de passage. Comme nous.
+
+## Les bains de Jaén
+> 37.7720 -3.7970 · 9 km · [source](https://fr.wikipedia.org/wiki/Bains_arabes_de_Ja%C3%A9n)
+
+- S Sous un palais de Jaén, il y a les plus grands bains arabes d'Espagne, du onzième siècle, avec des étoiles percées dans les voûtes. On raconte qu'un petit roi maure y a été assassiné, en mille dix-huit, et qu'il s'y promène. Trois salles : la froide, la tiède, la chaude. C'est exactement la récupération des équipes d'aujourd'hui. Sans le fantôme.
+
+## Le taureau d'Osborne
+> 36.6010 -6.2330 · 10 km · [source](https://fr.wikipedia.org/wiki/Taureau_Osborne) · [source](https://fr.wikipedia.org/wiki/El_Puerto_de_Santa_Mar%C3%ADa)
+
+- S Ce grand taureau noir, au bord des routes d'Espagne, c'était une réclame pour un brandy d'ici, d'El Puerto de Santa María, en mille neuf cent cinquante-sept. Quatorze mètres de haut. Quand la loi a interdit les affiches, tout le pays a protesté, et la Cour suprême l'a gracié, pour raison de paysage. On a effacé la marque. Il n'a plus rien à vendre.
+
+## La première carte d'Amérique
+> 36.5980 -6.2280 · 9 km · [source](https://fr.wikipedia.org/wiki/Juan_de_la_Cosa) · [source](https://fr.wikipedia.org/wiki/El_Puerto_de_Santa_Mar%C3%ADa)
+
+- S À El Puerto de Santa María, en l'an mille cinq cent, Juan de la Cosa, le pilote de Colomb, dessine une carte sur une peau de bœuf. C'est la première où l'on voit l'Amérique. Elle est verte, sans bord, et il ne savait pas où l'arrêter. On l'a perdue trois siècles, et retrouvée chez un brocanteur de Paris. Il ne la vendait pas cher.
+
+## Les chevaux des chartreux
+> 36.6550 -6.0980 · 10 km · [source](https://fr.wikipedia.org/wiki/Chartreuse_de_Jerez_de_la_Frontera) · [source](https://fr.wikipedia.org/wiki/Cheval_de_pure_race_espagnole)
+
+- S Les chartreux de Jerez élevaient les plus beaux chevaux d'Espagne. Quand Napoléon les a réclamés pour ses soldats, un ou deux moines en auraient caché quelques-uns, au fond d'une ferme. Tous ceux que l'on appelle cartujanos en descendent. Des yeux noirs, une crinière de violoniste. Ils dansent, à l'école royale. Sans chronomètre, évidemment.
+
+## La terre blanche de Jerez
+> 36.6700 -6.1700 · 11 km · [source](https://en.wikipedia.org/wiki/Albariza) · [source](https://fr.wikipedia.org/wiki/X%C3%A9r%C3%A8s_%28vin%29)
+
+- S Ces collines blanches, éblouissantes, c'est l'albariza, une ancienne mer, pleine de minuscules coquilles. L'hiver, elle boit la pluie comme une éponge, et l'été, elle se ferme, et la garde pour la vigne. Pas une goutte d'arrosage. Dans le tonneau, ensuite, une peau de levures protège le vin de l'air. C'est un pays qui sait faire des réserves.
+
+## Le théâtre de Málaga
+> 36.7210 -4.4150 · 9 km · [source](https://fr.wikipedia.org/wiki/Alcazaba_%28Malaga%29) · [source](https://en.wikipedia.org/wiki/M%C3%A1laga)
+
+- S Au pied du château de Málaga, il y a un théâtre romain, et on l'avait oublié. En mille neuf cent cinquante et un, on dessinait un jardin, et l'on tombe sur des gradins. On avait bâti dessus la Maison de la culture ! Il a fallu quarante-quatre ans pour se décider à la démolir. Le théâtre a donc attendu la fin de l'entracte. Vingt siècles.
+
+## Tolox
+> 36.6880 -4.9050 · 11 km · [source](https://fr.wikipedia.org/wiki/Tolox) · [source](https://fr.wikipedia.org/wiki/Parc_national_de_la_Sierra_de_las_Nieves)
+
+- S À Tolox, pour le carnaval, on se jette de la farine et du talc à la figure, jusqu'à ne plus voir les maisons. Deux femmes, l'une chrétienne, l'autre mauresque, se seraient disputé un garçon, chez le boulanger, en mille cinq cent trente-neuf. On n'a plus jamais arrêté. Le garçon a épousé qui il voulait. On ne l'a pas reconnu.

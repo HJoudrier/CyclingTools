@@ -126,3 +126,13 @@ Histoires du savant. Format : [LISEZMOI.md](../LISEZMOI.md). Chaque fait vient d
 > 43.2333 13.1833 · 7 km · [source](https://fr.wikipedia.org/wiki/San_Severino_Marche)
 
 - S San Severino a une place qui n'est pas carrée, pas ronde, mais en ellipse, allongée comme un œuf, avec des arcades tout autour. C'était le champ de foire, entre la ville haute et la rivière. Une place ovale, avec des arcades pour le public. On jurerait que quelqu'un, au Moyen Âge, pensait déjà à un vélodrome.
+
+## Sixte Quint
+> 42.9890 13.8660 · 9 km · [source](https://fr.wikipedia.org/wiki/Sixte_V) · [source](https://fr.wikipedia.org/wiki/Grottammare)
+
+- S Grottammare a donné un pape, Sixte cinq, qui gardait les cochons, enfant. En cinq ans, il a transformé Rome : des routes droites, un aqueduc, des obélisques remis debout. Et quand on lui reprochait ses origines, il répondait que sa maison était illustre, puisque le soleil y entrait par tous les trous. Le toit était un peu absent.
+
+## Les citernes de Fermo
+> 43.1600 13.7180 · 12 km · [source](https://en.wikipedia.org/wiki/Fermo) · [source](https://fr.wikipedia.org/wiki/Fermo)
+
+- S À Fermo, sous les rues, il y a trente salles d'eau romaines, en enfilade, grandes comme une cathédrale couchée. On y gardait des millions de litres, et en levant les yeux, on voit toujours les trous du plafond. Deux mille ans plus tard, elles ne fuient presque pas. Mon garage, dix ans. Il faudrait que l'on m'explique.

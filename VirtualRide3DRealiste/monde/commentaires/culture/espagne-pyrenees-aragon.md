@@ -76,3 +76,48 @@ Histoires du savant. Format : [LISEZMOI.md](../LISEZMOI.md). Chaque fait vient d
 > 41.6500 -0.9000 · 12 km · [source](https://fr.wikipedia.org/wiki/Francisco_de_Goya)
 
 - S Goya est un enfant du pays, né dans un village d'à côté, Fuendetodos. Il a peint la famille royale si ressemblante que l'on s'est demandé comment ils avaient pu payer. Devenu sourd, il a couvert les murs de sa maison de peintures noires, pour lui tout seul. Il n'a jamais expliqué. Ses modèles, d'ailleurs, n'ont jamais demandé.
+
+## Le fer d'Andorre
+> 42.5400 1.5300 · 9 km · [source](https://fr.wikipedia.org/wiki/Vall%C3%A9e_du_Madriu-Perafita-Claror) · [source](https://fr.wikipedia.org/wiki/Maison_Rossell)
+
+- S Andorre a vécu du fer, des moutons, et de la discrétion. À la forge Rossell, un marteau de deux cents kilos frappait au bord de la rivière, et on l'entendait de village en village. Quand il s'arrêtait, tout le monde sortait pour voir ce qui se passait. Aujourd'hui, c'est le silence. Et personne ne sort : il y a les boutiques.
+
+## La contrebande
+> 42.5430 1.7330 · 10 km · [source](https://fr.wikipedia.org/wiki/Le_Pas_de_la_Case) · [source](https://fr.wikipedia.org/wiki/Andorre)
+
+- S Andorre a six mois de neige et pas de gare. Alors on passait le tabac à pied, la nuit, avec trente kilos sur le dos, et des espadrilles à l'envers, pour laisser des traces dans le mauvais sens. Les douaniers suivaient les pas, et ils rentraient en Andorre. C'est la seule tactique connue pour semer un groupe en le précédant.
+
+## La Casa de la Vall
+> 42.5066 1.5206 · 8 km · [source](https://fr.wikipedia.org/wiki/Casa_de_la_Vall)
+
+- S Le parlement d'Andorre tenait dans une maison de mille cinq cent quatre-vingts. À l'intérieur, il y avait une armoire, avec sept serrures, et chaque paroisse gardait une clef. Pour sortir un document, il fallait que les sept soient d'accord, et présentes. Et un jour de neige, tout le pays attendait le septième. La démocratie, à la montagne.
+
+## Meritxell
+> 42.5540 1.5900 · 8 km · [source](https://fr.wikipedia.org/wiki/Notre-Dame_de_Meritxell) · [source](https://en.wikipedia.org/wiki/Our_Lady_of_Meritxell)
+
+- S Meritxell, le jour des Rois. Un passant voit, dans la neige, un églantier en fleur, et une petite Vierge dessous. On l'emporte à l'église d'à côté : le lendemain, elle est revenue. On essaie encore. Elle revient. On a fini par bâtir la chapelle où elle voulait. Il y a des dames, comme cela, avec qui l'on ne négocie pas.
+
+## Le canal des Jeux
+> 42.3540 1.4640 · 7 km · [source](https://fr.wikipedia.org/wiki/Parc_olympique_du_Segre)
+
+- S À La Seu d'Urgell, il y a des rapides en pleine ville, pour les Jeux de Barcelone. Et un tapis roulant pour remonter les canoës, sans en descendre. Le même canal produit de l'électricité le reste du temps. C'est un torrent qui a des horaires. J'ai demandé s'ils avaient le même tapis pour le col suivant. On m'a souri.
+
+## La Pobla de Segur
+> 42.2470 0.9680 · 10 km · [source](https://fr.wikipedia.org/wiki/La_Pobla_de_Segur)
+
+- S De ces vallées, on descendait le bois sur l'eau. On liait dix troncs, puis dix autres, et des hommes, les raiers, pilotaient tout cela dans les rapides, debout, avec une rame et un chapeau. Cinq jours jusqu'à la mer. Le retour se faisait à pied, par la montagne, avec la corde sur l'épaule. On touchait la prime en bas.
+
+## Benasque
+> 42.6050 0.5230 · 10 km · [source](https://fr.wikipedia.org/wiki/Vall%C3%A9e_de_Benasque) · [source](https://en.wikipedia.org/wiki/Benasque)
+
+- S Dans la vallée de Benasque, l'eau du glacier de l'Aneto tombe dans un trou, le Forau d'Aigualluts, et disparaît. En mille neuf cent trente et un, Norbert Casteret, un spéléologue français, y verse soixante kilos de colorant. L'eau ressort, toute verte, de l'autre côté de la montagne : la Garonne ! Elle avait passé la frontière sans rien dire.
+
+## L'Aljafería
+> 41.6565 -0.8970 · 9 km · [source](https://fr.wikipedia.org/wiki/Palais_de_l%27Aljaferia) · [source](https://fr.wikipedia.org/wiki/Le_Trouv%C3%A8re)
+
+- S Ce château, à Saragosse, l'Aljafería, était un palais de plaisir, avec des arcs comme de la dentelle et une cour d'orangers. Puis ce fut un palais de rois, puis celui de l'Inquisition, puis une caserne. Verdi y a mis un trouvère, enfermé dans la tour. C'est aujourd'hui un parlement. Les murs ont donc entendu de tout, et ils sont patients.
+
+## Agustina d'Aragon
+> 41.6520 -0.8900 · 9 km · [source](https://fr.wikipedia.org/wiki/Agustina_de_Arag%C3%B3n) · [source](https://fr.wikipedia.org/wiki/Si%C3%A8ge_de_Saragosse_%281808%29)
+
+- S Saragosse, juillet mille huit cent huit. Les soldats de Napoléon entrent par une brèche, et les artilleurs sont tombés. Une jeune femme venait apporter à manger. Elle s'appelle Agustina, elle prend la mèche, et elle tire à bout portant. L'assaut s'arrête. On l'a nommée officier. Il y a des ravitaillements qui changent une course.

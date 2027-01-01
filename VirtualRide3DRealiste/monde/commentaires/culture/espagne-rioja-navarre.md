@@ -71,3 +71,43 @@ Histoires du savant. Format : [LISEZMOI.md](../LISEZMOI.md). Chaque fait vient d
 > 42.4240 -2.0780 · 10 km · [source](https://en.wikipedia.org/wiki/Piquillo_pepper) · [source](https://en.wikipedia.org/wiki/Lodosa)
 
 - S Lodosa, c'est le piment du piquillo, rouge, pointu, doux comme tout. On le grille au feu de bois, puis on le pèle à la main, sans jamais le passer sous l'eau : cela enlèverait le goût. À l'automne, toute la ville sent le poivron grillé. On en accroche aux balcons. C'est la plus belle guirlande que l'on puisse manger.
+
+## Nájera
+> 42.4170 -2.7330 · 11 km · [source](https://fr.wikipedia.org/wiki/Bataille_de_N%C3%A1jera) · [source](https://fr.wikipedia.org/wiki/N%C3%A1jera)
+
+- S À Nájera, un roi suivait son faucon, qui suivait une perdrix, et tout le monde est entré dans une grotte. Il y avait une Vierge, avec une lampe, un vase de lys, et les deux oiseaux, assis côte à côte, en paix. Il a bâti un monastère autour. La perdrix a eu très chaud. Le faucon n'a jamais su expliquer ce qui lui avait pris.
+
+## Haro
+> 42.5760 -2.8470 · 18 km · [source](https://fr.wikipedia.org/wiki/Haro_%28La_Rioja%29) · [source](https://en.wikipedia.org/wiki/Haro,_La_Rioja)
+
+- S Haro, le vingt-neuf juin : c'est la bataille du vin. Des milliers de gens, en blanc le matin, s'aspergent au pulvérisateur, au seau, à la botte. Cela viendrait d'une querelle entre deux villages, à cause d'une montagne. À midi, tout est violet, et l'on va danser. On perd cinquante mille litres. Et personne n'a jamais appelé la police.
+
+## Clavijo
+> 42.3480 -2.4260 · 13 km · [source](https://fr.wikipedia.org/wiki/Bataille_de_Clavijo)
+
+- S Sur ce rocher, à Clavijo, en huit cent quarante-quatre, saint Jacques serait descendu du ciel, sur un cheval blanc, pour sauver l'armée chrétienne. De là vient la devinette : de quelle couleur était le cheval blanc de saint Jacques ? Les historiens sont formels, il n'y a pas eu de bataille. Le cheval, lui, était bien blanc.
+
+## Arnedo
+> 42.2270 -2.1010 · 10 km · [source](https://en.wikipedia.org/wiki/Arnedo) · [source](https://fr.wikipedia.org/wiki/Arnedo)
+
+- S Arnedo fait des chaussures. Cela a commencé par l'espadrille, une semelle de corde, pour les paysans et pour l'armée, et il y a maintenant plus d'usines de baskets que de bars. En haut, la falaise est trouée comme un fromage : des moines y avaient creusé des niches, pour des pigeons ou pour des reliques. On en discute, en bonnes chaussures.
+
+## Olite
+> 42.4800 -1.6500 · 9 km · [source](https://fr.wikipedia.org/wiki/Palais_royal_d%27Olite) · [source](https://fr.wikipedia.org/wiki/Charles_III_de_Navarre)
+
+- S À Olite, le roi Charles trois de Navarre avait un palais de conte de fées, avec des tours pointues, des jardins suspendus au troisième étage, et des animaux : un lion, des girafes, des autruches. Il l'a voulu doré, du sol au plafond. En mille huit cent treize, un général y a mis le feu. Il y reste un œuf en pierre : on y gardait la glace.
+
+## Ujué
+> 42.5060 -1.4990 · 10 km · [source](https://fr.wikipedia.org/wiki/Uju%C3%A9) · [source](https://en.wikipedia.org/wiki/Uju%C3%A9)
+
+- S Ujué, tout en haut de sa crête, sent l'amande grillée : on y fait les almendras garrapiñadas dans des chaudrons de cuivre. L'église garde le cœur d'un roi, Charles le Mauvais, dans un coffret. Le reste est ailleurs. On vient ici à pied, la nuit, en mai, pieds nus parfois. Pour le cœur d'un Mauvais. Les gens sont indulgents.
+
+## Sangüesa
+> 42.5750 -1.2830 · 12 km · [source](https://fr.wikipedia.org/wiki/%C3%89glise_Sainte-Marie_la_real_de_Sang%C3%BCesa) · [source](https://fr.wikipedia.org/wiki/Sang%C3%BCesa)
+
+- S Sur le portail de Sangüesa, il y a trois cents personnages, et parmi les saints, un forgeron tue un dragon. C'est Sigurd, un héros viking ! Comment est-il arrivé là ? À pied, sûrement, avec les pèlerins de Compostelle, dans une histoire racontée le soir. Les récits voyagent sans bagages. C'est pour cela qu'ils vont si loin.
+
+## Les radeaux de Burgui
+> 42.7190 -1.0060 · 10 km · [source](https://fr.wikipedia.org/wiki/Burgui) · [source](https://en.wikipedia.org/wiki/Burgui)
+
+- S À Burgui, tous les printemps, on refait les almadías, les radeaux de troncs, et l'on franchit le barrage devant dix mille personnes. Autrefois, on descendait ainsi le bois jusqu'à Saragosse, et jusqu'à la mer. Une peau de mouton sur le dos, l'eau jusqu'au genou, en mai. L'homme de tête voyait les rochers. L'homme de queue les sentait.

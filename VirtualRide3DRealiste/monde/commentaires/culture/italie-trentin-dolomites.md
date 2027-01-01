@@ -126,3 +126,18 @@ Histoires du savant. Format : [LISEZMOI.md](../LISEZMOI.md). Chaque fait vient d
 > 46.1080 12.5160 · 8 km · [source](https://fr.wikipedia.org/wiki/Piancavallo) · [source](https://en.wikipedia.org/wiki/Piancavallo)
 
 - S De Piancavallo, par temps clair, on voit toute la plaine, la lagune, et l'on devine Venise. À quelques kilomètres d'ici naît une rivière toute bleue, la Livenza, d'un coup, sans prévenir, au pied de la montagne. L'eau de là-haut descend par l'intérieur. Elle a toujours trouvé que la route tournait trop.
+
+## Le lac de Molveno
+> 46.1300 10.9600 · 9 km · [source](https://fr.wikipedia.org/wiki/Lac_de_Molveno) · [source](https://en.wikipedia.org/wiki/Lake_Molveno)
+
+- S Le lac de Molveno est né d'un éboulement, il y a trois mille ans, et l'on a retrouvé au fond une forêt, debout, pétrifiée. Un romancier l'a comparé à une perle précieuse dans un coffret plus précieux encore : le coffret, c'est la Brenta, ces tours de calcaire, derrière. Les arbres du fond, eux, ne voient plus rien. Ils y étaient avant.
+
+## Le mont Bondone
+> 46.0140 11.0520 · 11 km · [source](https://fr.wikipedia.org/wiki/Charly_Gaul) · [source](https://fr.wikipedia.org/wiki/Monte_Bondone)
+
+- [giro] S Huit juin mille neuf cent cinquante-six, sur ce mont Bondone. Il neige. Plus de la moitié de la course a abandonné, et un petit Luxembourgeois, Charly Gaul, monte en manches courtes. Là-haut, on l'a décroché de son vélo, on a coupé son maillot aux ciseaux, et on l'a mis dans un bain chaud. Il ne se souvenait de rien. Il avait gagné.
+
+## Schio
+> 45.7140 11.3560 · 9 km · [source](https://fr.wikipedia.org/wiki/Schio) · [source](https://en.wikipedia.org/wiki/Schio)
+
+- S Schio, c'était le Manchester de la laine. Alessandro Rossi y a bâti une filature de cinq étages, de cent vingt-cinq fenêtres, et un jardin avec une serre en face, pour que l'ouvrier, en levant la tête, aperçoive un palmier. Il a aussi fait ériger une statue, pas la sienne : celle d'un tisserand. On l'appelle l'Homme. L'Homme a toujours ses clients.

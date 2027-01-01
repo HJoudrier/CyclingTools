@@ -136,3 +136,53 @@ Histoires du savant. Format : [LISEZMOI.md](../LISEZMOI.md). Chaque fait vient d
 > 42.4890 -6.3610 · 16 km · [source](https://fr.wikipedia.org/wiki/Cruz_de_Ferro) · [source](https://en.wikipedia.org/wiki/Foncebad%C3%B3n)
 
 - S Sur cette montagne, il y a la Croix de Fer, une toute petite croix, au bout d'un long poteau, plantée dans un tas de cailloux. Chaque pèlerin de Compostelle y dépose une pierre apportée de chez lui. C'est son fardeau. Le tas grandit depuis des siècles. Alléger ses bagages au pied du col : tout le monde a compris, sauf les sacoches.
+
+## El Castillo
+> 43.2920 -3.9650 · 9 km · [source](https://fr.wikipedia.org/wiki/Grotte_d%27El_Castillo) · [source](https://fr.wikipedia.org/wiki/Grottes_du_Monte_Castillo)
+
+- S Dans cette montagne pointue, il y a la grotte d'El Castillo, et au fond, sur la paroi, des dizaines de mains. Quelqu'un a posé la sienne, et il a soufflé de la poudre rouge. Un simple disque, à côté, a plus de quarante mille ans. C'est l'une des plus vieilles peintures du monde. Cela voulait dire, peut-être : je suis passé. Nous aussi.
+
+## La Dame rouge
+> 43.2460 -3.4520 · 10 km · [source](https://fr.wikipedia.org/wiki/Dame_rouge_d%27El_Mir%C3%B3n) · [source](https://en.wikipedia.org/wiki/El_Mir%C3%B3n_Cave)
+
+- S À Ramales, dans la grotte d'El Mirón, on a trouvé une femme enterrée il y a dix-neuf mille ans, couverte d'ocre rouge, avec des cristaux qui brillaient. Elle avait trente-cinq ou quarante ans. Dans ses dents, on a lu son dernier menu : du bouquetin, du saumon, et des champignons. C'est le plus vieux régime de champion du monde.
+
+## Cabárceno
+> 43.3550 -3.8440 · 9 km · [source](https://fr.wikipedia.org/wiki/Parc_de_la_nature_de_Cab%C3%A1rceno)
+
+- S Cabárceno était une mine de fer, à ciel ouvert, avec des aiguilles de roche rouge comme sur une autre planète. En mille neuf cent quatre-vingt-dix, on y a mis des éléphants, des ours, des lions, et de la place. C'est l'un des plus grands zoos du monde, et les éléphants y ont plus de terrain que bien des villages. Ils ont la vue sur nous.
+
+## Trubia
+> 43.3430 -5.9770 · 10 km · [source](https://fr.wikipedia.org/wiki/Fabrique_d%27armes_de_Trubia) · [source](https://fr.wikipedia.org/wiki/Proaza)
+
+- S De Trubia, une fabrique d'armes, à Proaza, il y avait un petit train de mine. Il est devenu un chemin de vélo, le sentier de l'Ours. Deux petites ourses orphelines, Paca et Tola, y ont vécu, au bord de la route, plus de vingt ans. Tout le pays savait leurs prénoms. Et il fallait ralentir, car les promeneurs leur lisaient le journal.
+
+## Teverga
+> 43.1590 -6.0960 · 10 km · [source](https://fr.wikipedia.org/wiki/Teverga) · [source](https://en.wikipedia.org/wiki/Teverga)
+
+- S Dans la collégiale de Teverga, deux momies reposent sous verre, un abbé et son père, du dix-huitième siècle. Ils ont encore leur visage, et le père, dit-on, gardait de l'argent caché. On l'aurait embaumé pour tirer l'affaire au clair. Ici, à côté, un parc raconte toute la préhistoire. Les deux messieurs trouvent cela très moderne.
+
+## Fonsagrada
+> 43.1250 -7.0680 · 12 km · [source](https://en.wikipedia.org/wiki/A_Fonsagrada) · [source](https://fr.wikipedia.org/wiki/A_Fonsagrada)
+
+- S A Fonsagrada, la fontaine sacrée. Une veuve, trop pauvre, aurait accueilli saint Jacques, et l'eau de la source se serait changée en lait pour ses enfants. L'eau, à neuf cent cinquante mètres, sort entre deux bassins versants : un toit de l'église envoie la pluie d'un côté, l'autre, de l'autre. Saint Jacques reprend toujours des forces ici.
+
+## Sarria
+> 42.7770 -7.4140 · 10 km · [source](https://fr.wikipedia.org/wiki/Sarria_%28province_de_Lugo%29) · [source](https://fr.wikipedia.org/wiki/Compostela)
+
+- S Sarria est à un peu plus de cent kilomètres de Compostelle, et c'est le minimum, à pied, pour recevoir le certificat. Alors, un pèlerin sur trois commence ici. À vélo, il en faut deux cents. Les autres, ceux qui arrivent du Puy, avec deux mois dans les jambes, les voient sortir du car, tout propres. Ils font un effort, pour pardonner.
+
+## Les camélias de Galice
+> 42.4050 -8.6200 · 9 km · [source](https://fr.wikipedia.org/wiki/Cam%C3%A9lia) · [source](https://fr.wikipedia.org/wiki/Pontevedra)
+
+- S La Galice fleurit en plein hiver : ce sont les camélias. Des navires les avaient apportés de Chine et du Japon, avec le thé, et les seigneurs en faisaient des haies dans les manoirs. Certains ont deux siècles, et huit mètres de haut. La fleur tombe entière, d'un coup, sans se défaire. C'est une façon très digne d'abandonner.
+
+## Peñalba de Santiago
+> 42.4270 -6.5400 · 10 km · [source](https://fr.wikipedia.org/wiki/Pe%C3%B1alba_de_Santiago) · [source](https://fr.wikipedia.org/wiki/%C3%89glise_Saint-Jacques_de_Pe%C3%B1alba)
+
+- S Peñalba de Santiago, au fond d'une vallée, des toits d'ardoise, des balcons de bois, et une église de neuf cent trente et quelques, avec un arc en fer à cheval. Des moines vivaient dans les grottes, autour. Saint Genade voulait méditer, et la rivière le dérangeait. Il lui a commandé de se taire. On l'appelle la vallée du Silence. Elle se tait.
+
+## Le Combat de Cacabelos
+> 42.6000 -6.7240 · 9 km · [source](https://fr.wikipedia.org/wiki/Combat_de_Cacabelos) · [source](https://fr.wikipedia.org/wiki/Cacabelos)
+
+- S Cacabelos, trois janvier mille huit cent neuf. Le général Colbert, l'un des plus beaux cavaliers de l'Empire, charge sur le pont. En face, un tireur anglais, Tom Plunkett, se couche sur le dos dans la neige, coince la courroie à son pied, et tire de très loin. Un seul coup, et un homme à terre. Le fusilier a fait applaudir les siens. On l'a payé.

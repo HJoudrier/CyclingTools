@@ -191,3 +191,68 @@ Histoires du savant. Format : [LISEZMOI.md](../LISEZMOI.md). Chaque fait vient d
 > 45.2400 7.6300 · 12 km · [source](https://fr.wikipedia.org/wiki/Gressin) · [source](https://en.wikipedia.org/wiki/Breadstick)
 
 - S Les gressins sont nés ici, autour de Turin. Le petit duc Victor-Amédée digérait mal le pain, et vers mille six cent soixante-dix-neuf, le boulanger de la cour lui en a fait de tout fins, tout secs. L'enfant a guéri, et il est devenu roi. Napoléon en raffolait, il s'en faisait livrer. Un régime qui mène au trône. En miettes.
+
+## Casale Monferrato
+> 45.1340 8.4520 · 10 km · [source](https://fr.wikipedia.org/wiki/Casale_Monferrato) · [source](https://en.wikipedia.org/wiki/Krumiri)
+
+- S À Casale Monferrato, on fait un biscuit courbé, le krumiro. On dit que sa forme rend hommage aux moustaches du premier roi d'Italie, mort en mille huit cent soixante-dix-huit, l'année du biscuit. Pas d'eau dans la pâte : du beurre, des œufs, de la vanille. C'est la seule moustache royale que l'on trempe dans son café.
+
+## Verceil
+> 45.3240 8.4230 · 9 km · [source](https://fr.wikipedia.org/wiki/Verceil) · [source](https://fr.wikipedia.org/wiki/Vercelli_Book)
+
+- S Comment un livre de vieux poèmes anglais, de l'an mille, s'est-il retrouvé dans la cathédrale de Verceil ? Un pèlerin l'aurait oublié, sur la route de Rome. Il y est toujours, et on l'appelle le livre de Verceil. Les professeurs d'Oxford viennent le voir chez les autres. Vérifiez toujours vos poches avant de repartir du ravitaillement.
+
+## Saint Charles Borromée
+> 45.7690 8.5460 · 9 km · [source](https://en.wikipedia.org/wiki/Sancarlone) · [source](https://fr.wikipedia.org/wiki/Arona_%28Italie%29)
+
+- S À Arona, saint Charles Borromée mesure trente-cinq mètres, avec son socle, et l'on peut grimper à l'intérieur, par une échelle, jusqu'à la tête. On y regardait le lac par les yeux. Le sculpteur de la statue de la Liberté est venu l'étudier, avant de faire la sienne. Il a noté que les oreilles étaient trop grandes. Ce sont les vraies.
+
+## Stresa
+> 45.8830 8.5380 · 8 km · [source](https://fr.wikipedia.org/wiki/Stresa) · [source](https://fr.wikipedia.org/wiki/L%27Adieu_aux_armes)
+
+- S À Stresa, en mille neuf cent dix-huit, un jeune ambulancier blessé, Ernest Hemingway, passe quelques jours au grand hôtel, et joue au billard avec un vieux comte de presque cent ans. Il l'a mis dans L'Adieu aux armes, et ses amoureux s'enfuient de là, une nuit, à la rame, vers la Suisse. Trente-cinq kilomètres. À la rame.
+
+## Fénis
+> 45.7360 7.4910 · 8 km · [source](https://fr.wikipedia.org/wiki/Ch%C3%A2teau_de_F%C3%A9nis)
+
+- S Le château de Fénis a tout ce que dessine un enfant : deux murailles, des tours, des créneaux. Et il n'a jamais servi à rien, sur le plan militaire. Il est dans un pré, tout en bas, sans hauteur ni ravin. C'était un décor, pour impressionner. À l'intérieur, saint Georges tue le dragon, sur le mur de l'escalier. Lui au moins se battait.
+
+## La vigne des glaciers
+> 45.7040 7.1660 · 11 km · [source](https://fr.wikipedia.org/wiki/Arvier)
+
+- S Ici, la vigne monte jusqu'à douze cents mètres, l'une des plus hautes d'Europe, sous le mont Blanc. Elle est si près de la neige que l'insecte qui a détruit toutes les autres n'a jamais grimpé jusque-là. On l'appelle le prié blanc, et les pieds ont leurs propres racines. Il faut se baisser pour vendanger. Cela repose, paraît-il.
+
+## Le pont d'Aël
+> 45.6750 7.2270 · 8 km · [source](https://fr.wikipedia.org/wiki/Pont_d%27A%C3%ABl)
+
+- S Au-dessus de ce ravin, à cinquante-six mètres, il y a un pont romain, le pont d'Aël, de trois ans avant Jésus-Christ. Il est à deux étages : l'eau passait en haut, les gens et les ânes en dessous. Un riche privé l'a payé, et il l'a fait écrire en très grosses lettres : privé. Il y tenait. Vingt siècles, et l'on sait toujours à qui dire merci.
+
+## Le Grand Paradis
+> 45.6800 7.2000 · 12 km · [source](https://fr.wikipedia.org/wiki/Parc_national_du_Grand-Paradis)
+
+- S De l'autre côté de cette montagne, c'est le Grand Paradis. Il ne restait qu'une centaine de bouquetins dans toutes les Alpes, et le roi Victor-Emmanuel en a interdit la chasse. Sauf à lui. Il en a fait sa réserve, puis son petit-fils l'a donnée au pays. Tous les bouquetins des Alpes descendent de ceux-là. Sauvés par gourmandise.
+
+## Saluces
+> 44.6440 7.4910 · 14 km · [source](https://fr.wikipedia.org/wiki/Saluces) · [source](https://fr.wikipedia.org/wiki/Silvio_Pellico)
+
+- S Saluces, sous le Viso, et l'histoire de Griselda. Le marquis épouse une bergère, puis il lui prend ses enfants, il la chasse, il la rappelle, pour voir si elle est patiente. Boccace, Pétrarque, tout le monde a raconté cela, comme un modèle. Je trouve, moi, que la patience de cette dame avait un défaut : son mari.
+
+## Mondovì
+> 44.3890 7.8180 · 17 km · [source](https://fr.wikipedia.org/wiki/Mondovi) · [source](https://en.wikipedia.org/wiki/Sanctuary_of_Vicoforte)
+
+- S Près de Mondovì, un chasseur avait blessé, par erreur, une Vierge peinte sur un pilier, et il pleurait. On a bâti autour, à partir de mille cinq cent quatre-vingt-seize, un sanctuaire, et sur le sanctuaire, la plus grande coupole elliptique du monde. Trente-sept mètres ! Le chasseur avait accroché son fusil. Il est toujours là.
+
+## Castellamonte
+> 45.3830 7.7120 · 9 km · [source](https://fr.wikipedia.org/wiki/Castellamonte) · [source](https://en.wikipedia.org/wiki/Castellamonte)
+
+- S Castellamonte fait des poêles. De grands poêles en céramique, à étages, décorés comme des pièces montées, avec des portes en laiton. Napoléon en commandait. Et au milieu du bourg, il y a un mur rond et gigantesque : une église d'Antonelli, l'homme qui voyait trop grand. On s'est arrêté au mur. Il y fait frais, sans toit.
+
+## Damanhur
+> 45.4200 7.7400 · 9 km · [source](https://fr.wikipedia.org/wiki/F%C3%A9d%C3%A9ration_de_Damanhur)
+
+- S Sous ces collines, pendant quinze ans, des gens ont creusé en secret, la nuit, avec des seaux. Des salles, des vitraux, une coupole, huit mille cinq cents mètres cubes. C'est la communauté de Damanhur. En mille neuf cent quatre-vingt-douze, la police est arrivée, et elle a demandé à voir. Ils ont ouvert. Le procureur en est sorti muet.
+
+## Les clous de Lanzo
+> 45.2900 7.4200 · 10 km · [source](https://fr.wikipedia.org/wiki/Lanzo_Torinese) · [source](https://fr.wikipedia.org/wiki/Vall%C3%A9es_de_Lanzo)
+
+- S Dans ces vallées, on forgeait des clous. Des familles entières, au fond des bois, du matin au soir, avec des enfants au soufflet. On ferrait les chevaux de toute l'armée du roi. Un bon ouvrier en frappait des milliers par jour. Ces clous-là, Dieu merci, ne sont plus sur la route. Nos boyaux leur en sont très reconnaissants.
