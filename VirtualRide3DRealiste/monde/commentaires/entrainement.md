@@ -373,7 +373,7 @@ On tutoie. Rien ne doit dire si le joueur est un homme ou une femme (ni « prêt
 - E Tu en veux encore ? J'adore. C'est parti.
 
 ## pause
-- D Séance en pause. Elle t'attend.
+- D La séance est en pause. Prends ton temps, elle ne bougera pas.
 - E Une petite pause ? Prends ton temps, je ne bouge pas.
 
 ## reprise

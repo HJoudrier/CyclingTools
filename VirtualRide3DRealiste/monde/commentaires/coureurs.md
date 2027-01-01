@@ -5436,7 +5436,7 @@ On dit son origine, ses qualités, son parcours, son surnom public. Jamais son �
 - M Puck Pieterse, en quelques mots.
   R Elle est d'Amersfoort, et elle saute les planches de cyclo-cross sans descendre du vélo. VTT, boue, route, elle est partout, avec le même bonheur. On a l'impression qu'elle joue. Les autres, elles, travaillent.
 - [fw] M Puck Pieterse, en quelques mots.
-  C Elle a gagné ici en deux mille vingt-cinq, en haut du mur de Huy. Elle débarquait à peine dans ces courses-là.
+  C C'est elle qui a gagné en haut du mur de Huy, en deux mille vingt-cinq. Elle débarquait à peine dans ces courses-là.
 - [tdf] M Puck Pieterse, en quelques mots.
   R En deux mille vingt-quatre, elle a gagné à Liège, et elle a fini avec le maillot blanc. C'était son premier Tour.
 
