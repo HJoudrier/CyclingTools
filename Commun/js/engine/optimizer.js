@@ -506,7 +506,7 @@
       ticker.frac = fr(0.88);
       rep = replay(ctx, optimalCommand(ctx, policy, best.arcs, best.lam), v0, true, start);
       if (!rep.st.finished) {
-        return { ok: false, error: 'La simulation n\'a pas pu atteindre l\'arrivée (pente trop raide ou puissance insuffisante).' };
+        return { ok: false, error: trad('La simulation n\'a pas pu atteindre l\'arrivée (pente trop raide ou puissance insuffisante).') };
       }
       return null;
     };
@@ -560,7 +560,7 @@
         }
       }
       if (!rep) {
-        return { ok: false, error: 'La simulation n\'a pas pu atteindre l\'arrivée (pente trop raide ou puissance insuffisante).' };
+        return { ok: false, error: trad('La simulation n\'a pas pu atteindre l\'arrivée (pente trop raide ou puissance insuffisante).') };
       }
     }
 

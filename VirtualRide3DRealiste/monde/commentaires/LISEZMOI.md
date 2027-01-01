@@ -2,6 +2,8 @@
 
 Tout ce que disent les commentateurs de la Course 3D est ici, et le jeu lit ces fichiers directement.
 
+La version anglaise est dans [`en/`](en/README.md) : mêmes fichiers, mêmes sections, mêmes voix, même nombre de phrases. **Une phrase ajoutée, retirée ou changée ici l'est aussi là-bas** (`npm test` compare les deux langues).
+
 | Fichier | Contenu |
 |---|---|
 | [`course.md`](course.md) | la course : attaques, écarts, sprints, météo, chutes, arrivée et film de l'arrivée, animaux, moments calmes |
@@ -101,8 +103,9 @@ Une phrase nouvelle ou modifiée n'a pas encore de voix : le jeu la passe. Pour 
 
 ```bash
 python3 tools/voix.py --projet <projet Google Cloud>
+python3 tools/voix.py --projet <projet Google Cloud> --langue en   # les voix anglaises
 ```
 
 Les voix sont faites par Gemini, un service payant de Google (moins d'un centime pour une réplique) ; le mode d'emploi est en tête de `tools/voix.py`. Une situation nouvelle (`## …`) peut y recevoir son ton, dans `TONS`. La voix avale parfois un mot ou dit la phrase deux fois : `tools/ecouter.py` retranscrit les enregistrements et montre ceux qui ne correspondent pas au texte.
 
-`npm test` vérifie que chaque phrase a son enregistrement.
+`npm test` vérifie que chaque phrase a son enregistrement. En anglais, il ne le vérifie qu'une fois les premières voix enregistrées (`sons/voix/langues.json` contient alors `en`) ; d'ici là, les commentateurs anglais se taisent.

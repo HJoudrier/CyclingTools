@@ -1,6 +1,7 @@
 /* author : Hugo Joudrier-Faure */
 /* Virtual Ride 3D Réaliste — la salle autour de la piste : gradins (rangées de niveau, dont le bord suit la balustrade : plus de rangs le long des lignes
    droites que dans les virages), allées, bandeau lumineux, murs, toit, poutres et rampes de projecteurs, drapeaux et cube d'affichage au centre. */
+import { trad } from './langue.js';
 import * as THREE from 'three';
 import { strip, at, drawn, named, canvasTexture, fit, FONT } from './velodrome-track.js';
 import { StandCrowd } from './velodrome-crowd.js';
@@ -89,7 +90,7 @@ export class Hall {
     this._add(named(strip(n, [(s) => pt(s, back(s), RIM - 0.2), (s) => pt(s, back(s), 16.2)])), m);
     this._add(named(strip(n, [(s) => { const q = pt(s, back(s), 0); return [q[0] * 0.02, 20.5, q[2] * 0.02]; }, (s) => { const q = pt(s, back(s), 0); return [q[0] * 0.6, 19.3, q[2] * 0.6]; }, (s) => pt(s, back(s), 16.2)])), m);
     // bandeau lumineux au-dessus du dernier rang
-    this.ribbon = canvasTexture(2048, 64, (g, w, h) => this._ribbon(g, w, h, 'WATTLAS  ·  CHAMPIONNATS SUR PISTE  ·  ALLEZ, ALLEZ, ALLEZ !  ·  '), { tex: { wrapS: THREE.RepeatWrapping } });
+    this.ribbon = canvasTexture(2048, 64, (g, w, h) => this._ribbon(g, w, h, trad('WATTLAS  ·  CHAMPIONNATS SUR PISTE  ·  ALLEZ, ALLEZ, ALLEZ !  ·  ')), { tex: { wrapS: THREE.RepeatWrapping } });
     const led = E.prepareUnlit(new THREE.MeshBasicMaterial({ map: this.ribbon, side: THREE.DoubleSide })); led.color.setScalar(2.4); this.led = led;
     const g = strip(n, [(s) => [...pt(s, back(s) - 0.1, RIM + 1.9), 0], (s) => [...pt(s, back(s) - 0.1, RIM + 2.8), 1]]); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, -uv.getX(i) / 50);
     this._add(g, led);
@@ -147,7 +148,7 @@ export class Hall {
     const { g, w, h } = this.tex.userData, k = w / 1024;
     g.save(); g.scale(k, k); g.fillStyle = '#050a18'; g.fillRect(0, 0, 1024, 576);
     g.fillStyle = B.bell ? '#d3122a' : '#0f2f86'; g.fillRect(0, 0, 1024, 92); fit(g, String(B.title || 'WATTLAS').toUpperCase(), 34, 50, 52, B.left > 0 ? 700 : 950, '#fff', 900, 'left');
-    if (B.left > 0) fit(g, B.left === 1 ? 'DERNIER TOUR' : B.left + ' TOURS', 996, 50, 50, 250, '#ffe27a', 900, 'right');
+    if (B.left > 0) fit(g, B.left === 1 ? trad('DERNIER TOUR') : B.left + trad(' TOURS'), 996, 50, 50, 250, '#ffe27a', 900, 'right');
     const R = (B.rows || []).slice(0, 7);
     R.forEach((r, i) => {
       const y = 134 + i * 57; g.fillStyle = i % 2 ? '#0a1432' : '#0d1a42'; g.fillRect(20, y - 25, 984, 52);

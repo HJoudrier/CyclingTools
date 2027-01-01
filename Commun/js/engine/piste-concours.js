@@ -10,13 +10,13 @@
 
   const L = PYR.velodrome.L, R = PYR.pisteRegles, C = PYR.pisteCourse;
   const EVENTS = {
-    keirin: { name: 'Keirin', say: 'Une course de 6 tours derrière le derny', family: 'vitesse', n: 6 },
-    tournoi: { name: 'Tournoi de keirin', say: 'Séries, repêchages, demi-finales et finale', family: 'vitesse', n: 18 },
-    omnium: { name: 'Omnium', say: 'Quatre courses, un seul classement', family: 'endurance', n: 20 },
-    points: { name: 'Course aux points', say: 'Un sprint tous les 10 tours, 20 points par tour pris', family: 'endurance', n: 20 },
-    scratch: { name: 'Scratch', say: 'Le premier sur la ligne', family: 'endurance', n: 20 },
-    tempo: { name: 'Course tempo', say: 'Un point à chaque tour pour le premier', family: 'endurance', n: 20 },
-    elimination: { name: 'Élimination', say: 'Tous les deux tours, le dernier sort', family: 'endurance', n: 20 },
+    keirin: { name: 'Keirin', say: trad('Une course de 6 tours derrière le derny'), family: 'vitesse', n: 6 },
+    tournoi: { name: trad('Tournoi de keirin'), say: trad('Séries, repêchages, demi-finales et finale'), family: 'vitesse', n: 18 },
+    omnium: { name: 'Omnium', say: trad('Quatre courses, un seul classement'), family: 'endurance', n: 20 },
+    points: { name: trad('Course aux points'), say: trad('Un sprint tous les 10 tours, 20 points par tour pris'), family: 'endurance', n: 20 },
+    scratch: { name: 'Scratch', say: trad('Le premier sur la ligne'), family: 'endurance', n: 20 },
+    tempo: { name: trad('Course tempo'), say: trad('Un point à chaque tour pour le premier'), family: 'endurance', n: 20 },
+    elimination: { name: trad('Élimination'), say: trad('Tous les deux tours, le dernier sort'), family: 'endurance', n: 20 },
   };
   const OMNIUM = ['scratch', 'tempo', 'elimination', 'points'];
   const COLORS = ['#e4572e', '#3d8bd4', '#f2b705', '#57a773', '#b05cc6', '#e0529a', '#29b6c6', '#a07855', '#7d8491', '#c1d72f'];
@@ -107,7 +107,7 @@
       M.next = () => {
         if (M.step >= 4) return null;
         const kind = OMNIUM[M.step++];
-        M.title = `Omnium ${M.step} / 4 : ${R.KINDS[kind].name.toLowerCase()}`;
+        M.title = trad`Omnium ${M.step} / 4 : ${R.KINDS[kind].name.toLowerCase()}`;
         const pts = {};
         if (kind === 'points') for (const x of row.values()) pts[x.id] = x.pts;
         return go(kind, o.list, len(kind), kind === 'points' ? pts : null);
@@ -128,7 +128,7 @@
     function tournoi() {
       M.steps = 4;                                         // série, repêchage (peut-être), demi-finale, finale
       let pool = shuffle(o.list.map((x) => x.id), rnd), stage = 'serie', out = [], semi = [], rep = [], fin = [];
-      const NAMES = { serie: 'Série', repechage: 'Repêchage', demi: 'Demi-finale', finale: 'Finale' };
+      const NAMES = { serie: trad('Série'), repechage: trad('Repêchage'), demi: trad('Demi-finale'), finale: trad('Finale') };
       const me = (o.list.find((x) => x.human) || {}).id;
       const auto = (ids) => { const race = start({ kind: 'keirin', laps: 6, list: who(ids), k: o.k, seed: Math.floor(rnd() * 1e9), w: M.tired }); for (const r of race.riders) r.human = false; for (let i = 0; i < 2400 && !race.over; i++) C.step(race); tire(race); return R.standing(race).map((r) => r.id); };
       /** Joue toutes les courses d'un tour sauf celle du joueur, qui est rendue. */
@@ -167,7 +167,7 @@
         tire(M.race); take(res);
         // les autres courses du tour sont déjà jouées : on sait qui continue
         const ok = { serie: at <= 2, repechage: at <= 2, demi: at <= 3, finale: false }[M.stage];
-        M.after = M.stage === 'finale' ? '' : ok ? (M.stage === 'demi' ? 'Tu es en finale.' : 'Tu es en demi-finale.') : M.stage === 'serie' ? 'Il te reste le repêchage.' : 'Ton tournoi s’arrête là.';
+        M.after = M.stage === 'finale' ? '' : ok ? (M.stage === 'demi' ? trad('Tu es en finale.') : trad('Tu es en demi-finale.')) : M.stage === 'serie' ? trad('Il te reste le repêchage.') : trad('Ton tournoi s’arrête là.');
         M.qualified = ok || M.stage === 'serie';
         if (!M.qualified) { M.done = true; }
       };

@@ -9,8 +9,8 @@
 
   const D = PYR.dom, U = PYR.util, C = PYR.libCache, L = PYR.library, E = PYR.editeurAthlete, WT = PYR.worldTour, K = PYR.pistards, A = PYR.editeurValeurs, CV = PYR.editeurCourbes, { h, svg, $, $$ } = D, fmt = U.fmt;
   const VIEWS = {
-    parcours: { kind: 'route', mine: 'Mes parcours', neuf: 'Nouveau parcours', none: 'Aucun parcours à toi pour l’instant.', start: 'Trace ton premier parcours', how: 'Touche la carte : la route se dessine en suivant les rues, avec son altitude. Règle ensuite sa largeur, ses revêtements et sa météo. Tu peux aussi importer un fichier GPX, ou partir d’un modèle.', search: 'Chercher un parcours' },
-    athletes: { kind: 'athlete', mine: 'Mes athlètes', neuf: 'Nouvel athlète', none: 'Aucun athlète à toi pour l’instant.', start: 'Crée ton premier athlète', how: 'Son nom, son poids, un profil et un niveau suffisent. Tu peux aussi partir d’un coureur du World Tour ou d’un pistard.', search: 'Chercher un athlète' },
+    parcours: { kind: 'route', mine: trad('Mes parcours'), neuf: trad('Nouveau parcours'), none: trad('Aucun parcours à toi pour l’instant.'), start: trad('Trace ton premier parcours'), how: trad('Touche la carte : la route se dessine en suivant les rues, avec son altitude. Règle ensuite sa largeur, ses revêtements et sa météo. Tu peux aussi importer un fichier GPX, ou partir d’un modèle.'), search: trad('Chercher un parcours') },
+    athletes: { kind: 'athlete', mine: trad('Mes athlètes'), neuf: trad('Nouvel athlète'), none: trad('Aucun athlète à toi pour l’instant.'), start: trad('Crée ton premier athlète'), how: trad('Son nom, son poids, un profil et un niveau suffisent. Tu peux aussi partir d’un coureur du World Tour ou d’un pistard.'), search: trad('Chercher un athlète') },
   };
   const TONES = { plat: '#8fce7a', vallonne: '#ffd23f', montagne: '#ff8a4a' }, WEB = '-14 12 268 150';          // WEB : la toile, cadrée au plus près de ses noms
   const S = { v: 'parcours', from: 'miens', year: 0, q: '', sel: { parcours: '', athletes: '' }, item: null, open: false, busy: '' };
@@ -28,7 +28,7 @@
   }
   function info(it) {
     const pr = C.profileOf(it), up = L.routeAscent(it.data), km = pr ? pr.length / 1000 : L.routeLength(it.data) / 1000, k = up ? up / Math.max(1, km) : 0;
-    return { pr, tone: TONES[k > 28 ? 'montagne' : k > 12 ? 'vallonne' : 'plat'], say: `${fmt(km, 1)} km` + (up === null ? '' : `, ${fmt(up)} m à grimper`) };
+    return { pr, tone: TONES[k > 28 ? 'montagne' : k > 12 ? 'vallonne' : 'plat'], say: `${fmt(km, 1)} km` + (up === null ? '' : trad`, ${fmt(up)} m à grimper`) };
   }
   function sampled(pr, n) {
     if (!pr || !pr.ele) return null;
@@ -37,33 +37,33 @@
   }
 
   const routeRow = (it) => ({ id: it.id, name: E.plainName(it), say: info(it).say, art: () => heights(sampled(info(it).pr, 64), info(it).tone) });
-  const riderRow = (it, who, look) => Object.assign({ id: it.id, name: E.plainName(it) || 'Sans nom', say: who, letters: initials(it.name), face: it.data.rider.avatar }, look);
-  const stageRow = (y, r, e) => ({ id: 'wt:' + WT.stageKey(y, r, e), name: e.n === null ? r.nom : `${WT.stageNo(e)}${e.v ? ' : ' + e.v : ''}`, find: `${r.nom} ${y} ${r.pays}`, say: `${e.n === null ? WT.day(e.d) + ', ' : ''}${WT.size(e)}`, art: () => heights(WT.spark(e), TONES[e.t] || TONES.plat) });
-  const powers = (r) => `${fmt(r.ftp / r.weight, 1)} W/kg au seuil`;
+  const riderRow = (it, who, look) => Object.assign({ id: it.id, name: E.plainName(it) || trad('Sans nom'), say: who, letters: initials(it.name), face: it.data.rider.avatar }, look);
+  const stageRow = (y, r, e) => ({ id: 'wt:' + WT.stageKey(y, r, e), name: e.n === null ? r.nom : `${WT.stageNo(e)}${e.v ? trad(' : ') + e.v : ''}`, find: `${r.nom} ${y} ${r.pays}`, say: `${e.n === null ? WT.day(e.d) + ', ' : ''}${WT.size(e)}`, art: () => heights(WT.spark(e), TONES[e.t] || TONES.plat) });
+  const powers = (r) => trad`${fmt(r.ftp / r.weight, 1)} W/kg au seuil`;
 
   /** Les lignes de la liste : { head } ou { id, name, say, find, art | letters }. */
   function rows() {
     if (S.from === 'miens') return C.items(V().kind).map((it) => (route() ? routeRow(it) : riderRow(it, `${fmt(it.data.rider.weight)} kg, ${powers(it.data.rider)}`)));
     if (route()) {
-      const out = [{ head: 'Parcours du jeu' }, ...PYR.partie.demos().map(routeRow)];
+      const out = [{ head: trad('Parcours du jeu') }, ...PYR.partie.demos().map(routeRow)];
       for (const r of WT.races(S.year)) { const l = r.etapes.filter(WT.playable); if (l.length) out.push({ head: `${r.nom} ${S.year}` }, ...l.map((e) => stageRow(S.year, r, e))); }
       return out;
     }
     const road = PYR.pros.all().filter((it) => !it.edited), track = K.all().filter((it) => !it.road && !it.edited);
     return [{ head: 'World Tour' }, ...road.map((it) => riderRow(it, `${PYR.pros.TEAMS[it.pro.team] || ''}, ${powers(it.data.rider)}`, { color: PYR.pros.TEAM_COLORS[it.pro.team] })),
-      { head: 'Piste' }, ...track.map((it) => riderRow(it, `${K.nation(it.pro.nat)}, ${it.pro.typeLabel.toLowerCase()}`))];
+      { head: trad('Piste') }, ...track.map((it) => riderRow(it, `${K.nation(it.pro.nat)}, ${it.pro.typeLabel.toLowerCase()}`))];
   }
 
   function line(o) {
     if (o.head) return h('h2', null, o.head);
     const im = h('span', { class: 'im', 'aria-hidden': 'true' }, o.art ? o.art() : o.face ? null : o.letters);
     if (o.face) im.style.backgroundImage = `url("${o.face}")`; if (o.color) im.style.backgroundColor = o.color;
-    return h('button', { type: 'button', class: 'ligne' + (o.art ? '' : ' tete'), 'data-id': o.id, 'aria-pressed': String(o.id === S.sel[S.v]), onclick: () => pick(o.id) }, im, h('span', null, h('b', null, o.name), h('small', null, S.busy === o.id ? 'Lecture du parcours…' : o.say)));
+    return h('button', { type: 'button', class: 'ligne' + (o.art ? '' : ' tete'), 'data-id': o.id, 'aria-pressed': String(o.id === S.sel[S.v]), onclick: () => pick(o.id) }, im, h('span', null, h('b', null, o.name), h('small', null, S.busy === o.id ? trad('Lecture du parcours…') : o.say)));
   }
   function fill(box) {
     const q = plain(S.q), all = rows(), l = q ? all.filter((o) => !o.head && plain(`${o.name} ${o.say} ${o.find || ''}`).includes(q)) : all;
     D.clear(box).append(...l.map(line));
-    if (!l.length) box.append(h('p', null, q ? 'Rien à ce nom.' : V().none));
+    if (!l.length) box.append(h('p', null, q ? trad('Rien à ce nom.') : V().none));
   }
 
   function left() {
@@ -71,7 +71,7 @@
     const search = h('input', { type: 'search', class: 'cherche', 'data-f': 'cherche', placeholder: V().search, 'aria-label': V().search, value: S.q, oninput: () => { S.q = search.value; fill(list); } });
     fill(list);
     return h('section', { class: 'gauche', 'aria-label': V().mine }, h('button', { type: 'button', class: 'go', 'data-f': 'neuf', onclick: () => edit(null) }, h('span', { class: 'plus', 'aria-hidden': 'true' }), V().neuf),
-      seg([[V().mine, S.from === 'miens', from('miens')], ['Modèles', S.from === 'modeles', from('modeles')]]),
+      seg([[V().mine, S.from === 'miens', from('miens')], [trad('Modèles'), S.from === 'modeles', from('modeles')]]),
       S.from === 'modeles' || C.items(V().kind).length > 8 ? h('div', { class: 'tri-liste' }, S.from === 'modeles' && route() && WT.seasons().length > 1 ? seg(WT.seasons().map((y) => [String(y), y === S.year, () => { S.year = y; render(); }])) : null, search) : null, list);
   }
 
@@ -80,16 +80,16 @@
   const action = (text, act, main) => h('button', { type: 'button', class: main ? 'go' : 'filtre', 'data-f': text, onclick: act }, text);
   function actions(it) {
     const k = V().kind, own = E.mine(k, it);
-    return h('div', { class: 'actions' }, action(own ? 'Modifier' : 'Modifier une copie', () => edit(it), true), action(own ? 'Dupliquer' : 'Copier dans ' + V().mine.toLowerCase(), async () => settle(await E.copy(k, it))),
-      own ? action('Supprimer', async () => { if (await E.erase(k, it)) settle(null); }) : null);
+    return h('div', { class: 'actions' }, action(own ? trad('Modifier') : trad('Modifier une copie'), () => edit(it), true), action(own ? trad('Dupliquer') : trad('Copier dans ') + V().mine.toLowerCase(), async () => settle(await E.copy(k, it))),
+      own ? action(trad('Supprimer'), async () => { if (await E.erase(k, it)) settle(null); }) : null);
   }
-  const back = () => h('button', { type: 'button', class: 'retour', 'data-f': 'retour', onclick: () => { S.open = false; render(); } }, '‹ ' + (S.from === 'miens' ? V().mine : 'Modèles'));
+  const back = () => h('button', { type: 'button', class: 'retour', 'data-f': 'retour', onclick: () => { S.open = false; render(); } }, '‹ ' + (S.from === 'miens' ? V().mine : trad('Modèles')));
   const many = (n, one, more) => (n ? `${n} ${n > 1 ? more : one}` : '');
 
   function routePane(it) {
     const i = info(it), cp = it.data.checkpoints || [], has = (t) => cp.filter((c) => c.type === t).length;
-    const wx = L.sky(it.data), extra = [many(has('sprint'), 'sprint', 'sprints'), many(has('kom'), 'côte classée', 'côtes classées'), many((it.data.surfaces || []).length, 'portion de route particulière', 'portions de route particulières')].filter(Boolean).join(', ');
-    return [h('h1', null, E.plainName(it)), h('p', null, [i.say, extra, wx && 'Météo : ' + wx.text.replace('la météo du', 'celle du')].filter(Boolean).join('. ') + '.'), M.no ? null : stage(), h('div', { class: 'coupe' }, heights(sampled(i.pr, 320), i.tone)), actions(it)];
+    const wx = L.sky(it.data), extra = [many(has('sprint'), 'sprint', 'sprints'), many(has('kom'), trad('côte classée'), trad('côtes classées')), many((it.data.surfaces || []).length, trad('portion de route particulière'), trad('portions de route particulières'))].filter(Boolean).join(', ');
+    return [h('h1', null, E.plainName(it)), h('p', null, [i.say, extra, wx && trad('Météo : ') + wx.text.replace(trad('la météo du'), trad('celle du'))].filter(Boolean).join('. ') + '.'), M.no ? null : stage(), h('div', { class: 'coupe' }, heights(sampled(i.pr, 320), i.tone)), actions(it)];
   }
 
   /** Toutes les valeurs de l'athlète, par famille ; ≈ devant celles qui sont estimées. */
@@ -97,8 +97,8 @@
     const v = A.read(r), row = (name, text, given) => h('div', { class: given ? null : 'devine' }, h('dt', null, name), h('dd', null, given ? text : '≈ ' + text));
     const part = (name, rows) => h('section', null, h('h2', null, name), h('dl', null, rows));
     const curves = CV.LIST.map((c) => { const k = CV.chart(c.id); k.show(r); return k.el; });          // elles se tracent en arrivant à l'écran
-    return h('div', { class: 'tout' }, h('div', { class: 'courbes' }, curves), h('p', null, 'Le signe ≈ marque une valeur estimée d’après les autres.'), A.VIEWS.map((w) => part(w.name, A.FIELDS.filter((f) => f.view === w.id).map((f) => row(f.name, A.show(f, v[f.id].v), v[f.id].given)))),
-      part('Records par durée', A.records(r).map((x) => row(x.name, `${fmt(x.v)} W`, x.given))));
+    return h('div', { class: 'tout' }, h('div', { class: 'courbes' }, curves), h('p', null, trad('Le signe ≈ marque une valeur estimée d’après les autres.')), A.VIEWS.map((w) => part(w.name, A.FIELDS.filter((f) => f.view === w.id).map((f) => row(f.name, A.show(f, v[f.id].v), v[f.id].given)))),
+      part(trad('Records par durée'), A.records(r).map((x) => row(x.name, `${fmt(x.v)} W`, x.given))));
   }
   function riderPane(it) {
     const r = Object.assign({}, L.newAthlete().rider, it.data.rider), wt = !!it.pro && !it.pro.nat, s = PYR.riderRadar.scores(r, { worldTour: wt }), m = s.metrics, web = PYR.libPick.radarSvg(s), im = h('span', { class: 'im', 'aria-hidden': 'true' }, r.avatar ? null : initials(it.name));
@@ -106,12 +106,12 @@
     if (r.avatar) im.style.backgroundImage = `url("${r.avatar}")`;
     else if (it.pro && PYR.proPhoto) PYR.proPhoto.get(it.name).then((ph) => { if (ph && ph.src && im.isConnected) { im.style.backgroundImage = `url("${ph.src}")`; im.textContent = ''; } }, () => {});
     const num = (v, t) => h('span', null, h('b', null, v), t);
-    return [h('div', { class: 'fiche-tete' }, im, h('div', null, h('h1', null, E.plainName(it) || 'Sans nom'), h('p', null, `${s.division.label.replace(/ \(.*/, '')}. ${r.sex === 'f' ? 'Femme' : 'Homme'}, ${fmt(r.height)} cm, ${fmt(m.kg, 1)} kg.`))),
-      h('div', { class: 'fiche-corps', tabindex: 0, role: 'region', 'aria-label': 'Ses valeurs' }, h('div', { class: 'bilan-athlete' }, web, h('div', { class: 'nombres' }, num(`${fmt(m.ftp)} W`, 'au seuil, une heure'), num(`${fmt(m.ftpKg, 1)} W/kg`, 'au seuil'), num(`${fmt(m.p5s)} W`, 'sur 5 secondes'), num(`${fmt(m.wPrime, 1)} kJ`, 'au-dessus du seuil'))), everything(r)), actions(it)];
+    return [h('div', { class: 'fiche-tete' }, im, h('div', null, h('h1', null, E.plainName(it) || trad('Sans nom')), h('p', null, `${s.division.label.replace(/ \(.*/, '')}. ${r.sex === 'f' ? trad('Femme') : trad('Homme')}, ${fmt(r.height)} cm, ${fmt(m.kg, 1)} kg.`))),
+      h('div', { class: 'fiche-corps', tabindex: 0, role: 'region', 'aria-label': trad('Ses valeurs') }, h('div', { class: 'bilan-athlete' }, web, h('div', { class: 'nombres' }, num(`${fmt(m.ftp)} W`, trad('au seuil, une heure')), num(`${fmt(m.ftpKg, 1)} W/kg`, trad('au seuil')), num(`${fmt(m.p5s)} W`, trad('sur 5 secondes')), num(`${fmt(m.wPrime, 1)} kJ`, trad('au-dessus du seuil')))), everything(r)), actions(it)];
   }
 
   function right() {
-    if (!S.item) return h('section', { class: 'droite vide' }, back(), h('h1', null, V().start), h('p', null, V().how), h('div', { class: 'actions' }, action(V().neuf, () => edit(null), true), action('Partir d’un modèle', () => { S.from = 'modeles'; S.open = false; render(); })));
+    if (!S.item) return h('section', { class: 'droite vide' }, back(), h('h1', null, V().start), h('p', null, V().how), h('div', { class: 'actions' }, action(V().neuf, () => edit(null), true), action(trad('Partir d’un modèle'), () => { S.from = 'modeles'; S.open = false; render(); })));
     return h('section', { class: 'droite' }, back(), route() ? routePane(S.item) : riderPane(S.item));
   }
 
@@ -119,7 +119,7 @@
 
   const M = { box: null, view: null, no: false, turn: 0, wait: false };
   /** Le cadre de la maquette passe d'un affichage à l'autre : la vue 3D ne se refait pas à chaque choix. */
-  const stage = () => (M.box = M.box || h('div', { class: 'vue', role: 'img', 'aria-label': 'Le parcours en relief' }));
+  const stage = () => (M.box = M.box || h('div', { class: 'vue', role: 'img', 'aria-label': trad('Le parcours en relief') }));
   function closeRelief() { M.turn++; M.wait = false; if (M.view) M.view.destroy(); M.view = M.box = null; }
   /** Montre le parcours choisi en relief ; la carte graphique est rendue quand il n'est plus à l'écran, ou pendant qu'on le modifie. */
   async function relief() {

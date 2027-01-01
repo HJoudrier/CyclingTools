@@ -1,18 +1,25 @@
 """Enregistre les commentateurs de la course : chaque réplique de commentaires/ (lus par js/commentary-lines.js) devient sons/voix/<id>.mp3 (voix de synthèse Gemini 3.8 Flash TTS).
 N'enregistre que ce qui manque et retire les fichiers dont la réplique n'existe plus ; --tout refait tout ; --seules id1,id2 : refait ces répliques-là ;
---sortie : écrit dans un autre dossier (reprise sans rien repayer, à recopier ensuite) ; --budget : s'arrête à ce montant estimé, en dollars.
+--langue en : les voix anglaises (commentaires/en/, sons/voix/en/) ; --sortie : écrit dans un autre dossier (reprise sans rien repayer, à recopier ensuite) ; --budget : s'arrête à ce montant estimé, en dollars.
 
 Il faut Node, ffmpeg, « pip install numpy » et un projet Google Cloud payant avec l'API aiplatform.googleapis.com. Le jeton d'accès (gcloud auth print-access-token)
 est lu dans la variable GOOGLE_JETON ; sans elle, l'appel part sans jeton (un proxy peut l'ajouter). Compter 5 à 6 $ pour tout refaire, reprises comprises.
 
-    python3 tools/voix.py --projet <identifiant du projet>
+    python3 tools/voix.py --projet <identifiant du projet> [--langue en]
 """
 import argparse, base64, json, os, pathlib, subprocess, threading, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 
 ICI = pathlib.Path(__file__).resolve().parent.parent
-SORTIE = ICI / 'sons' / 'voix'
+VOIX_DIR = ICI / 'sons' / 'voix'
+# langue : (dossier des enregistrements, code de la langue, accent demandé, mots des rôles à remplacer)
+LANGUES = {
+    'fr': (VOIX_DIR, 'fr-FR', 'French from France', {}),
+    'en': (VOIX_DIR / 'en', 'en-GB', 'Standard British English; names of places and riders pronounced as in their own language',
+           {'on French TV': 'on British TV', 'French scholar': 'English-speaking scholar', ', in French.': ', in English.'}),
+}
+LANGUE = ['fr']
 CADENCE = 32000
 MODELE = 'gemini-3.8-flash-tts'
 PRIX_SON, PRIX_TEXTE = 18e-6, 1e-6       # dollars par jeton, ordre de grandeur
@@ -140,8 +147,11 @@ CONTEUR = 'lively but unhurried storyteller, short natural pauses'
 
 def fiche(r):
     """Le texte est séparé des consignes par des titres : sinon le modèle les lit à voix haute."""
-    return (f"# AUDIO PROFILE\n{VOIX[r['voice']][1]}\n\n## DIRECTOR'S NOTES\nStyle: {ton(r)}\nPace: {CONTEUR if r['voice'] == 'savant' else COACH if r['voice'] in ('directeur', 'equipiere') else DEBIT[0]}, no added words or sounds.\n"
-            f"Accent: French from France.\n\n#### TRANSCRIPT\n{r['text']}")
+    role, (_, _, accent, mots) = VOIX[r['voice']][1], LANGUES[LANGUE[0]]
+    for a, b in mots.items():
+        role = role.replace(a, b)
+    return (f"# AUDIO PROFILE\n{role}\n\n## DIRECTOR'S NOTES\nStyle: {ton(r)}\nPace: {CONTEUR if r['voice'] == 'savant' else COACH if r['voice'] in ('directeur', 'equipiere') else DEBIT[0]}, no added words or sounds.\n"
+            f"Accent: {accent}.\n\n#### TRANSCRIPT\n{r['text']}")
 
 
 def lignes():
@@ -151,7 +161,7 @@ def lignes():
       for (const [k, l] of Object.entries(SCENES)) for (const ex of l) for (const r of ex) if (!s.has(r.id)) s.set(r.id, k);
       for (const [id, r] of FEMININE) if (!s.has(r.id)) s.set(r.id, s.get(id) || "");
       console.log(JSON.stringify(allLines().map((r) => ({{ ...r, scene: s.get(r.id) }}))));'''
-    return json.loads(subprocess.run(['node', '--no-warnings', '--input-type=module', '-e', js], stdout=subprocess.PIPE, check=True).stdout)
+    return json.loads(subprocess.run(['node', '--no-warnings', '--input-type=module', '-e', js], stdout=subprocess.PIPE, check=True, env={**os.environ, 'WATTLAS_LANGUE': LANGUE[0]}).stdout)
 
 
 class Refus(Exception):
@@ -164,7 +174,7 @@ arret, verrou, depense = threading.Event(), threading.Lock(), [0.0]
 def demander(projet, r):
     """Une prise : son brut du modèle, ou None s'il n'a rien rendu."""
     corps = {'contents': [{'role': 'user', 'parts': [{'text': fiche(r)}]}],
-             'generationConfig': {'responseModalities': ['AUDIO'], 'speechConfig': {'languageCode': 'fr-FR', 'voiceConfig': {'prebuiltVoiceConfig': {'voiceName': VOIX[r['voice']][0]}}}}}
+             'generationConfig': {'responseModalities': ['AUDIO'], 'speechConfig': {'languageCode': LANGUES[LANGUE[0]][1], 'voiceConfig': {'prebuiltVoiceConfig': {'voiceName': VOIX[r['voice']][0]}}}}}
     tete = {'Content-Type': 'application/json'}
     if os.environ.get('GOOGLE_JETON'):
         tete['Authorization'] = 'Bearer ' + os.environ['GOOGLE_JETON']
@@ -232,10 +242,17 @@ def dire(projet, r, sortie):
     return len(y) / CADENCE, ecart
 
 
+def langues():
+    """sons/voix/langues.json : les langues qui ont des voix ; le jeu n'en demande pas d'autres."""
+    L = [c for c, (d, *_) in LANGUES.items() if next(d.glob('*.mp3'), None)]
+    (VOIX_DIR / 'langues.json').write_text(json.dumps(L) + '\n')
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('--projet', required=True)
-    p.add_argument('--sortie', type=pathlib.Path, default=SORTIE)
+    p.add_argument('--langue', choices=list(LANGUES), default='fr')
+    p.add_argument('--sortie', type=pathlib.Path)
     p.add_argument('--seules', default='')
     p.add_argument('--tout', action='store_true')
     p.add_argument('--net', action='store_true', help='un peu moins vite, mieux articulé : pour refaire une réplique où des mots sont mangés')
@@ -244,11 +261,14 @@ def main():
     a = p.parse_args()
     if a.net:
         DEBIT[0] = 'fast but crisp, every word clearly articulated, said once'
+    LANGUE[0] = a.langue
+    maison = LANGUES[a.langue][0]
+    a.sortie = a.sortie or maison
     L = lignes()
     a.sortie.mkdir(parents=True, exist_ok=True)
-    if a.sortie == SORTIE:
+    if a.sortie == maison:
         garde = {r['id'] for r in L}
-        for f in SORTIE.glob('*.mp3'):
+        for f in maison.glob('*.mp3'):
             if f.stem not in garde:
                 f.unlink()
     seules = set(filter(None, a.seules.split(',')))
@@ -279,6 +299,7 @@ def main():
                 fait += 1; son += d[0]
                 if fait % 100 == 0:
                     print(f'{fait}/{len(faire)} · {time.time() - t0:.0f} s · {son / 60:.0f} min de son · {depense[0]:.2f} $', flush=True)
+    langues()
     print(f'{fait + bool(faire)} répliques enregistrées sur {len(faire)}, environ {depense[0]:.2f} $ ; manquantes ou de durée douteuse : {",".join(rates) or "aucune"}')
 
 

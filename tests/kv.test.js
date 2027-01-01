@@ -1,6 +1,7 @@
 /* author : Hugo Joudrier-Faure */
 /* Stockage IndexedDB avec cache synchrone (Commun/js/core/kv.js) : faux fond asynchrone et faux localStorage, aucun navigateur. */
 'use strict';
+require('../Commun/js/core/langue.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');

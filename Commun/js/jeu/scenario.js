@@ -20,20 +20,20 @@
    * ok, ko : ce qu'on annonce à la fin selon ce que le joueur a tenu.
    */
   const EPS = {
-    depart: { t: 'Départ fictif', say: 'Le peloton se met en route. Échauffe-toi bien à l\'abri.', grade: [0, 0.008], draft: 0.5 },
-    peloton: { t: 'Dans le peloton', say: 'Rien ne sert de forcer : reste dans les roues.', grade: [-0.012, 0.016], draft: 0.5 },
-    recup: { t: 'On souffle', say: 'Ça se relève. Récupère dans les roues.', grade: [-0.022, -0.002], draft: 0.68, ok: '', ko: '' },
-    relais: { t: 'Prends ton relais', say: 'Avec {a} et {b}, l\'échappée tourne. Régulier, sans à-coups.', grade: [0, 0.01], draft: 0.93, ok: 'Beau relais : l\'écart augmente.', ko: 'L\'échappée te trouve un peu juste.' },
-    ecart: { t: 'Tiens l\'écart', say: 'Le peloton s\'organise derrière. Tant que tu tiens la cible, il ne revient pas.', grade: [0.002, 0.022], draft: 0.66, gap: 'behind', ok: 'Le peloton renonce.', ko: 'Le peloton a repris du terrain.' },
-    train: { t: 'Montée au train', say: '{a} imprime le rythme. Garde la roue : derrière, ça lâche un par un.', grade: [0.05, 0.075], draft: 0.62, lacets: true, gap: 'ahead', ok: 'Tu es resté dans le bon groupe.', ko: 'Tu as perdu le contact par moments.' },
-    attaque: { t: 'Suis l\'attaque', say: '{a} est sorti ! Prends la roue et ne la lâche pas.', grade: [0.045, 0.07], draft: 0.77, gap: 'ahead', ok: 'Tu as répondu à {a}.', ko: '{a} t\'a pris quelques longueurs.' },
-    trou: { t: 'Bouche le trou', say: 'Un groupe est parti avec {a}. Reviens dessus avant la fin du bloc.', grade: [0, 0.018], draft: 1, gap: 'ahead', ok: 'Jonction faite.', ko: 'Il manquait quelques mètres.' },
-    mur: { t: 'Le mur', say: 'Court et raide. Reste au contact de {a} jusqu\'en haut.', grade: [0.085, 0.115], draft: 0.8, gap: 'ahead', ok: 'Le mur est avalé.', ko: 'Le mur t\'a coûté quelques mètres.' },
-    contre: { t: 'À toi d\'attaquer', say: 'Personne ne réagit : pars maintenant, et creuse.', grade: [0.015, 0.04], draft: 1, gap: 'behind', ok: 'Tu as fait le trou !', ko: 'Ils sont revenus dans ta roue.' },
-    sprint: { t: 'Sprint', say: 'La pancarte approche. Lance-toi, à fond jusqu\'à la ligne !', grade: [0, 0.004], draft: 0.78, gap: 'ahead', ok: 'Tu passes en tête à la pancarte !', ko: '{a} te devance à la pancarte.' },
-    sommet: { t: 'Arrivée au sommet', say: 'Les derniers lacets, la foule, et {a} qui accélère. Tiens jusqu\'à la banderole !', grade: [0.06, 0.088], draft: 0.7, lacets: true, gap: 'ahead', ok: 'Tu gagnes au sommet !', ko: '{a} s\'impose au sommet, tu termines tout près.' },
-    libre: { t: 'À toi de jouer', say: 'Pas de cible : roule à la sensation, le plus régulier possible.', grade: [0.008, 0.02], draft: 0.6 },
-    retour: { t: 'Retour au calme', say: 'C\'est fait. Tourne les jambes, les autres te félicitent.', grade: [-0.02, 0.002], draft: 0.68, ok: '', ko: '' },
+    depart: { t: trad('Départ fictif'), say: trad('Le peloton se met en route. Échauffe-toi bien à l\'abri.'), grade: [0, 0.008], draft: 0.5 },
+    peloton: { t: trad('Dans le peloton'), say: trad('Rien ne sert de forcer : reste dans les roues.'), grade: [-0.012, 0.016], draft: 0.5 },
+    recup: { t: trad('On souffle'), say: trad('Ça se relève. Récupère dans les roues.'), grade: [-0.022, -0.002], draft: 0.68, ok: '', ko: '' },
+    relais: { t: trad('Prends ton relais'), say: trad('Avec {a} et {b}, l\'échappée tourne. Régulier, sans à-coups.'), grade: [0, 0.01], draft: 0.93, ok: trad('Beau relais : l\'écart augmente.'), ko: trad('L\'échappée te trouve un peu juste.') },
+    ecart: { t: trad('Tiens l\'écart'), say: trad('Le peloton s\'organise derrière. Tant que tu tiens la cible, il ne revient pas.'), grade: [0.002, 0.022], draft: 0.66, gap: 'behind', ok: trad('Le peloton renonce.'), ko: trad('Le peloton a repris du terrain.') },
+    train: { t: trad('Montée au train'), say: trad('{a} imprime le rythme. Garde la roue : derrière, ça lâche un par un.'), grade: [0.05, 0.075], draft: 0.62, lacets: true, gap: 'ahead', ok: trad('Tu es resté dans le bon groupe.'), ko: trad('Tu as perdu le contact par moments.') },
+    attaque: { t: trad('Suis l\'attaque'), say: trad('{a} est sorti ! Prends la roue et ne la lâche pas.'), grade: [0.045, 0.07], draft: 0.77, gap: 'ahead', ok: trad('Tu as répondu à {a}.'), ko: trad('{a} t\'a pris quelques longueurs.') },
+    trou: { t: trad('Bouche le trou'), say: trad('Un groupe est parti avec {a}. Reviens dessus avant la fin du bloc.'), grade: [0, 0.018], draft: 1, gap: 'ahead', ok: trad('Jonction faite.'), ko: trad('Il manquait quelques mètres.') },
+    mur: { t: trad('Le mur'), say: trad('Court et raide. Reste au contact de {a} jusqu\'en haut.'), grade: [0.085, 0.115], draft: 0.8, gap: 'ahead', ok: trad('Le mur est avalé.'), ko: trad('Le mur t\'a coûté quelques mètres.') },
+    contre: { t: trad('À toi d\'attaquer'), say: trad('Personne ne réagit : pars maintenant, et creuse.'), grade: [0.015, 0.04], draft: 1, gap: 'behind', ok: trad('Tu as fait le trou !'), ko: trad('Ils sont revenus dans ta roue.') },
+    sprint: { t: 'Sprint', say: trad('La pancarte approche. Lance-toi, à fond jusqu\'à la ligne !'), grade: [0, 0.004], draft: 0.78, gap: 'ahead', ok: trad('Tu passes en tête à la pancarte !'), ko: trad('{a} te devance à la pancarte.') },
+    sommet: { t: trad('Arrivée au sommet'), say: trad('Les derniers lacets, la foule, et {a} qui accélère. Tiens jusqu\'à la banderole !'), grade: [0.06, 0.088], draft: 0.7, lacets: true, gap: 'ahead', ok: trad('Tu gagnes au sommet !'), ko: trad('{a} s\'impose au sommet, tu termines tout près.') },
+    libre: { t: trad('À toi de jouer'), say: trad('Pas de cible : roule à la sensation, le plus régulier possible.'), grade: [0.008, 0.02], draft: 0.6 },
+    retour: { t: trad('Retour au calme'), say: trad('C\'est fait. Tourne les jambes, les autres te félicitent.'), grade: [-0.02, 0.002], draft: 0.68, ok: '', ko: '' },
   };
 
   /* ---------- écriture : quel épisode pour quelle étape ---------- */
@@ -173,7 +173,7 @@
     const S = { clock: 0, i: -1, bias: opts && opts.bias > 0 ? opts.bias : 1, paused: false, idle: 0, done: false, gain: 1, lost: 0, gap: 0, last: [], lead: 0, msg: null, results: [], sum: 0, sumT: 0, hit: 0, pace: 0, n4: 0, n4c: 0, p30: [] };
     const st = bots.map((b, i) => ({ ds: -3 - i * 1.2, v: 0, y: LANES[i % 5], s: 0, on: false }));
     const cur = () => sc.list[S.i] || sc.list[0];
-    const name = (k) => (bots[(S.lead + k) % Math.max(1, R)] || { name: 'le peloton' }).name;
+    const name = (k) => (bots[(S.lead + k) % Math.max(1, R)] || { name: trad('le peloton') }).name;
     const fill = (txt) => String(txt || '').replace('{a}', name(0)).replace('{b}', name(1));
     const events = [];
 
@@ -297,8 +297,8 @@
       const x = cur(), E = EPS[x.ep], left = Math.max(0, x.t + x.s - S.clock), nx = sc.list[S.i + 1] || null;
       let gap = null;
       const v = Math.max(3, S.v || 8);
-      if (E.gap === 'behind' && S.gapB) gap = { who: 'Avance', m: S.gapB };
-      else if (E.gap === 'ahead') { const m = x.ep === 'trou' ? S.gapA * (1 - clamp((S.clock - x.t) / x.s, 0, 1)) + S.lost : S.lost; gap = { who: x.ep === 'trou' ? 'Retard' : 'Roue', m: Math.max(0, m) }; }
+      if (E.gap === 'behind' && S.gapB) gap = { who: trad('Avance'), m: S.gapB };
+      else if (E.gap === 'ahead') { const m = x.ep === 'trou' ? S.gapA * (1 - clamp((S.clock - x.t) / x.s, 0, 1)) + S.lost : S.lost; gap = { who: x.ep === 'trou' ? trad('Retard') : trad('Roue'), m: Math.max(0, m) }; }
       if (gap) gap.s = gap.m / v;
       return { clock: S.clock, total: sc.total, i: S.i, step: x, ep: x.ep, title: E.t, say: S.say, left, target: S.target || Se.powerIn(x, S.clock) * sc.ftp * S.bias * (x.free ? 0 : 1), free: x.free, pace: S.pace, next: nx, paused: S.paused, done: S.done, gap, bias: S.bias, results: S.results };
     }

@@ -64,11 +64,11 @@
     if (i >= 0) {
       const o = opts[i];
       V.name.textContent = o.name;
-      V.desc.textContent = [o.desc, o.mass ? `${String(o.mass).replace('.', ',')} kg` : ''].filter(Boolean).join(' · ');
+      V.desc.textContent = [o.desc, o.mass ? `${trad.virgule(o.mass)} kg` : ''].filter(Boolean).join(' · ');
       V.count.textContent = `${i + 1} / ${opts.length}`;
     } else {
-      V.name.textContent = 'Réglage de ta bibliothèque';
-      V.desc.textContent = 'Ce réglage ne correspond à aucun article : une flèche te propose le premier ou le dernier.';
+      V.name.textContent = trad('Réglage de ta bibliothèque');
+      V.desc.textContent = trad('Ce réglage ne correspond à aucun article : une flèche te propose le premier ou le dernier.');
       V.count.textContent = `– / ${opts.length}`;
     }
   }
@@ -99,7 +99,7 @@
 
   function build(root) {
     const V = S.V = { root };
-    S.frame = h('iframe', { src: SHOWROOM + (STYLE() ? '?style=' + STYLE() : ''), title: 'Ton vélo et ta tenue en 3D : glisse pour tourner autour du cycliste, molette ou pincement pour zoomer', allow: 'fullscreen' });
+    S.frame = h('iframe', { src: SHOWROOM + (STYLE() ? '?style=' + STYLE() : ''), title: trad('Ton vélo et ta tenue en 3D : glisse pour tourner autour du cycliste, molette ou pincement pour zoomer'), allow: 'fullscreen' });
     V.name = h('b', { class: 'gs-g3-name' });
     V.desc = h('small', { class: 'gs-g3-desc' });
     V.count = h('span', { class: 'gs-g3-count' });
@@ -107,14 +107,14 @@
     const arrow = (dir, label) => h('button', { class: 'gs-g3-arrow ' + (dir < 0 ? 'prev' : 'next'), type: 'button', 'aria-label': label, onclick: () => step(dir) }, dir < 0 ? '‹' : '›');
     V.msg = h('div', { class: 'gs-g3-msg', hidden: true });
     V.still = h('img', { class: 'gs-g3-still', alt: '', decoding: 'async' });
-    const view = V.view = h('div', { class: 'gs-g3-view' }, V.still, S.frame, arrow(-1, 'Article précédent'), arrow(1, 'Article suivant'), V.msg);
-    const parts = h('div', { class: 'gs-g3-parts', role: 'group', 'aria-label': 'Partie à modifier' },
+    const view = V.view = h('div', { class: 'gs-g3-view' }, V.still, S.frame, arrow(-1, trad('Article précédent')), arrow(1, trad('Article suivant')), V.msg);
+    const parts = h('div', { class: 'gs-g3-parts', role: 'group', 'aria-label': trad('Partie à modifier') },
       PARTS.map((p) => h('button', { class: 'gs-g3-chip', type: 'button', dataset: { gearPart: p.id }, 'aria-pressed': String(p.id === S.part), onclick: () => setPart(p.id) }, p.label)));
     const info = h('div', { class: 'gs-g3-info', 'aria-live': 'polite' }, h('div', { class: 'gs-g3-head' }, V.partName, V.count), V.name, V.desc,
-      h('p', { class: 'hint' }, 'Choisis une partie, puis fais défiler les articles avec les flèches de la vue (ou ← → au clavier). Ce matériel change la masse, l\'aérodynamisme et le roulement de ta course.'));
+      h('p', { class: 'hint' }, trad('Choisis une partie, puis fais défiler les articles avec les flèches de la vue (ou ← → au clavier). Ce matériel change la masse, l\'aérodynamisme et le roulement de ta course.')));
     root.append(view, h('div', { class: 'gs-g3-side' }, parts, info));
     root.setAttribute('tabindex', '0');
-    root.setAttribute('aria-label', 'Matériel en 3D : flèches gauche et droite pour changer d\'article, haut et bas pour changer de partie');
+    root.setAttribute('aria-label', trad('Matériel en 3D : flèches gauche et droite pour changer d\'article, haut et bas pour changer de partie'));
     root.addEventListener('keydown', (e) => {
       if (e.target.closest('select, input, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key;
@@ -133,7 +133,7 @@
     clearTimeout(S.timer);
     S.V.view.classList.remove('pret');      // l'image de l'article reste
     S.V.msg.hidden = false;
-    S.V.msg.textContent = text || 'La vue 3D ne répond pas : tu peux quand même choisir le matériel avec les flèches.';
+    S.V.msg.textContent = text || trad('La vue 3D ne répond pas : tu peux quand même choisir le matériel avec les flèches.');
   }
 
   /** Monte l'éditeur dans `root` ; onChange : appelée après chaque changement d'article. */
@@ -147,7 +147,7 @@
       if (!m || m.pyr3d !== 1 || !S.frame || e.source !== S.frame.contentWindow) return;
       if (m.type === 'hello') { S.ready = true; clearTimeout(S.timer); S.sent = null; send(); post({ type: 'run', on: true }); }
       else if (m.type === 'status' && m.state === 'ready') S.V.view.classList.add('pret');
-      else if (m.type === 'status' && m.state === 'error') fail("La 3D n'est pas disponible dans ce navigateur : tu peux quand même choisir le matériel avec les flèches.");
+      else if (m.type === 'status' && m.state === 'error') fail(trad("La 3D n'est pas disponible dans ce navigateur : tu peux quand même choisir le matériel avec les flèches."));
     });
     S.timer = setTimeout(() => { if (!S.ready) fail(); }, 12000);
   }

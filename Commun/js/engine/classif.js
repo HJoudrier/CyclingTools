@@ -17,10 +17,10 @@
   /** Catégories de côtes, de la plus dure à la plus facile : seuil d'indice FIETS et barème (Tour de France). */
   const CATS = [
     { id: 'hc', short: 'HC', name: 'hors catégorie', min: 7.5, pts: [20, 15, 12, 10, 8, 6, 4, 2] },
-    { id: '1', short: '1ʳᵉ cat.', name: '1ʳᵉ catégorie', min: 3.5, pts: [10, 8, 6, 4, 2, 1] },
-    { id: '2', short: '2ᵉ cat.', name: '2ᵉ catégorie', min: 1.7, pts: [5, 3, 2, 1] },
-    { id: '3', short: '3ᵉ cat.', name: '3ᵉ catégorie', min: 0.8, pts: [2, 1] },
-    { id: '4', short: '4ᵉ cat.', name: '4ᵉ catégorie', min: 0.2, pts: [1] },
+    { id: '1', short: trad('1ʳᵉ cat.'), name: trad('1ʳᵉ catégorie'), min: 3.5, pts: [10, 8, 6, 4, 2, 1] },
+    { id: '2', short: trad('2ᵉ cat.'), name: trad('2ᵉ catégorie'), min: 1.7, pts: [5, 3, 2, 1] },
+    { id: '3', short: trad('3ᵉ cat.'), name: trad('3ᵉ catégorie'), min: 0.8, pts: [2, 1] },
+    { id: '4', short: trad('4ᵉ cat.'), name: trad('4ᵉ catégorie'), min: 0.2, pts: [1] },
   ];
   const SPRINT_PTS = [20, 17, 15, 13, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
   const FINISH_PTS = [30, 25, 22, 19, 17, 15, 13, 11, 9, 7, 6, 5, 4, 3, 2];
@@ -289,8 +289,8 @@
 
   /** Nom court : « Sprint », « Sprint 2 », « GPM 3ᵉ cat. », « Arrivée ». */
   function shortLabel(cp, cps) {
-    if (cp.type === 'finish') return 'Arrivée';
-    if (cp.hors) return cp.name || 'Prime';
+    if (cp.type === 'finish') return trad('Arrivée');
+    if (cp.hors) return cp.name || trad('Prime');
     if (cp.type === 'sprint') return sprintCount(cps) > 1 ? `Sprint ${cp.n}` : 'Sprint';
     return `GPM ${catOf(cp.cat).short}`;
   }
@@ -303,19 +303,19 @@
 
   /** Nom complet : « Sprint intermédiaire du km 12,4 », « Côte du km 18,2 (4ᵉ catégorie) »… */
   function longLabel(cp, cps) {
-    const km = U.fmt(cp.s / 1000, 1), est = cp.est ? ' (position estimée)' : '';
-    if (cp.type === 'finish') return `Arrivée (km ${km})`;
-    if (cp.name) return `${cp.name}, ${cp.hors ? 'sprint à part, sans points, du' : cp.type === 'sprint' ? 'sprint intermédiaire du' : catOf(cp.cat).name + ','} km ${km}${est}`;
-    if (cp.type === 'sprint') return `Sprint intermédiaire du km ${km}${est}`;
+    const km = U.fmt(cp.s / 1000, 1), est = cp.est ? trad(' (position estimée)') : '';
+    if (cp.type === 'finish') return trad`Arrivée (km ${km})`;
+    if (cp.name) return `${cp.name}, ${cp.hors ? trad('sprint à part, sans points, du') : cp.type === 'sprint' ? trad('sprint intermédiaire du') : catOf(cp.cat).name + ','} km ${km}${est}`;
+    if (cp.type === 'sprint') return trad`Sprint intermédiaire du km ${km}${est}`;
     const cat = catOf(cp.cat);
     const L = cps && cps.length ? cps[cps.length - 1].s : Infinity;
-    const what = cp.s >= L ? 'Arrivée au sommet' : `${cat.id === 'hc' || cat.id === '1' || cat.id === '2' ? 'Col' : 'Côte'} du km ${km}`;
-    return `${what} (${cat.name}${cp.est ? ', position estimée' : ''})`;
+    const what = cp.s >= L ? trad('Arrivée au sommet') : trad`${cat.id === 'hc' || cat.id === '1' || cat.id === '2' ? trad('Col') : trad('Côte')} du km ${km}`;
+    return `${what} (${cat.name}${cp.est ? trad(', position estimée') : ''})`;
   }
 
   /** Profil d'une côte : « 2,4 km à 6,1 % ». */
   function climbText(cp) {
-    return cp.type === 'kom' && cp.len > 0 ? `${U.fmt(cp.len / 1000, 1)} km à ${U.fmt((cp.gain / cp.len) * 100, 1)} %` : '';
+    return cp.type === 'kom' && cp.len > 0 ? trad`${U.fmt(cp.len / 1000, 1)} km à ${U.fmt((cp.gain / cp.len) * 100, 1)} %` : '';
   }
 
   /* ---------- Points et classements ---------- */

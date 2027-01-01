@@ -9,7 +9,7 @@
   const NEED = [['kv', 'core/kv.js'], ['util', 'core/util.js'], ['dom', 'core/dom.js'], ['plein', 'core/plein.js'], ['library', 'core/library.js'], ['cloud', 'core/cloud.js'], ['stockage', 'core/stockage.js'], ['slowdown', 'engine/slowdown.js'], ['handling', 'engine/handling.js'], ['partie', 'jeu/partie.js'], ['reglages', 'jeu/reglages.js'], ['reglagesVue', 'jeu/reglages-vue.js']];
   const S = { ready: null, box: null, sub: 'affichage', vrOk: null, refus: '' };
 
-  const add = (tag, attrs) => new Promise((ok, no) => { const e = Object.assign(document.createElement(tag), attrs); e.onload = ok; e.onerror = () => { e.remove(); no(new Error('fichier absent')); }; document.head.append(e); });
+  const add = (tag, attrs) => new Promise((ok, no) => { const e = Object.assign(document.createElement(tag), attrs); e.onload = ok; e.onerror = () => { e.remove(); no(new Error(trad('fichier absent'))); }; document.head.append(e); });
   /** Les scripts qui manquent, dans l'ordre, et la feuille de style ; en cas d'échec, le prochain toucher réessaie. */
   async function load() {
     const css = document.querySelector('link[href$="css/reglages.css"]') ? null : add('link', { rel: 'stylesheet', href: ROOT + 'Commun/css/reglages.css' });
@@ -28,9 +28,9 @@
   function links() {
     const { h } = PYR.dom, setup = 'VirtualRide3DRealiste/index.html';
     return [
-      PYR.partie.read().piste || location.href.startsWith(ROOT + setup) ? null : ['Météo, départ et règles', 'Temps, décompte, alimentation, aides', setup],
-      ['Course en direct', 'En créer une, ou en rejoindre une, depuis l’écran de jeu', 'Jouer/index.html?ouvre=reglages&vue=partie'],
-      PYR.appId === 'portail' ? null : ['Menu principal de Wattlas', 'Jouer, S’entraîner, Éditeur, Pace Your Ride', 'index.html'],
+      PYR.partie.read().piste || location.href.startsWith(ROOT + setup) ? null : [trad('Météo, départ et règles'), trad('Temps, décompte, alimentation, aides'), setup],
+      [trad('Course en direct'), trad('En créer une, ou en rejoindre une, depuis l’écran de jeu'), 'Jouer/index.html?ouvre=reglages&vue=partie'],
+      PYR.appId === 'portail' ? null : [trad('Menu principal de Wattlas'), trad('Jouer, S’entraîner, Éditeur, Pace Your Ride'), 'index.html'],
     ].filter(Boolean).map(([name, say, to]) => h('a', { class: 'lien', href: ROOT + to, 'data-o': name }, h('span', null, h('b', null, name), h('small', null, say)), icon('M9 5l7 7-7 7')));
   }
   const icon = (d) => { const { svg } = PYR.dom; return svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d })); };
@@ -41,9 +41,9 @@
     const { h, $, $$, clear } = PYR.dom, { sub, views, list } = S.vue.view(S.sub), old = $('.regs', box), top = old && old.dataset.vue === sub ? old.scrollTop : 0, act = document.activeElement, keep = box.contains(act) ? act.dataset.o : '';
     const regs = h('div', { class: 'regs', 'data-vue': sub }, sub === 'partie' ? links() : list.map((it) => (it.head ? h('h3', null, it.head) : S.vue.row(it))));
     clear(box);
-    box.append(h('header', null, h('h2', { id: 'reglages-titre' }, 'Réglages'), h('button', { type: 'button', class: 'fermer', 'aria-label': 'Fermer', title: 'Fermer', 'data-o': 'fermer', onclick: () => box.close() }, icon('M6 6l12 12M18 6 6 18'))),
-      h('p', { class: 'dit' + (S.refus ? ' refus' : ''), role: 'status' }, S.refus || (sub === 'donnees' ? 'Ce que Wattlas garde sur cet appareil et dans ton cloud.' : 'Ceux du jeu, gardés sur cet appareil. Les mêmes que dans le menu de la course.')),
-      h('div', { class: 'rangs' }, h('div', { class: 'segments', role: 'group', 'aria-label': 'Vues des réglages' }, views.map(([id, name]) => h('button', { type: 'button', 'data-o': 'vue:' + id, 'aria-pressed': String(id === sub), onclick: () => { S.sub = id; S.refus = ''; render(); } }, S.vue.tab(id, name))))),
+    box.append(h('header', null, h('h2', { id: 'reglages-titre' }, trad('Réglages')), h('button', { type: 'button', class: 'fermer', 'aria-label': trad('Fermer'), title: trad('Fermer'), 'data-o': 'fermer', onclick: () => box.close() }, icon('M6 6l12 12M18 6 6 18'))),
+      h('p', { class: 'dit' + (S.refus ? ' refus' : ''), role: 'status' }, S.refus || (sub === 'donnees' ? trad('Ce que Wattlas garde sur cet appareil et dans ton cloud.') : trad('Ceux du jeu, gardés sur cet appareil. Les mêmes que dans le menu de la course.'))),
+      h('div', { class: 'rangs' }, h('div', { class: 'segments', role: 'group', 'aria-label': trad('Vues des réglages') }, views.map(([id, name]) => h('button', { type: 'button', 'data-o': 'vue:' + id, 'aria-pressed': String(id === sub), onclick: () => { S.sub = id; S.refus = ''; render(); } }, S.vue.tab(id, name))))),
       regs);
     regs.scrollTop = top;
     const again = $$('[data-o]', box).find((e) => e.dataset.o === (keep || 'vue:' + sub));

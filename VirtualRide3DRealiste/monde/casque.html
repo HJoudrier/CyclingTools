@@ -5,6 +5,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../../Commun/js/core/langue.js"></script>
 <title>Contrôle du casque VR</title>
 <style>
   body { margin: 0 auto; padding: 24px; max-width: 760px; font: 18px/1.5 system-ui, sans-serif; background: #14161b; color: #f2efe8; }
@@ -30,25 +31,26 @@
 <pre id="journal"></pre>
 <button id="copier" class="s" type="button">Copier le journal</button>
 <button id="effacer" class="s" type="button">Effacer le journal et le mode prudent</button>
+<script>trad.page();</script>
 <script type="module">
 import { KEY, readJournal, journalText } from './js/vr-journal.js';
 const $ = (id) => document.getElementById(id), say = (t) => { $('dit').textContent = t; };
 const show = () => { $('journal').textContent = journalText(readJournal()); };
 show();
 window.addEventListener('pageshow', show); document.addEventListener('visibilitychange', show);
-$('copier').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('journal').textContent); $('copier').textContent = 'Journal copié'; } catch (e) { $('copier').textContent = 'Copie refusée : photographie-le'; } });
+$('copier').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('journal').textContent); $('copier').textContent = trad('Journal copié'); } catch (e) { $('copier').textContent = trad('Copie refusée : photographie-le'); } });
 $('effacer').addEventListener('click', () => { try { localStorage.removeItem(KEY); } catch (e) { /* stockage indisponible */ } show(); });
 $('couleur').addEventListener('click', async () => {
   let s = null;
   try {
-    if (!navigator.xr) throw new Error('ce navigateur n\'a pas de réalité virtuelle');
+    if (!navigator.xr) throw new Error(trad('ce navigateur n\'a pas de réalité virtuelle'));
     s = await navigator.xr.requestSession('immersive-vr');
     const gl = document.createElement('canvas').getContext('webgl2', { xrCompatible: true });
     await gl.makeXRCompatible();
     const layer = new XRWebGLLayer(s, gl); let n = 0, poses = 0, t0 = 0;
     s.updateRenderState({ baseLayer: layer });
     const space = await s.requestReferenceSpace('local');
-    s.addEventListener('end', () => say(`Terminé : ${n} images demandées par le casque, ${poses} avec la position de la tête.`));
+    s.addEventListener('end', () => say(trad`Terminé : ${n} images demandées par le casque, ${poses} avec la position de la tête.`));
     let stop = false;
     const draw = (t, f) => {
       if (stop) return;
@@ -60,7 +62,7 @@ $('couleur').addEventListener('click', async () => {
       if (t - t0 > 6000) { s.requestAnimationFrame((a, b) => combos(s, b)); stop = true; }
     };
     s.requestAnimationFrame(draw);
-  } catch (e) { if (s) s.end().catch(() => {}); say('Impossible : ' + (e.message || e)); }
+  } catch (e) { if (s) s.end().catch(() => {}); say(trad('Impossible : ') + (e.message || e)); }
 });
 
 /* Contexte WebGL et tampon du casque : chaque couple de réglages est-il accepté ? Un orange y est posé, puis relu. */
@@ -81,12 +83,12 @@ async function combos(s) {
           const px = new Uint8Array(4);
           gl.bindFramebuffer(gl.FRAMEBUFFER, l.framebuffer); const st = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
           gl.clearColor(1, 0.5, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.readPixels(l.framebufferWidth >> 2, l.framebufferHeight >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-          const e = gl.getError(); say = st === gl.FRAMEBUFFER_COMPLETE && !e && px[0] > 200 ? 'bon' : `REFUSÉ (état ${st}, erreur ${e}, lu ${px.join(' ')})`;
-        } catch (e) { say = 'REFUSÉ (' + (e.message || e) + ')'; }
-        L.push(`contexte ${name}, tampon ${JSON.stringify(o).replace(/"/g, '')} : ${say}`);
+          const e = gl.getError(); say = st === gl.FRAMEBUFFER_COMPLETE && !e && px[0] > 200 ? trad('bon') : trad`REFUSÉ (état ${st}, erreur ${e}, lu ${px.join(' ')})`;
+        } catch (e) { say = trad('REFUSÉ (') + (e.message || e) + ')'; }
+        L.push(trad`contexte ${trad(name)}, tampon ${JSON.stringify(o).replace(/"/g, '')} : ${say}`);
       }
     }
-  } catch (e) { L.push('arrêt : ' + (e.message || e)); }
+  } catch (e) { L.push(trad('arrêt : ') + (e.message || e)); }
   out.textContent = L.join('\n'); out.hidden = false;
   s.end().catch(() => {});
 }

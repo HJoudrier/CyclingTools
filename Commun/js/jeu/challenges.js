@@ -75,7 +75,7 @@
 
   function riderName() {
     const n = String(store.state.rider.name || '').trim();
-    return n || 'Cycliste anonyme';
+    return n || trad('Cycliste anonyme');
   }
 
   /** Les liens de défi s'ouvrent sur les réglages de la partie (VirtualRide3DRealiste/index.html), où l'on choisit le défi avant de le courir. */
@@ -102,11 +102,11 @@
     /** Crée un défi à partir du parcours courant (il devient un parcours figé). */
     create({ title, fair }) {
       const p = store.profile;
-      if (!p) throw new Error('Trace d\'abord un parcours.');
+      if (!p) throw new Error(trad('Trace d\'abord un parcours.'));
       const course = R.canonicalCourse(p, store.state);
       const rules = PYR.race.normRules(store.state.game);
       const ch = {
-        id: U.uid() + U.uid(), title: String(title || '').trim() || `Défi de ${riderName()}`,
+        id: U.uid() + U.uid(), title: String(title || '').trim() || trad`Défi de ${riderName()}`,
         createdAt: new Date().toISOString(), creator: riderName(), fair: !!fair,
         rider: fair ? JSON.parse(JSON.stringify(store.state.rider)) : undefined,
         bike: fair ? JSON.parse(JSON.stringify(store.state.bike)) : undefined,
@@ -151,7 +151,7 @@
     /** Transforme les résultats d'une course en direct en défi (pour la rejouer ou la partager). */
     fromRace({ title, creator, course, fair, rider, bike, rules, cps, feed, entries }) {
       const ch = {
-        id: U.uid() + U.uid(), title: title || `Course de ${creator}`, createdAt: new Date().toISOString(),
+        id: U.uid() + U.uid(), title: title || trad`Course de ${creator}`, createdAt: new Date().toISOString(),
         creator, fair: !!fair, rider: fair ? rider : undefined, bike: fair ? bike : undefined,
         rules: PYR.race.normRules(rules), cps: checkpointsOf(course, cps, rules), feed: feedOf(course, feed, rules), course, entries: entries.slice(),
       };
@@ -187,13 +187,13 @@
 
     /** Importe un défi reçu : fusion des résultats si on le connaît déjà. */
     importObject(obj) {
-      if (!obj || obj.kind !== 'challenge' || !obj.course) throw new Error('Ce n\'est pas un défi Wattlas.');
+      if (!obj || obj.kind !== 'challenge' || !obj.course) throw new Error(trad('Ce n\'est pas un défi Wattlas.'));
       const incoming = unpackChallenge(obj);
       const known = get(incoming.id);
       let ch = incoming;
       let added = incoming.entries.length;
       if (known) {
-        if (known.signature !== incoming.signature) throw new Error('Ce défi a le même identifiant qu\'un défi connu mais un parcours différent.');
+        if (known.signature !== incoming.signature) throw new Error(trad('Ce défi a le même identifiant qu\'un défi connu mais un parcours différent.'));
         const ids = new Set(known.entries.map((e) => e.id));
         const fresh = incoming.entries.filter((e) => !ids.has(e.id));
         added = fresh.length;
@@ -208,8 +208,8 @@
     /** Texte collé (lien, code ou JSON) → défi. */
     async importText(text) {
       const t = String(text || '').trim();
-      if (!t) throw new Error('Rien à importer.');
-      if (t.startsWith(C.CODE_PREFIX) || /#live=/.test(t)) throw new Error('C\'est un code de course en direct : utilise « Rejoindre une course ».');
+      if (!t) throw new Error(trad('Rien à importer.'));
+      if (t.startsWith(C.CODE_PREFIX) || /#live=/.test(t)) throw new Error(trad('C\'est un code de course en direct : utilise « Rejoindre une course ».'));
       let obj;
       try {
         if (t.startsWith('{')) obj = JSON.parse(t);
@@ -218,7 +218,7 @@
           obj = await C.unpackJson(m ? m[1] : t.replace(/\s+/g, ''));
         }
       } catch (e) {
-        throw new Error('Défi illisible : vérifie que le code ou le fichier est complet.');
+        throw new Error(trad('Défi illisible : vérifie que le code ou le fichier est complet.'));
       }
       return CH.importObject(obj);
     },
@@ -293,17 +293,17 @@
       const ch = CH.active();
       if (ch) box.appendChild(renderActive(ch));
       else {
-        box.appendChild(h('p', { class: 'hint' }, 'Lance un défi sur ton parcours : ton arrivée devient un fantôme que tes amis affrontent quand ils veulent, puis ils te renvoient le leur.'));
+        box.appendChild(h('p', { class: 'hint' }, trad('Lance un défi sur ton parcours : ton arrivée devient un fantôme que tes amis affrontent quand ils veulent, puis ils te renvoient le leur.')));
       }
       const tools = h('div', { class: 'toolbar' },
-        h('button', { class: 'btn', onclick: openCreate }, ch ? 'Nouveau défi' : 'Créer un défi sur ce parcours'),
-        h('button', { class: 'btn', onclick: openImport }, 'Ouvrir un défi reçu'));
+        h('button', { class: 'btn', onclick: openCreate }, ch ? trad('Nouveau défi') : trad('Créer un défi sur ce parcours')),
+        h('button', { class: 'btn', onclick: openImport }, trad('Ouvrir un défi reçu')));
       box.appendChild(tools);
       const others = CH.list().filter((x) => !ch || x.id !== ch.id);
       if (others.length) {
-        const sel = h('select', { 'aria-label': 'Défis enregistrés' }, h('option', { value: '' }, 'Reprendre un défi enregistré…'),
-          ...others.map((x) => h('option', { value: x.id }, `${x.title} (${x.entries.length} résultat${x.entries.length > 1 ? 's' : ''})`)));
-        sel.addEventListener('change', () => { const x = get(sel.value); if (x) { CH.load(x); D.toast(`Défi « ${x.title} » chargé.`); } });
+        const sel = h('select', { 'aria-label': trad('Défis enregistrés') }, h('option', { value: '' }, trad('Reprendre un défi enregistré…')),
+          ...others.map((x) => h('option', { value: x.id }, trad`${x.title} (${x.entries.length} résultat${x.entries.length > 1 ? 's' : ''})`)));
+        sel.addEventListener('change', () => { const x = get(sel.value); if (x) { CH.load(x); D.toast(trad`Défi « ${x.title} » chargé.`); } });
         box.appendChild(h('div', { class: 'field' }, sel));
       }
     },
@@ -316,12 +316,12 @@
       try {
         const obj = await C.unpackJson(m[1]);
         const n = (obj.entries || []).length;
-        if (!confirm(`Ouvrir le défi « ${obj.title} » (${n} résultat${n > 1 ? 's' : ''}) ?\nTon parcours actuel sera remplacé par celui du défi.`)) return true;
+        if (!confirm(trad`Ouvrir le défi « ${obj.title} » (${n} résultat${n > 1 ? 's' : ''}) ?\nTon parcours actuel sera remplacé par celui du défi.`)) return true;
         const r = CH.importObject(obj);
         PYR.app.showTab('game');
-        D.toast(r.merged ? `Défi mis à jour : ${r.added} nouveau(x) résultat(s).` : `Défi « ${r.ch.title} » chargé : à toi de jouer !`);
+        D.toast(r.merged ? trad`Défi mis à jour : ${r.added} nouveau(x) résultat(s).` : trad`Défi « ${r.ch.title} » chargé : à toi de jouer !`);
       } catch (e) {
-        D.toast('Lien de défi illisible : ' + e.message, 'error');
+        D.toast(trad('Lien de défi illisible : ') + e.message, 'error');
       }
       return true;
     },
@@ -337,21 +337,21 @@
     const wrap = h('div', { class: 'challenge' });
     wrap.appendChild(h('div', { class: 'challenge-head' },
       h('strong', null, ch.title),
-      h('span', null, ` — lancé par ${ch.creator} · ${U.fmt(km, 1)} km · D+ ${U.fmt(up, 0)} m`),
-      ch.fair ? h('span', { class: 'badge' }, 'armes égales') : null,
-      ...[ch.rules && ch.rules.arcade && 'niveau Arcade', ch.rules && ch.rules.events && 'incidents', ch.rules && ch.rules.form && 'forme du jour', ch.rules && ch.rules.fuel && !ch.rules.arcade && 'alimentation', ch.rules && ch.rules.physio && 'modèle physiologique', ch.rules && ch.rules.grip && 'adhérence en virage', ch.rules && ch.rules.posture && 'position en course',
-        Cl.active(ch.cps) && `classements : ${CV.cpsText(ch.cps)}`]
+      h('span', null, trad` — lancé par ${ch.creator} · ${U.fmt(km, 1)} km · D+ ${U.fmt(up, 0)} m`),
+      ch.fair ? h('span', { class: 'badge' }, trad('armes égales')) : null,
+      ...[ch.rules && ch.rules.arcade && trad('niveau Arcade'), ch.rules && ch.rules.events && 'incidents', ch.rules && ch.rules.form && trad('forme du jour'), ch.rules && ch.rules.fuel && !ch.rules.arcade && 'alimentation', ch.rules && ch.rules.physio && trad('modèle physiologique'), ch.rules && ch.rules.grip && trad('adhérence en virage'), ch.rules && ch.rules.posture && trad('position en course'),
+        Cl.active(ch.cps) && trad`classements : ${CV.cpsText(ch.cps)}`]
         .filter(Boolean).map((x) => h('span', { class: 'badge' }, x))));
     if (!current) {
-      wrap.appendChild(h('div', { class: 'note warn' }, 'Le parcours ou ses réglages ont changé : ce défi est en pause. ',
-        h('button', { class: 'btn small', onclick: () => CH.load(ch) }, 'Recharger le parcours du défi'),
-        ' ', h('button', { class: 'btn small ghost', onclick: () => CH.deactivate() }, 'Quitter le défi')));
+      wrap.appendChild(h('div', { class: 'note warn' }, trad('Le parcours ou ses réglages ont changé : ce défi est en pause. '),
+        h('button', { class: 'btn small', onclick: () => CH.load(ch) }, trad('Recharger le parcours du défi')),
+        ' ', h('button', { class: 'btn small ghost', onclick: () => CH.deactivate() }, trad('Quitter le défi'))));
     } else if (ch.fair) {
-      wrap.appendChild(h('p', { class: 'hint' }, `Armes égales : tout le monde roule avec le cycliste et le vélo de ${ch.creator}.`));
+      wrap.appendChild(h('p', { class: 'hint' }, trad`Armes égales : tout le monde roule avec le cycliste et le vélo de ${ch.creator}.`));
     }
     const entries = ch.entries.slice().sort((a, b) => a.time - b.time);
     if (!entries.length) {
-      wrap.appendChild(h('p', { class: 'hint' }, 'Aucun résultat pour l\'instant : fais ta course, ton arrivée sera ajoutée au classement.'));
+      wrap.appendChild(h('p', { class: 'hint' }, trad('Aucun résultat pour l\'instant : fais ta course, ton arrivée sera ajoutée au classement.')));
     } else {
       const best = entries[0].time;
       const cl = CH.classif(ch);
@@ -360,48 +360,48 @@
       entries.forEach((e, i) => {
         tb.appendChild(h('tr', null,
           h('td', null, String(i + 1)),
-          h('td', null, i < MAX_GHOSTS ? h('span', { class: 'dot', style: { background: COLORS[i % COLORS.length] } }) : null, e.name, ' ', ...CV.jerseysOf(worn, e.id), e.auto ? h('span', { class: 'badge', title: 'Pilote automatique utilisé' }, 'auto') : null),
+          h('td', null, i < MAX_GHOSTS ? h('span', { class: 'dot', style: { background: COLORS[i % COLORS.length] } }) : null, e.name, ' ', ...CV.jerseysOf(worn, e.id), e.auto ? h('span', { class: 'badge', title: trad('Pilote automatique utilisé') }, 'auto') : null),
           h('td', null, U.fmtClock(e.time)),
           h('td', null, i ? U.fmtDelta(e.time - best) : '–'),
           h('td', null, U.fmt(e.avgP, 0) + ' W'),
-          h('td', null, e.date ? new Date(e.date).toLocaleDateString() : '')));
+          h('td', null, e.date ? new Date(e.date).toLocaleDateString(trad.locale) : '')));
       });
       wrap.appendChild(h('div', { class: 'table-wrap' }, h('table', { class: 'simple num leaderboard' },
-        h('thead', null, h('tr', null, ...['#', 'Cycliste', 'Temps', 'Écart', 'P moy.', 'Date'].map((x) => h('th', null, x)))), tb)));
+        h('thead', null, h('tr', null, ...['#', trad('Cycliste'), trad('Temps'), trad('Écart'), trad('P moy.'), 'Date'].map((x) => h('th', null, x)))), tb)));
       // classements annexes : points (sprints et arrivée) et montagne, sur tous les résultats
       if (cl) {
-        const det = h('details', { class: 'classif-details' }, h('summary', null, 'Classements par points et de la montagne'));
+        const det = h('details', { class: 'classif-details' }, h('summary', null, trad('Classements par points et de la montagne')));
         det.appendChild(CV.block(cl.cps, cl.sd, { name: cl.name, full: true }));
         wrap.appendChild(det);
       }
     }
     wrap.appendChild(h('div', { class: 'toolbar' },
-      h('button', { class: 'btn primary', onclick: () => openShare(ch) }, 'Partager le défi'),
-      h('button', { class: 'btn ghost', onclick: () => CH.deactivate() }, 'Quitter'),
-      h('button', { class: 'btn ghost danger', onclick: () => { if (confirm(`Supprimer le défi « ${ch.title} » et ses résultats ?`)) CH.remove(ch.id); } }, 'Supprimer')));
+      h('button', { class: 'btn primary', onclick: () => openShare(ch) }, trad('Partager le défi')),
+      h('button', { class: 'btn ghost', onclick: () => CH.deactivate() }, trad('Quitter')),
+      h('button', { class: 'btn ghost danger', onclick: () => { if (confirm(trad`Supprimer le défi « ${ch.title} » et ses résultats ?`)) CH.remove(ch.id); } }, trad('Supprimer'))));
     return wrap;
   }
 
   /* ---------- fenêtres ---------- */
   function openCreate() {
-    if (!store.profile) { D.toast('Trace d\'abord un parcours (page Parcours).', 'error'); return; }
-    const title = h('input', { type: 'text', value: `Défi de ${riderName()}`, maxlength: '60' });
+    if (!store.profile) { D.toast(trad('Trace d\'abord un parcours (page Parcours).'), 'error'); return; }
+    const title = h('input', { type: 'text', value: trad`Défi de ${riderName()}`, maxlength: '60' });
     const fair = h('input', { type: 'checkbox' });
     D.modal({
-      title: 'Créer un défi',
+      title: trad('Créer un défi'),
       body: [
-        h('p', { class: 'hint' }, 'Le parcours actuel (avec ses portions de vent et de revêtement, la température et les options de course) est figé : tous les participants rouleront exactement dans les mêmes conditions. Tes réglages de course du mode jeu (incidents, forme du jour, alimentation, durée des relais) s\'appliquent aussi à tous.'),
-        h('div', { class: 'field' }, h('label', null, 'Nom du défi'), title),
-        h('label', { class: 'check' }, fair, ' Armes égales : tout le monde roule avec mon cycliste et mon vélo'),
-        store.state.rider.name ? null : h('div', { class: 'note warn' }, 'Astuce : donne-toi un nom (page Athlète ou ci-dessous dans le mode jeu) pour qu\'il apparaisse au classement.'),
+        h('p', { class: 'hint' }, trad('Le parcours actuel (avec ses portions de vent et de revêtement, la température et les options de course) est figé : tous les participants rouleront exactement dans les mêmes conditions. Tes réglages de course du mode jeu (incidents, forme du jour, alimentation, durée des relais) s\'appliquent aussi à tous.')),
+        h('div', { class: 'field' }, h('label', null, trad('Nom du défi')), title),
+        h('label', { class: 'check' }, fair, trad(' Armes égales : tout le monde roule avec mon cycliste et mon vélo')),
+        store.state.rider.name ? null : h('div', { class: 'note warn' }, trad('Astuce : donne-toi un nom (page Athlète ou ci-dessous dans le mode jeu) pour qu\'il apparaisse au classement.')),
       ],
       actions: [
-        { label: 'Annuler' },
+        { label: trad('Annuler') },
         {
-          label: 'Créer le défi', primary: true, onClick: () => {
+          label: trad('Créer le défi'), primary: true, onClick: () => {
             try {
               const ch = CH.create({ title: title.value, fair: fair.checked });
-              D.toast(`Défi « ${ch.title} » créé : fais ta course, puis partage-le.`);
+              D.toast(trad`Défi « ${ch.title} » créé : fais ta course, puis partage-le.`);
             } catch (e) { D.toast(e.message, 'error'); return false; }
             return true;
           },
@@ -411,29 +411,29 @@
   }
 
   function openImport() {
-    const area = h('textarea', { rows: '4', placeholder: 'Colle ici le lien ou le code du défi' });
+    const area = h('textarea', { rows: '4', placeholder: trad('Colle ici le lien ou le code du défi') });
     const file = h('input', { type: 'file', accept: '.json,application/json' });
     const status = h('div', { class: 'status-line' });
     const m = D.modal({
-      title: 'Ouvrir un défi reçu',
+      title: trad('Ouvrir un défi reçu'),
       body: [
-        h('p', { class: 'hint' }, 'Ton parcours actuel sera remplacé par celui du défi. Si tu connais déjà ce défi, les nouveaux résultats sont ajoutés au classement.'),
-        h('div', { class: 'field' }, h('label', null, 'Lien ou code'), area),
-        h('div', { class: 'field' }, h('label', null, 'ou fichier .pyr.json'), file),
+        h('p', { class: 'hint' }, trad('Ton parcours actuel sera remplacé par celui du défi. Si tu connais déjà ce défi, les nouveaux résultats sont ajoutés au classement.')),
+        h('div', { class: 'field' }, h('label', null, trad('Lien ou code')), area),
+        h('div', { class: 'field' }, h('label', null, trad('ou fichier .pyr.json')), file),
         status,
       ],
       actions: [
-        { label: 'Annuler' },
+        { label: trad('Annuler') },
         {
-          label: 'Ouvrir', primary: true, onClick: async () => {
+          label: trad('Ouvrir'), primary: true, onClick: async () => {
             try {
               let r;
               if (file.files[0]) r = CH.importObject(JSON.parse(await D.readFile(file.files[0])));
               else r = await CH.importText(area.value);
-              D.toast(r.merged ? `Défi mis à jour : ${r.added} nouveau(x) résultat(s).` : `Défi « ${r.ch.title} » chargé.`);
+              D.toast(r.merged ? trad`Défi mis à jour : ${r.added} nouveau(x) résultat(s).` : trad`Défi « ${r.ch.title} » chargé.`);
               return true;
             } catch (e) {
-              status.textContent = 'Import impossible : ' + e.message;
+              status.textContent = trad('Import impossible : ') + e.message;
               status.classList.add('error');
               return false;
             }
@@ -451,18 +451,18 @@
     const out = h('textarea', { rows: '4', readonly: true }, text);
     const size = h('p', { class: 'hint' });
     size.textContent = link
-      ? `Lien de ${U.fmt(text.length / 1000, 1)} k caractères. Si ta messagerie le coupe, envoie plutôt le fichier.`
-      : 'L\'application est ouverte depuis un fichier local : envoie ce code (à coller dans « Ouvrir un défi reçu ») ou le fichier. Pour partager un lien cliquable, héberge l\'application (GitHub Pages, par exemple).';
+      ? trad`Lien de ${U.fmt(text.length / 1000, 1)} k caractères. Si ta messagerie le coupe, envoie plutôt le fichier.`
+      : trad('L\'application est ouverte depuis un fichier local : envoie ce code (à coller dans « Ouvrir un défi reçu ») ou le fichier. Pour partager un lien cliquable, héberge l\'application (GitHub Pages, par exemple).');
     D.modal({
-      title: `Partager « ${ch.title} »`,
+      title: trad`Partager « ${ch.title} »`,
       body: [
-        h('p', { class: 'hint' }, `Le défi contient le parcours et ${ch.entries.length} résultat${ch.entries.length > 1 ? 's' : ''}. Tes amis l'ouvrent, font leur course, puis te renvoient le défi : les classements fusionnent.`),
+        h('p', { class: 'hint' }, trad`Le défi contient le parcours et ${ch.entries.length} résultat${ch.entries.length > 1 ? 's' : ''}. Tes amis l'ouvrent, font leur course, puis te renvoient le défi : les classements fusionnent.`),
         out, size,
       ],
       actions: [
-        { label: 'Fermer' },
-        { label: 'Télécharger le fichier', onClick: () => { CH.download(ch); return false; } },
-        { label: link ? 'Copier le lien' : 'Copier le code', primary: true, onClick: async () => { await D.copy(text); D.toast('Copié dans le presse-papiers.'); return false; } },
+        { label: trad('Fermer') },
+        { label: trad('Télécharger le fichier'), onClick: () => { CH.download(ch); return false; } },
+        { label: link ? trad('Copier le lien') : trad('Copier le code'), primary: true, onClick: async () => { await D.copy(text); D.toast(trad('Copié dans le presse-papiers.')); return false; } },
       ],
     });
   }

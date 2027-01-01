@@ -3,6 +3,7 @@
  * vitrine), la position du soleil et de la lune, la saison, le pont avec PaceYourRide (temps qu'il fait, voies), la géométrie des
  * vélos (la même que Bike3D), le corps des cyclistes (os, zones de la tenue) et la route lissée. */
 'use strict';
+require('../Commun/js/core/langue.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');

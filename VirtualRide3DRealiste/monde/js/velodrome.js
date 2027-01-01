@@ -2,6 +2,7 @@
 /* Virtual Ride 3D Réaliste — le vélodrome : la salle, sa lumière et sa piste, derrière la même interface que js/world.js, pour que coureurs, public,
    casque, sensations et son s'en servent sans rien savoir d'autre. Une abscisse s n'a pas de fin (elle compte les tours) ; « lat » est l'écart horizontal à la
    ligne noire, vers l'extérieur ; la hauteur suit le relevé (Commun/js/engine/velodrome.js). */
+import { trad } from './langue.js';
 import * as THREE from 'three';
 import { setTon } from './tons.js';
 import { HallAtmosphere } from './hall-atmosphere.js';
@@ -41,15 +42,15 @@ export class Velodrome {
 
   async build() {
     const E = this.engine, prog = this.opts.onProgress || (() => {}), wait = () => new Promise((r) => requestAnimationFrame(r));
-    prog(0.05, 'Lumières de la salle…'); await wait();
+    prog(0.05, trad('Lumières de la salle…')); await wait();
     E.setupShadows();
     this.atmo = new HallAtmosphere(E); E.attachAtmosphere(this.atmo);
     this.lights = this.add(new Lights(this));
     this.group = new THREE.Group(); this.group.name = 'vélodrome'; E.scene.add(this.group);
-    prog(0.12, 'Piste en bois…'); await wait();
+    prog(0.12, trad('Piste en bois…')); await wait();
     this.contact = Contact.make(this);
     this.group.add(buildTrack(E, this.lod, this.contact));
-    prog(0.2, 'Tribunes et public…'); await wait();
+    prog(0.2, trad('Tribunes et public…')); await wait();
     this.hall = new Hall(this, this.group, { lod: this.lod, fans: this.course.fans });
     this.show = this.add(new Show(this));
     this.ready = true;
@@ -67,7 +68,7 @@ export class Velodrome {
   toRide(d) { return d; }
   halfAt() { return this.half; }
   surfaceAt() { return 'asphalt'; }
-  surfaceName() { return 'Bois'; }
+  surfaceName() { return trad('Bois'); }
 
   /** Hauteur des planches à (s, lat), moins les 4 cm que les coureurs ajoutent à toute route. */
   roadLift(s, lat) { return T().height(s, plankOf(s, lat)) - 0.036; }

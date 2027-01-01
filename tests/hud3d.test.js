@@ -3,6 +3,7 @@
  * de l'état par défaut et du niveau de réalisme. (Le moteur est testé dans arcade.test.js et team-orders.test.js ; l'écran a été vérifié dans
  * Chromium, sur grand écran et sur téléphone.) */
 'use strict';
+const sansTrad = require('./sans-trad.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -12,7 +13,7 @@ require(path.join(__dirname, '..', 'Commun', 'js', 'jeu', 'reglages.js'));
 require(path.join(__dirname, '..', 'Commun', 'js', 'jeu', 'view3d.js'));
 
 const ROOT = path.join(__dirname, '..');
-const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const read = (f) => sansTrad(fs.readFileSync(path.join(ROOT, f), 'utf8'));
 const HUD = read('Commun/js/jeu/hud3d.js');
 const CSS = read('Commun/css/hud3d.css');
 /** Identifiants d'une liste du module (« const NAME = [ { id: '…' … } ] »). */

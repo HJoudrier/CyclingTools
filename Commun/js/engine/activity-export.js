@@ -15,10 +15,10 @@
   const NS_PYR = 'https://paceyourride.app/xmlschemas/v1';
 
   const FORMATS = [
-    { id: 'fit', ext: 'fit', label: 'FIT', mime: 'application/octet-stream', hint: 'Garmin Connect, Strava, Wahoo, TrainingPeaks, Zwift… : le plus complet (W′ et glycogène en champs développeur)' },
+    { id: 'fit', ext: 'fit', label: 'FIT', mime: 'application/octet-stream', hint: trad('Garmin Connect, Strava, Wahoo, TrainingPeaks, Zwift… : le plus complet (W′ et glycogène en champs développeur)') },
     { id: 'tcx', ext: 'tcx', label: 'TCX', mime: 'application/vnd.garmin.tcx+xml', hint: 'Garmin Connect, Strava, TrainingPeaks, Golden Cheetah…' },
-    { id: 'gpx', ext: 'gpx', label: 'GPX', mime: 'application/gpx+xml', hint: 'Strava, Komoot, Garmin Connect, la plupart des sites et applications' },
-    { id: 'csv', ext: 'csv', label: 'CSV', mime: 'text/csv;charset=utf-8', hint: 'Un tableur : toutes les valeurs, une ligne par seconde' },
+    { id: 'gpx', ext: 'gpx', label: 'GPX', mime: 'application/gpx+xml', hint: trad('Strava, Komoot, Garmin Connect, la plupart des sites et applications') },
+    { id: 'csv', ext: 'csv', label: 'CSV', mime: 'text/csv;charset=utf-8', hint: trad('Un tableur : toutes les valeurs, une ligne par seconde') },
   ];
 
   const xml = (s) => String(s).replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c]));
@@ -74,7 +74,7 @@
    * glycogène dans l'espace pyr:.
    */
   function gpx(sess, name) {
-    const d = prepare(sess), T = d.T, title = xml(name || 'Sortie Wattlas');
+    const d = prepare(sess), T = d.T, title = xml(name || trad('Sortie Wattlas'));
     const ns = ['xmlns="http://www.topografix.com/GPX/1/1"', 'xmlns:gpxpx="http://www.garmin.com/xmlschemas/PowerExtension/v1"', `xmlns:pyr="${NS_PYR}"`];
     if (d.hasHr || d.hasCad) ns.push('xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1"');
     const lines = [
@@ -123,7 +123,7 @@
         + `<pyr:WPrimeBalance>${Math.round(T.wbal[k])}</pyr:WPrimeBalance><pyr:GlycogenBurned>${f(T.gBurned[k], 2)}</pyr:GlycogenBurned><pyr:GlycogenStock>${f(T.gStock[k], 1)}</pyr:GlycogenStock></Extensions></Trackpoint>`);
     }
     lines.push('        </Track>',
-      `        <Notes>${xml(name || 'Sortie Wattlas')}</Notes>`,
+      `        <Notes>${xml(name || trad('Sortie Wattlas'))}</Notes>`,
       `        <Extensions><ns3:LX><ns3:AvgSpeed>${f(S.avgSpeed, 2)}</ns3:AvgSpeed><ns3:AvgWatts>${Math.round(S.avgPower)}</ns3:AvgWatts><ns3:MaxWatts>${Math.round(S.maxPower)}</ns3:MaxWatts></ns3:LX></Extensions>`,
       '      </Lap>', '    </Activity>', '  </Activities>', '</TrainingCenterDatabase>');
     return lines.join('\n');
@@ -197,7 +197,7 @@
       let local = locals.get(def);
       if (local === undefined) {
         local = locals.size;
-        if (local > 15) throw new Error('Trop de messages FIT différents');
+        if (local > 15) throw new Error(trad('Trop de messages FIT différents'));
         locals.set(def, local);
         body.push(0x40 | (dev.length ? 0x20 : 0) | local, 0, 0, def.num & 255, (def.num >> 8) & 255, def.fields.length);
         for (const fd of def.fields) body.push(fd.id, sizeOf(fd), BT[fd.type][0]);
@@ -280,7 +280,7 @@
       { def: activity, rows: [[t1, ms(n), 1, 0, 26, 1]] },
     ];
     // le nom de la sortie : champ 8 du fichier (product_name)
-    entries[0].rows[0][5] = name || 'Sortie Wattlas';
+    entries[0].rows[0][5] = name || trad('Sortie Wattlas');
     return encodeFit(entries);
   }
 
@@ -299,7 +299,7 @@
   /** Fichier d'une sortie dans un format : { filename, mime, data (texte ou Uint8Array), format }. */
   function build(sess, id, name) {
     const fmt = FORMATS.find((x) => x.id === id);
-    if (!fmt) throw new Error('Format inconnu : ' + id);
+    if (!fmt) throw new Error(trad('Format inconnu : ') + id);
     const data = id === 'fit' ? fit(sess, name) : id === 'tcx' ? tcx(sess, name) : id === 'gpx' ? gpx(sess, name) : csv(sess);
     return { filename: filename(sess.startMs, fmt.ext), mime: fmt.mime, data, format: fmt };
   }

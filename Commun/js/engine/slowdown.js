@@ -11,7 +11,7 @@
   'use strict';
 
   const SPEEDS = [1, 2, 5, 10, 20, 50];
-  const ACTS = [{ id: 'off', label: 'Rien' }, { id: 'x1', label: '×1' }, { id: 'pause', label: 'Pause' }];
+  const ACTS = [{ id: 'off', label: trad('Rien') }, { id: 'x1', label: '×1' }, { id: 'pause', label: 'Pause' }];
   const PAUSE = 5;                       // s réelles : durée d'une pause par défaut
   const NEAR = 250;                      // m : au-delà, l'évènement d'un autre coureur ne compte pas
   const GAP = 300;                       // s de course entre deux ralentis pour les évènements des autres (attaque, incident)
@@ -20,18 +20,18 @@
 
   /** Cas réglables : clé du réglage, libellé, unité de la durée ou de la distance, raison affichée, choix et valeur par défaut. */
   const CASES = [
-    { id: 'attack', key: 'slowAttack', label: 'Attaque proche', unit: 's', why: 'attaque', act: 'x1', value: 60 },
-    { id: 'crash', key: 'slowCrash', label: 'Ta chute', unit: 's', why: 'chute', act: 'pause', value: 60 },
-    { id: 'puncture', key: 'slowPuncture', label: 'Ta crevaison', unit: 's', why: 'crevaison', act: 'pause', value: 60 },
-    { id: 'wbal', key: 'slowWbal', label: 'Effort court presque vide', unit: 's', why: 'effort court', tip: 'Effort court presque vide : lève le pied', act: 'pause', value: 30 },
-    { id: 'energy', key: 'slowEnergy', label: 'Endurance basse', unit: 's', why: 'endurance', tip: 'Endurance basse : mange', act: 'pause', value: 30 },
-    { id: 'other', key: 'slowOther', label: 'Incident d\'un autre', unit: 's', why: 'incident', act: 'off', value: 60 },
-    { id: 'sprint', key: 'slowSprint', label: 'Sprint intermédiaire', unit: 'm', why: 'sprint', act: 'x1', value: 1000 },
-    { id: 'kom', key: 'slowKom', label: 'Côte classée', unit: 'm', why: 'sommet', act: 'x1', value: 1000 },
-    { id: 'finish', key: 'slowFinish', label: 'Arrivée', unit: 'm', why: 'arrivée', act: 'x1', value: 1000 },
+    { id: 'attack', key: 'slowAttack', label: trad('Attaque proche'), unit: 's', why: trad('attaque'), act: 'x1', value: 60 },
+    { id: 'crash', key: 'slowCrash', label: trad('Ta chute'), unit: 's', why: trad('chute'), act: 'pause', value: 60 },
+    { id: 'puncture', key: 'slowPuncture', label: trad('Ta crevaison'), unit: 's', why: trad('crevaison'), act: 'pause', value: 60 },
+    { id: 'wbal', key: 'slowWbal', label: trad('Effort court presque vide'), unit: 's', why: trad('effort court'), tip: trad('Effort court presque vide : lève le pied'), act: 'pause', value: 30 },
+    { id: 'energy', key: 'slowEnergy', label: trad('Endurance basse'), unit: 's', why: 'endurance', tip: trad('Endurance basse : mange'), act: 'pause', value: 30 },
+    { id: 'other', key: 'slowOther', label: trad('Incident d\'un autre'), unit: 's', why: 'incident', act: 'off', value: 60 },
+    { id: 'sprint', key: 'slowSprint', label: trad('Sprint intermédiaire'), unit: 'm', why: 'sprint', act: 'x1', value: 1000 },
+    { id: 'kom', key: 'slowKom', label: trad('Côte classée'), unit: 'm', why: trad('sommet'), act: 'x1', value: 1000 },
+    { id: 'finish', key: 'slowFinish', label: trad('Arrivée'), unit: 'm', why: trad('arrivée'), act: 'x1', value: 1000 },
   ];
   const BY_ID = Object.fromEntries(CASES.map((c) => [c.id, c]));
-  const tipOf = (id) => BY_ID[id].tip || `Pause : ${BY_ID[id].why}`;   // message pendant la pause
+  const tipOf = (id) => BY_ID[id].tip || trad`Pause : ${BY_ID[id].why}`;   // message pendant la pause
   const num = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0);
 
   /** Réglages par défaut (store.js). */

@@ -1,6 +1,7 @@
 /* author : Hugo Joudrier-Faure */
 /* Allègement des tracés (util.thinCoords), extraction d'un parcours pour la bibliothèque et profil avec altitudes manquantes. */
 'use strict';
+require('../Commun/js/core/langue.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');

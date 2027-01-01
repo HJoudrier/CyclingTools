@@ -74,9 +74,9 @@
   function sound(list) { try { Sx().alerts.tones(list, 0.18); } catch (e) { /* sans son */ } }
 
   function announce(e) {
-    if (e.type === 'episode') { msg(e.title, e.say, ''); if (dir.state.i > 0) sound([{ f: 660, d: 110 }, { f: 990, d: 160 }]); } else if (e.type === 'verdict') { pend = { ok: e.ok, txt: e.txt }; } else if (e.type === 'pause') msg('Séance en pause', 'Recommence à pédaler : elle repart où tu l\'as laissée.', 'ko');
-    else if (e.type === 'resume') msg('C\'est reparti', '', '');
-    else if (e.type === 'fin') { msg('Séance terminée', 'Roule jusqu\'à la ligne, tranquillement.', 'ok'); sound([{ f: 660, d: 140 }, { f: 880, d: 140 }, { f: 1175, d: 300 }]); save(); }
+    if (e.type === 'episode') { msg(e.title, e.say, ''); if (dir.state.i > 0) sound([{ f: 660, d: 110 }, { f: 990, d: 160 }]); } else if (e.type === 'verdict') { pend = { ok: e.ok, txt: e.txt }; } else if (e.type === 'pause') msg(trad('Séance en pause'), trad('Recommence à pédaler : elle repart où tu l\'as laissée.'), 'ko');
+    else if (e.type === 'resume') msg(trad('C\'est reparti'), '', '');
+    else if (e.type === 'fin') { msg(trad('Séance terminée'), trad('Roule jusqu\'à la ligne, tranquillement.'), 'ok'); sound([{ f: 660, d: 140 }, { f: 880, d: 140 }, { f: 1175, d: 300 }]); save(); }
   }
   let pend = null;
   /** Grand message au milieu : le nouvel épisode, avec le verdict de celui qui vient de finir. */
@@ -107,11 +107,11 @@
     if (E.root) E.root.remove(); if (E.msg) E.msg.remove(); if (E.bar) E.bar.remove();
     E.title = h('strong', { class: 'co-t' }); E.rep = h('span', { class: 'co-rep' }); E.w = h('b'); E.left = h('b'); E.say = h('p', { class: 'co-say' }); E.gap = h('p', { class: 'co-gap' });
     E.needle = h('i'); E.gauge = h('div', { class: 'co-gauge', 'aria-hidden': 'true' }, h('u'), E.needle); E.next = h('p', { class: 'co-next' }); E.bias = h('span');
-    E.root = h('section', { class: 'co', 'aria-label': 'Séance' },
+    E.root = h('section', { class: 'co', 'aria-label': trad('Séance') },
       h('header', null, E.title, E.rep),
-      h('div', { class: 'co-big' }, h('div', null, h('small', null, 'Cible'), h('span', null, E.w, ' W')), h('div', null, h('small', null, 'Reste'), E.left)),
+      h('div', { class: 'co-big' }, h('div', null, h('small', null, trad('Cible')), h('span', null, E.w, ' W')), h('div', null, h('small', null, trad('Reste')), E.left)),
       E.gauge, E.gap, E.say, E.next,
-      h('div', { class: 'co-bias' }, h('button', { type: 'button', 'aria-label': 'Baisser l\'intensité', onclick: () => nudge(-1) }, '−'), E.bias, h('button', { type: 'button', 'aria-label': 'Monter l\'intensité', onclick: () => nudge(1) }, '+')));
+      h('div', { class: 'co-bias' }, h('button', { type: 'button', 'aria-label': trad('Baisser l\'intensité'), onclick: () => nudge(-1) }, '−'), E.bias, h('button', { type: 'button', 'aria-label': trad('Monter l\'intensité'), onclick: () => nudge(1) }, '+')));
     E.msg = h('div', { class: 'co-msg', role: 'status', hidden: true });
     E.cur = h('i', { class: 'co-cur' }); E.tot = h('span', { class: 'co-tot' });
     E.bar = h('div', { class: 'co-bar' }, h('div', null, PYR.seanceVue.chart(sc.seance, { height: 40, label: false }), E.cur), E.tot);
@@ -122,11 +122,11 @@
   function render() {
     if (!on() || !E.root) return;
     const v = dir.view(), z = Se.zoneOf(v.target / sc.ftp), t = (x, y) => { if (x.textContent !== y) x.textContent = y; };
-    t(E.title, v.paused ? 'En pause' : v.done ? 'Terminé' : v.title);
+    t(E.title, v.paused ? trad('En pause') : v.done ? trad('Terminé') : v.title);
     t(E.rep, v.step.reps ? `${v.step.rep}/${v.step.reps}` : '');
-    t(E.w, v.free || v.done ? 'libre' : String(Math.round(v.target)));
+    t(E.w, v.free || v.done ? trad('libre') : String(Math.round(v.target)));
     t(E.left, clock(v.left)); t(E.say, v.say || '');
-    t(E.gap, v.gap && !v.done ? (v.gap.who === 'Roue' ? (v.gap.m < 3 ? 'Dans la roue' : `${Math.round(v.gap.m)} m de retard`) : `${v.gap.who} : ${v.gap.m < 60 ? Math.round(v.gap.m) + ' m' : clock(v.gap.s)}`) : '');
+    t(E.gap, v.gap && !v.done ? (v.gap.who === 'Roue' ? (v.gap.m < 3 ? trad('Dans la roue') : trad`${Math.round(v.gap.m)} m de retard`) : trad`${v.gap.who} : ${v.gap.m < 60 ? Math.round(v.gap.m) + ' m' : clock(v.gap.s)}`) : '');
     E.gap.className = 'co-gap' + (v.gap && v.gap.who === 'Roue' && v.gap.m > 12 ? ' ko' : '');
     // aiguille : ± 25 % autour de la cible ; la zone claire fait ± 5 %
     const r = v.free || !v.target ? 1 : v.pace, off = U.clamp((r - 1) / 0.25, -1, 1);
@@ -134,8 +134,8 @@
     E.gauge.hidden = v.free || v.done; E.gauge.dataset.s = Math.abs(r - 1) <= 0.05 ? 'ok' : r < 1 ? 'bas' : 'haut';
     E.root.style.setProperty('--z', v.free ? '#fff' : z.color);
     const n = v.next;
-    t(E.next, n ? `Ensuite : ${X.EPISODES[n.ep].t.charAt(0).toLowerCase() + X.EPISODES[n.ep].t.slice(1)}, ${n.free ? '' : Math.round(Se.powerIn(n, n.t) * sc.ftp * v.bias) + ' W, '}${Se.fmt(n.s)}` : 'Dernier bloc');
-    t(E.bias, `${Math.round(v.bias * 100)} %`);
+    t(E.next, n ? trad`Ensuite : ${X.EPISODES[n.ep].t.charAt(0).toLowerCase() + X.EPISODES[n.ep].t.slice(1)}, ${n.free ? '' : Math.round(Se.powerIn(n, n.t) * sc.ftp * v.bias) + ' W, '}${Se.fmt(n.s)}` : trad('Dernier bloc'));
+    t(E.bias, trad`${Math.round(v.bias * 100)} %`);
     E.cur.style.left = v.clock / v.total * 100 + '%';
     t(E.tot, clock(v.total - v.clock));
   }
@@ -155,9 +155,9 @@
     save();
     const r = dir.report(), w = r.results.filter((x) => x.work);
     if (vox && !r.done) vox.end(real());
-    box.append(h('h4', { style: { marginTop: '14px' } }, r.done ? 'Séance terminée' : 'Séance interrompue'),
-      h('p', null, `${Se.fmt(r.seconds)} · charge ${Math.round(r.tss)} · puissance normalisée ${Math.round(r.np)} W${w.length ? ` · efforts tenus : ${r.ok} sur ${w.length}` : ''}`));
-    if (w.length) box.append(h('ol', { class: 'co-list' }, w.map((x) => h('li', { class: x.ok ? 'ok' : 'ko' }, h('span', null, x.title), h('b', null, `${Math.round(x.ratio * 100)} % de la cible`)))));
+    box.append(h('h4', { style: { marginTop: '14px' } }, r.done ? trad('Séance terminée') : trad('Séance interrompue')),
+      h('p', null, trad`${Se.fmt(r.seconds)} · charge ${Math.round(r.tss)} · puissance normalisée ${Math.round(r.np)} W${w.length ? trad` · efforts tenus : ${r.ok} sur ${w.length}` : ''}`));
+    if (w.length) box.append(h('ol', { class: 'co-list' }, w.map((x) => h('li', { class: x.ok ? 'ok' : 'ko' }, h('span', null, x.title), h('b', null, trad`${Math.round(x.ratio * 100)} % de la cible`)))));
     [E.root, E.msg, E.bar].forEach((x) => x && (x.hidden = true));
   }
   if (typeof window !== 'undefined') window.addEventListener('pagehide', save);

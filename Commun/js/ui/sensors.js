@@ -21,7 +21,7 @@
     supported: !!nav.geolocation,
     id: null,
     start(onFix, onError) {
-      if (!gps.supported) { if (onError) onError(new Error('Géolocalisation indisponible sur cet appareil.')); return false; }
+      if (!gps.supported) { if (onError) onError(new Error(trad('Géolocalisation indisponible sur cet appareil.'))); return false; }
       gps.stop();
       gps.id = nav.geolocation.watchPosition((p) => {
         const c = p.coords;
@@ -131,7 +131,7 @@
         } catch (e) { lastErr = e; }
       }
       try { dev.gatt.disconnect(); } catch (e) { /* rien */ }
-      throw new Error(`Cet appareil ne propose pas ${profiles.map((p) => p.label).join(' ni ')}.` + (lastErr && lastErr.message ? ` (${lastErr.message})` : ''));
+      throw new Error(trad`Cet appareil ne propose pas ${profiles.map((p) => p.label).join(trad(' ni '))}.` + (lastErr && lastErr.message ? ` (${lastErr.message})` : ''));
     }
     async function loop() {
       for (let i = 0; i < RECONNECT_MAX && want; i++) {
@@ -159,7 +159,7 @@
       get profile() { return prof ? prof.label : ''; },
       async connect(mode, onV, onS) {
         if (!bt()) {
-          api.error = 'Le Bluetooth n\'est pas disponible dans ce navigateur (essaie Chrome sur Android, ou Bluefy sur iPhone).';
+          api.error = trad('Le Bluetooth n\'est pas disponible dans ce navigateur (essaie Chrome sur Android, ou Bluefy sur iPhone).');
           throw new Error(api.error);
         }
         onValue = onV; onState = onS; want = true; api.error = '';
@@ -176,13 +176,13 @@
       /** Se reconnecte à l'appareil déjà autorisé (sans liste de choix) : après un rechargement de la page. */
       async reconnect(onV, onS) {
         const k = readKnown()[kind];
-        if (!bt() || !bt().getDevices || !k) throw new Error('Aucun appareil connu.');
+        if (!bt() || !bt().getDevices || !k) throw new Error(trad('Aucun appareil connu.'));
         onValue = onV; onState = onS; want = true; api.error = '';
         set('connecting');
         try {
           const list = await bt().getDevices();
           const d = list.find((x) => x.id === k.id) || list.find((x) => x.name && x.name === k.name);
-          if (!d) throw new Error('Appareil introuvable : reconnecte-le depuis la liste.');
+          if (!d) throw new Error(trad('Appareil introuvable : reconnecte-le depuis la liste.'));
           attach(d);
           await open();
           return dev.name || profiles[0].label;
@@ -202,8 +202,8 @@
 
   /** Capteur de puissance (pédales, manivelle, moyeu) ou home-trainer connecté : profils « Cycling Power » puis « Fitness Machine ». */
   const power = makeBle('power', [
-    { service: 'cycling_power', characteristic: 'cycling_power_measurement', parse: parsePower, label: 'un capteur de puissance (Cycling Power)' },
-    { service: 'fitness_machine', characteristic: 'indoor_bike_data', parse: parseFtms, label: 'un home-trainer (FTMS)' },
+    { service: 'cycling_power', characteristic: 'cycling_power_measurement', parse: parsePower, label: trad('un capteur de puissance (Cycling Power)') },
+    { service: 'fitness_machine', characteristic: 'indoor_bike_data', parse: parseFtms, label: trad('un home-trainer (FTMS)') },
   ]);
 
   /* ---------- home-trainer piloté (FTMS) ---------- */
@@ -274,7 +274,7 @@
   const trainer = makeTrainer();
 
   /** Ceinture cardio. */
-  const hr = makeBle('hr', [{ service: 'heart_rate', characteristic: 'heart_rate_measurement', parse: parseHr, label: 'une ceinture cardio' }]);
+  const hr = makeBle('hr', [{ service: 'heart_rate', characteristic: 'heart_rate_measurement', parse: parseHr, label: trad('une ceinture cardio') }]);
 
   const PULSE_STALE = 5000;
   /**
@@ -339,7 +339,7 @@
         if (!ss) return;
         ss.cancel();
         const u = new SpeechSynthesisUtterance(text);
-        u.lang = 'fr-FR'; u.rate = 1.05;
+        u.lang = trad.locale; u.rate = 1.05;
         ss.speak(u);
       } catch (e) { /* sans voix */ }
     },

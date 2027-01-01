@@ -19,8 +19,8 @@
 
   /** Efforts proposés au joueur : part de la puissance critique (0 : particulier). */
   const MODES = {
-    recup: { name: 'Récupérer', k: 0.5 }, endurance: { name: 'Endurance', k: 0.75 }, tempo: { name: 'Tempo', k: 0.9 }, seuil: { name: 'Seuil', k: 1 }, pma: { name: 'PMA', k: 1.22 },
-    attaque: { name: 'Attaquer', k: 0 }, sprint: { name: 'Sprint', k: 0 }, roue: { name: 'Dans les roues', k: 0 }, remonter: { name: 'Remonter en tête', k: 0 }, manuel: { name: 'Puissance libre', k: 0 },
+    recup: { name: trad('Récupérer'), k: 0.5 }, endurance: { name: 'Endurance', k: 0.75 }, tempo: { name: 'Tempo', k: 0.9 }, seuil: { name: trad('Seuil'), k: 1 }, pma: { name: trad('PMA'), k: 1.22 },
+    attaque: { name: trad('Attaquer'), k: 0 }, sprint: { name: 'Sprint', k: 0 }, roue: { name: trad('Dans les roues'), k: 0 }, remonter: { name: trad('Remonter en tête'), k: 0 }, manuel: { name: trad('Puissance libre'), k: 0 },
   };
 
   /* ---------- outils ---------- */

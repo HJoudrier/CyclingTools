@@ -14,13 +14,13 @@
   function parse(text) {
     const doc = new DOMParser().parseFromString(text, 'application/xml');
     if (doc.getElementsByTagName('parsererror').length) {
-      throw new Error('Le fichier ne semble pas être un GPX valide (XML illisible).');
+      throw new Error(trad('Le fichier ne semble pas être un GPX valide (XML illisible).'));
     }
     let nodes = doc.getElementsByTagNameNS('*', 'trkpt');
     if (!nodes.length) nodes = doc.getElementsByTagNameNS('*', 'rtept');
     if (!nodes.length) nodes = doc.getElementsByTagNameNS('*', 'wpt');
     if (nodes.length < 2) {
-      throw new Error('Aucun tracé trouvé dans le GPX (il faut au moins 2 points <trkpt> ou <rtept>).');
+      throw new Error(trad('Aucun tracé trouvé dans le GPX (il faut au moins 2 points <trkpt> ou <rtept>).'));
     }
     const points = [];
     for (let i = 0; i < nodes.length; i++) {
@@ -32,7 +32,7 @@
       const ele = eleTxt !== null && eleTxt !== '' && isFinite(parseFloat(eleTxt)) ? parseFloat(eleTxt) : null;
       points.push({ lat, lon, ele });
     }
-    if (points.length < 2) throw new Error('Le tracé GPX contient moins de 2 points valides.');
+    if (points.length < 2) throw new Error(trad('Le tracé GPX contient moins de 2 points valides.'));
 
     let name = null;
     const trk = doc.getElementsByTagNameNS('*', 'trk')[0] || doc.getElementsByTagNameNS('*', 'rte')[0];

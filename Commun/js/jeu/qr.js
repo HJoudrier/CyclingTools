@@ -49,7 +49,7 @@
         const s = document.createElement('script');
         s.src = (PYR.root || '') + 'Commun/vendor/jsqr/jsQR.js';
         s.onload = () => resolve();
-        s.onerror = () => { jsqrPromise = null; reject(new Error('Lecteur de QR code indisponible')); };
+        s.onerror = () => { jsqrPromise = null; reject(new Error(trad('Lecteur de QR code indisponible'))); };
         document.head.appendChild(s);
       });
     }
@@ -85,7 +85,7 @@
    * onResult(texte) est appelé une seule fois.
    */
   async function scanCamera(container, onResult) {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('Caméra indisponible (il faut une page en https).');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error(trad('Caméra indisponible (il faut une page en https).'));
     const video = h('video', { class: 'qr-video', playsinline: true, muted: true, autoplay: true });
     video.setAttribute('playsinline', '');
     container.appendChild(video);

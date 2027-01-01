@@ -67,7 +67,7 @@
 
   const initials = (n) => String(n || '?').split(/\s+/).filter(Boolean).map((w) => w[0]).slice(-2).join('').toUpperCase();
   const plain = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const bare = (name) => String(name || '').replace(/( · )?projet en cours$/, '').trim();
+  const bare = (name) => String(name || '').replace(/( · )?(?:projet en cours|current project)$/, '').trim();
   /** Couleur du pays derrière ses trois lettres blanches : la première qui n'est pas trop claire. */
   const flag = (nat) => PYR.pistards.NATIONS[nat].slice(1, 4).find((c) => { const v = parseInt(c.slice(1), 16); return 0.3 * (v >> 16) + 0.59 * (v >> 8 & 255) + 0.11 * (v & 255) < 165; }) || '#3a3357';
 
@@ -81,15 +81,15 @@
   /** Un athlète en une phrase. */
   function say(it) {
     const r = (it && it.data.rider) || {}, w = Number(r.weight), f = Number(r.ftp);
-    if (it && it.piste) return `${PYR.pistards.nation(it.pro.nat)}, ${it.pro.typeLabel.toLowerCase()}, ${U.fmt(it.pro.p5, 0)} W sur 5 s`;
-    if (it && it.pro) return `${PYR.pros.TEAMS[it.pro.team] || ''}, ${it.pro.typeLabel.toLowerCase()}, ${U.fmt(f / w, 1)} W par kilo au seuil`;
-    return [w ? U.fmt(w, w % 1 ? 1 : 0) + ' kg' : '', f ? U.fmt(f, 0) + ' W au seuil' : ''].filter(Boolean).join(', ') || 'Profil à compléter dans Pace Your Ride';
+    if (it && it.piste) return trad`${PYR.pistards.nation(it.pro.nat)}, ${it.pro.typeLabel.toLowerCase()}, ${U.fmt(it.pro.p5, 0)} W sur 5 s`;
+    if (it && it.pro) return trad`${PYR.pros.TEAMS[it.pro.team] || ''}, ${it.pro.typeLabel.toLowerCase()}, ${U.fmt(f / w, 1)} W par kilo au seuil`;
+    return [w ? U.fmt(w, w % 1 ? 1 : 0) + ' kg' : '', f ? U.fmt(f, 0) + trad(' W au seuil') : ''].filter(Boolean).join(', ') || trad('Profil à compléter dans Pace Your Ride');
   }
   /** La ligne d'un pistard, celle d'un coureur du World Tour (k : sa fiche de pistard, s'il court aussi sur piste ; au vélodrome, c'est elle qui compte), celle d'un athlète à soi. */
-  const trackRow = (it) => ({ id: it.id, name: it.name, say: say(it), letters: it.pro.nat, color: flag(it.pro.nat), photo: it.name, edited: it.edited, fiche: { rider: it.data.rider, who: `${PYR.pistards.nation(it.pro.nat)} · Piste, ${it.pro.typeLabel.toLowerCase()}`, track: it } });
+  const trackRow = (it) => ({ id: it.id, name: it.name, say: say(it), letters: it.pro.nat, color: flag(it.pro.nat), photo: it.name, edited: it.edited, fiche: { rider: it.data.rider, who: trad`${PYR.pistards.nation(it.pro.nat)} · Piste, ${it.pro.typeLabel.toLowerCase()}`, track: it } });
   const roadRow = (it, k, piste) => ({ id: it.id, name: it.name, say: say(it), letters: initials(it.name), color: PYR.pros.TEAM_COLORS[it.pro.team], photo: it.name, edited: it.edited,
-    fiche: { rider: (k && piste ? k : it).data.rider, wt: true, who: `${PYR.pros.TEAMS[it.pro.team] || ''} · ${it.pro.typeLabel}${k ? ', route et piste' : ''}`, road: it, track: k } });
-  const ownRow = (it) => ({ id: it.id, name: bare(it.name) || 'Athlète sans nom', say: say(it), photoSrc: it.data.rider && it.data.rider.avatar, letters: initials(bare(it.name)), fiche: { rider: it.data.rider || {}, who: 'Ton athlète' } });
+    fiche: { rider: (k && piste ? k : it).data.rider, wt: true, who: `${PYR.pros.TEAMS[it.pro.team] || ''} · ${it.pro.typeLabel}${k ? trad(', route et piste') : ''}`, road: it, track: k } });
+  const ownRow = (it) => ({ id: it.id, name: bare(it.name) || trad('Athlète sans nom'), say: say(it), photoSrc: it.data.rider && it.data.rider.avatar, letters: initials(bare(it.name)), fiche: { rider: it.data.rider || {}, who: trad('Ton athlète') } });
   const DEFAULT = {};
 
   function rows({ lib, project, id, piste }) {
@@ -99,7 +99,7 @@
       const n = bare(project.name), p = known(n), same = lib.find((x) => n && (x.name === n || (x.data.rider && x.data.rider.name === n)));
       if (p) alias[project.id] = p.id; else if (same) alias[project.id] = same.id; else mine.unshift(ownRow(project));
     }
-    if (!mine.length && !project) mine.push({ id: '', name: 'Toi', say: '72 kg, 250 W au seuil', letters: 'Toi', fiche: { rider: DEFAULT, who: 'Profil par défaut' } });
+    if (!mine.length && !project) mine.push({ id: '', name: trad('Toi'), say: trad('72 kg, 250 W au seuil'), letters: trad('Toi'), fiche: { rider: DEFAULT, who: trad('Profil par défaut') } });
     const pros = PYR.pros.all().map((it) => ({ p: it.pro, k: K.twin(it.id), it }));
     for (const k of K.all()) if (k.road) alias[k.id] = k.road; else pros.push({ p: k.pro, k });
     const first = (x) => (piste && x.k ? 1 : 0), on = id in alias ? alias[id] : id;
@@ -126,13 +126,13 @@
       const f = o.fiche, im = h('span', { class: 'im visage', 'aria-hidden': 'true' }, o.photoSrc ? null : o.letters);
       if (o.photoSrc) im.style.backgroundImage = `url("${o.photoSrc}")`;
       if (o.color) { im.style.backgroundColor = o.color; im.style.borderColor = o.color; }
-      if (o.photo) { PYR.watchPhoto(im, o.photo); im.title = 'Photo : Wikipédia / Wikimedia Commons'; }
+      if (o.photo) { PYR.watchPhoto(im, o.photo); im.title = trad('Photo : Wikipédia / Wikimedia Commons'); }
       const s = FT.scoresOf(f), by = used(), facts = s ? PYR.riderRadar.facts(Object.assign({}, PYR.library.newAthlete().rider, f.rider), s.metrics) : [];
       const more = FT.SORTS.filter((c) => c.show && by.includes(c.id) && FT.read(c, o) !== null).map((c) => `${FT.say(c, FT.read(c, o))} ${c.show}`);
       const rank = (l) => h('span', { class: 'rang' }, l.map(([k, name, v]) => h('span', { class: by.includes(k) ? 'mis' : '' }, h('small', null, name), h('b', null, v))));
       const web = s && PYR.libPick.radarSvg(s); if (web) web.setAttribute('viewBox', '-3 12 246 150');      // cadré au plus près de ses noms
       b.append(h('span', { class: 'dedans' },
-        h('span', { class: 'tete' }, im, h('span', null, h('b', { class: 'nom' }, o.name, o.edited ? h('i', { title: 'Profil modifié, gardé dans ta bibliothèque' }, ' modifié') : null), h('small', { class: 'who' }, f.who.replace(' · ', '\u00a0· ')),
+        h('span', { class: 'tete' }, im, h('span', null, h('b', { class: 'nom' }, o.name, o.edited ? h('i', { title: trad('Profil modifié, gardé dans ta bibliothèque') }, trad(' modifié')) : null), h('small', { class: 'who' }, f.who.replace(' · ', '\u00a0· ')),
           s ? h('small', { class: 'cat' }, h('span', { class: 'niveau niveau-' + s.division.id }, FT.division(s.division)), more.join(' · ')) : null)),
         s ? [rank(facts[0]), h('span', { class: 'toile' }, web), h('span', { class: 'puissances' }, facts.slice(1).map(rank))] : null));
       if (s) b.setAttribute('aria-label', [`${o.name}, ${f.who}, ${FT.division(s.division)}`].concat(facts.flat().map(([, name, v]) => `${name} ${v}`)).join(', '));
@@ -149,21 +149,21 @@
       const old = box.dataset.vue === VUE && $('.carrousel', box), left = old ? old.scrollLeft : -1, act = old && box.contains(document.activeElement) ? document.activeElement : null, keep = act && act.dataset.o, typing = act && act.matches('.cherche');
       if (!old) { q = ''; on = null; }
       clear(box); box.dataset.vue = VUE; box.classList.add('large');
-      const now = v.rows.find((o) => o.on), op = h('div', { class: 'op carrousel', role: 'group', 'aria-label': 'Athlètes' });
+      const now = v.rows.find((o) => o.on), op = h('div', { class: 'op carrousel', role: 'group', 'aria-label': trad('Athlètes') });
       const list = (x = -1) => {
         const fit = v.rows.filter((o) => FT.match(o.fiche, Fil)), w = plain(q);
-        find.placeholder = `Nom, équipe (${fit.length})`;
+        find.placeholder = trad`Nom, équipe (${fit.length})`;
         const l = FT.sort(fit, Tri).filter((o) => !w || plain(`${o.name} ${o.say}`).includes(w));
         clear(op); op.append(...l.map((o) => card(o, v.pick)));
-        if (!l.length) op.append(h('div', { class: 'rien' }, h('p', null, 'Aucun athlète ne correspond.'), h('button', { type: 'button', class: 'filtre', onclick: () => { FT.clear(Fil); q = ''; draw(box, v); } }, 'Tout afficher')));
+        if (!l.length) op.append(h('div', { class: 'rien' }, h('p', null, trad('Aucun athlète ne correspond.')), h('button', { type: 'button', class: 'filtre', onclick: () => { FT.clear(Fil); q = ''; draw(box, v); } }, trad('Tout afficher'))));
         Car.start(op, x);
       };
-      const find = h('input', { class: 'cherche', type: 'search', autocomplete: 'off', 'aria-label': 'Chercher un athlète par son nom ou son équipe', value: q, oninput: () => { q = find.value; list(); } });
-      const n = FT.active(Fil), filters = h('button', { type: 'button', class: 'filtre ouvre' + (n ? ' mis' : ''), 'aria-haspopup': 'dialog', onclick: () => FT.page({ F: Fil, tri: Tri, rows: v.rows, done: () => { draw(box, last || v); again(); $('.ouvre', box).focus({ preventScroll: true }); } }) }, 'Filtres', n ? h('b', { 'aria-label': `${n} réglages` }, n) : null);
+      const find = h('input', { class: 'cherche', type: 'search', autocomplete: 'off', 'aria-label': trad('Chercher un athlète par son nom ou son équipe'), value: q, oninput: () => { q = find.value; list(); } });
+      const n = FT.active(Fil), filters = h('button', { type: 'button', class: 'filtre ouvre' + (n ? ' mis' : ''), 'aria-haspopup': 'dialog', onclick: () => FT.page({ F: Fil, tri: Tri, rows: v.rows, done: () => { draw(box, last || v); again(); $('.ouvre', box).focus({ preventScroll: true }); } }) }, trad('Filtres'), n ? h('b', { 'aria-label': trad`${n} réglages` }, n) : null);
       const arrow = (d, name, cls) => h('button', { type: 'button', class: 'fleche ' + cls, 'aria-label': name, onclick: () => Car.step(d) }, svg('svg', { viewBox: '0 0 24 24', class: 'ico', 'aria-hidden': 'true' }, svg('path', { d: ICO })));
-      box.append(h('h1', { tabindex: '-1' }, 'Choisis ton athlète'), h('p', { class: 'dire' }, v.say || (now ? `${now.name}. ${now.say}.` : 'Touche une fiche pour choisir.')),
+      box.append(h('h1', { tabindex: '-1' }, trad('Choisis ton athlète')), h('p', { class: 'dire' }, v.say || (now ? `${now.name}. ${now.say}.` : trad('Touche une fiche pour choisir.'))),
         h('div', { class: 'rangs filtres' }, filters, find, FT.pill(Tri, 0, () => list(0)), v.tool ? h('button', { type: 'button', class: 'filtre outil' + (v.tool.on ? ' mis' : ''), onclick: v.tool.act }, v.tool.text) : null),
-        op, arrow(-1, 'Athlète précédent', 'avant'), arrow(1, 'Athlète suivant', 'apres'), PYR.proPhoto ? h('p', { class: 'credit' }, PYR.proPhoto.credit) : null);
+        op, arrow(-1, trad('Athlète précédent'), 'avant'), arrow(1, trad('Athlète suivant'), 'apres'), PYR.proPhoto ? h('p', { class: 'credit' }, PYR.proPhoto.credit) : null);
       last = v; again = list;
       list(left);
       if (old && now && now.id !== on) Car.reveal();          // le nouveau choix vient au milieu

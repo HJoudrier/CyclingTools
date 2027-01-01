@@ -26,7 +26,7 @@
   function writeJSON(key, obj) {
     try { PYR.kv.setItem(key, JSON.stringify(obj)); if (key === LIBRARY_KEY) PYR.cloud.syncSoon(); return true; } catch (e) {
       const full = e && (e.name === 'QuotaExceededError' || e.code === 22 || e.code === 1014);
-      D.toast(full ? 'Enregistrement impossible : l\'espace de stockage du navigateur est plein (parcours très long ou bibliothèque volumineuse). Supprime des parcours inutiles dans l\'Éditeur.' : 'Enregistrement impossible : stockage du navigateur indisponible.', 'error');
+      D.toast(full ? trad('Enregistrement impossible : l\'espace de stockage du navigateur est plein (parcours très long ou bibliothèque volumineuse). Supprime des parcours inutiles dans l\'Éditeur.') : trad('Enregistrement impossible : stockage du navigateur indisponible.'), 'error');
       return false;
     }
   }
@@ -107,14 +107,14 @@
     const name = val('ath-name').trim() || L.defaultAthleteName();      // champ vidé : le nom par défaut
     const err = $('#ath-err');
     const age = PYR.util.ageFrom(val('ath-birth'));
-    const bad = age === null ? 'Renseigne la date de naissance.' : age < 8 || age > 99 ? 'La date de naissance doit correspondre à un âge de 8 à 99 ans.'
-      : [['ath-weight', 'poids'], ['ath-height', 'taille'], ['ath-ftp', 'FTP']].map(([id, lbl]) => (val(id) === '' ? `Renseigne le ${lbl}.` : '')).find(Boolean);
+    const bad = age === null ? trad('Renseigne la date de naissance.') : age < 8 || age > 99 ? trad('La date de naissance doit correspondre à un âge de 8 à 99 ans.')
+      : [['ath-weight', 'poids'], ['ath-height', 'taille'], ['ath-ftp', 'FTP']].map(([id, lbl]) => (val(id) === '' ? trad`Renseigne le ${lbl}.` : '')).find(Boolean);
     if (bad) { err.textContent = bad; err.hidden = false; return; }
     const lib = readLibrary();
     const it = L.add(lib, 'athlete', name, L.newAthlete({ name, sex: val('ath-sex'), birthDate: val('ath-birth'), weight: val('ath-weight'), height: val('ath-height'), ftp: val('ath-ftp') }));
     if (!writeJSON(LIBRARY_KEY, lib)) return;
     adlg.close();
-    D.toast(`« ${it.name} » ajouté à ta bibliothèque.`);
+    D.toast(trad`« ${it.name} » ajouté à ta bibliothèque.`);
     const p = readProject(); L.apply('athlete', p, it.data); if (saveProject(p)) { play('athlete'); renderProject(); }
   }
 
@@ -138,9 +138,9 @@
     const items = lib.routes.slice();
     if (data && !same) items.unshift({ id: 'current', name: pname || L.summary('route', data).title, savedAt: Number(localStorage.getItem(MTIME_KEY)) || 0, data, project: true });
     carousel = PYR.libPick.routePicker(host, {
-      items, pick: data ? (same ? same.id : 'current') : '', projectLabel: 'Projet en cours', defaultView: '3d',
+      items, pick: data ? (same ? same.id : 'current') : '', projectLabel: trad('Projet en cours'), defaultView: '3d',
       onPick: (id) => { if (id !== 'current') chooseRoute(id); },
-      emptyText: ['Aucun parcours pour le moment. ', h('a', { href: EDITOR }, 'Trace ou importe le premier dans l’Éditeur'), '.'],
+      emptyText: [trad('Aucun parcours pour le moment. '), h('a', { href: EDITOR }, trad('Trace ou importe le premier dans l’Éditeur')), '.'],
     });
   }
 
@@ -150,7 +150,7 @@
   const itemOf = (id) => {
     if (id !== 'current') return findAthlete(readLibrary(), id);
     const p = readProject();
-    return { id, name: (p.rider && p.rider.name) || 'Athlète', data: L.extract('athlete', p) };
+    return { id, name: (p.rider && p.rider.name) || trad('Athlète'), data: L.extract('athlete', p) };
   };
   /** Met l'athlète dans le projet en cours. Vrai si c'est fait. */
   function applyAthlete(id) {
@@ -164,24 +164,24 @@
     const l = readLibrary(), src = itemOf(it.id);
     if (!src) return;
     const taken = new Set(l.athletes.map((a) => a.name.toLowerCase()));
-    let name = `${it.name} (copie)`;
-    for (let k = 2; taken.has(name.toLowerCase()); k++) name = `${it.name} (copie ${k})`;
+    let name = trad`${it.name} (copie)`;
+    for (let k = 2; taken.has(name.toLowerCase()); k++) name = trad`${it.name} (copie ${k})`;
     const data = JSON.parse(JSON.stringify(src.data));
     if (data.rider) data.rider.name = name.slice(0, 30);
     const added = L.add(l, 'athlete', name, data);
-    if (writeJSON(LIBRARY_KEY, l)) { D.toast(`« ${added.name} » ajouté à ta bibliothèque.`); renderProject(); }
+    if (writeJSON(LIBRARY_KEY, l)) { D.toast(trad`« ${added.name} » ajouté à ta bibliothèque.`); renderProject(); }
   }
   function removeAthlete(it) {
     if (it.id === 'current') return;
-    const lbl = it.edited ? `Rendre à « ${it.name} » son profil d'origine ? Tes modifications seront perdues.` : `Supprimer « ${it.name} » de ta bibliothèque ?`;
+    const lbl = it.edited ? trad`Rendre à « ${it.name} » son profil d'origine ? Tes modifications seront perdues.` : trad`Supprimer « ${it.name} » de ta bibliothèque ?`;
     if (!confirm(lbl)) return;
     const l = readLibrary();
     L.remove(l, 'athlete', it.edited ? it.libId : it.id);
     if (writeJSON(LIBRARY_KEY, l)) { readLibrary(); renderProject(); }
   }
-  const athleteActions = (it) => [{ label: '✎ Modifier', title: `Modifier « ${it.name} » sur la page Athlète`, fn: () => editAthlete(it) },
-    { label: '⧉ Dupliquer', title: `Dupliquer « ${it.name} » dans ta bibliothèque`, fn: () => duplicateAthlete(it) }]
-    .concat(it.id === 'current' || (it.pro && !it.edited) ? [] : [{ label: it.edited ? '↺ Rétablir' : '✕ Supprimer', title: it.edited ? `Rendre à « ${it.name} » son profil d'origine` : `Supprimer « ${it.name} »`, fn: () => removeAthlete(it) }]);
+  const athleteActions = (it) => [{ label: trad('✎ Modifier'), title: trad`Modifier « ${it.name} » sur la page Athlète`, fn: () => editAthlete(it) },
+    { label: trad('⧉ Dupliquer'), title: trad`Dupliquer « ${it.name} » dans ta bibliothèque`, fn: () => duplicateAthlete(it) }]
+    .concat(it.id === 'current' || (it.pro && !it.edited) ? [] : [{ label: it.edited ? trad('↺ Rétablir') : trad('✕ Supprimer'), title: it.edited ? trad`Rendre à « ${it.name} » son profil d'origine` : trad`Supprimer « ${it.name} »`, fn: () => removeAthlete(it) }]);
 
   /** Met le parcours de la bibliothèque dans le projet en cours. */
   function chooseRoute(id) {
@@ -203,7 +203,7 @@
 
   /** Après un changement venu du nuage (autre appareil) : on relit le projet et la bibliothèque. */
   function onCloudChange(st) {
-    if (st.pulls !== seenPulls) { seenPulls = st.pulls; renderProject(); D.toast('Projet et bibliothèque mis à jour depuis Dropbox.'); }
+    if (st.pulls !== seenPulls) { seenPulls = st.pulls; renderProject(); D.toast(trad('Projet et bibliothèque mis à jour depuis Dropbox.')); }
   }
 
   /** Dropbox se relie et se quitte dans les réglages (jeu/reglages-vue.js, « Données ») ; ici, on relit le projet et la bibliothèque qui en viennent. */
@@ -234,9 +234,9 @@
   const fichier = {
     exportProject: () => JSON.stringify(Object.assign({ app: 'PaceYourRide', exportedAt: new Date().toISOString() }, readProject())),
     importProject(obj) {
-      if (!obj || typeof obj !== 'object' || !obj.route) throw new Error('Fichier de projet invalide');
+      if (!obj || typeof obj !== 'object' || !obj.route) throw new Error(trad('Fichier de projet invalide'));
       const p = Object.assign({}, obj); delete p.app; delete p.exportedAt;
-      if (!saveProject(p)) throw new Error('enregistrement refusé');
+      if (!saveProject(p)) throw new Error(trad('enregistrement refusé'));
     },
     reset() { try { PYR.kv.removeItem(PROJECT_KEY); localStorage.removeItem(MTIME_KEY); } catch (e) { /* stockage indisponible */ } },
   };

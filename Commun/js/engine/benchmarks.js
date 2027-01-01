@@ -15,16 +15,16 @@
 
   /** Niveaux, du meilleur au plus faible (même ordre que les colonnes de TABLE). */
   const LEVELS = [
-    { id: 'world', label: 'Classe mondiale', who: 'pro WorldTour', color: '#b3261e' },
-    { id: 'exceptional', label: 'Exceptionnel', who: 'pro continental, élite nationale', color: '#d9622b' },
-    { id: 'excellent', label: 'Excellent', who: 'élite amateur (Cat 1)', color: '#d89a1d' },
-    { id: 'verygood', label: 'Très bon', who: 'amateur confirmé (Cat 2)', color: '#3f9d4f' },
-    { id: 'good', label: 'Bon', who: 'amateur (Cat 3)', color: '#2a9d8f' },
-    { id: 'moderate', label: 'Moyen', who: 'cyclosportif (Cat 4)', color: '#3d85c6' },
-    { id: 'fair', label: 'Passable', who: 'loisir actif (Cat 5)', color: '#6a7fb5' },
-    { id: 'untrained', label: 'Non entraîné', who: 'pratique occasionnelle', color: '#8a8f98' },
+    { id: 'world', label: trad('Classe mondiale'), who: trad('pro WorldTour'), color: '#b3261e' },
+    { id: 'exceptional', label: trad('Exceptionnel'), who: trad('pro continental, élite nationale'), color: '#d9622b' },
+    { id: 'excellent', label: 'Excellent', who: trad('élite amateur (Cat 1)'), color: '#d89a1d' },
+    { id: 'verygood', label: trad('Très bon'), who: trad('amateur confirmé (Cat 2)'), color: '#3f9d4f' },
+    { id: 'good', label: trad('Bon'), who: 'amateur (Cat 3)', color: '#2a9d8f' },
+    { id: 'moderate', label: trad('Moyen'), who: trad('cyclosportif (Cat 4)'), color: '#3d85c6' },
+    { id: 'fair', label: trad('Passable'), who: trad('loisir actif (Cat 5)'), color: '#6a7fb5' },
+    { id: 'untrained', label: trad('Non entraîné'), who: trad('pratique occasionnelle'), color: '#8a8f98' },
   ];
-  const BELOW = { id: 'below', label: 'Débutant', who: 'sous le niveau « non entraîné »', color: '#a5a8ad' };
+  const BELOW = { id: 'below', label: trad('Débutant'), who: trad('sous le niveau « non entraîné »'), color: '#a5a8ad' };
 
   /** Seuils (W/kg) de chaque niveau, de « classe mondiale » à « non entraîné ». m : hommes, f : femmes. */
   const TABLE = {
@@ -44,13 +44,13 @@
 
   /** Efforts évalués : durée (s) du record, ou FTP. derived : valeur de référence déduite et non publiée. */
   const EFFORTS = [
-    { id: 'p5', label: '5 s', dur: 5, what: 'neuromusculaire' },
-    { id: 'p15', label: '15 s', dur: 15, what: 'sprint', derived: 'interpolée entre les seuils à 5 s et 1 min' },
-    { id: 'p60', label: '1 min', dur: 60, what: 'anaérobie' },
-    { id: 'p180', label: '3 min', dur: 180, what: 'PMA courte', derived: 'interpolée entre les seuils à 1 min et 5 min' },
-    { id: 'p300', label: '5 min', dur: 300, what: 'PMA' },
-    { id: 'p1200', label: '20 min', dur: 1200, what: 'seuil', derived: 'FTP ÷ 0,95' },
-    { id: 'ftp', label: 'FTP', dur: 3600, what: 'seuil 1 h' },
+    { id: 'p5', label: '5 s', dur: 5, what: trad('neuromusculaire') },
+    { id: 'p15', label: '15 s', dur: 15, what: 'sprint', derived: trad('interpolée entre les seuils à 5 s et 1 min') },
+    { id: 'p60', label: '1 min', dur: 60, what: trad('anaérobie') },
+    { id: 'p180', label: '3 min', dur: 180, what: trad('PMA courte'), derived: trad('interpolée entre les seuils à 1 min et 5 min') },
+    { id: 'p300', label: '5 min', dur: 300, what: trad('PMA') },
+    { id: 'p1200', label: '20 min', dur: 1200, what: trad('seuil'), derived: trad('FTP ÷ 0,95') },
+    { id: 'ftp', label: 'FTP', dur: 3600, what: trad('seuil 1 h') },
   ];
 
   const sexKey = (sex) => (sex === 'f' ? 'f' : 'm');
@@ -72,7 +72,7 @@
       case 'p300': return t.p300.slice();
       case 'p1200': return t.ftp.map((v) => v / 0.95);
       case 'ftp': return t.ftp.slice();
-      default: throw new Error('effort inconnu : ' + effortId);
+      default: throw new Error(trad('effort inconnu : ') + effortId);
     }
   }
 
@@ -102,8 +102,8 @@
    */
   function zones(ftp, pmax) {
     const Z = PYR.physio.ZONES;
-    const uses = ['récupération active', 'sorties longues, plusieurs heures', 'allure soutenue, 1 à 2 h', '20 à 60 min', '3 à 8 min', 'moins de 2 min'];
-    const six = [Z[0], Z[1], Z[2], Z[3], Z[4], { id: 'Z6', label: 'Sprint / attaque', max: Infinity }];
+    const uses = [trad('récupération active'), trad('sorties longues, plusieurs heures'), trad('allure soutenue, 1 à 2 h'), trad('20 à 60 min'), trad('3 à 8 min'), trad('moins de 2 min')];
+    const six = [Z[0], Z[1], Z[2], Z[3], Z[4], { id: 'Z6', label: trad('Sprint / attaque'), max: Infinity }];
     let from = 0;
     return six.map((z, i) => {
       const to = z.max;

@@ -152,7 +152,7 @@
   async function survey(F) {
     const t = tiles(F), cv = document.createElement('canvas'), W = cv.width = t.nx * 256, H = cv.height = t.ny * 256, g = cv.getContext('2d', { willReadFrequently: true }), jobs = [];
     for (let j = 0; j < t.ny; j++) for (let i = 0; i < t.nx; i++) jobs.push(picture(DEM_URL.replace('{z}', t.z).replace('{x}', ((t.a + i) % t.n + t.n) % t.n).replace('{y}', t.b + j)).then((im) => g.drawImage(im, i * 256, j * 256)));
-    await Promise.race([Promise.all(jobs), new Promise((ok, no) => { setTimeout(() => no(new Error('délai')), DEM_WAIT); })]);
+    await Promise.race([Promise.all(jobs), new Promise((ok, no) => { setTimeout(() => no(new Error(trad('délai'))), DEM_WAIT); })]);
     const px = g.getImageData(0, 0, W, H).data, alt = new Float32Array(W * H), h = new Float32Array((F.nx + 1) * (F.nz + 1));
     for (let k = 0; k < alt.length; k++) alt[k] = Math.max(0, px[4 * k] * 256 + px[4 * k + 1] + px[4 * k + 2] / 256 - 32768);
     for (let j = 0, k = 0; j <= F.nz; j++) {
@@ -255,13 +255,13 @@
   const RANK = { hc: 0, 1: 1, s: 1.5, 2: 2, 3: 3, 4: 4 }, TINT = { s: 0x1d9a4a, kom: 0xffffff };
   function marks(G, given, from = 0, sprints = []) {
     const { R } = G, climbs = given || PYR.classif.findClimbs(R.alt, R.step).filter((c) => c.cat).map((c) => ({ km: c.end / 1000, cat: c.cat })), last = R.n - 1, at_ = (km) => clamp(Math.round(km * 1000 / R.step), 0, last), m = (i) => `${PYR.util.fmt(R.alt[i])} m`, out = [];
-    out.push({ i: last, name: 'Arrivée', flag: 'fin', cls: 'drapeau' }, { i: at_(from / 1000), name: from > 0 ? 'Ton départ' : 'Départ', flag: 'debut', cls: 'drapeau' });
+    out.push({ i: last, name: trad('Arrivée'), flag: 'fin', cls: 'drapeau' }, { i: at_(from / 1000), name: from > 0 ? trad('Ton départ') : trad('Départ'), flag: 'debut', cls: 'drapeau' });
     for (const c of climbs.concat(sprints.map((s) => Object.assign({}, s, { cat: 's' }))).sort((a, b) => RANK[a.cat] - RANK[b.cat])) {
       const i = at_(c.km), s = c.cat === 's', tag = s ? 'S' : String(c.cat).toUpperCase();
       if (i >= last * 0.985) { if (!s && !out[0].tag) out[0].tag = tag; continue; }          // un sommet à l'arrivée : sa pastille se met sous le drapeau
       out.push({ i, tag, name: c.name || (s ? 'Sprint' : PYR.classif.catOf(c.cat).name.replace(/^h/, 'H')), say: s ? `sprint, km ${PYR.util.fmt(c.km)}` : m(i), cls: (s ? 'sprint' : 'cote') + (i * R.step < from ? ' passe' : '') });
     }
-    if (from > 0) { out.sort((a, b) => /passe/.test(a.cls) - /passe/.test(b.cls)); out.push({ i: 0, name: 'Départ de la course', flag: 'debut', cls: 'drapeau passe' }); }
+    if (from > 0) { out.sort((a, b) => /passe/.test(a.cls) - /passe/.test(b.cls)); out.push({ i: 0, name: trad('Départ de la course'), flag: 'debut', cls: 'drapeau passe' }); }
     return out;
   }
 

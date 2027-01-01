@@ -7,7 +7,7 @@
   const { h, $ } = D;
 
   const SEC_PAGE = 60;
-  const ALGO_LABEL = { analytic: 'équations d\'optimalité', gradient: 'descente de gradient', hybrid: 'analytique puis descente de gradient' };
+  const ALGO_LABEL = { analytic: trad('équations d\'optimalité'), gradient: trad('descente de gradient'), hybrid: trad('analytique puis descente de gradient') };
 
   let chart = null;
   let shown = null;   // tronçons montrés sur la carte et les graphiques (dernier export ou découpage en cours)
@@ -53,20 +53,20 @@
       id: 'wbal', label: 'W′bal', unit: 'kJ', color: th.s3, area: true, values: wkj, weight: 1.25, tickDigits: 0,
       min: minKj < 0 ? minKj * 1.1 - 0.02 * w0 : 0, max: w0,
       // modèle physiologique : W′bal recalculé avec la PC et le W′ effectifs prévus (vérification du plan)
-      overlays: effKj ? [{ label: 'W′bal effectif (modèle physiologique)', color: th.ink2, values: effKj, fmt: (v) => `${U.fmt(v, 1)} kJ` }] : undefined,
+      overlays: effKj ? [{ label: trad('W′bal effectif (modèle physiologique)'), color: th.ink2, values: effKj, fmt: (v) => `${U.fmt(v, 1)} kJ` }] : undefined,
       gradient: [
         { v: Lv[0].frac * w0, color: col.moderate }, { v: 0.25 * w0, color: col.orange }, { v: Lv[2].frac * w0, color: col.red },
         { v: 0, color: col.red }, { v: 0, color: col.neg },
       ],
       refs: Lv.map((l) => ({ v: l.frac * w0, label: l.frac === 0.05 ? '' : l.label, dash: l.frac > 0, color: l.frac === 0 ? undefined : th.muted })),
-      fmt: (v) => `${U.fmt(v, 1)} kJ · ${U.fmt(v / w0 * 100, 0)} % · ${PYR.physio.wbalState(v / w0)}`,
+      fmt: (v) => trad`${U.fmt(v, 1)} kJ · ${U.fmt(v / w0 * 100, 0)} % · ${PYR.physio.wbalState(v / w0)}`,
     };
   }
 
   /** Envoie le projet et son plan à Dropbox, puis ouvre l'application (jeu ou compteur) qui le lira. */
   async function openApp(page) {
-    if (!PYR.cloud.status().connected) { D.toast("Relie Dropbox dans les réglages (l'engrenage, onglet Données) : c'est par lui que le plan arrive dans le jeu et le compteur.", 'error', 7000); return; }
-    D.toast('Envoi du plan à Dropbox…');
+    if (!PYR.cloud.status().connected) { D.toast(trad("Relie Dropbox dans les réglages (l'engrenage, onglet Données) : c'est par lui que le plan arrive dans le jeu et le compteur."), 'error', 7000); return; }
+    D.toast(trad('Envoi du plan à Dropbox…'));
     store.saveNow();
     await PYR.cloud.sync(true);
     const err = PYR.cloud.status().error;
@@ -154,12 +154,12 @@
       running = true;
       const btn = $('#btn-optimize');
       btn.disabled = true;
-      btn.textContent = 'Calcul en cours…';
+      btn.textContent = trad('Calcul en cours…');
       const bar = $('#opt-progress'), fill = $('#opt-progress-fill');
       bar.hidden = false; fill.style.width = '2%';
-      setStatus(inputs.physio ? 'Optimisation avec le modèle physiologique : chaque plan est vérifié seconde par seconde (glycogène, chaleur, eau, fatigue) et l\'effort réduit s\'il ne tient pas…'
-        : inputs.algo === 'analytic' ? 'Optimisation : recherche de la répartition idéale du W′ et de l\'effort…'
-          : 'Optimisation par descente de gradient : on déplace des watts d\'un tronçon à l\'autre, de plus en plus finement…');
+      setStatus(inputs.physio ? trad('Optimisation avec le modèle physiologique : chaque plan est vérifié seconde par seconde (glycogène, chaleur, eau, fatigue) et l\'effort réduit s\'il ne tient pas…')
+        : inputs.algo === 'analytic' ? trad('Optimisation : recherche de la répartition idéale du W′ et de l\'effort…')
+          : trad('Optimisation par descente de gradient : on déplace des watts d\'un tronçon à l\'autre, de plus en plus finement…'));
       await U.sleep(20);
       try {
         const res = await PYR.optimizer.optimize(inputs, (f) => { fill.style.width = Math.round(Math.max(2, f * 100)) + '%'; });
@@ -172,7 +172,7 @@
         store.planStale = false;
         // enregistré avec le projet (forme compacte) : il part avec lui dans Dropbox, le compteur le suit et le jeu en fait son fantôme
         PYR.planLink.adoptPerfPlan(true);
-        setStatus(`Calcul terminé en ${U.fmt(res.elapsedMs / 1000, 1)} s (${res.evaluations} évaluations, plan retenu : ${res.strategy === 'constant' ? 'puissance constante' : ALGO_LABEL[res.strategy === 'gradient' ? 'gradient' : 'analytic']}).${res.physio ? ' ' + T.physioSummary(res.physio) : ''}`,
+        setStatus(trad`Calcul terminé en ${U.fmt(res.elapsedMs / 1000, 1)} s (${res.evaluations} évaluations, plan retenu : ${res.strategy === 'constant' ? trad('puissance constante') : ALGO_LABEL[res.strategy === 'gradient' ? 'gradient' : 'analytic']}).${res.physio ? ' ' + T.physioSummary(res.physio) : ''}`,
           res.physio && !res.physio.feasible);
         secPage = 0;
         T.hideSections();
@@ -185,7 +185,7 @@
         store.emit('plan', res);
       } catch (e) {
         console.error(e);
-        setStatus('Erreur pendant le calcul : ' + e.message, true);
+        setStatus(trad('Erreur pendant le calcul : ') + e.message, true);
       } finally {
         running = false;
         btn.disabled = false;
@@ -215,12 +215,12 @@
 
     /** Résumé de la vérification du plan sur le modèle physiologique (res.physio, optimizer.optimizePhysio). */
     physioSummary(ph) {
-      const n = ph.runs.length, calcs = `${n} calcul${n > 1 ? 's' : ''}`;
-      const red = ph.endK < 0.9995 ? `endurance du jour ramenée à ${U.fmt(ph.endK * 100, 1)} % de la courbe record au-delà de 20 min` : 'sans réduction';
+      const n = ph.runs.length, calcs = trad`${n} calcul${n > 1 ? 's' : ''}`;
+      const red = ph.endK < 0.9995 ? trad`endurance du jour ramenée à ${U.fmt(ph.endK * 100, 1)} % de la courbe record au-delà de 20 min` : trad('sans réduction');
       if (!ph.feasible) {
-        return `Modèle physiologique : même après ${calcs} (${red}), le W′ se viderait de ${U.fmt(-ph.minW / 1000, 1)} kJ vers le km ${U.fmt(ph.sMin / 1000, 1)} — allège l'effort ou emporte de quoi manger et boire (matériel du compteur).`;
+        return trad`Modèle physiologique : même après ${calcs} (${red}), le W′ se viderait de ${U.fmt(-ph.minW / 1000, 1)} kJ vers le km ${U.fmt(ph.sMin / 1000, 1)} — allège l'effort ou emporte de quoi manger et boire (matériel du compteur).`;
       }
-      return `Modèle physiologique : plan vérifié seconde par seconde (${calcs}, ${red} ; PC effective prévue à l'arrivée ${Math.round(ph.endCpK * 100)} % de la PC, température centrale jusqu'à ${U.fmt(ph.maxTc, 1)} °C).`;
+      return trad`Modèle physiologique : plan vérifié seconde par seconde (${calcs}, ${red} ; PC effective prévue à l'arrivée ${Math.round(ph.endCpK * 100)} % de la PC, température centrale jusqu'à ${U.fmt(ph.maxTc, 1)} °C).`;
     },
 
     /** Le bouton du calcul : en avant tant qu'il manque un plan à jour, discret ensuite. */
@@ -228,7 +228,7 @@
       $('#perf-sans-route').hidden = !!store.profile;
       const btn = $('#btn-optimize'), done = !!store.plan && !store.planStale;
       if (running) return;
-      btn.textContent = done ? 'Recalculer' : 'Calculer la stratégie';
+      btn.textContent = done ? trad('Recalculer') : trad('Calculer la stratégie');
       btn.classList.toggle('fait', done);
     },
 
@@ -236,7 +236,7 @@
       T.button();
       const el = $('#perf-status');
       if (store.plan && store.planStale) {
-        el.textContent = 'Les paramètres ont changé depuis le calcul : relance-le pour mettre la stratégie à jour.';
+        el.textContent = trad('Les paramètres ont changé depuis le calcul : relance-le pour mettre la stratégie à jour.');
         el.classList.add('error');
       }
     },
@@ -255,37 +255,37 @@
       if (plan.baseline) {
         const gain = plan.baseline.time - plan.tFinish;
         if (plan.strategy === 'constant') {
-          cmp.append('Sur ce parcours très régulier, l\'allure constante est optimale : ', h('strong', null, `${Math.round(plan.baseline.power)} W`), ' tout du long.');
+          cmp.append(trad('Sur ce parcours très régulier, l\'allure constante est optimale : '), h('strong', null, `${Math.round(plan.baseline.power)} W`), trad(' tout du long.'));
         } else {
-          cmp.append(`À puissance constante (${Math.round(plan.baseline.power)} W, le maximum tenable) : ${U.fmtDuration(plan.baseline.time)}, soit `,
-            h('span', { class: 'good' }, gain >= 0.5 ? `${U.fmtDuration(gain)} gagnées` : 'un temps équivalent'), ' grâce à la gestion de l\'effort.');
+          cmp.append(trad`À puissance constante (${Math.round(plan.baseline.power)} W, le maximum tenable) : ${U.fmtDuration(plan.baseline.time)}, soit `,
+            h('span', { class: 'good' }, gain >= 0.5 ? trad`${U.fmtDuration(gain)} gagnées` : trad('un temps équivalent')), trad(' grâce à la gestion de l\'effort.'));
         }
       }
       const w0 = plan.w0Ref || 1;
-      D.clear($('#res-cles')).append(...[['Puissance moyenne', `${U.fmt(st.avgPower, 0)} W`], ['Vitesse moyenne', `${U.fmt(st.avgSpeed * 3.6, 1)} km/h`], ['Réserve (W′) au plus bas', `${Math.max(0, Math.round(plan.wbalMinRef / w0 * 100))} %`]]
+      D.clear($('#res-cles')).append(...[[trad('Puissance moyenne'), `${U.fmt(st.avgPower, 0)} W`], [trad('Vitesse moyenne'), `${U.fmt(st.avgSpeed * 3.6, 1)} km/h`], [trad('Réserve (W′) au plus bas'), trad`${Math.max(0, Math.round(plan.wbalMinRef / w0 * 100))} %`]]
         .map(([l, v]) => h('div', null, h('dt', null, l), h('dd', null, v))));
       T.renderPlan();
       const tiles = $('#res-tiles');
       D.clear(tiles);
       const tile = (l, v, u) => tiles.appendChild(D.stat(l, v, u));
-      tile('Vitesse moyenne', U.fmt(st.avgSpeed * 3.6, 1), 'km/h');
-      tile('Puissance moyenne', U.fmt(st.avgPower, 0), 'W');
-      tile('Puissance normalisée', U.fmt(st.np, 0), 'W');
-      tile('Intensité (IF)', U.fmt(st.IF, 2));
-      tile('Charge (TSS)', U.fmt(st.tss, 0));
-      tile('Travail', U.fmt(st.work / 1000, 0), 'kJ');
-      tile('W/kg moyen', U.fmt(st.wkg, 2));
-      tile('W′ minimum', U.fmt(plan.wbalMinRef / 1000, 1), 'kJ');
-      tile('Puissance max', U.fmt(st.pMax, 0), 'W');
-      tile('Vitesse max', U.fmt(st.maxSpeed * 3.6, 1), 'km/h');
-      if (st.brakingTime > 0) tile('Freinage', U.fmtClock(st.brakingTime));
-      if (st.stalled > 0) tile('À pied (pente)', U.fmtClock(st.stalled));
+      tile(trad('Vitesse moyenne'), U.fmt(st.avgSpeed * 3.6, 1), 'km/h');
+      tile(trad('Puissance moyenne'), U.fmt(st.avgPower, 0), 'W');
+      tile(trad('Puissance normalisée'), U.fmt(st.np, 0), 'W');
+      tile(trad('Intensité (IF)'), U.fmt(st.IF, 2));
+      tile(trad('Charge (TSS)'), U.fmt(st.tss, 0));
+      tile(trad('Travail'), U.fmt(st.work / 1000, 0), 'kJ');
+      tile(trad('W/kg moyen'), U.fmt(st.wkg, 2));
+      tile(trad('W′ minimum'), U.fmt(plan.wbalMinRef / 1000, 1), 'kJ');
+      tile(trad('Puissance max'), U.fmt(st.pMax, 0), 'W');
+      tile(trad('Vitesse max'), U.fmt(st.maxSpeed * 3.6, 1), 'km/h');
+      if (st.brakingTime > 0) tile(trad('Freinage'), U.fmtClock(st.brakingTime));
+      if (st.stalled > 0) tile(trad('À pied (pente)'), U.fmtClock(st.stalled));
       const ph = plan.physio;   // vérification sur le modèle physiologique (option), sinon null
       if (ph) {
-        tile('PC effective à l\'arrivée', U.fmt(ph.endCpK * plan.cpRef, 0), 'W');
-        tile('Temp. centrale max', U.fmt(ph.maxTc, 1), '°C');
-        if (ph.endK < 0.9995) tile('Endurance du jour', U.fmt(ph.endK * 100, 1), '%');
-        if (ph.bonkT !== null) tile('Fringale', U.fmtClock(ph.bonkT));
+        tile(trad('PC effective à l\'arrivée'), U.fmt(ph.endCpK * plan.cpRef, 0), 'W');
+        tile(trad('Temp. centrale max'), U.fmt(ph.maxTc, 1), '°C');
+        if (ph.endK < 0.9995) tile(trad('Endurance du jour'), U.fmt(ph.endK * 100, 1), '%');
+        if (ph.bonkT !== null) tile(trad('Fringale'), U.fmtClock(ph.bonkT));
       }
 
       // zones
@@ -295,8 +295,8 @@
       PYR.physio.ZONES.forEach((z, i) => {
         const col = PYR.map.HEAT[i];
         const frac = st.zones[i] / total;
-        if (frac > 0) zones.appendChild(h('div', { style: { width: (frac * 100) + '%', background: col }, title: `${z.id} ${z.label} : ${U.fmtClock(st.zones[i])}` }));
-        legend.appendChild(h('div', null, h('span', { class: 'sw', style: { background: col } }), `${z.id} ${z.label} — ${U.fmtClock(st.zones[i])} (${U.fmt(frac * 100, 0)} %)`));
+        if (frac > 0) zones.appendChild(h('div', { style: { width: (frac * 100) + '%', background: col }, title: trad`${z.id} ${z.label} : ${U.fmtClock(st.zones[i])}` }));
+        legend.appendChild(h('div', null, h('span', { class: 'sw', style: { background: col } }), trad`${z.id} ${z.label} — ${U.fmtClock(st.zones[i])} (${U.fmt(frac * 100, 0)} %)`));
       });
 
       T.renderSplits();
@@ -317,16 +317,16 @@
         }
       }
       const panels = [
-        { id: 'elev', label: 'Altitude', unit: 'm', color: th.elevLine, area: true, values: S.ele, weight: 0.8, fmt: (v) => U.fmt(v, 0) + ' m' },
-        { id: 'power', label: 'Puissance', unit: 'W', color: th.s1, values: S.P, min: 0, weight: 1.4, refs: [{ v: plan.cpRef, label: `PC ${Math.round(plan.cpRef)} W` }], fmt: (v) => U.fmt(v, 0) + ' W',
-          overlays: pcEff ? [{ label: 'PC effective prévue (modèle physiologique)', color: th.ink2, values: pcEff, fmt: (v) => U.fmt(v, 0) + ' W' }] : undefined },
-        { id: 'speed', label: 'Vitesse', unit: 'km/h', color: th.s2, values: kmh, min: 0, fmt: (v) => U.fmt(v, 1) + ' km/h' },
+        { id: 'elev', label: trad('Altitude'), unit: 'm', color: th.elevLine, area: true, values: S.ele, weight: 0.8, fmt: (v) => U.fmt(v, 0) + ' m' },
+        { id: 'power', label: trad('Puissance'), unit: 'W', color: th.s1, values: S.P, min: 0, weight: 1.4, refs: [{ v: plan.cpRef, label: trad`PC ${Math.round(plan.cpRef)} W` }], fmt: (v) => U.fmt(v, 0) + ' W',
+          overlays: pcEff ? [{ label: trad('PC effective prévue (modèle physiologique)'), color: th.ink2, values: pcEff, fmt: (v) => U.fmt(v, 0) + ' W' }] : undefined },
+        { id: 'speed', label: trad('Vitesse'), unit: 'km/h', color: th.s2, values: kmh, min: 0, fmt: (v) => U.fmt(v, 1) + ' km/h' },
         wbalPanel(plan, wkj, th, effKj),
       ];
       if (ph) {
         panels.push({
-          id: 'tc', label: 'Température centrale', unit: '°C', color: th.critical || '#d03b3b', values: ph.Tc, weight: 0.8, tickDigits: 1,
-          fmt: (v) => U.fmt(v, 2) + ' °C', refs: [{ v: ph.Tcrit, label: `zone critique ${U.fmt(ph.Tcrit, 1)} °C`, dash: true }],
+          id: 'tc', label: trad('Température centrale'), unit: '°C', color: th.critical || '#d03b3b', values: ph.Tc, weight: 0.8, tickDigits: 1,
+          fmt: (v) => U.fmt(v, 2) + ' °C', refs: [{ v: ph.Tcrit, label: trad`zone critique ${U.fmt(ph.Tcrit, 1)} °C`, dash: true }],
         });
       }
       if (S.tte) {
@@ -345,10 +345,10 @@
         const clock = (min) => U.fmtClock(Math.round(min * 60));
         const capped = (v) => (v * 60 >= cap - 1 ? '≥ ' : '') + clock(v);
         const overlays = [];
-        if (S.tteW) overlays.push({ label: 'Temps avant épuisement de W′bal', color: th.s3, values: tenableW, fmt: capped, dash: false });
-        overlays.push({ label: 'Temps restant avant l\'arrivée', color: th.ink2, values: toGo, fmt: clock });
+        if (S.tteW) overlays.push({ label: trad('Temps avant épuisement de W′bal'), color: th.s3, values: tenableW, fmt: capped, dash: false });
+        overlays.push({ label: trad('Temps restant avant l\'arrivée'), color: th.ink2, values: toGo, fmt: clock });
         panels.push({
-          id: 'tte', label: 'Temps avant épuisement', seriesLabel: 'Temps avant limite RPP (courbe de puissance record)',
+          id: 'tte', label: trad('Temps avant épuisement'), seriesLabel: trad('Temps avant limite RPP (courbe de puissance record)'),
           unit: 'min', color: th.s4, values: tenable, min: 0, weight: 1.1, fmt: capped, overlays,
         });
       }
@@ -357,9 +357,9 @@
         panels,
         extraRows: (t) => {
           const i = Math.min(t, n - 1);
-          const rows = [{ value: U.fmt(S.grade[i] * 100, 1) + ' %', label: 'pente' }];
-          if (S.W[i] > 0.1) rows.push({ value: U.fmt(Math.abs(S.wh[i]) * 3.6, 0) + ' km/h', label: S.wh[i] >= 0 ? 'vent de face' : 'vent de dos' });
-          if (S.brk[i]) rows.push({ value: 'freinage', label: '' });
+          const rows = [{ value: U.fmt(S.grade[i] * 100, 1) + trad(' %'), label: trad('pente') }];
+          if (S.W[i] > 0.1) rows.push({ value: U.fmt(Math.abs(S.wh[i]) * 3.6, 0) + ' km/h', label: S.wh[i] >= 0 ? trad('vent de face') : trad('vent de dos') });
+          if (S.brk[i]) rows.push({ value: trad('freinage'), label: '' });
           return rows;
         },
       });
@@ -377,7 +377,7 @@
         const pct = g.grade * 100, dt = g.t1 - g.t0, z = zone(g.P), mid = Math.round((g.t0 + g.t1) / 2);
         const go = () => { if (chart) chart.setHover(U.clamp(mid, 0, plan.n)); PYR.map.showHover((g.a + g.b) / 2); };
         list.append(h('li', null, h('button', { type: 'button', style: { '--zone': PYR.map.HEAT[z] }, onmouseenter: go, onfocus: go, onclick: () => { const box = $('.stage'); if (!box.offsetParent) box.dispatchEvent(new CustomEvent('wattlas:montre', { bubbles: true })); requestAnimationFrame(() => { go(); if (window.matchMedia('(max-width: 900px)').matches) box.scrollIntoView({ block: 'start', behavior: 'smooth' }); }); } },
-          h('span', null, h('b', null, `Km ${U.fmt(g.a / 1000, 1)} à ${U.fmt(g.b / 1000, 1)}`), h('small', null, `${pct > 1.5 ? `montée à ${U.fmt(pct, 1)} %` : pct < -1.5 ? `descente à ${U.fmt(-pct, 1)} %` : 'plat'}, ${U.fmt((g.b - g.a) / Math.max(1, dt) * 3.6, 0)} km/h`)),
+          h('span', null, h('b', null, trad`Km ${U.fmt(g.a / 1000, 1)} à ${U.fmt(g.b / 1000, 1)}`), h('small', null, `${pct > 1.5 ? trad`montée à ${U.fmt(pct, 1)} %` : pct < -1.5 ? trad`descente à ${U.fmt(-pct, 1)} %` : trad('plat')}, ${U.fmt((g.b - g.a) / Math.max(1, dt) * 3.6, 0)} km/h`)),
           h('span', null, h('strong', null, `${Math.round(g.P / 5) * 5} W`), h('small', null, U.fmtDuration(dt))))));
       }
     },
@@ -388,7 +388,7 @@
       const stepKm = L <= 60000 ? 1 : L <= 200000 ? 5 : 10;
       const table = $('#res-splits');
       D.clear(table);
-      table.appendChild(h('thead', null, h('tr', null, ...['Km', 'Passage', 'Durée', 'P moy.', 'Vitesse', 'Pente'].map((x) => h('th', null, x)))));
+      table.appendChild(h('thead', null, h('tr', null, ...['Km', trad('Passage'), trad('Durée'), trad('P moy.'), trad('Vitesse'), trad('Pente')].map((x) => h('th', null, x)))));
       const body = h('tbody');
       let t = 0, lastPass = 0, prev = 0;
       for (let km = stepKm; ; km += stepKm) {
@@ -408,7 +408,7 @@
           h('td', null, U.fmtClock(dur)),
           h('td', null, U.fmt(cnt ? sum / cnt : 0, 0) + ' W'),
           h('td', null, U.fmt(segLen / Math.max(1, dur) * 3.6, 1) + ' km/h'),
-          h('td', null, U.fmt(grade * 100, 1) + ' %')));
+          h('td', null, U.fmt(grade * 100, 1) + trad(' %'))));
         lastPass = tPass; prev = target;
         if (target >= L) break;
       }
@@ -428,7 +428,7 @@
       $('#sec-label').textContent = `${U.fmtClock(a)} → ${U.fmtClock(b)} (${secPage + 1}/${pages})`;
       const table = $('#res-seconds');
       D.clear(table);
-      table.appendChild(h('thead', null, h('tr', null, ...['Temps', 'Km', 'Puissance', 'Vitesse', 'Pente', 'Vent face', 'W′bal'].map((x) => h('th', null, x)))));
+      table.appendChild(h('thead', null, h('tr', null, ...[trad('Temps'), 'Km', trad('Puissance'), trad('Vitesse'), trad('Pente'), trad('Vent face'), 'W′bal'].map((x) => h('th', null, x)))));
       const body = h('tbody');
       for (let t = a; t < b; t++) {
         body.appendChild(h('tr', null,
@@ -436,7 +436,7 @@
           h('td', null, U.fmt(S.s[t] / 1000, 2)),
           h('td', null, h('strong', null, U.fmt(S.P[t], 0) + ' W')),
           h('td', null, U.fmt(S.v[t] * 3.6, 1)),
-          h('td', null, U.fmt(S.grade[t] * 100, 1) + ' %'),
+          h('td', null, U.fmt(S.grade[t] * 100, 1) + trad(' %')),
           h('td', null, S.W[t] > 0.1 ? U.fmt(S.wh[t] * 3.6, 0) : '–'),
           h('td', null, U.fmt(S.wbalRef[t] / 1000, 1))));
       }
@@ -445,7 +445,7 @@
 
     /** Tronçons à exporter : ceux du découpage choisi, sinon le découpage automatique de l'export. */
     exportOpts() {
-      return { name: 'Plan Wattlas', ftp: store.get('rider.ftp'), start: Math.floor(Date.now() / 60000) * 60000, cuts: cuts || undefined };
+      return { name: trad('Plan Wattlas'), ftp: store.get('rider.ftp'), start: Math.floor(Date.now() / 60000) * 60000, cuts: cuts || undefined };
     },
 
     /** Limites du découpage automatique (au plus 50 tronçons, la limite des compteurs pour un entraînement). */
@@ -463,24 +463,24 @@
 
     /** Recalcule les tronçons du découpage en cours et les montre. */
     refreshSections() {
-      if (cuts && store.plan) T.showSections(PYR.planGpx.sections(store.plan, { cuts }), 'Découpage');
+      if (cuts && store.plan) T.showSections(PYR.planGpx.sections(store.plan, { cuts }), trad('Découpage'));
     },
 
     /** Montre les tronçons retenus (carte : couleurs alternées, puissance cible à l'entrée ; graphiques : bandes et limites ; tableau). */
     showSections(secs, kind) {
       shown = secs.map((g) => {
         const P = Math.round(g.P / 5) * 5;
-        return { a: g.a, b: g.b, t0: g.t0, t1: g.t1, kmh: (g.b - g.a) / Math.max(1e-6, g.t1 - g.t0) * 3.6, grade: g.grade, P, label: `${P} W`, title: `Km ${U.fmt(g.a / 1000, 1)} → ${U.fmt(g.b / 1000, 1)} : ${P} W · ${U.fmt((g.b - g.a) / Math.max(1e-6, g.t1 - g.t0) * 3.6, 1)} km/h · ${U.fmtClock(g.t1 - g.t0)}` };
+        return { a: g.a, b: g.b, t0: g.t0, t1: g.t1, kmh: (g.b - g.a) / Math.max(1e-6, g.t1 - g.t0) * 3.6, grade: g.grade, P, label: `${P} W`, title: trad`Km ${U.fmt(g.a / 1000, 1)} → ${U.fmt(g.b / 1000, 1)} : ${P} W · ${U.fmt((g.b - g.a) / Math.max(1e-6, g.t1 - g.t0) * 3.6, 1)} km/h · ${U.fmtClock(g.t1 - g.t0)}` };
       });
       const ed = cuts && editing ? editor : null;
       chart.setSegments(shown, ed);
       PYR.map.setSections(shown, ed);
       const n = shown.length, over = n > PYR.planWorkout.FIT_MAX_STEPS;
       $('#seg-note').textContent = cuts
-        ? `${n} tronçons${over ? ` : au-delà de ${PYR.planWorkout.FIT_MAX_STEPS}, l'entraînement FIT est refusé (supprime des limites)` : ''}.${editing ? ' Glisse une limite sur le profil ou la carte ; double clic (profil) ou clic (carte, près du tracé) pour en ajouter, double clic sur une limite pour la supprimer.' : ''}`
-        : `${kind} : ${n} tronçons affichés sur la carte et les graphiques`;
+        ? trad`${n} tronçons${over ? trad` : au-delà de ${PYR.planWorkout.FIT_MAX_STEPS}, l'entraînement FIT est refusé (supprime des limites)` : ''}.${editing ? trad(' Glisse une limite sur le profil ou la carte ; double clic (profil) ou clic (carte, près du tracé) pour en ajouter, double clic sur une limite pour la supprimer.') : ''}`
+        : trad`${kind} : ${n} tronçons affichés sur la carte et les graphiques`;
       $('#seg-note').classList.toggle('warn', !!(cuts && over));
-      $('#btn-seg-edit').textContent = editing ? 'Terminer la modification' : 'Modifier le découpage';
+      $('#btn-seg-edit').textContent = editing ? trad('Terminer la modification') : trad('Modifier le découpage');
       $('#btn-seg-auto').hidden = !cuts;
       $('#seg-bar').hidden = false;
       // tableau : un tronçon par ligne, ce que contiendra l'export
@@ -488,7 +488,7 @@
       wrap.hidden = !cuts;
       if (cuts) {
         D.clear(table);
-        table.appendChild(h('thead', null, h('tr', null, ...['N°', 'Km', 'Longueur', 'Puissance cible', 'Vitesse', 'Temps', 'Pente'].map((x) => h('th', null, x)))));
+        table.appendChild(h('thead', null, h('tr', null, ...['N°', 'Km', trad('Longueur'), trad('Puissance cible'), trad('Vitesse'), trad('Temps'), trad('Pente')].map((x) => h('th', null, x)))));
         const body = h('tbody');
         shown.forEach((s, i) => body.appendChild(h('tr', null,
           h('td', null, i + 1),
@@ -497,7 +497,7 @@
           h('td', null, s.P + ' W'),
           h('td', null, U.fmt(s.kmh, 1) + ' km/h'),
           h('td', null, U.fmtClock(s.t1 - s.t0)),
-          h('td', null, U.fmt(s.grade * 100, 1) + ' %'))));
+          h('td', null, U.fmt(s.grade * 100, 1) + trad(' %')))));
         table.appendChild(body);
       }
     },
@@ -516,7 +516,7 @@
       const { gpx, sections } = PYR.planGpx.build(plan, T.exportOpts());
       D.download('plan-wattlas.gpx', gpx, 'application/gpx+xml');
       T.showSections(sections, 'GPX');
-      D.toast(`Plan exporté : ${sections.length} repères de puissance le long du parcours.`);
+      D.toast(trad`Plan exporté : ${sections.length} repères de puissance le long du parcours.`);
     },
 
     /** TCX du plan : un tour par tronçon (temps, distance) et un point de parcours avec puissance cible, vitesse moyenne et temps. */
@@ -526,7 +526,7 @@
       const { tcx, sections } = PYR.planGpx.buildTcx(plan, T.exportOpts());
       D.download('plan-wattlas.tcx', tcx, 'application/vnd.garmin.tcx+xml');
       T.showSections(sections, 'TCX');
-      D.toast(`Plan exporté (TCX) : ${sections.length} tronçons avec puissance cible, vitesse moyenne et temps.`);
+      D.toast(trad`Plan exporté (TCX) : ${sections.length} tronçons avec puissance cible, vitesse moyenne et temps.`);
     },
 
     /** Entraînement structuré du plan : FIT (étapes en distance, cible en watts), ZWO ou MRC (étapes en durée, % de la PMA). */
@@ -536,23 +536,23 @@
       const W = PYR.planWorkout, opts = T.exportOpts();
       if (kind === 'fit') {
         if (cuts && cuts.length + 1 > W.FIT_MAX_STEPS) {
-          D.toast(`Un entraînement FIT est limité à ${W.FIT_MAX_STEPS} étapes (${cuts.length + 1} tronçons) : supprime des limites.`, 'error');
+          D.toast(trad`Un entraînement FIT est limité à ${W.FIT_MAX_STEPS} étapes (${cuts.length + 1} tronçons) : supprime des limites.`, 'error');
           return;
         }
         const { fit, sections } = W.buildFit(plan, opts);
         D.download('plan-wattlas.fit', new Blob([fit], { type: 'application/octet-stream' }));
         T.showSections(sections, 'FIT');
-        D.toast(`Entraînement FIT exporté : ${sections.length} étapes avec puissance cible et distance.`);
+        D.toast(trad`Entraînement FIT exporté : ${sections.length} étapes avec puissance cible et distance.`);
       } else if (kind === 'zwo') {
         const { zwo, steps } = W.buildZwo(plan, opts);
         D.download('plan-wattlas.zwo', zwo, 'application/xml');
         T.showSections(steps.map((s) => s.g), 'ZWO');
-        D.toast(`Entraînement ZWO exporté : ${steps.length} étapes, puissances en % de la PMA (${Math.round(opts.ftp)} W).`);
+        D.toast(trad`Entraînement ZWO exporté : ${steps.length} étapes, puissances en % de la PMA (${Math.round(opts.ftp)} W).`);
       } else {
         const { mrc, steps } = W.buildMrc(plan, opts);
         D.download('plan-wattlas.mrc', mrc, 'text/plain;charset=utf-8');
         T.showSections(steps.map((s) => s.g), 'MRC');
-        D.toast(`Entraînement MRC exporté : ${steps.length} étapes, puissances en % de la PMA (${Math.round(opts.ftp)} W).`);
+        D.toast(trad`Entraînement MRC exporté : ${steps.length} étapes, puissances en % de la PMA (${Math.round(opts.ftp)} W).`);
       }
     },
 
@@ -560,15 +560,15 @@
       const plan = store.plan;
       if (!plan) return;
       const S = plan.series;
-      const num = (v, d) => Number(v).toFixed(d).replace('.', ',');
+      const num = (v, d) => trad.virgule(Number(v).toFixed(d));
       const ph = plan.physio;   // modèle physiologique : PC effective prévue et température centrale en plus
-      const lines = ['temps_s;temps;distance_m;altitude_m;pente_pct;puissance_W;vitesse_kmh;wbal_kJ;vent_face_kmh;vent_lateral_kmh;freinage'
-        + (ph ? ';pc_effective_W;temp_centrale_C' : '')];
+      const lines = [trad('temps_s;temps;distance_m;altitude_m;pente_pct;puissance_W;vitesse_kmh;wbal_kJ;vent_face_kmh;vent_lateral_kmh;freinage')
+        + (ph ? trad(';pc_effective_W;temp_centrale_C') : '')];
       for (let t = 0; t < plan.n; t++) {
         const row = [t, U.fmtClock(t), num(S.s[t], 1), num(S.ele[t], 1), num(S.grade[t] * 100, 2), num(S.P[t], 0), num(S.v[t] * 3.6, 2),
           num(S.wbalRef[t] / 1000, 2), num(S.wh[t] * 3.6, 1), num(S.wc[t] * 3.6, 1), S.brk[t] ? 1 : 0];
         if (ph) row.push(num(ph.cpK[t] * plan.cpRef, 0), num(ph.Tc[t], 2));
-        lines.push(row.join(';'));
+        lines.push(row.join(trad.langue === 'fr' ? ';' : ','));   // le séparateur que le tableur de chaque langue attend
       }
       D.download('strategie-wattlas.csv', '﻿' + lines.join('\r\n'), 'text/csv;charset=utf-8');
     },

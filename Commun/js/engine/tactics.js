@@ -29,20 +29,20 @@
   const Pel = PYR.peloton;
 
   const MODES = [
-    { id: 'recover', key: '1', label: 'Récupérer' },
+    { id: 'recover', key: '1', label: trad('Récupérer') },
     { id: 'endurance', key: '2', label: 'Endurance' },
     { id: 'tempo', key: '3', label: 'Tempo' },
-    { id: 'threshold', key: '4', label: 'Seuil' },
-    { id: 'pma', key: '5', label: 'PMA' },
-    { id: 'attack', key: '6', label: 'Attaquer' },
-    { id: 'sprint', key: '7', label: 'Sprinter' },
-    { id: 'follow', key: '8', label: 'Dans les roues' },
-    { id: 'relay', key: '9', label: 'Relayer' },
-    { id: 'cover', key: 's', label: 'Suivre les attaques' },
+    { id: 'threshold', key: '4', label: trad('Seuil') },
+    { id: 'pma', key: '5', label: trad('PMA') },
+    { id: 'attack', key: '6', label: trad('Attaquer') },
+    { id: 'sprint', key: '7', label: trad('Sprinter') },
+    { id: 'follow', key: '8', label: trad('Dans les roues') },
+    { id: 'relay', key: '9', label: trad('Relayer') },
+    { id: 'cover', key: 's', label: trad('Suivre les attaques') },
   ];
   // Course 3D (hors des touches communes aux jeux) : remonter aux premières places de son groupe (puis rester dans les roues),
   // mener le groupe à l'effort de la jauge
-  const LABELS = Object.assign({ manual: 'Manuel', strat: 'Stratégie', moveup: 'Remonter en tête', front: 'Rouler en tête' },
+  const LABELS = Object.assign({ manual: trad('Manuel'), strat: trad('Stratégie'), moveup: trad('Remonter en tête'), front: trad('Rouler en tête') },
     ...MODES.map((m) => ({ [m.id]: m.label })));
 
   const FOLLOW_GAP = 0.6;    // m entre les roues, dans les roues
@@ -971,43 +971,43 @@
     const lay = layersOf(r), parts = [];
     if (lay.relay) parts.push(LABELS.relay);
     if (lay.cover) parts.push(LABELS.cover); else if (lay.follow) parts.push(LABELS.follow);
-    const label = parts.join(' + ') || LABELS[tac.mode] || 'Manuel';
-    if ((lay.follow || lay.cover) && tac.limitT !== undefined && t - tac.limitT < 3) return `${label} : limite W′ ou PPR atteinte, tu te laisses décrocher`;
-    if (lay.cover && tac.phase === 'cover') return `${label} : tu sautes dans la roue de l'attaque !`;
-    if (lay.cover && tac.phase === 'brace') return `${label} : tu prends de la vitesse avant qu'il passe`;
+    const label = parts.join(' + ') || LABELS[tac.mode] || trad('Manuel');
+    if ((lay.follow || lay.cover) && tac.limitT !== undefined && t - tac.limitT < 3) return trad`${label} : limite W′ ou PPR atteinte, tu te laisses décrocher`;
+    if (lay.cover && tac.phase === 'cover') return trad`${label} : tu sautes dans la roue de l'attaque !`;
+    if (lay.cover && tac.phase === 'brace') return trad`${label} : tu prends de la vitesse avant qu'il passe`;
     if (tac.mode === 'relay') {
-      if (tac.relayLimitT !== undefined && t - tac.relayLimitT < 3) return `${label} : limite W′ ou PPR atteinte, tu laisses le relais`;
+      if (tac.relayLimitT !== undefined && t - tac.relayLimitT < 3) return trad`${label} : limite W′ ou PPR atteinte, tu laisses le relais`;
       if (tac.phase === 'pull') {
         const len = pullLenOf(r, rules);
-        return len > 0 ? `${label} : en tête (${Math.max(0, Math.ceil(len - (t - tac.phaseT)))} s)` : `${label} : en tête, sans limite de durée`;
+        return len > 0 ? trad`${label} : en tête (${Math.max(0, Math.ceil(len - (t - tac.phaseT)))} s)` : trad`${label} : en tête, sans limite de durée`;
       }
-      if (tac.phase === 'swing') return `${label} : tu te laisses glisser en queue`;
-      if (tac.phase === 'wheel') return `${label} : dans les roues, en attendant ton tour`;
+      if (tac.phase === 'swing') return trad`${label} : tu te laisses glisser en queue`;
+      if (tac.phase === 'wheel') return trad`${label} : dans les roues, en attendant ton tour`;
     }
-    if (tac.mode === 'moveup') return tac.phase === 'move' ? `${label} : tu remontes le groupe` : label;
-    if (tac.mode === 'front') return tac.phase === 'move' ? `${label} : tu remontes vers la tête` : `${label} : tu mènes le groupe`;
-    if (tac.mode === 'sprint' && tac.oneShot) return `${label} : à fond${tac.target ? ' jusqu\'à la ligne' : ''} !`;
+    if (tac.mode === 'moveup') return tac.phase === 'move' ? trad`${label} : tu remontes le groupe` : label;
+    if (tac.mode === 'front') return tac.phase === 'move' ? trad`${label} : tu remontes vers la tête` : trad`${label} : tu mènes le groupe`;
+    if (tac.mode === 'sprint' && tac.oneShot) return trad`${label} : à fond${tac.target ? trad(' jusqu\'à la ligne') : ''} !`;
     if (tac.mode === 'follow' || tac.mode === 'cover') {
       const cover = lay.cover, d = r.draft || {};
       const place = cover && d.groupSize > 1 ? ` (place ${d.rank + 1}/${d.groupSize})` : '';
-      if (tac.letGo !== undefined && t - tac.letGo < 12) return `${label} : W′ trop entamé, tu laisses filer ${tac.letGoSprint ? 'le sprinteur' : "l'attaque"}`;
-      if (cover && tac.phase === 'move') return `${label} : tu remontes le groupe${place}`;
-      if (!lay.follow) return `${label} : à l'affût, tu roules à la puissance de la jauge`;
-      if (tac.phase === 'slip') return `${label} : tu gardes ton élan et tu remontes${place}`;
-      if (tac.wheel && tac.slot) return `${label} : une place se libère, tu la prends${place}`;
-      if (tac.wheel) return cover ? `${label} : en place${place}` : label;
-      if (tac.phase === 'ease') return `${label} : tu te relèves pour laisser passer`;
-      if (tac.phase === 'tuck') return `${label} : tu te glisses dans une roue`;
-      if (tac.phase === 'lead') return `${label} : personne ne relaie, tu roules au tempo`;
-      return `${label} : aucune roue à moins de ${CHASE_RANGE} m`;
+      if (tac.letGo !== undefined && t - tac.letGo < 12) return trad`${label} : W′ trop entamé, tu laisses filer ${tac.letGoSprint ? trad('le sprinteur') : trad("l'attaque")}`;
+      if (cover && tac.phase === 'move') return trad`${label} : tu remontes le groupe${place}`;
+      if (!lay.follow) return trad`${label} : à l'affût, tu roules à la puissance de la jauge`;
+      if (tac.phase === 'slip') return trad`${label} : tu gardes ton élan et tu remontes${place}`;
+      if (tac.wheel && tac.slot) return trad`${label} : une place se libère, tu la prends${place}`;
+      if (tac.wheel) return cover ? trad`${label} : en place${place}` : label;
+      if (tac.phase === 'ease') return trad`${label} : tu te relèves pour laisser passer`;
+      if (tac.phase === 'tuck') return trad`${label} : tu te glisses dans une roue`;
+      if (tac.phase === 'lead') return trad`${label} : personne ne relaie, tu roules au tempo`;
+      return trad`${label} : aucune roue à moins de ${CHASE_RANGE} m`;
     }
     if (tac.mode === 'strat' && PYR.strategy) return PYR.strategy.describe(r);
     const toLine = tac.target !== null && tac.target !== undefined ? Math.max(0, tac.target - r.st.s) : null;
     if (tac.mode === 'attack') {
-      if (toLine !== null) return `${label} : ${tac.phase === 'surge' ? 'démarrage !' : 'tiens bon'} (sommet dans ${Math.round(toLine)} m)`;
-      return `${label} : ${tac.phase === 'surge' ? 'démarrage !' : 'tiens bon'} (${Math.max(0, ATTACK_SURGE + ATTACK_HOLD - (t - tac.since))} s)`;
+      if (toLine !== null) return trad`${label} : ${tac.phase === 'surge' ? trad('démarrage !') : trad('tiens bon')} (sommet dans ${Math.round(toLine)} m)`;
+      return trad`${label} : ${tac.phase === 'surge' ? trad('démarrage !') : trad('tiens bon')} (${Math.max(0, ATTACK_SURGE + ATTACK_HOLD - (t - tac.since))} s)`;
     }
-    if (tac.mode === 'sprint') return toLine !== null ? `${label} ! Ligne dans ${Math.round(toLine)} m` : `${label} !`;
+    if (tac.mode === 'sprint') return toLine !== null ? trad`${label} ! Ligne dans ${Math.round(toLine)} m` : trad`${label} !`;
     return label;
   }
 

@@ -10,7 +10,7 @@
 
   const L = PYR.library, C = PYR.libCache, NS = PYR.storageNs || 'paceyourride.jouer', STATE = NS + '.v1', META = NS + '.brouillon', MIN = 500;       // m : plus court, ce n'est pas une course
   const read = (k) => { try { return JSON.parse(PYR.kv.getItem(k)) || null; } catch (e) { return null; } };
-  const plain = (n) => String(n || '').replace(/\s*·\s*projet en cours$/i, '').trim();
+  const plain = (n) => String(n || '').replace(/\s*·\s*(?:projet en cours|current project)$/i, '').trim();
   const mine = (id) => !!id && (id === C.PROJECT_ID || !!L.find(C.state.lib, 'route', id));
   const address = (id) => `PaceYourRide/parcours.html?editeur=${encodeURIComponent(id || '')}`;
 
@@ -44,7 +44,7 @@
   /** Quelque chose a changé : le bouton le dit, et le brouillon s'en souvient si la page est rechargée. */
   function touch() {
     const b = document.getElementById('btn-save-lib'), on = dirty();
-    if (b) { b.classList.toggle('primary', on || (!!meta.id && !mine(meta.id))); b.textContent = !mine(meta.id) && meta.id ? 'Enregistrer ma copie' : on || !meta.id ? 'Enregistrer' : 'Enregistré'; }
+    if (b) { b.classList.toggle('primary', on || (!!meta.id && !mine(meta.id))); b.textContent = !mine(meta.id) && meta.id ? trad('Enregistrer ma copie') : on || !meta.id ? trad('Enregistrer') : trad('Enregistré'); }
     if (on && !meta.kept) { meta.kept = true; PYR.kv.setItem(META, JSON.stringify(Object.assign({}, meta, { dirty: true }))); }
   }
 
@@ -85,9 +85,9 @@
   function go(a) { leaving = true; location.href = a.href; }
 
   function ask(a) {
-    const h = PYR.dom.h, box = h('dialog', { class: 'question-trace', 'aria-label': 'Enregistrer ce parcours ?' }, h('p', null, 'Ce parcours a changé. Veux-tu l’enregistrer ?'),
-      h('div', null, h('button', { type: 'button', class: 'btn primary', onclick: async () => { box.close(); if (await save()) go(a); } }, 'Enregistrer'),
-        h('button', { type: 'button', class: 'btn', onclick: () => { box.close(); go(a); } }, 'Quitter sans enregistrer'), h('button', { type: 'button', class: 'btn ghost', onclick: () => box.close() }, 'Rester')));
+    const h = PYR.dom.h, box = h('dialog', { class: 'question-trace', 'aria-label': trad('Enregistrer ce parcours ?') }, h('p', null, trad('Ce parcours a changé. Veux-tu l’enregistrer ?')),
+      h('div', null, h('button', { type: 'button', class: 'btn primary', onclick: async () => { box.close(); if (await save()) go(a); } }, trad('Enregistrer')),
+        h('button', { type: 'button', class: 'btn', onclick: () => { box.close(); go(a); } }, trad('Quitter sans enregistrer')), h('button', { type: 'button', class: 'btn ghost', onclick: () => box.close() }, trad('Rester'))));
     box.addEventListener('close', () => box.remove());
     document.body.append(box);
     box.showModal();
@@ -97,8 +97,8 @@
   async function save() {
     const S = PYR.store, T = PYR.dom, r = S.state.route;
     if (busy) return false;
-    if (PYR.routeModel.pending) { T.toast('La route se calcule encore : réessaie dans un instant.', 'error'); return false; }
-    if (!S.profile || S.profile.length < MIN) { T.toast(S.profile ? `Trace au moins ${MIN} m.` : 'Aucun parcours à enregistrer', 'error'); return false; }
+    if (PYR.routeModel.pending) { T.toast(trad('La route se calcule encore : réessaie dans un instant.'), 'error'); return false; }
+    if (!S.profile || S.profile.length < MIN) { T.toast(S.profile ? trad`Trace au moins ${MIN} m.` : trad('Aucun parcours à enregistrer'), 'error'); return false; }
     busy = true;
     try {
       const own = mine(meta.id) ? meta.id : '', name = C.freeName('route', r.name.trim() || meta.name || L.defaultRouteName(), own), at = PYR.routeModel.stamp;
@@ -110,9 +110,9 @@
       links();
       if (PYR.routeModel.stamp === at) saved = sign();
       S.save(); S.emit('route-name'); touch();
-      T.toast(res.error ? `« ${name} » est enregistré. Dropbox : ${res.error}` : `« ${name} » est enregistré dans tes parcours.`, res.error ? 'error' : undefined);
+      T.toast(res.error ? trad`« ${name} » est enregistré. Dropbox : ${res.error}` : trad`« ${name} » est enregistré dans tes parcours.`, res.error ? 'error' : undefined);
       return true;
-    } catch (e) { T.toast('Le parcours n’a pas pu être enregistré.', 'error'); return false; } finally { busy = false; }
+    } catch (e) { T.toast(trad('Le parcours n’a pas pu être enregistré.'), 'error'); return false; } finally { busy = false; }
   }
 
   /** La page se recharge elle-même (import d'un parcours complet) : le brouillon continue. */

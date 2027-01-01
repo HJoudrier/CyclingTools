@@ -48,7 +48,7 @@
     const kind = t[0];
     let bytes = C.fromB64u(t.slice(1));
     if (kind === '1') bytes = await C.inflate(bytes);
-    else if (kind !== '0') throw new Error('Code non reconnu');
+    else if (kind !== '0') throw new Error(trad('Code non reconnu'));
     return JSON.parse(new TextDecoder().decode(bytes));
   };
 
@@ -115,7 +115,7 @@
         r.candidates.push({ priority: Number(t[3]) >>> 0, address: t[4], port: Number(t[5]) & 0xffff, type });
       }
     }
-    if (!r.ufrag || !r.pwd || !r.fingerprint) throw new Error('Description WebRTC incomplète');
+    if (!r.ufrag || !r.pwd || !r.fingerprint) throw new Error(trad('Description WebRTC incomplète'));
     return r;
   }
 
@@ -148,13 +148,13 @@
     u16(v) { this.b.push((v >> 8) & 0xff, v & 0xff); }
     u32(v) { this.b.push((v >>> 24) & 0xff, (v >>> 16) & 0xff, (v >>> 8) & 0xff, v & 0xff); }
     varint(v) { v = Math.max(0, Math.floor(v)); do { let x = v % 128; v = Math.floor(v / 128); if (v > 0) x |= 0x80; this.b.push(x); } while (v > 0); }
-    str(s) { const e = new TextEncoder().encode(s); if (e.length > 255) throw new Error('Chaîne trop longue'); this.u8(e.length); for (const x of e) this.b.push(x); }
+    str(s) { const e = new TextEncoder().encode(s); if (e.length > 255) throw new Error(trad('Chaîne trop longue')); this.u8(e.length); for (const x of e) this.b.push(x); }
     bytes(a) { for (const x of a) this.b.push(x & 0xff); }
     out() { return Uint8Array.from(this.b); }
   }
   class Reader {
     constructor(b) { this.b = b; this.i = 0; }
-    need(n) { if (this.i + n > this.b.length) throw new Error('Code tronqué'); }
+    need(n) { if (this.i + n > this.b.length) throw new Error(trad('Code tronqué')); }
     u8() { this.need(1); return this.b[this.i++]; }
     u16() { this.need(2); const v = (this.b[this.i] << 8) | this.b[this.i + 1]; this.i += 2; return v; }
     u32() { this.need(4); const v = ((this.b[this.i] << 24) | (this.b[this.i + 1] << 16) | (this.b[this.i + 2] << 8) | this.b[this.i + 3]) >>> 0; this.i += 4; return v; }
@@ -203,29 +203,29 @@
    */
   C.readCode = function (code) {
     const text = String(code || '').trim();
-    if (!text) throw new Error('Colle d\'abord le code reçu (il commence par « PYR. »).');
-    if (/#defi=/.test(text)) throw new Error('C\'est un lien de défi en différé : ouvre-le avec « Ouvrir un défi reçu ».');
+    if (!text) throw new Error(trad('Colle d\'abord le code reçu (il commence par « PYR. »).'));
+    if (/#defi=/.test(text)) throw new Error(trad('C\'est un lien de défi en différé : ouvre-le avec « Ouvrir un défi reçu ».'));
     try {
       const bytes = C.fromB64u(C.extractCode(text));
       if ((bytes[0] >> 4) === ROOM_VERSION) return parseRoom(bytes);
       const r = parseCode(bytes);
       return { type: r.kind, invite: r.invite, sdp: r.sdp };
     } catch (e) {
-      throw new Error('Code illisible : vérifie qu\'il a été copié en entier (il commence par « PYR. »).');
+      throw new Error(trad('Code illisible : vérifie qu\'il a été copié en entier (il commence par « PYR. »).'));
     }
   };
 
   /** Code d'offre ou de réponse → {kind, invite, sdp}. */
   C.codeToSdp = function (code) {
     const r = C.readCode(code);
-    if (r.type === 'room') throw new Error('C\'est un code de salle : il s\'utilise avec « Rejoindre une course ».');
+    if (r.type === 'room') throw new Error(trad('C\'est un code de salle : il s\'utilise avec « Rejoindre une course ».'));
     return { kind: r.type, invite: r.invite, sdp: r.sdp };
   };
 
   function parseCode(bytes) {
     const r = new Reader(bytes);
     const head = r.u8();
-    if ((head >> 4) !== 1) throw new Error('Version de code inconnue');
+    if ((head >> 4) !== 1) throw new Error(trad('Version de code inconnue'));
     const kind = (head >> 3) & 1 ? 'answer' : 'offer';
     const setup = SETUPS[(head >> 1) & 3] || 'actpass';
     const invite = r.u32();
@@ -280,7 +280,7 @@
     if (m) t = decodeURIComponent(m[1]);
     t = t.replace(/\s+/g, '');
     if (t.startsWith(PREFIX)) t = t.slice(PREFIX.length);
-    if (!/^[A-Za-z0-9_-]+$/.test(t)) throw new Error('Code invalide');
+    if (!/^[A-Za-z0-9_-]+$/.test(t)) throw new Error(trad('Code invalide'));
     return t;
   };
 
@@ -311,7 +311,7 @@
     const id = Uint8Array.from(r.bytes(ROOM_ID_BYTES));
     const key = Uint8Array.from(r.bytes(ROOM_KEY_BYTES));
     const relay = head & 1 ? r.str() : null;
-    if (relay && !/^https?:\/\/[^\s]+$/.test(relay)) throw new Error('Relais invalide');
+    if (relay && !/^https?:\/\/[^\s]+$/.test(relay)) throw new Error(trad('Relais invalide'));
     return { type: 'room', id, key, relay, topic: C.roomTopic(id) };
   }
 

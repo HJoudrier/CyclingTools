@@ -24,10 +24,10 @@
 
   const KINDS = {
     keirin: { name: 'Keirin', max: 6, laps: { court: 6 }, neutral: false },
-    points: { name: 'Course aux points', max: 24, laps: { court: 40, omnium: { m: 100, f: 80 }, champ: { m: 160, f: 100 } }, every: 10, neutral: true, gain: true },
+    points: { name: trad('Course aux points'), max: 24, laps: { court: 40, omnium: { m: 100, f: 80 }, champ: { m: 160, f: 100 } }, every: 10, neutral: true, gain: true },
     scratch: { name: 'Scratch', max: 24, laps: { court: 20, omnium: { m: 40, f: 30 }, champ: { m: 60, f: 40 } }, neutral: true, gain: true },
-    tempo: { name: 'Course tempo', max: 24, laps: { court: 20, omnium: { m: 40, f: 30 }, champ: { m: 40, f: 30 } }, neutral: true, gain: true },
-    elimination: { name: 'Élimination', max: 24, laps: {}, neutral: true },
+    tempo: { name: trad('Course tempo'), max: 24, laps: { court: 20, omnium: { m: 40, f: 30 }, champ: { m: 40, f: 30 } }, neutral: true, gain: true },
+    elimination: { name: trad('Élimination'), max: 24, laps: {}, neutral: true },
   };
   /** Tours d'une épreuve : length 'court', 'omnium' ou 'champ', sex, n (coureurs, pour l'élimination : deux tours par éliminé). */
   function lapsOf(kind, length, sex, n) {

@@ -90,7 +90,7 @@
       const src = await slot(() => shrink(page.thumbnail.source));
       return { src, page: `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(String(page.title).replace(/ /g, '_'))}`, lang };
     }
-    if (errors === LANGS.length) throw new Error('Wikipédia injoignable');       // hors ligne : on ne retient pas un « sans photo »
+    if (errors === LANGS.length) throw new Error(trad('Wikipédia injoignable'));       // hors ligne : on ne retient pas un « sans photo »
     return null;
   }
 
@@ -113,5 +113,5 @@
     return mem.get(key);
   }
 
-  PYR.proPhoto = { get, pick, searchUrl, W, H, credit: 'Photos : Wikipédia / Wikimedia Commons (licences libres, voir la page du coureur)' };
+  PYR.proPhoto = { get, pick, searchUrl, W, H, credit: trad('Photos : Wikipédia / Wikimedia Commons (licences libres, voir la page du coureur)') };
 })(globalThis.PYR = globalThis.PYR || {});

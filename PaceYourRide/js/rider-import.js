@@ -20,7 +20,7 @@
   // pause rendue au navigateur : MessageChannel plutôt que setTimeout(0), ralenti à 1 s dans un onglet en arrière-plan
   const tick = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
   const bytesOf = async (f) => new Uint8Array(await f.arrayBuffer());
-  const day = (ms) => (Number.isFinite(ms) ? new Date(ms).toLocaleDateString('fr-FR') : '?');
+  const day = (ms) => (Number.isFinite(ms) ? new Date(ms).toLocaleDateString(trad.locale) : '?');
 
   /** Sorties à lire (fichiers isolés, dossier, archives zip) et index de l'export Strava (activities.csv : type de chaque activité). */
   async function collect(files) {
@@ -57,22 +57,22 @@
 
   function progress(i, n, res) {
     $('#imp-bar').style.width = `${Math.round(100 * i / Math.max(1, n))}%`;
-    $('#imp-status').textContent = `Lecture : ${i} / ${n} fichiers — ${res.rides.length} sortie${res.rides.length > 1 ? 's' : ''} de vélo`
-      + `, dont ${res.rides.filter((r) => r.hasPower).length} avec puissance`;
+    $('#imp-status').textContent = trad`Lecture : ${i} / ${n} fichiers — ${res.rides.length} sortie${res.rides.length > 1 ? 's' : ''} de vélo`
+      + trad`, dont ${res.rides.filter((r) => r.hasPower).length} avec puissance`;
   }
 
   async function run(files) {
     if (busy || !files.length) return;
     setBusy(true);
     stop = false;
-    $('#imp-name').textContent = files.length === 1 ? files[0].name : `${files.length} fichiers`;
-    $('#imp-status').textContent = 'Recherche des sorties…';
+    $('#imp-name').textContent = files.length === 1 ? files[0].name : trad`${files.length} fichiers`;
+    $('#imp-status').textContent = trad('Recherche des sorties…');
     $('#imp-bar').style.width = '0%';
     try {
       const { sources, index, bad } = await collect(files);
       if (!sources.length) {
-        D.toast(bad.length ? `Archive illisible : ${bad[0].name} (${bad[0].msg}).`
-          : 'Aucune sortie trouvée : il faut des fichiers .fit, .gpx ou .tcx (éventuellement .gz), ou une archive zip qui en contient.', 'error', 7000);
+        D.toast(bad.length ? trad`Archive illisible : ${bad[0].name} (${bad[0].msg}).`
+          : trad('Aucune sortie trouvée : il faut des fichiers .fit, .gpx ou .tcx (éventuellement .gz), ou une archive zip qui en contient.'), 'error', 7000);
         return;
       }
       const res = { rides: [], errors: bad.slice(), other: 0, ebike: 0, total: sources.length, read: 0, stopped: false };
@@ -86,7 +86,7 @@
           try {
             let b = await s.read();
             if (Z.isGzip(b)) b = await Z.gunzip(b);
-            if (/\.fit(\.gz)?$/i.test(s.name) && !PYR.replay.isFit(b)) throw new Error('ce n\'est pas un fichier FIT');
+            if (/\.fit(\.gz)?$/i.test(s.name) && !PYR.replay.isFit(b)) throw new Error(trad('ce n\'est pas un fichier FIT'));
             const ride = H.analyze(PYR.replay.load(b, { anyPos: true }), { type: meta && meta.type, name: meta && meta.name, file: s.name });
             if (ride.sport === 'other' || ride.sport === 'ebike') res[ride.sport]++;
             else res.rides.push(ride);
@@ -100,7 +100,7 @@
       show(true);
       $('#imp-result').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (e) {
-      D.toast('Import impossible : ' + e.message, 'error');
+      D.toast(trad('Import impossible : ') + e.message, 'error');
     } finally {
       setBusy(false);
     }
@@ -128,11 +128,11 @@
   }
 
   const relCell = (rl) => (rl
-    ? h('td', { class: 'imp-rel' }, h('b', { class: 'rel rel-' + rl.level }, rl.level), h('small', null, rl.why))
+    ? h('td', { class: 'imp-rel' }, h('b', { class: 'rel rel-' + rl.level }, trad(rl.level, 'fiabilité')), h('small', null, rl.why))
     : h('td', { class: 'imp-rel' }, h('span', { class: 'hint' }, '–')));
 
   function check(key, label, enabled) {
-    const cb = h('input', { type: 'checkbox', 'data-key': key, 'aria-label': 'Appliquer : ' + label });
+    const cb = h('input', { type: 'checkbox', 'data-key': key, 'aria-label': trad('Appliquer : ') + label });
     cb.checked = enabled && !!checked.get(key);
     cb.disabled = !enabled;
     cb.addEventListener('change', () => { checked.set(key, cb.checked); syncChecks(); });
@@ -150,7 +150,7 @@
     all.disabled = !recs.length;
     const total = n + (checked.get('cp') ? 2 : 0) + ['hrMax', 'vo2max'].filter((k) => checked.get(k)).length;
     $('#imp-apply').disabled = !total;
-    $('#imp-apply').textContent = total ? `Appliquer la sélection (${total})` : 'Appliquer la sélection';
+    $('#imp-apply').textContent = total ? trad`Appliquer la sélection (${total})` : trad('Appliquer la sélection');
   }
 
   function render() {
@@ -161,46 +161,46 @@
     // synthèse
     const st = $('#imp-summary');
     D.clear(st);
-    st.appendChild(D.stat('Sorties de vélo', `${a.nRides}`, data.rides.length !== a.nRides ? `sur ${data.rides.length}` : ''));
-    st.appendChild(D.stat('Avec puissance', `${a.nPower}`));
-    st.appendChild(D.stat('Avec FC', `${a.nHr}`));
-    st.appendChild(D.stat('Période', a.nRides ? `${day(a.fromMs)} – ${day(a.toMs)}` : '–'));
+    st.appendChild(D.stat(trad('Sorties de vélo'), `${a.nRides}`, data.rides.length !== a.nRides ? trad`sur ${data.rides.length}` : ''));
+    st.appendChild(D.stat(trad('Avec puissance'), `${a.nPower}`));
+    st.appendChild(D.stat(trad('Avec FC'), `${a.nHr}`));
+    st.appendChild(D.stat(trad('Période'), a.nRides ? `${day(a.fromMs)} – ${day(a.toMs)}` : '–'));
 
     // remarques
     const ul = $('#imp-warnings');
     D.clear(ul);
     const li = (t) => ul.appendChild(h('li', null, t));
-    if (data.stopped) li(`Lecture arrêtée : ${data.read} fichiers lus sur ${data.total} (les plus récents d'abord).`);
-    if (data.other) li(`${data.other} activité${data.other > 1 ? 's' : ''} d'autres sports écartée${data.other > 1 ? 's' : ''} (course à pied, marche, natation…).`);
-    if (data.ebike) li(`${data.ebike} sortie${data.ebike > 1 ? 's' : ''} à assistance électrique écartée${data.ebike > 1 ? 's' : ''}.`);
+    if (data.stopped) li(trad`Lecture arrêtée : ${data.read} fichiers lus sur ${data.total} (les plus récents d'abord).`);
+    if (data.other) li(trad`${data.other} activité${data.other > 1 ? 's' : ''} d'autres sports écartée${data.other > 1 ? 's' : ''} (course à pied, marche, natation…).`);
+    if (data.ebike) li(trad`${data.ebike} sortie${data.ebike > 1 ? 's' : ''} à assistance électrique écartée${data.ebike > 1 ? 's' : ''}.`);
     if (data.errors.length) {
-      const ex = data.errors.slice(0, 3).map((e) => `${H.baseName(e.name)} (${e.msg})`).join(' ; ');
-      li(`${data.errors.length} fichier${data.errors.length > 1 ? 's' : ''} illisible${data.errors.length > 1 ? 's' : ''} : ${ex}${data.errors.length > 3 ? '…' : ''}`);
+      const ex = data.errors.slice(0, 3).map((e) => `${H.baseName(e.name)} (${e.msg})`).join(trad(' ; '));
+      li(trad`${data.errors.length} fichier${data.errors.length > 1 ? 's' : ''} illisible${data.errors.length > 1 ? 's' : ''} : ${ex}${data.errors.length > 3 ? '…' : ''}`);
     }
     let spikes = 0, hrBad = 0;
     for (const x of a.rides) { spikes += x.spikes; hrBad += x.hrDropped; }
-    if (spikes || hrBad) li(`Artefacts écartés sur la période : ${spikes} s de puissance (pics isolés, valeurs de plus de 2 500 W), ${hrBad} s de fréquence cardiaque (hors de 30–230 bpm, sauts de plus de 20 bpm/s).`);
-    if (!a.nRides) li('Aucune sortie de vélo sur la période : élargis-la.');
-    else if (!a.nPower) li('Aucune sortie avec puissance sur la période : pas de courbe de puissance (élargis la période ?).');
+    if (spikes || hrBad) li(trad`Artefacts écartés sur la période : ${spikes} s de puissance (pics isolés, valeurs de plus de 2 500 W), ${hrBad} s de fréquence cardiaque (hors de 30–230 bpm, sauts de plus de 20 bpm/s).`);
+    if (!a.nRides) li(trad('Aucune sortie de vélo sur la période : élargis-la.'));
+    else if (!a.nPower) li(trad('Aucune sortie avec puissance sur la période : pas de courbe de puissance (élargis la période ?).'));
 
     // paramètres
     const fit = a.fit;
     const tb = $('#imp-params tbody');
     D.clear(tb);
-    const est = (src) => (src === 'saisie' ? '' : ' (estimée)');
+    const est = (src) => (src === 'saisie' ? '' : trad(' (estimée)'));
     const row = (key, label, value, cur, rl) => tb.appendChild(h('tr', null,
       h('td', null, check(key, label, value !== null)), h('td', null, label), h('td', { class: 'num' }, value === null ? '–' : value),
       h('td', { class: 'num cur' }, cur), relCell(rl)));
-    row('cp', 'CP2 (puissance critique)', fit ? `${U.fmt(fit.cp, 0)} W` : null, `${U.fmt(ath.cp, 0)} W${est(ath.cpSource)}`, a.rel.cp);
-    row('cp', 'W′ (avec CP2)', fit ? `${U.fmt(fit.wPrime / 1000, 1)} kJ` : null, `${U.fmt(ath.w0 / 1000, 1)} kJ${est(ath.w0Source)}`, a.rel.wPrime);
-    row('rec:1', 'Pmax (record 1 s)', a.pmax > 0 ? `${U.fmt(a.pmax, 0)} W` : null,
+    row('cp', trad('CP2 (puissance critique)'), fit ? `${U.fmt(fit.cp, 0)} W` : null, `${U.fmt(ath.cp, 0)} W${est(ath.cpSource)}`, a.rel.cp);
+    row('cp', trad('W′ (avec CP2)'), fit ? `${U.fmt(fit.wPrime / 1000, 1)} kJ` : null, `${U.fmt(ath.w0 / 1000, 1)} kJ${est(ath.w0Source)}`, a.rel.wPrime);
+    row('rec:1', trad('Pmax (record 1 s)'), a.pmax > 0 ? `${U.fmt(a.pmax, 0)} W` : null,
       `${U.fmt(ath.pmax, 0)} W${est(ath.pmaxSource === 'saisie' || Number(r.records[1]) > 0 ? 'saisie' : '')}`, a.rel.pmax);
-    row('hrMax', 'FC maximale', a.hr ? `${a.hr.value} bpm` : null, `${U.fmt(card.values.hrMax, 0)} bpm${est(card.src.hrMax)}`, a.rel.hrMax);
+    row('hrMax', trad('FC maximale'), a.hr ? `${a.hr.value} bpm` : null, `${U.fmt(card.values.hrMax, 0)} bpm${est(card.src.hrMax)}`, a.rel.hrMax);
     row('vo2max', 'VO₂max', a.vo2max > 0 ? `${U.fmt(a.vo2max, 1)} mL/min/kg` : null,
       `${U.fmt(card.values.vo2max, 1)} mL/min/kg${est(card.src.vo2max)}`, a.rel.vo2max);
     $('#imp-model').textContent = fit
-      ? `Modèle de Morton ajusté sur l'enveloppe de 1 s à 20 min : CP2 ${U.fmt(fit.cp, 0)} W, W′ ${U.fmt(fit.wPrime / 1000, 1)} kJ, Pmax du modèle ${U.fmt(fit.pmax, 0)} W (écart moyen ${U.fmt(fit.rms * 100, 1)} %). La Pmax retenue est ta meilleure seconde, artefacts écartés. VO₂max pour ${U.fmt(w, 1)} kg.`
-      : 'Pas assez de durées avec puissance pour ajuster le modèle de Morton (il faut des sorties avec puissance de plus de 2 min).';
+      ? trad`Modèle de Morton ajusté sur l'enveloppe de 1 s à 20 min : CP2 ${U.fmt(fit.cp, 0)} W, W′ ${U.fmt(fit.wPrime / 1000, 1)} kJ, Pmax du modèle ${U.fmt(fit.pmax, 0)} W (écart moyen ${U.fmt(fit.rms * 100, 1)} %). La Pmax retenue est ta meilleure seconde, artefacts écartés. VO₂max pour ${U.fmt(w, 1)} kg.`
+      : trad('Pas assez de durées avec puissance pour ajuster le modèle de Morton (il faut des sorties avec puissance de plus de 2 min).');
 
     // records
     const rb = $('#imp-records tbody');
@@ -227,7 +227,7 @@
       chart.setData({
         durations: Pz.DURATIONS, user: Pz.DURATIONS.map((d, i) => (a.env[i] > 0 ? a.env[i] : null)), curve: curve.fn,
         cp: fit ? fit.cp : curve.fn(1200), pmax: fit ? fit.pmax : 0, w0: fit ? fit.wPrime : 0, ftp: fit ? fit.cp : curve.fn(3600), weight: w,
-        labels: { dot: 'Meilleure sortie', line: 'Enveloppe', model: 'Morton (CP2, W′, Pmax)', rec: 'meilleure sortie', est: 'interpolé', modelTip: 'modèle de Morton' },
+        labels: { dot: trad('Meilleure sortie'), line: trad('Enveloppe'), model: 'Morton (CP2, W′, Pmax)', rec: trad('meilleure sortie'), est: trad('interpolé'), modelTip: trad('modèle de Morton') },
       });
     }
   }
@@ -243,20 +243,20 @@
     if (checked.get('cp') && agg.fit) {
       r.cp = Math.round(agg.fit.cp);
       r.wPrime = +(agg.fit.wPrime / 1000).toFixed(1);
-      done.push(`CP2 ${r.cp} W et W′ ${U.fmt(r.wPrime, 1)} kJ`);
+      done.push(trad`CP2 ${r.cp} W et W′ ${U.fmt(r.wPrime, 1)} kJ`);
     }
     if (!r.physio || typeof r.physio !== 'object') r.physio = {};
     const F = PYR.metabo.FIELD;
-    if (checked.get('hrMax') && agg.hr) { r.physio.hrMax = U.clamp(agg.hr.value, F.hrMax.min, F.hrMax.max); done.push(`FC max ${r.physio.hrMax} bpm`); }
+    if (checked.get('hrMax') && agg.hr) { r.physio.hrMax = U.clamp(agg.hr.value, F.hrMax.min, F.hrMax.max); done.push(trad`FC max ${r.physio.hrMax} bpm`); }
     if (checked.get('vo2max') && agg.vo2max > 0) {
       r.physio.vo2max = U.clamp(Math.round(agg.vo2max * 2) / 2, F.vo2max.min, F.vo2max.max);
       done.push(`VO₂max ${U.fmt(r.physio.vo2max, 1)} mL/min/kg`);
     }
-    if (!done.length) { D.toast('Rien n\'est coché.', 'error'); return; }
+    if (!done.length) { D.toast(trad('Rien n\'est coché.'), 'error'); return; }
     store.emit('rider', { path: 'rider.records' });
     store.save();
     PYR.app.refreshBindings();
-    D.toast(`Appliqué à l'athlète : ${done.join(', ')}.`);
+    D.toast(trad`Appliqué à l'athlète : ${done.join(', ')}.`);
   }
 
   PYR.riderImport = {

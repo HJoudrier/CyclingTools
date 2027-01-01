@@ -2,6 +2,7 @@
 /* Virtual Ride 3D Réaliste — la piste du vélodrome : lattes de pin vernies dans le sens de la course, lignes et marques peintes, côte d'azur, zone de
    sécurité, plateau du centre, balustrade et ses panneaux. La forme vient du moteur de course (Commun/js/engine/velodrome.js) : ce que l'on voit est
    exactement ce que l'on roule. Repère : s le long de la ligne noire, h mètres de planches depuis la corde. */
+import { trad } from './langue.js';
 import * as THREE from 'three';
 
 const T = () => globalThis.PYR.velodrome;
@@ -123,7 +124,7 @@ export function fit(g, t, x, y, size, max, color, weight = 900, align = 'center'
   g.save(); g.translate(x, y); g.scale(k, 1); g.fillText(t, 0, 0); g.restore();
 }
 
-const BOARDS = [['WATTLAS', '#0f2f86', '#ffffff'], ['LE VÉLODROME', '#f4c31a', '#15161a'], ['ALLEZ !', '#d3122a', '#ffffff'], ['WATTLAS', '#ffffff', '#0f2f86'], ['TOUS EN PISTE', '#12b3a4', '#07203f'], ['LA GRANDE SALLE', '#17181d', '#f4c31a'], ['PLUS HAUT · PLUS VITE', '#1f6fe0', '#ffffff'], ['WATTLAS', '#f4c31a', '#0f2f86']];
+const BOARDS = [['WATTLAS', '#0f2f86', '#ffffff'], [trad('LE VÉLODROME'), '#f4c31a', '#15161a'], ['ALLEZ !', '#d3122a', '#ffffff'], ['WATTLAS', '#ffffff', '#0f2f86'], [trad('TOUS EN PISTE'), '#12b3a4', '#07203f'], [trad('LA GRANDE SALLE'), '#17181d', '#f4c31a'], [trad('PLUS HAUT · PLUS VITE'), '#1f6fe0', '#ffffff'], ['WATTLAS', '#f4c31a', '#0f2f86']];
 
 /** Toute la piste : un groupe à poser dans la scène ; lod : 0 téléphone, 1 portable, 2 au-delà. */
 export function buildTrack(engine, lod, contact) {

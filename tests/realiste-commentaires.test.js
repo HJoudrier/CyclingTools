@@ -1,6 +1,7 @@
 /* Commentateurs et sons enregistrés du monde 3D : ce qui est annoncé correspond à la course, chaque réplique a son fichier.
    node --test tests/realiste-commentaires.test.js */
 'use strict';
+require('../Commun/js/core/langue.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -291,8 +292,9 @@ test('commentaires : la cabine ne coupe la parole que pour l\'important, oublie 
 test('commentaires : six voix, toutes les clés existent, et chaque réplique a son enregistrement (sinon : tools/voix.py)', async () => {
   const { SCENES, allLines, valuesOf, loadCulture, loadRiders, loadCoach } = await imp('commentary-lines.js'); await loadCulture(); await loadRiders(); await loadCoach(); const L = allLines(), dir = path.join(MONDE, 'sons', 'voix');
   assert.deepEqual([...new Set(L.map((l) => l.voice))].sort(), ['consultante', 'directeur', 'equipiere', 'meneur', 'moto', 'savant']);
-  assert.deepEqual(fs.readdirSync(dir).sort(), L.map((l) => l.id + '.mp3').sort());
-  for (const f of fs.readdirSync(dir)) assert.ok(fs.statSync(path.join(dir, f)).size > 3000, f);
+  const voix = fs.readdirSync(dir).filter((f) => f.endsWith('.mp3'));
+  assert.deepEqual(voix.sort(), L.map((l) => l.id + '.mp3').sort());
+  for (const f of voix) assert.ok(fs.statSync(path.join(dir, f)).size > 3000, f);
   // clés écrites en toutes lettres dans le lecteur de course
   const src = ['commentary-core.js', 'commentary-course.js', 'commentary-piste.js'].map((f) => fs.readFileSync(path.join(MONDE, 'js', f), 'utf8')).join('\n');
   for (const [, k] of src.matchAll(/'((?:depart|attaque|ecart|repris|seul|cassure|col|sprint|ravito|paves|gravier|mi|km|flamme|final|arrivee|joueur|calme|arret|chute|pente|film|piste|vent|eclaircie|annonce|programme|montee|descente|secteur|reste)(?:\.[a-z0-9]+)*)'/g)) assert.ok(SCENES[k] || valuesOf(k).length || /^(attaque|km|sprint|col|chute|arrivee|joueur|ecart|final|secteur|programme|montee|descente|piste\.(omnium|regle|tours|cloche|pays|reste|calme|joueur))$/.test(k), k);

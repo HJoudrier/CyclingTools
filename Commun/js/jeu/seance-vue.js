@@ -25,7 +25,7 @@
     const T = Se.duration(w), H = o.height || 100, top = topOf(w), W = 1000;
     const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', class: 'sv' });
     if (o.label === false) svg.setAttribute('aria-hidden', 'true');
-    else { svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', o.label || `${w.name} : ${w.blocks.map(Se.describe).join(' ; ')}`); }
+    else { svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', o.label || trad`${w.name} : ${w.blocks.map(Se.describe).join(trad(' ; '))}`); }
     const y = (p) => H - Math.min(1, p / top) * H, gap = T > 0 ? Math.min(1.6, W / Math.max(1, Se.steps(w).length) * 0.12) : 0;
     const thin = [];                                   // un sprint de quelques secondes reste visible : largeur minimale, dessiné par-dessus ses voisins
     Se.steps(w).forEach((x, i) => {

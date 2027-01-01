@@ -24,13 +24,13 @@
   /** Image choisie par l'utilisateur → adresse data: carrée (recadrée au centre, redimensionnée à SIZE px). */
   function fromFile(file) {
     return new Promise((resolve, reject) => {
-      if (!file || !/^image\//.test(file.type || '')) return reject(new Error('Ce fichier n\'est pas une image.'));
-      if (file.size > MAX_FILE) return reject(new Error('Image trop lourde (25 Mo au plus).'));
+      if (!file || !/^image\//.test(file.type || '')) return reject(new Error(trad('Ce fichier n\'est pas une image.')));
+      if (file.size > MAX_FILE) return reject(new Error(trad('Image trop lourde (25 Mo au plus).')));
       const url = URL.createObjectURL(file), img = new Image();
       img.onload = () => {
         try {
           const w = img.naturalWidth, hgt = img.naturalHeight, side = Math.min(w, hgt);
-          if (!side) throw new Error('Image vide.');
+          if (!side) throw new Error(trad('Image vide.'));
           const cv = document.createElement('canvas');
           cv.width = cv.height = SIZE;
           const ctx = cv.getContext('2d');
@@ -40,11 +40,11 @@
           let out = cv.toDataURL('image/jpeg', 0.85);
           if (out.length > MAX_LEN) out = cv.toDataURL('image/jpeg', 0.6);
           const ok = clean(out);
-          if (!ok) throw new Error('Image illisible.');
+          if (!ok) throw new Error(trad('Image illisible.'));
           resolve(ok);
         } catch (e) { reject(e); } finally { URL.revokeObjectURL(url); }
       };
-      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Image illisible (formats acceptés : JPEG, PNG, WebP…).')); };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error(trad('Image illisible (formats acceptés : JPEG, PNG, WebP…).'))); };
       img.src = url;
     });
   }

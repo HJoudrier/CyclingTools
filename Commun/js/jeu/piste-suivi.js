@@ -7,33 +7,33 @@
   const V = PYR.velodrome, L = V.L, R = PYR.pisteRegles, C = PYR.pisteCourse;
   const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
   const nb = (n, one, many) => `${n} ${n > 1 ? many || one + 's' : one}`;
-  const ORD = (n, f) => `${n}${n === 1 ? (f ? 're' : 'er') : 'e'}`;
+  const ORD = (n, f) => n + trad.rang(n, f);
 
   const lead = (race) => { let b = null; for (const r of race.riders) if (R.racing(r) && (!b || r.d > b.d)) b = r; return b; };
   /** Mètres de la tête de course jusqu'à la fin du tour n. */
   const toLap = (race, n) => { const a = lead(race); return a ? n * L - a.d : 0; };
   /** Nom court : le nom de famille ; « toi » pour le joueur (cap : en tête de phrase). */
-  function short(r, cap) { if (!r) return ''; if (r.human) return cap ? 'Toi' : 'toi'; const w = String(r.name).split(' '); return w.length > 1 ? w.slice(1).join(' ') : w[0]; }
+  function short(r, cap) { if (!r) return ''; if (r.human) return cap ? trad('Toi') : trad('toi'); const w = String(r.name).split(' '); return w.length > 1 ? w.slice(1).join(' ') : w[0]; }
 
   /* ---------- le tableau ---------- */
 
   /** {title, lap, laps, left, next, bell} : le tour en cours et ce qui vient. */
   function board(race) {
     const Q = race.rules, lap = Math.max(0, Q.lap), left = Math.max(0, Q.laps - lap), K = R.KINDS[Q.kind], o = { title: K.name, lap: Math.min(Q.laps, lap + 1), laps: Q.laps, left, bell: false, next: '' };
-    if (race.over) { o.next = 'Course terminée'; o.left = 0; return o; }
-    if (!Q.started && Q.kind !== 'keirin') { o.lap = 0; o.next = 'Tour lancé, départ à la ligne'; return o; }
-    if (!Number.isNaN(Q.tWin)) { o.left = 0; o.next = 'Arrivée'; return o; }
+    if (race.over) { o.next = trad('Course terminée'); o.left = 0; return o; }
+    if (!Q.started && Q.kind !== 'keirin') { o.lap = 0; o.next = trad('Tour lancé, départ à la ligne'); return o; }
+    if (!Number.isNaN(Q.tWin)) { o.left = 0; o.next = trad('Arrivée'); return o; }
     o.bell = left === 1;
     if (Q.kind === 'keirin') {
       const D = race.derny, n = D && D.on ? Math.max(1, Math.ceil((R.DERNY.laps * L - D.s) / L)) : 0;
-      o.next = n ? `Derny à ${Math.round(D.v * 3.6)} km/h, il sort dans ${nb(n, 'tour')}` : left === 1 ? 'Dernier tour' : `Encore ${nb(left, 'tour')}`;
+      o.next = n ? trad`Derny à ${Math.round(D.v * 3.6)} km/h, il sort dans ${nb(n, trad('tour'))}` : left === 1 ? trad('Dernier tour') : trad`Encore ${nb(left, trad('tour'))}`;
     } else if (Q.kind === 'elimination') {
-      const n = Q.elim - lap; o.lap = lap + 1; o.next = Q.left === 2 ? (n <= 1 ? 'Dernier tour' : 'Finale à deux') : n <= 1 ? 'Le dernier sort à ce passage' : `Élimination dans ${nb(n, 'tour')}`;
+      const n = Q.elim - lap; o.lap = lap + 1; o.next = Q.left === 2 ? (n <= 1 ? trad('Dernier tour') : trad('Finale à deux')) : n <= 1 ? trad('Le dernier sort à ce passage') : trad`Élimination dans ${nb(n, trad('tour'))}`;
       o.bell = n === 1; o.left = Math.max(0, 2 * (Q.left - 1) - (2 - n)); o.laps = lap + o.left;
     } else if (Q.kind === 'points') {
-      const n = R.nextSprint(Q) - lap, last = R.nextSprint(Q) === Q.laps; o.next = n <= 1 ? (last ? 'Dernier sprint, points doublés' : 'Sprint à ce passage') : `Sprint dans ${nb(n, 'tour')}`; o.bell = n === 1;
-    } else if (Q.kind === 'tempo') o.next = left === 1 ? 'Dernier tour' : lap < 4 ? `Points dans ${nb(5 - lap, 'tour')}` : 'Un point à chaque tour';
-    else o.next = left === 1 ? 'Dernier tour' : `Encore ${nb(left, 'tour')}`;
+      const n = R.nextSprint(Q) - lap, last = R.nextSprint(Q) === Q.laps; o.next = n <= 1 ? (last ? trad('Dernier sprint, points doublés') : trad('Sprint à ce passage')) : trad`Sprint dans ${nb(n, trad('tour'))}`; o.bell = n === 1;
+    } else if (Q.kind === 'tempo') o.next = left === 1 ? trad('Dernier tour') : lap < 4 ? trad`Points dans ${nb(5 - lap, trad('tour'))}` : trad('Un point à chaque tour');
+    else o.next = left === 1 ? trad('Dernier tour') : trad`Encore ${nb(left, trad('tour'))}`;
     return o;
   }
 
@@ -43,15 +43,15 @@
   function calm(race, me, attack) {
     const Q = race.rules;
     if (race.over || !me || !R.racing(me)) return '';
-    if (Q.kind === 'keirin') return !race.derny.on || race.derny.s > R.DERNY.laps * L - 60 ? 'le derny sort' : '';
+    if (Q.kind === 'keirin') return !race.derny.on || race.derny.s > R.DERNY.laps * L - 60 ? trad('le derny sort') : '';
     if (!Q.started) return '';
     if (Q.kind === 'elimination') {
       if (Q.left <= 4) return 'finale';
       const order = R.active(race).sort((a, b) => b.d - a.d);
-      return toLap(race, Q.elim) < 1.1 * L && order.indexOf(me) >= order.length - 5 ? 'élimination' : '';
+      return toLap(race, Q.elim) < 1.1 * L && order.indexOf(me) >= order.length - 5 ? trad('élimination') : '';
     }
     const n = Q.kind === 'points' ? R.nextSprint(Q) : Q.laps;
-    if (toLap(race, n) < 2 * L) return n === Q.laps ? 'arrivée' : 'sprint';
+    if (toLap(race, n) < 2 * L) return n === Q.laps ? trad('arrivée') : 'sprint';
     return race.t - attack < 8 ? 'attaque' : '';
   }
 
@@ -85,7 +85,7 @@
     const Q = race.rules, pts = Q.kind === 'points' || Q.kind === 'tempo';
     return R.standing(race).map((r, i) => ({ r, rank: i + 1, pts: pts ? r.pts : null, laps: Q.gain ? r.taken - r.lost : 0 }));
   }
-  const lapsText = (n) => (n ? `${n > 0 ? '+' : '−'}${nb(Math.abs(n), 'tour')}` : '');
+  const lapsText = (n) => (n ? `${n > 0 ? '+' : '−'}${nb(Math.abs(n), trad('tour'))}` : '');
 
   /* ---------- commentateurs ---------- */
 
@@ -114,22 +114,22 @@
   /** Ce que dit un évènement : {text, sub, kind ('' | 'fort')}, ou null. */
   function say(race, e, me) {
     const by = (id) => race.riders.find((r) => r.id === id), Q = race.rules, fem = (r) => r && r.sex === 'f';
-    if (e.type === 'depart') return { text: 'Départ !', sub: Q.kind === 'elimination' ? 'Tous les deux tours, le dernier sort' : nb(Q.laps, 'tour'), kind: 'fort' };
-    if (e.type === 'derny') return { text: 'Le derny sort', sub: 'Trois tours, tout est permis', kind: 'fort' };
-    if (e.type === 'cloche') return e.why === 'dernier' ? { text: 'La cloche : dernier tour !', sub: '', kind: 'fort' } : e.why === 'sprint' ? { text: 'La cloche : sprint au prochain passage', sub: '', kind: 'fort' }
-      : me && R.racing(me) && inTail(race, me) ? { text: 'Tu es en queue : remonte !', sub: 'Le dernier sort au prochain passage', kind: 'fort' } : me && R.racing(me) ? { text: 'La cloche : le dernier sort au prochain passage', sub: '', kind: '' } : null;
+    if (e.type === 'depart') return { text: trad('Départ !'), sub: Q.kind === 'elimination' ? trad('Tous les deux tours, le dernier sort') : nb(Q.laps, trad('tour')), kind: 'fort' };
+    if (e.type === 'derny') return { text: trad('Le derny sort'), sub: trad('Trois tours, tout est permis'), kind: 'fort' };
+    if (e.type === 'cloche') return e.why === 'dernier' ? { text: trad('La cloche : dernier tour !'), sub: '', kind: 'fort' } : e.why === 'sprint' ? { text: trad('La cloche : sprint au prochain passage'), sub: '', kind: 'fort' }
+      : me && R.racing(me) && inTail(race, me) ? { text: trad('Tu es en queue : remonte !'), sub: trad('Le dernier sort au prochain passage'), kind: 'fort' } : me && R.racing(me) ? { text: trad('La cloche : le dernier sort au prochain passage'), sub: '', kind: '' } : null;
     if (e.type === 'sprint') {
-      if (Q.kind === 'tempo') return me && e.order[0] === me.id ? { text: 'Un point pour toi', sub: `${me.pts} au total`, kind: '' } : null;
+      if (Q.kind === 'tempo') return me && e.order[0] === me.id ? { text: trad('Un point pour toi'), sub: trad`${me.pts} au total`, kind: '' } : null;
       const t = e.order.slice(0, e.pts.length).map((id, i) => `${short(by(id))} ${e.pts[i]}`).join(', ');
       return { text: `Sprint ${e.n}`, sub: t, kind: '' };
     }
-    if (e.type === 'tour-pris') { const r = by(e.id); return r === me ? { text: 'Tu prends un tour !', sub: Q.kind === 'scratch' ? '' : '+20 points', kind: 'fort' } : { text: `${short(r, true)} prend un tour`, sub: '', kind: '' }; }
-    if (e.type === 'tour-perdu') { const r = by(e.id); return r === me ? { text: 'Tu perds un tour', sub: Q.kind === 'scratch' ? '' : '−20 points', kind: 'fort' } : null; }
-    if (e.type === 'elimination') { const r = by(e.id), f = fem(r); return r === me ? { text: `Tu es éliminé${f ? 'e' : ''}`, sub: `${ORD(r.out.place, f)} de la course`, kind: 'fort' } : { text: `${short(r, true)} est éliminé${f ? 'e' : ''}`, sub: `${e.left} en course`, kind: '' }; }
-    if (e.type === 'sortie' && e.why === 'tours') return by(e.id) === me ? { text: 'Trois tours perdus : ta course s’arrête', sub: '', kind: 'fort' } : null;
-    if (e.type === 'attaque') { const r = by(e.id); return r && r !== me && me && R.racing(me) ? { text: `${short(r, true)} attaque`, sub: '', kind: '' } : null; }
-    if (e.type === 'arrivee' && me && e.id === me.id) return { text: `Tu passes la ligne ${ORD(e.rank, fem(me))}`, sub: '', kind: '' };
-    if (e.type === 'arrivee' && e.rank === 1) return { text: `${by(e.id).name} passe la ligne en tête`, sub: '', kind: '' };
+    if (e.type === 'tour-pris') { const r = by(e.id); return r === me ? { text: trad('Tu prends un tour !'), sub: Q.kind === 'scratch' ? '' : '+20 points', kind: 'fort' } : { text: trad`${short(r, true)} prend un tour`, sub: '', kind: '' }; }
+    if (e.type === 'tour-perdu') { const r = by(e.id); return r === me ? { text: trad('Tu perds un tour'), sub: Q.kind === 'scratch' ? '' : '−20 points', kind: 'fort' } : null; }
+    if (e.type === 'elimination') { const r = by(e.id), f = fem(r); return r === me ? { text: trad`Tu es éliminé${f ? 'e' : ''}`, sub: trad`${ORD(r.out.place, f)} de la course`, kind: 'fort' } : { text: trad`${short(r, true)} est éliminé${f ? 'e' : ''}`, sub: trad`${e.left} en course`, kind: '' }; }
+    if (e.type === 'sortie' && e.why === 'tours') return by(e.id) === me ? { text: trad('Trois tours perdus : ta course s’arrête'), sub: '', kind: 'fort' } : null;
+    if (e.type === 'attaque') { const r = by(e.id); return r && r !== me && me && R.racing(me) ? { text: trad`${short(r, true)} attaque`, sub: '', kind: '' } : null; }
+    if (e.type === 'arrivee' && me && e.id === me.id) return { text: trad`Tu passes la ligne ${ORD(e.rank, fem(me))}`, sub: '', kind: '' };
+    if (e.type === 'arrivee' && e.rank === 1) return { text: trad`${by(e.id).name} passe la ligne en tête`, sub: '', kind: '' };
     return null;
   }
 

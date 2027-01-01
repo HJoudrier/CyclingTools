@@ -156,7 +156,7 @@
     const cpLoss = 0.06 * Math.pow(rnd(), 1.6);
     const wLoss = 0.12 * Math.pow(rnd(), 1.6);
     const score = cpLoss + wLoss / 3;
-    const label = score < 0.01 ? 'excellente' : score < 0.025 ? 'bonne' : score < 0.04 ? 'moyenne' : 'jour sans';
+    const label = score < 0.01 ? trad('excellente') : score < 0.025 ? trad('bonne') : score < 0.04 ? trad('moyenne') : trad('jour sans');
     return { cpK: 1 - cpLoss, wK: 1 - wLoss, label };
   }
 
@@ -187,30 +187,30 @@
    * jeu : 50 / 20 / 5 %), pas des seuils publiés : la littérature définit W′bal = 0 comme l'épuisement, sans graduer ce qui précède.
    */
   const WBAL_LEVELS = [
-    { frac: 0.5, label: 'fatigue modérée' },
-    { frac: 0.2, label: 'fatigue sévère' },
-    { frac: 0.05, label: 'épuisement imminent' },
-    { frac: 0, label: 'épuisement' },
+    { frac: 0.5, label: trad('fatigue modérée') },
+    { frac: 0.2, label: trad('fatigue sévère') },
+    { frac: 0.05, label: trad('épuisement imminent') },
+    { frac: 0, label: trad('épuisement') },
   ];
 
   /** État de fatigue pour une fraction de W′ restant (négative : le profil de l'athlète est dépassé). */
   function wbalState(frac) {
-    if (frac < 0) return 'au-delà des capacités';
-    if (frac < 0.05) return 'épuisement imminent';
-    if (frac < 0.2) return 'fatigue sévère';
-    if (frac < 0.5) return 'fatigue modérée';
-    return 'réserve confortable';
+    if (frac < 0) return trad('au-delà des capacités');
+    if (frac < 0.05) return trad('épuisement imminent');
+    if (frac < 0.2) return trad('fatigue sévère');
+    if (frac < 0.5) return trad('fatigue modérée');
+    return trad('réserve confortable');
   }
 
   /** Zones de puissance (Coggan) en fraction de FTP. */
   const ZONES = [
-    { id: 'Z1', label: 'Récupération', max: 0.55 },
+    { id: 'Z1', label: trad('Récupération'), max: 0.55 },
     { id: 'Z2', label: 'Endurance', max: 0.75 },
     { id: 'Z3', label: 'Tempo', max: 0.90 },
-    { id: 'Z4', label: 'Seuil', max: 1.05 },
-    { id: 'Z5', label: 'PMA', max: 1.20 },
-    { id: 'Z6', label: 'Anaérobie', max: 1.50 },
-    { id: 'Z7', label: 'Neuromusculaire', max: Infinity },
+    { id: 'Z4', label: trad('Seuil'), max: 1.05 },
+    { id: 'Z5', label: trad('PMA'), max: 1.20 },
+    { id: 'Z6', label: trad('Anaérobie'), max: 1.50 },
+    { id: 'Z7', label: trad('Neuromusculaire'), max: Infinity },
   ];
 
   function zoneIndex(P, ftp) {

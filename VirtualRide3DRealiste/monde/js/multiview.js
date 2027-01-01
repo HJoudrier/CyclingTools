@@ -8,6 +8,7 @@
      - Les programmes se compilent pendant que le casque est encore servi par deux passes ; au moindre refus du pilote, il le reste.
    L'antialiasage d'une cible à deux couches demande l'extension OCULUS_multiview (navigateur des Quest et Pico) : sans elle, deux passes nettes valent
    mieux qu'une passe en escalier. */
+import { trad } from './langue.js';
 import * as THREE from 'three';
 import { setAsideEmpty } from './perf.js';
 
@@ -89,7 +90,7 @@ export class Multiview {
 
   _free() { const gl = this.engine.gl; if (this.fb) { gl.deleteFramebuffer(this.fb); gl.deleteTexture(this.color); gl.deleteTexture(this.depth); this.fb = null; } }
 
-  _lose(why) { console.warn('Casque : une passe par œil (' + why + ')'); this.stop(); this.state = 'lost'; }
+  _lose(why) { console.warn(trad('Casque : une passe par œil (') + why + ')'); this.stop(); this.state = 'lost'; }
 
   /** Entrée dans le casque : prépare la cible et lance la compilation ; `ready` dira quand s'en servir. */
   start(w, h) {
@@ -112,7 +113,7 @@ export class Multiview {
     if (!L.length || !L.every((p) => p.isReady())) return false;
     // un maillage de réserve, jamais dessiné (instances sans couleur…), a un programme fautif à une vue aussi : seul compte ce que cette passe abîme
     const bad = L.find((p) => { if (!fails(p)) return false; const k = p.cacheKey.replace(SPACE, THREE.LinearSRGBColorSpace), one = all.find((q) => q.cacheKey === k); return !one || !fails(one); });
-    if (bad) { this._lose('shader refusé, ' + [bad.program, ...(gl.getAttachedShaders(bad.program) || [])].map((x, i) => (i ? gl.getShaderInfoLog(x) : gl.getProgramInfoLog(x)) || '').join(' ').slice(0, 300)); return false; }
+    if (bad) { this._lose(trad('shader refusé, ') + [bad.program, ...(gl.getAttachedShaders(bad.program) || [])].map((x, i) => (i ? gl.getShaderInfoLog(x) : gl.getProgramInfoLog(x)) || '').join(' ').slice(0, 300)); return false; }
     this.state = 'on'; this.first = true;
     this.engine.rtScene.dispose();                         // la cible à une couche ne sert plus : sa mémoire est rendue
     return true;

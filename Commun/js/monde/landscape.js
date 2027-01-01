@@ -1038,7 +1038,7 @@
       if (count['field-sunflower'] >= 1) names.push('tournesols');
       if (count['field-pumpkin'] >= 1) names.push('citrouilles');
       if (count[COVER.GARRIGUE] >= 3) names.push('garrigue');
-      if (count[COVER.WETLAND] >= 3 || this.ponds.length >= 3) names.push('zones humides');
+      if (count[COVER.WETLAND] >= 3 || this.ponds.length >= 3) names.push(trad('zones humides'));
       if (count[COVER.HEATH] >= 3) names.push('landes');
       if (count[COVER.ALPINE] >= 3) names.push('alpages');
       this._biomes = names;
@@ -1088,32 +1088,32 @@
         const big = c.cat <= 2 || c.gain > 250;
         const pool = big ? cols : cotes;
         const i = Math.floor(rnd() * pool.length);
-        const nm = pool.splice(i, 1)[0] || 'Mystère';
-        return (big ? 'Col ' : 'Côte ') + nm;
+        const nm = pool.splice(i, 1)[0] || trad('Mystère');
+        return (big ? trad('Col ') : trad('Côte ')) + nm;
       });
     }
 
     describe() {
       const P = this.P;
-      const forest = P.forestThr < -0.05 ? 'denses' : P.forestThr < 0.15 ? 'moyennes' : 'clairsemées';
-      let fields = P.fieldThr < 0.0 ? 'nombreux' : P.fieldThr < 0.15 ? 'quelques-uns' : 'rares';
-      if (this.route.stats.minEle > P.fieldMaxAlt) fields = 'aucun (trop haut)';
+      const forest = P.forestThr < -0.05 ? trad('denses') : P.forestThr < 0.15 ? trad('moyennes') : trad('clairsemées');
+      let fields = P.fieldThr < 0.0 ? trad('nombreux') : P.fieldThr < 0.15 ? trad('quelques-uns') : trad('rares');
+      if (this.route.stats.minEle > P.fieldMaxAlt) fields = trad('aucun (trop haut)');
       // relief réellement visible : dépend du parcours (montagnitude moyenne) et de la graine
       let mAvg = 0;
       for (let k = 0; k < this.cM.length; k++) mAvg += this.cM[k];
       mAvg /= this.cM.length;
       const score = P.mountainAmp * mAvg * mAvg + P.hillAmp + 16 * mAvg;
-      const relief = score > 330 ? 'spectaculaire' : score > 70 ? 'marqué' : 'doux';
+      const relief = score > 330 ? trad('spectaculaire') : score > 70 ? trad('marqué') : trad('doux');
       return [
-        { icon: '🎨', label: 'Ambiance', value: this.amb.name },
-        { icon: '⛰️', label: 'Relief', value: relief },
-        { icon: '🌲', label: 'Forêts', value: forest },
-        { icon: '🌾', label: 'Champs', value: fields },
-        { icon: '🏞️', label: 'Lacs', value: String(this.lakes.length - this.ponds.length) },
-        { icon: '🦆', label: 'Mares', value: String(this.ponds.length) },
-        { icon: '🌿', label: 'Biomes', value: this.biomeSummary().join(', ') || 'prés et bois' },
-        { icon: '🏘️', label: 'Villages', value: this.villages.length ? String(this.villages.length) : 'aucun' },
-        { icon: '🌊', label: 'Rivières', value: String(this.rivers.length) + (this.bridges.length ? ' (' + this.bridges.length + ' pont' + (this.bridges.length > 1 ? 's' : '') + ')' : '') }
+        { icon: '🎨', label: trad('Ambiance'), value: this.amb.name },
+        { icon: '⛰️', label: trad('Relief'), value: relief },
+        { icon: '🌲', label: trad('Forêts'), value: forest },
+        { icon: '🌾', label: trad('Champs'), value: fields },
+        { icon: '🏞️', label: trad('Lacs'), value: String(this.lakes.length - this.ponds.length) },
+        { icon: '🦆', label: trad('Mares'), value: String(this.ponds.length) },
+        { icon: '🌿', label: 'Biomes', value: this.biomeSummary().join(', ') || trad('prés et bois') },
+        { icon: '🏘️', label: 'Villages', value: this.villages.length ? String(this.villages.length) : trad('aucun') },
+        { icon: '🌊', label: trad('Rivières'), value: String(this.rivers.length) + (this.bridges.length ? ' (' + this.bridges.length + ' pont' + (this.bridges.length > 1 ? 's' : '') + ')' : '') }
       ];
     }
   }

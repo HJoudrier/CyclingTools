@@ -15,7 +15,7 @@
   const IDS = ['climber', 'puncher', 'stage', 'classic', 'tt', 'sprinter', 'domestique'];
   const clamp = (x, a, b) => (x < a ? a : x > b ? b : x), r1 = (x) => Math.round(x * 10) / 10;
   const typeOf = (type, sex) => (sex === 'f' ? P.womenType(type) : P.TYPES[type]);
-  const label = (type, sex) => (type === 'domestique' ? (sex === 'f' ? 'Équipière' : 'Équipier') : type === 'tt' ? (sex === 'f' ? 'Rouleuse' : 'Rouleur') : typeOf(type, sex).label);
+  const label = (type, sex) => (type === 'domestique' ? (sex === 'f' ? trad('Équipière') : trad('Équipier')) : type === 'tt' ? (sex === 'f' ? trad('Rouleuse') : 'Rouleur') : typeOf(type, sex).label);
   const share = (level) => LOW + (1 - LOW) * clamp(Number(level) || 0, 0, 100) / 100;
 
   /** Courbe record tirée des quatre nombres du modèle. */

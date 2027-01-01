@@ -1,6 +1,7 @@
 /* Virtual Ride 3D Réaliste — le parcours lu d'avance pour les commentateurs (calcul pur, testé sous Node) : montées, descentes et secteurs, avec leur
    nom quand ils sont connus (commentaires/lieux-*.md, reconnus à leurs coordonnées : le pied, puis le sommet, dans ce sens), leur longueur, leur
    pente, leur dénivelé et leur profil ; puis les phrases qui les annoncent. RaceReader (js/commentary-core.js) les dit au passage de la course. */
+import { trad } from './langue.js';
 import { SCENES, PLACES, near, scenesFor } from './commentary-lines.js';
 import { passages } from './commentary-places.js';
 
@@ -111,7 +112,7 @@ export function roadbook(o, places = PLACES) {
   top.forEach((x, j) => { if (P.ele) x.down = descent(P, x.i1); x.last = j === top.length - 1; x.finish = (P.n - 1 - x.i1) * STEP < 700; if (x.down && x.down.i1 > (top[j + 1] ? top[j + 1].i0 + 8 : Infinity)) x.down = null; });
   const zones = got.filter((f) => f.place.kind !== 'montee'), secs = [];
   for (const z of o.sectors || []) {
-    const i0 = idx(z.s0), i1 = Math.max(i0 + 1, idx(z.s1)), kind = z.title.startsWith('SECTEUR') ? 'paves' : 'chemin';
+    const i0 = idx(z.s0), i1 = Math.max(i0 + 1, idx(z.s1)), kind = z.title.startsWith('SECTEUR') || z.title === trad('SECTEUR PAVÉ') ? 'paves' : 'chemin';
     // une côte pavée se raconte comme une côte ; le tracé place parfois ses pavés un peu après
     const hill = top.find((c) => c.paved && i0 < c.i1 + 40 && i1 > c.i0 && i1 - i0 < 1.6 * (c.i1 - c.i0) + 8);
     if (hill) { hill.paved = true; continue; }

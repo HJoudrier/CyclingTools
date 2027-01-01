@@ -17,7 +17,7 @@
   const BG = { plat: 'campagne', vallonne: 'marmottes', montagne: 'col' };
 
   /** « 1 sprint, 3 côtes », pour qui n'a pas l'image. */
-  const count = (ms) => [['sprint', ms.filter((m) => m.kind === 's').length], ['côte', ms.filter((m) => m.kind !== 's').length]].filter((x) => x[1]).map(([w, n]) => `${n} ${w}${n > 1 ? 's' : ''}`).join(', ');
+  const count = (ms) => [['sprint', ms.filter((m) => m.kind === 's').length], [trad('côte'), ms.filter((m) => m.kind !== 's').length]].filter((x) => x[1]).map(([w, n]) => `${n} ${w}${n > 1 ? 's' : ''}`).join(', ');
   /** Rangées de la vue d'ensemble d'une course par étapes. */
   const rows = (n) => (n <= 8 ? 1 : n <= 14 ? 2 : 3);
 
@@ -87,7 +87,7 @@
     function stage(y, r, e, full) {
       const key = WT.stageKey(y, r, e), on = now(), ok = WT.playable(e), f = fits(e, final());
       return { id: key, carte: true, name: e.n === null ? r.nom : full ? `${r.nom}, ${WT.stageNo(e).toLowerCase()}` : WT.stageNo(e), who: e.n === null ? WT.day(e.d) : e.v || WT.day(e.d), find: r.pays + ' ' + (e.v || ''),
-        say: S.busy === key ? 'Lecture du parcours…' : !ok ? 'Tracé introuvable' : (e.n === null ? '' : WT.day(e.d) + ', ') + WT.size(e) + (e.c ? ', contre-la-montre' : ''), busy: S.busy === key,
+        say: S.busy === key ? trad('Lecture du parcours…') : !ok ? trad('Tracé introuvable') : (e.n === null ? '' : WT.day(e.d) + ', ') + WT.size(e) + (e.c ? trad(', contre-la-montre') : ''), busy: S.busy === key,
         art: () => (ok ? trace(WT.spark(e), tone(e), f ? 1 - f / e.km : 0, WT.marks(e)) : J.ico('route')), marks: WT.marks(e), on: !!on && on.year === y && on.stage === e, off: !ok, act: () => pick(key) };
     }
     /** La carte d'une épreuve : une course d'un jour est son parcours, une course par étapes les montre toutes. */
@@ -95,17 +95,17 @@
       if (!WT.isTour(r) && r.etapes.length) return stage(y, r, r.etapes[0], true);
       const on = now(), cur = !!on && on.year === y && on.race.id === r.id, ok = r.etapes.filter(WT.playable), hills = r.etapes.filter((e) => e.t === 'montagne' && !e.c).length, tt = r.etapes.filter((e) => e.c).length;
       return { id: `${r.id}-${y}`, carte: true, name: r.nom, who: WT.dates(r), find: r.pays, art: () => stages(r, cur ? on.stage : null), on: cur, off: !ok.length, act: () => enter(y, r),
-        say: !ok.length ? 'Tracé introuvable' : [(ok.length < r.etapes.length ? `${one(ok.length, 'étape')} sur ${r.etapes.length}` : one(r.etapes.length, 'étape')), hills ? `${hills} de montagne` : '', tt ? one(tt, 'chrono') : ''].filter(Boolean).join(', ') };
+        say: !ok.length ? trad('Tracé introuvable') : [(ok.length < r.etapes.length ? trad`${one(ok.length, trad('étape'))} sur ${r.etapes.length}` : one(r.etapes.length, trad('étape'))), hills ? trad`${hills} de montagne` : '', tt ? one(tt, trad('chrono')) : ''].filter(Boolean).join(', ') };
     }
 
     /** Ce qui se règle sur la course choisie : sa longueur, sa météo. */
     function settings(it, on) {
       const cut = (f) => { S.final = f; J.set({ route: `wt:${it.wt.key}` + (f ? '@' + f : '') }); };
       return h('div', { class: 'rangs' },
-        J.segments([[on.stage.n === null ? 'Course entière' : 'Étape entière', !it.wt.final, () => cut(0)]].concat(WT.FINALS.filter((f) => fits(on.stage, f)).map((f) => [`${f} derniers km`, it.wt.final === f, () => cut(f)]))),
+        J.segments([[on.stage.n === null ? trad('Course entière') : trad('Étape entière'), !it.wt.final, () => cut(0)]].concat(WT.FINALS.filter((f) => fits(on.stage, f)).map((f) => [trad`${f} derniers km`, it.wt.final === f, () => cut(f)]))),
         points(it, on),
-        weather('Météo de la course'),
-        h('button', { type: 'button', class: 'filtre', onclick: () => J.keep(it) }, 'Garder dans mes parcours'));
+        weather(trad('Météo de la course')),
+        h('button', { type: 'button', class: 'filtre', onclick: () => J.keep(it) }, trad('Garder dans mes parcours')));
     }
     const marks = (it, type) => (it.data.checkpoints || []).filter((c) => c.type === type && !c.hors);
     /** Sprints et côtes de la course : où ils sont, leurs points et leurs primes. */
@@ -113,31 +113,31 @@
       const pr = J.profile(it), cps = pr && PYR.classif.fromList(it.data.checkpoints, pr);
       if (!cps || !PYR.classif.active(cps)) return null;
       return h('button', { type: 'button', class: 'filtre ouvre', 'aria-haspopup': 'dialog', onclick: (e) => { const b = e.currentTarget; PYR.filtres.sheet(title(on), [
-        h('p', null, [cps.some((c) => c.est) ? 'Positions de la vraie course, sauf celles marquées «\u00a0position estimée\u00a0».' : 'Positions de la vraie course.', PYR.classif.hasPurse(cps) ? 'Primes versées aux premiers de chaque passage' + (cps.every((c) => c.eur) ? '.' : ' ; un tiret : montant introuvable.') : 'Montant des primes introuvable pour cette course.',
-          cps.every((c) => c.type === 'finish' || c.hors || c.pts) ? '' : 'Barème de points du jeu quand celui de la course n’est pas connu.'].filter(Boolean).join(' ')),
-        PYR.classifView.sheet(cps)], () => b.focus({ preventScroll: true })); } }, 'Sprints et côtes');
+        h('p', null, [cps.some((c) => c.est) ? trad('Positions de la vraie course, sauf celles marquées «\u00a0position estimée\u00a0».') : trad('Positions de la vraie course.'), PYR.classif.hasPurse(cps) ? trad('Primes versées aux premiers de chaque passage') + (cps.every((c) => c.eur) ? '.' : trad(' ; un tiret : montant introuvable.')) : trad('Montant des primes introuvable pour cette course.'),
+          cps.every((c) => c.type === 'finish' || c.hors || c.pts) ? '' : trad('Barème de points du jeu quand celui de la course n’est pas connu.')].filter(Boolean).join(' ')),
+        PYR.classifView.sheet(cps)], () => b.focus({ preventScroll: true })); } }, trad('Sprints et côtes'));
     }
     function about(it, on) {
       const e = on.stage, sh = (it.data.surfaces || []).length, kom = marks(it, 'kom').length, spr = marks(it, 'sprint').length;
-      return [e.v && e.n !== null ? e.v + '.' : '', `${WT.day(e.d, true)}, ${WT.size(e)}.`, it.wt.final ? `Tu cours la fin : ${J.info(it).say}.` : e.c ? `Un ${WT.kind(e)}.` : '', sh ? `${one(sh, 'secteur')} de pavés ou de terre.` : '',
-        kom || spr ? `${[kom ? `${one(kom, 'côte')} classée${kom > 1 ? 's' : ''}` : '', spr ? `${one(spr, 'sprint')} intermédiaire${spr > 1 ? 's' : ''}` : ''].filter(Boolean).join(' et ')}.` : '', S.p.wx !== 'jeu' && WT.sky(e) ? `Ce jour-là : ${WT.sky(e)}.` : '', e.r ? `Raccourcie à ${J.fmt(e.r, 1)} km ce jour-là : voici le parcours prévu.` : ''].filter(Boolean).join(' ');
+      return [e.v && e.n !== null ? e.v + '.' : '', `${WT.day(e.d, true)}, ${WT.size(e)}.`, it.wt.final ? trad`Tu cours la fin : ${J.info(it).say}.` : e.c ? trad`Un ${WT.kind(e)}.` : '', sh ? trad`${one(sh, trad('secteur'))} de pavés ou de terre.` : '',
+        kom || spr ? `${[kom ? trad`${one(kom, trad('côte'))} classée${kom > 1 ? 's' : ''}` : '', spr ? trad`${one(spr, 'sprint')} intermédiaire${spr > 1 ? 's' : ''}` : ''].filter(Boolean).join(trad(' et '))}.` : '', S.p.wx !== 'jeu' && WT.sky(e) ? trad`Ce jour-là : ${WT.sky(e)}.` : '', e.r ? trad`Raccourcie à ${J.fmt(e.r, 1)} km ce jour-là : voici le parcours prévu.` : ''].filter(Boolean).join(' ');
     }
-    const CREDIT = { links: [['Tracés d’après '], ['cyclingstage.com', 'https://www.cyclingstage.com/'], [', relief '], ['Terrain Tiles', 'https://registry.opendata.aws/terrain-tiles/'], [', météo '], ['Open-Meteo.com', 'https://open-meteo.com/'], [' (CC BY 4.0), calendrier '], ['Wikipédia', 'https://en.wikipedia.org/wiki/2026_UCI_World_Tour'], [' (CC BY-SA).']] };
-    const NAMES = ['Parcours précédent', 'Parcours suivant'];
+    const CREDIT = { links: [[trad('Tracés d’après ')], ['cyclingstage.com', 'https://www.cyclingstage.com/'], [trad(', relief ')], ['Terrain Tiles', 'https://registry.opendata.aws/terrain-tiles/'], [trad(', météo ')], ['Open-Meteo.com', 'https://open-meteo.com/'], [trad(' (CC BY 4.0), calendrier ')], [trad('Wikipédia'), 'https://en.wikipedia.org/wiki/2026_UCI_World_Tour'], [' (CC BY-SA).']] };
+    const NAMES = [trad('Parcours précédent'), trad('Parcours suivant')];
 
     /** La saison : une carte par épreuve, dans l'ordre du calendrier ; la recherche trouve aussi une ville d'étape, et l'autre saison. */
     function season() {
       const y = year(), R = WT.races(y), it = P.route(S.p), on = now(), here = on && on.year === y, n = R.reduce((a, r) => a + r.etapes.filter(WT.playable).length, 0), opts = R.map((r) => event(y, r));
       for (const r of R) if (WT.isTour(r)) for (const e of r.etapes) opts.push(Object.assign(stage(y, r, e, true), { hidden: true }));
       for (const v of WT.seasons()) if (v !== y) for (const r of WT.races(v)) for (const e of r.etapes) { const o = stage(v, r, e, true); opts.push(Object.assign(o, { hidden: true, name: `${o.name} (${v})` })); }
-      return { kind: 'bande', vue: 'wt' + y, names: NAMES, title: here ? title(on) : `World Tour ${y}`, say: here ? about(it, on) : `${n} parcours, avec la météo du jour de course.`, bg: here ? BG[on.stage.t] || 'campagne' : 'peloton', search: 'Épreuve ou ville', opts: opts.concat(CREDIT),
+      return { kind: 'bande', vue: 'wt' + y, names: NAMES, title: here ? title(on) : `World Tour ${y}`, say: here ? about(it, on) : trad`${n} parcours, avec la météo du jour de course.`, bg: here ? BG[on.stage.t] || 'campagne' : 'peloton', search: trad('Épreuve ou ville'), opts: opts.concat(CREDIT),
         rangs: () => [J.sources('wt'), J.segments(WT.seasons().map((v) => [String(v), v === y, () => { S.wtYear = v; J.render(); }]))], extra: () => (here ? settings(it, on) : null) };
     }
     const title = (on) => on.race.nom + (on.stage.n === null ? ` ${on.year}` : `, ${WT.stageNo(on.stage).toLowerCase()}`);
     /** Une épreuve ouverte : ses étapes. */
     function tour(y, id) {
       const r = WT.race(y, id), it = P.route(S.p), on = now(), here = on && on.year === y && on.race.id === id;
-      return { kind: 'bande', vue: `wt:${y}:${id}`, names: ['Étape précédente', 'Étape suivante'], title: here ? title(on) : `${r.nom} ${y}`, say: here ? about(it, on) : `${WT.dates(r)}. Vainqueur : ${r.gagne}.`, bg: here ? BG[on.stage.t] || 'campagne' : 'peloton',
+      return { kind: 'bande', vue: `wt:${y}:${id}`, names: [trad('Étape précédente'), trad('Étape suivante')], title: here ? title(on) : `${r.nom} ${y}`, say: here ? about(it, on) : trad`${WT.dates(r)}. Vainqueur : ${r.gagne}.`, bg: here ? BG[on.stage.t] || 'campagne' : 'peloton',
         back: [`World Tour ${y}`, 'route', 'wt'], opts: r.etapes.map((e) => stage(y, r, e)), extra: () => (here ? settings(it, on) : null) };
     }
 
@@ -145,12 +145,12 @@
 
     /** La météo d'un de mes parcours : la sienne, si on lui en a donné une (page Parcours), ou celle du jeu. */
     const sky = (it) => { const k = !it.wt && PYR.library.sky(it.data); return k || null; };
-    const weather = (own) => J.segments([[own, S.p.wx !== 'jeu', () => J.set({ wx: 'course' })], ['Météo du jeu', S.p.wx === 'jeu', () => J.set({ wx: 'jeu' })]]);
+    const weather = (own) => J.segments([[own, S.p.wx !== 'jeu', () => J.set({ wx: 'course' })], [trad('Météo du jeu'), S.p.wx === 'jeu', () => J.set({ wx: 'jeu' })]]);
     function mine(on) {
-      const cur = P.route(S.p), id = on ? cur.id : '', row = (it) => { const pr = J.profile(it), ms = marksOf(it, pr); return { id: it.id, carte: true, name: J.clean(it), who: it.project ? 'Ouvert dans Pace Your Ride' : it.demo ? 'Parcours du jeu' : '', say: J.info(it).say, art: () => trace(heights(pr), toneOf(it, pr), 0, ms), marks: ms, on: it.id === id, act: () => J.set({ route: it.id }) }; };
+      const cur = P.route(S.p), id = on ? cur.id : '', row = (it) => { const pr = J.profile(it), ms = marksOf(it, pr); return { id: it.id, carte: true, name: J.clean(it), who: it.project ? trad('Ouvert dans Pace Your Ride') : it.demo ? trad('Parcours du jeu') : '', say: J.info(it).say, art: () => trace(heights(pr), toneOf(it, pr), 0, ms), marks: ms, on: it.id === id, act: () => J.set({ route: it.id }) }; };
       const own = C.items('route').map(row), k = on ? sky(cur) : null;
-      return { kind: 'bande', vue: 'miens', names: NAMES, title: on ? J.clean(cur) : 'Choisis ton parcours', say: on ? `${J.info(cur).say}.` + (k && S.p.wx !== 'jeu' ? ` ${k.text[0].toUpperCase()}${k.text.slice(1)}.` : '') : '', bg: J.view(cur), search: own.length > 8 ? 'Chercher un parcours' : '', rangs: () => [J.sources('')], extra: () => (k ? h('div', { class: 'rangs' }, weather('Météo du parcours')) : null),
-        opts: own.concat(P.demos().map(row), [{ id: 'seances', name: 'Suivre une séance d’entraînement', say: 'La course s’écrit à partir de tes intervalles', icon: 'pedales', href: PYR.root + 'Entrainer/index.html' }]) };
+      return { kind: 'bande', vue: 'miens', names: NAMES, title: on ? J.clean(cur) : trad('Choisis ton parcours'), say: on ? `${J.info(cur).say}.` + (k && S.p.wx !== 'jeu' ? ` ${k.text[0].toUpperCase()}${k.text.slice(1)}.` : '') : '', bg: J.view(cur), search: own.length > 8 ? trad('Chercher un parcours') : '', rangs: () => [J.sources('')], extra: () => (k ? h('div', { class: 'rangs' }, weather(trad('Météo du parcours'))) : null),
+        opts: own.concat(P.demos().map(row), [{ id: 'seances', name: trad('Suivre une séance d’entraînement'), say: trad('La course s’écrit à partir de tes intervalles'), icon: 'pedales', href: PYR.root + 'Entrainer/index.html' }]) };
     }
 
     /** L'écran du choix ; road : la partie se court sur route (pas au vélodrome). */

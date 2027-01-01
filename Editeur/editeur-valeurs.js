@@ -9,40 +9,40 @@
   'use strict';
 
   const M = PYR.metabo, U = PYR.util, F = PYR.forge;
-  const VIEWS = [{ id: 'puissance', name: 'Puissance' }, { id: 'coeur', name: 'Cœur et muscles' }, { id: 'digestion', name: 'Digestion' }, { id: 'chaleur', name: 'Chaleur et altitude' }, { id: 'aero', name: 'Aérodynamisme' }];
+  const VIEWS = [{ id: 'puissance', name: trad('Puissance') }, { id: 'coeur', name: trad('Cœur et muscles') }, { id: 'digestion', name: 'Digestion' }, { id: 'chaleur', name: trad('Chaleur et altitude') }, { id: 'aero', name: trad('Aérodynamisme') }];
   const POWER = ['ftp', 'cp', 'wPrime', 'pmax'], CDA = { cdaRoad: 'road', cdaSprint: 'sprint', cdaTT: 'tt' }, SURE = ['ftp', 'weight', 'height', 'gut'];          // SURE : jamais estimées
   const r = (view, id, name, unit, min, max, step, say, more) => Object.assign({ id, view, name, unit, min, max, step, say }, more);
   /** Une valeur de la carte physiologique : ses bornes viennent du modèle. */
   const p = (view, id, name, say, unit) => { const f = M.FIELD[id]; return { id, view, name, say, unit: unit || f.unit, min: f.min, max: f.max, step: f.step, physio: true }; };
 
   const FIELDS = [
-    r('puissance', 'ftp', 'Seuil (FTP)', 'W', 50, 600, 1, 'Ce que l’athlète tient une heure.'),
-    r('puissance', 'cp', 'Puissance critique (PC)', 'W', 50, 600, 1, 'Au-dessus, la réserve se vide ; en dessous, elle se remplit.'),
-    r('puissance', 'wPrime', 'Réserve (W′)', 'kJ', 2, 60, 0.1, 'Le travail possible au-dessus de la puissance critique.'),
-    r('puissance', 'pmax', 'Puissance maximale', 'W', 100, 3000, 5, 'Le pic d’un sprint, sur une seconde.'),
-    p('puissance', 'cp1', 'Premier seuil (SV1)', 'Au-dessus, les fibres rapides travaillent et se fatiguent.'),
-    p('coeur', 'hrRest', 'Fréquence cardiaque de repos', 'Au réveil, allongé.'),
-    p('coeur', 'hrMax', 'Fréquence cardiaque maximale', 'Elle baisse avec l’âge.'),
-    p('coeur', 'vo2max', 'VO₂max', 'L’oxygène que le corps peut consommer.'),
-    p('coeur', 'fI', 'Fibres musculaires lentes', 'Beaucoup : endurant. Peu : explosif.'),
-    p('coeur', 'buffer', 'Résistance à l’acidité', 'Plus de 1 : il tient mieux les efforts de une à cinq minutes.'),
-    p('coeur', 'glyMuscle', 'Glycogène des muscles', 'Le sucre stocké dans les jambes.'),
-    r('digestion', 'gut', 'Intestin en course', '', 0, 1, 0.5, 'Les glucides absorbés par heure : 90 g sans entraînement, 120 g très entraîné.', { list: PYR.fuel.GUT_LEVELS.map((l) => [l.value, l.label]) }),
-    p('digestion', 'glyLiver', 'Glycogène du foie', 'Il tient la glycémie ; vide, c’est la fringale.'),
-    p('digestion', 'glyFill', 'Réserves au départ', '90 % après un bon repas la veille.'),
-    p('digestion', 'mfo', 'Graisses brûlées au plus', 'Plus il en brûle, plus il épargne son sucre.'),
-    p('digestion', 'fatmax', 'Allure où il en brûle le plus', 'En part du premier seuil.', '% du SV1'),
-    p('digestion', 'cafHalf', 'Demi-vie de la caféine', 'Le temps pour en éliminer la moitié.'),
-    p('chaleur', 'sweatMax', 'Sueur au plus', 'Elle refroidit, mais il faut la boire.'),
-    p('chaleur', 'sweatNa', 'Sel dans la sueur', 'Beaucoup : il lui faut du sodium en course.'),
-    p('chaleur', 'tcrit', 'Température critique', 'Au-delà, la puissance s’effondre.'),
-    p('chaleur', 'heatAcc', 'Habitude de la chaleur', '100 % après deux semaines au chaud.'),
-    p('chaleur', 'altAcc', 'Habitude de l’altitude', '100 % après plusieurs semaines en altitude.'),
-    r('aero', 'weight', 'Poids', 'kg', 25, 200, 0.1, 'Il compte en montée, et un peu dans l’air.'),
-    r('aero', 'height', 'Taille', 'cm', 120, 230, 1, 'Avec le poids, elle donne la surface face au vent.'),
-    r('aero', 'cdaRoad', 'CdA sur route', 'm²', 0.1, 0.8, 0.001, 'Le corps seul, mains en bas du guidon.'),
-    r('aero', 'cdaSprint', 'CdA au sprint', 'm²', 0.1, 0.8, 0.001, 'Le corps seul, debout sur les pédales.'),
-    r('aero', 'cdaTT', 'CdA en contre-la-montre', 'm²', 0.1, 0.8, 0.001, 'Le corps seul, sur les prolongateurs.'),
+    r('puissance', 'ftp', trad('Seuil (FTP)'), 'W', 50, 600, 1, trad('Ce que l’athlète tient une heure.')),
+    r('puissance', 'cp', trad('Puissance critique (PC)'), 'W', 50, 600, 1, trad('Au-dessus, la réserve se vide ; en dessous, elle se remplit.')),
+    r('puissance', 'wPrime', trad('Réserve (W′)'), 'kJ', 2, 60, 0.1, trad('Le travail possible au-dessus de la puissance critique.')),
+    r('puissance', 'pmax', trad('Puissance maximale'), 'W', 100, 3000, 5, trad('Le pic d’un sprint, sur une seconde.')),
+    p('puissance', 'cp1', trad('Premier seuil (SV1)'), trad('Au-dessus, les fibres rapides travaillent et se fatiguent.')),
+    p('coeur', 'hrRest', trad('Fréquence cardiaque de repos'), trad('Au réveil, allongé.')),
+    p('coeur', 'hrMax', trad('Fréquence cardiaque maximale'), trad('Elle baisse avec l’âge.')),
+    p('coeur', 'vo2max', 'VO₂max', trad('L’oxygène que le corps peut consommer.')),
+    p('coeur', 'fI', trad('Fibres musculaires lentes'), trad('Beaucoup : endurant. Peu : explosif.')),
+    p('coeur', 'buffer', trad('Résistance à l’acidité'), trad('Plus de 1 : il tient mieux les efforts de une à cinq minutes.')),
+    p('coeur', 'glyMuscle', trad('Glycogène des muscles'), trad('Le sucre stocké dans les jambes.')),
+    r('digestion', 'gut', trad('Intestin en course'), '', 0, 1, 0.5, trad('Les glucides absorbés par heure : 90 g sans entraînement, 120 g très entraîné.'), { list: PYR.fuel.GUT_LEVELS.map((l) => [l.value, l.label]) }),
+    p('digestion', 'glyLiver', trad('Glycogène du foie'), trad('Il tient la glycémie ; vide, c’est la fringale.')),
+    p('digestion', 'glyFill', trad('Réserves au départ'), trad('90 % après un bon repas la veille.')),
+    p('digestion', 'mfo', trad('Graisses brûlées au plus'), trad('Plus il en brûle, plus il épargne son sucre.')),
+    p('digestion', 'fatmax', trad('Allure où il en brûle le plus'), trad('En part du premier seuil.'), trad('% du SV1')),
+    p('digestion', 'cafHalf', trad('Demi-vie de la caféine'), trad('Le temps pour en éliminer la moitié.')),
+    p('chaleur', 'sweatMax', trad('Sueur au plus'), trad('Elle refroidit, mais il faut la boire.')),
+    p('chaleur', 'sweatNa', trad('Sel dans la sueur'), trad('Beaucoup : il lui faut du sodium en course.')),
+    p('chaleur', 'tcrit', trad('Température critique'), trad('Au-delà, la puissance s’effondre.')),
+    p('chaleur', 'heatAcc', trad('Habitude de la chaleur'), trad('100 % après deux semaines au chaud.')),
+    p('chaleur', 'altAcc', trad('Habitude de l’altitude'), trad('100 % après plusieurs semaines en altitude.')),
+    r('aero', 'weight', trad('Poids'), 'kg', 25, 200, 0.1, trad('Il compte en montée, et un peu dans l’air.')),
+    r('aero', 'height', trad('Taille'), 'cm', 120, 230, 1, trad('Avec le poids, elle donne la surface face au vent.')),
+    r('aero', 'cdaRoad', trad('CdA sur route'), 'm²', 0.1, 0.8, 0.001, trad('Le corps seul, mains en bas du guidon.')),
+    r('aero', 'cdaSprint', trad('CdA au sprint'), 'm²', 0.1, 0.8, 0.001, trad('Le corps seul, debout sur les pédales.')),
+    r('aero', 'cdaTT', trad('CdA en contre-la-montre'), 'm²', 0.1, 0.8, 0.001, trad('Le corps seul, sur les prolongateurs.')),
   ];
   const BY = Object.fromEntries(FIELDS.map((f) => [f.id, f]));
   const none = (v) => v === '' || v === null || v === undefined || !Number.isFinite(Number(v));

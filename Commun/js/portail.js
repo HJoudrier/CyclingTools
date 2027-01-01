@@ -13,8 +13,8 @@
     if (!box || !P.known()) return;
     PYR.libCache.load();
     const p = P.read(), r = P.route(p), t = p.team.on ? PYR.pros.TEAMS[p.team.team] : '';
-    const against = t ? `avec ${t}` : p.bots ? `contre ${p.bots} coureur${p.bots > 1 ? 's' : ''}` : 'seul sur la route';
-    box.textContent = `Reprends où tu en étais : ${r.name.replace(/ · projet en cours$/, '')}, ${against}, en style ${P.STYLES[p.style].name}.`;
+    const against = t ? trad`avec ${t}` : p.bots ? trad`contre ${p.bots} coureur${p.bots > 1 ? 's' : ''}` : trad('seul sur la route');
+    box.textContent = trad`Reprends où tu en étais : ${r.name.replace(/ · (?:projet en cours|current project)$/, '')}, ${against}, en style ${P.STYLES[p.style].name}.`;
   }
 
   /* ---------- le jeu, dans la page ---------- */
@@ -28,7 +28,7 @@
     if (J.frame || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !PYR.plein.ok()) return;
     e.preventDefault();
     PYR.plein.enter();
-    const f = J.frame = D.h('iframe', { class: 'jeu', title: 'Le jeu', src: e.currentTarget.href, allow: 'autoplay; fullscreen; bluetooth; xr-spatial-tracking; gamepad; gyroscope; accelerometer; screen-wake-lock; clipboard-write; vibrate' });
+    const f = J.frame = D.h('iframe', { class: 'jeu', title: trad('Le jeu'), src: e.currentTarget.href, allow: 'autoplay; fullscreen; bluetooth; xr-spatial-tracking; gamepad; gyroscope; accelerometer; screen-wake-lock; clipboard-write; vibrate' });
     f.addEventListener('load', suivre);
     document.body.append(f);
     document.body.classList.add('en-jeu');
@@ -83,7 +83,7 @@
     }
     window.addEventListener('pageshow', (e) => { if (e.persisted) renderPartie(); });
     window.addEventListener('wattlas:reglages', renderPartie);
-    PYR.cloud.completeLogin().then((r) => { if (r === 'error') D.toast(PYR.cloud.status().error || 'Connexion impossible.', 'error'); });
+    PYR.cloud.completeLogin().then((r) => { if (r === 'error') D.toast(PYR.cloud.status().error || trad('Connexion impossible.'), 'error'); });
   }
 
   PYR.accueil = { fermer };

@@ -66,7 +66,7 @@
     }
     // TCX d'un entraînement en salle : points sans position ; on les garde seulement s'il en reste avec une position (ou avec opts.anyPos)
     const points = raw.filter((p) => (Number.isFinite(p.lat) && Number.isFinite(p.lng)) || (anyPos && Number.isFinite(p.ms)));
-    if (points.length < 2) throw new Error(`Aucune trace trouvée dans le ${isTcx ? 'TCX' : 'GPX'} (il faut des points avec une position).`);
+    if (points.length < 2) throw new Error(trad`Aucune trace trouvée dans le ${isTcx ? 'TCX' : 'GPX'} (il faut des points avec une position).`);
     const first = points.find((p) => Number.isFinite(p.ms)), t0 = first ? first.ms : NaN;
     for (const p of points) { p.t = Number.isFinite(t0) && Number.isFinite(p.ms) ? (p.ms - t0) / 1000 : NaN; delete p.ms; }
     const nameM = isTcx ? /<Id>\s*([^<]+?)\s*<\/Id>/i.exec(text) : /<(?:trk|metadata)\b[^>]*>[\s\S]*?<name>\s*([^<]+?)\s*<\/name>/i.exec(text);
@@ -119,15 +119,15 @@
    */
   function prepare(act, opts) {
     opts = opts || {};
-    if (!act.hasTime) throw new Error('Le fichier ne contient pas d\'heure : impossible de reconstituer la vitesse.');
-    if (!act.hasEle) throw new Error('Le fichier ne contient pas d\'altitude : la pente est indispensable.');
+    if (!act.hasTime) throw new Error(trad('Le fichier ne contient pas d\'heure : impossible de reconstituer la vitesse.'));
+    if (!act.hasEle) throw new Error(trad('Le fichier ne contient pas d\'altitude : la pente est indispensable.'));
     const kV = opts.speedWin === undefined ? 2 : opts.speedWin, eleW = opts.eleWin === undefined ? 8 : opts.eleWin, maxGap = opts.maxGap || 6;
     const clean = [];
     for (const p of act.points) {
       if (!Number.isFinite(p.t)) continue;
       if (!clean.length || p.t > clean[clean.length - 1].t) clean.push(p);
     }
-    if (clean.length < 30) throw new Error('Trop peu de points horodatés (30 au moins) pour estimer quoi que ce soit.');
+    if (clean.length < 30) throw new Error(trad('Trop peu de points horodatés (30 au moins) pour estimer quoi que ce soit.'));
     // altitude manquante sur quelques points : on interpole entre voisins
     let lastE = NaN;
     for (const p of clean) { if (Number.isFinite(p.ele)) lastE = p.ele; else if (Number.isFinite(lastE)) p.ele = lastE; }
@@ -141,7 +141,7 @@
       if (cum[i] < cum[i - 1]) cum[i] = cum[i - 1];
     }
     const n = Math.floor(clean[clean.length - 1].t) + 1;
-    if (n < 60) throw new Error('Sortie trop courte (moins d\'une minute).');
+    if (n < 60) throw new Error(trad('Sortie trop courte (moins d\'une minute).'));
     const s = new Float64Array(n), ele0 = new Float64Array(n), lat = new Float64Array(n), lng = new Float64Array(n);
     const Praw = new Float64Array(n).fill(NaN), valid = new Uint8Array(n);
     let j = 0;
@@ -268,13 +268,13 @@
    */
   function fit(prep, setup, opts) {
     opts = opts || {};
-    if (!prep.hasPower) return { ok: false, error: 'Le fichier ne contient pas de puissance : elle est nécessaire à l\'estimation.' };
+    if (!prep.hasPower) return { ok: false, error: trad('Le fichier ne contient pas de puissance : elle est nécessaire à l\'estimation.') };
     const mode = opts.mode === 'cda' || opts.mode === 'crr' ? opts.mode : 'both';
     const eta = setup.eta, mass = opts.mass > 0 ? opts.mass : setup.mass, mEff = setup.massEff + (mass - setup.mass);
     const all = windows(prep, setup, opts), stride = Math.max(1, Math.round(opts.stride || (opts.window || 30) / 3));
     const winLen = all.length ? all[0].dt : 30;
     const rows = all.filter((w) => w.ok);
-    if (rows.length < 12) return { ok: false, error: `Seulement ${rows.length} fenêtres de ${winLen} s exploitables (vitesse ≥ 9 km/h, puissance et altitude valides, sans arrêt) : il en faut au moins 12.` };
+    if (rows.length < 12) return { ok: false, error: trad`Seulement ${rows.length} fenêtres de ${winLen} s exploitables (vitesse ≥ 9 km/h, puissance et altitude valides, sans arrêt) : il en faut au moins 12.` };
     const crr0 = Number(opts.crr0) > 0 ? Number(opts.crr0) : setup.crr, cda0 = Number(opts.cda0) > 0 ? Number(opts.cda0) : setup.cda;
     // inconnues selon le mode : (Crr, CdA) ensemble, ou un seul des deux, l'autre fixé et passé dans le membre de gauche
     const colCrr = (r) => r.x1, colCda = (r) => r.x2;
@@ -284,7 +284,7 @@
       sol = mode === 'both' ? wls(rows, w, [colCrr, colCda, (r) => r.y])
         : mode === 'cda' ? wls1(rows, w, colCda, (r) => r.y - crr0 * r.x1)
           : wls1(rows, w, colCrr, (r) => r.y - cda0 * r.x2);
-      if (!sol) return { ok: false, error: 'Données dégénérées (aucune variation de vitesse ou de pente) : estimation impossible.' };
+      if (!sol) return { ok: false, error: trad('Données dégénérées (aucune variation de vitesse ou de pente) : estimation impossible.') };
       const crr = mode === 'cda' ? crr0 : sol.b1, cda = mode === 'crr' ? cda0 : mode === 'cda' ? sol.b1 : sol.b2;
       // pondération de Huber sur les résidus en puissance (W) : échelle robuste (MAD), plancher de 1 W
       const res = rows.map((r) => (r.y - crr * r.x1 - cda * r.x2) / (r.dt * eta));
@@ -318,13 +318,13 @@
     const vs = rows.map((r) => r.v), gs = rows.map((r) => r.g);
     const vSpread = quantile(vs, 0.9) - quantile(vs, 0.1), gSpread = quantile(gs, 0.9) - quantile(gs, 0.1);
     const seconds = Math.round(rows.length * stride + winLen - stride);
-    if (seconds < 600) warnings.push(`Peu de données exploitables (≈ ${seconds} s) : l'estimation est fragile.`);
-    if (mode === 'both' && Math.abs(corr) > 0.92) warnings.push('CdA et Crr sont presque indiscernables sur cette sortie (vitesse trop régulière) : fixe l\'un des deux et estime l\'autre.');
-    else if (vSpread < 2.5) warnings.push('La vitesse varie peu : CdA et Crr se séparent mal. Une sortie avec des montées et des descentes aide.');
-    if (gSpread < 0.01) warnings.push('Le parcours est quasi plat : l\'erreur d\'altitude pèse peu, mais la séparation CdA / Crr est plus difficile.');
-    if (!(Number(opts.windKmh) > 0)) warnings.push('Aucun vent saisi : l\'effet du vent éventuel sera attribué au CdA.');
-    if (cda < 0.15 || cda > 0.6) warnings.push(`CdA de ${cda.toFixed(3)} m² peu plausible (0,15 à 0,60) : vérifie la masse, le vent et la puissance (étalonnage du capteur).`);
-    if (crr < 0.001 || crr > 0.015) warnings.push(`Crr de ${crr.toFixed(4)} peu plausible (0,001 à 0,015) : l'altitude du fichier est probablement trop bruitée (surtout si elle vient du GPS).`);
+    if (seconds < 600) warnings.push(trad`Peu de données exploitables (≈ ${seconds} s) : l'estimation est fragile.`);
+    if (mode === 'both' && Math.abs(corr) > 0.92) warnings.push(trad('CdA et Crr sont presque indiscernables sur cette sortie (vitesse trop régulière) : fixe l\'un des deux et estime l\'autre.'));
+    else if (vSpread < 2.5) warnings.push(trad('La vitesse varie peu : CdA et Crr se séparent mal. Une sortie avec des montées et des descentes aide.'));
+    if (gSpread < 0.01) warnings.push(trad('Le parcours est quasi plat : l\'erreur d\'altitude pèse peu, mais la séparation CdA / Crr est plus difficile.'));
+    if (!(Number(opts.windKmh) > 0)) warnings.push(trad('Aucun vent saisi : l\'effet du vent éventuel sera attribué au CdA.'));
+    if (cda < 0.15 || cda > 0.6) warnings.push(trad`CdA de ${cda.toFixed(3)} m² peu plausible (0,15 à 0,60) : vérifie la masse, le vent et la puissance (étalonnage du capteur).`);
+    if (crr < 0.001 || crr > 0.015) warnings.push(trad`Crr de ${crr.toFixed(4)} peu plausible (0,001 à 0,015) : l'altitude du fichier est probablement trop bruitée (surtout si elle vient du GPS).`);
     // série pour le graphique : une valeur par fenêtre de winLen secondes sans recouvrement, tenue sur toute la fenêtre
     const n = prep.n, Pm = new Float64Array(n).fill(NaN), Pmodel = new Float64Array(n).fill(NaN);
     const first = all.length ? all[0].t0 : 3;

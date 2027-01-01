@@ -15,6 +15,7 @@
      status : {state: 'building' | 'ready' | 'error', seed, text, cam (rang), cams (caméras offertes), camId, camLock (angle verrouillé), camMoved (réglée à la main), sound}
      film   : {on} (le film de l'arrivée commence ; il est fini, ou il n'y a rien à montrer)
      key    : {key, code, shift, ctrl, alt, meta} (touches renvoyées au jeu ; C change de caméra ici) */
+import { trad } from './langue.js';
 import { glide } from './attitude.js';
 import { posOf } from './rider-anim.js';
 import { nameOf } from './celebrations.js';
@@ -105,10 +106,10 @@ export class Bridge {
     this.app.sound.onState = () => this.status();
     $('hud').classList.toggle('hidden', true);
     if (!this.hostWin) {
-      this.app.progress(0, 'Cette vue s\'ouvre depuis l\'écran de course de Course 3D réaliste (Wattlas).');
+      this.app.progress(0, trad('Cette vue s\'ouvre depuis l\'écran de course de Course 3D réaliste (Wattlas).'));
       return;
     }
-    this.app.progress(0, 'En attente du parcours de Wattlas…');
+    this.app.progress(0, trad('En attente du parcours de Wattlas…'));
     const hello = () => { if (!this.key) { this.post({ type: 'hello' }); setTimeout(hello, 1000); } };
     hello();
   }
@@ -159,7 +160,7 @@ export class Bridge {
   }
 
   onCourse(m) {
-    if (!Array.isArray(m.lat) || !Array.isArray(m.lng) || m.lat.length < 2 || m.lat.length !== m.lng.length) { this.fail('Parcours reçu illisible.'); return; }
+    if (!Array.isArray(m.lat) || !Array.isArray(m.lng) || m.lat.length < 2 || m.lat.length !== m.lng.length) { this.fail(trad('Parcours reçu illisible.')); return; }
     if (m.key && m.key === this.key) { this.setGear(m.me && m.me.gear); return; }
     if (this.building) { this.pending = m; return; }
     this.key = m.key || String(Date.now());
@@ -177,7 +178,7 @@ export class Bridge {
     const points = m.lat.map((lat, i) => ({ lat: +lat, lon: +m.lng[i], ele: Number.isFinite(+ele[i]) && ele[i] !== null ? +ele[i] : null }));
     if (m.me && m.me.gear) this.gear = m.me.gear;
     const course = {
-      name: String(m.name || 'Parcours Wattlas').slice(0, 80), points, seed, length: num(m.length, 0),
+      name: String(m.name || trad('Parcours Wattlas')).slice(0, 80), points, seed, length: num(m.length, 0),
       surfaces: m.surfaces, roadW: m.roadW, cps: m.cps, feed: m.feed, me: Object.assign({}, m.me || {}, { gear: this.gear }),
     };
     // l'heure de départ sans météo datée : tirée de la graine (la même pour tous les joueurs d'une course en direct)
@@ -235,7 +236,7 @@ export class Bridge {
       c.P = Number.isFinite(o.P) ? o.P : c.v > 1 ? 180 : 0;
       c.dr = num(o.dr, 0); c.w = o.w; c.hr = o.hr;        // réserve anaérobie et FC : battements de cœur (js/sound.js)
       c.po = POSES.includes(o.po) ? o.po : '';
-      c.name = (KIND_ICON[o.kind] || '') + String(o.name || 'Cycliste').slice(0, 30);
+      c.name = (KIND_ICON[o.kind] || '') + String(o.name || trad('Cycliste')).slice(0, 30);
       c.who = String(o.name || '');                                        // son nom seul, pour les commentateurs
       c.color = /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '#6f6d66';
       c.bikeColor = /^#[0-9a-f]{6}$/i.test(o.bc) ? o.bc : undefined;      // peinture du cadre du joueur (choisie sur l'écran de jeu)
@@ -272,7 +273,7 @@ export class Bridge {
     if (this.me && this.me.fin && !this.finished) {
       this.finished = true;
       const cel = this.me.pl === 1 && nameOf(F.cel);
-      this.app.toast(this.me.pl === 1 ? '🏆 Victoire !' + (cel ? '<small>Célébration : ' + cel + '</small>' : '') : '🏁 Arrivée !', 3600);
+      this.app.toast(this.me.pl === 1 ? trad('🏆 Victoire !') + (cel ? trad('<small>Célébration : ') + cel + '</small>' : '') : trad('🏁 Arrivée !'), 3600);
     }
     if (this.hudOn) this.updateHud();
     // pour les fenêtres sans PaceYourRide visible : vitesse de défilement du temps
@@ -308,7 +309,7 @@ export class Bridge {
   startFilm() {
     const cut = this.ready && !this.film && this.app.riders && !this.app.vr.on && this.arrival.cut(), D = this.app.director;
     if (!cut) { if (!this.film) this.post({ type: 'film', on: false }); return; }
-    this.film = { cut, cast: new Map(), names: new Map(this.fr.riders.map((o) => [String(o.id), String(o.name || 'Cycliste').slice(0, 40)])), shot: '' };
+    this.film = { cut, cast: new Map(), names: new Map(this.fr.riders.map((o) => [String(o.id), String(o.name || trad('Cycliste')).slice(0, 40)])), shot: '' };
     this.app.riders.stage(true);
     D.play(null);
     if (cut.photo) D.wide = clamp(WHEEL + 0.6 + cut.photo[1].gap * 17, 2.7, 4.6);
@@ -354,10 +355,10 @@ export class Bridge {
     el.textContent = '';
     if (photo === undefined) return;
     const put = (tag, text, to = el) => { const n = document.createElement(tag); n.textContent = text; to.appendChild(n); return n; };
-    put('b', photo ? 'Photo finish' : slow ? 'Le film de l’arrivée, au ralenti' : 'Le film de l’arrivée');
+    put('b', photo ? 'Photo finish' : slow ? trad('Le film de l’arrivée, au ralenti') : trad('Le film de l’arrivée'));
     if (!photo) return;
     const ol = put('ol', '');
-    for (const p of photo) { const li = put('li', '', ol); put('span', String(p.place), li); put('span', p.name, li); put('span', p.place > 1 ? '+' + p.gap.toFixed(3).replace('.', ',') + ' s' : '', li); }
+    for (const p of photo) { const li = put('li', '', ol); put('span', String(p.place), li); put('span', p.name, li); put('span', p.place > 1 ? '+' + trad.virgule(p.gap.toFixed(3)) + ' s' : '', li); }
   }
 
   focus() {
@@ -391,7 +392,7 @@ export class Bridge {
     if (cur === this.sector) return;
     this.sector = cur;
     if (!cur || !this.timeK) return;
-    const km = ((cur.s1 - cur.s0) / 1000).toFixed(1).replace('.', ',');
+    const km = trad.virgule(((cur.s1 - cur.s0) / 1000).toFixed(1));
     this.app.toast(cur.icon + ' ' + cur.title.charAt(0) + cur.title.slice(1).toLowerCase() + ' n°' + cur.n + '<small>' + cur.name + ' · ' + km + ' km · ' + '★'.repeat(cur.stars) + '☆'.repeat(5 - cur.stars) + '</small>', 2800);
   }
 
@@ -467,15 +468,15 @@ export class Bridge {
     const q = W.path.sample(m.s, {});
     set('h-speed', String(Math.round(m.v * 3.6)));
     set('h-power', Math.round(num(meO && meO.P, 0)) + ' W');
-    set('h-grade', Math.round(q.grade * 100) + ' %');
+    set('h-grade', Math.round(q.grade * 100) + trad(' %'));
     set('h-time', fmtTime(num(F.t, 0)));
     const done = meO ? num(meO.s, 0) : 0;
-    set('h-dist', (done / 1000).toFixed(1).replace('.', ',') + ' / ' + (W.pyrLen / 1000).toFixed(1).replace('.', ',') + ' km');
+    set('h-dist', trad.virgule((done / 1000).toFixed(1)) + ' / ' + trad.virgule((W.pyrLen / 1000).toFixed(1)) + ' km');
     if (meO) {
       const racers = F.riders.filter((o) => o.kind !== 'ghost');
       const ahead = racers.filter((o) => o !== meO && (o.fin && !meO.fin ? true : o.s > meO.s)).length;
-      set('h-rank', racers.length > 1 ? (ahead + 1) + 'ᵉ / ' + racers.length : '');
-      set('h-wbal', Number.isFinite(meO.w) ? '🔋 ' + Math.round(clamp(meO.w, 0, 1) * 100) + ' %' : '');
+      set('h-rank', racers.length > 1 ? (ahead + 1) + trad.rang(ahead + 1, false, true) + ' / ' + racers.length : '');
+      set('h-wbal', Number.isFinite(meO.w) ? '🔋 ' + Math.round(clamp(meO.w, 0, 1) * 100) + trad(' %') : '');
     }
     const surf = W.surfaceAt(m.s);
     set('h-surf', surf === 'asphalt' ? '' : (W.surfaceName ? W.surfaceName(surf) : surf));

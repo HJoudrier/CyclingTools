@@ -1,13 +1,14 @@
 /* author : Hugo Joudrier-Faure */
 /* Organisation des pages : les liens mènent à des pages et à des vues qui existent, la navigation est la même partout, chaque vue a un contenu. */
 'use strict';
+const sansTrad = require('./sans-trad.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
-const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const read = (f) => sansTrad(fs.readFileSync(path.join(ROOT, f), 'utf8'));
 const PREP = ['index', 'parcours', 'athlete', 'equipement', 'pacing'].map((p) => `PaceYourRide/${p}.html`);
 const SETUP = ['VirtualRide3DRealiste'].map((d) => `${d}/index.html`);
 const WORK = [...PREP, ...SETUP, 'Compteur/index.html'];

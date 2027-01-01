@@ -37,17 +37,17 @@
 
   /** Actions d'un coureur, avec leur touche pour le coureur piloté et leur dessin (tracés d'une icône 24 × 24). */
   const ACTIONS = [
-    { id: 'moveup', key: 'U', label: 'Remonter en tête', help: 'Remonter vite aux premières places, par l\'extérieur du groupe (exposé au vent), puis rester dans les roues', d: ['M6 13l6-6 6 6', 'M6 19l6-6 6 6'] },
-    { id: 'attack', key: '6', label: 'Attaquer', help: 'Attaquer : une accélération, puis un effort tenu une minute (jusqu\'au sommet dans une côte classée)', d: ['M13 2 4 14h7l-1 8 9-12h-7z'] },
-    { id: 'cover', key: 'S', label: 'Suivre les attaques', help: 'Rester aux premières places et sauter dans la roue de ceux qui attaquent', d: ['M12 4a8 8 0 1 0 0 16 8 8 0 1 0 0-16', 'M12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6', 'M12 1v4M12 19v4M1 12h4M19 12h4'] },
-    { id: 'sprint', key: '', label: 'Sprinter', help: 'Un seul appui : à fond jusqu\'à la ligne si elle est proche (35 s au plus). Pour doser, tapote Accélérer (touche 7)', d: ['M5 21V4', 'M5 4h12l-3 4 3 4H5'] },
-    { id: 'front', key: 'T', label: 'Rouler en tête', help: 'Remonter en tête du groupe et mener à l\'effort réglé, sans relais', d: ['M4 12h12', 'm11 6 6 6-6 6', 'M21 4v16'] },
-    { id: 'relay', key: '9', label: 'Prendre le relais', help: 'Relayer : mener le groupe à son tour (à l\'effort réglé), puis se laisser glisser', d: ['M20 12a8 8 0 0 1-14 5.3', 'M4 12a8 8 0 0 1 14-5.3', 'M18 3v4h-4', 'M6 21v-4h4'] },
-    { id: 'follow', key: '8', label: 'Dans les roues', help: 'Rester abrité au cœur du groupe en dépensant le moins possible : garder son élan, prendre les places qui se libèrent devant', d: ['M3 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0', 'M15 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0', 'M6 17l4-8h5l3 8', 'M10 9 8 5h3'] },
-    { id: 'eat', key: 'M', label: 'Manger', help: 'Manger un gel ou une barre : l\'endurance remonte', d: ['M12 7c-3-2-7 0-7 5s3 9 7 9 7-4 7-9-4-7-7-5z', 'M12 7c0-2 1-4 3-4'] },
+    { id: 'moveup', key: 'U', label: trad('Remonter en tête'), help: trad('Remonter vite aux premières places, par l\'extérieur du groupe (exposé au vent), puis rester dans les roues'), d: ['M6 13l6-6 6 6', 'M6 19l6-6 6 6'] },
+    { id: 'attack', key: '6', label: trad('Attaquer'), help: trad('Attaquer : une accélération, puis un effort tenu une minute (jusqu\'au sommet dans une côte classée)'), d: ['M13 2 4 14h7l-1 8 9-12h-7z'] },
+    { id: 'cover', key: 'S', label: trad('Suivre les attaques'), help: trad('Rester aux premières places et sauter dans la roue de ceux qui attaquent'), d: ['M12 4a8 8 0 1 0 0 16 8 8 0 1 0 0-16', 'M12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6', 'M12 1v4M12 19v4M1 12h4M19 12h4'] },
+    { id: 'sprint', key: '', label: trad('Sprinter'), help: trad('Un seul appui : à fond jusqu\'à la ligne si elle est proche (35 s au plus). Pour doser, tapote Accélérer (touche 7)'), d: ['M5 21V4', 'M5 4h12l-3 4 3 4H5'] },
+    { id: 'front', key: 'T', label: trad('Rouler en tête'), help: trad('Remonter en tête du groupe et mener à l\'effort réglé, sans relais'), d: ['M4 12h12', 'm11 6 6 6-6 6', 'M21 4v16'] },
+    { id: 'relay', key: '9', label: trad('Prendre le relais'), help: trad('Relayer : mener le groupe à son tour (à l\'effort réglé), puis se laisser glisser'), d: ['M20 12a8 8 0 0 1-14 5.3', 'M4 12a8 8 0 0 1 14-5.3', 'M18 3v4h-4', 'M6 21v-4h4'] },
+    { id: 'follow', key: '8', label: trad('Dans les roues'), help: trad('Rester abrité au cœur du groupe en dépensant le moins possible : garder son élan, prendre les places qui se libèrent devant'), d: ['M3 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0', 'M15 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0', 'M6 17l4-8h5l3 8', 'M10 9 8 5h3'] },
+    { id: 'eat', key: 'M', label: trad('Manger'), help: trad('Manger un gel ou une barre : l\'endurance remonte'), d: ['M12 7c-3-2-7 0-7 5s3 9 7 9 7-4 7-9-4-7-7-5z', 'M12 7c0-2 1-4 3-4'] },
   ];
   /** Nom court de l'action en cours, au milieu du compteur de gauche (tactics.brief). */
-  const SHORT = { manual: 'Allure libre', strat: 'Stratégie', moveup: 'Remonter', attack: 'Attaque', cover: 'Suivre', sprint: 'Sprint', front: 'En tête', relay: 'Relais', follow: 'Dans les roues' };
+  const SHORT = { manual: trad('Allure libre'), strat: trad('Stratégie'), moveup: trad('Remonter'), attack: trad('Attaque'), cover: trad('Suivre'), sprint: 'Sprint', front: trad('En tête'), relay: trad('Relais'), follow: trad('Dans les roues') };
   const ICON = {
     menu: ['M4 6h16', 'M4 12h16', 'M4 18h16'],
     auto: ['M5 20 12 4l7 16', 'M8 14h8'],
@@ -80,8 +80,8 @@
   const HEART = 'M12 21s-7.5-4.6-9.5-9.3C1 8 3.4 4.5 7 4.5c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.6 0 6 3.5 4.5 7.2C19.5 16.4 12 21 12 21z';
   /** Trajectoire du coureur piloté : automatique (à la corde) ou manuelle. */
   const STEERS = [
-    { id: 'auto', label: 'Auto', help: 'Pilote automatique : il prend les virages à la corde, s\'écarte pour remonter, évite les chutes et freine pour toi ; tu lui donnes des ordres' },
-    { id: 'manual', label: 'Manuelle', help: 'Tout est à toi, sans ordre à donner. Tu accélères, tu pilotes : ← → (stick gauche, inclinaison du téléphone, contrôleurs VR) et tu freines (F, gâchette gauche, bouton Frein). Trop vite en virage ou hors de la route : chute probable' },
+    { id: 'auto', label: 'Auto', help: trad('Pilote automatique : il prend les virages à la corde, s\'écarte pour remonter, évite les chutes et freine pour toi ; tu lui donnes des ordres') },
+    { id: 'manual', label: trad('Manuelle'), help: trad('Tout est à toi, sans ordre à donner. Tu accélères, tu pilotes : ← → (stick gauche, inclinaison du téléphone, contrôleurs VR) et tu freines (F, gâchette gauche, bouton Frein). Trop vite en virage ou hors de la route : chute probable') },
   ];
 
   const H = {};
@@ -149,24 +149,24 @@
     E.needle = node('g', { class: 'h3-needle' });
     E.needle.append(node('path', { d: `M${at(57, 0)}L${at(74, 0)}` }), node('path', { d: `M${at(57, 0)}L${at(74, 0)}` }));
     const hit = arc(-HALF, HALF, 'h3-a-hit');
-    E.slider = h('div', { class: 'h3-slider', role: 'slider', tabindex: '0', 'aria-label': 'Effort (% de la puissance critique)', 'aria-valuemin': '0', 'aria-valuemax': String(PCT_MAX), title: 'Ton effort, en % de ta puissance critique : glisse sur l\'arc, molette, ↑ ↓' },
+    E.slider = h('div', { class: 'h3-slider', role: 'slider', tabindex: '0', 'aria-label': trad('Effort (% de la puissance critique)'), 'aria-valuemin': '0', 'aria-valuemax': String(PCT_MAX), title: trad('Ton effort, en % de ta puissance critique : glisse sur l\'arc, molette, ↑ ↓') },
       ring(arc(-HALF, HALF, 'h3-a-back'), arc(-HALF, CP_AT - GAP, 'h3-a-off'), arc(CP_AT + GAP, HALF, 'h3-a-off h3-a-red'), E.arcLow, E.arcHigh, node('path', { d: `M${at(56, CP_AT)}L${at(75, CP_AT)}`, class: 'h3-a-cp' }), E.needle, hit));
     bindRing(E.slider, hit);
     E.accelIco = h('span', { class: 'h3-core-ico' }); E.accelTxt = h('span', { class: 'h3-core-txt' }); E.accelHint = h('small');
-    E.accel = h('button', { class: 'h3-core h3-accel', type: 'button', title: 'Accélérer : tapote à répétition (touche 7) ; l\'effort retombe quand tu arrêtes' }, E.accelIco, E.accelTxt, E.accelHint);
+    E.accel = h('button', { class: 'h3-core h3-accel', type: 'button', title: trad('Accélérer : tapote à répétition (touche 7) ; l\'effort retombe quand tu arrêtes') }, E.accelIco, E.accelTxt, E.accelHint);
     const tap = () => { T.sprintTap(); update(true); };
     E.accel.addEventListener('pointerdown', (e) => { if (e.cancelable) e.preventDefault(); tap(); });
     E.accel.addEventListener('click', (e) => { if (e.detail === 0) tap(); });   // touche Entrée : pas de pointerdown
     E.pct = h('b', { class: 'h3-pct' }, '–');
     E.dialR = h('div', { class: 'h3-dial h3-dial-r h3-w-dials' }, E.slider, E.accel,
-      btn('h3-step h3-minus', 'Effort −5 %', [icon(ICON.minus)], () => nudge(G.me, -PCT_STEP)), btn('h3-step h3-plus', 'Effort +5 %', [icon(ICON.plus)], () => nudge(G.me, PCT_STEP)), E.pct);
+      btn('h3-step h3-minus', trad('Effort −5 %'), [icon(ICON.minus)], () => nudge(G.me, -PCT_STEP)), btn('h3-step h3-plus', trad('Effort +5 %'), [icon(ICON.plus)], () => nudge(G.me, PCT_STEP)), E.pct);
     // à gauche, les réserves : l'aérobie sur les deux tiers de l'arc, l'anaérobie sur le dernier ; chacune se vide vers son bout du bas
     E.aer = arc(-HALF, SPLIT - 2, 'h3-a-aer'); E.ana = arc(HALF, SPLIT + 2, 'h3-a-ana'); E.aerOff = arc(-HALF, SPLIT - 2, 'h3-a-off');
     const defs = node('defs', {}), pat = node('pattern', { id: 'h3-over', width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' });
     pat.append(node('rect', { width: 6, height: 6, fill: '#e5484d' }), node('rect', { width: 3, height: 6, fill: '#ffb14d' }));
     defs.append(pat);
     E.brakeHint = h('small');
-    E.brake = h('button', { class: 'h3-core h3-brake', type: 'button', title: 'Freiner : maintiens appuyé (touche F, gâchette gauche)' }, h('span', { class: 'h3-core-ico' }, icon(ICON.brake)), h('span', { class: 'h3-core-txt' }, 'FREINER'), E.brakeHint);
+    E.brake = h('button', { class: 'h3-core h3-brake', type: 'button', title: trad('Freiner : maintiens appuyé (touche F, gâchette gauche)') }, h('span', { class: 'h3-core-ico' }, icon(ICON.brake)), h('span', { class: 'h3-core-txt' }, trad('FREINER')), E.brakeHint);
     const brake = (on) => (e) => {
       if (e.cancelable) e.preventDefault();
       if (on && !E.brake.classList.contains('on')) vibrate(20);
@@ -175,11 +175,11 @@
     E.brake.addEventListener('pointerdown', brake(true));
     for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) E.brake.addEventListener(ev, brake(false));
     E.aerPct = h('b'); E.anaPct = h('b');
-    E.aerBox = h('div', { class: 'h3-res h3-res-aer', title: 'Aérobie : le glycogène (endurance). Il baisse avec l\'effort ; à vide, c\'est la fringale. Manger le recharge.' }, E.aerPct);
-    E.anaBox = h('div', { class: 'h3-res h3-res-ana', title: 'Anaérobie : la réserve W′. Elle se vide au-dessus de 100 % de la puissance critique et se recharge en dessous.' }, E.anaPct);
+    E.aerBox = h('div', { class: 'h3-res h3-res-aer', title: trad('Aérobie : le glycogène (endurance). Il baisse avec l\'effort ; à vide, c\'est la fringale. Manger le recharge.') }, E.aerPct);
+    E.anaBox = h('div', { class: 'h3-res h3-res-ana', title: trad('Anaérobie : la réserve W′. Elle se vide au-dessus de 100 % de la puissance critique et se recharge en dessous.') }, E.anaPct);
     // en pilotage automatique, Freiner ne sert pas : sa place montre l'action en cours, et ce qu'il en reste ; un toucher ouvre la liste des ordres
     E.nowIco = h('span', { class: 'h3-core-ico' }); E.nowTxt = h('span', { class: 'h3-core-txt' }); E.nowX = h('small');
-    E.now = h('button', { class: 'h3-core h3-now h3-opener', type: 'button', 'aria-expanded': 'false', title: 'Donne un ordre à ton coureur', onclick: openActs }, E.nowIco, E.nowTxt, E.nowX);
+    E.now = h('button', { class: 'h3-core h3-now h3-opener', type: 'button', 'aria-expanded': 'false', title: trad('Donne un ordre à ton coureur'), onclick: openActs }, E.nowIco, E.nowTxt, E.nowX);
     E.dialL = h('div', { class: 'h3-dial h3-dial-l h3-w-dials' }, ring(defs, arc(-HALF, HALF, 'h3-a-back'), E.aerOff, arc(HALF, SPLIT + 2, 'h3-a-off'), E.aer, E.ana), E.brake, E.now, h('div', { class: 'h3-ress' }, E.aerBox, E.anaBox));
   }
 
@@ -208,7 +208,7 @@
   }
 
   /* ---------- construction ---------- */
-  const HR_TITLE = { model: 'Fréquence cardiaque, estimée d\'après ton effort', cardio: 'Fréquence cardiaque, mesurée par ton capteur', trainer: 'Fréquence cardiaque, mesurée et relayée par ton home trainer' };
+  const HR_TITLE = { model: trad('Fréquence cardiaque, estimée d\'après ton effort'), cardio: trad('Fréquence cardiaque, mesurée par ton capteur'), trainer: trad('Fréquence cardiaque, mesurée et relayée par ton home trainer') };
   function build() {
     // en bas au centre, sans cadre : pente, FC, puissance en grand, vitesse, distance ; la pente ouvre le profil, la distance change de sens
     const info = (id, title, ico, unit, onclick) => {
@@ -217,30 +217,30 @@
       return onclick ? btn(cls + ' h3-tap', title, kids, onclick) : h('div', { class: cls, title }, ...kids);
     };
     E.heart = icon([HEART], 'h3-heart');
-    E.draft = h('span', { class: 'h3-draft h3-w-draft', title: 'Watts que tu n\'as pas à dépenser grâce à l\'abri des autres coureurs' });
+    E.draft = h('span', { class: 'h3-draft h3-w-draft', title: trad('Watts que tu n\'as pas à dépenser grâce à l\'abri des autres coureurs') });
     E.togoIco = h('span', { class: 'h3-togo-ico' }); E.togoUnit = h('span');
-    E.gradeBtn = info('grade', 'Pente à ta position : afficher ou masquer le profil d\'élévation', icon(ICON.grade), ['pente', icon(ICON.up, 'h3-more-ico')], () => toggleProfile());
+    E.gradeBtn = info('grade', trad('Pente à ta position : afficher ou masquer le profil d\'élévation'), icon(ICON.grade), [trad('pente'), icon(ICON.up, 'h3-more-ico')], () => toggleProfile());
     E.togoBtn = info('togo', 'Distance', E.togoIco, [E.togoUnit], () => { store.set('ui.hudDist', distDone() ? 'rest' : 'done'); update(true); });
-    E.prof = h('div', { class: 'h3-prof h3-w-grade', hidden: true, role: 'img', 'aria-label': 'Profil d\'élévation du parcours' });
+    E.prof = h('div', { class: 'h3-prof h3-w-grade', hidden: true, role: 'img', 'aria-label': trad('Profil d\'élévation du parcours') });
     E.infos = h('div', { class: 'h3-infos' }, h('div', { class: 'h3-infos-row' }, E.gradeBtn, info('hr', HR_TITLE.model, E.heart, ['bpm']),
-      info('power', 'Puissance', icon(ICON.bolt, 'h3-bolt'), ['W', E.draft]), info('speed', 'Vitesse', icon(ICON.speed), ['km/h']), E.togoBtn));
+      info('power', trad('Puissance'), icon(ICON.bolt, 'h3-bolt'), ['W', E.draft]), info('speed', trad('Vitesse'), icon(ICON.speed), ['km/h']), E.togoBtn));
     buildDials();
     // en haut à gauche : la place ; en équipe, le coureur piloté ; en option, temps, prochain point, météo
     E.rankN = h('b'); E.rankT = h('span');
-    E.posBtn = btn('h3-pos h3-w-rank h3-opener', 'Ta place : le classement de l\'étape', [E.rankN, E.rankT], () => togglePop('rank'));
+    E.posBtn = btn('h3-pos h3-w-rank h3-opener', trad('Ta place : le classement de l\'étape'), [E.rankN, E.rankT], () => togglePop('rank'));
     const near = (dir) => () => { const n = T.nearRider(dir); if (n) T.switchRider(n.r.id); update(true); };
-    E.prev = btn('h3-nav', 'Coéquipier le plus proche derrière', [icon(ICON.left)], near(-1));
-    E.next = btn('h3-nav', 'Coéquipier le plus proche devant', [icon(ICON.right)], near(1));
+    E.prev = btn('h3-nav', trad('Coéquipier le plus proche derrière'), [icon(ICON.left)], near(-1));
+    E.next = btn('h3-nav', trad('Coéquipier le plus proche devant'), [icon(ICON.right)], near(1));
     E.meName = h('span');
-    E.teamBtn = btn('h3-teambtn h3-opener', 'Ton équipe : piloter un autre coureur, donner un ordre', [icon(ICON.team), E.meName], () => togglePop('team'));
+    E.teamBtn = btn('h3-teambtn h3-opener', trad('Ton équipe : piloter un autre coureur, donner un ordre'), [icon(ICON.team), E.meName], () => togglePop('team'));
     E.team = h('div', { class: 'h3-team', hidden: true }, E.prev, E.teamBtn, E.next);
-    E.time = h('span', { class: 'h3-w-time', title: 'Temps de course' }); E.point = h('span', { class: 'h3-w-point', title: 'Prochain point de passage : sprint intermédiaire, sommet classé ou arrivée' });
-    E.wx = h('span', { class: 'h3-w-wx', title: 'Météo à ta position : température, vent sur ton cap, pluie' });
+    E.time = h('span', { class: 'h3-w-time', title: trad('Temps de course') }); E.point = h('span', { class: 'h3-w-point', title: trad('Prochain point de passage : sprint intermédiaire, sommet classé ou arrivée') });
+    E.wx = h('span', { class: 'h3-w-wx', title: trad('Météo à ta position : température, vent sur ton cap, pluie') });
     E.tl = h('div', { class: 'h3-tl' }, h('div', { class: 'h3-tlrow' }, E.posBtn, E.team), h('div', { class: 'h3-more' }, E.time, E.point, E.wx));
     // en haut à droite : la vitesse du temps, la caméra et le menu déroulant
     E.menuBtn = btn('h3-tool h3-opener', 'Menu', [icon(ICON.menu)], () => togglePop('menu'));
     E.speedIco = h('span', { class: 'h3-spd-ico' }); E.speedN = h('b'); E.speedWhy = h('span', { class: 'h3-spd-why' });
-    E.spd = btn('h3-tool h3-spd h3-opener', 'Vitesse du temps', [E.speedIco, E.speedN, E.speedWhy], () => {
+    E.spd = btn('h3-tool h3-spd h3-opener', trad('Vitesse du temps'), [E.speedIco, E.speedN, E.speedWhy], () => {
       const s = T.speedState();
       if (!s.paused && (s.slowed || s.hold > 0)) { togglePop(null); T.resumeSpeed(); } else togglePop('time');
     });
@@ -248,13 +248,13 @@
     E.tools = h('div', { class: 'h3-tools' }, E.spd, E.cam, E.menuBtn);
     // après ton arrivée : les arrivés, le prochain, la vitesse du temps, et le résultat sans attendre
     E.afterTxt = h('span', { role: 'status' });
-    E.after = h('div', { class: 'h3-after', hidden: true }, E.afterTxt, E.afterGo = btn('h3-after-go', '', ['Voir le résultat'], () => (T.filming() ? T.skipFilm() : T.settle())));
+    E.after = h('div', { class: 'h3-after', hidden: true }, E.afterTxt, E.afterGo = btn('h3-after-go', '', [trad('Voir le résultat')], () => (T.filming() ? T.skipFilm() : T.settle())));
     // les listes (une seule ouverte à la fois)
     const pop = (id, label) => h('div', { class: `h3-pop h3-pop-${id}`, hidden: true, role: 'dialog', 'aria-label': label });
-    E.pops = { rank: pop('rank', 'Classement de l\'étape'), team: pop('team', 'Ton équipe'), acts: pop('acts', 'Actions'), cam: pop('cam', 'Caméra'), menu: pop('menu', 'Menu'), time: pop('time', 'Vitesse du temps') };
+    E.pops = { rank: pop('rank', trad('Classement de l\'étape')), team: pop('team', trad('Ton équipe')), acts: pop('acts', 'Actions'), cam: pop('cam', trad('Caméra')), menu: pop('menu', 'Menu'), time: pop('time', trad('Vitesse du temps')) };
     E.openers = { rank: E.posBtn, team: E.teamBtn, acts: E.now, cam: E.cam, menu: E.menuBtn, time: E.spd };
     E.edge = h('div', { class: 'h3-edge', 'aria-hidden': 'true' });
-    E.rotate = h('div', { class: 'h3-rotate' }, icon(ICON.rotate), h('p', null, 'Tourne ton téléphone : la course se joue en paysage.'));
+    E.rotate = h('div', { class: 'h3-rotate' }, icon(ICON.rotate), h('p', null, trad('Tourne ton téléphone : la course se joue en paysage.')));
     E.root = h('div', { class: 'h3', hidden: true }, E.edge, h('div', { class: 'h3-shade', 'aria-hidden': 'true' }), E.prof, E.after, E.infos, E.dialL, E.dialR, E.tl, ...Object.values(E.pops), E.tools, E.rotate);
     // tous les messages (alerte, infobulles, demandes d'accès, consignes de séance) dans une colonne sur le côté : rien au milieu de la route
     E.warn = h('div', { class: 'h3-warn', role: 'alert', hidden: true });
@@ -285,7 +285,7 @@
   }
   function toggleFullscreen() {
     if (!fsOk()) {
-      D.toast('Sur iPhone, le plein écran passe par l\'écran d\'accueil : Partager → « Sur l\'écran d\'accueil », puis ouvre Course 3D depuis son icône.', undefined, 8000);
+      D.toast(trad('Sur iPhone, le plein écran passe par l\'écran d\'accueil : Partager → « Sur l\'écran d\'accueil », puis ouvre Course 3D depuis son icône.'), undefined, 8000);
       return;
     }
     if (fsOn()) Pl.exit(); else enterFullscreen();
@@ -349,9 +349,9 @@
     E.actBtns = new Map();
     E.matePct = null;
     if (mate) {
-      E.matePct = h('b'); E.mateAuto = h('button', { class: 'h3-tag', type: 'button', title: 'Le rendre à la stratégie de son rôle', onclick: () => { T.act('auto', r); togglePop(null); } }, 'Auto');
+      E.matePct = h('b'); E.mateAuto = h('button', { class: 'h3-tag', type: 'button', title: trad('Le rendre à la stratégie de son rôle'), onclick: () => { T.act('auto', r); togglePop(null); } }, 'Auto');
       box.append(h('div', { class: 'h3-pophead' }, E.actsHead, E.mateAuto,
-        btn('h3-mini', 'Effort −5 %', [icon(ICON.minus)], () => nudge(r, -PCT_STEP)), E.matePct, btn('h3-mini', 'Effort +5 %', [icon(ICON.plus)], () => nudge(r, PCT_STEP))));
+        btn('h3-mini', trad('Effort −5 %'), [icon(ICON.minus)], () => nudge(r, -PCT_STEP)), E.matePct, btn('h3-mini', trad('Effort +5 %'), [icon(ICON.plus)], () => nudge(r, PCT_STEP))));
     } else if (S.mode !== 'phone') box.append(h('div', { class: 'h3-pophead' }, E.actsHead));
     for (const a of ACTIONS) {
       const b = row(a.d, a.label, mate ? null : kbd(a.key), () => { T.act(a.id, r); togglePop(null); }, a.help);
@@ -365,14 +365,14 @@
     for (const [id, b] of E.actBtns) {
       b.setAttribute('aria-pressed', String(doing(id, r)));
       b.disabled = !!r.finished || (id === 'eat' && !r.fuel);
-      if (id === 'eat' && r.fuel) txt(b.children[1], `Manger (${Fu.count(r.fuel, 'gel') + Fu.count(r.fuel, 'bar')})`);
+      if (id === 'eat' && r.fuel) txt(b.children[1], trad`Manger (${Fu.count(r.fuel, 'gel') + Fu.count(r.fuel, 'bar')})`);
     }
     if (E.matePct) {
       const set = T.pctOf(r);
       txt(E.actsHead, r.name);
-      txt(E.matePct, `${fmt(set === null ? T.pctNow(r) : set, 0)} %`);
+      txt(E.matePct, trad`${fmt(set === null ? T.pctNow(r) : set, 0)} %`);
       E.mateAuto.setAttribute('aria-pressed', String(!r.order));
-    } else txt(E.actsHead, G.auto ? 'Pilote automatique' : r.tac.mode === 'manual' ? `${SHORT.manual} : tu règles l'effort` : Tac.describe(r, G.rules || {}));
+    } else txt(E.actsHead, G.auto ? trad('Pilote automatique') : r.tac.mode === 'manual' ? trad`${SHORT.manual} : tu règles l'effort` : Tac.describe(r, G.rules || {}));
   }
 
   /** L'équipe : toucher un coureur le pilote ; le casque lui donne un ordre. */
@@ -380,13 +380,13 @@
     const box = E.pops.team;
     D.clear(box);
     E.mates = [];
-    box.append(h('div', { class: 'h3-pophead' }, (T.fem() ? 'Touche une coureuse pour la piloter' : 'Touche un coureur pour le piloter') + (G.finished ? '' : ', le casque pour lui donner un ordre')));
+    box.append(h('div', { class: 'h3-pophead' }, (T.fem() ? trad('Touche une coureuse pour la piloter') : trad('Touche un coureur pour le piloter')) + (G.finished ? '' : trad(', le casque pour lui donner un ordre'))));
     for (const r of G.team ? G.team.own : []) {
       const ph = tint(h('span', { class: 'tg-photo h3-photo' }, initials(r.name)), r.color || G.team.teams[0].color);
       const m = { r, sub: h('small'), aer: h('i', { class: 'e' }), ana: h('i', { class: 'w' }) };
       m.el = h('button', { class: 'h3-rider', type: 'button', onclick: () => { T.switchRider(r.id); togglePop(null); update(true); } },
-        ph, h('span', { class: 'h3-rn' }, h('strong', null, r.name), m.sub), h('span', { class: 'h3-minibars', title: 'Aérobie (vert) et anaérobie (rouge)' }, m.aer, m.ana));
-      m.order = btn('h3-order', `Donner un ordre à ${r.name}`, [icon(ICON.radio)], () => { togglePop(null); S.actsFor = r; togglePop('acts'); });
+        ph, h('span', { class: 'h3-rn' }, h('strong', null, r.name), m.sub), h('span', { class: 'h3-minibars', title: trad('Aérobie (vert) et anaérobie (rouge)') }, m.aer, m.ana));
+      m.order = btn('h3-order', trad`Donner un ordre à ${r.name}`, [icon(ICON.radio)], () => { togglePop(null); S.actsFor = r; togglePop('acts'); });
       box.append(h('div', { class: 'h3-mate' }, m.el, m.order));
       photo(ph, r.name);
       E.mates.push(m);
@@ -395,8 +395,8 @@
   function renderTeam() {
     for (const m of E.mates) {
       const r = m.r, me = r === G.me, p = S.pos.get(r.id), d = r.st.s - G.me.st.s;
-      const what = r.finished ? `arrivé en ${U.fmtClock(r.time)}` : r.incident ? (r.incident.type === 'crash' ? 'chute !' : 'crevaison !') : r.order ? `ordre : ${Tac.LABELS[r.order.mode] || r.order.mode}` : me ? 'piloté' : r.strat ? r.strat.label : '';
-      txt(m.sub, [p ? `${p}ᵉ` : '', me || r.finished ? '' : `${d < 0 ? '−' : '+'}${fmt(Math.abs(d), 0)} m`, what].filter(Boolean).join(' · '));
+      const what = r.finished ? trad`arrivé en ${U.fmtClock(r.time)}` : r.incident ? (r.incident.type === 'crash' ? trad('chute !') : trad('crevaison !')) : r.order ? trad`ordre : ${Tac.LABELS[r.order.mode] || r.order.mode}` : me ? trad('piloté') : r.strat ? r.strat.label : '';
+      txt(m.sub, [p ? p + trad.rang(p, false, true) : '', me || r.finished ? '' : `${d < 0 ? '−' : '+'}${fmt(Math.abs(d), 0)} m`, what].filter(Boolean).join(' · '));
       m.aer.style.width = (r.fuel ? U.clamp(Fu.status(r.fuel).energy, 0, 1) * 100 : 0).toFixed(0) + '%';
       m.ana.style.width = (U.clamp(r.st.wbal / Math.max(1, Sim.w0Of(r.ctx, r.st)), 0, 1) * 100).toFixed(0) + '%';
       m.el.classList.toggle('on', me);
@@ -412,30 +412,30 @@
     const manual = T.steerMode() === 'manual', seance = document.body.hasAttribute('data-seance');
     D.clear(box);
     if (T.steerable() && !seance) {
-      box.append(row(ICON.auto, 'Pilotage', tag(manual ? 'Manuel' : 'Auto', !manual), () => { T.toggleSteer(); renderMenu(); update(true); },
-        'Pilotage (touche V). Auto : le pilote prend les virages à la corde, s\'écarte pour remonter, évite les chutes et freine pour toi ; tu donnes des ordres. Manuel : tu accélères, tu diriges (← →, manette, gyroscope) et tu freines'));
-      if (phone && manual) box.append(row(ICON.tilt, 'Incliner le téléphone', tag(PYR.steerInput.tiltOn ? 'Oui' : 'Non', PYR.steerInput.tiltOn), async () => {
+      box.append(row(ICON.auto, trad('Pilotage'), tag(manual ? trad('Manuel') : 'Auto', !manual), () => { T.toggleSteer(); renderMenu(); update(true); },
+        trad('Pilotage (touche V). Auto : le pilote prend les virages à la corde, s\'écarte pour remonter, évite les chutes et freine pour toi ; tu donnes des ordres. Manuel : tu accélères, tu diriges (← →, manette, gyroscope) et tu freines')));
+      if (phone && manual) box.append(row(ICON.tilt, trad('Incliner le téléphone'), tag(PYR.steerInput.tiltOn ? trad('Oui') : trad('Non'), PYR.steerInput.tiltOn), async () => {
         const ok = await PYR.steerInput.keepTilt(!PYR.steerInput.tiltOn);
-        if (!ok && !PYR.steerInput.tiltOn) D.toast('Gyroscope indisponible (capteur absent ou permission refusée).', 'error');
+        if (!ok && !PYR.steerInput.tiltOn) D.toast(trad('Gyroscope indisponible (capteur absent ou permission refusée).'), 'error');
         if (S.pop === 'menu') renderMenu();
       }));
     }
-    if (manual && T.steerable() && !seance) box.append(row(ICON.route, 'Rester sur la route', tag(T.roadGuard() ? 'Oui' : 'Non', T.roadGuard()), () => { store.set('game.roadGuard', !T.roadGuard(), true); renderMenu(); update(true); },
-      'Freine tout seul avant un virage pris trop vite, et garde le vélo sur la chaussée'));
+    if (manual && T.steerable() && !seance) box.append(row(ICON.route, trad('Rester sur la route'), tag(T.roadGuard() ? trad('Oui') : trad('Non'), T.roadGuard()), () => { store.set('game.roadGuard', !T.roadGuard(), true); renderMenu(); update(true); },
+      trad('Freine tout seul avant un virage pris trop vite, et garde le vélo sur la chaussée')));
     // en pilotage manuel, la liste des ordres n'est plus là : manger se fait d'ici (ou touche M)
     if (T.handsOn() && G.me && G.me.fuel && !G.finished) {
       const eat = ACTIONS.find((a) => a.id === 'eat');
       box.append(row(eat.d, `${eat.label} (${Fu.count(G.me.fuel, 'gel') + Fu.count(G.me.fuel, 'bar')})`, kbd(eat.key), go(() => T.act('eat', G.me)), eat.help));
     }
     if (V) {
-      box.append(row(V.sound ? ICON.son : ICON.muet, 'Son', tag(V.sound ? 'Oui' : 'Non', V.sound), () => { V.toggleSound(); renderMenu(); }));
-      if (!phone) box.append(row(ICON.win, 'Vue dans une autre fenêtre', null, go(V.openWindow), 'La vue 3D sur un second écran, ou un téléviseur devant le home-trainer'));
+      box.append(row(V.sound ? ICON.son : ICON.muet, trad('Son'), tag(V.sound ? trad('Oui') : trad('Non'), V.sound), () => { V.toggleSound(); renderMenu(); }));
+      if (!phone) box.append(row(ICON.win, trad('Vue dans une autre fenêtre'), null, go(V.openWindow), trad('La vue 3D sur un second écran, ou un téléviseur devant le home-trainer')));
     }
-    if (phone) { const f = row(fsOn() ? ICON.unfull : ICON.full, fsOn() ? 'Quitter le plein écran' : 'Plein écran', null, go(toggleFullscreen)); f.classList.add('h3-fsrow'); box.append(f); }
-    box.append(row(ICON.ranks, 'Profil et classements', kbd('P'), go(() => H.menu('profile'))));
-    box.append(row(ICON.reg, 'Pause et réglages', kbd('Échap'), go(() => H.menu())));
-    box.append(row(ICON.gear, 'Tous les réglages', null, go(() => quitTo('reglages')), 'La page des réglages du jeu ; la course s’arrête'),
-      row(ICON.home, 'Menu principal', null, go(() => quitTo('jouer')), '« Ta course » : parcours, coureur, adversaires ; la course s’arrête'));
+    if (phone) { const f = row(fsOn() ? ICON.unfull : ICON.full, fsOn() ? trad('Quitter le plein écran') : trad('Plein écran'), null, go(toggleFullscreen)); f.classList.add('h3-fsrow'); box.append(f); }
+    box.append(row(ICON.ranks, trad('Profil et classements'), kbd('P'), go(() => H.menu('profile'))));
+    box.append(row(ICON.reg, trad('Pause et réglages'), kbd(trad('Échap')), go(() => H.menu())));
+    box.append(row(ICON.gear, trad('Tous les réglages'), null, go(() => quitTo('reglages')), trad('La page des réglages du jeu ; la course s’arrête')),
+      row(ICON.home, trad('Menu principal'), null, go(() => quitTo('jouer')), trad('« Ta course » : parcours, coureur, adversaires ; la course s’arrête')));
   }
 
   /* ---------- vitesse du temps ---------- */
@@ -446,15 +446,15 @@
     D.clear(box);
     const pick = (label, pressed, title, fn) => h('button', { class: 'h3-tag', type: 'button', title, 'aria-label': title, 'aria-pressed': String(pressed), onclick: fn }, label);
     box.append(h('div', { class: 'h3-speeds' },
-      pick(s.paused ? 'Reprendre' : 'Pause', s.paused, s.paused ? 'Reprendre la course' : 'Mettre la course en pause (Espace)', () => { togglePop(null); T.togglePause(); update(true); }),
-      ...Sd.SPEEDS.map((n) => pick(`×${n}`, !s.paused && s.base === n, n === 1 ? 'Temps réel' : `Temps accéléré ${n} fois`, () => { togglePop(null); T.setSpeed(n); update(true); }))));
+      pick(s.paused ? trad('Reprendre') : 'Pause', s.paused, s.paused ? trad('Reprendre la course') : trad('Mettre la course en pause (Espace)'), () => { togglePop(null); T.togglePause(); update(true); }),
+      ...Sd.SPEEDS.map((n) => pick(`×${n}`, !s.paused && s.base === n, n === 1 ? trad('Temps réel') : trad`Temps accéléré ${n} fois`, () => { togglePop(null); T.setSpeed(n); update(true); }))));
     if (document.body.hasAttribute('data-seance')) return;       // une séance ne ralentit pas toute seule
     const tag = (label, lit) => h('span', { class: 'h3-tag' + (lit ? ' on' : '') }, label);
-    box.append(row(ICON.fast, 'Ralentir aux évènements', tag(on ? 'Oui' : 'Non', on), () => { store.set('game.' + key, !on, true); buildTime(); update(true); },
-      'Quand le temps est accéléré : retour à ×1 ou pause quand il se passe quelque chose'));
+    box.append(row(ICON.fast, trad('Ralentir aux évènements'), tag(on ? trad('Oui') : trad('Non'), on), () => { store.set('game.' + key, !on, true); buildTime(); update(true); },
+      trad('Quand le temps est accéléré : retour à ×1 ou pause quand il se passe quelque chose')));
     if (on) for (const c of Sd.CASES) {
       const i = Sd.ACTS.findIndex((a) => a.id === Sd.setting(g, c.id).act), next = Sd.ACTS[(i + 1) % Sd.ACTS.length];
-      const r = h('button', { class: 'h3-row', type: 'button', title: `${c.label} : passer à « ${next.label} »`, onclick: () => { store.set(`game.${c.key}Mode`, next.id, true); buildTime(); } },
+      const r = h('button', { class: 'h3-row', type: 'button', title: trad`${c.label} : passer à « ${next.label} »`, onclick: () => { store.set(`game.${c.key}Mode`, next.id, true); buildTime(); } },
         h('span', null, c.label), tag(Sd.ACTS[i].label, i > 0));
       box.append(r);
     }
@@ -466,14 +466,14 @@
     const on = !!G.after;
     E.after.hidden = !on;
     E.root.toggleAttribute('data-after', on);
-    const film = on && T.filming(), go = film ? 'Passer le film' : 'Voir le résultat';
+    const film = on && T.filming(), go = film ? trad('Passer le film') : trad('Voir le résultat');
     E.root.toggleAttribute('data-film', film);
     if (!on) return;
     if (S.pop === 'acts' || (film && S.pop)) togglePop(null);
-    if (E.afterGo.textContent !== go) { E.afterGo.textContent = go; E.afterGo.title = film ? 'Couper le film de l’arrivée' : 'Finir la course tout de suite et ouvrir le résultat'; E.afterGo.setAttribute('aria-label', go); }
+    if (E.afterGo.textContent !== go) { E.afterGo.textContent = go; E.afterGo.title = film ? trad('Couper le film de l’arrivée') : trad('Finir la course tout de suite et ouvrir le résultat'); E.afterGo.setAttribute('aria-label', go); }
     E.afterTxt.hidden = film;
     const x = T.afterInfo(), k = Math.round(x.k), left = x.total - x.in;
-    txt(E.afterTxt, x.total < 2 ? 'Arrivée !' : [`${x.in} ${x.in > 1 ? 'arrivés' : 'arrivé'} sur ${x.total}`, left && x.next < 3600 ? `prochain dans ${U.fmtClock(Math.max(0, Math.round(x.next)))}` : '', k > 1 ? `temps ×${k}` : ''].filter(Boolean).join(' · '));
+    txt(E.afterTxt, x.total < 2 ? trad('Arrivée !') : [trad`${x.in} ${x.in > 1 ? trad('arrivés') : trad('arrivé')} sur ${x.total}`, left && x.next < 3600 ? trad`prochain dans ${U.fmtClock(Math.max(0, Math.round(x.next)))}` : '', k > 1 ? trad`temps ×${k}` : ''].filter(Boolean).join(' · '));
   }
 
   function renderSpeed() {
@@ -485,7 +485,7 @@
     txt(E.speedN, hold ? `${Math.ceil(s.hold)} s` : s.paused ? 'Pause' : `×${s.eff}`);
     txt(E.speedWhy, auto ? s.why : '');
     E.spd.classList.toggle('auto', auto);
-    const t = auto ? `${s.why} : reprendre à ×${s.base}` : s.paused ? 'Course en pause : reprendre ou changer la vitesse du temps' : `Vitesse du temps ×${s.base} : la changer${S.mode === 'phone' ? '' : ' (touches + et −)'}`;
+    const t = auto ? trad`${s.why} : reprendre à ×${s.base}` : s.paused ? trad('Course en pause : reprendre ou changer la vitesse du temps') : trad`Vitesse du temps ×${s.base} : la changer${S.mode === 'phone' ? '' : trad(' (touches + et −)')}`;
     if (E.spd.title !== t) { E.spd.title = t; E.spd.setAttribute('aria-label', t); }
   }
 
@@ -530,14 +530,14 @@
     const marks = [];
     let free = -1;
     for (const cp of (G.cps || []).filter((x) => x.type !== 'finish')) {
-      const x = cp.s / P.L * 100, name = cp.hors ? '€' : cp.type === 'sprint' ? 'S' : PYR.classif.catOf(cp.cat).short.replace(' cat.', '');
+      const x = cp.s / P.L * 100, name = cp.hors ? '€' : cp.type === 'sprint' ? 'S' : PYR.classif.catOf(cp.cat).short.replace(/ cat\.$|^Cat\. /, '');
       const m = h('span', { class: 'h3-prof-mark ' + cp.type }, x >= free && x < 97 ? h('em', null, name) : null);
       m.style.left = x.toFixed(2) + '%';
       if (x >= free) free = x + 7;
       marks.push(m);
     }
     D.clear(E.prof);
-    E.prof.append(h('div', { class: 'h3-prof-head' }, h('span', null, h('span', { class: 'h3-long' }, 'Altitude '), h('span', { class: 'h3-short' }, 'Alt. '), E.profAlt), h('span', null, 'D+ ', h('span', { class: 'h3-long' }, 'restant '), E.profUp)), h('div', { class: 'h3-prof-box' }, svg, ...marks, E.profDot));
+    E.prof.append(h('div', { class: 'h3-prof-head' }, h('span', null, h('span', { class: 'h3-long' }, trad('Altitude ')), h('span', { class: 'h3-short' }, trad('Alt. ')), E.profAlt), h('span', null, 'D+ ', h('span', { class: 'h3-long' }, trad('restant ')), E.profUp)), h('div', { class: 'h3-prof-box' }, svg, ...marks, E.profDot));
   }
 
   function renderProfile(s) {
@@ -570,14 +570,14 @@
     if (E.togoBtn.dataset.done !== String(done)) {
       E.togoBtn.dataset.done = String(done);
       D.clear(E.togoIco); E.togoIco.append(icon(done ? ICON.route : ICON.flag));
-      D.clear(E.togoUnit); E.togoUnit.append('km ', h('span', { class: 'h3-long' }, done ? 'parcourus' : 'restants'), h('span', { class: 'h3-short' }, done ? 'faits' : 'rest.'));
-      E.togoBtn.title = done ? 'Distance parcourue : afficher la distance restante' : 'Distance restante : afficher la distance parcourue';
+      D.clear(E.togoUnit); E.togoUnit.append('km ', h('span', { class: 'h3-long' }, done ? trad('parcourus') : trad('restants')), h('span', { class: 'h3-short' }, done ? trad('faits') : trad('rest.')));
+      E.togoBtn.title = done ? trad('Distance parcourue : afficher la distance restante') : trad('Distance restante : afficher la distance parcourue');
       E.togoBtn.setAttribute('aria-label', E.togoBtn.title);
     }
     renderProfile(s);
     const dr = Number(s.draft) || 0;
     E.draft.hidden = dr < 3;
-    if (dr >= 3) txt(E.draft, `abri −${fmt(dr, 0)}`);
+    if (dr >= 3) txt(E.draft, trad`abri −${fmt(dr, 0)}`);
     txt(E.time, U.fmtClock(s.t));
     // le cœur bat à la FC ; sur téléphone, le bord de l'écran rougit quand l'anaérobie passe sous 40 % et bat avec lui
     const me = G.me, hr = Number.isFinite(s.hrBpm) && s.hrBpm > 30 ? s.hrBpm : 0, beat = hr ? 60 / hr : 0;
@@ -603,22 +603,22 @@
     fillArc(E.arcLow, val / 100);
     fillArc(E.arcHigh, (val - 100) / (PCT_MAX - 100));
     E.needle.setAttribute('transform', `rotate(${angleOf(cur).toFixed(1)} ${MID} ${MID})`);
-    txt(E.pct, `${fmt(val, 0)} %`);
+    txt(E.pct, trad`${fmt(val, 0)} %`);
     E.pct.classList.toggle('high', val > 100);
     E.slider.setAttribute('aria-valuenow', String(Math.round(val)));
     const sprint = nearLine(s);
     if (E.accel.dataset.sprint !== String(sprint)) {
       E.accel.dataset.sprint = String(sprint);
       D.clear(E.accelIco); E.accelIco.append(icon(sprint ? ICON.flag : ICON.accel));
-      E.accelTxt.textContent = sprint ? 'SPRINT' : 'ACCÉLÉRER';
+      E.accelTxt.textContent = sprint ? 'SPRINT' : trad('ACCÉLÉRER');
     }
     // réserves
     const aer = s.fuel ? s.fuel.energy : null;
     for (const el of [E.aer, E.aerOff]) el.style.display = aer === null ? 'none' : '';
     E.aerBox.hidden = aer === null;
-    if (aer !== null) { fillArc(E.aer, aer); txt(E.aerPct, `${fmt(U.clamp(aer, 0, 1) * 100, 0)} %`); }
+    if (aer !== null) { fillArc(E.aer, aer); txt(E.aerPct, trad`${fmt(U.clamp(aer, 0, 1) * 100, 0)} %`); }
     fillArc(E.ana, s.wf);
-    txt(E.anaPct, `${fmt(U.clamp(s.wf, 0, 1) * 100, 0)} %`);
+    txt(E.anaPct, trad`${fmt(U.clamp(s.wf, 0, 1) * 100, 0)} %`);
     E.dialL.classList.toggle('low', aer !== null && aer < 0.2);
     E.dialL.classList.toggle('over', !!s.over);
     // pilotage manuel : le disque freine ; automatique : il montre l'action en cours et ouvre les ordres (renderTop)
@@ -630,27 +630,27 @@
   function renderTop(s) {
     const team = !!G.team, me = G.me, p = S.pos.get(me.id) || s.rank;
     E.posBtn.hidden = !(p && s.total > 1);
-    if (!E.posBtn.hidden) { if (E.rankN.dataset.p !== String(p)) { E.rankN.dataset.p = String(p); D.clear(E.rankN); E.rankN.append(String(p), h('sup', null, p === 1 ? (T.fem() ? 're' : 'er') : 'e')); } txt(E.rankT, `/ ${s.total}`); }
+    if (!E.posBtn.hidden) { if (E.rankN.dataset.p !== String(p)) { E.rankN.dataset.p = String(p); D.clear(E.rankN); E.rankN.append(String(p), h('sup', null, trad.rang(p, T.fem()))); } txt(E.rankT, `/ ${s.total}`); }
     E.team.hidden = !team;
     E.root.toggleAttribute('data-team', team);
     E.side.classList.toggle('team', team);
     if (team) {
       txt(E.meName, String(me.name).split(/\s+/)[0]);
-      for (const [b, dir, where] of [[E.prev, -1, 'derrière'], [E.next, 1, 'devant']]) {
-        const n = T.nearRider(dir), t = n ? `${n.r.name}, ${fmt(Math.abs(n.d), 0)} m ${where} : piloter` : `Pas de coéquipier ${where}`;
+      for (const [b, dir, where] of [[E.prev, -1, trad('derrière')], [E.next, 1, trad('devant')]]) {
+        const n = T.nearRider(dir), t = n ? trad`${n.r.name}, ${fmt(Math.abs(n.d), 0)} m ${where} : piloter` : trad`Pas de coéquipier ${where}`;
         b.disabled = !n;
         if (b.title !== t) { b.title = t; b.setAttribute('aria-label', t); }
       }
     }
     // au milieu du compteur des réserves, en pilotage automatique : l'action en cours, avec le temps ou la distance qui restent
     const b = Tac.brief(me, G.rules || {}), doingNow = !me.incident && !G.auto ? ACTIONS.find((a) => a.id === b.id) : null;
-    const name = me.incident ? (me.incident.type === 'crash' ? 'Chute !' : 'Crevaison !') : G.auto ? 'Pilote auto' : SHORT[b.id], left = me.incident || G.auto ? '' : b.left;
+    const name = me.incident ? (me.incident.type === 'crash' ? trad('Chute !') : trad('Crevaison !')) : G.auto ? trad('Pilote auto') : SHORT[b.id], left = me.incident || G.auto ? '' : b.left;
     const ico = doingNow ? doingNow.id : me.incident ? 'incident' : 'radio';
     if (E.now.dataset.act !== ico) {
       E.now.dataset.act = ico;
       D.clear(E.nowIco); E.nowIco.append(icon(doingNow ? doingNow.d : me.incident ? ICON.alert : ICON.radio));
     }
-    txt(E.nowTxt, name || 'Allure libre');
+    txt(E.nowTxt, name || trad('Allure libre'));
     txt(E.nowX, left);
   }
 
@@ -714,12 +714,12 @@
     let warn = '';
     if (L && L.manual && !me.incident) {
       const zn = Steer.zone(L.y, Steer.edgeOf(G.ctx.course, me.st.s, L.edgeMax));
-      if (zn !== 'road') warn = zn === 'verge' ? 'Bas-côté : reviens sur la route !' : 'Hors de la route !';
-      else if (L.slip > 0.05) warn = 'Ça glisse : redresse le vélo et lâche les freins !';
-      else if (!L.guard && (L.hot || Math.abs(L.drift || 0) > 0.3)) warn = 'Trop vite pour le virage : freine !';
+      if (zn !== 'road') warn = zn === 'verge' ? trad('Bas-côté : reviens sur la route !') : trad('Hors de la route !');
+      else if (L.slip > 0.05) warn = trad('Ça glisse : redresse le vélo et lâche les freins !');
+      else if (!L.guard && (L.hot || Math.abs(L.drift || 0) > 0.3)) warn = trad('Trop vite pour le virage : freine !');
     }
     const helps = !warn && L && L.manual && L.guard && !me.incident && me.st.braking && !(G.steerIn && G.steerIn.brake > 0) && !(me.cond.vCap < me.st.v + 0.5);
-    if (helps) warn = 'L’aide freine pour le virage';
+    if (helps) warn = trad('L’aide freine pour le virage');
     E.warn.classList.toggle('calme', !!helps);
     E.warn.hidden = !warn;
     if (warn) txt(E.warn, warn);
@@ -739,11 +739,11 @@
     if (S.pop !== 'rank') return;
     const box = E.pops.rank, list = h('ol', { class: 'h3-rank-list' });
     D.clear(box);
-    box.append(h('div', { class: 'h3-pophead' }, `Étape · ${rows.length} ${T.word(rows.length)}`), list);
+    box.append(h('div', { class: 'h3-pophead' }, trad`Étape · ${rows.length} ${T.word(rows.length)}`), list);
     if (!rows.length) return;
     const lead = rows[0], mine = new Set(riders().map((r) => r.id)), isMine = (x) => x.me || mine.has(x.id);
     const gapOf = (x) => {
-      if (x === lead) return lead.fin ? U.fmtClock(lead.time) : 'tête';
+      if (x === lead) return lead.fin ? U.fmtClock(lead.time) : trad('tête');
       if (x.fin && lead.fin) return '+' + U.fmtClock(Math.max(0, x.time - lead.time));
       if (x.fin) return U.fmtClock(x.time);
       return '+' + U.fmtClock(Math.max(0, lead.dt - x.dt));
@@ -756,7 +756,7 @@
       if (prev >= 0 && i > prev + 1) list.appendChild(h('li', { class: 'h3-gap', 'aria-hidden': 'true' }, '…'));
       prev = i;
       list.appendChild(h('li', { class: isMine(x) ? 'mine' : null, value: String(i + 1) },
-        h('span', { class: 'h3-r' }, String(i + 1)), tint(h('i', { class: 'h3-dot' }), x.color), h('span', { class: 'h3-n' }, x.me && !G.team ? 'Toi' : x.name), h('span', { class: 'h3-g' }, gapOf(x))));
+        h('span', { class: 'h3-r' }, String(i + 1)), tint(h('i', { class: 'h3-dot' }), x.color), h('span', { class: 'h3-n' }, x.me && !G.team ? trad('Toi') : x.name), h('span', { class: 'h3-g' }, gapOf(x))));
     });
   }
 
@@ -769,9 +769,9 @@
     S.pausedByMenu = false;
     if (G.running && !G.finished && G.mode !== 'live') { T.togglePause(); S.pausedByMenu = true; }
     const tabs = [
-      { id: 'race', label: 'Course' }, { id: 'profile', label: 'Profil' }, { id: 'classif', label: 'Classements' }, { id: 'display', label: 'Affichage' },
+      { id: 'race', label: trad('Course') }, { id: 'profile', label: trad('Profil') }, { id: 'classif', label: trad('Classements') }, { id: 'display', label: trad('Affichage') },
     ];
-    if (G.finished && !G.after) tabs.unshift({ id: 'result', label: 'Résultat' });
+    if (G.finished && !G.after) tabs.unshift({ id: 'result', label: trad('Résultat') });
     const seg = h('div', { class: 'seg-control h3-tabs', role: 'tablist' });
     const body = h('div', { class: 'h3-menu-body' });
     const panes = {};
@@ -797,13 +797,13 @@
     park($('#game-classif'), panes.classif);
     if (panes.result) park($('#game-result'), panes.result);
     const actions = [];
-    if (G.mode !== 'live') actions.push({ label: 'Recommencer', onClick: () => { T.reset(); T.start(); } });
-    actions.push({ label: 'Tous les réglages', onClick: () => quitTo('reglages') });
-    actions.push({ label: 'Menu principal', onClick: () => quitTo('jouer') });
-    actions.push({ label: 'Accueil', onClick: () => quitTo('home') });
-    actions.push({ label: G.finished ? 'Fermer' : 'Reprendre', primary: true });
+    if (G.mode !== 'live') actions.push({ label: trad('Recommencer'), onClick: () => { T.reset(); T.start(); } });
+    actions.push({ label: trad('Tous les réglages'), onClick: () => quitTo('reglages') });
+    actions.push({ label: trad('Menu principal'), onClick: () => quitTo('jouer') });
+    actions.push({ label: trad('Accueil'), onClick: () => quitTo('home') });
+    actions.push({ label: G.finished ? trad('Fermer') : trad('Reprendre'), primary: true });
     S.menu = D.modal({
-      title: G.after ? 'Menu (la course continue)' : G.finished ? 'Arrivée' : G.mode === 'live' ? 'Menu (la course continue)' : 'Pause',
+      title: G.after ? trad('Menu (la course continue)') : G.finished ? trad('Arrivée') : G.mode === 'live' ? trad('Menu (la course continue)') : 'Pause',
       body: [seg, body], actions, wide: true,
       onClose: () => {
         if (S.span !== undefined && G.chart) { const z = G.chart.zoom; z.userSpan = S.span; z.ensureVisible(z.lastF); }
@@ -832,25 +832,25 @@
     const s = T.snapshot();
     const lines = [];
     if (s) {
-      lines.push(h('p', null, `${fmt(s.s / 1000, 1)} km parcourus, ${fmt(s.rest / 1000, 1)} km avant l'arrivée · ${U.fmtClock(s.t)} de course`));
-      if (s.rank && s.total) lines.push(h('p', null, `${s.rank}ᵉ sur ${s.total}`));
+      lines.push(h('p', null, trad`${fmt(s.s / 1000, 1)} km parcourus, ${fmt(s.rest / 1000, 1)} km avant l'arrivée · ${U.fmtClock(s.t)} de course`));
+      if (s.rank && s.total) lines.push(h('p', null, trad`${s.rank}ᵉ sur ${s.total}`));
     }
     const rules = G.rules || {};
     lines.push(h('p', { class: 'hint' }, rules.arcade
-      ? 'Niveau Arcade : l\'effort, l\'endurance (glycogène) et l\'effort court (W′) ; ni chaleur, ni hydratation. Au-dessus de ta courbe de puissance record, le W′ se vide plus vite et se recharge moins vite : 2 fois à 5 % de dépassement, 4 fois à 10 %, 5 fois au plus.'
-      : 'Niveau Simulation : le modèle complet des réglages de la partie.'));
+      ? trad('Niveau Arcade : l\'effort, l\'endurance (glycogène) et l\'effort court (W′) ; ni chaleur, ni hydratation. Au-dessus de ta courbe de puissance record, le W′ se vide plus vite et se recharge moins vite : 2 fois à 5 % de dépassement, 4 fois à 10 %, 5 fois au plus.')
+      : trad('Niveau Simulation : le modèle complet des réglages de la partie.')));
     const k = (keys, what) => h('div', null, ...keys.map((x) => h('kbd', null, x)), ' ', what);
     // en pilotage manuel, ton coureur ne prend plus d'ordre : ni leurs touches, ni leurs boutons
     const orders = !T.handsOn(), isOrder = (id) => id !== 'eat' && ACTIONS.some((a) => a.id === id);
-    if (!orders) lines.push(h('p', { class: 'hint' }, 'Pilotage manuel : l\'effort, les virages et les freins sont à toi. Pour donner des ordres à ton coureur, repasse le pilotage en Auto (menu ☰' + (S.mode === 'phone' ? '' : ' ou touche V') + ').'));
+    if (!orders) lines.push(h('p', { class: 'hint' }, trad('Pilotage manuel : l\'effort, les virages et les freins sont à toi. Pour donner des ordres à ton coureur, repasse le pilotage en Auto (menu ☰') + (S.mode === 'phone' ? '' : trad(' ou touche V')) + ').'));
     if (S.mode !== 'phone') lines.push(h('div', { class: 'keys h3-keys' },
-      k(['↑', '↓'], 'effort ±5 % (Maj : ±25 %)'), k(['1', '…', '5'], 'effort 55, 75, 90, 100, 120 %'), k(['0'], 'roue libre'),
-      ...(orders ? [k(['U'], 'remonter en tête'), k(['6'], 'attaquer'), k(['S'], 'suivre les attaques'), k(['T'], 'rouler en tête'), k(['9'], 'relais'), k(['8'], 'dans les roues')] : []),
-      k(['7'], 'accélérer (tapote)'), k(['M'], 'manger'),
-      G.team ? k(['N'], 'coureur suivant') : null, k(['C'], 'caméra'), k(['H'], 'masquer le HUD'), k(['P'], 'profil'),
-      k(['V'], 'pilotage auto (ordres) ↔ manuel'), k(['←', '→'], 'piloter (manuelle) ou changer de rang'), k(['F'], 'freiner'),
-      k(['+', '−'], 'vitesse du temps'), k(['Espace'], 'pause'), k(['Échap'], 'menu')));
-    if (S.mode !== 'phone') lines.push(h('div', { class: 'h3-padkeys' }, h('h4', null, 'Manette'), h('p', { class: 'hint' }, 'Stick gauche : trajectoire (manuelle) · gâchette gauche : frein · stick droit ↑ ↓ : effort · ' + PYR.steerInput.PAD_ACTIONS.filter((a) => orders || !isOrder(a.act)).map((a) => a.label).join(' · '))));
+      k(['↑', '↓'], trad('effort ±5 % (Maj : ±25 %)')), k(['1', '…', '5'], trad('effort 55, 75, 90, 100, 120 %')), k(['0'], trad('roue libre')),
+      ...(orders ? [k(['U'], trad('remonter en tête')), k(['6'], trad('attaquer')), k(['S'], trad('suivre les attaques')), k(['T'], trad('rouler en tête')), k(['9'], trad('relais')), k(['8'], trad('dans les roues'))] : []),
+      k(['7'], trad('accélérer (tapote)')), k(['M'], trad('manger')),
+      G.team ? k(['N'], trad('coureur suivant')) : null, k(['C'], trad('caméra')), k(['H'], trad('masquer le HUD')), k(['P'], trad('profil')),
+      k(['V'], trad('pilotage auto (ordres) ↔ manuel')), k(['←', '→'], trad('piloter (manuelle) ou changer de rang')), k(['F'], trad('freiner')),
+      k(['+', '−'], trad('vitesse du temps')), k([trad('Espace')], 'pause'), k([trad('Échap')], 'menu')));
+    if (S.mode !== 'phone') lines.push(h('div', { class: 'h3-padkeys' }, h('h4', null, trad('Manette')), h('p', { class: 'hint' }, trad('Stick gauche : trajectoire (manuelle) · gâchette gauche : frein · stick droit ↑ ↓ : effort · ') + PYR.steerInput.PAD_ACTIONS.filter((a) => orders || !isOrder(a.act)).map((a) => a.label).join(' · '))));
     return h('div', { class: 'h3-pane' }, ...lines);
   }
 
@@ -896,24 +896,24 @@
       feel.appendChild(h('label', null, cb, ' ', w.label));
     }
     // aide au pilotage (trajectoire manuelle)
-    const aids = PYR.handling.AIDS, sel = h('select', { class: 'h3-aid', 'aria-label': 'Aide au pilotage' }, aids.map((a) => h('option', { value: a.id }, a.label)));
+    const aids = PYR.handling.AIDS, sel = h('select', { class: 'h3-aid', 'aria-label': trad('Aide au pilotage') }, aids.map((a) => h('option', { value: a.id }, a.label)));
     const help = h('p', { class: 'hint' });
     const showAid = () => { sel.value = T.steerAid(); help.textContent = (aids.find((a) => a.id === sel.value) || aids[0]).help + '.'; };
     sel.addEventListener('change', () => { store.set('game.steerAid', sel.value, true); showAid(); });
     showAid();
-    const aid = h('div', { class: 'field' }, h('label', null, 'Aide au pilotage (trajectoire manuelle) ', sel), help);
+    const aid = h('div', { class: 'field' }, h('label', null, trad('Aide au pilotage (trajectoire manuelle) '), sel), help);
     const keep = h('input', { type: 'checkbox' });
     keep.checked = T.roadGuard();
     keep.addEventListener('change', () => { store.set('game.roadGuard', keep.checked, true); update(true); });
-    aid.append(h('label', { class: 'h3-garde' }, keep, ' Rester sur la route : freine tout seul avant un virage pris trop vite, et garde le vélo sur la chaussée'));
+    aid.append(h('label', { class: 'h3-garde' }, keep, trad(' Rester sur la route : freine tout seul avant un virage pris trop vite, et garde le vélo sur la chaussée')));
     // réalité virtuelle : le casque se lance d'ici (la vue n'a plus de bouton VR)
     const vr = PYR.view3d && PYR.view3d.vrSupported()
-      ? h('button', { class: 'btn primary h3-vr-go', type: 'button', onclick: () => { if (S.menu && !S.menu.closed) S.menu.close(); PYR.view3d.enterVR(); } }, '🥽 Passer dans le casque')
-      : h('p', { class: 'hint h3-vr-none' }, 'Aucun casque de réalité virtuelle prêt. Sur ordinateur, choisis « Avec casque VR » avant de lancer la partie (écran de jeu, Réglages, Affichage) ; sinon, ouvre Wattlas dans le navigateur du casque (Meta Quest, par exemple).');
-    const gfx = h('button', { class: 'btn h3-gfx', type: 'button', onclick: () => H.worldSettings(true) }, 'Style et qualité graphique');
-    return h('div', { class: 'h3-pane' }, gfx, h('p', { class: 'hint' }, 'Les éléments affichés par-dessus la vue 3D. La touche H masque ou affiche tout le HUD.'), box,
+      ? h('button', { class: 'btn primary h3-vr-go', type: 'button', onclick: () => { if (S.menu && !S.menu.closed) S.menu.close(); PYR.view3d.enterVR(); } }, trad('🥽 Passer dans le casque'))
+      : h('p', { class: 'hint h3-vr-none' }, trad('Aucun casque de réalité virtuelle prêt. Sur ordinateur, choisis « Avec casque VR » avant de lancer la partie (écran de jeu, Réglages, Affichage) ; sinon, ouvre Wattlas dans le navigateur du casque (Meta Quest, par exemple).'));
+    const gfx = h('button', { class: 'btn h3-gfx', type: 'button', onclick: () => H.worldSettings(true) }, trad('Style et qualité graphique'));
+    return h('div', { class: 'h3-pane' }, gfx, h('p', { class: 'hint' }, trad('Les éléments affichés par-dessus la vue 3D. La touche H masque ou affiche tout le HUD.')), box,
       h('h4', { class: 'h3-feel-head' }, 'Sensations'), feel, aid,
-      h('h4', { class: 'h3-feel-head' }, 'Réalité virtuelle'), vr);
+      h('h4', { class: 'h3-feel-head' }, trad('Réalité virtuelle')), vr);
   }
 
   /* ---------- clavier (tab-game.onKey le passe ici d'abord ; vrai si la touche est prise) ---------- */
@@ -953,8 +953,8 @@
     E.root.dataset.mode = mode;
     E.root.hidden = false;
     const touch = mode === 'phone' || !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-    E.accelHint.textContent = touch ? 'tapote !' : 'touche 7';
-    E.brakeHint.textContent = touch ? 'maintiens' : 'touche F';
+    E.accelHint.textContent = touch ? trad('tapote !') : trad('touche 7');
+    E.brakeHint.textContent = touch ? trad('maintiens') : trad('touche F');
     applyPrefs();
     togglePop(null);
     clearInterval(S.vibeTimer);
@@ -998,8 +998,8 @@
     if (!panel || panel.querySelector('.h3-lobby-nav')) return;
     const root = PYR.root || '../';
     panel.prepend(h('nav', { class: 'h3-lobby-nav', 'aria-label': 'Navigation' },
-      h('a', { class: 'btn ghost small', href: root + 'Jouer/index.html' }, '← Écran de jeu'),
-      h('a', { class: 'btn ghost small', href: root + 'index.html' }, 'Accueil')));
+      h('a', { class: 'btn ghost small', href: root + 'Jouer/index.html' }, trad('← Écran de jeu')),
+      h('a', { class: 'btn ghost small', href: root + 'index.html' }, trad('Accueil'))));
   }
 
   H.init = function () {

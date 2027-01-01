@@ -37,21 +37,21 @@
   // Contenants emportés : jusqu'à 3 bidons de 0,5 L et un camelback (poche à eau dans le dos) de 1,5 L ; chacun a son contenu (voir MIXES).
   // L'ordre est celui des emplacements du matériel (SLOTS) et des bidons de `status().containers`.
   const CONTAINERS = {
-    bottle: { label: 'Bidon', cap: BOTTLE },
-    camelback: { label: 'Camelback', cap: 1.5 },
+    bottle: { label: trad('Bidon'), cap: BOTTLE },
+    camelback: { label: trad('Camelback'), cap: 1.5 },
   };
   const SLOTS = ['bottle', 'bottle', 'bottle', 'camelback'];
 
   // Aliments : glucides (g), part de fructose, délai avant que l'estomac commence à se vider (s, digestion)
   // et demi-vie de la vidange (s). `cat` : gel ou barre (les poches se remplissent par catégorie).
   const FOODS = {
-    gel: { label: 'gel', name: 'Gel double source', cat: 'gel', carbs: 25, fructose: 1 / 3, lag: 60, half: 480 },    // gel double source (2 : 1)
-    gelglu: { label: 'gel glucose', name: 'Gel glucose seul', cat: 'gel', carbs: 25, fructose: 0, lag: 60, half: 480 }, // glucose seul : plafonne à 60 g/h
-    gelplus: { label: 'gel haute dose', name: 'Gel haute dose', cat: 'gel', carbs: 40, fructose: 1 / 3, lag: 90, half: 600 }, // plus de glucides, plus lent
-    bar: { label: 'barre', name: 'Barre', cat: 'bar', carbs: 40, fructose: 0.15, lag: 300, half: 720 },              // barre : surtout du glucose
-    barmini: { label: 'mini-barre', name: 'Mini-barre', cat: 'bar', carbs: 20, fructose: 0.15, lag: 240, half: 600 },
+    gel: { label: 'gel', name: trad('Gel double source'), cat: 'gel', carbs: 25, fructose: 1 / 3, lag: 60, half: 480 },    // gel double source (2 : 1)
+    gelglu: { label: trad('gel glucose'), name: trad('Gel glucose seul'), cat: 'gel', carbs: 25, fructose: 0, lag: 60, half: 480 }, // glucose seul : plafonne à 60 g/h
+    gelplus: { label: trad('gel haute dose'), name: trad('Gel haute dose'), cat: 'gel', carbs: 40, fructose: 1 / 3, lag: 90, half: 600 }, // plus de glucides, plus lent
+    bar: { label: trad('barre'), name: trad('Barre'), cat: 'bar', carbs: 40, fructose: 0.15, lag: 300, half: 720 },              // barre : surtout du glucose
+    barmini: { label: trad('mini-barre'), name: trad('Mini-barre'), cat: 'bar', carbs: 20, fructose: 0.15, lag: 240, half: 600 },
     // gel caféiné : 100 mg de caféine (≈ 1,4 mg/kg à 70 kg) ; elle n'agit qu'avec le modèle physiologique (effort perçu plus faible)
-    gelcaf: { label: 'gel caféiné', name: 'Gel caféiné (100 mg)', cat: 'gel', carbs: 25, fructose: 1 / 3, lag: 60, half: 480, caf: 100 },
+    gelcaf: { label: trad('gel caféiné'), name: trad('Gel caféiné (100 mg)'), cat: 'gel', carbs: 25, fructose: 1 / 3, lag: 60, half: 480, caf: 100 },
   };
   const FOOD_IDS = Object.keys(FOODS);
   const DRINK = { fructose: 1 / 3, half: 300 };                                // boisson double source (2 : 1)
@@ -61,19 +61,19 @@
   // (isotonique, 6 %) est la boisson d'origine du jeu : 60 g/L, double source, vidange à la demi-vie DRINK.half.
   // na : sodium (mmol/L), qui compte avec le modèle physiologique (natrémie).
   const MIXES = {
-    water: { label: 'Eau', carbs: 0, fructose: 0, half: DRINK.half, hyd: 1, na: 0 },
-    hypo: { label: 'Hypotonique', carbs: 25, fructose: 1 / 3, half: 240, hyd: 1, na: 15 },
-    iso: { label: 'Énergétique (isotonique)', carbs: 60, fructose: DRINK.fructose, half: DRINK.half, hyd: 1, na: 20 },
-    hyper: { label: 'Hypertonique', carbs: 100, fructose: 1 / 3, half: 480, hyd: 0.7, na: 20 },
+    water: { label: trad('Eau'), carbs: 0, fructose: 0, half: DRINK.half, hyd: 1, na: 0 },
+    hypo: { label: trad('Hypotonique'), carbs: 25, fructose: 1 / 3, half: 240, hyd: 1, na: 15 },
+    iso: { label: trad('Énergétique (isotonique)'), carbs: 60, fructose: DRINK.fructose, half: DRINK.half, hyd: 1, na: 20 },
+    hyper: { label: trad('Hypertonique'), carbs: 100, fructose: 1 / 3, half: 480, hyd: 0.7, na: 20 },
   };
 
   // Plafonds d'absorption (g/h) : intestin non entraîné, et gain d'un intestin entraîné (0 → 1)
   const GLUCOSE_CAP = 60, FRUCTOSE_CAP = 30, GLUCOSE_GAIN = 10, FRUCTOSE_GAIN = 20;
   /** Entraînement de l'intestin : niveaux proposés (0 = non entraîné, 1 = très entraîné). */
   const GUT_LEVELS = [
-    { value: 0, label: 'Non entraîné' },
-    { value: 0.5, label: 'Habitué' },
-    { value: 1, label: 'Très entraîné' },
+    { value: 0, label: trad('Non entraîné') },
+    { value: 0.5, label: trad('Habitué') },
+    { value: 1, label: trad('Très entraîné') },
   ];
 
   const clamp01 = (x) => (x > 0 ? (x < 1 ? x : 1) : 0);

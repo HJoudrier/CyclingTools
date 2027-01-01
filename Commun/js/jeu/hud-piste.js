@@ -25,14 +25,14 @@
   };
   /** Actions proposées : dans piste-tactique.js (MODES), avec leur touche et ce qu'elles font. */
   const ACTIONS = [
-    { id: 'roue', key: '8', name: 'Dans les roues', help: 'À l’abri, dans la roue de celui de devant', ico: 'roue' },
-    { id: 'remonter', key: 'U', name: 'Remonter en tête', help: 'Par l’extérieur, jusqu’aux premières places', ico: 'remonter' },
-    { id: 'attaque', key: '6', name: 'Attaquer', help: 'Un effort violent, puis tenir pour prendre un tour', ico: 'bolt' },
-    { id: 'sprint', key: '7', name: 'Sprinter', help: 'À fond, tant qu’il reste de l’anaérobie', ico: 'flag' },
-    { id: 'seuil', key: '4', name: 'Rouler au seuil', help: '100 % de ta puissance critique', ico: 'rouler' },
-    { id: 'recup', key: '1', name: 'Récupérer', help: 'Laisser filer pour recharger l’anaérobie', ico: 'tour' },
+    { id: 'roue', key: '8', name: trad('Dans les roues'), help: trad('À l’abri, dans la roue de celui de devant'), ico: 'roue' },
+    { id: 'remonter', key: 'U', name: trad('Remonter en tête'), help: trad('Par l’extérieur, jusqu’aux premières places'), ico: 'remonter' },
+    { id: 'attaque', key: '6', name: trad('Attaquer'), help: trad('Un effort violent, puis tenir pour prendre un tour'), ico: 'bolt' },
+    { id: 'sprint', key: '7', name: trad('Sprinter'), help: trad('À fond, tant qu’il reste de l’anaérobie'), ico: 'flag' },
+    { id: 'seuil', key: '4', name: trad('Rouler au seuil'), help: trad('100 % de ta puissance critique'), ico: 'rouler' },
+    { id: 'recup', key: '1', name: trad('Récupérer'), help: trad('Laisser filer pour recharger l’anaérobie'), ico: 'tour' },
   ];
-  const SHORT = { recup: 'Récupérer', endurance: 'Endurance', tempo: 'Tempo', seuil: 'Seuil', pma: 'Au-dessus', attaque: 'Attaque', sprint: 'Sprint', roue: 'Dans les roues', remonter: 'Remonter', manuel: 'Allure libre' };
+  const SHORT = { recup: trad('Récupérer'), endurance: 'Endurance', tempo: 'Tempo', seuil: trad('Seuil'), pma: trad('Au-dessus'), attaque: trad('Attaque'), sprint: 'Sprint', roue: trad('Dans les roues'), remonter: trad('Remonter'), manuel: trad('Allure libre') };
 
   /* ---------- outils ---------- */
   const icon = (name) => svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', class: 'h3-ico' }, ICON[name].map((d) => svg('path', { d })));
@@ -49,10 +49,10 @@
   const row = (ico, label, right, onclick, title) => h('button', { class: 'h3-row', type: 'button', title: title || label, onclick }, icon(ico), h('span', null, label), right || null);
   /** Le manche de la hauteur : la boule suit le doigt de gauche à droite et revient au milieu quand on lâche. on(u) : −1 à 1, null au relâchement. */
   function stick(on) {
-    const ball = h('span', { class: 'hp-boule' }), word = h('span', { class: 'hp-mot' }, 'Hauteur');
-    const el = h('div', { class: 'hp-manche', role: 'slider', tabindex: '0', 'aria-label': 'Hauteur sur la piste : à gauche descendre, à droite monter (flèches gauche et droite)', 'aria-valuemin': '-100', 'aria-valuemax': '100', 'aria-valuenow': '0', title: 'Pousse à gauche pour descendre vers la corde, à droite pour monter vers la balustrade (← →)' }, icon('left'), icon('right'), ball, word);
+    const ball = h('span', { class: 'hp-boule' }), word = h('span', { class: 'hp-mot' }, trad('Hauteur'));
+    const el = h('div', { class: 'hp-manche', role: 'slider', tabindex: '0', 'aria-label': trad('Hauteur sur la piste : à gauche descendre, à droite monter (flèches gauche et droite)'), 'aria-valuemin': '-100', 'aria-valuemax': '100', 'aria-valuenow': '0', title: trad('Pousse à gauche pour descendre vers la corde, à droite pour monter vers la balustrade (← →)') }, icon('left'), icon('right'), ball, word);
     let id = null, shown = 0;
-    const show = (u) => { if (Math.abs(u - shown) < 0.01 && u !== 0) return; shown = u; el.style.setProperty('--u', u.toFixed(2)); el.classList.toggle('on', id !== null || Math.abs(u) > 0.15); txt(word, u > 0.15 ? 'Monter' : u < -0.15 ? 'Descendre' : 'Hauteur'); el.setAttribute('aria-valuenow', String(Math.round(u * 100))); };
+    const show = (u) => { if (Math.abs(u - shown) < 0.01 && u !== 0) return; shown = u; el.style.setProperty('--u', u.toFixed(2)); el.classList.toggle('on', id !== null || Math.abs(u) > 0.15); txt(word, u > 0.15 ? trad('Monter') : u < -0.15 ? trad('Descendre') : trad('Hauteur')); el.setAttribute('aria-valuenow', String(Math.round(u * 100))); };
     const pick = (e) => { const b = el.getBoundingClientRect(), u = U.clamp((e.clientX - b.left - b.width / 2) / (b.width * 0.32), -1, 1); on(u); show(u); };
     const end = (e) => { if (id === null || e.pointerId !== id) return; id = null; on(null); show(0); };
     el.addEventListener('pointerdown', (e) => { if (id !== null || e.button > 0) return; if (e.cancelable) e.preventDefault(); id = e.pointerId; try { el.setPointerCapture(id); } catch (x) { /* pointeur déjà parti */ } pick(e); });
@@ -77,7 +77,7 @@
     E.low = arc(-HALF, CP_AT - 1.4, 'h3-a-low'); E.high = arc(CP_AT + 1.4, HALF, 'h3-a-high');
     E.needle = svg('g', { class: 'h3-needle' }, svg('path', { d: `M${pt(57, 0)}L${pt(74, 0)}` }), svg('path', { d: `M${pt(57, 0)}L${pt(74, 0)}` }));
     const hit = arc(-HALF, HALF, 'h3-a-hit');
-    E.slider = h('div', { class: 'h3-slider', role: 'slider', tabindex: '0', 'aria-label': 'Effort (% de la puissance critique)', 'aria-valuemin': '0', 'aria-valuemax': String(PCT_MAX), title: 'Ton effort, en % de ta puissance critique : touche ou glisse sur l’arc' },
+    E.slider = h('div', { class: 'h3-slider', role: 'slider', tabindex: '0', 'aria-label': trad('Effort (% de la puissance critique)'), 'aria-valuemin': '0', 'aria-valuemax': String(PCT_MAX), title: trad('Ton effort, en % de ta puissance critique : touche ou glisse sur l’arc') },
       ring(arc(-HALF, HALF, 'h3-a-back'), arc(-HALF, CP_AT - 1.4, 'h3-a-off'), arc(CP_AT + 1.4, HALF, 'h3-a-off h3-a-red'), E.low, E.high, svg('path', { d: `M${pt(56, CP_AT)}L${pt(75, CP_AT)}`, class: 'h3-a-cp' }), E.needle, hit));
     let drag = false, last = 0;
     const pick = (e, first) => { const b = E.slider.getBoundingClientRect(), a = Math.atan2(e.clientX - b.left - b.width / 2, b.top + b.height / 2 - e.clientY) * 180 / Math.PI, p = Math.round((U.clamp(a, -HALF, HALF) + HALF) / (2 * HALF) * PCT_MAX / 5) * 5; if (!first && Math.abs(p - last) > 75) return; last = p; T.setPct(p); H.update(true); };
@@ -86,40 +86,40 @@
     for (const t of ['pointerup', 'pointercancel']) hit.addEventListener(t, () => { drag = false; });
     E.slider.addEventListener('wheel', (e) => { e.preventDefault(); T.nudge(e.deltaY < 0 ? 5 : -5); }, { passive: false });
     E.sprintHint = h('small');
-    E.sprint = h('button', { class: 'h3-core h3-accel', type: 'button', title: 'Sprint : tapote à répétition (touche 7) ; l’effort retombe quand tu arrêtes' }, h('span', { class: 'h3-core-ico' }, icon('flag')), h('span', { class: 'h3-core-txt' }, 'SPRINT'), E.sprintHint);
+    E.sprint = h('button', { class: 'h3-core h3-accel', type: 'button', title: trad('Sprint : tapote à répétition (touche 7) ; l’effort retombe quand tu arrêtes') }, h('span', { class: 'h3-core-ico' }, icon('flag')), h('span', { class: 'h3-core-txt' }, 'SPRINT'), E.sprintHint);
     E.sprint.addEventListener('pointerdown', (e) => { if (e.cancelable) e.preventDefault(); T.tap(); });
     E.sprint.addEventListener('click', (e) => { if (e.detail === 0) T.tap(); });      // touche Entrée : pas de pointerdown
     E.sprint.addEventListener('contextmenu', (e) => e.preventDefault());
     E.pct = h('b', { class: 'h3-pct' });
-    E.dialR = h('div', { class: 'h3-dial h3-dial-r' }, E.slider, E.sprint, btn('h3-step h3-minus', 'Effort −5 %', [icon('minus')], () => T.nudge(-5)), btn('h3-step h3-plus', 'Effort +5 %', [icon('plus')], () => T.nudge(5)), E.pct);
+    E.dialR = h('div', { class: 'h3-dial h3-dial-r' }, E.slider, E.sprint, btn('h3-step h3-minus', trad('Effort −5 %'), [icon('minus')], () => T.nudge(-5)), btn('h3-step h3-plus', trad('Effort +5 %'), [icon('plus')], () => T.nudge(5)), E.pct);
     // à gauche : l'anaérobie autour, la hauteur au milieu
     E.ana = arc(-HALF, HALF, 'h3-a-ana'); E.anaPct = h('b');
     E.stick = stick((u) => PYR.steerInput.setStick(u));
-    E.auto = btn('hp-auto', 'Ligne auto : le coureur choisit sa hauteur (touche V)', [icon('line'), h('span', null, 'Ligne auto')], () => { T.setAuto(!T.auto()); H.update(true); });
-    E.dialL = h('div', { class: 'h3-dial h3-dial-l' }, ring(arc(-HALF, HALF, 'h3-a-back'), arc(-HALF, HALF, 'h3-a-off'), E.ana), E.stick.el, E.auto, h('div', { class: 'h3-ress' }, h('div', { class: 'h3-res h3-res-ana', title: 'Anaérobie (W′) : elle se vide au-dessus de 100 % et se recharge en dessous' }, E.anaPct)));
+    E.auto = btn('hp-auto', trad('Ligne auto : le coureur choisit sa hauteur (touche V)'), [icon('line'), h('span', null, trad('Ligne auto'))], () => { T.setAuto(!T.auto()); H.update(true); });
+    E.dialL = h('div', { class: 'h3-dial h3-dial-l' }, ring(arc(-HALF, HALF, 'h3-a-back'), arc(-HALF, HALF, 'h3-a-off'), E.ana), E.stick.el, E.auto, h('div', { class: 'h3-ress' }, h('div', { class: 'h3-res h3-res-ana', title: trad('Anaérobie (W′) : elle se vide au-dessus de 100 % et se recharge en dessous') }, E.anaPct)));
   }
 
   function build() {
     buildOval(); buildDials();
     const info = (id, title, ico, unit, cls) => h('div', { class: 'h3-info ' + (cls || ''), title }, h('span', { class: 'h3-val' }, icon(ico), E[id] = h('b', null, '–')), h('span', { class: 'h3-unit' }, ...unit));
-    E.draft = h('span', { class: 'h3-draft', title: 'Part de l’air que t’épargne l’abri des autres' });
-    E.infos = h('div', { class: 'h3-infos' }, h('div', { class: 'h3-infos-row' }, info('rpm', 'Cadence : le pignon est fixe, elle suit la vitesse', 'tour', ['tr/min']), info('hr', 'Fréquence cardiaque, mesurée par ton capteur', 'heart', ['bpm'], 'h3-w-hr'), info('power', 'Puissance', 'bolt', ['W', E.draft], 'h3-w-power'), info('v', 'Vitesse', 'speed', ['km/h'])));
+    E.draft = h('span', { class: 'h3-draft', title: trad('Part de l’air que t’épargne l’abri des autres') });
+    E.infos = h('div', { class: 'h3-infos' }, h('div', { class: 'h3-infos-row' }, info('rpm', trad('Cadence : le pignon est fixe, elle suit la vitesse'), 'tour', [trad('tr/min')]), info('hr', trad('Fréquence cardiaque, mesurée par ton capteur'), 'heart', ['bpm'], 'h3-w-hr'), info('power', trad('Puissance'), 'bolt', ['W', E.draft], 'h3-w-power'), info('v', trad('Vitesse'), 'speed', ['km/h'])));
     E.hrBox = E.hr.closest('.h3-info'); E.hrBox.hidden = true; E.hrBox.querySelector('svg').classList.add('h3-heart');
     E.rankN = h('b'); E.rankT = h('span'); E.pts = h('div', { class: 'hp-pts' }); E.top = h('ol', { class: 'h3-rank-list hp-top', 'aria-hidden': 'true' });
-    E.pos = btn('h3-pos h3-opener', 'Ta place : le classement', [E.rankN, E.rankT], () => H.toggle('rank'));
+    E.pos = btn('h3-pos h3-opener', trad('Ta place : le classement'), [E.rankN, E.rankT], () => H.toggle('rank'));
     E.tl = h('div', { class: 'h3-tl' }, h('div', { class: 'h3-tlrow' }, E.pos, E.pts), E.top);
     E.spdIco = h('span', { class: 'h3-spd-ico' }); E.spdN = h('b'); E.spdWhy = h('span', { class: 'h3-spd-why' });
-    E.spd = btn('h3-tool h3-spd h3-opener', 'Vitesse du temps', [E.spdIco, E.spdN, E.spdWhy], () => { if (T.speed().slowed) { H.toggle(null); T.resume(); } else H.toggle('time'); });
+    E.spd = btn('h3-tool h3-spd h3-opener', trad('Vitesse du temps'), [E.spdIco, E.spdN, E.spdWhy], () => { if (T.speed().slowed) { H.toggle(null); T.resume(); } else H.toggle('time'); });
     E.actIco = h('span', { class: 'h3-spd-ico' }); E.actTxt = h('span');
-    E.act = btn('h3-tool hp-act h3-opener', 'Ce que fait ton coureur', [E.actIco, E.actTxt], () => H.toggle('acts'));
+    E.act = btn('h3-tool hp-act h3-opener', trad('Ce que fait ton coureur'), [E.actIco, E.actTxt], () => H.toggle('acts'));
     E.menuBtn = btn('h3-tool h3-opener', 'Menu', [icon('menu')], () => H.toggle('menu'));
     E.cam = PYR.camMenu.button(() => H.toggle('cam'));
     const pop = (id, label) => h('div', { class: `h3-pop h3-pop-${id}`, hidden: true, role: 'dialog', 'aria-label': label });
-    E.pops = { rank: pop('rank', 'Classement'), acts: pop('acts', 'Actions'), cam: pop('cam', 'Caméra'), menu: pop('menu', 'Menu'), time: pop('time', 'Vitesse du temps') };
+    E.pops = { rank: pop('rank', trad('Classement')), acts: pop('acts', 'Actions'), cam: pop('cam', trad('Caméra')), menu: pop('menu', 'Menu'), time: pop('time', trad('Vitesse du temps')) };
     E.openers = { rank: E.pos, acts: E.act, cam: E.cam, menu: E.menuBtn, time: E.spd };
     E.afterTxt = h('span', { role: 'status' });
-    E.after = h('div', { class: 'h3-after', hidden: true }, E.afterTxt, E.afterGo = btn('h3-after-go', '', ['Voir le résultat'], () => (T.filming() ? T.skipFilm() : T.settle())));
-    E.rotate = h('div', { class: 'h3-rotate' }, icon('rotate'), h('p', null, 'Tourne ton téléphone : la course se joue en paysage.'));
+    E.after = h('div', { class: 'h3-after', hidden: true }, E.afterTxt, E.afterGo = btn('h3-after-go', '', [trad('Voir le résultat')], () => (T.filming() ? T.skipFilm() : T.settle())));
+    E.rotate = h('div', { class: 'h3-rotate' }, icon('rotate'), h('p', null, trad('Tourne ton téléphone : la course se joue en paysage.')));
     E.root = h('div', { class: 'h3 hp', hidden: true }, h('div', { class: 'h3-shade', 'aria-hidden': 'true' }), E.after, E.infos, E.dialL, E.dialR, E.oval, E.tl, ...Object.values(E.pops), h('div', { class: 'h3-tools' }, E.spd, E.act, E.cam, E.menuBtn), E.rotate);
     E.fort = h('div', { class: 'hp-fort', role: 'status' });
     E.side = h('div', { class: 'h3-side hp-side' }, $('#toasts'));
@@ -128,7 +128,7 @@
     document.addEventListener('pointerdown', (e) => { if (S.pop && !e.target.closest('.h3-pop, .h3-opener')) H.toggle(null); H.gesture(); }, true);
     PYR.plein.listen(() => { if (S.pop === 'menu') renderMenu(); });
     const mq = window.matchMedia('(max-width: 900px), (max-width: 950px) and (max-height: 520px) and (orientation: landscape)');
-    const fit = () => { S.phone = mq.matches; txt(E.sprintHint, S.phone || window.matchMedia('(pointer: coarse)').matches ? 'tapote !' : 'touche 7'); document.body.dataset.race = E.root.dataset.mode = S.phone ? 'phone' : 'wide'; H.update(true); };
+    const fit = () => { S.phone = mq.matches; txt(E.sprintHint, S.phone || window.matchMedia('(pointer: coarse)').matches ? trad('tapote !') : trad('touche 7')); document.body.dataset.race = E.root.dataset.mode = S.phone ? 'phone' : 'wide'; H.update(true); };
     if (mq.addEventListener) mq.addEventListener('change', fit); else mq.addListener(fit);
     fit();
     if (S.phone) PYR.steerInput.wakeTilt();
@@ -154,26 +154,26 @@
   }
   function renderMenu() {
     const box = D.clear(E.pops.menu), go = (f) => () => { H.toggle(null); f(); }, I = PYR.steerInput, W = PYR.view3d;
-    box.append(row(T.speed().paused ? 'fast' : 'pause', T.speed().paused ? 'Reprendre' : 'Pause', kbd('Espace'), go(T.pause)));
-    if (S.phone) box.append(row('tilt', 'Incliner le téléphone', tag(I.tiltOn ? 'Oui' : 'Non', I.tiltOn), async () => { const ok = await I.keepTilt(!I.tiltOn); if (!ok && !I.tiltOn) D.toast('Gyroscope indisponible (capteur absent ou permission refusée).', 'error'); if (S.pop === 'menu') renderMenu(); }, 'Monter et descendre en inclinant le téléphone'));
-    box.append(row(W.sound ? 'son' : 'muet', 'Son', tag(W.sound ? 'Oui' : 'Non', W.sound), () => { W.toggleSound(); renderMenu(); }));
-    if (W.vrSupported()) box.append(row('vr', 'Casque VR', null, go(W.enterVR)));
-    if (PYR.plein.ok()) box.append(row('full', PYR.plein.on() ? 'Quitter le plein écran' : 'Plein écran', null, go(() => { if (PYR.plein.on()) PYR.plein.exit(); else PYR.plein.enter().then((ok) => { if (ok && S.phone) PYR.plein.lock(); }); })));
-    box.append(row('reg', 'Style et qualité graphique', null, go(() => H.worldSettings(true))), row('again', 'Recommencer', null, go(T.restart)), 
-      row('gear', 'Tous les réglages', null, go(() => T.quit('reglages')), 'La page des réglages du jeu ; la course s’arrête'), row('home', 'Menu principal', null, go(() => T.quit()), '« Ta course » : épreuve, coureur, adversaires ; la course s’arrête'));
+    box.append(row(T.speed().paused ? 'fast' : 'pause', T.speed().paused ? trad('Reprendre') : 'Pause', kbd(trad('Espace')), go(T.pause)));
+    if (S.phone) box.append(row('tilt', trad('Incliner le téléphone'), tag(I.tiltOn ? trad('Oui') : trad('Non'), I.tiltOn), async () => { const ok = await I.keepTilt(!I.tiltOn); if (!ok && !I.tiltOn) D.toast(trad('Gyroscope indisponible (capteur absent ou permission refusée).'), 'error'); if (S.pop === 'menu') renderMenu(); }, trad('Monter et descendre en inclinant le téléphone')));
+    box.append(row(W.sound ? 'son' : 'muet', trad('Son'), tag(W.sound ? trad('Oui') : trad('Non'), W.sound), () => { W.toggleSound(); renderMenu(); }));
+    if (W.vrSupported()) box.append(row('vr', trad('Casque VR'), null, go(W.enterVR)));
+    if (PYR.plein.ok()) box.append(row('full', PYR.plein.on() ? trad('Quitter le plein écran') : trad('Plein écran'), null, go(() => { if (PYR.plein.on()) PYR.plein.exit(); else PYR.plein.enter().then((ok) => { if (ok && S.phone) PYR.plein.lock(); }); })));
+    box.append(row('reg', trad('Style et qualité graphique'), null, go(() => H.worldSettings(true))), row('again', trad('Recommencer'), null, go(T.restart)), 
+      row('gear', trad('Tous les réglages'), null, go(() => T.quit('reglages')), trad('La page des réglages du jeu ; la course s’arrête')), row('home', trad('Menu principal'), null, go(() => T.quit()), trad('« Ta course » : épreuve, coureur, adversaires ; la course s’arrête')));
   }
   function buildTime() {
     const box = D.clear(E.pops.time), s = T.speed();
     const pick = (label, on, title, f) => h('button', { class: 'h3-tag', type: 'button', title, 'aria-label': title, 'aria-pressed': String(on), onclick: () => { H.toggle(null); f(); } }, label);
-    box.append(h('div', { class: 'h3-speeds hp-speeds' }, pick(s.paused ? 'Reprendre' : 'Pause', s.paused, s.paused ? 'Reprendre la course' : 'Mettre en pause (Espace)', T.pause), ...T.SPEEDS.map((n) => pick(`×${n}`, !s.paused && s.base === n, n === 1 ? 'Temps réel' : `Temps accéléré ${n} fois`, () => T.setSpeed(n)))),
-      row('fast', 'Ralentir quand ça compte', tag(s.calm ? 'Oui' : 'Non', s.calm), () => { T.setCalm(!s.calm); buildTime(); }, 'Retour à ×1 avant un sprint, à la sortie du derny, à l’arrivée ou quand on attaque'));
+    box.append(h('div', { class: 'h3-speeds hp-speeds' }, pick(s.paused ? trad('Reprendre') : 'Pause', s.paused, s.paused ? trad('Reprendre la course') : trad('Mettre en pause (Espace)'), T.pause), ...T.SPEEDS.map((n) => pick(`×${n}`, !s.paused && s.base === n, n === 1 ? trad('Temps réel') : trad`Temps accéléré ${n} fois`, () => T.setSpeed(n)))),
+      row('fast', trad('Ralentir quand ça compte'), tag(s.calm ? trad('Oui') : trad('Non'), s.calm), () => { T.setCalm(!s.calm); buildTime(); }, trad('Retour à ×1 avant un sprint, à la sortie du derny, à l’arrivée ou quand on attaque')));
   }
   const dot = (r) => h('i', { class: 'h3-dot', style: { background: r.dot || r.color } });
   const value = (x) => (x.r.out ? 'sorti' + (x.r.sex === 'f' ? 'e' : '') : [x.pts !== null ? String(x.pts) : '', x.laps ? Y.lapsText(x.laps) : ''].filter(Boolean).join(' · '));
   const item = (x, name) => h('li', { class: x.r.human ? 'mine' : null }, h('span', { class: 'h3-r' }, String(x.rank)), dot(x.r), h('span', { class: 'h3-n' }, name), h('span', { class: 'h3-g' }, value(x)));
   function renderRank() {
     const box = E.pops.rank, top = box.scrollTop, k = Y.ranks(T.race());
-    D.clear(box).append(h('div', { class: 'h3-pophead' }, `${T.title()} · ${Y.nb(k.length, k[0].r.sex === 'f' ? 'coureuse' : 'coureur')}`), h('ol', { class: 'h3-rank-list hp-liste' }, k.map((x) => item(x, x.r.human ? 'Toi' : `${x.r.name} ${x.r.nat}`))));
+    D.clear(box).append(h('div', { class: 'h3-pophead' }, `${T.title()} · ${Y.nb(k.length, k[0].r.sex === 'f' ? trad('coureuse') : trad('coureur'))}`), h('ol', { class: 'h3-rank-list hp-liste' }, k.map((x) => item(x, x.r.human ? trad('Toi') : `${x.r.name} ${x.r.nat}`))));
     box.scrollTop = top;
   }
 
@@ -181,7 +181,7 @@
 
   function renderOval(race) {
     const b = Y.board(race), p = T.part(), q = {}, seen = new Set();
-    txt(E.lapN, race.over ? 'Arrivée' : `Tour ${b.lap}`); txt(E.lapX, race.over ? '' : ` / ${b.laps}`); txt(E.next, race.over ? '' : b.next);
+    txt(E.lapN, race.over ? trad('Arrivée') : trad`Tour ${b.lap}`); txt(E.lapX, race.over ? '' : ` / ${b.laps}`); txt(E.next, race.over ? '' : b.next);
     E.oval.classList.toggle('cloche', b.bell);
     const put = (r, cls) => {
       if (r.gone) return;
@@ -198,22 +198,22 @@
   let topKey = '';
   function render() {
     const race = T.race(), me = T.me(), rk = Y.ranks(race), mine = rk.find((x) => x.r === me), f = me.sex === 'f';
-    if (E.rankN.dataset.p !== String(mine.rank)) { E.rankN.dataset.p = String(mine.rank); D.clear(E.rankN).append(String(mine.rank), h('sup', null, mine.rank === 1 ? (f ? 're' : 'er') : 'e')); }
+    if (E.rankN.dataset.p !== String(mine.rank)) { E.rankN.dataset.p = String(mine.rank); D.clear(E.rankN).append(String(mine.rank), h('sup', null, trad.rang(mine.rank, f))); }
     txt(E.rankT, `/ ${rk.length}`);
     txt(E.pts, [mine.pts !== null ? Y.nb(mine.pts, 'pt') : '', Y.lapsText(mine.laps)].filter(Boolean).join(' · '));
     if (!S.phone) {
       const list = rk.slice(0, 5); if (mine.rank > 5) list.push(mine);
       const key = list.map((x) => x.r.id + x.rank + value(x)).join();
-      if (key !== topKey) { topKey = key; D.clear(E.top).append(...list.map((x) => item(x, x.r.human ? 'Toi' : `${Y.short(x.r)} ${x.r.nat}`))); }
+      if (key !== topKey) { topKey = key; D.clear(E.top).append(...list.map((x) => item(x, x.r.human ? trad('Toi') : `${Y.short(x.r)} ${x.r.nat}`))); }
     }
     const p = T.pulse(); E.hrBox.hidden = !p; txt(E.hr, p && p.bpm ? fmt(p.bpm) : '–');
     txt(E.rpm, fmt(me.rpm)); txt(E.power, fmt(me.P)); E.power.classList.toggle('long', me.P >= 999.5); txt(E.v, fmt(me.v * 3.6, 1));
-    E.draft.hidden = me.R < 0.05; txt(E.draft, `abri ${fmt(me.R * 100)} %`);
+    E.draft.hidden = me.R < 0.05; txt(E.draft, trad`abri ${fmt(me.R * 100)} %`);
     const cur = me.P / me.cp * 100, set = T.pct(), val = set === null ? cur : set;
     fill(E.low, val / 100); fill(E.high, (val - 100) / (PCT_MAX - 100)); E.needle.setAttribute('transform', `rotate(${angleOf(cur).toFixed(1)} ${MID} ${MID})`);
-    txt(E.pct, `${fmt(val)} %`); E.pct.classList.toggle('high', val > 100); E.slider.setAttribute('aria-valuenow', String(Math.round(val)));
+    txt(E.pct, trad`${fmt(val)} %`); E.pct.classList.toggle('high', val > 100); E.slider.setAttribute('aria-valuenow', String(Math.round(val)));
     E.sprint.dataset.sprint = String(T.sprinting()); E.dialR.classList.toggle('mesure', !!me.measured);
-    const wk = U.clamp(me.w / me.w0, 0, 1); fill(E.ana, wk); txt(E.anaPct, `${fmt(wk * 100)} %`); E.dialL.classList.toggle('bas', wk < 0.2);
+    const wk = U.clamp(me.w / me.w0, 0, 1); fill(E.ana, wk); txt(E.anaPct, trad`${fmt(wk * 100)} %`); E.dialL.classList.toggle('bas', wk < 0.2);
     E.auto.setAttribute('aria-pressed', String(T.auto()));
     // en haut à droite
     const m = T.mode(), a = ACTIONS.find((x) => x.id === m);
@@ -223,12 +223,12 @@
     E.spd.hidden = s.fixed; if (E.spd.dataset.ico !== ico) { E.spd.dataset.ico = ico; D.clear(E.spdIco).append(icon(ico)); }
     txt(E.spdN, s.paused ? 'Pause' : `×${s.now}`); txt(E.spdWhy, s.slowed ? s.why : ''); E.spd.classList.toggle('auto', s.slowed);
     // une fois arrivé ou éliminé : on regarde la fin
-    const done = !PYR.pisteRegles.racing(me) && E.card.hidden, film = T.filming(), go = film ? 'Passer le film' : 'Voir le résultat';
+    const done = !PYR.pisteRegles.racing(me) && E.card.hidden, film = T.filming(), go = film ? trad('Passer le film') : trad('Voir le résultat');
     E.root.toggleAttribute('data-film', film); E.afterTxt.hidden = film;
     if (film && S.pop) H.toggle(S.pop);
-    if (E.afterGo.textContent !== go) { E.afterGo.textContent = go; E.afterGo.title = film ? 'Couper le film de l’arrivée' : 'Finir la course tout de suite et voir le résultat'; E.afterGo.setAttribute('aria-label', go); }
+    if (E.afterGo.textContent !== go) { E.afterGo.textContent = go; E.afterGo.title = film ? trad('Couper le film de l’arrivée') : trad('Finir la course tout de suite et voir le résultat'); E.afterGo.setAttribute('aria-label', go); }
     E.after.hidden = !done; E.root.toggleAttribute('data-after', !PYR.pisteRegles.racing(me));
-    if (done) { const left = PYR.pisteRegles.active(race).length; txt(E.afterTxt, race.over ? 'Course terminée' : `Encore ${left} en course${s.now > 1 ? `, temps ×${s.now}` : ''}`); }
+    if (done) { const left = PYR.pisteRegles.active(race).length; txt(E.afterTxt, race.over ? trad('Course terminée') : trad`Encore ${left} en course${s.now > 1 ? trad`, temps ×${s.now}` : ''}`); }
     if (S.pop === 'rank') renderRank();
   }
   let ovalAt = 0;
@@ -244,7 +244,7 @@
   let fortT = 0;
   H.say = function (m) {
     if (!E.card.hidden) return;                 // la présentation de la course dit déjà ce qu'il faut
-    if (m.kind !== 'fort') { D.toast(m.sub ? `${m.text} : ${m.sub}` : m.text, null, 4500); return; }
+    if (m.kind !== 'fort') { D.toast(m.sub ? trad`${m.text} : ${m.sub}` : m.text, null, 4500); return; }
     D.clear(E.fort).append(h('b', null, m.text), m.sub ? h('span', null, m.sub) : '');
     E.fort.classList.add('vu'); clearTimeout(fortT); fortT = setTimeout(() => E.fort.classList.remove('vu'), 3200);
   };
@@ -254,7 +254,7 @@
 
   /** Avant une course : son nom, sa règle, et les commandes la première fois. */
   H.intro = function (o) {
-    const keys = S.phone ? ['À gauche, pousse le manche : à droite pour monter, à gauche pour descendre.', 'À droite, règle ton effort sur l’arc ; tapote Sprint pour accélérer.'] : ['← → : descendre, monter', '↑ ↓ : effort', '7 à tapoter : sprint', '8 : dans les roues', 'F : retenir', 'C : caméra', 'Espace : pause'];
+    const keys = S.phone ? [trad('À gauche, pousse le manche : à droite pour monter, à gauche pour descendre.'), trad('À droite, règle ton effort sur l’arc ; tapote Sprint pour accélérer.')] : [trad('← → : descendre, monter'), trad('↑ ↓ : effort'), trad('7 à tapoter : sprint'), trad('8 : dans les roues'), trad('F : retenir'), trad('C : caméra'), trad('Espace : pause')];
     E.card.className = 'hp-carte hp-intro';
     D.clear(E.card).append(h('div', null, o.over ? h('p', null, o.over) : '', h('h2', null, o.title), h('p', null, o.say), o.help ? h('ul', { class: S.phone ? null : 'hp-touches' }, keys.map((k) => h('li', null, k))) : ''));
     E.card.hidden = false;
@@ -268,7 +268,7 @@
     const rows = o.rows.map((r) => h('tr', { class: r.me ? 'moi' : null }, h('td', null, String(r.rank)), h('td', null, r.name, r.nat ? h('small', null, ' ' + r.nat) : ''), r.cells.map((c) => h('td', null, c))));
     const list = h('div', { class: 'hp-table', tabindex: '0' }, h('table', null, h('thead', null, h('tr', null, h('th', null, ''), h('th', null, ''), o.cols.map((c) => h('th', null, c)))), h('tbody', null, rows)));
     const bs = o.buttons.map(([t, f, main]) => h('button', { type: 'button', class: main ? 'go' : 'hp-second', onclick: f }, t));
-    D.clear(E.card).append(h('div', { role: 'dialog', 'aria-label': 'Résultat' }, h('h2', null, o.title), h('p', null, o.say), list, h('div', { class: 'hp-suite' }, bs)));
+    D.clear(E.card).append(h('div', { role: 'dialog', 'aria-label': trad('Résultat') }, h('h2', null, o.title), h('p', null, o.say), list, h('div', { class: 'hp-suite' }, bs)));
     E.card.hidden = false;
     const mine = $('.moi', list); if (mine) list.scrollTop = Math.max(0, mine.offsetTop - list.clientHeight / 2);
     if (bs[0]) bs[0].focus({ preventScroll: true });

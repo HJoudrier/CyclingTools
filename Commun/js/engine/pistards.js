@@ -14,25 +14,25 @@
 
   /** Pays : nom, puis couleurs du maillot [dominante, détail, troisième]. Aucun logo, aucun écusson. */
   const NATIONS = {
-    NED: ['Pays-Bas', '#ff6a13', '#f4f4f1', '#1c3f94'], GBR: ['Grande-Bretagne', '#16244f', '#d5152c', '#f4f4f1'], AUS: ['Australie', '#0f6b46', '#ffcf1a', '#f4f4f1'],
-    FRA: ['France', '#1f3fa6', '#f4f4f1', '#e1132c'], GER: ['Allemagne', '#f4f4f1', '#17181b', '#d8121e'], JPN: ['Japon', '#f4f4f1', '#c8102e', '#17213f'],
-    ITA: ['Italie', '#1c74d6', '#f4f4f1', '#0b8a4b'], BEL: ['Belgique', '#7db9e8', '#17181b', '#ffcf1a'], ESP: ['Espagne', '#c8102e', '#ffc61a', '#14224a'],
-    DEN: ['Danemark', '#c8102e', '#f4f4f1', '#17181b'], NZL: ['Nouvelle-Zélande', '#141517', '#f4f4f1', '#8a8d93'], CAN: ['Canada', '#d5152c', '#f4f4f1', '#17181b'],
-    USA: ['États-Unis', '#14224a', '#d5152c', '#f4f4f1'], POL: ['Pologne', '#f4f4f1', '#d5152c', '#d5152c'], CZE: ['Tchéquie', '#d5152c', '#f4f4f1', '#1c3f94'],
-    SUI: ['Suisse', '#d5152c', '#f4f4f1', '#f4f4f1'], AUT: ['Autriche', '#f4f4f1', '#d5152c', '#d5152c'], POR: ['Portugal', '#b3122a', '#0b7a45', '#ffcf1a'],
-    COL: ['Colombie', '#ffd21a', '#1c3f94', '#c8102e'], TTO: ['Trinité-et-Tobago', '#d5152c', '#17181b', '#f4f4f1'], UKR: ['Ukraine', '#ffd21a', '#1d6fd0', '#1d6fd0'],
-    KOR: ['Corée du Sud', '#f4f4f1', '#1c3f94', '#d5152c'], ISR: ['Israël', '#f4f4f1', '#1d6fd0', '#1d6fd0'], LTU: ['Lituanie', '#ffd21a', '#0b7a45', '#c8102e'],
-    SVK: ['Slovaquie', '#1c3f94', '#f4f4f1', '#d5152c'], HUN: ['Hongrie', '#c8102e', '#f4f4f1', '#0b7a45'], MEX: ['Mexique', '#0b7a45', '#f4f4f1', '#c8102e'],
-    VEN: ['Venezuela', '#8c1230', '#ffd21a', '#1c3f94'], CHI: ['Chili', '#d5152c', '#1c3f94', '#f4f4f1'], ARG: ['Argentine', '#7db9e8', '#f4f4f1', '#17213f'],
-    NOR: ['Norvège', '#c8102e', '#14224a', '#f4f4f1'], IRL: ['Irlande', '#0b8a4b', '#f4f4f1', '#ff8a1a'], EGY: ['Égypte', '#17181b', '#c8102e', '#f4f4f1'],
-    MAS: ['Malaisie', '#ffd21a', '#17181b', '#17181b'], AIN: ['Athlètes neutres', '#f4f4f1', '#b9bcc2', '#b9bcc2'],
+    NED: [trad('Pays-Bas'), '#ff6a13', '#f4f4f1', '#1c3f94'], GBR: [trad('Grande-Bretagne'), '#16244f', '#d5152c', '#f4f4f1'], AUS: [trad('Australie'), '#0f6b46', '#ffcf1a', '#f4f4f1'],
+    FRA: ['France', '#1f3fa6', '#f4f4f1', '#e1132c'], GER: [trad('Allemagne'), '#f4f4f1', '#17181b', '#d8121e'], JPN: [trad('Japon'), '#f4f4f1', '#c8102e', '#17213f'],
+    ITA: [trad('Italie'), '#1c74d6', '#f4f4f1', '#0b8a4b'], BEL: [trad('Belgique'), '#7db9e8', '#17181b', '#ffcf1a'], ESP: [trad('Espagne'), '#c8102e', '#ffc61a', '#14224a'],
+    DEN: [trad('Danemark'), '#c8102e', '#f4f4f1', '#17181b'], NZL: [trad('Nouvelle-Zélande'), '#141517', '#f4f4f1', '#8a8d93'], CAN: ['Canada', '#d5152c', '#f4f4f1', '#17181b'],
+    USA: [trad('États-Unis'), '#14224a', '#d5152c', '#f4f4f1'], POL: [trad('Pologne'), '#f4f4f1', '#d5152c', '#d5152c'], CZE: [trad('Tchéquie'), '#d5152c', '#f4f4f1', '#1c3f94'],
+    SUI: [trad('Suisse'), '#d5152c', '#f4f4f1', '#f4f4f1'], AUT: [trad('Autriche'), '#f4f4f1', '#d5152c', '#d5152c'], POR: ['Portugal', '#b3122a', '#0b7a45', '#ffcf1a'],
+    COL: [trad('Colombie'), '#ffd21a', '#1c3f94', '#c8102e'], TTO: [trad('Trinité-et-Tobago'), '#d5152c', '#17181b', '#f4f4f1'], UKR: ['Ukraine', '#ffd21a', '#1d6fd0', '#1d6fd0'],
+    KOR: [trad('Corée du Sud'), '#f4f4f1', '#1c3f94', '#d5152c'], ISR: [trad('Israël'), '#f4f4f1', '#1d6fd0', '#1d6fd0'], LTU: [trad('Lituanie'), '#ffd21a', '#0b7a45', '#c8102e'],
+    SVK: [trad('Slovaquie'), '#1c3f94', '#f4f4f1', '#d5152c'], HUN: [trad('Hongrie'), '#c8102e', '#f4f4f1', '#0b7a45'], MEX: [trad('Mexique'), '#0b7a45', '#f4f4f1', '#c8102e'],
+    VEN: ['Venezuela', '#8c1230', '#ffd21a', '#1c3f94'], CHI: [trad('Chili'), '#d5152c', '#1c3f94', '#f4f4f1'], ARG: [trad('Argentine'), '#7db9e8', '#f4f4f1', '#17213f'],
+    NOR: [trad('Norvège'), '#c8102e', '#14224a', '#f4f4f1'], IRL: [trad('Irlande'), '#0b8a4b', '#f4f4f1', '#ff8a1a'], EGY: [trad('Égypte'), '#17181b', '#c8102e', '#f4f4f1'],
+    MAS: [trad('Malaisie'), '#ffd21a', '#17181b', '#17181b'], AIN: [trad('Athlètes neutres'), '#f4f4f1', '#b9bcc2', '#b9bcc2'],
   };
 
   /** Plages [niveau 0, niveau 100] des hommes ; mêmes clés que pros.js. taste : goût du sprint ; ht, wt : taille et poids quand ils manquent. */
   const TYPES = {
     vitesse: { label: 'Sprint', labelF: 'Sprint', cp: [3.9, 4.6], pm: [20.0, 25.0], wp: [0.250, 0.310], cp1: 0.68, ftp: 0.94, vo2: [58, 66], fI: [34, 42], hr: [44, 54], buf: [1.2, 1.35], taste: 1, ht: 181, wt: 89, cad: 132 },
     endurance: { label: 'Endurance', labelF: 'Endurance', cp: [5.25, 6.1], pm: [15.5, 20.0], wp: [0.260, 0.330], cp1: 0.76, ftp: 0.955, vo2: [72, 82], fI: [50, 58], hr: [38, 48], buf: [1.05, 1.2], taste: 0.45, ht: 183, wt: 75, cad: 118 },
-    finisseur: { label: 'Endurance, bon sprint', labelF: 'Endurance, bon sprint', cp: [5.1, 5.9], pm: [18.0, 22.5], wp: [0.290, 0.360], cp1: 0.73, ftp: 0.95, vo2: [70, 80], fI: [45, 53], hr: [40, 50], buf: [1.1, 1.25], taste: 0.85, ht: 181, wt: 76, cad: 122 },
+    finisseur: { label: trad('Endurance, bon sprint'), labelF: trad('Endurance, bon sprint'), cp: [5.1, 5.9], pm: [18.0, 22.5], wp: [0.290, 0.360], cp1: 0.73, ftp: 0.95, vo2: [70, 80], fI: [45, 53], hr: [40, 50], buf: [1.1, 1.25], taste: 0.85, ht: 181, wt: 76, cad: 122 },
   };
   const T = { v: 'vitesse', e: 'endurance', f: 'finisseur' };
   const FEM = { ht: 0.925, wt: { vitesse: 0.79, endurance: 0.81, finisseur: 0.8 } };

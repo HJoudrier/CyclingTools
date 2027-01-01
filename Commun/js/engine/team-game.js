@@ -19,16 +19,16 @@
 
   /** Plans qu'on peut donner à un coureur de son équipe : le rôle de la stratégie, avec ce qu'il implique. */
   const ROLE_CHOICES = [
-    { id: 'captain', label: 'Leader', info: 'Chef de file : les équipiers roulent pour lui, il s\'économise jusqu\'au moment clé.' },
-    { id: 'sprinter', label: 'Sprinteur', info: 'Se place pour le sprint, profite du train et du poisson pilote.' },
-    { id: 'climber', label: 'Grimpeur', info: 'Vise les points de la montagne et la victoire dans les côtes.' },
-    { id: 'baroudeur', label: 'Baroudeur', info: 'Attaque, saute dans les échappées, vise la combativité.' },
-    { id: 'rouleur', label: 'Rouleur', info: 'Mène à fond par vent de côté (bordures), contrôle les échappées.' },
-    { id: 'domestique', label: 'Équipier', info: 'Roule pour le leader : le place, mène, contrôle, se sacrifie.' },
-    { id: 'protector', label: 'Protecteur', info: 'Reste autour du leader, l\'abrite du vent, l\'attend s\'il a crevé.' },
-    { id: 'leadout', label: 'Lanceur', info: 'Fait le train : mène à fond un tronçon avant le sprint, puis s\'écarte.' },
-    { id: 'pilot', label: 'Poisson pilote', info: 'Précède le sprinteur et le conduit vers l\'avant du peloton.' },
-    { id: 'gruppetto', label: 'Gruppetto', info: 'S\'économise : roule à son rythme, sans mission.' },
+    { id: 'captain', label: 'Leader', info: trad('Chef de file : les équipiers roulent pour lui, il s\'économise jusqu\'au moment clé.') },
+    { id: 'sprinter', label: trad('Sprinteur'), info: trad('Se place pour le sprint, profite du train et du poisson pilote.') },
+    { id: 'climber', label: trad('Grimpeur'), info: trad('Vise les points de la montagne et la victoire dans les côtes.') },
+    { id: 'baroudeur', label: trad('Baroudeur'), info: trad('Attaque, saute dans les échappées, vise la combativité.') },
+    { id: 'rouleur', label: 'Rouleur', info: trad('Mène à fond par vent de côté (bordures), contrôle les échappées.') },
+    { id: 'domestique', label: trad('Équipier'), info: trad('Roule pour le leader : le place, mène, contrôle, se sacrifie.') },
+    { id: 'protector', label: trad('Protecteur'), info: trad('Reste autour du leader, l\'abrite du vent, l\'attend s\'il a crevé.') },
+    { id: 'leadout', label: trad('Lanceur'), info: trad('Fait le train : mène à fond un tronçon avant le sprint, puis s\'écarte.') },
+    { id: 'pilot', label: trad('Poisson pilote'), info: trad('Précède le sprinteur et le conduit vers l\'avant du peloton.') },
+    { id: 'gruppetto', label: 'Gruppetto', info: trad('S\'économise : roule à son rythme, sans mission.') },
   ];
   const ROLE_IDS = ROLE_CHOICES.map((r) => r.id);
   const LEADER_ROLES = ['captain', 'sprinter', 'climber'];     // un coureur de ces rôles est le chef de file de l'équipe
@@ -182,7 +182,7 @@
     const Race = PYR.race, Strat = PYR.strategy, Pr = PYR.pros;
     const cfg = normalize(Object.assign({}, opts.cfg, { on: true }));
     const mine = findTeam(cfg.team);
-    if (!mine) throw new Error('Équipe inconnue : ' + cfg.team);
+    if (!mine) throw new Error(trad('Équipe inconnue : ') + cfg.team);
     const rnd = PYR.util.mulberry32((race.seed ^ 0x6a09e667) >>> 0), phyRnd = PYR.util.mulberry32((race.seed ^ 0x51ed270b) >>> 0);
     // équipes adverses : tirage de la graine dans le peloton choisi, puis leurs meilleurs coureurs
     const others = draw(Pr.fieldOf(cfg.field, mine.sex), mine.id, rnd);

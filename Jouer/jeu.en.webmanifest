@@ -1,0 +1,14 @@
+{
+  "name": "Wattlas — the game",
+  "short_name": "Wattlas",
+  "lang": "en",
+  "description": "Cycling races in full screen: route, rider, opponents, visual style, VR headset and smart trainer.",
+  "start_url": "index.html",
+  "scope": "../",
+  "display": "fullscreen",
+  "background_color": "#181428",
+  "theme_color": "#181428",
+  "icons": [
+    { "src": "../Commun/img/marque/course.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

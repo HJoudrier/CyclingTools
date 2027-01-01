@@ -30,15 +30,15 @@
     const st = PYR.cloud.status(), c = C.state;
     box.classList.toggle('is-error', !!c.error);
     const n = (k) => c.lib[L.KINDS[k].list].length;
-    const when = c.pulledAt ? new Date(c.pulledAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '';
+    const when = c.pulledAt ? new Date(c.pulledAt).toLocaleString(trad.locale, { dateStyle: 'short', timeStyle: 'short' }) : '';
     let txt;
-    if (c.busy) txt = h('span', null, 'Échange avec ton Dropbox…');
-    else if (c.error) txt = h('span', null, h('b', null, 'Dropbox : '), c.error);
-    else if (!st.connected) txt = h('span', null, h('b', null, 'Dropbox non connecté. '), 'Ton parcours et ton athlète sont ceux choisis sur l\'écran de jeu ; ta bibliothèque reste sur cet appareil tant que tu n\'es pas connecté.' + (when ? ` Copie locale du ${when}.` : ''));
-    else txt = h('span', null, h('b', null, 'Dropbox connecté. '), `${n('route')} parcours, ${n('athlete')} athlète${n('athlete') > 1 ? 's' : ''}, ${n('bike')} vélo${n('bike') > 1 ? 's' : ''}` + (when ? ` · lu le ${when}` : ''));
+    if (c.busy) txt = h('span', null, trad('Échange avec ton Dropbox…'));
+    else if (c.error) txt = h('span', null, h('b', null, trad('Dropbox : ')), c.error);
+    else if (!st.connected) txt = h('span', null, h('b', null, trad('Dropbox non connecté. ')), trad('Ton parcours et ton athlète sont ceux choisis sur l\'écran de jeu ; ta bibliothèque reste sur cet appareil tant que tu n\'es pas connecté.') + (when ? trad` Copie locale du ${when}.` : ''));
+    else txt = h('span', null, h('b', null, trad('Dropbox connecté. ')), trad`${n('route')} parcours, ${n('athlete')} athlète${n('athlete') > 1 ? 's' : ''}, ${n('bike')} vélo${n('bike') > 1 ? 's' : ''}` + (when ? trad` · lu le ${when}` : ''));
     box.append(h('div', { class: 'gs-cloud-txt' }, txt));
-    if (st.connected) box.append(h('button', { class: 'btn', type: 'button', disabled: c.busy ? 'true' : null, onclick: () => refresh() }, '↻ Actualiser'));
-    else box.append(h('button', { class: 'btn primary', type: 'button', onclick: () => PYR.cloud.login().catch((e) => D.toast(e.message, 'error')) }, 'Se connecter à Dropbox'));
+    if (st.connected) box.append(h('button', { class: 'btn', type: 'button', disabled: c.busy ? 'true' : null, onclick: () => refresh() }, trad('↻ Actualiser')));
+    else box.append(h('button', { class: 'btn primary', type: 'button', onclick: () => PYR.cloud.login().catch((e) => D.toast(e.message, 'error')) }, trad('Se connecter à Dropbox')));
   }
 
   async function refresh() {
@@ -46,7 +46,7 @@
     C.state.busy = true; renderCloud();
     try {
       const r = await C.refresh();
-      if (r === 'vide') C.state.error = "Ton Dropbox ne contient encore rien : ajoute un parcours et un athlète ici, ou ouvre Plan.";
+      if (r === 'vide') C.state.error = trad("Ton Dropbox ne contient encore rien : ajoute un parcours et un athlète ici, ou ouvre Plan.");
     } catch (e) { /* le message est dans C.state.error */ }
     C.state.busy = false;
     renderAll();
@@ -54,7 +54,7 @@
 
   /* ---------- 1. parcours ---------- */
 
-  const fmt = (x, d) => (Math.round(x * Math.pow(10, d || 0)) / Math.pow(10, d || 0)).toLocaleString('fr-FR');
+  const fmt = (x, d) => (Math.round(x * Math.pow(10, d || 0)) / Math.pow(10, d || 0)).toLocaleString(trad.locale);
 
   /** Écran de jeu : c'est là qu'on choisit le parcours et le coureur de la partie. */
   /** Le parcours ou le coureur de la partie, en une ligne ; « Changer » ouvre l'écran de jeu sur ce choix (Jouer/index.html?ouvre=…). */
@@ -63,18 +63,18 @@
     const go = () => { location.href = `${PYR.root || ''}Jouer/index.html?ouvre=${kind === 'route' ? 'route' : 'coureur'}`; };
     D.clear(host);
     host.append(h('div', null, h('small', null, label), h('b', null, name), h('span', null, s ? (kind === 'route' ? s.title : s.detail) : '')),
-      h('button', { class: 'btn', type: 'button', 'aria-label': `Changer de ${label.toLowerCase()}`, onclick: () => { store.saveNow(); PYR.kv.flush().then(go, go); } }, 'Changer'));
+      h('button', { class: 'btn', type: 'button', 'aria-label': trad`Changer de ${label.toLowerCase()}`, onclick: () => { store.saveNow(); PYR.kv.flush().then(go, go); } }, trad('Changer')));
   }
-  const renderRoutes = () => recap($('#gs-routes'), 'route', 'Parcours', 'Aucun parcours choisi');
+  const renderRoutes = () => recap($('#gs-routes'), 'route', trad('Parcours'), trad('Aucun parcours choisi'));
 
   /* ---------- 2. athlète, vélo, tenue ---------- */
 
   function renderAthletes() {
-    recap($('#gs-athletes'), 'athlete', 'Coureur', 'Coureur par défaut');
+    recap($('#gs-athletes'), 'athlete', trad('Coureur'), trad('Coureur par défaut'));
     for (const kind of ['bike', 'outfit']) {
       const sel = $(kind === 'bike' ? '#gs-bike' : '#gs-outfit'), all = items(kind), id = store.state.game.pick[kind];
       D.clear(sel);
-      sel.appendChild(h('option', { value: NONE }, 'Réglages par défaut'));
+      sel.appendChild(h('option', { value: NONE }, trad('Réglages par défaut')));
       for (const it of all) {
         const s = L.summary(kind, it.data);
         sel.appendChild(h('option', { value: it.id }, it.name + (s && s.title ? ' — ' + s.title : '')));
@@ -167,7 +167,7 @@
     if (!w.snapshot || !w.enabled) { el.textContent = ''; return; }
     const T = [].concat(...w.snapshot.T), rain = w.snapshot.rain[0];
     const wetH = rain.filter((x) => x >= 0.2).length;
-    el.textContent = `${S.raceDay ? (w.source === 'custom' ? 'Météo du parcours' : 'Épreuve World Tour, météo relevée le jour de la course') : 'Ce tirage'} : de ${fmt(Math.min(...T))} à ${fmt(Math.max(...T))} °C, ${wetH ? `pluie pendant ${wetH} h sur ${rain.length}` : 'pas de pluie'}, vent jusqu'à ${fmt(Math.max(...[].concat(...w.snapshot.gust)) * 3.6)} km/h.`;
+    el.textContent = trad`${S.raceDay ? (w.source === 'custom' ? trad('Météo du parcours') : trad('Épreuve World Tour, météo relevée le jour de la course')) : trad('Ce tirage')} : de ${fmt(Math.min(...T))} à ${fmt(Math.max(...T))} °C, ${wetH ? trad`pluie pendant ${wetH} h sur ${rain.length}` : trad('pas de pluie')}, vent jusqu'à ${fmt(Math.max(...[].concat(...w.snapshot.gust)) * 3.6)} km/h.`;
   }
 
   /** Choisir un autre temps sur cette page lève la météo du parcours ou du jour de course (l'écran de jeu la rend). */
@@ -197,7 +197,7 @@
   }
 
   function renderWeatherPanel() {
-    $('#gs-wx-random-note').textContent = 'Un temps tiré au hasard, qui évolue pendant la course : perturbations qui passent, pluie, vent qui tourne, température qui suit la journée et l\'altitude. Il agit sur la route (mouillée), la chaleur et le vent.';
+    $('#gs-wx-random-note').textContent = trad('Un temps tiré au hasard, qui évolue pendant la course : perturbations qui passent, pluie, vent qui tourne, température qui suit la journée et l\'altitude. Il agit sur la route (mouillée), la chaleur et le vent.');
     $('#gs-wx-reroll').onclick = () => {
       leaveRaceDay();
       store.state.game.weatherSeed = 1 + Math.floor(Math.random() * 999999);
@@ -209,8 +209,8 @@
   /* ---------- niveau de réalisme (#gs-realism) ---------- */
 
   const REALISM_NOTE = {
-    arcade: 'Arcade : tu règles l\'intensité de l\'effort (en % de ta PC) ; deux barres comptent, l\'endurance (glycogène : mange pour la recharger) et l\'effort court (W′, au-dessus de 100 %). Ni chaleur, ni hydratation. Ta courbe de puissance record ne te limite pas, mais au-dessus d\'elle l\'effort court se vide plus vite et se recharge moins vite : 2 fois à 5 % de dépassement, 4 fois à 10 %, 5 fois au plus.',
-    simulation: 'Simulation : le modèle complet. La courbe de puissance record limite tes efforts, la chaleur et l\'hydratation comptent avec l\'alimentation, et le modèle physiologique détaillé si tu le coches.',
+    arcade: trad('Arcade : tu règles l\'intensité de l\'effort (en % de ta PC) ; deux barres comptent, l\'endurance (glycogène : mange pour la recharger) et l\'effort court (W′, au-dessus de 100 %). Ni chaleur, ni hydratation. Ta courbe de puissance record ne te limite pas, mais au-dessus d\'elle l\'effort court se vide plus vite et se recharge moins vite : 2 fois à 5 % de dépassement, 4 fois à 10 %, 5 fois au plus.'),
+    simulation: trad('Simulation : le modèle complet. La courbe de puissance record limite tes efforts, la chaleur et l\'hydratation comptent avec l\'alimentation, et le modèle physiologique détaillé si tu le coches.'),
   };
 
   /** En Arcade, l'alimentation est imposée et les options du modèle complet (alimentation, modèle physiologique) sont masquées. */
@@ -235,17 +235,17 @@
   function renderSummary() {
     const route = find('route', pickId('route')), ath = find('athlete', pickId('athlete')), p = store.profile;
     const w = store.state.weather;
-    const wx = S.raceDay ? (w.source === 'custom' ? 'météo du parcours' : 'météo du jour de course') : S.mode === 'random' ? 'météo aléatoire' : (w.snapshot && w.enabled ? 'météo du ' + String(w.startAt).replace('T', ' à ') : 'météo à récupérer');
+    const wx = S.raceDay ? (w.source === 'custom' ? trad('météo du parcours') : trad('météo du jour de course')) : S.mode === 'random' ? trad('météo aléatoire') : (w.snapshot && w.enabled ? trad('météo du ') + String(w.startAt).replace('T', trad(' à ')) : trad('météo à récupérer'));
     const team = PYR.teamSetup ? PYR.teamSetup.summary() : null;
-    $('#gs-go-sum').textContent = route ? [route.name, team || (ath ? (L.summary('athlete', ath.data) || {}).title || ath.name : 'athlète par défaut'), wx].join(' · ') : 'Choisis un parcours pour commencer.';
+    $('#gs-go-sum').textContent = route ? [route.name, team || (ath ? (L.summary('athlete', ath.data) || {}).title || ath.name : trad('athlète par défaut')), wx].join(' · ') : trad('Choisis un parcours pour commencer.');
     $('#g-go').disabled = !route || !p;
   }
 
   async function start(params) {
-    if (!store.profile) { D.toast('Choisis d\'abord un parcours.', 'error'); return; }
+    if (!store.profile) { D.toast(trad('Choisis d\'abord un parcours.'), 'error'); return; }
     if (S.mode === 'date' && !PYR.tabWeather.isFresh()) {
       await PYR.tabWeather.fetch();
-      if (!PYR.tabWeather.isFresh() && !confirm("La météo de cette date n'a pas pu être récupérée. Partir sans météo ?")) return;
+      if (!PYR.tabWeather.isFresh() && !confirm(trad("La météo de cette date n'a pas pu être récupérée. Partir sans météo ?"))) return;
     }
     PYR.app.go('race', params || { start: 1 });
   }
@@ -281,7 +281,7 @@
     async fetchWeather() {
       if (S.mode !== 'date' || PYR.tabWeather.isFresh()) return;
       await PYR.tabWeather.fetch();
-      if (!PYR.tabWeather.isFresh()) D.toast("La météo de cette date n'a pas pu être récupérée : la course part sans elle.", 'error');
+      if (!PYR.tabWeather.isFresh()) D.toast(trad("La météo de cette date n'a pas pu être récupérée : la course part sans elle."), 'error');
     },
     init() {
       const st = store.state;

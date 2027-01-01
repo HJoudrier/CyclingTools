@@ -7,6 +7,7 @@
      la carte graphique vient de EXT_disjoint_timer_query_webgl2 (Chrome, Edge) ; ailleurs, seul celui du processeur est affiché. Le
      profileur ne fait qu'entourer les étapes du moteur : débranché, il ne coûte rien.
    - bench (bench=1 ou bouton du menu, moteur léger) : temps d'une image figée quand on en retire chaque partie. */
+import { trad } from './langue.js';
 import { readDevice } from './quality.js';
 import { Mesh, Scene, FrontSide, BackSide, DoubleSide } from 'three';
 
@@ -94,7 +95,7 @@ export class Profiler {
     wrap(E, 'render', () => P._begin(), () => P._end());
     let shadows = false;
     wrap(E.renderer.shadowMap, 'render', () => { shadows = E.renderer.shadowMap.needsUpdate; if (shadows) P._mark('ombres'); }, () => { if (shadows) P._mark('scène'); });
-    wrap(E.screenLight, 'render', mark('lumière écran'), mark('composition, eau, particules'));
+    wrap(E.screenLight, 'render', mark(trad('lumière écran')), mark('composition, eau, particules'));
     wrap(E.temporal, 'render', mark('accumulation'), null);
     wrap(E.lens, 'render', mark('objectif'), null);
     // deux mesures ne peuvent pas s'emboîter : la résolution dynamique lit la somme des passes
@@ -143,8 +144,8 @@ export class Profiler {
     let g = 0, c = 0;
     for (const [n, r] of this.rows) { g += r.gpu; c += r.cpu; L.push(`${f(r.gpu)} ${f(r.cpu)} ${String(r.calls).padStart(5)} ${(r.tris / 1e6).toFixed(2).padStart(6)}  ${n}`); }
     if (this.gpu === undefined) this.gpu = readDevice(this.engine.renderer.getContext()).gpu;
-    const share = this.ext ? `carte graphique ${g.toFixed(1)} ms, ${Math.round(g / TARGET * 100)} % du budget de 60 i/s` : 'temps de la carte graphique non mesurable ici';
-    return `${share}\n  GPU   CPU appels M tri\n${L.join('\n')}\n${f(g)} ${f(c)}  total\n${m.memory.textures} textures · ${m.memory.geometries} géométries · ${m.programs.length} programmes${this.gpu ? '\n' + this.gpu : ''}`;
+    const share = this.ext ? trad`carte graphique ${g.toFixed(1)} ms, ${Math.round(g / TARGET * 100)} % du budget de 60 i/s` : trad('temps de la carte graphique non mesurable ici');
+    return trad`${share}\n  GPU   CPU appels M tri\n${L.join('\n')}\n${f(g)} ${f(c)}  total\n${m.memory.textures} textures · ${m.memory.geometries} géométries · ${m.programs.length} programmes${this.gpu ? '\n' + this.gpu : ''}`;
   }
 }
 
@@ -160,7 +161,7 @@ export async function bench(E, say = () => {}, n = 12) {
   const scale = (s) => { E.scale = s; E._applyScale(); };
   const finish = () => { r.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
   const time = async (name) => {
-    say(`mesure : ${name}…`);
+    say(trad`mesure : ${name}…`);
     await new Promise((f) => setTimeout(f, 20));
     for (let i = 0; i < 3; i++) E.render(1 / 30);
     finish();
@@ -175,7 +176,7 @@ export async function bench(E, say = () => {}, n = 12) {
   // une mesure, encadrée par celles de l'image entière
   const row = async (name, on, off) => {
     on(); let t; try { t = await time(name); } finally { off(); }
-    const old = ref; ref = await time('image entière');
+    const old = ref; ref = await time(trad('image entière'));
     drift.push(Math.abs(ref.ms - old.ms) / 2);
     rows.push([name, (old.ms + ref.ms) / 2 - t.ms]);
     return t.ms;
@@ -183,7 +184,7 @@ export async function bench(E, say = () => {}, n = 12) {
   const DRAWS = ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced'];
   try {
     E.autoScale = false; scale(1);
-    ref = first = await time('image entière');
+    ref = first = await time(trad('image entière'));
     const W = E.W, H = E.H, info = { calls: r.info.render.calls, tris: r.info.render.triangles };
     const half = await row('', () => scale(0.5), () => scale(1)), tiny = await row('', () => scale(0.1), () => scale(1));
     const bare = await row('', () => { for (const k of DRAWS) gl[k] = () => {}; }, () => { for (const k of DRAWS) delete gl[k]; });
@@ -191,8 +192,8 @@ export async function bench(E, say = () => {}, n = 12) {
     rows.length = 0;
     const draw = E.draw, S = r.shadowMap, shadows = S.render, samples = E.rtScene.samples, msaa = (k) => { E.rtScene.samples = k; E.rtScene.dispose(); };
     await row('ombres', () => { S.render = () => r.setRenderTarget(E.rtScene); }, () => { S.render = shadows; });
-    await row('passe finale', () => { E.draw = function (p, rt) { if (rt) draw.call(this, p, rt); }; }, () => { delete E.draw; });
-    await row('lissage des bords', () => msaa(0), () => msaa(samples));
+    await row(trad('passe finale'), () => { E.draw = function (p, rt) { if (rt) draw.call(this, p, rt); }; }, () => { delete E.draw; });
+    await row(trad('lissage des bords'), () => msaa(0), () => msaa(samples));
     const groups = new Map();
     E.scene.traverseVisible((o) => {
       if (!(o.isMesh || o.isPoints || o.isLine)) return;
@@ -207,18 +208,18 @@ export async function bench(E, say = () => {}, n = 12) {
     const gone = rows.slice();
     // matière seule : les mêmes formes, d'une couleur unie (le reste de l'écart avec « en retirant » : sommets et remplissage)
     const flat = [], all = [];
-    for (const [name, L] of [...[...groups].filter(([k]) => /^(coureurs|végétation|terrain|route|herbe)$/.test(k)), ['ombres reçues', null], ['toutes', null]]) {
+    for (const [name, L] of [...[...groups].filter(([k]) => /^(coureurs|végétation|terrain|route|herbe)$/.test(k)), [trad('ombres reçues'), null], ['toutes', null]]) {
       const mats = new Set((L || [...groups.values()].flat()).map((o) => o.material).filter((m) => m && m.userData && m.userData.prepared && m.isMeshStandardMaterial));
       if (!mats.size) continue;
       const key = name === 'ombres reçues' ? 'VR_NOSH' : 'VR_FLAT', set = (on) => { for (const m of mats) { if (on) m.defines[key] = 1; else delete m.defines[key]; m.needsUpdate = true; } };
       rows.length = 0;
-      await row(`matière ${name}`, () => { set(true); E.render(1 / 30); finish(); }, () => { set(false); E.render(1 / 30); finish(); });
+      await row(trad`matière ${name}`, () => { set(true); E.render(1 / 30); finish(); }, () => { set(false); E.render(1 / 30); finish(); });
       (name === 'toutes' ? all : flat).push([name, rows[0][1]]);
     }
     rows.length = 0; rows.push(...gone); flat.sort((a, b) => b[1] - a[1]);
-    const again = await time('image entière'), doubt = drift.sort((a, b) => a - b)[drift.length >> 1];
+    const again = await time(trad('image entière')), doubt = drift.sort((a, b) => a - b)[drift.length >> 1];
     rows.sort((a, b) => b[1] - a[1]);
-    return `BANC D'ESSAI ${W}×${H} · ${info.calls} appels · ${(info.tris / 1e6).toFixed(2)} M tri\n${f1(first.ms)} ms image entière (à la fin : ${f1(again.ms).trim()})\n${f1(half)} ms à 50 % · ${f1(tiny).trim()} ms à 10 %\n`
-      + `${f1(verts)} ms sans les pixels\n${f1(bare)} ms sans rien dessiner (processeur ${f1(first.cpu).trim()})\ngain en retirant (± ${f1(doubt).trim()}) :\n${rows.map(([k, v]) => `${f1(v)}  ${k}`).join('\n')}\ngain sans leur matière (toutes : ${f1(all.length ? all[0][1] : 0).trim()}) :\n${flat.filter(([, v]) => Math.abs(v) >= 1).map(([k, v]) => `${v.toFixed(1)} ${k}`).reduce((t, x, i) => t + (!i ? '' : i % 2 ? ' · ' : '\n') + x, '')}`;
+    return trad`BANC D'ESSAI ${W}×${H} · ${info.calls} appels · ${(info.tris / 1e6).toFixed(2)} M tri\n${f1(first.ms)} ms image entière (à la fin : ${f1(again.ms).trim()})\n${f1(half)} ms à 50 % · ${f1(tiny).trim()} ms à 10 %\n`
+      + trad`${f1(verts)} ms sans les pixels\n${f1(bare)} ms sans rien dessiner (processeur ${f1(first.cpu).trim()})\ngain en retirant (± ${f1(doubt).trim()}) :\n${rows.map(([k, v]) => `${f1(v)}  ${k}`).join('\n')}\ngain sans leur matière (toutes : ${f1(all.length ? all[0][1] : 0).trim()}) :\n${flat.filter(([, v]) => Math.abs(v) >= 1).map(([k, v]) => `${v.toFixed(1)} ${k}`).reduce((t, x, i) => t + (!i ? '' : i % 2 ? ' · ' : '\n') + x, '')}`;
   } finally { scale(keep.scale); if (keep.auto) E.setAutoScale(true); }
 }

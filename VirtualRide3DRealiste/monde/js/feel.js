@@ -3,6 +3,7 @@
    (js/vfx.js) et aux sons (js/sound.js). update(dt, app, focus) est appelé à chaque image, avant les caméras.
    Discret, et réglable : « Secousses et vibrations » dans le menu ⚙️ (gardé dans le navigateur). Si le système demande moins
    d'animations (prefers-reduced-motion), la caméra ne tremble pas du tout et les vibrations sont réduites de moitié. */
+import { trad } from './langue.js';
 import { RaceEvents, HapticMix, ROUGH, spring, speedLines } from './feel-core.js';
 
 const KEY = 'pyr.realiste.sensations';
@@ -33,7 +34,7 @@ export class Feel {
     if (!box && close) {
       const l = document.createElement('label');
       box = document.createElement('input'); box.type = 'checkbox'; box.id = 'm-feel';
-      l.append(box, ' Secousses et vibrations');
+      l.append(box, trad(' Secousses et vibrations'));
       close.before(l);
     }
     if (!box) return;

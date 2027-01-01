@@ -11,11 +11,11 @@
   PYR.jouerPiste = function (J) {
     const { S } = J, cur = () => S.p.piste, E = () => Q.EVENTS[cur().event], put = (patch) => J.set({ piste: Object.assign({}, cur() || {}, patch) });
     const fem = () => P.pisteSex(S.p) === 'f', rider = () => P.pisteRider(S.p);
-    const who = () => (fem() ? 'coureuses' : 'coureurs'), n = () => (E().family === 'vitesse' ? E().n : cur().n);
+    const who = () => (fem() ? trad('coureuses') : trad('coureurs')), n = () => (E().family === 'vitesse' ? E().n : cur().n);
     const laps = (kind, length) => R.lapsOf(kind, length, P.pisteSex(S.p), n());
 
     /** Vignette d'une épreuve : la piste vue de dessus, et ce qui la distingue au milieu. */
-    const MARK = { keirin: '6', tournoi: '18', omnium: '4', points: '5·3·2·1', scratch: '1er', tempo: '+1', elimination: '−1' };
+    const MARK = { keirin: '6', tournoi: '18', omnium: '4', points: '5·3·2·1', scratch: '1' + trad.rang(1), tempo: '+1', elimination: '−1' };
     function art(ev) {
       const q = {}; let d = '';
       for (let i = 0; i <= 80; i++) { V.at(i * V.L / 80, 3.5, q); d += `${i ? 'L' : 'M'}${q.x.toFixed(1)} ${q.z.toFixed(1)}`; }
@@ -24,38 +24,38 @@
     }
 
     const TEXT = {
-      keirin: () => 'Six tours, la première moitié derrière le derny', tournoi: () => 'Séries, repêchages, demi-finales, finale', omnium: () => 'Scratch, tempo, élimination, course aux points',
-      points: () => 'Un sprint tous les dix tours, 20 points par tour pris', scratch: () => 'Le premier sur la ligne gagne', tempo: () => 'Un point au premier de chaque tour', elimination: () => 'Tous les deux tours, le dernier sort',
+      keirin: () => trad('Six tours, la première moitié derrière le derny'), tournoi: () => trad('Séries, repêchages, demi-finales, finale'), omnium: () => trad('Scratch, tempo, élimination, course aux points'),
+      points: () => trad('Un sprint tous les dix tours, 20 points par tour pris'), scratch: () => trad('Le premier sur la ligne gagne'), tempo: () => trad('Un point au premier de chaque tour'), elimination: () => trad('Tous les deux tours, le dernier sort'),
     };
     const eventRow = (ev, on) => ({ id: 'ev-' + ev, name: Q.EVENTS[ev].name, say: TEXT[ev](), art: () => art(ev), on, carte: true, act: () => { S.sub = null; J.set({ piste: Object.assign({}, cur() || {}, { event: ev }) }); } });
     /** Durée : la moitié d'un championnat, ou la distance entière. */
     function lengths() {
       const ev = cur().event, L = (x) => (ev === 'omnium' ? Q.OMNIUM.map((k) => laps(k, x === 'champ' ? 'omnium' : 'court')).reduce((a, b) => a + b, 0) : laps(ev, x));
       const min = (t) => Math.max(1, Math.round(t * V.L / 13.6 / 60));
-      return J.h('div', { class: 'rangs' }, J.segments([['court', 'Course courte'], ['champ', 'Distance de championnat']].map(([id, name]) => [`${name} : ${L(id)} tours, ${min(L(id))} min`, cur().length === id, () => put({ length: id })])));
+      return J.h('div', { class: 'rangs' }, J.segments([['court', trad('Course courte')], ['champ', trad('Distance de championnat')]].map(([id, name]) => [trad`${name} : ${L(id)} tours, ${min(L(id))} min`, cur().length === id, () => put({ length: id })])));
     }
     function panelEpreuve(rangs) {
       const on = cur(), row = (ev) => eventRow(ev, !!on && on.event === ev), timed = on && E().family === 'endurance' && on.event !== 'elimination';
-      return { title: 'Au vélodrome', say: on ? `${E().name}. ${TEXT[on.event]()}.` : 'Une piste en bois de 250 mètres, les tribunes pleines : choisis ton épreuve.', bg: 'velodrome', kind: 'bande', vue: 'piste', names: ['Épreuve précédente', 'Épreuve suivante'], rangs, extra: () => (timed ? lengths() : null),
+      return { title: trad('Au vélodrome'), say: on ? `${E().name}. ${TEXT[on.event]()}.` : trad('Une piste en bois de 250 mètres, les tribunes pleines : choisis ton épreuve.'), bg: 'velodrome', kind: 'bande', vue: 'piste', names: [trad('Épreuve précédente'), trad('Épreuve suivante')], rangs, extra: () => (timed ? lengths() : null),
         opts: ['keirin', 'tournoi', 'omnium', 'points', 'scratch', 'tempo', 'elimination'].map(row) };
     }
 
     function panelRivaux() {
-      const c = cur(), sizes = E().family === 'endurance' ? [{ head: 'Au départ' }, ...[[12, 'Une petite course'], [20, 'Le compte d’un championnat'], [24, 'La piste pleine']].map(([x, s]) => ({ id: 'n' + x, name: `${x} ${who()}`, say: s, icon: 'rivaux', on: c.n === x, act: () => put({ n: x }) }))] : [];
-      return { title: 'Choisis tes adversaires', say: `${n() - 1} ${who()}, ${c.level === 'monde' ? 'les meilleurs du monde'.replace('meilleurs', fem() ? 'meilleures' : 'meilleurs') : 'à ton niveau'}.`, bg: 'velodrome',
-        opts: [{ id: 'toi', name: 'À ton niveau', say: 'Les vrais noms, ramenés à ta puissance', icon: 'coureur', on: c.level === 'toi', act: () => put({ level: 'toi' }) },
-          { id: 'monde', name: 'Championnat du monde', say: 'Leur vraie puissance : il faut des jambes', img: J.IMG('velodrome'), on: c.level === 'monde', act: () => put({ level: 'monde' }) }, ...sizes],
-        extra: rider() ? null : () => J.h('div', { class: 'rangs' }, J.segments([['Femmes', 'f'], ['Hommes', 'm']].map(([t, x]) => [t, P.pisteSex(S.p) === x, () => put({ sex: x })]))) };
+      const c = cur(), sizes = E().family === 'endurance' ? [{ head: trad('Au départ') }, ...[[12, trad('Une petite course')], [20, trad('Le compte d’un championnat')], [24, trad('La piste pleine')]].map(([x, s]) => ({ id: 'n' + x, name: `${x} ${who()}`, say: s, icon: 'rivaux', on: c.n === x, act: () => put({ n: x }) }))] : [];
+      return { title: trad('Choisis tes adversaires'), say: `${n() - 1} ${who()}, ${c.level === 'monde' ? fem() ? trad('les meilleures du monde') : trad('les meilleurs du monde') : trad('à ton niveau')}.`, bg: 'velodrome',
+        opts: [{ id: 'toi', name: trad('À ton niveau'), say: trad('Les vrais noms, ramenés à ta puissance'), icon: 'coureur', on: c.level === 'toi', act: () => put({ level: 'toi' }) },
+          { id: 'monde', name: trad('Championnat du monde'), say: trad('Leur vraie puissance : il faut des jambes'), img: J.IMG('velodrome'), on: c.level === 'monde', act: () => put({ level: 'monde' }) }, ...sizes],
+        extra: rider() ? null : () => J.h('div', { class: 'rangs' }, J.segments([[trad('Femmes'), 'f'], [trad('Hommes'), 'm']].map(([t, x]) => [t, P.pisteSex(S.p) === x, () => put({ sex: x })]))) };
     }
 
     function panelMateriel(extra) {
       const it = rider();
-      return { title: 'Tes couleurs', say: 'Le vélo et la combinaison sont ceux de la piste : pignon fixe, roues pleines, pas de freins.', bg: 'velodrome', kind: 'teintes', opts: it ? [] : J.colors('jersey'),
-        empty: it ? `${it.name} porte les couleurs de son pays : ${K.nation(it.pro.nat)}.` : '', extra };
+      return { title: trad('Tes couleurs'), say: trad('Le vélo et la combinaison sont ceux de la piste : pignon fixe, roues pleines, pas de freins.'), bg: 'velodrome', kind: 'teintes', opts: it ? [] : J.colors('jersey'),
+        empty: it ? trad`${it.name} porte les couleurs de son pays : ${K.nation(it.pro.nat)}.` : '', extra };
     }
 
     return { on: () => !!cur(), title: () => E().name, say: () => TEXT[cur().event](), art: () => art(cur().event), panelEpreuve, row: PYR.athletes.trackRow, panelRivaux, panelMateriel, rider,
-      rivals: () => ({ name: cur().level === 'monde' ? 'Championnat du monde' : 'À ton niveau', say: `${n() - 1} ${who()}` }),
+      rivals: () => ({ name: cur().level === 'monde' ? trad('Championnat du monde') : trad('À ton niveau'), say: `${n() - 1} ${who()}` }),
       begin: () => J.set({ piste: { event: 'keirin' } }) };
   };
 })(globalThis.PYR = globalThis.PYR || {});

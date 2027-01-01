@@ -29,7 +29,7 @@
     direct: ['M10 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0', 'M7 7a7 7 0 0 0 0 10M17 7a7 7 0 0 1 0 10M4 4a11 11 0 0 0 0 16M20 4a11 11 0 0 1 0 16'],
   };
   const STEPS = ['route', 'coureur', 'materiel', 'rivaux', 'pedales'];
-  const LEVEL = { weaker: 'moins forts que toi', equal: 'de ton niveau', stronger: 'plus forts que toi', mixed: 'de tous niveaux', worldtour: 'du World Tour', 'worldtour-top': 'les stars du World Tour', 'worldtour-teams': 'du World Tour, en équipes' };
+  const LEVEL = { weaker: trad('moins forts que toi'), equal: trad('de ton niveau'), stronger: trad('plus forts que toi'), mixed: trad('de tous niveaux'), worldtour: trad('du World Tour'), 'worldtour-top': trad('les stars du World Tour'), 'worldtour-teams': trad('du World Tour, en équipes') };
 
   const S = { p: P.read(), tab: 'partie', sub: null, q: '', frame: null, vrOk: null, w: null, help: '', bg: 0, bgKey: '', live: null };
   const power = () => PYR.sensors.power;
@@ -56,7 +56,7 @@
 
   function routeInfo(it) {
     const pr = C.profileOf(it), up = L.routeAscent(it.data), km = pr ? pr.length / 1000 : L.routeLength(it.data) / 1000;
-    return { pr, km, up, say: `${fmt(km, 1)} km` + (up === null ? '' : up < 12 * km ? `, ${fmt(up)} m à grimper, roulant` : `, ${fmt(up)} m à grimper`) };
+    return { pr, km, up, say: `${fmt(km, 1)} km` + (up === null ? '' : up < 12 * km ? trad`, ${fmt(up)} m à grimper, roulant` : trad`, ${fmt(up)} m à grimper`) };
   }
   /** Vue du monde qui ressemble au parcours : la montagne quand il grimpe, la campagne quand il roule. */
   function routeView(it) {
@@ -74,7 +74,7 @@
     s.appendChild(path);
     return s;
   }
-  const cleanName = (it) => (it.project ? it.name.replace(/ · projet en cours$/, '') : it.name);
+  const cleanName = (it) => (it.project ? it.name.replace(/ · (?:projet en cours|current project)$/, '') : it.name);
 
   /** Séance d'entraînement : son dessin à la place du profil, et la course écrite pour elle. */
   const Se = PYR.seance, seance = () => S.p.seance;
@@ -82,11 +82,11 @@
   function panelSeance() {
     const s = seance(), w = s.w, st = Se.stats(w), cur = P.route(Object.assign({}, S.p));
     return {
-      title: w.name, say: `${Se.fmt(st.s)}, charge ${Math.round(st.tss)}. ${w.note || ''}`, bg: 'heros',
-      opts: [{ id: 'seance', name: 'Cette séance', say: PYR.scenario.story(PYR.scenario.write(w, { ftp: 250, mass: 82, seed: s.seed })).filter((e) => !['depart', 'retour', 'peloton', 'recup'].includes(e.eps[0])).map((e) => e.title.toLowerCase()).filter((x, i, a) => a.indexOf(x) === i).slice(0, 3).join(', ').replace(/^./, (c) => c.toUpperCase()) || 'Une sortie dans le peloton', art: () => seanceArt(w), on: true, act: () => {} },
-        { id: 'autre', name: 'Autre scénario', say: 'Mêmes efforts, une autre course', icon: 'route', act: () => set({ seance: Object.assign({}, s, { seed: 1 + Math.floor(Math.random() * 1e6) }) }) },
-        { id: 'seances', name: 'Choisir une autre séance', say: 'Bibliothèque, plan, éditeur', icon: 'pedales', href: ROOT + 'Entrainer/index.html' },
-        { head: 'Rouler sans séance' }, { id: cur.id, name: cleanName(cur), say: routeInfo(cur).say, img: cur.demo ? IMG(routeView(cur)) : null, art: cur.demo ? null : () => profileArt(cur), on: false, act: () => set({ route: cur.id }) }],
+      title: w.name, say: trad`${Se.fmt(st.s)}, charge ${Math.round(st.tss)}. ${w.note || ''}`, bg: 'heros',
+      opts: [{ id: 'seance', name: trad('Cette séance'), say: PYR.scenario.story(PYR.scenario.write(w, { ftp: 250, mass: 82, seed: s.seed })).filter((e) => !['depart', 'retour', 'peloton', 'recup'].includes(e.eps[0])).map((e) => e.title.toLowerCase()).filter((x, i, a) => a.indexOf(x) === i).slice(0, 3).join(', ').replace(/^./, (c) => c.toUpperCase()) || trad('Une sortie dans le peloton'), art: () => seanceArt(w), on: true, act: () => {} },
+        { id: 'autre', name: trad('Autre scénario'), say: trad('Mêmes efforts, une autre course'), icon: 'route', act: () => set({ seance: Object.assign({}, s, { seed: 1 + Math.floor(Math.random() * 1e6) }) }) },
+        { id: 'seances', name: trad('Choisir une autre séance'), say: trad('Bibliothèque, plan, éditeur'), icon: 'pedales', href: ROOT + 'Entrainer/index.html' },
+        { head: trad('Rouler sans séance') }, { id: cur.id, name: cleanName(cur), say: routeInfo(cur).say, img: cur.demo ? IMG(routeView(cur)) : null, art: cur.demo ? null : () => profileArt(cur), on: false, act: () => set({ route: cur.id }) }],
     };
   }
 
@@ -95,11 +95,11 @@
   const WT = PYR.worldTour;
   /** Bascule « Mes parcours » / « World Tour » (et les saisons) en tête de liste. */
   const segments = (list) => h('div', { class: 'segments', role: 'group' }, list.map(([name, on, act]) => h('button', { type: 'button', 'aria-pressed': String(on), onclick: act }, name)));
-  const sources = (on) => segments([['Mes parcours', !on, () => open('route', 'miens')], WT && WT.seasons().length ? ['World Tour', on === 'wt', () => open('route', 'wt')] : null, ['Vélodrome', on === 'piste', () => open('route', 'piste')]].filter(Boolean));
+  const sources = (on) => segments([[trad('Mes parcours'), !on, () => open('route', 'miens')], WT && WT.seasons().length ? ['World Tour', on === 'wt', () => open('route', 'wt')] : null, [trad('Vélodrome'), on === 'piste', () => open('route', 'piste')]].filter(Boolean));
   async function keepStage(it) {
-    if (L.findByName(C.state.lib, 'route', it.name)) { D.toast('Cette étape est déjà dans tes parcours.'); return; }
+    if (L.findByName(C.state.lib, 'route', it.name)) { D.toast(trad('Cette étape est déjà dans tes parcours.')); return; }
     const r = await C.store('route', it.name, it.data);
-    D.toast(r.error ? `Étape gardée sur cet appareil. Dropbox : ${r.error}` : 'Étape ajoutée à tes parcours.', r.error ? 'error' : undefined);
+    D.toast(r.error ? trad`Étape gardée sur cet appareil. Dropbox : ${r.error}` : trad('Étape ajoutée à tes parcours.'), r.error ? 'error' : undefined);
   }
 
   const Par = PYR.jouerParcours({ S, h, svg: D.svg, ico, set, open: (a, b) => open(a, b), render: () => render(), segments, sources, profile: (it) => routeInfo(it).pr, info: routeInfo, view: routeView, clean: cleanName, keep: keepStage, fmt });
@@ -115,21 +115,21 @@
   const riderSay = PYR.athletes.say;
   /** Femmes ou hommes, dans le choix d'une équipe : le peloton regardé, au départ celui du coureur ou de l'équipe choisis. */
   const peloton = () => S.sexe || own();
-  const sexes = () => segments([['Femmes', 'f'], ['Hommes', 'm']].map(([t, x]) => [t, peloton() === x, () => { S.sexe = x; render(); }]));
+  const sexes = () => segments([[trad('Femmes'), 'f'], [trad('Hommes'), 'm']].map(([t, x]) => [t, peloton() === x, () => { S.sexe = x; render(); }]));
   const team = () => (S.p.team.on ? TG.findTeam(S.p.team.team) : null);
-  const riderName = (it) => (it ? cleanName(it) || 'Toi' : 'Toi');
+  const riderName = (it) => (it ? cleanName(it) || trad('Toi') : trad('Toi'));
   const pickRider = (id) => set({ athlete: id, team: Object.assign({}, S.p.team, { on: false }) });
 
   function panelCoureur() {
     const t = team(), cur = P.athlete(S.p), k = Pi.on() ? Pi.rider() : null;
     if (S.sub === 'equipes') {
-      return { title: 'Choisis ton équipe', say: peloton() === 'f' ? 'Tu mènes huit coureuses, et tu passes de l’une à l’autre en course.' : 'Tu mènes huit coureurs, et tu passes de l’un à l’autre en course.', bg: 'peloton', back: true, extra: () => h('div', { class: 'rangs' }, sexes()), opts: TG.teams(peloton()).map((x) => ({
+      return { title: trad('Choisis ton équipe'), say: peloton() === 'f' ? trad('Tu mènes huit coureuses, et tu passes de l’une à l’autre en course.') : trad('Tu mènes huit coureurs, et tu passes de l’un à l’autre en course.'), bg: 'peloton', back: true, extra: () => h('div', { class: 'rangs' }, sexes()), opts: TG.teams(peloton()).map((x) => ({
         id: x.id, name: x.name, say: x.riders.slice(0, 2).map((r) => r.name).join(', '), letters: x.id.slice(0, 3), color: x.color, on: !!t && t.id === x.id,
         act: () => { set({ team: crew(Object.assign({}, S.p.team, { on: true, team: x.id }, t && t.id === x.id ? {} : { riders: [], plans: {} }), !!t && isGrand()) }); } })) };
     }
-    return { kind: 'athletes', bg: Pi.on() ? 'velodrome' : t ? 'peloton' : 'heros', pick: pickRider, say: t ? `${t.name} : tu mènes ${S.p.team.riders.length || 8} ${t.sex === 'f' ? 'coureuses' : 'coureurs'}.` : '',
+    return { kind: 'athletes', bg: Pi.on() ? 'velodrome' : t ? 'peloton' : 'heros', pick: pickRider, say: t ? trad`${t.name} : tu mènes ${S.p.team.riders.length || 8} ${t.sex === 'f' ? trad('coureuses') : trad('coureurs')}.` : '',
       rows: PYR.athletes.rows({ lib: C.state.lib.athletes, project: C.current('athlete'), id: t ? null : k ? k.id : cur ? cur.id : '', piste: Pi.on() }),
-      tool: Pi.on() ? null : { text: 'Équipe entière', on: !!t, act: () => open('coureur', 'equipes') } };
+      tool: Pi.on() ? null : { text: trad('Équipe entière'), on: !!t, act: () => open('coureur', 'equipes') } };
   }
 
   /* ---------- tenue et vélo ---------- */
@@ -143,31 +143,31 @@
   function colors(kind) {
     const g = S.p.gear, own = kind === 'jersey' && !team() ? P.teamColor(S.p) : '';
     const list = kind === 'jersey' ? Kit.JERSEYS : Kit.PAINTS, now = (g[kind] || own || list[0][0]).toLowerCase(), first = own || list[0][0];
-    return (own ? [[own, 'Son équipe']] : []).concat(list).map(([hex, name], i) => ({ id: `${kind}-${i}`, name, say: '', color: hex, on: hex === now, act: () => setGear({ [kind]: hex === first ? '' : hex }) }));
+    return (own ? [[own, trad('Son équipe')]] : []).concat(list).map(([hex, name], i) => ({ id: `${kind}-${i}`, name, say: '', color: hex, on: hex === now, act: () => setGear({ [kind]: hex === first ? '' : hex }) }));
   }
   /** Les vélos ou les tenues rangés dans Pace Your Ride. En choisir un repart de lui, sans les articles changés ici. */
   function fromLibrary(kind) {
     const g = S.p.gear, cur = g[kind] === 'none' ? 'none' : C.pickId(kind, g[kind]), clean = { items: Kit.without(g.items, kind) };
     return C.items(kind).map((it) => { const s = L.summary(kind, it.data); return { id: it.id, name: cleanName(it), say: (s && s.title) || '', on: cur === it.id, act: () => setGear(Object.assign({ [kind]: it.id }, clean)) }; })
-      .concat([{ id: 'none', name: kind === 'bike' ? 'Vélo de base' : 'Tenue de base', say: 'Les réglages par défaut du jeu', on: cur === 'none', act: () => setGear(Object.assign({ [kind]: 'none' }, clean)) }]);
+      .concat([{ id: 'none', name: kind === 'bike' ? trad('Vélo de base') : trad('Tenue de base'), say: trad('Les réglages par défaut du jeu'), on: cur === 'none', act: () => setGear(Object.assign({ [kind]: 'none' }, clean)) }]);
   }
   /** Les rubriques de « Tenue » ou de « Vélo » : la couleur, les parties du matériel, et la bibliothèque quand elle en a. */
   function gearTabs(of) {
-    const kind = of === 'velo' ? 'bike' : 'outfit', parts = Kit.PARTS.filter((x) => x.of === of).map((x) => ({ id: x.id, label: x.id === 'clothing' ? 'Coupe' : x.label, part: x }));
+    const kind = of === 'velo' ? 'bike' : 'outfit', parts = Kit.PARTS.filter((x) => x.of === of).map((x) => ({ id: x.id, label: x.id === 'clothing' ? trad('Coupe') : x.label, part: x }));
     if (of === 'tenue') parts.sort((a, b) => (a.id === 'clothing' ? -1 : b.id === 'clothing' ? 1 : a.id === 'position' ? 1 : b.id === 'position' ? -1 : 0));
-    return [{ id: 'couleur', label: 'Couleur' }].concat(parts, C.items(kind).length ? [{ id: 'biblio', label: of === 'velo' ? 'Mes vélos' : 'Mes tenues' }] : []);
+    return [{ id: 'couleur', label: trad('Couleur') }].concat(parts, C.items(kind).length ? [{ id: 'biblio', label: of === 'velo' ? trad('Mes vélos') : trad('Mes tenues') }] : []);
   }
-  const gearName = (st, id) => { const o = Kit.options(Kit.PARTS.find((x) => x.id === id)).find((x) => Kit.isOn(st, x)); return o ? o.name : 'Réglage à toi'; };
+  const gearName = (st, id) => { const o = Kit.options(Kit.PARTS.find((x) => x.id === id)).find((x) => Kit.isOn(st, x)); return o ? o.name : trad('Réglage à toi'); };
   function panelMateriel() {
     if (Pi.on()) return Pi.panelMateriel();
     const of = S.sub === 'velo' ? 'velo' : 'tenue', tabs = gearTabs(of), tab = tabs.find((t) => t.id === S.part) || tabs[0], st = P.kit(S.p), t = team();
     const locked = tab.id === 'couleur' && of === 'tenue' && t;
     const opts = locked ? [] : tab.id === 'couleur' ? colors(of === 'velo' ? 'paint' : 'jersey') : tab.id === 'biblio' ? fromLibrary(of === 'velo' ? 'bike' : 'outfit')
-      : Kit.options(tab.part).map((o) => ({ id: `${o.cat}-${o.id}`, name: o.name, say: [o.desc, o.mass ? `${String(o.mass).replace('.', ',')} kg` : ''].filter(Boolean).join(' '), img: thumb(o.cat, o.id, st), on: Kit.isOn(st, o), act: () => setGear({ items: Kit.withItem(S.p.gear.items, o) }) }));
-    return { title: 'Ta tenue et ton vélo', say: `${gearName(st, 'clothing')}, ${gearName(st, 'frame')}. Le matériel change ta masse, ton aérodynamisme et ton roulement.`, bg: 'heros', opts, kind: tab.id === 'couleur' ? 'teintes' : tab.part ? 'articles' : 'sobre',
-      empty: locked ? `En équipe, tes coureurs portent le maillot de ${t.name}. Tu peux choisir la coupe, le casque et le reste.` : '',
-      extra: () => h('div', { class: 'rangs' }, segments([['Tenue', of === 'tenue', () => open('materiel', 'tenue')], ['Vélo', of === 'velo', () => open('materiel', 'velo')]]),
-        h('div', { class: 'puces', role: 'group', 'aria-label': 'Partie à changer' }, tabs.map((x) => h('button', { type: 'button', 'aria-pressed': String(x === tab), onclick: () => { S.part = x.id; render(); } }, x.label)))) };
+      : Kit.options(tab.part).map((o) => ({ id: `${o.cat}-${o.id}`, name: o.name, say: [o.desc, o.mass ? `${trad.virgule(o.mass)} kg` : ''].filter(Boolean).join(' '), img: thumb(o.cat, o.id, st), on: Kit.isOn(st, o), act: () => setGear({ items: Kit.withItem(S.p.gear.items, o) }) }));
+    return { title: trad('Ta tenue et ton vélo'), say: trad`${gearName(st, 'clothing')}, ${gearName(st, 'frame')}. Le matériel change ta masse, ton aérodynamisme et ton roulement.`, bg: 'heros', opts, kind: tab.id === 'couleur' ? 'teintes' : tab.part ? 'articles' : 'sobre',
+      empty: locked ? trad`En équipe, tes coureurs portent le maillot de ${t.name}. Tu peux choisir la coupe, le casque et le reste.` : '',
+      extra: () => h('div', { class: 'rangs' }, segments([[trad('Tenue'), of === 'tenue', () => open('materiel', 'tenue')], [trad('Vélo'), of === 'velo', () => open('materiel', 'velo')]]),
+        h('div', { class: 'puces', role: 'group', 'aria-label': trad('Partie à changer') }, tabs.map((x) => h('button', { type: 'button', 'aria-pressed': String(x === tab), onclick: () => { S.part = x.id; render(); } }, x.label)))) };
   }
 
   /** Ce que montre l'image d'attente : l'article choisi dans la rubrique ouverte ; pour les couleurs, le cycliste ou le vélo, en gris (sa couleur viendra avec la 3D). */
@@ -201,11 +201,11 @@
     if (!V3.box) {
       V3.still = h('img', { alt: '', decoding: 'async' });
       V3.box = h('div', { class: 'apercu' }, V3.still);
-      V3.wait = h('div', { class: 'patience', role: 'status', 'aria-label': 'La vue 3D se prépare' }, PYR.velo());
+      V3.wait = h('div', { class: 'patience', role: 'status', 'aria-label': trad('La vue 3D se prépare') }, PYR.velo());
       $('#fond').append(V3.box); $('#fond').after(V3.wait);
       lateness(true);
       V3.timer = setTimeout(() => {
-        V3.frame = h('iframe', { src: `${SHOWROOM}&style=${S.p.style}`, title: 'Ton coureur et son vélo en 3D : glisse pour tourner autour', tabindex: '-1' });
+        V3.frame = h('iframe', { src: `${SHOWROOM}&style=${S.p.style}`, title: trad('Ton coureur et son vélo en 3D : glisse pour tourner autour'), tabindex: '-1' });
         V3.box.after(V3.frame);
       }, 250);
     }
@@ -254,7 +254,7 @@
     const it = (S.tab === 'route' || S.tab === 'partie') && !S.frame && !M3.no && !Pi.on() && S.sub !== 'piste' && !seance() ? P.route(S.p) : null, { it: all, from } = it ? Par.whole(it) : {}, pr = it && C.profileOf(all);
     if (!pr) { if (M3.box) closeRelief(); return; }
     document.body.classList.add('maquette');
-    if (!M3.box) { M3.box = h('div', { class: 'relief' }, h('div', { class: 'legende' }, h('span', { class: 'gris' }, h('u'), 'non couru'), h('span', null, 'Pente'), [[-0.05, 'descente'], [0, '0 à 3 %'], [0.05, '3 à 6 %'], [0.08, '6 à 9 %'], [0.1, '9 à 12 %'], [0.15, 'plus']].map(([g, t]) => h('span', null, h('u', { style: { background: `rgb(${PYR.routeThumb.gradeColor(g).map((c) => Math.round(255 * c)).join(',')})` } }), t)))); $('#fond').append(M3.box); }
+    if (!M3.box) { M3.box = h('div', { class: 'relief' }, h('div', { class: 'legende' }, h('span', { class: 'gris' }, h('u'), trad('non couru')), h('span', null, trad('Pente')), [[-0.05, trad('descente')], [0, trad('0 à 3 %')], [0.05, trad('3 à 6 %')], [0.08, trad('6 à 9 %')], [0.1, trad('9 à 12 %')], [0.15, trad('plus')]].map(([g, t]) => h('span', null, h('u', { style: { background: `rgb(${PYR.routeThumb.gradeColor(g).map((c) => Math.round(255 * c)).join(',')})` } }), t)))); $('#fond').append(M3.box); }
     M3.box.classList.toggle('coupee', from > 0);
     clearTimeout(M3.timer);
     M3.timer = setTimeout(async () => {
@@ -275,7 +275,7 @@
   const own = () => (team() ? team().sex : ((P.athlete(S.p) || { data: {} }).data.rider || {}).sex === 'f' ? 'f' : 'm');
   const isPro = () => !!team() || (S.p.bots > 0 && /^worldtour/.test(S.p.level));
   const versus = () => (isPro() ? PYR.pros.fieldOf(S.p.field, own()) : own());
-  const FIELDS = [['Femmes', 'f'], ['Hommes', 'm'], ['Mixte', 'x']];
+  const FIELDS = [[trad('Femmes'), 'f'], [trad('Hommes'), 'm'], [trad('Mixte'), 'x']];
   /** Change de peloton ; celui du coureur redevient « sans choix », pour le suivre s'il change. */
   const setField = (x) => { const f = x === own() ? '' : x; set(Object.assign({ field: f }, team() ? { team: crew(Object.assign({}, S.p.team, { field: f }), S.p.team.size === TG.MAX_SIZE) } : {})); };
   /** Équipe et adversaires ; grand : autant d'équipes que le peloton en compte (vingt au plus), toutes à neuf, la sienne comprise ; sinon huit au plus. */
@@ -286,41 +286,41 @@
   /** Le plus grand départ de ce peloton : « 20 équipes de 9, 180 au départ ». */
   function grandSay() {
     const f = versus(), n = team() ? TG.maxOpp(f, S.p.team.team) + 1 : Math.min(TG.MAX_TEAMS, TG.teams(f === 'x' ? undefined : f).length);
-    return `${n} équipes de ${TG.MAX_SIZE}, ${n * TG.MAX_SIZE} au départ`;
+    return trad`${n} équipes de ${TG.MAX_SIZE}, ${n * TG.MAX_SIZE} au départ`;
   }
-  const FEM = [[/coureurs/g, 'coureuses'], [/Seul avec/, 'Seule avec'], [/professionnels tirés/, 'professionnelles tirées'], [/les meilleurs\b/, 'les meilleures']];
+  const FEM = [[/coureurs/g, 'coureuses'], [/Seul avec/, trad('Seule avec')], [/professionnels tirés/, trad('professionnelles tirées')], [/les meilleurs\b/, trad('les meilleures')]];
   /** Une phrase, au féminin quand la partie se joue avec une coureuse. */
   const fem = (t) => (versus() === 'f' ? FEM.reduce((x, [a, b]) => x.replace(a, b), t) : t);
   const RIVALS = [
-    { bots: 0, level: null, name: 'Personne', say: 'Seul avec le paysage', img: 'heros' },
-    { bots: 5, level: 'equal', name: 'Une échappée', say: '5 coureurs de ton niveau', img: 'marmottes' },
-    { bots: 40, level: 'equal', name: 'Un peloton', say: '40 coureurs de ton niveau', img: 'peloton' },
-    { bots: 40, level: 'stronger', name: 'Un peloton costaud', say: '40 coureurs plus forts que toi', img: 'peloton' },
-    { bots: 60, level: 'worldtour', name: 'Le peloton du World Tour', say: '60 professionnels tirés au hasard', img: 'peloton' },
-    { bots: 89, level: 'worldtour-top', name: 'Les stars du World Tour', say: '89 coureurs, les meilleurs', img: 'col' },
-    { bots: P.MAX_BOTS, level: 'worldtour-teams', name: 'Le grand départ', say: '', img: 'peloton' },
+    { bots: 0, level: null, name: trad('Personne'), say: trad('Seul avec le paysage'), img: 'heros' },
+    { bots: 5, level: 'equal', name: trad('Une échappée'), say: trad('5 coureurs de ton niveau'), img: 'marmottes' },
+    { bots: 40, level: 'equal', name: trad('Un peloton'), say: trad('40 coureurs de ton niveau'), img: 'peloton' },
+    { bots: 40, level: 'stronger', name: trad('Un peloton costaud'), say: trad('40 coureurs plus forts que toi'), img: 'peloton' },
+    { bots: 60, level: 'worldtour', name: trad('Le peloton du World Tour'), say: trad('60 professionnels tirés au hasard'), img: 'peloton' },
+    { bots: 89, level: 'worldtour-top', name: trad('Les stars du World Tour'), say: trad('89 coureurs, les meilleurs'), img: 'col' },
+    { bots: P.MAX_BOTS, level: 'worldtour-teams', name: trad('Le grand départ'), say: '', img: 'peloton' },
   ];
-  const TEAM_RIVALS = [[0, 'Aucune autre équipe', 'Ton équipe, seule sur la route', 'heros'], [3, 'Trois équipes', 'Une petite course', 'marmottes'], [9, 'Neuf équipes', 'Un vrai peloton', 'peloton'], [12, 'Douze équipes', 'La grande bagarre', 'col']];
+  const TEAM_RIVALS = [[0, trad('Aucune autre équipe'), trad('Ton équipe, seule sur la route'), 'heros'], [3, trad('Trois équipes'), trad('Une petite course'), 'marmottes'], [9, trad('Neuf équipes'), trad('Un vrai peloton'), 'peloton'], [12, trad('Douze équipes'), trad('La grande bagarre'), 'col']];
   const rivalSay = (r) => (r.level === 'worldtour-teams' ? grandSay() : fem(r.say));
   const isGrand = () => S.p.team.size === TG.MAX_SIZE && S.p.team.opp === TG.maxOpp(versus(), S.p.team.team);
   function rivals() {
-    if (team()) { if (isGrand()) return { name: 'Le grand départ', say: grandSay(), img: 'peloton' }; const o = S.p.team.opp, r = TEAM_RIVALS.find((x) => x[0] === o); return { name: r ? r[1] : `${o} équipes`, say: r ? r[2] : 'Réglé dans les détails', img: r ? r[3] : 'peloton' }; }
+    if (team()) { if (isGrand()) return { name: trad('Le grand départ'), say: grandSay(), img: 'peloton' }; const o = S.p.team.opp, r = TEAM_RIVALS.find((x) => x[0] === o); return { name: r ? r[1] : trad`${o} équipes`, say: r ? r[2] : trad('Réglé dans les détails'), img: r ? r[3] : 'peloton' }; }
     const r = RIVALS.find((x) => x.bots === S.p.bots && (x.level === null || x.level === S.p.level));
-    return r || { custom: true, name: `${S.p.bots} ${versus() === 'f' ? 'coureuse' : 'coureur'}${S.p.bots > 1 ? 's' : ''}`, say: LEVEL[S.p.level], img: 'peloton' };
+    return r || { custom: true, name: `${S.p.bots} ${versus() === 'f' ? trad('coureuse') : trad('coureur')}${S.p.bots > 1 ? 's' : ''}`, say: LEVEL[S.p.level], img: 'peloton' };
   }
   function panelRivaux() {
     if (Pi.on()) return Pi.panelRivaux();
     const now = rivals(), t = team();
     const opts = t
-      ? TEAM_RIVALS.map(([n, name, say, img]) => ({ id: 't' + n, name, say, img: IMG(img), on: S.p.team.opp === n && !isGrand(), act: () => set({ team: crew(S.p.team, false, n) }) })).concat({ id: 'grand', name: 'Le grand départ', say: grandSay(), img: IMG('peloton'), on: isGrand(), act: () => set({ team: crew(S.p.team, true) }) })
+      ? TEAM_RIVALS.map(([n, name, say, img]) => ({ id: 't' + n, name, say, img: IMG(img), on: S.p.team.opp === n && !isGrand(), act: () => set({ team: crew(S.p.team, false, n) }) })).concat({ id: 'grand', name: trad('Le grand départ'), say: grandSay(), img: IMG('peloton'), on: isGrand(), act: () => set({ team: crew(S.p.team, true) }) })
       : (now.custom ? [now] : []).concat(RIVALS).map((r) => ({ id: `${r.bots}-${r.level}`, name: r.name, say: rivalSay(r), img: IMG(r.img), on: r === now, act: () => set(r.custom ? {} : { bots: r.bots, level: r.level || S.p.level }) }));
-    return { title: 'Choisis tes adversaires', say: `${now.name}. ${((s) => s.charAt(0).toUpperCase() + s.slice(1))(t ? now.say : rivalSay(now))}.`, bg: 'peloton', opts,
+    return { title: trad('Choisis tes adversaires'), say: `${now.name}. ${((s) => s.charAt(0).toUpperCase() + s.slice(1))(t ? now.say : rivalSay(now))}.`, bg: 'peloton', opts,
       extra: isPro() ? () => h('div', { class: 'rangs' }, segments(FIELDS.map(([label, x]) => [label, versus() === x, () => setField(x)]))) : null };
   }
 
   /* ---------- contrôles ---------- */
 
-  const SENSOR = { on: 'Relié', connecting: 'Connexion…', reconnecting: 'Connexion perdue, nouvel essai…', lost: 'Connexion perdue' };
+  const SENSOR = { on: trad('Relié'), connecting: trad('Connexion…'), reconnecting: trad('Connexion perdue, nouvel essai…'), lost: trad('Connexion perdue') };
   function onPower(v) { if (v && Number.isFinite(v.w)) { S.w = Math.round(v.w); const el = $('#watts'); if (el) el.textContent = `${S.w} W`; } }
   function onPowerState() { if (!S.frame) render(); }
   /** Relie le home trainer (la liste du navigateur s'ouvre) ; vrai s'il l'est. */
@@ -330,8 +330,8 @@
       await (mode === 'again' ? power().reconnect(onPower, onPowerState) : power().connect(mode || 'service', onPower, onPowerState));
       return true;
     } catch (e) {
-      S.help = !power().supported ? 'Ce navigateur n’a pas le Bluetooth. Essaie Chrome sur Android ou ordinateur, ou Bluefy sur iPhone.'
-        : /cancel|annul|User/i.test(e.message || '') ? 'Aucun appareil choisi. Fais tourner les pédales pour réveiller le home trainer, puis réessaie.' : e.message || String(e);
+      S.help = !power().supported ? trad('Ce navigateur n’a pas le Bluetooth. Essaie Chrome sur Android ou ordinateur, ou Bluefy sur iPhone.')
+        : /cancel|annul|User/i.test(e.message || '') ? trad('Aucun appareil choisi. Fais tourner les pédales pour réveiller le home trainer, puis réessaie.') : e.message || String(e);
       return false;
     }
   }
@@ -342,36 +342,36 @@
   async function linkHr(mode) {
     S.helpHr = '';
     try { await (mode === 'again' ? cardio().reconnect(onHr, onHrState) : cardio().connect(mode, onHr, onHrState)); } catch (e) {
-      S.helpHr = !cardio().supported ? 'Ce navigateur n’a pas le Bluetooth.' : /cancel|annul|User/i.test(e.message || '') ? 'Aucun capteur choisi. Mets ta ceinture, ou active la diffusion cardio de ta montre, puis réessaie.' : e.message || String(e);
+      S.helpHr = !cardio().supported ? trad('Ce navigateur n’a pas le Bluetooth.') : /cancel|annul|User/i.test(e.message || '') ? trad('Aucun capteur choisi. Mets ta ceinture, ou active la diffusion cardio de ta montre, puis réessaie.') : e.message || String(e);
     }
     onHrState();
   }
   function cardioBox() {
     const st = cardio().state, on = st === 'on', known = cardio().canReconnect && cardio().known, p = PYR.sensors.pulse(), idle = st === 'off' || st === 'lost';
-    return h('section', { class: 'relier', 'aria-label': 'Capteur cardio' },
+    return h('section', { class: 'relier', 'aria-label': trad('Capteur cardio') },
       on ? h('p', { class: 'watts', id: 'bpm' }, p && p.bpm ? `${p.bpm} bpm` : '– bpm') : null,
-      h('p', { role: 'status' }, on ? `Relié : ${cardio().name || 'capteur cardio'}. Ta fréquence cardiaque s’affiche pendant la course.` : S.helpHr || SENSOR[st] || 'Capteur cardio (facultatif) : une ceinture, ou une montre qui diffuse ta fréquence cardiaque.'),
-      h('div', { class: 'btns' }, !idle ? h('button', { type: 'button', class: 'second', onclick: () => { S.sansCardio = true; cardio().disconnect(); render(); } }, on ? 'Détacher' : 'Annuler')
-        : [h('button', { type: 'button', onclick: () => { S.sansCardio = false; linkHr('service'); } }, 'Relier le cardio'), known ? h('button', { type: 'button', class: 'second', onclick: () => { S.sansCardio = false; linkHr('again'); } }, `Reprendre ${known.name || 'le dernier'}`) : null,
-          h('button', { type: 'button', class: 'second', onclick: () => { S.sansCardio = false; linkHr('any'); } }, 'Voir tous les appareils')]));
+      h('p', { role: 'status' }, on ? trad`Relié : ${cardio().name || trad('capteur cardio')}. Ta fréquence cardiaque s’affiche pendant la course.` : S.helpHr || SENSOR[st] || trad('Capteur cardio (facultatif) : une ceinture, ou une montre qui diffuse ta fréquence cardiaque.')),
+      h('div', { class: 'btns' }, !idle ? h('button', { type: 'button', class: 'second', onclick: () => { S.sansCardio = true; cardio().disconnect(); render(); } }, on ? trad('Détacher') : trad('Annuler'))
+        : [h('button', { type: 'button', onclick: () => { S.sansCardio = false; linkHr('service'); } }, trad('Relier le cardio')), known ? h('button', { type: 'button', class: 'second', onclick: () => { S.sansCardio = false; linkHr('again'); } }, trad`Reprendre ${known.name || trad('le dernier')}`) : null,
+          h('button', { type: 'button', class: 'second', onclick: () => { S.sansCardio = false; linkHr('any'); } }, trad('Voir tous les appareils'))]));
   }
   const relink = (mode) => link(mode).then(render);
   function trainerBox() {
     const st = power().state, on = st === 'on', known = power().canReconnect && power().known;
-    return h('section', { class: 'relier', 'aria-label': 'Home trainer' },
+    return h('section', { class: 'relier', 'aria-label': trad('Home trainer') },
       on ? h('p', { class: 'watts', id: 'watts' }, S.w === null ? '0 W' : `${S.w} W`) : null,
-      h('p', { role: 'status' }, on ? `${power().name || 'Home trainer'} relié. Pédale : tes watts s’affichent ici.` : S.help || SENSOR[st] || 'Allume ton home trainer et donne quelques tours de pédale.'),
-      h('div', { class: 'btns' }, on ? h('button', { type: 'button', class: 'second', onclick: () => { power().disconnect(); S.w = null; render(); } }, 'Détacher')
-        : [h('button', { type: 'button', onclick: () => relink() }, 'Relier'), known ? h('button', { type: 'button', class: 'second', onclick: () => relink('again') }, `Reprendre ${known.name || 'le dernier'}`) : null,
-          h('button', { type: 'button', class: 'second', onclick: () => relink('any') }, 'Voir tous les appareils')]));
+      h('p', { role: 'status' }, on ? trad`${power().name || trad('Home trainer')} relié. Pédale : tes watts s’affichent ici.` : S.help || SENSOR[st] || trad('Allume ton home trainer et donne quelques tours de pédale.')),
+      h('div', { class: 'btns' }, on ? h('button', { type: 'button', class: 'second', onclick: () => { power().disconnect(); S.w = null; render(); } }, trad('Détacher'))
+        : [h('button', { type: 'button', onclick: () => relink() }, trad('Relier')), known ? h('button', { type: 'button', class: 'second', onclick: () => relink('again') }, trad`Reprendre ${known.name || trad('le dernier')}`) : null,
+          h('button', { type: 'button', class: 'second', onclick: () => relink('any') }, trad('Voir tous les appareils'))]));
   }
   function panelPedales() {
     const t = S.p.source === 'trainer';
-    return { title: 'Comment roules-tu ?', bg: 'heros', say: t ? 'Tes vrais watts font avancer ton coureur.' : seance() ? 'Sans home trainer, ton coureur suit la séance tout seul : pour la regarder ou l’essayer.' : 'Tu doses l’effort à l’écran, au clavier ou à la manette.',
-      opts: (t ? [{ box: trainerBox }, { box: cardioBox }] : []).concat([{ id: 'trainer', name: 'Home trainer', say: seance() && seance().erg ? 'La séance règle la résistance' : Pi.on() ? 'L’air et l’abri règlent la résistance' : 'La pente règle la résistance', img: IMG('heros'), on: t, act: () => set({ source: 'trainer' }) },
-        { id: 'avatar', name: 'Écran et boutons', say: seance() ? 'La séance se roule toute seule' : 'Tu doses la puissance au pouce', img: IMG('marmottes'), on: !t, act: () => set({ source: 'avatar' }) }],
-        t && seance() ? [{ head: 'Résistance pendant la séance' }, { id: 'erg', name: 'Puissance imposée', say: 'Le home trainer te met à la cible (mode ERG)', icon: 'pedales', on: seance().erg, act: () => set({ seance: Object.assign({}, seance(), { erg: true }) }) },
-          { id: 'pente', name: 'Pente réelle', say: 'À toi de tenir la cible, avec tes vitesses', icon: 'route', on: !seance().erg, act: () => set({ seance: Object.assign({}, seance(), { erg: false }) }) }] : []) };
+    return { title: trad('Comment roules-tu ?'), bg: 'heros', say: t ? trad('Tes vrais watts font avancer ton coureur.') : seance() ? trad('Sans home trainer, ton coureur suit la séance tout seul : pour la regarder ou l’essayer.') : trad('Tu doses l’effort à l’écran, au clavier ou à la manette.'),
+      opts: (t ? [{ box: trainerBox }, { box: cardioBox }] : []).concat([{ id: 'trainer', name: trad('Home trainer'), say: seance() && seance().erg ? trad('La séance règle la résistance') : Pi.on() ? trad('L’air et l’abri règlent la résistance') : trad('La pente règle la résistance'), img: IMG('heros'), on: t, act: () => set({ source: 'trainer' }) },
+        { id: 'avatar', name: trad('Écran et boutons'), say: seance() ? trad('La séance se roule toute seule') : trad('Tu doses la puissance au pouce'), img: IMG('marmottes'), on: !t, act: () => set({ source: 'avatar' }) }],
+        t && seance() ? [{ head: trad('Résistance pendant la séance') }, { id: 'erg', name: trad('Puissance imposée'), say: trad('Le home trainer te met à la cible (mode ERG)'), icon: 'pedales', on: seance().erg, act: () => set({ seance: Object.assign({}, seance(), { erg: true }) }) },
+          { id: 'pente', name: trad('Pente réelle'), say: trad('À toi de tenir la cible, avec tes vitesses'), icon: 'route', on: !seance().erg, act: () => set({ seance: Object.assign({}, seance(), { erg: false }) }) }] : []) };
   }
 
   /* ---------- réglages : tout le reste, à un geste ---------- */
@@ -380,11 +380,11 @@
   function partieLinks() {
     const page = `${ROOT}${P.game(S.p).dir}/index.html`;
     return [
-      Pi.on() ? null : { id: 'details', name: 'Météo, départ et règles', say: 'Temps, décompte, alimentation, aides', icon: 'reglage', href: page },
-      team() ? { id: 'effectif', name: 'Effectif et rôles', say: 'Qui part, et qui roule pour qui', icon: 'rivaux', href: page + '#gs-team-sec' } : null,
-      { id: 'creer', name: 'Créer une course en direct', say: 'Tes amis te rejoignent avec un lien', icon: 'direct', act: () => go({ do: 'live-create' }) },
-      { id: 'joindre', name: 'Rejoindre une course en direct', say: 'Avec le lien ou le code reçu', icon: 'direct', act: () => go({ do: 'live-join' }) },
-      { id: 'accueil', name: 'Menu principal de Wattlas', say: 'Jouer, S’entraîner, Éditeur, Pace Your Ride', icon: 'maison', href: ROOT + 'index.html' }].filter(Boolean);
+      Pi.on() ? null : { id: 'details', name: trad('Météo, départ et règles'), say: trad('Temps, décompte, alimentation, aides'), icon: 'reglage', href: page },
+      team() ? { id: 'effectif', name: trad('Effectif et rôles'), say: trad('Qui part, et qui roule pour qui'), icon: 'rivaux', href: page + '#gs-team-sec' } : null,
+      { id: 'creer', name: trad('Créer une course en direct'), say: trad('Tes amis te rejoignent avec un lien'), icon: 'direct', act: () => go({ do: 'live-create' }) },
+      { id: 'joindre', name: trad('Rejoindre une course en direct'), say: trad('Avec le lien ou le code reçu'), icon: 'direct', act: () => go({ do: 'live-join' }) },
+      { id: 'accueil', name: trad('Menu principal de Wattlas'), say: trad('Jouer, S’entraîner, Éditeur, Pace Your Ride'), icon: 'maison', href: ROOT + 'index.html' }].filter(Boolean);
   }
   const Re = PYR.jouerReglages({ S, h, set, open: (a, b) => open(a, b), render: () => render(), segments, partie: partieLinks, bg: () => (Pi.on() ? 'velodrome' : routeView(P.route(S.p))) });
 
@@ -396,31 +396,31 @@
   /** Ce qui est choisi, étape par étape : { id, label, name, say, todo } et de quoi faire sa vignette. */
   const STEP = {
     route() {
-      if (Pi.on()) return { label: 'Vélodrome', name: Pi.title(), say: Pi.say(), art: Pi.art };
-      if (seance()) { const st = Se.stats(seance().w); return { label: 'Séance', name: seance().w.name, say: `${Se.fmt(st.s)}, charge ${Math.round(st.tss)}`, art: () => seanceArt(seance().w) }; }
+      if (Pi.on()) return { label: trad('Vélodrome'), name: Pi.title(), say: Pi.say(), art: Pi.art };
+      if (seance()) { const st = Se.stats(seance().w); return { label: trad('Séance'), name: seance().w.name, say: trad`${Se.fmt(st.s)}, charge ${Math.round(st.tss)}`, art: () => seanceArt(seance().w) }; }
       const cur = P.route(S.p), at = isStage(cur), say = at && !cur.wt.final ? WT.size(at.stage) : routeInfo(cur).say;
-      return { label: 'Parcours', name: cur.wt ? cur.name.replace(/ :.*?(, \d+ derniers km)?$/, '$1') : cleanName(cur), say: at && at.stage.n !== null && at.stage.v ? `${at.stage.v}, ${say}` : say, art: () => Par.art(cur) };
+      return { label: trad('Parcours'), name: cur.wt ? cur.name.replace(/ ?: .*?(, \d+ derniers km|, last \d+ km)?$/, '$1') : cleanName(cur), say: at && at.stage.n !== null && at.stage.v ? `${at.stage.v}, ${say}` : say, art: () => Par.art(cur) };
     },
     coureur() {
       const t = team(), k = Pi.on() ? Pi.rider() : null, a = P.athlete(S.p);
-      if (t) return { label: 'Équipe', name: t.name, say: `Tu mènes ${S.p.team.riders.length || 8} ${t.sex === 'f' ? 'coureuses' : 'coureurs'}`, letters: t.id.slice(0, 3), color: t.color, face: true };
-      if (k) return Object.assign({ label: 'Coureur' }, Pi.row(k), { face: true });
+      if (t) return { label: trad('Équipe'), name: t.name, say: trad`Tu mènes ${S.p.team.riders.length || 8} ${t.sex === 'f' ? trad('coureuses') : trad('coureurs')}`, letters: t.id.slice(0, 3), color: t.color, face: true };
+      if (k) return Object.assign({ label: trad('Coureur') }, Pi.row(k), { face: true });
       const own = !a || !a.pro, name = riderName(a);
-      return { label: 'Coureur', name, say: a ? riderSay(a) : '72 kg, 250 W au seuil', letters: a ? initials(name) : 'Toi', face: true, photoSrc: own && a && a.data.rider ? a.data.rider.avatar : '', photo: own ? '' : a.name, color: own ? '' : PYR.pros.TEAM_COLORS[a.pro.team] };
+      return { label: trad('Coureur'), name, say: a ? riderSay(a) : trad('72 kg, 250 W au seuil'), letters: a ? initials(name) : trad('Toi'), face: true, photoSrc: own && a && a.data.rider ? a.data.rider.avatar : '', photo: own ? '' : a.name, color: own ? '' : PYR.pros.TEAM_COLORS[a.pro.team] };
     },
     materiel() {
-      if (Pi.on()) return { label: 'Couleurs', name: Pi.rider() ? PYR.pistards.nation(Pi.rider().pro.nat) : 'Tenue de piste', say: 'Pignon fixe, roues pleines, pas de freins', img: PYR.gearArt.thumb('piste', 'tenue', { style: S.p.style, sex: P.pisteSex(S.p) }), clair: true };
+      if (Pi.on()) return { label: trad('Couleurs'), name: Pi.rider() ? PYR.pistards.nation(Pi.rider().pro.nat) : trad('Tenue de piste'), say: trad('Pignon fixe, roues pleines, pas de freins'), img: PYR.gearArt.thumb('piste', 'tenue', { style: S.p.style, sex: P.pisteSex(S.p) }), clair: true };
       const st = P.kit(S.p), pick = (id) => { const o = Kit.options(Kit.PARTS.find((x) => x.id === id)); return o.find((x) => Kit.isOn(st, x)) || null; }, on = pick('frame') || Kit.options(Kit.PARTS.find((x) => x.id === 'frame'))[0], hat = pick('helmet');
-      return { label: 'Tenue et vélo', name: gearName(st, 'frame'), say: gearName(st, 'clothing') + (hat ? `, casque ${hat.name.replace(/^Casque /, '').toLowerCase()}` : ''), img: thumb(on.cat, on.id, st), clair: true };
+      return { label: trad('Tenue et vélo'), name: gearName(st, 'frame'), say: gearName(st, 'clothing') + (hat ? trad`, casque ${hat.name.replace(/^Casque | helmet$/, '').toLowerCase()}` : ''), img: thumb(on.cat, on.id, st), clair: true };
     },
     rivaux() {
-      if (Pi.on()) return Object.assign({ label: 'Adversaires', img: IMG('velodrome') }, Pi.rivals());
-      const r = rivals(); return { label: 'Adversaires', name: r.name, say: rivalSay(r), img: IMG(r.img) };
+      if (Pi.on()) return Object.assign({ label: trad('Adversaires'), img: IMG('velodrome') }, Pi.rivals());
+      const r = rivals(); return { label: trad('Adversaires'), name: r.name, say: rivalSay(r), img: IMG(r.img) };
     },
     pedales() {
-      if (S.p.source !== 'trainer') return { label: 'Contrôles', name: 'Écran et boutons', say: seance() ? 'La séance se roule toute seule' : 'À l’écran, au clavier ou à la manette', img: IMG('marmottes') };
+      if (S.p.source !== 'trainer') return { label: trad('Contrôles'), name: trad('Écran et boutons'), say: seance() ? trad('La séance se roule toute seule') : trad('À l’écran, au clavier ou à la manette'), img: IMG('marmottes') };
       const on = power().state === 'on', hr = cardio().state === 'on';
-      return { label: 'Contrôles', name: 'Home trainer', say: (on ? `${power().name || 'Home trainer'} relié` : 'À relier, ici ou au départ') + (hr ? ', cardio relié' : ''), img: IMG('heros'), todo: !on };
+      return { label: trad('Contrôles'), name: trad('Home trainer'), say: (on ? trad`${power().name || trad('Home trainer')} relié` : trad('À relier, ici ou au départ')) + (hr ? trad(', cardio relié') : ''), img: IMG('heros'), todo: !on };
     },
   };
   const Res = PYR.fil({ h, open: (k) => open(k), vignette, steps: () => STEPS.map((k) => Object.assign(STEP[k](), { id: k })) });
@@ -461,14 +461,14 @@
     const home = S.tab === 'partie', b = $('#retour');
     document.body.classList.toggle('resume', home); document.body.classList.toggle('page', !home);
     $('.haut .marque').hidden = $('.haut > div').hidden = $('#go').hidden = !home; $('#valider').hidden = b.hidden = home;
-    if (!home) { D.clear(b); b.append(ico('retour'), v.back === true ? 'Coureur' : v.back ? v.back[0] : 'Ta course'); }
+    if (!home) { D.clear(b); b.append(ico('retour'), v.back === true ? trad('Coureur') : v.back ? v.back[0] : trad('Ta course')); }
   }
   function renderResume() {
     const box = $('#choix'), k = S.from || (document.activeElement && document.activeElement.dataset.k); S.from = '';
     S.car = null; S.vu = ''; S.q = '';
     D.clear(box); box.dataset.vue = 'partie'; box.classList.remove('aide', 'large', 'parcours');
     chrome({});
-    box.append(h('div', { class: 'place' }), h('h1', null, 'Ta course'), Res.list());
+    box.append(h('div', { class: 'place' }), h('h1', null, trad('Ta course')), Res.list());
     background(Pi.on() ? 'velodrome' : seance() ? 'heros' : routeView(P.route(S.p)));
     showroom(); relief();
     const b = k && $(`.pas[data-k="${k}"]`); if (b) b.focus({ preventScroll: true });
@@ -497,7 +497,7 @@
     const extra = v.extra && v.extra(); if (extra) into.append(extra);
     box.classList.toggle('large', bande); box.classList.toggle('parcours', bande);
     const op = h('div', { class: 'op' + (bande ? ' carrousel' : '') + (v.kind ? ' ' + v.kind : '') });
-    const fill = () => { const q = plain(S.q), who = v.test ? v.opts.filter(v.test) : v.opts, c = $('.cherche', box); D.clear(op); if (v.count && c) c.placeholder = `Chercher (${who.filter((o) => o.fiche).length})`; const l = (v.order ? v.order(who) : who).filter((o) => (q ? !o.head && !o.links && plain(o.name + ' ' + o.say + ' ' + (o.find || '')).includes(q) : !o.hidden)); for (const o of l) op.append(o.carte ? Par.card(o) : option(o)); if (!l.length && v.none) op.append(h('div', { class: 'rien' }, v.none())); else if (!l.length) op.append(h('p', null, v.empty || 'Rien à ce nom.')); };
+    const fill = () => { const q = plain(S.q), who = v.test ? v.opts.filter(v.test) : v.opts, c = $('.cherche', box); D.clear(op); if (v.count && c) c.placeholder = trad`Chercher (${who.filter((o) => o.fiche).length})`; const l = (v.order ? v.order(who) : who).filter((o) => (q ? !o.head && !o.links && plain(o.name + ' ' + o.say + ' ' + (o.find || '')).includes(q) : !o.hidden)); for (const o of l) op.append(o.carte ? Par.card(o) : option(o)); if (!l.length && v.none) op.append(h('div', { class: 'rien' }, v.none())); else if (!l.length) op.append(h('p', null, v.empty || trad('Rien à ce nom.'))); };
     if (v.search) (bande ? $('.rangs', box) : box).insertBefore(h('input', { class: 'cherche', type: 'search', placeholder: v.search, 'aria-label': v.search, value: S.q, oninput: (e) => { S.q = e.target.value; S.refill(); } }), null);
     else S.q = '';
     S.refill = (left = -1) => { fill(); if (bande) Par.start(op, left); };
@@ -557,9 +557,9 @@
     const G = P.game(S.p), q = new URLSearchParams(Object.assign({ partie: 1 }, params || { start: 1 }));
     await PYR.kv.flush().catch(() => {});
     fullscreen();
-    const cur = P.route(S.p), wait = h('div', { class: 'attente', role: 'status' }, h('h2', null, Pi.on() ? Pi.title() : seance() ? seance().w.name : cleanName(cur)), h('p', null, 'Le monde se construit…'), PYR.velo());
+    const cur = P.route(S.p), wait = h('div', { class: 'attente', role: 'status' }, h('h2', null, Pi.on() ? Pi.title() : seance() ? seance().w.name : cleanName(cur)), h('p', null, trad('Le monde se construit…')), PYR.velo());
     wait.style.backgroundImage = `url("${IMG(Pi.on() ? 'velodrome' : routeView(cur))}")`;
-    const f = S.frame = h('iframe', { title: 'La course', src: `${ROOT}${G.dir}/${P.page(S.p)}?${q}`, allow: 'autoplay; fullscreen; bluetooth; xr-spatial-tracking; gamepad; gyroscope; accelerometer; screen-wake-lock; clipboard-write; vibrate' });
+    const f = S.frame = h('iframe', { title: trad('La course'), src: `${ROOT}${G.dir}/${P.page(S.p)}?${q}`, allow: 'autoplay; fullscreen; bluetooth; xr-spatial-tracking; gamepad; gyroscope; accelerometer; screen-wake-lock; clipboard-write; vibrate' });
     const box = $('#course');
     D.clear(box); box.append(f, wait); box.hidden = false;
     showroom(); relief();
@@ -576,8 +576,8 @@
       if (!wait.classList.contains('part') && (S.live || w.document.querySelector('.v3d-frame') || Date.now() - t0 > 20000)) { wait.classList.add('part'); f.focus(); setTimeout(() => wait.remove(), 600); }
       if (S.p.vr && !vrAsked && V.on && w.document.querySelector('.v3d-frame') && V.isReady()) {
         vrAsked = true;
-        if (V.vrSupported()) { const b = h('button', { type: 'button', class: 'go casque', onclick: () => { V.enterVR(); b.remove(); } }, 'Mettre le casque'); box.append(b); b.focus(); }
-        else D.toast('Aucun casque VR trouvé dans ce navigateur : la course se joue à l’écran.');
+        if (V.vrSupported()) { const b = h('button', { type: 'button', class: 'go casque', onclick: () => { V.enterVR(); b.remove(); } }, trad('Mettre le casque')); box.append(b); b.focus(); }
+        else D.toast(trad('Aucun casque VR trouvé dans ce navigateur : la course se joue à l’écran.'));
       }
     }, 250);
   }

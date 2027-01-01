@@ -13,14 +13,14 @@
   'use strict';
 
   const GOALS = {
-    recup: 'Récupération', endurance: 'Endurance', tempo: 'Tempo', sweet: 'Sous le seuil', seuil: 'Seuil', pma: 'PMA', anaerobie: 'Anaérobie',
-    sprint: 'Sprint', col: 'Cols', course: 'Course', test: 'Test',
+    recup: trad('Récupération'), endurance: 'Endurance', tempo: 'Tempo', sweet: trad('Sous le seuil'), seuil: trad('Seuil'), pma: trad('PMA'), anaerobie: trad('Anaérobie'),
+    sprint: 'Sprint', col: trad('Cols'), course: trad('Course'), test: 'Test',
   };
   /** Zones de puissance (part du seuil) : borne haute, nom et couleur (la même partout : éditeur, course, plan). */
   const ZONES = [
-    { id: 1, to: 0.56, name: 'Récupération', color: '#8d9bb0' }, { id: 2, to: 0.76, name: 'Endurance', color: '#3f9bff' },
-    { id: 3, to: 0.91, name: 'Tempo', color: '#33c27a' }, { id: 4, to: 1.06, name: 'Seuil', color: '#ffd23f' },
-    { id: 5, to: 1.21, name: 'PMA', color: '#ff8a1f' }, { id: 6, to: 1.51, name: 'Anaérobie', color: '#f0483e' }, { id: 7, to: Infinity, name: 'Sprint', color: '#c04dff' },
+    { id: 1, to: 0.56, name: trad('Récupération'), color: '#8d9bb0' }, { id: 2, to: 0.76, name: 'Endurance', color: '#3f9bff' },
+    { id: 3, to: 0.91, name: 'Tempo', color: '#33c27a' }, { id: 4, to: 1.06, name: trad('Seuil'), color: '#ffd23f' },
+    { id: 5, to: 1.21, name: trad('PMA'), color: '#ff8a1f' }, { id: 6, to: 1.51, name: trad('Anaérobie'), color: '#f0483e' }, { id: 7, to: Infinity, name: 'Sprint', color: '#c04dff' },
   ];
   const zoneOf = (p) => ZONES.find((z) => p < z.to - 1e-9) || ZONES[6];
 
@@ -48,7 +48,7 @@
     if (!raw || typeof raw !== 'object' || !Array.isArray(raw.blocks)) return null;
     const blocks = raw.blocks.slice(0, MAX_BLOCKS).map(block).filter(Boolean);
     if (!blocks.length) return null;
-    const o = { name: text(raw.name, 60) || 'Séance', goal: Object.hasOwn(GOALS, raw.goal) ? raw.goal : goalOf({ blocks }), blocks };
+    const o = { name: text(raw.name, 60) || trad('Séance'), goal: Object.hasOwn(GOALS, raw.goal) ? raw.goal : goalOf({ blocks }), blocks };
     if (raw.id) o.id = text(raw.id, 40);
     if (text(raw.note, 400)) o.note = text(raw.note, 400);
     return o;
@@ -123,14 +123,14 @@
     if (hh) return `${hh} h${m ? ' ' + String(m).padStart(2, '0') : ''}`;
     return m ? `${m} min${r ? ' ' + r : ''}` : `${r} s`;
   }
-  const pct = (p) => `${Math.round(p * 100)} %`;
+  const pct = (p) => trad`${Math.round(p * 100)} %`;
   /** Un bloc en clair : « 4 × 8 min à 95 %, 4 min à 55 % ». */
   function describe(b) {
-    const c = b.cad ? `, ${b.cad} tr/min` : '';
-    if (b.k === 'free') return `${fmt(b.s)} libre`;
-    if (b.k === 'steady') return `${fmt(b.s)} à ${pct(b.a)}${c}`;
-    if (b.k === 'reps') return `${b.n} × ${fmt(b.s)} à ${pct(b.a)}${c}, ${fmt(b.s2)} à ${pct(b.b)}`;
-    return `${{ warm: 'Échauffement', cool: 'Retour au calme', ramp: 'Rampe' }[b.k]} ${fmt(b.s)} de ${pct(b.a)} à ${pct(b.b)}${c}`;
+    const c = b.cad ? trad`, ${b.cad} tr/min` : '';
+    if (b.k === 'free') return trad`${fmt(b.s)} libre`;
+    if (b.k === 'steady') return trad`${fmt(b.s)} à ${pct(b.a)}${c}`;
+    if (b.k === 'reps') return trad`${b.n} × ${fmt(b.s)} à ${pct(b.a)}${c}, ${fmt(b.s2)} à ${pct(b.b)}`;
+    return trad`${{ warm: trad('Échauffement'), cool: trad('Retour au calme'), ramp: trad('Rampe') }[b.k]} ${fmt(b.s)} de ${pct(b.a)} à ${pct(b.b)}${c}`;
   }
 
   /* ---------- écriture ---------- */
@@ -175,7 +175,7 @@
     const nm = (p) => `${Math.round(p * F)} W`;
     for (const b of w.blocks) {
       if (b.k === 'steady') put(nm(b.a), b.s, b.a, b.a < 0.56 ? 1 : 0, b.txt);
-      else if (b.k === 'free') put('Libre', b.s, 0, 0, b.txt);
+      else if (b.k === 'free') put(trad('Libre'), b.s, 0, 0, b.txt);
       else if (b.k === 'reps') {
         const i0 = rows.length;
         put(nm(b.a), b.s, b.a, 0, b.txt); put(nm(b.b), b.s2, b.b, 1);
@@ -197,8 +197,8 @@
   const FORMATS = {
     zwo: { name: 'ZWO', say: 'Zwift, Rouvy, MyWhoosh', mime: 'application/xml', make: (w) => toZwo(w) },
     fit: { name: 'FIT', say: 'Garmin, Wahoo, Karoo, Coros', mime: 'application/octet-stream', make: (w, ftp, now) => toFit(w, ftp, now) },
-    mrc: { name: 'MRC', say: 'TrainerRoad, Golden Cheetah (en % du seuil)', mime: 'text/plain', make: (w, ftp) => toMrc(w, ftp, false) },
-    erg: { name: 'ERG', say: 'logiciels de home trainer (en watts)', mime: 'text/plain', make: (w, ftp) => toMrc(w, ftp, true) },
+    mrc: { name: 'MRC', say: trad('TrainerRoad, Golden Cheetah (en % du seuil)'), mime: 'text/plain', make: (w, ftp) => toMrc(w, ftp, false) },
+    erg: { name: 'ERG', say: trad('logiciels de home trainer (en watts)'), mime: 'text/plain', make: (w, ftp) => toMrc(w, ftp, true) },
   };
   const fileName = (w, ext) => (text(w.name, 60).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'seance') + '.' + ext;
 
@@ -208,7 +208,7 @@
 
   function fromZwo(src) {
     const body = (/<workout>([\s\S]*?)<\/workout>/i.exec(src) || [])[1];
-    if (body === undefined) throw new Error('Ce fichier ZWO ne contient pas d\'entraînement.');
+    if (body === undefined) throw new Error(trad('Ce fichier ZWO ne contient pas d\'entraînement.'));
     const tag = (n) => unxml((new RegExp(`<${n}>([\\s\\S]*?)</${n}>`, 'i').exec(src) || [])[1]);
     const blocks = [], re = /<(\w+)([^>]*?)(\/?)>/g;
     let m, last = null;
@@ -234,7 +234,7 @@
     const head = (n) => ((new RegExp(`^\\s*${n}\\s*=\\s*(.*)$`, 'im').exec(src) || [])[1] || '').trim();
     const watts = /^\s*MINUTES\s+WATTS/im.test(src), F = num(head('FTP'), 0) > 0 ? num(head('FTP')) : ftp > 0 ? ftp : 250;
     const data = (/\[COURSE DATA\]([\s\S]*?)(\[END COURSE DATA\]|$)/i.exec(src) || [])[1];
-    if (data === undefined) throw new Error('Ce fichier ne contient pas de données d\'entraînement.');
+    if (data === undefined) throw new Error(trad('Ce fichier ne contient pas de données d\'entraînement.'));
     const pts = data.trim().split(/\r?\n/).map((l) => l.trim().split(/[\s,;]+/).map(Number)).filter((p) => p.length >= 2 && p.every(Number.isFinite)).map((p) => [p[0] * 60, watts ? p[1] / F : p[1] / 100]);
     const blocks = [];
     for (let i = 1; i < pts.length; i++) {
@@ -249,7 +249,7 @@
 
   function fromFit(bytes, ftp) {
     const d = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), F = ftp > 0 ? ftp : 250, defs = {}, rows = [];
-    if (bytes.length < 14 || String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]) !== '.FIT') throw new Error('Ce fichier n\'est pas un fichier FIT.');
+    if (bytes.length < 14 || String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]) !== '.FIT') throw new Error(trad('Ce fichier n\'est pas un fichier FIT.'));
     let i = bytes[0], name = '';
     const end = Math.min(bytes.length, i + d.getUint32(4, true));
     while (i < end) {
@@ -263,7 +263,7 @@
         continue;
       }
       const def = defs[h & 0x80 ? (h >> 5) & 3 : h & 15];
-      if (!def) throw new Error('Fichier FIT illisible.');
+      if (!def) throw new Error(trad('Fichier FIT illisible.'));
       if (def.num === 26 || def.num === 27) {
         const m = {};
         let j = i;
@@ -276,7 +276,7 @@
       }
       i += def.size;
     }
-    if (!rows.length) throw new Error('Ce fichier FIT n\'est pas un entraînement (il n\'a pas d\'étapes).');
+    if (!rows.length) throw new Error(trad('Ce fichier FIT n\'est pas un entraînement (il n\'a pas d\'étapes).'));
     const mid = [0.5, 0.5, 0.65, 0.83, 0.98, 1.13, 1.35, 1.8], w = (x) => (x > 1000 ? (x - 1000) / F : x / 100);
     const flat = [];
     for (const m of rows) {
@@ -327,10 +327,10 @@
       const s = new TextDecoder().decode(b);
       if (/<workout_file/i.test(s)) w = fromZwo(s);
       else if (/\[COURSE (HEADER|DATA)\]/i.test(s)) w = fromMrc(s, ftp);
-      else { try { w = JSON.parse(s); } catch (e) { throw new Error('Format non reconnu : il faut un fichier ZWO, FIT, MRC ou ERG.'); } }
+      else { try { w = JSON.parse(s); } catch (e) { throw new Error(trad('Format non reconnu : il faut un fichier ZWO, FIT, MRC ou ERG.')); } }
     }
     const n = normalize(Object.assign({}, w, { name: text(w.name, 60) || base, id: undefined }));
-    if (!n) throw new Error('Ce fichier ne contient aucune étape lisible.');
+    if (!n) throw new Error(trad('Ce fichier ne contient aucune étape lisible.'));
     return n;
   }
 

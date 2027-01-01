@@ -19,7 +19,7 @@
 .co-gap { font-weight: 800; font-size: 16px !important; } .co-gap.ko { color: #ffb0a8; } .co-gap:empty, .co-say:empty { display: none; }
 .co-next { padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, .22); }
 .co-bias { display: flex; align-items: center; justify-content: space-between; }
-.co-bias span::before { content: "Intensité "; }
+.co-bias span::before { content: "Intensité "; } :lang(en) .co-bias span::before { content: "Intensity "; }
 .co-bias button { width: 44px; height: 44px; border: 0; border-radius: 10px; background: rgba(255, 255, 255, .16); color: #fff; font-size: 22px; font-weight: 800; cursor: pointer; }
 .co-bias button:hover { background: rgba(255, 255, 255, .28); }
 

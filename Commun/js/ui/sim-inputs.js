@@ -16,7 +16,7 @@
   function build(machine, opts) {
     const st = store.state;
     const p = store.profile;
-    if (!p) throw new Error('Trace d\'abord un parcours (page Parcours).');
+    if (!p) throw new Error(trad('Trace d\'abord un parcours (page Parcours).'));
     const corner = CORNERING[st.perf.cornering] || CORNERING.normal;
     // largeur de route (page Parcours) : seul le peloton du mode jeu s'en sert
     const env = Object.assign({}, st.env, { roadWidth: st.road ? st.road.width : undefined });

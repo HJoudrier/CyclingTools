@@ -481,17 +481,17 @@
       gapHold = Math.abs(S.gap) > sens.gapSec ? gapHold + 1 : 0;
       const wDev = Math.abs(S.wbal - S.plan.wbalAt(S.s)) / w0;
       wbalHold = wDev > sens.wbalPct ? wbalHold + 1 : 0;
-      if (offBack && cfg.auto) { offBack = false; S.replanRequest = { reason: 'retour sur le tracé', t: S.t }; return; }
+      if (offBack && cfg.auto) { offBack = false; S.replanRequest = { reason: trad('retour sur le tracé'), t: S.t }; return; }
       offBack = false;
       if (!cfg.auto || S.t < 30 || S.t - S.lastReplanT < sens.minInterval || S.v < 1 || S.offCourse || S.gpsLost) return;
       let reason = null;
-      if (gapHold >= sens.hold) reason = S.gap > 0 ? `en avance de ${Math.round(S.gap)} s` : `en retard de ${Math.round(-S.gap)} s`;
-      else if (wbalHold >= sens.hold) reason = S.wbal < S.plan.wbalAt(S.s) ? 'W′ plus bas que prévu' : 'W′ plus haut que prévu';
+      if (gapHold >= sens.hold) reason = S.gap > 0 ? trad`en avance de ${Math.round(S.gap)} s` : trad`en retard de ${Math.round(-S.gap)} s`;
+      else if (wbalHold >= sens.hold) reason = S.wbal < S.plan.wbalAt(S.s) ? trad('W′ plus bas que prévu') : trad('W′ plus haut que prévu');
       else if (devN >= 40) {
         let d = 0, g = 0;
         for (let q = 0; q < devN; q++) { d += dev[q]; g += tgtW[q]; }
         d /= devN; g /= devN;
-        if (g > 20 && Math.abs(d) > Math.max(10, sens.powerPct * g)) reason = d > 0 ? `${Math.round(d)} W au-dessus de la consigne` : `${Math.round(-d)} W sous la consigne`;
+        if (g > 20 && Math.abs(d) > Math.max(10, sens.powerPct * g)) reason = d > 0 ? trad`${Math.round(d)} W au-dessus de la consigne` : trad`${Math.round(-d)} W sous la consigne`;
       }
       if (reason) S.replanRequest = { reason, t: S.t };
     }
@@ -499,7 +499,7 @@
     /** L'interface prend la demande de recalcul (une seule fois). */
     S.takeReplanRequest = function () { const r = S.replanRequest; S.replanRequest = null; return r; };
     /** Demande manuelle. */
-    S.requestReplan = function (reason) { S.replanRequest = { reason: reason || 'à la demande', t: S.t }; };
+    S.requestReplan = function (reason) { S.replanRequest = { reason: reason || trad('à la demande'), t: S.t }; };
 
     /** État de départ de l'optimiseur : la sortie telle qu'elle est, passé figé. */
     S.startState = function () { return { t: S.t, s: S.s, v: S.v, wbal: S.wbal, hist: H }; };

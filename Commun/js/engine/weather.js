@@ -107,20 +107,20 @@
   function fromApi(resp, stations, startEpoch, opts) {
     opts = opts || {};
     const list = Array.isArray(resp) ? resp : [resp];
-    if (list.length !== stations.length) throw new Error('Réponse météo incomplète');
+    if (list.length !== stations.length) throw new Error(trad('Réponse météo incomplète'));
     const time0 = list[0] && list[0].hourly && list[0].hourly.time;
-    if (!Array.isArray(time0) || time0.length < 2) throw new Error('Pas de prévision pour cette date');
+    if (!Array.isArray(time0) || time0.length < 2) throw new Error(trad('Pas de prévision pour cette date'));
     const from = Math.floor(startEpoch / 3600) * 3600 - 3600 * (opts.before === undefined ? 1 : opts.before);
     const to = Math.floor(startEpoch / 3600) * 3600 + 3600 * (opts.hours === undefined ? 24 : opts.hours);
     const idx = [];
     time0.forEach((t, i) => { if (t >= from && t <= to) idx.push(i); });
-    if (idx.length < 2) throw new Error('Pas de prévision pour cette date');
+    if (idx.length < 2) throw new Error(trad('Pas de prévision pour cette date'));
     const src = { T: 'temperature_2m', rh: 'relative_humidity_2m', p: 'pressure_msl', rain: 'precipitation', ws: 'wind_speed_10m', wd: 'wind_direction_10m', gust: 'wind_gusts_10m' };
     const w = { v: 1, start: Math.round(startEpoch), off: opts.off || 0, t0: time0[idx[0]], n: idx.length, stations };
     for (const f of FIELDS) w[f] = [];
     for (const loc of list) {
       const hourly = loc && loc.hourly;
-      if (!hourly || !Array.isArray(hourly.time) || hourly.time.length !== time0.length) throw new Error('Réponse météo incohérente');
+      if (!hourly || !Array.isArray(hourly.time) || hourly.time.length !== time0.length) throw new Error(trad('Réponse météo incohérente'));
       for (const f of FIELDS) {
         const a = hourly[src[f]];
         const row = idx.map((i) => (Array.isArray(a) && num(a[i]) ? a[i] : null));
@@ -137,7 +137,7 @@
       }
     }
     const out = normalize(w);
-    if (!out) throw new Error('Réponse météo invalide');
+    if (!out) throw new Error(trad('Réponse météo invalide'));
     return out;
   }
 
@@ -441,15 +441,15 @@
 
   /** Temps tout prêts d'un parcours (page Parcours, page Météo de Pace Your Ride) : température (°C), pluie (mm/h), vent (km/h) partout. */
   const SKIES = [
-    ['Beau temps', { baseT: 22, baseRain: 0, baseWind: { dir: 225, speed: 8, gust: 8 } }],
-    ['Canicule', { baseT: 36, baseRain: 0, baseWind: { dir: 180, speed: 5, gust: 5 } }],
-    ['Grand vent', { baseT: 15, baseRain: 0, baseWind: { dir: 270, speed: 35, gust: 55 } }],
-    ['Pluie', { baseT: 13, baseRain: 2, baseWind: { dir: 225, speed: 18, gust: 30 } }],
-    ['Orage', { baseT: 21, baseRain: 10, baseWind: { dir: 225, speed: 25, gust: 60 } }],
-    ['Froid', { baseT: 2, baseRain: 0, baseWind: { dir: 45, speed: 12, gust: 20 } }],
+    [trad('Beau temps'), { baseT: 22, baseRain: 0, baseWind: { dir: 225, speed: 8, gust: 8 } }],
+    [trad('Canicule'), { baseT: 36, baseRain: 0, baseWind: { dir: 180, speed: 5, gust: 5 } }],
+    [trad('Grand vent'), { baseT: 15, baseRain: 0, baseWind: { dir: 270, speed: 35, gust: 55 } }],
+    [trad('Pluie'), { baseT: 13, baseRain: 2, baseWind: { dir: 225, speed: 18, gust: 30 } }],
+    [trad('Orage'), { baseT: 21, baseRain: 10, baseWind: { dir: 225, speed: 25, gust: 60 } }],
+    [trad('Froid'), { baseT: 2, baseRain: 0, baseWind: { dir: 45, speed: 12, gust: 20 } }],
   ];
   /** D'où vient le vent : [degrés, en mots]. */
-  const FROM = [[0, 'du nord'], [45, 'du nord-est'], [90, 'de l’est'], [135, 'du sud-est'], [180, 'du sud'], [225, 'du sud-ouest'], [270, 'de l’ouest'], [315, 'du nord-ouest']];
+  const FROM = [[0, trad('du nord')], [45, trad('du nord-est')], [90, trad('de l’est')], [135, trad('du sud-est')], [180, trad('du sud')], [225, trad('du sud-ouest')], [270, trad('de l’ouest')], [315, trad('du nord-ouest')]];
 
   PYR.weather = {
     SKIES, FROM, WIND_K, MAX_STATIONS, MAX_HOURS, FIELDS,

@@ -2,6 +2,7 @@
    cadre de l'écran de course ou une fenêtre à part : js/bridge.js), ou seule en démonstration (index.html : un parcours d'exemple de
    Bike3D et un petit peloton qui roule tout seul). Paramètres de l'adresse : q=mobile|portable|moyenne|haute|ultra (qualité), demo=marmottes|hc|campagne,
    hud=1 (compteur), stats=1 (images par seconde et temps de chaque passe), bench=1 (banc d'essai de la carte graphique, 10 s après le départ), vr=1 (partie au casque), casque=1 (propose le casque dès que le monde est prêt), mv=1 (casque : les deux yeux en une passe, à l'essai), ton=pr|giro… (couleurs d'une épreuve), cam=chase|tv|heli|rider|roadside|drone|auto, hour=14.5, wx=pluie|orage|neige|nuageux. */
+import { trad } from './langue.js';
 import * as THREE from 'three';
 import { createEngine } from './lite.js';
 import { QUALITY, chooseQuality, headsetQuality, readDevice } from './quality.js';
@@ -55,11 +56,11 @@ const App = {
     // contexte d'essai, sur une autre toile : les options du vrai sont fixées par le moteur
     const gl = document.createElement('canvas').getContext('webgl2');
     if (!gl) {
-      this.fail('Ce navigateur n\'a pas WebGL 2 : le monde 3D demande un appareil récent et un navigateur à jour (Chrome, Edge, Firefox, Safari).');
+      this.fail(trad('Ce navigateur n\'a pas WebGL 2 : le monde 3D demande un appareil récent et un navigateur à jour (Chrome, Edge, Firefox, Safari).'));
       return;
     }
     if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) {
-      this.fail('La puce graphique de cet appareil ne sait pas calculer la lumière du monde 3D (rendu en virgule flottante).');
+      this.fail(trad('La puce graphique de cet appareil ne sait pas calculer la lumière du monde 3D (rendu en virgule flottante).'));
       return;
     }
     try {
@@ -67,7 +68,7 @@ const App = {
       const x = gl.getExtension('WEBGL_lose_context');   // les téléphones n'accordent que quelques contextes
       if (x) x.loseContext();
     } catch (e) {
-      this.fail('Impossible de démarrer le rendu 3D : ' + e.message);
+      this.fail(trad('Impossible de démarrer le rendu 3D : ') + e.message);
       return;
     }
     // le système peut reprendre la carte graphique (application en arrière-plan sur un téléphone, pilote relancé) : rien n'est récupérable
@@ -78,9 +79,9 @@ const App = {
       const again = this.vr && this.vr.entering ? againUrl(location.href) : null;
       if (this.vr) this.vr.exit();
       if (again) { location.replace(again); return; }
-      this.fail('L\'affichage 3D a été interrompu par l\'appareil.');
+      this.fail(trad('L\'affichage 3D a été interrompu par l\'appareil.'));
       const b = document.createElement('button');
-      b.type = 'button'; b.className = 'ld-again'; b.textContent = 'Recharger la vue';
+      b.type = 'button'; b.className = 'ld-again'; b.textContent = trad('Recharger la vue');
       b.addEventListener('click', () => location.reload());
       $('ld-hint').replaceChildren(b);
     });
@@ -124,11 +125,11 @@ const App = {
     await prepare([...figures.riders, ...scenery]);
     await world.build();
     $('m-source').classList.toggle('hidden', !world.landscape.real);
-    this.progress(0.32, 'Coureurs et vélos…');
+    this.progress(0.32, trad('Coureurs et vélos…'));
     await new Promise((r) => requestAnimationFrame(r));
     await need(figures.riders);
     this.riders = world.riders = world.add(new Riders(world, { me: course.me || {} }));
-    this.progress(0.33, 'Eau, villages, forêts…');
+    this.progress(0.33, trad('Eau, villages, forêts…'));
     await new Promise((r) => requestAnimationFrame(r));
     await need(scenery);
     world.add(new Water(world));
@@ -157,12 +158,12 @@ const App = {
       if (!shaders) { world.atmo.updateEnv(); shaders = prepareShaders(E); }
       const p = world.terrain.pendingNear(E.camera.position, 600);
       const f = p.total ? 1 - p.left / p.total : 0;
-      this.progress(0.35 + 0.6 * f, 'Paysage : ' + Math.round(f * 100) + ' %');
+      this.progress(0.35 + 0.6 * f, trad('Paysage : ') + Math.round(f * 100) + trad(' %'));
       if ((p.total && p.left === 0) || performance.now() - t0 > 45000) break;
       await new Promise((r) => setTimeout(r, 60));
     }
     // une première image pour compiler les shaders avant de lever le rideau
-    this.progress(0.97, 'Lumière…');
+    this.progress(0.97, trad('Lumière…'));
     await shaders;
     world.atmo.updateEnv();
     if (ANIME) world.atmo.settle();
@@ -181,12 +182,12 @@ const App = {
     const figures = figuresFor(E.Q, (course.me || {}).gear);
     await prepare([...figures.riders, ...figures.crowd]);
     await world.build();
-    this.progress(0.5, 'Coureurs et vélos…');
+    this.progress(0.5, trad('Coureurs et vélos…'));
     await need(figures.riders);
     this.riders = world.riders = world.add(new Riders(world, { me: course.me || {} }));
     // la moto du keirin suit son pilote, une fois celui-ci placé
     world.add({ update: () => { const R = this.riders, d = R.list.some((o) => o.kind === 'derny') && R.state.get('derny'); world.show.derny(d && d.age >= 0 ? d : null); } });
-    this.progress(0.6, 'Public au bord de la piste…');
+    this.progress(0.6, trad('Public au bord de la piste…'));
     await need(figures.crowd);
     this.riders.addCrowd(world.hall.people());
     this.feel = new Feel(this);
@@ -194,7 +195,7 @@ const App = {
     this.keepCamera('pyr.camera.piste');
     const focus = this.driver.focus();
     for (let i = 0; i < 3; i++) { this.director.update(1 / 60, focus); world.update(1 / 60, E.camera); }
-    this.progress(0.8, 'Lumière…');
+    this.progress(0.8, trad('Lumière…'));
     world.atmo.updateEnv(); await prepareShaders(E); world.atmo.settle();
     E.render(1 / 60);
     world.loading = false; this.ready = true;
@@ -243,7 +244,7 @@ const App = {
       if (this._statsT < 0 && !this._bench) {
         this._statsT = 0.5;
         const s = E.stats();
-        $('stats').textContent = `${s.fps} i/s · ${s.w}×${s.h} (${Math.round(s.scale * 100)} %)\n${s.calls} appels · ${(s.tris / 1e6).toFixed(2)} M triangles\n${this.perf.text()}${this.redone()}`;
+        $('stats').textContent = trad`${s.fps} i/s · ${s.w}×${s.h} (${Math.round(s.scale * 100)} %)\n${s.calls} appels · ${(s.tris / 1e6).toFixed(2)} M triangles\n${this.perf.text()}${this.redone()}`;
       }
     }
   },
@@ -261,8 +262,8 @@ const App = {
     this._bench = true;
     $('menu').classList.add('hidden'); el.classList.remove('hidden');
     this.perf.set(false);
-    try { el.textContent = await bench(this.engine, (t) => { el.textContent = t; }) + `${this.redone()}\n${readDevice(this.engine.renderer.getContext()).gpu || ''}\n(toucher pour fermer)`; }
-    catch (e) { el.textContent = 'Mesure impossible : ' + e.message; }
+    try { el.textContent = await bench(this.engine, (t) => { el.textContent = t; }) + trad`${this.redone()}\n${readDevice(this.engine.renderer.getContext()).gpu || ''}\n(toucher pour fermer)`; }
+    catch (e) { el.textContent = trad('Mesure impossible : ') + e.message; }
     this._bench = 'fini';
     this.last = 0;
     el.style.pointerEvents = 'auto';
@@ -326,7 +327,7 @@ const App = {
     $('c-lock').addEventListener('change', (e) => this.lockCamera(e.target.checked));
     $('c-reset').addEventListener('click', () => this.resetCamera());
     $('c-close').addEventListener('click', () => $('cams').classList.add('hidden'));
-    if (ANIME) $('ld-style').textContent = 'animée';
+    if (ANIME) $('ld-style').textContent = trad('animée');
     $('b-cam').addEventListener('click', () => { $('menu').classList.add('hidden'); $('cams').classList.toggle('hidden'); this.cams(); });
     $('b-sound').addEventListener('click', () => { const on = !this.sound.on; if ('soundOn' in this.driver) this.driver.soundOn = on; this.setSound(on); });
     $('b-full').addEventListener('click', () => this.fullscreen());

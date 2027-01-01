@@ -28,7 +28,7 @@
       return { pts, legs, fixed: true };
     }
     route.legs.forEach((l, k) => {
-      if (!l.coords || l.coords.length < 2) throw new Error('Le tracé n\'est pas encore calculé');
+      if (!l.coords || l.coords.length < 2) throw new Error(trad('Le tracé n\'est pas encore calculé'));
       for (let i = k === 0 ? 0 : 1; i < l.coords.length; i++) pts.push(l.coords[i]);
       legs.push({ mode: l.mode, to: pts.length - 1 });
     });
@@ -47,13 +47,13 @@
     const n = (list, one, many) => { const k = Array.isArray(list) ? list.length : 0; if (k) bits.push(`${k} ${k > 1 ? many : one}`); };
     const cps = Array.isArray(d.checkpoints) ? d.checkpoints : [];
     n(cps.filter((c) => c && c.type === 'sprint'), 'sprint', 'sprints');
-    n(cps.filter((c) => c && c.type === 'kom'), 'côte classée', 'côtes classées');
-    n(d.feedZones, 'ravitaillement', 'ravitaillements');
-    n(d.surfaces, 'portion de revêtement', 'portions de revêtement');
-    n(d.winds, 'portion de vent', 'portions de vent');
+    n(cps.filter((c) => c && c.type === 'kom'), trad('côte classée'), trad('côtes classées'));
+    n(d.feedZones, trad('ravitaillement'), trad('ravitaillements'));
+    n(d.surfaces, trad('portion de revêtement'), trad('portions de revêtement'));
+    n(d.winds, trad('portion de vent'), trad('portions de vent'));
     const w = d.weather, c = w && w.custom;
-    if (c && ((Array.isArray(c.temp) && c.temp.length) || (Array.isArray(c.rain) && c.rain.length) || c.baseRain || c.baseWind || (w.source === 'custom' && w.enabled))) bits.push('météo personnalisée');
-    if (w && w.source !== 'custom' && w.snapshot) bits.push('prévisions météo');
+    if (c && ((Array.isArray(c.temp) && c.temp.length) || (Array.isArray(c.rain) && c.rain.length) || c.baseRain || c.baseWind || (w.source === 'custom' && w.enabled))) bits.push(trad('météo personnalisée'));
+    if (w && w.source !== 'custom' && w.snapshot) bits.push(trad('prévisions météo'));
     return bits.join(', ');
   }
 
@@ -63,8 +63,8 @@
    */
   function build(state, profile, now) {
     const r = state.route;
-    if (!profile) throw new Error('Aucun parcours à exporter');
-    const name = String(r.name || '').trim().slice(0, 60) || 'Parcours Wattlas';
+    if (!profile) throw new Error(trad('Aucun parcours à exporter'));
+    const name = String(r.name || '').trim().slice(0, 60) || trad('Parcours Wattlas');
     const tr = trackOf(r);
     const data = { app: 'PaceYourRide', kind: 'route', version: VERSION, route: { name, mode: r.mode } };
     if (tr.fixed) data.route.fixed = { step: r.fixed.step };
@@ -95,7 +95,7 @@
     }
     (state.feedZones || []).forEach((z, i) => {
       if (z.startKm * 1000 > profile.length) return;
-      wpt(at(profile, z.startKm * 1000), `Ravitaillement n°${i + 1}`, `km ${U.fmt(z.startKm, 1)} → ${U.fmt(z.endKm, 1)}`, 'Restaurant', 'feed');
+      wpt(at(profile, z.startKm * 1000), trad`Ravitaillement n°${i + 1}`, `km ${U.fmt(z.startKm, 1)} → ${U.fmt(z.endKm, 1)}`, 'Restaurant', 'feed');
     });
     lines.push(`  <trk><name>${text(name)}</name><type>cycling</type><trkseg>`);
     const dec = tr.fixed ? 2 : 1;      // parcours figé : altitudes au centimètre, pour retrouver sa géométrie exacte
@@ -119,7 +119,7 @@
     const d = parsed && parsed.data;
     if (!d || typeof d !== 'object' || d.app !== 'PaceYourRide' || d.kind !== 'route') return null;
     const pts = (parsed.points || []).filter(isPt).map((p) => [+p[0], +p[1], p[2] === null || p[2] === undefined || !Number.isFinite(+p[2]) ? null : +p[2]]);
-    if (pts.length < 2) throw new Error('Aucune trace trouvée dans le GPX');
+    if (pts.length < 2) throw new Error(trad('Aucune trace trouvée dans le GPX'));
     const r = d.route && typeof d.route === 'object' ? d.route : {};
     const modes = PYR.services ? PYR.services.ROUTING_MODES.map((m) => m.id) : null;
     const route = {

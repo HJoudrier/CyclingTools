@@ -1,5 +1,6 @@
 /* Virtual Ride 3D Réaliste — cellules de l'atlas des panneaux : signalisation routière française générique, enseignes, bâches et banderoles
    de course (slogans inventés, aucune marque). Dessinées une fois au chargement ; une cellule = { u0, v0, u1, v1, ratio }. */
+import { trad } from './langue.js';
 import { Atlas } from './build-material.js';
 
 const INK = '#161616', RED = '#b8151c', BLUE = '#124a96', PAPER = '#efeee8';
@@ -16,13 +17,13 @@ const bend = (s) => danger((c) => { c.save(); c.translate(50, 0); c.scale(s, 1);
 export function makeSigns() {
   const T = new Atlas(2048), A = { atlas: T, texture: T.texture };
   // grandes bandes
-  A.tarps = [T.text('b1', 660, 290, ['ALLEZ ALLEZ ALLEZ'], { bg: '#d9a514', fg: '#1a1a1a', weight: 900 }), T.text('b2', 660, 290, ['VIVE LE VÉLO'], { bg: '#a5161c', fg: '#f3efe6', weight: 900 }), T.text('b3', 660, 290, ['TOUR DES PROVINCES', 'course cycliste amateur'], { bg: '#123a6e', fg: '#f0ede4', weight: 800 })];
+  A.tarps = [T.text('b1', 660, 290, ['ALLEZ ALLEZ ALLEZ'], { bg: '#d9a514', fg: '#1a1a1a', weight: 900 }), T.text('b2', 660, 290, [trad('VIVE LE VÉLO')], { bg: '#a5161c', fg: '#f3efe6', weight: 900 }), T.text('b3', 660, 290, ['TOUR DES PROVINCES', trad('course cycliste amateur')], { bg: '#123a6e', fg: '#f0ede4', weight: 800 })];
   A.podium = T.text('pod', 700, 234, ['TOUR DES PROVINCES', 'PODIUM'], { bg: '#123a6e', fg: '#f0ede4', fgs: ['#f0ede4', '#e0ad1c'], weight: 800 });
-  A.finish = T.text('fin', 960, 103, ['TOUR DES PROVINCES  ·  ARRIVÉE'], { bg: '#a5161c', fg: '#f3efe6', weight: 800 });
+  A.finish = T.text('fin', 960, 103, [trad('TOUR DES PROVINCES  ·  ARRIVÉE')], { bg: '#a5161c', fg: '#f3efe6', weight: 800 });
   A.arches = {
-    depart: T.text('a0', 900, 124, ['DÉPART'], { bg: PAPER, fg: RED, weight: 900 }), arrivee: T.text('a1', 900, 124, ['ARRIVÉE'], { bg: '#16181b', fg: '#f3f1ea', weight: 900 }),
-    sprint: T.text('a2', 900, 124, ['SPRINT'], { bg: '#137a3a', fg: '#f3f1ea', weight: 900 }), kom: T.text('a3', 900, 124, ['GRAND PRIX DE LA MONTAGNE'], { bg: PAPER, fg: '#141414', dots: '#d3343b', plate: PAPER, weight: 900 }),
-    feed: T.text('a4', 900, 124, ['ZONE DE RAVITAILLEMENT'], { bg: '#c96a12', fg: '#f7f3ea', weight: 900 }), flamme: T.text('a5', 900, 124, ['DERNIER KILOMÈTRE'], { bg: RED, fg: '#f7f3ea', weight: 900 }),
+    depart: T.text('a0', 900, 124, [trad('DÉPART')], { bg: PAPER, fg: RED, weight: 900 }), arrivee: T.text('a1', 900, 124, [trad('ARRIVÉE')], { bg: '#16181b', fg: '#f3f1ea', weight: 900 }),
+    sprint: T.text('a2', 900, 124, ['SPRINT'], { bg: '#137a3a', fg: '#f3f1ea', weight: 900 }), kom: T.text('a3', 900, 124, [trad('GRAND PRIX DE LA MONTAGNE')], { bg: PAPER, fg: '#141414', dots: '#d3343b', plate: PAPER, weight: 900 }),
+    feed: T.text('a4', 900, 124, [trad('ZONE DE RAVITAILLEMENT')], { bg: '#c96a12', fg: '#f7f3ea', weight: 900 }), flamme: T.text('a5', 900, 124, [trad('DERNIER KILOMÈTRE')], { bg: RED, fg: '#f7f3ea', weight: 900 }),
   };
   A.shops = {}; A.shop = (t) => A.shops[t] || (A.shops[t] = T.text('s' + t, 480, 74, [t], { bg: 'rgba(0,0,0,0)', fg: '#ead9ad', font: 'Georgia, "DejaVu Serif", "Times New Roman", serif', size: 0.95 }));
   A.mairie = T.text('mairie', 560, 74, ['MAIRIE'], { bg: '#8d8574', fg: '#1d1a15', font: 'Georgia, "DejaVu Serif", serif' });
@@ -39,7 +40,7 @@ export function makeSigns() {
   A.back = T.add('dos', 32, 32, (c, w, h) => { c.fillStyle = '#82868a'; c.fillRect(-2, -2, w + 4, h + 4); });
   A.town = (name, out) => T.text((out ? 'x' : 'e') + name, 400, 100, [name], { bg: PAPER, fg: INK, border: RED, bw: 0.07, round: 10, slash: out ? RED : null });
   A.road = (t) => T.text('d' + t, 104, 44, [t], { bg: '#d8ad14', fg: INK, border: INK, bw: 0.04, round: 5 });
-  A.col = (name, alt) => T.text('c' + name, 340, 196, [name, 'altitude ' + alt + ' m'], { bg: '#e9e4d2', fg: '#3a2413', border: '#5a3a1e', bw: 0.035, round: 8, font: 'Georgia, "DejaVu Serif", serif' });
+  A.col = (name, alt) => T.text('c' + name, 340, 196, [name, trad('altitude ') + alt + ' m'], { bg: '#e9e4d2', fg: '#3a2413', border: '#5a3a1e', bw: 0.035, round: 8, font: 'Georgia, "DejaVu Serif", serif' });
   A.km = (n) => T.text('k' + n, 58, 58, [String(n), 'km'], { bg: PAPER, fg: INK, size: 0.9 });
   A.place = (t) => T.text('p' + t, 250, 62, [t], { bg: '#d9d2bd', fg: '#3a2413', border: '#5a3a1e', bw: 0.05, round: 6 });
   return A;

@@ -36,31 +36,31 @@
     const info = team.teams[0], f = info.sex === 'f';
     box.appendChild(h('header', null,
       h('h3', null, tint(h('i', { class: 'tg-dot' }), info.color), info.name),
-      h('span', { class: 'hint' }, f ? 'Clique une coureuse ou touche N (Maj+N : la précédente) pour la piloter.' : 'Clique un coureur ou touche N (Maj+N : le précédent) pour le piloter.')));
-    const list = h('div', { class: 'tp-list', role: 'list', 'aria-label': f ? 'Coureuses de ton équipe' : 'Coureurs de ton équipe' });
+      h('span', { class: 'hint' }, f ? trad('Clique une coureuse ou touche N (Maj+N : la précédente) pour la piloter.') : trad('Clique un coureur ou touche N (Maj+N : le précédent) pour le piloter.'))));
+    const list = h('div', { class: 'tp-list', role: 'list', 'aria-label': f ? trad('Coureuses de ton équipe') : trad('Coureurs de ton équipe') });
     team.own.forEach((r, i) => {
       const ph = tint(h('span', { class: 'tg-photo' }, initials(r.name)), info.color);
       photo(ph, r.name);
       const c = {
         r,
         speed: h('b', null, '–'), power: h('b', null, '–'), rank: h('b', null, '–'), gap: h('b', null, '–'),
-        wbal: h('i'), energy: h('i'), state: h('span'), goal: h('small'), badge: h('span', { class: 'tp-badge' }, f ? 'pilotée' : 'piloté'),
-        sel: h('select', { 'aria-label': `Plan de ${r.name}`, title: f ? 'Le plan de la coureuse quand tu ne la pilotes pas' : 'Le plan du coureur quand tu ne le pilotes pas',
+        wbal: h('i'), energy: h('i'), state: h('span'), goal: h('small'), badge: h('span', { class: 'tp-badge' }, f ? trad('pilotée') : trad('piloté')),
+        sel: h('select', { 'aria-label': trad`Plan de ${r.name}`, title: f ? trad('Le plan de la coureuse quand tu ne la pilotes pas') : trad('Le plan du coureur quand tu ne le pilotes pas'),
           onclick: (e) => e.stopPropagation(), onkeydown: (e) => e.stopPropagation(),
           onchange: (e) => { TG().setPlan(game().race, r.id, e.target.value); update(true); } },
           TG().ROLE_CHOICES.map((x) => h('option', { value: x.id, title: x.info }, x.label))),
       };
-      c.el = tint(h('div', { class: 'tp-card', role: 'listitem', tabindex: '0', 'data-id': r.id, title: `Piloter ${r.name}`,
+      c.el = tint(h('div', { class: 'tp-card', role: 'listitem', tabindex: '0', 'data-id': r.id, title: trad`Piloter ${r.name}`,
         onclick: () => PYR.tabGame.switchRider(r.id),
         onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); PYR.tabGame.switchRider(r.id); } } },
         h('div', { class: 'tp-head' }, ph,
           h('span', { class: 'tp-id' }, h('strong', null, r.name), c.goal),
-          c.badge, h('span', { class: 'tp-key', title: 'Numéro dans la liste' }, String(i + 1))),
+          c.badge, h('span', { class: 'tp-key', title: trad('Numéro dans la liste') }, String(i + 1))),
         h('div', { class: 'tp-stats' },
-          h('span', null, 'km/h', c.speed), h('span', null, 'Watts', c.power), h('span', null, 'Rang', c.rank), h('span', { title: 'Écart avec le premier de la course' }, 'Écart', c.gap)),
+          h('span', null, 'km/h', c.speed), h('span', null, 'Watts', c.power), h('span', null, trad('Rang'), c.rank), h('span', { title: trad('Écart avec le premier de la course') }, trad('Écart'), c.gap)),
         h('div', { class: 'tp-meters' },
-          h('div', { class: 'tp-meter w', title: 'Réserve W′ (efforts au-dessus de la puissance critique)' }, c.wbal),
-          h('div', { class: 'tp-meter e', title: 'Énergie (glycogène)' }, c.energy)),
+          h('div', { class: 'tp-meter w', title: trad('Réserve W′ (efforts au-dessus de la puissance critique)') }, c.wbal),
+          h('div', { class: 'tp-meter e', title: trad('Énergie (glycogène)') }, c.energy)),
         h('div', { class: 'tp-do' }, c.state, c.sel)), info.color);
       S.cards.set(r.id, c);
       list.appendChild(c.el);
@@ -93,7 +93,7 @@
       const rk = rank.get(r.id);
       c.rank.textContent = `${rk}/${order.length}`;
       if (out) c.gap.textContent = U.fmtClock(r.time);
-      else if (rk === 1) c.gap.textContent = 'tête';
+      else if (rk === 1) c.gap.textContent = trad('tête');
       else c.gap.textContent = '+' + clock((headS - r.st.s) / Math.max(3, r.st.v));
       const w = U.clamp(r.st.wbal / Math.max(1, Sim.w0Of(r.ctx, r.st)), 0, 1);
       c.wbal.style.width = (w * 100).toFixed(0) + '%';
@@ -103,13 +103,13 @@
       c.energy.parentElement.classList.toggle('low', !!en && en.energy < 0.2);
       c.energy.parentElement.hidden = !en;
       let state = '', warn = false;
-      if (out) state = 'arrivé';
-      else if (r.incident) { state = r.incident.type === 'crash' ? '⚠ chute' : '⚠ crevaison'; warn = true; }
-      else if (en && en.bonk) { state = '⚠ fringale'; warn = true; }
+      if (out) state = trad('arrivé');
+      else if (r.incident) { state = r.incident.type === 'crash' ? trad('⚠ chute') : trad('⚠ crevaison'); warn = true; }
+      else if (en && en.bonk) { state = trad('⚠ fringale'); warn = true; }
       else if (piloted) state = PYR.tactics.describe(r, G.rules || {}).slice(0, 40);
       c.state.textContent = state;
       c.state.className = warn ? 'tp-warn' : '';
-      c.goal.textContent = piloted ? 'Tu le pilotes' : (r.strat ? r.strat.label : '');
+      c.goal.textContent = piloted ? trad('Tu le pilotes') : (r.strat ? r.strat.label : '');
       const plan = TG().planOf(race, r.id);
       if (plan && document.activeElement !== c.sel) c.sel.value = plan;
     }
@@ -119,10 +119,10 @@
   function result(box) {
     const G = game(), st = TG().teamStandings(G.race), mine = G.team.teams[0].id;
     const me = st.find((x) => x.id === mine);
-    box.appendChild(h('h4', null, me ? `Ton équipe termine ${me.rank}ᵉ sur ${st.length} au classement par équipes.` : 'Course terminée.'));
-    box.appendChild(h('div', { class: 'hint' }, 'Classement par équipes : somme des temps des trois premiers arrivés de chaque équipe.'));
+    box.appendChild(h('h4', null, me ? trad`Ton équipe termine ${me.rank}ᵉ sur ${st.length} au classement par équipes.` : trad('Course terminée.')));
+    box.appendChild(h('div', { class: 'hint' }, trad('Classement par équipes : somme des temps des trois premiers arrivés de chaque équipe.')));
     box.appendChild(h('div', { class: 'table-wrap' }, h('table', { class: 'simple num leaderboard' },
-      h('thead', null, h('tr', null, ['#', 'Équipe', 'Temps', 'Arrivés'].map((x) => h('th', null, x)))),
+      h('thead', null, h('tr', null, ['#', trad('Équipe'), trad('Temps'), trad('Arrivés')].map((x) => h('th', null, x)))),
       h('tbody', null, st.map((x) => h('tr', { class: x.own ? 'me' : '' },
         h('td', null, String(x.rank)),
         h('td', null, tint(h('i', { class: 'tg-dot', style: { display: 'inline-block', verticalAlign: 'middle', marginRight: '6px' } }), x.color), x.name),

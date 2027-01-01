@@ -94,14 +94,14 @@
   /** GPX du plan. opts : { name, start (ms, heure de départ affichée dans la trace) }. */
   function build(plan, opts) {
     const o = opts || {};
-    const name = o.name || 'Plan Wattlas', start = Number.isFinite(o.start) ? o.start : Date.now();
+    const name = o.name || trad('Plan Wattlas'), start = Number.isFinite(o.start) ? o.start : Date.now();
     const course = plan.course, L = plan.inputs.length;
     const secs = sections(plan, { cuts: o.cuts });
     const km = (m) => U.fmt(m / 1000, 1);
     const lines = [
       '<?xml version="1.0" encoding="UTF-8"?>',
       '<gpx version="1.1" creator="Wattlas" xmlns="http://www.topografix.com/GPX/1/1">',
-      `  <metadata><name>${xml(name)}</name><desc>${xml(`Plan optimal : ${U.fmtDuration(plan.tFinish)} pour ${km(L)} km. Un repère par tronçon à puissance constante.`)}</desc><time>${iso(start)}</time></metadata>`,
+      `  <metadata><name>${xml(name)}</name><desc>${xml(trad`Plan optimal : ${U.fmtDuration(plan.tFinish)} pour ${km(L)} km. Un repère par tronçon à puissance constante.`)}</desc><time>${iso(start)}</time></metadata>`,
     ];
     // repères de puissance, au début de chaque tronçon puis à l'arrivée
     const wpt = (s, t, label, desc) => {
@@ -111,9 +111,9 @@
     };
     for (const g of secs) {
       const P = Math.round(g.P / ROUND) * ROUND;
-      wpt(g.a, g.t0, `${P} W`, `Km ${km(g.a)} → ${km(g.b)} : ${P} W · pente ${U.fmt(g.grade * 100, 1)} % · ${U.fmtClock(g.t1 - g.t0)}`);
+      wpt(g.a, g.t0, `${P} W`, trad`Km ${km(g.a)} → ${km(g.b)} : ${P} W · pente ${U.fmt(g.grade * 100, 1)} % · ${U.fmtClock(g.t1 - g.t0)}`);
     }
-    wpt(L, plan.tFinish, 'Arrivée', `Km ${km(L)} · temps prévu ${U.fmtDuration(plan.tFinish)}`);
+    wpt(L, plan.tFinish, trad('Arrivée'), trad`Km ${km(L)} · temps prévu ${U.fmtDuration(plan.tFinish)}`);
     // trace : points du parcours, avec l'heure de passage prévue
     lines.push(`  <trk><name>${xml(name)}</name><trkseg>`);
     const step = course.step, last = Math.floor(L / step);
@@ -133,7 +133,7 @@
    * opts : { name, start (ms) }. */
   function buildTcx(plan, opts) {
     const o = opts || {};
-    const name = o.name || 'Plan Wattlas', start = Number.isFinite(o.start) ? o.start : Date.now();
+    const name = o.name || trad('Plan Wattlas'), start = Number.isFinite(o.start) ? o.start : Date.now();
     const course = plan.course, L = plan.inputs.length;
     const secs = sections(plan, { cuts: o.cuts });
     const km = (m) => U.fmt(m / 1000, 1);
@@ -169,9 +169,9 @@
       `      <AltitudeMeters>${PYR.course.eleAt(course, s).toFixed(1)}</AltitudeMeters><PointType>Generic</PointType><Notes>${xml(notes)}</Notes>`,
       '    </CoursePoint>');
     for (const { g, P, dt, kmh } of info) {
-      cp(g.a, g.t0, `${P} W`, `Km ${km(g.a)} → ${km(g.b)} (${U.fmt((g.b - g.a) / 1000, 1)} km) · cible ${P} W · moy. ${U.fmt(kmh, 1)} km/h · ${U.fmtClock(dt)} · pente ${U.fmt(g.grade * 100, 1)} %`);
+      cp(g.a, g.t0, `${P} W`, trad`Km ${km(g.a)} → ${km(g.b)} (${U.fmt((g.b - g.a) / 1000, 1)} km) · cible ${P} W · moy. ${U.fmt(kmh, 1)} km/h · ${U.fmtClock(dt)} · pente ${U.fmt(g.grade * 100, 1)} %`);
     }
-    cp(L, plan.tFinish, 'Arrivée', `Km ${km(L)} · temps prévu ${U.fmtDuration(plan.tFinish)} · moy. ${U.fmt(L / Math.max(1e-6, plan.tFinish) * 3.6, 1)} km/h`);
+    cp(L, plan.tFinish, trad('Arrivée'), trad`Km ${km(L)} · temps prévu ${U.fmtDuration(plan.tFinish)} · moy. ${U.fmt(L / Math.max(1e-6, plan.tFinish) * 3.6, 1)} km/h`);
     lines.push('  </Course></Courses>', '</TrainingCenterDatabase>');
     return { tcx: lines.join('\n'), sections: secs };
   }

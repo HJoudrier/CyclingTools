@@ -1,7 +1,8 @@
 'use strict';
+const sansTrad = require('./sans-trad.js');
 /* Le son de la vue 3D allumé d'office (view3d.js) et le petit vélo des chargements (velo.js). */
 const test = require('node:test'), assert = require('node:assert'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
-const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+const read = (f) => sansTrad(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'));
 
 /** Une page de course factice : la vue 3D dans son cadre, une fenêtre à part, un stockage local. */
 function page(store) {

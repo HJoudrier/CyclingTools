@@ -9,21 +9,21 @@
 
   /** `cats` : catégories du catalogue qui mènent à la partie (la tenue : maillot et cuissard, puis combinaisons) ; `of` : sa rubrique sur l'écran de jeu. */
   const PARTS = [
-    { id: 'frame', label: 'Cadre', cats: ['frame'], of: 'velo' },
-    { id: 'wheels', label: 'Roues', cats: ['wheels'], of: 'velo' },
-    { id: 'tires', label: 'Pneus', cats: ['tires'], of: 'velo' },
+    { id: 'frame', label: trad('Cadre'), cats: ['frame'], of: 'velo' },
+    { id: 'wheels', label: trad('Roues'), cats: ['wheels'], of: 'velo' },
+    { id: 'tires', label: trad('Pneus'), cats: ['tires'], of: 'velo' },
     { id: 'position', label: 'Position', position: true, of: 'tenue' },
-    { id: 'helmet', label: 'Casque', cats: ['helmet'], of: 'tenue' },
-    { id: 'glasses', label: 'Lunettes', cats: ['glasses'], of: 'tenue' },
-    { id: 'clothing', label: 'Tenue', cats: ['kit', 'suit'], of: 'tenue' },
-    { id: 'socks', label: 'Chaussettes', cats: ['socks'], of: 'tenue' },
-    { id: 'shoes', label: 'Chaussures', cats: ['shoes'], of: 'tenue' },
+    { id: 'helmet', label: trad('Casque'), cats: ['helmet'], of: 'tenue' },
+    { id: 'glasses', label: trad('Lunettes'), cats: ['glasses'], of: 'tenue' },
+    { id: 'clothing', label: trad('Tenue'), cats: ['kit', 'suit'], of: 'tenue' },
+    { id: 'socks', label: trad('Chaussettes'), cats: ['socks'], of: 'tenue' },
+    { id: 'shoes', label: trad('Chaussures'), cats: ['shoes'], of: 'tenue' },
   ];
   const BIKE_CATS = ['frame', 'wheels', 'tires', 'drivetrain'];
 
   /** Couleurs du maillot (et du casque) et du cadre. La première est celle d'origine. */
-  const JERSEYS = [['#eb6834', 'Orange'], ['#d62839', 'Rouge'], ['#f2c230', 'Jaune'], ['#2f9e58', 'Vert'], ['#1d9ab0', 'Turquoise'], ['#2563c9', 'Bleu'], ['#1c2a57', 'Bleu nuit'], ['#7a3fb0', 'Violet'], ['#e25a9c', 'Rose'], ['#e9e9e6', 'Blanc'], ['#26282d', 'Noir']];
-  const PAINTS = [['#22252b', 'Noir'], ['#e9e9e6', 'Blanc'], ['#d62839', 'Rouge'], ['#eb6834', 'Orange'], ['#f2c230', 'Jaune'], ['#2f9e58', 'Vert'], ['#1d9ab0', 'Turquoise'], ['#2563c9', 'Bleu'], ['#7a3fb0', 'Violet'], ['#e25a9c', 'Rose'], ['#8b9098', 'Gris']];
+  const JERSEYS = [['#eb6834', 'Orange'], ['#d62839', trad('Rouge')], ['#f2c230', trad('Jaune')], ['#2f9e58', trad('Vert')], ['#1d9ab0', 'Turquoise'], ['#2563c9', trad('Bleu')], ['#1c2a57', trad('Bleu nuit')], ['#7a3fb0', trad('Violet')], ['#e25a9c', trad('Rose')], ['#e9e9e6', trad('Blanc')], ['#26282d', trad('Noir')]];
+  const PAINTS = [['#22252b', trad('Noir')], ['#e9e9e6', trad('Blanc')], ['#d62839', trad('Rouge')], ['#eb6834', 'Orange'], ['#f2c230', trad('Jaune')], ['#2f9e58', trad('Vert')], ['#1d9ab0', 'Turquoise'], ['#2563c9', trad('Bleu')], ['#7a3fb0', trad('Violet')], ['#e25a9c', trad('Rose')], ['#8b9098', trad('Gris')]];
 
   /** Le matériel d'un cycliste sans tenue ni vélo enregistrés : celui de départ des applications (core/store.js, defaults). */
   const base = () => ({
@@ -44,7 +44,7 @@
 
   /** Articles proposés pour une partie, dans l'ordre : [{cat, id, name, desc, mass}]. */
   function options(part) {
-    if (part.position) return Ph.POSITIONS.map((p) => ({ cat: 'position', id: p.id, name: p.label, desc: `Aérodynamisme : ×${String(p.factor).replace('.', ',')} (plus c'est bas, plus c'est rapide).` }));
+    if (part.position) return Ph.POSITIONS.map((p) => ({ cat: 'position', id: p.id, name: p.label, desc: trad`Aérodynamisme : ×${trad.virgule(p.factor)} (plus c'est bas, plus c'est rapide).` }));
     const out = [];
     for (const cat of part.cats) for (const it of Cat.ITEMS[cat]) out.push({ cat, id: it.id, name: it.name, desc: it.desc || '', mass: it.mass });
     return out;

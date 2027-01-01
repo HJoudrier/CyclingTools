@@ -72,6 +72,7 @@
 /* la scène : la maquette du parcours, ou le cycliste */
 .scene .relief { position: absolute; inset: 0; opacity: 0; transition: opacity .5s ease; } .scene .relief.vu { opacity: 1; }
 .scene .relief.vrai::after { content: "Relief : Terrain Tiles"; position: absolute; right: calc(var(--bord) + 12px); top: calc(2vh + 52px); font-size: 12px; color: rgba(255, 255, 255, .8); }
+:lang(en) .scene .relief.vrai::after { content: "Relief: Terrain Tiles"; }
 .cycliste { position: absolute; inset: 0; background: linear-gradient(180deg, #4a5568 42%, #93a4bd 46%, #a3b2ca 75%); }
 .cycliste img { position: absolute; left: 72%; top: 50%; width: min(46vw, 84vh); aspect-ratio: 4 / 3; object-fit: contain; transform: translate(-50%, -50%); -webkit-mask: radial-gradient(closest-side, #000 82%, transparent); mask: radial-gradient(closest-side, #000 82%, transparent); }
 .cycliste iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; transition: opacity .4s ease; } .cycliste.vu iframe { opacity: 1; } .cycliste.vu img { visibility: hidden; }

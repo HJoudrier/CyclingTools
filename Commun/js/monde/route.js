@@ -162,7 +162,7 @@
   class Route {
     // opts.real : paysage réel (landscape.js) ; s'il a une piste, le parcours finit dessus (anneau.js)
     constructor(data, opts = {}) {
-      this.name = data.name || 'Parcours sans nom';
+      this.name = data.name || trad('Parcours sans nom');
       const pts = data.points;
       const step = opts.step || 5;
 
@@ -210,11 +210,11 @@
         if (xs.length && Math.hypot(x - xs[xs.length - 1], z - zs[zs.length - 1]) < 1.0) continue;
         xs.push(x); zs.push(z); ys.push(eles[i]);
       }
-      if (xs.length < 2) throw new Error('Le tracé est trop court.');
+      if (xs.length < 2) throw new Error(trad('Le tracé est trop court.'));
 
       // --- Rééchantillonnage, lissage du tracé (bruit GPS) puis de l'altitude
       let r = resample(xs, zs, ys, step);
-      if (r.total < 300) throw new Error('Le parcours est trop court (moins de 300 m).');
+      if (r.total < 300) throw new Error(trad('Le parcours est trop court (moins de 300 m).'));
       const sx = gaussianSmooth(r.x, 2.2), sz = gaussianSmooth(r.z, 2.2);
       r = resample(sx, sz, r.y, step);
       let ey = medianFilter(r.y, 3);

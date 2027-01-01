@@ -8,70 +8,70 @@
 
   /** Positions : facteur appliqué à la surface frontale de référence (Bassett et al.). */
   const POSITIONS = [
-    { id: 'upright', label: 'Position droite (VTT / ville)', factor: 1.35 },
-    { id: 'tops', label: 'Buste relevé, mains en haut du cintre', factor: 1.25 },
-    { id: 'hoods', label: 'Mains sur les cocottes, bras tendus', factor: 1.08 },
-    { id: 'hoods_bent', label: 'Mains sur les cocottes, bras fléchis', factor: 0.98 },
-    { id: 'drops', label: 'Mains en bas du cintre (drops)', factor: 0.92 },
-    { id: 'forearms', label: 'Avant-bras à plat sur le cintre', factor: 0.85 },
-    { id: 'tt', label: 'Prolongateurs (position contre-la-montre)', factor: 0.74 },
-    { id: 'tt_pro', label: 'CLM optimisée (soufflerie)', factor: 0.66 },
+    { id: 'upright', label: trad('Position droite (VTT / ville)'), factor: 1.35 },
+    { id: 'tops', label: trad('Buste relevé, mains en haut du cintre'), factor: 1.25 },
+    { id: 'hoods', label: trad('Mains sur les cocottes, bras tendus'), factor: 1.08 },
+    { id: 'hoods_bent', label: trad('Mains sur les cocottes, bras fléchis'), factor: 0.98 },
+    { id: 'drops', label: trad('Mains en bas du cintre (drops)'), factor: 0.92 },
+    { id: 'forearms', label: trad('Avant-bras à plat sur le cintre'), factor: 0.85 },
+    { id: 'tt', label: trad('Prolongateurs (position contre-la-montre)'), factor: 0.74 },
+    { id: 'tt_pro', label: trad('CLM optimisée (soufflerie)'), factor: 0.66 },
   ];
 
   const HELMETS = [
-    { id: 'road', label: 'Casque route standard', dcda: 0 },
-    { id: 'city', label: 'Casque urbain', dcda: 0.008 },
-    { id: 'aero', label: 'Casque aéro route', dcda: -0.006 },
-    { id: 'tt', label: 'Casque contre-la-montre', dcda: -0.012 },
+    { id: 'road', label: trad('Casque route standard'), dcda: 0 },
+    { id: 'city', label: trad('Casque urbain'), dcda: 0.008 },
+    { id: 'aero', label: trad('Casque aéro route'), dcda: -0.006 },
+    { id: 'tt', label: trad('Casque contre-la-montre'), dcda: -0.012 },
   ];
 
   const CLOTHING = [
-    { id: 'loose', label: 'Ample (loisir, coupe-vent)', dcda: 0.02 },
-    { id: 'fitted', label: 'Ajustée (maillot + cuissard)', dcda: 0 },
-    { id: 'aero', label: 'Maillot aéro', dcda: -0.006 },
-    { id: 'skinsuit', label: 'Combinaison (skinsuit)', dcda: -0.012 },
-    { id: 'skinsuit_tt', label: 'Combinaison chrono (manches longues)', dcda: -0.016 },
+    { id: 'loose', label: trad('Ample (loisir, coupe-vent)'), dcda: 0.02 },
+    { id: 'fitted', label: trad('Ajustée (maillot + cuissard)'), dcda: 0 },
+    { id: 'aero', label: trad('Maillot aéro'), dcda: -0.006 },
+    { id: 'skinsuit', label: trad('Combinaison (skinsuit)'), dcda: -0.012 },
+    { id: 'skinsuit_tt', label: trad('Combinaison chrono (manches longues)'), dcda: -0.016 },
   ];
 
   /** Lunettes : un visage nu accroche un peu plus l'air ; un écran panoramique prolonge le casque. */
   const GLASSES = [
-    { id: 'none', label: 'Sans lunettes', dcda: 0.001 },
-    { id: 'sport', label: 'Lunettes de sport', dcda: 0 },
-    { id: 'shield', label: 'Écran panoramique', dcda: -0.002 },
+    { id: 'none', label: trad('Sans lunettes'), dcda: 0.001 },
+    { id: 'sport', label: trad('Lunettes de sport'), dcda: 0 },
+    { id: 'shield', label: trad('Écran panoramique'), dcda: -0.002 },
   ];
 
   /** Chaussettes : les hautes à surface texturée retardent le décollement de l'air sur le mollet. */
   const SOCKS = [
-    { id: 'short', label: 'Socquettes', dcda: 0.001 },
-    { id: 'classic', label: 'Chaussettes mi-mollet', dcda: 0 },
-    { id: 'aero', label: 'Chaussettes aéro (hautes, texturées)', dcda: -0.003 },
+    { id: 'short', label: trad('Socquettes'), dcda: 0.001 },
+    { id: 'classic', label: trad('Chaussettes mi-mollet'), dcda: 0 },
+    { id: 'aero', label: trad('Chaussettes aéro (hautes, texturées)'), dcda: -0.003 },
   ];
 
   /** Pilosité (essais en soufflerie) : les bras ne comptent pas sous des manches longues. */
   const SHAVE = [
-    { id: 'none', label: 'Jambes et bras au naturel', dcda: 0 },
-    { id: 'legs', label: 'Jambes rasées', dcda: -0.008 },
-    { id: 'full', label: 'Jambes et bras épilés', dcda: -0.010 },
+    { id: 'none', label: trad('Jambes et bras au naturel'), dcda: 0 },
+    { id: 'legs', label: trad('Jambes rasées'), dcda: -0.008 },
+    { id: 'full', label: trad('Jambes et bras épilés'), dcda: -0.010 },
   ];
 
   const FRAMES = [
-    { id: 'road', label: 'Route classique', dcda: 0 },
-    { id: 'climber', label: 'Route grimpeur (tubes fins)', dcda: 0.002 },
-    { id: 'aero', label: 'Route aéro', dcda: -0.010 },
-    { id: 'tt', label: 'Contre-la-montre / triathlon', dcda: -0.015 },
+    { id: 'road', label: trad('Route classique'), dcda: 0 },
+    { id: 'climber', label: trad('Route grimpeur (tubes fins)'), dcda: 0.002 },
+    { id: 'aero', label: trad('Route aéro'), dcda: -0.010 },
+    { id: 'tt', label: trad('Contre-la-montre / triathlon'), dcda: -0.015 },
     { id: 'gravel', label: 'Gravel', dcda: 0.008 },
-    { id: 'mtb', label: 'VTT', dcda: 0.025 },
-    { id: 'city', label: 'Ville / randonnée (porte-bagages…)', dcda: 0.035 },
+    { id: 'mtb', label: trad('VTT'), dcda: 0.025 },
+    { id: 'city', label: trad('Ville / randonnée (porte-bagages…)'), dcda: 0.035 },
   ];
 
   const WHEELS = [
-    { id: 'box', label: 'Jante plate (≈ 18 mm, 32 rayons)', dcda: 0.003 },
-    { id: 'low', label: 'Profil bas (20–30 mm)', dcda: 0 },
-    { id: 'mid', label: 'Mi-hautes (40–50 mm)', dcda: -0.006 },
-    { id: 'deep', label: 'Hautes (60 mm)', dcda: -0.010 },
-    { id: 'deep80', label: 'Très hautes (80 mm)', dcda: -0.012 },
-    { id: 'disc', label: 'Lenticulaire AR + haute AV', dcda: -0.016 },
-    { id: 'spoked', label: 'Rayons VTT / gravel', dcda: 0.004 },
+    { id: 'box', label: trad('Jante plate (≈ 18 mm, 32 rayons)'), dcda: 0.003 },
+    { id: 'low', label: trad('Profil bas (20–30 mm)'), dcda: 0 },
+    { id: 'mid', label: trad('Mi-hautes (40–50 mm)'), dcda: -0.006 },
+    { id: 'deep', label: trad('Hautes (60 mm)'), dcda: -0.010 },
+    { id: 'deep80', label: trad('Très hautes (80 mm)'), dcda: -0.012 },
+    { id: 'disc', label: trad('Lenticulaire AR + haute AV'), dcda: -0.016 },
+    { id: 'spoked', label: trad('Rayons VTT / gravel'), dcda: 0.004 },
   ];
 
   /**
@@ -83,7 +83,7 @@
    * chambre à air sur l'arête des pavés, cailloux tranchants du gravier, cailloux et épines des chemins — et chaque pneu y résiste à sa façon.
    */
   const PUNCT_TERRAINS = [
-    { id: 'road', label: 'route' }, { id: 'cobbles', label: 'pavés' }, { id: 'gravel', label: 'gravier' }, { id: 'offroad', label: 'chemins' },
+    { id: 'road', label: trad('route') }, { id: 'cobbles', label: trad('pavés') }, { id: 'gravel', label: trad('gravier') }, { id: 'offroad', label: trad('chemins') },
   ];
 
   /**
@@ -93,33 +93,33 @@
    * puncture : risque sur la route (le premier terrain).
    */
   const TIRES = [
-    { id: 'race', label: 'Course haut de gamme (latex)', crr: 0.0030, pt: [1.6, 1.5, 1.8, 1.6], sealant: false },
-    { id: 'tubeless', label: 'Tubeless route + liquide préventif', crr: 0.0032, pt: [0.9, 0.5, 0.8, 0.7], sealant: true },
-    { id: 'road', label: 'Route standard', crr: 0.0038, pt: [1, 1, 1, 1], sealant: false },
-    { id: 'training', label: 'Entraînement / renforcé anti-crevaison', crr: 0.0048, pt: [0.35, 0.6, 0.5, 0.45], sealant: false },
+    { id: 'race', label: trad('Course haut de gamme (latex)'), crr: 0.0030, pt: [1.6, 1.5, 1.8, 1.6], sealant: false },
+    { id: 'tubeless', label: trad('Tubeless route + liquide préventif'), crr: 0.0032, pt: [0.9, 0.5, 0.8, 0.7], sealant: true },
+    { id: 'road', label: trad('Route standard'), crr: 0.0038, pt: [1, 1, 1, 1], sealant: false },
+    { id: 'training', label: trad('Entraînement / renforcé anti-crevaison'), crr: 0.0048, pt: [0.35, 0.6, 0.5, 0.45], sealant: false },
     { id: 'gravel', label: 'Gravel (35–45 mm)', crr: 0.0055, pt: [0.6, 0.25, 0.2, 0.25], sealant: true },
-    { id: 'mtb', label: 'VTT', crr: 0.0080, pt: [0.5, 0.2, 0.15, 0.15], sealant: true },
-    { id: 'custom', label: 'Personnalisé', crr: null, pt: [1, 1, 1, 1], sealant: false },
+    { id: 'mtb', label: trad('VTT'), crr: 0.0080, pt: [0.5, 0.2, 0.15, 0.15], sealant: true },
+    { id: 'custom', label: trad('Personnalisé'), crr: null, pt: [1, 1, 1, 1], sealant: false },
   ];
   for (const t of TIRES) t.puncture = t.pt[0];
 
   /** Chaussures : part de la puissance transmise (rigidité de la semelle), masse, aérodynamisme. */
   const SHOES = [
-    { id: 'flat', label: 'Baskets et pédales plates', k: 0.97, mass: 0.45, dcda: 0 },
-    { id: 'mtb', label: 'Chaussures VTT / gravel', k: 0.99, mass: 0.15, dcda: 0 },
-    { id: 'road', label: 'Chaussures route', k: 1, mass: 0, dcda: 0 },
-    { id: 'carbon', label: 'Route, semelle carbone', k: 1.005, mass: -0.15, dcda: 0 },
-    { id: 'aero', label: 'Route carbone + couvre-chaussures aéro', k: 1.005, mass: -0.1, dcda: -0.004 },
+    { id: 'flat', label: trad('Baskets et pédales plates'), k: 0.97, mass: 0.45, dcda: 0 },
+    { id: 'mtb', label: trad('Chaussures VTT / gravel'), k: 0.99, mass: 0.15, dcda: 0 },
+    { id: 'road', label: trad('Chaussures route'), k: 1, mass: 0, dcda: 0 },
+    { id: 'carbon', label: trad('Route, semelle carbone'), k: 1.005, mass: -0.15, dcda: 0 },
+    { id: 'aero', label: trad('Route carbone + couvre-chaussures aéro'), k: 1.005, mass: -0.1, dcda: -0.004 },
   ];
 
   /** Rendement de la transmission (pertes chaîne / dérailleurs). */
   const DRIVETRAINS = [
-    { id: 'waxed', label: 'Chaîne cirée, propre', eff: 0.985 },
-    { id: 'clean', label: 'Chaîne lubrifiée, propre', eff: 0.975 },
-    { id: 'average', label: 'Chaîne moyennement entretenue', eff: 0.965 },
-    { id: 'dirty', label: 'Chaîne sale / usée', eff: 0.950 },
-    { id: 'hub', label: 'Moyeu à vitesses intégrées', eff: 0.930 },
-    { id: 'custom', label: 'Personnalisé', eff: null },
+    { id: 'waxed', label: trad('Chaîne cirée, propre'), eff: 0.985 },
+    { id: 'clean', label: trad('Chaîne lubrifiée, propre'), eff: 0.975 },
+    { id: 'average', label: trad('Chaîne moyennement entretenue'), eff: 0.965 },
+    { id: 'dirty', label: trad('Chaîne sale / usée'), eff: 0.950 },
+    { id: 'hub', label: trad('Moyeu à vitesses intégrées'), eff: 0.930 },
+    { id: 'custom', label: trad('Personnalisé'), eff: null },
   ];
 
   /**
@@ -130,17 +130,17 @@
    * w : largeur praticable typique (m) pour le peloton du mode jeu, null = largeur par défaut du parcours (route standard).
    */
   const SURFACES = [
-    { id: 'smooth', label: 'Enrobé neuf, très lisse', f: 0.85, crash: 1, punct: 0.8, terrain: 'road', w: null },
-    { id: 'asphalt', label: 'Asphalte standard', f: 1.0, crash: 1, punct: 1, terrain: 'road', w: null },
-    { id: 'rough', label: 'Asphalte granuleux / dégradé', f: 1.35, crash: 1.2, punct: 1.5, terrain: 'road', w: 4.5 },
-    { id: 'cobbles', label: 'Pavés réguliers', f: 2.2, crash: 2.5, punct: 5, terrain: 'cobbles', w: 4 },
-    { id: 'cobbles_hard', label: 'Pavés difficiles (type Roubaix)', f: 3.5, crash: 3.5, punct: 8, terrain: 'cobbles', w: 3 },
-    { id: 'gravel_hard', label: 'Gravier compact / piste', f: 2.0, crash: 2, punct: 5, terrain: 'gravel', w: 3.5 },
-    { id: 'gravel_loose', label: 'Gravier meuble', f: 3.5, crash: 3, punct: 8, terrain: 'gravel', w: 3 },
-    { id: 'dirt', label: 'Terre / chemin', f: 3.0, crash: 2, punct: 4, terrain: 'offroad', w: 2.5 },
-    { id: 'wet', label: 'Route mouillée', f: 1.15, crash: 3, punct: 1.3, terrain: 'road', w: null },
-    { id: 'grass', label: 'Herbe / sable', f: 6.0, crash: 2, punct: 2.5, terrain: 'offroad', w: 2 },
-    { id: 'custom', label: 'Personnalisé', f: null, crash: 1.5, punct: null, terrain: null, w: null },
+    { id: 'smooth', label: trad('Enrobé neuf, très lisse'), f: 0.85, crash: 1, punct: 0.8, terrain: 'road', w: null },
+    { id: 'asphalt', label: trad('Asphalte standard'), f: 1.0, crash: 1, punct: 1, terrain: 'road', w: null },
+    { id: 'rough', label: trad('Asphalte granuleux / dégradé'), f: 1.35, crash: 1.2, punct: 1.5, terrain: 'road', w: 4.5 },
+    { id: 'cobbles', label: trad('Pavés réguliers'), f: 2.2, crash: 2.5, punct: 5, terrain: 'cobbles', w: 4 },
+    { id: 'cobbles_hard', label: trad('Pavés difficiles (type Roubaix)'), f: 3.5, crash: 3.5, punct: 8, terrain: 'cobbles', w: 3 },
+    { id: 'gravel_hard', label: trad('Gravier compact / piste'), f: 2.0, crash: 2, punct: 5, terrain: 'gravel', w: 3.5 },
+    { id: 'gravel_loose', label: trad('Gravier meuble'), f: 3.5, crash: 3, punct: 8, terrain: 'gravel', w: 3 },
+    { id: 'dirt', label: trad('Terre / chemin'), f: 3.0, crash: 2, punct: 4, terrain: 'offroad', w: 2.5 },
+    { id: 'wet', label: trad('Route mouillée'), f: 1.15, crash: 3, punct: 1.3, terrain: 'road', w: null },
+    { id: 'grass', label: trad('Herbe / sable'), f: 6.0, crash: 2, punct: 2.5, terrain: 'offroad', w: 2 },
+    { id: 'custom', label: trad('Personnalisé'), f: null, crash: 1.5, punct: null, terrain: null, w: null },
   ];
   const ROAD_W = 6;                        // m : largeur par défaut d'une route (hors portions)
   const ROAD_W_MIN = 1.5, ROAD_W_MAX = 20; // m : bornes de la largeur saisie
@@ -253,17 +253,17 @@
     // bras couverts par des manches longues : seules les jambes rasées comptent
     const shaveDcda = clothing.id === 'skinsuit_tt' && shave.id === 'full' ? byId(SHAVE, 'legs').dcda : shave.dcda;
     const parts = [
-      { label: `Cycliste — ${pos.label.toLowerCase()}`, v: aRef * pos.factor },
+      { label: trad`Cycliste — ${pos.label.toLowerCase()}`, v: aRef * pos.factor },
       { label: helmet.label, v: helmet.dcda },
-      { label: `Tenue ${clothing.label.toLowerCase()}`, v: clothing.dcda },
-      { label: `Cadre ${frame.label.toLowerCase()}`, v: frame.dcda },
-      { label: `Roues ${wheels.label.toLowerCase()}`, v: wheels.dcda },
+      { label: trad`Tenue ${clothing.label.toLowerCase()}`, v: clothing.dcda },
+      { label: trad`Cadre ${frame.label.toLowerCase()}`, v: frame.dcda },
+      { label: trad`Roues ${wheels.label.toLowerCase()}`, v: wheels.dcda },
     ];
     if (glasses.dcda) parts.push({ label: glasses.label, v: glasses.dcda });
     if (socks.dcda) parts.push({ label: socks.label, v: socks.dcda });
     if (shaveDcda) parts.push({ label: shave.label, v: shaveDcda });
     if (shoes.dcda) parts.push({ label: shoes.label, v: shoes.dcda });
-    if (Number(bike.cdaAdjust)) parts.push({ label: 'Ajustement manuel', v: Number(bike.cdaAdjust) });
+    if (Number(bike.cdaAdjust)) parts.push({ label: trad('Ajustement manuel'), v: Number(bike.cdaAdjust) });
     const cdaEstimated = Math.max(0.12, parts.reduce((s, p) => s + p.v, 0));
     const cdaOverride = Number(bike.cdaOverride) > 0 ? Number(bike.cdaOverride) : 0;
     const cda = cdaOverride || cdaEstimated;

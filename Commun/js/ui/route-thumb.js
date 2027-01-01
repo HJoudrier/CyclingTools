@@ -123,9 +123,9 @@
       if (!host.isConnected) return;
       badge = document.createElement('button');
       badge.type = 'button'; badge.className = 'gs-tile-fail';
-      badge.textContent = 'Fond de carte indisponible · réessayer';
-      badge.title = (PYR.mapTile.lastError ? PYR.mapTile.lastError + '. ' : '') + 'Le fond de carte (CARTO, OpenStreetMap) n\'a pas pu être chargé : clique pour réessayer.';
-      badge.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); badge.textContent = 'Chargement du fond de carte…'; attempt(true); });
+      badge.textContent = trad('Fond de carte indisponible · réessayer');
+      badge.title = (PYR.mapTile.lastError ? PYR.mapTile.lastError + '. ' : '') + trad('Le fond de carte (CARTO, OpenStreetMap) n\'a pas pu être chargé : clique pour réessayer.');
+      badge.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); badge.textContent = trad('Chargement du fond de carte…'); attempt(true); });
       badge.addEventListener('pointerdown', (e) => e.stopPropagation());
       (host.closest('.gs-route') || host.parentNode || host).appendChild(badge);
     }));

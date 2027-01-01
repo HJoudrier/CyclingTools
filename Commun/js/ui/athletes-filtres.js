@@ -26,21 +26,21 @@
   /** Les critères, pour trier et pour les seuils : nom, valeur d'une ligne (null : inconnue), sens de départ (up : croissant), unité, décimales et pas des curseurs. show : ce que la fiche
    *  n'affiche pas d'elle-même, et qu'elle montre quand on s'en sert. Une note se lit par rapport à la catégorie, comme sur la toile. */
   const SORTS = [
-    { id: 'niveau', name: 'Niveau', of: (o) => { const p = o.fiche.road || o.fiche.track; return p ? p.pro.level : null; } },
-    { id: 'nom', name: 'Nom', up: true, of: (o) => o.name },
-    { id: 'age', name: 'Âge', up: true, of: (o) => ageOf(o.fiche.rider), unit: 'ans', step: 1 },
-    { id: 'poids', name: 'Poids', of: metric('kg'), unit: 'kg', step: 1 },
-    { id: 'wkg', name: 'CP2 en W/kg', of: metric('cpKg'), unit: 'W/kg', dec: 2, step: 0.1 },
-    { id: 'cda', name: 'CP2 en W/CdA', of: metric('cpCda'), unit: 'W/CdA', step: 50 },
+    { id: 'niveau', name: trad('Niveau'), of: (o) => { const p = o.fiche.road || o.fiche.track; return p ? p.pro.level : null; } },
+    { id: 'nom', name: trad('Nom'), up: true, of: (o) => o.name },
+    { id: 'age', name: trad('Âge'), up: true, of: (o) => ageOf(o.fiche.rider), unit: trad('ans'), step: 1 },
+    { id: 'poids', name: trad('Poids'), of: metric('kg'), unit: 'kg', step: 1 },
+    { id: 'wkg', name: trad('CP2 en W/kg'), of: metric('cpKg'), unit: 'W/kg', dec: 2, step: 0.1 },
+    { id: 'cda', name: trad('CP2 en W/CdA'), of: metric('cpCda'), unit: 'W/CdA', step: 50 },
     { id: 'cp', name: 'CP2', of: metric('cp'), unit: 'W', step: 10 },
     { id: 'wprime', name: 'W′', of: metric('wPrime'), unit: 'kJ', dec: 1, step: 0.5 },
     { id: 'pmax', name: 'Pmax', of: metric('pmax'), unit: 'W', step: 50 },
     { id: 'ftp', name: 'FTP', of: metric('ftp'), unit: 'W', step: 10 },
-    { id: 'p5', name: 'Watts sur 5 s', of: metric('p5s'), unit: 'W', step: 50, show: 'sur 5 s' },
-    { id: 'p1', name: 'Watts sur 1 min', of: metric('p1'), unit: 'W', step: 10, show: 'sur 1 min' },
-    { id: 'p300', name: 'W/kg sur 5 min', of: metric('p5Kg'), unit: 'W/kg', dec: 1, step: 0.1, show: 'sur 5 min' },
-    { id: 'categorie', name: 'Catégorie', of: (o) => { const s = scoresOf(o.fiche); return s ? s.division.rho : null; } },
-  ].concat([['climb', 'Grimpeur'], ['sprint', 'Sprint'], ['flat', 'Rouleur'], ['tt', 'Contre-la-montre'], ['stage', 'Étapes'], ['classic', 'Classiques'], ['punch', 'Puncheur']].map(([id, name]) => ({ id, name, note: true, step: 5, of: note(id) })));
+    { id: 'p5', name: trad('Watts sur 5 s'), of: metric('p5s'), unit: 'W', step: 50, show: trad('sur 5 s') },
+    { id: 'p1', name: trad('Watts sur 1 min'), of: metric('p1'), unit: 'W', step: 10, show: trad('sur 1 min') },
+    { id: 'p300', name: trad('W/kg sur 5 min'), of: metric('p5Kg'), unit: 'W/kg', dec: 1, step: 0.1, show: trad('sur 5 min') },
+    { id: 'categorie', name: trad('Catégorie'), of: (o) => { const s = scoresOf(o.fiche); return s ? s.division.rho : null; } },
+  ].concat([['climb', trad('Grimpeur')], ['sprint', 'Sprint'], ['flat', 'Rouleur'], ['tt', trad('Contre-la-montre')], ['stage', trad('Étapes')], ['classic', trad('Classiques')], ['punch', 'Puncheur']].map(([id, name]) => ({ id, name, note: true, step: 5, of: note(id) })));
   const crit = (id) => SORTS.find((x) => x.id === id);
   /** Valeur telle qu'on la lit sur la fiche : un seuil de 6,0 garde celui qui affiche 6,0. */
   const read = (c, o) => { const v = c.of(o); return v === null ? null : Number(v.toFixed(c.dec || 0)); };
@@ -50,13 +50,13 @@
 
   /** Les cases à cocher : une case décochée écarte ceux qui n'ont qu'elle. */
   const GROUPS = [
-    { id: 'sexe', name: 'Sexe', opts: () => [['f', 'Femmes'], ['m', 'Hommes']] },
-    { id: 'discipline', name: 'Discipline', opts: () => [['route', 'Route'], ['vitesse', 'Piste : sprint, keirin'], ['endurance', 'Piste : endurance']] },
-    { id: 'categorie', name: 'Catégorie', opts: () => PYR.riderRadar.DIVISIONS.map((d) => [d.id, division(d)]) },
-    { id: 'profil', name: 'Profil', opts: () => [['grimpeur', 'Grimpeur'], ['puncheur', 'Puncheur'], ['sprinteur', 'Sprinteur'], ['rouleur', 'Rouleur'], ['classiques', 'Classiques'], ['etapes', 'Courses par étapes']] },
+    { id: 'sexe', name: trad('Sexe'), opts: () => [['f', trad('Femmes')], ['m', trad('Hommes')]] },
+    { id: 'discipline', name: 'Discipline', opts: () => [['route', trad('Route')], ['vitesse', trad('Piste : sprint, keirin')], ['endurance', trad('Piste : endurance')]] },
+    { id: 'categorie', name: trad('Catégorie'), opts: () => PYR.riderRadar.DIVISIONS.map((d) => [d.id, division(d)]) },
+    { id: 'profil', name: trad('Profil'), opts: () => [['grimpeur', trad('Grimpeur')], ['puncheur', 'Puncheur'], ['sprinteur', trad('Sprinteur')], ['rouleur', 'Rouleur'], ['classiques', trad('Classiques')], ['etapes', trad('Courses par étapes')]] },
   ];
   const POWERS = ['wkg', 'ftp', 'p5', 'p1', 'p300'], SPANS = ['poids', 'age'];
-  const PROFILE = { climber: 'grimpeur', puncher: 'puncheur', sprinter: 'sprinteur', tt: 'rouleur', domestique: 'rouleur', classic: 'classiques', stage: 'etapes', vitesse: 'sprinteur', finisseur: 'sprinteur rouleur', endurance: 'rouleur',
+  const PROFILE = { climber: 'grimpeur', puncher: 'puncheur', sprinter: 'sprinteur', tt: 'rouleur', domestique: 'rouleur', classic: 'classiques', stage: 'etapes', vitesse: 'sprinteur', finisseur: trad('sprinteur rouleur'), endurance: 'rouleur',
     climb: 'grimpeur', punch: 'puncheur', sprint: 'sprinteur', flat: 'rouleur' };
 
   const blank = () => ({ off: { sexe: [], discipline: [], categorie: [], profil: [] }, min: {}, max: {} });
@@ -95,7 +95,7 @@
       for (let i = 0; i < keys.length; i++) {
         const x = a.v[i], y = b.v[i], none = (x === null) - (y === null);
         if (none) return keys[i].id === 'niveau' ? -none : none;
-        const d = x === null ? 0 : typeof x === 'string' ? x.localeCompare(y, 'fr') : x - y;
+        const d = x === null ? 0 : typeof x === 'string' ? x.localeCompare(y, trad.langue) : x - y;
         if (d) return keys[i].up ? d : -d;
       }
       return 0;
@@ -107,15 +107,15 @@
   function pill(tri, i, change) {
     const { h } = PYR.dom, t = tri[i];
     const way = h('button', { type: 'button', onclick: () => { t.up = !t.up; show(); change(); } });
-    const pick = h('select', { 'aria-label': i ? 'À égalité, trier ensuite par' : 'Trier par', 'data-tri': i, onchange: () => { t.by = pick.value; t.up = !!(crit(t.by) || {}).up; show(); change(); } });
+    const pick = h('select', { 'aria-label': i ? trad('À égalité, trier ensuite par') : trad('Trier par'), 'data-tri': i, onchange: () => { t.by = pick.value; t.up = !!(crit(t.by) || {}).up; show(); change(); } });
     const put = (to, l) => to.append(...l.map((x) => h('option', { value: x.id }, x.name)));
-    if (i) put(pick, [{ id: '', name: 'Rien' }]);
+    if (i) put(pick, [{ id: '', name: trad('Rien') }]);
     put(pick, SORTS.filter((x) => !x.note));
-    const g = h('optgroup', { label: 'Note en' }); put(g, SORTS.filter((x) => x.note)); pick.append(g);
-    const box = h('span', { class: 'filtre tri' }, i ? null : 'Tri', pick, way);
+    const g = h('optgroup', { label: trad('Note en') }); put(g, SORTS.filter((x) => x.note)); pick.append(g);
+    const box = h('span', { class: 'filtre tri' }, i ? null : trad('Tri'), pick, way);
     function show() {
       pick.value = t.by; way.disabled = !t.by; way.textContent = t.up ? '↑' : '↓';
-      way.title = t.up ? 'Croissant' : 'Décroissant'; way.setAttribute('aria-label', `Ordre ${t.up ? 'croissant' : 'décroissant'}, à inverser`);
+      way.title = t.up ? trad('Croissant') : trad('Décroissant'); way.setAttribute('aria-label', trad`Ordre ${t.up ? 'croissant' : trad('décroissant')}, à inverser`);
       box.classList.toggle('mis', i ? !!t.by : t.by !== 'niveau' || t.up);
     }
     show();
@@ -138,7 +138,7 @@
   /** Une page à lire : son titre, son contenu, un bouton pour la fermer. Renvoie la page. */
   function sheet(title, content, done) {
     if (opened()) return;
-    const { h } = PYR.dom, end = h('button', { type: 'button', class: 'voir', onclick: () => box.close() }, 'Fermer');
+    const { h } = PYR.dom, end = h('button', { type: 'button', class: 'voir', onclick: () => box.close() }, trad('Fermer'));
     const box = h('dialog', { class: 'page-filtres lecture', 'aria-labelledby': 'titre-lecture' }, h('header', null, h('h2', { id: 'titre-lecture' }, title)), h('div', { class: 'corps', tabindex: '0' }, content), h('footer', null, end));
     show(box, done);
     end.focus({ preventScroll: true });
@@ -148,18 +148,18 @@
   /** Ouvre la page des filtres. F, tri : l'état, changé sur place ; rows : toutes les lignes de coureurs ; done : à appeler quand elle se ferme. */
   function page({ F, tri, rows, done }) {
     if (opened()) return;
-    const { h, clear: empty } = PYR.dom, body = h('div', { class: 'corps' }), see = h('button', { type: 'button', class: 'voir', onclick: () => box.close() }), wipe = h('button', { type: 'button', class: 'filtre', onclick: () => { clear(F); tri[1].by = ''; paint(); see.focus(); } }, 'Tout effacer');
-    const box = h('dialog', { class: 'page-filtres', 'aria-labelledby': 'titre-filtres' }, h('header', null, h('h2', { id: 'titre-filtres' }, 'Filtres'), wipe), body, h('footer', null, see));
+    const { h, clear: empty } = PYR.dom, body = h('div', { class: 'corps' }), see = h('button', { type: 'button', class: 'voir', onclick: () => box.close() }), wipe = h('button', { type: 'button', class: 'filtre', onclick: () => { clear(F); tri[1].by = ''; paint(); see.focus(); } }, trad('Tout effacer'));
+    const box = h('dialog', { class: 'page-filtres', 'aria-labelledby': 'titre-filtres' }, h('header', null, h('h2', { id: 'titre-filtres' }, trad('Filtres')), wipe), body, h('footer', null, see));
     const count = () => {
       const n = rows.filter((o) => match(o.fiche, F)).length;
-      see.textContent = n ? `Voir ${n} athlète${n > 1 ? 's' : ''}` : 'Aucun athlète : desserre un filtre'; see.classList.toggle('vide', !n);
+      see.textContent = n ? trad`Voir ${n} athlète${n > 1 ? 's' : ''}` : trad('Aucun athlète : desserre un filtre'); see.classList.toggle('vide', !n);
       wipe.disabled = !active(F) && !tri[1].by;
     };
 
     function checks(g) {
       const opts = g.opts(), off = F.off[g.id], all = h('button', { type: 'button', class: 'tout', onclick: () => { const on = off.length > 0; off.length = 0; if (!on) off.push(...opts.map(([v]) => v)); show(); count(); } });
       const marks = opts.map(([v, name]) => { const c = h('input', { type: 'checkbox', 'data-v': v, onchange: () => { const i = off.indexOf(v); if (c.checked && i >= 0) off.splice(i, 1); else if (!c.checked && i < 0) off.push(v); show(); count(); } }); return h('label', null, c, name); });
-      function show() { for (const m of marks) { const c = m.firstChild; c.checked = !off.includes(c.dataset.v); } all.textContent = off.length ? 'Tout cocher' : 'Tout décocher'; }
+      function show() { for (const m of marks) { const c = m.firstChild; c.checked = !off.includes(c.dataset.v); } all.textContent = off.length ? trad('Tout cocher') : trad('Tout décocher'); }
       show();
       return h('fieldset', { 'data-g': g.id }, h('legend', null, g.name), opts.length > 2 ? all : null, h('div', { class: 'cases' }, marks));
     }
@@ -168,7 +168,7 @@
       const c = crit(id), [lo, hi] = bounds(c, rows), out = h('output'), ends = two ? ['min', 'max'] : ['min'];
       const at = (k) => (F[k][id] === undefined ? (k === 'min' ? lo : hi) : F[k][id]);
       const put = (k, v) => { if (v === (k === 'min' ? lo : hi)) delete F[k][id]; else F[k][id] = v; };
-      const bars = ends.map((k) => h('input', { type: 'range', min: lo, max: hi, step: c.step, value: at(k), 'data-s': id + '-' + k, 'aria-label': `${c.name}, ${k === 'min' ? 'au moins' : 'au plus'}`, oninput: (e) => {
+      const bars = ends.map((k) => h('input', { type: 'range', min: lo, max: hi, step: c.step, value: at(k), 'data-s': id + '-' + k, 'aria-label': `${c.name}, ${k === 'min' ? trad('au moins') : trad('au plus')}`, oninput: (e) => {
         const v = Number(e.target.value); put(k, v);
         if (two && k === 'min' && v > at('max')) put('max', v); else if (two && k === 'max' && v < at('min')) put('min', v);
         show(); count();
@@ -176,7 +176,7 @@
       function show() {
         bars.forEach((b, i) => { b.value = at(ends[i]); b.setAttribute('aria-valuetext', say(c, at(ends[i]))); });
         const a = F.min[id] !== undefined, z = F.max[id] !== undefined;
-        out.textContent = a && z ? `${U.fmt(at('min'), c.dec || 0)} à ${say(c, at('max'))}` : a ? `${say(c, at('min'))} ou plus` : z ? `${say(c, at('max'))} ou moins` : 'Tous'; row.classList.toggle('mis', a || z);
+        out.textContent = a && z ? trad`${U.fmt(at('min'), c.dec || 0)} à ${say(c, at('max'))}` : a ? trad`${say(c, at('min'))} ou plus` : z ? trad`${say(c, at('max'))} ou moins` : trad('Tous'); row.classList.toggle('mis', a || z);
       }
       const row = h('div', { class: 'seuil' }, h('span', null, c.name), out, bars);
       show();
@@ -185,9 +185,9 @@
     function paint() {
       empty(body);
       body.append(h('div', null, GROUPS.map(checks)),
-        h('div', null, h('fieldset', null, h('legend', null, 'Notes minimales'), h('p', null, 'Celles de la toile, sur 100, par rapport à la catégorie de l’athlète.'), SORTS.filter((x) => x.note).map((x) => slider(x.id)))),
-        h('div', null, h('fieldset', null, h('legend', null, 'Puissances minimales'), POWERS.map((id) => slider(id))), h('fieldset', null, h('legend', null, 'Gabarit et âge'), SPANS.map((id) => slider(id, true))),
-          h('fieldset', null, h('legend', null, 'À égalité, trier ensuite par'), pill(tri, 1, count))));
+        h('div', null, h('fieldset', null, h('legend', null, trad('Notes minimales')), h('p', null, trad('Celles de la toile, sur 100, par rapport à la catégorie de l’athlète.')), SORTS.filter((x) => x.note).map((x) => slider(x.id)))),
+        h('div', null, h('fieldset', null, h('legend', null, trad('Puissances minimales')), POWERS.map((id) => slider(id))), h('fieldset', null, h('legend', null, trad('Gabarit et âge')), SPANS.map((id) => slider(id, true))),
+          h('fieldset', null, h('legend', null, trad('À égalité, trier ensuite par')), pill(tri, 1, count))));
       count();
     }
     paint();

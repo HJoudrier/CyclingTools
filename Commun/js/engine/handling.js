@@ -188,9 +188,9 @@
 
   /** Aides au pilotage (trajectoire manuelle, réglage game.steerAid). */
   const AIDS = [
-    { id: 'none', label: 'Aucune', help: 'Direction lâchée, le vélo file tout droit ; c\'est toi qui doses l\'angle et les freins' },
-    { id: 'light', label: 'Légère', help: 'Le vélo suit une partie du virage et ne se penche pas au-delà de l\'adhérence ; freiner fort dans un virage fait encore glisser' },
-    { id: 'full', label: 'Complète', help: 'Le vélo suit la route et garde son adhérence ; pris trop vite, un virage te fait quand même sortir de la route' },
+    { id: 'none', label: trad('Aucune'), help: trad('Direction lâchée, le vélo file tout droit ; c\'est toi qui doses l\'angle et les freins') },
+    { id: 'light', label: trad('Légère'), help: trad('Le vélo suit une partie du virage et ne se penche pas au-delà de l\'adhérence ; freiner fort dans un virage fait encore glisser') },
+    { id: 'full', label: trad('Complète'), help: trad('Le vélo suit la route et garde son adhérence ; pris trop vite, un virage te fait quand même sortir de la route') },
   ];
 
   /**
