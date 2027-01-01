@@ -12,7 +12,7 @@ import { Commentary } from './commentary.js';
 import { tyreTone, windTone, freewheelRate, heartTone, mixTargets, micro, overrun, ZONES, clamp } from './audio-dsp.js';
 
 const RATE = 24000, HI = 44100;
-const CKEY = 'pyr.realiste.commentaires';
+const CKEY = 'pyr.realiste.commentaires', TKEY = 'pyr.realiste.entrainement';
 const CALL = { unicorn: 'horse' };      // cri emprunté : la licorne hennit
 
 /** Recettes de la banque, calculées une par une au démarrage (l'image ne se fige pas) : [nom, cadence, fonction]. */
@@ -38,6 +38,9 @@ export class Sound {
     let c = true;
     try { c = localStorage.getItem(CKEY) !== '0'; } catch (e) { /* stockage indisponible */ }
     this.voiceOn = c;
+    let k = true;
+    try { k = localStorage.getItem(TKEY) !== '0'; } catch (e) { /* stockage indisponible */ }
+    this.coachOn = k;
     if (!ctx) this._menu();
   }
 
@@ -53,8 +56,12 @@ export class Sound {
       box.checked = now;
       box.onchange = () => { set(box.checked); try { localStorage.setItem(key, box.checked ? '1' : '0'); } catch (e) { /* stockage indisponible */ } };
     };
-    add('m-voices', 'Commentateurs de la course', CKEY, this.voiceOn, (v) => { this.voiceOn = v; if (!v && this.talk) this.talk.stop(); });
+    add('m-voices', 'Commentateurs de la course', CKEY, this.voiceOn, (v) => { this.voiceOn = v; if (!v && this.talk && !this.talk.coached) this.talk.stop(); });
+    if (this.trains) add('m-coach', 'Voix de l\'entraînement', TKEY, this.coachOn, (v) => { this.coachOn = v; if (!v && this.talk && this.talk.coached) this.talk.stop(); });
   }
+
+  /** Une séance d'entraînement peut se courir dans cette vue. */
+  get trains() { return true; }
 
   /** Les commentateurs de cette vue (ceux de la piste : js/velodrome-sound.js). */
   talker(mx) { return new Commentary(mx); }
@@ -166,7 +173,8 @@ export class Sound {
     /* mixage */
     st.cam = app.director ? app.director.mode : 'chase'; st.effort = effort; st.crowd = this.scape.crowd.x; st.thunder = this.scape.thunderK;
     // pendant le film de l'arrivée, on raconte le film, pas la course une deuxième fois
-    if (this.voiceOn) { if (D && D.film) this.talk.film(D); else this.talk.update(dt, app, this.scape); }
+    const co = D.fr && D.fr.coach;
+    if (co) this.talk.coach(co, this.coachOn); else if (this.talk.coached) { this.talk.coached = false; this.talk.stop(); } else if (this.voiceOn) { if (D && D.film) this.talk.film(D); else this.talk.update(dt, app, this.scape); }
     mx.setBuses(mixTargets(st, this.M)); mx.level(dt, this.talk.speaking);
   }
 

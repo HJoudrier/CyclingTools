@@ -48,7 +48,7 @@ On tutoie. Rien ne doit dire si le joueur est un homme ou une femme (ni « prêt
 - E On va jouer avec la vitesse ! Garde tout pour les sprints, et oublie le reste.
 
 ## debut.col
-- D On va travailler la montagne. Du rythme, de la patience, et les épaules bien relâchées.
+- D Aujourd'hui, on travaille la montagne. Du rythme, de la patience, et les épaules bien relâchées.
 - E On part dans les cols ! Le secret n'a jamais changé : ne pas regarder le sommet trop tôt.
 
 ## debut.course
@@ -349,13 +349,18 @@ On tutoie. Rien ne doit dire si le joueur est un homme ou une femme (ni « prêt
 - D Pas de cible, cette fois. Roule à la sensation, et tâche d'être régulier.
 - E C'est libre ! Fais ce que tu veux. Oui, même cela.
 
+## episode.test
+- D C'est l'heure du test. Pars un peu en dessous de ce que tu voudrais. Tu monteras à mi-parcours.
+- D Aucune cible à suivre, c'est toi qui la fixes. Trouve l'effort que tu peux tenir jusqu'au bout.
+- E À toi ! Ton meilleur effort, du début à la fin. Et souffle bien, surtout au début.
+
 # Pendant la séance
 
-## seance.moitie
+## moitie
 - D La moitié de la séance est faite. Tu es dans les temps.
 - E On est à la moitié ! Le retour est toujours plus court que l'aller, tu sais bien.
 
-## seance.dernier-quart
+## dernier-quart
 - D Dernier quart de la séance. Reste appliqué jusqu'au bout.
 - E Ça sent la fin ! Encore un bon moment à passer, et tu pourras en parler.
 

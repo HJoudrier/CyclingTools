@@ -15,7 +15,7 @@ Tout ce que disent les commentateurs de la Course 3D est ici, et le jeu lit ces 
 | [`culture/`](culture/) | ce que raconte le savant des villes et des régions traversées (un fichier par région) |
 | [`feminin.md`](feminin.md) | les répliques à dire autrement quand ce sont des femmes qui courent |
 | [`coureurs.md`](coureurs.md) | les coureurs du World Tour par leur nom : à l'avant, vainqueurs, et une histoire sur chacun |
-| [`entrainement.md`](entrainement.md) | les encouragements pendant une séance d'entraînement, par deux autres voix. **Pas encore lu par le jeu** |
+| [`entrainement.md`](entrainement.md) | les encouragements pendant une séance d'entraînement, par deux autres voix (quand elles parlent : `Commun/js/jeu/coach-voix.js`) |
 
 Dans `course.md`, l'écart entre l'échappée et le peloton a ses propres situations :
 - `ecart.plus`, `ecart.moins`, `ecart.stable` : l'écart monte, baisse, ne bouge plus ; `ecart.chasse` : l'écart d'un groupe intercalé ;

@@ -288,9 +288,9 @@ test('commentaires : la cabine ne coupe la parole que pour l\'important, oublie 
   assert.ok(seen.length > 5 && seen.length < 55); assert.equal(new Set(seen).size, seen.length, 'aucune phrase d\'ambiance deux fois en un quart d\'heure');
 });
 
-test('commentaires : quatre voix, toutes les clés existent, et chaque réplique a son enregistrement (sinon : tools/voix.py)', async () => {
-  const { SCENES, allLines, valuesOf, loadCulture, loadRiders } = await imp('commentary-lines.js'); await loadCulture(); await loadRiders(); const L = allLines(), dir = path.join(MONDE, 'sons', 'voix');
-  assert.deepEqual([...new Set(L.map((l) => l.voice))].sort(), ['consultante', 'meneur', 'moto', 'savant']);
+test('commentaires : six voix, toutes les clés existent, et chaque réplique a son enregistrement (sinon : tools/voix.py)', async () => {
+  const { SCENES, allLines, valuesOf, loadCulture, loadRiders, loadCoach } = await imp('commentary-lines.js'); await loadCulture(); await loadRiders(); await loadCoach(); const L = allLines(), dir = path.join(MONDE, 'sons', 'voix');
+  assert.deepEqual([...new Set(L.map((l) => l.voice))].sort(), ['consultante', 'directeur', 'equipiere', 'meneur', 'moto', 'savant']);
   assert.deepEqual(fs.readdirSync(dir).sort(), L.map((l) => l.id + '.mp3').sort());
   for (const f of fs.readdirSync(dir)) assert.ok(fs.statSync(path.join(dir, f)).size > 3000, f);
   // clés écrites en toutes lettres dans le lecteur de course
@@ -418,6 +418,18 @@ test('commentaires : l\'ambiance ne baisse que lorsqu\'une voix se fait entendre
   T._say(scene(false)); assert.equal(T.speaking, false); assert.equal(T.busy, true, 'rien d\'autre n\'est choisi en attendant');
   ctx.currentTime += 3; assert.equal(T.speaking, false); await arrive();
   assert.equal(T.speaking, true); ctx.currentTime += 5; assert.equal(T.speaking, false); assert.equal(T.busy, false);
+});
+
+test('voix de l\'entraînement : dans la vue, chaque consigne est dite une fois ; l\'urgente coupe, l\'autre attend, la périmée est oubliée, et la case les fait taire', async () => {
+  const { Commentary } = await imp('commentary.js'), { loadCoach, SCENES } = await imp('commentary-lines.js'); await loadCoach();
+  const { ctx, T, arrive } = stage(Commentary), said = []; const say = T._say.bind(T); T._say = (sc) => { said.push(sc.lines.map((l) => l.id)); return say(sc); };
+  T.coach({ n: 0, keys: [], prio: 0, a: 0 }, true); assert.equal(said.length, 0);
+  const A = { n: 1, keys: ['seance.debut', 'seance.debut.pma'], prio: 80, a: 0 }; T.coach(A, true); await arrive(); T.coach(A, true); ctx.currentTime += 1;
+  assert.equal(said.length, 1); assert.equal(said[0].length, 2, 'deux phrases à la suite, même de la même voix'); assert.ok(SCENES['seance.debut'].some((ex) => ex[0].id === said[0][0]));
+  T.coach({ n: 2, keys: ['seance.milieu'], prio: 51, a: 1 }, true); assert.equal(said.length, 1, 'attend la fin de la phrase');
+  T.coach({ n: 3, keys: [['seance.effort.pma', 'seance.episode.trou']], prio: 64, a: 0 }, true); assert.equal(said.length, 2, 'un nouvel effort n\'attend pas'); await arrive(); ctx.currentTime += 10;
+  T.coach({ n: 4, keys: ['seance.milieu'], prio: 51, a: 8 }, true); T.coach({ n: 5, keys: ['seance.milieu'], prio: 51, a: 0 }, false); assert.equal(said.length, 2);
+  T.coach({ n: 5, keys: ['seance.milieu'], prio: 51, a: 1 }, true); assert.equal(said.length, 3);
 });
 
 test('commentaires : une voix coupée parle jusqu\'à ce que la suivante soit prête ; une phrase arrivée trop tard est oubliée', async () => {

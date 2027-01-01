@@ -200,7 +200,7 @@ test('coureurs : un pistard se choisit pour la route, et celui qui court les deu
   assert.equal(me('piste:harrie-lavreysen').nat, 'NED');
   assert.equal(K.twin('pro:josh-tarling').id, 'piste:joshua-tarling'); assert.equal(K.twin('pro:tadej-pogacar'), null);
   assert.equal(me('pro:lorena-wiebes').piste, 'piste:lorena-wiebes'); assert.equal(me('pro:tadej-pogacar').piste, '');
-  assert.match(read('Commun/js/boot.js'), /world-tour\.js', 'Commun\/js\/engine\/pistards\.js', 'Commun\/js\/jeu\/partie\.js', 'Commun\/js\/jeu\/coach\.js'/, 'la course sur route connaît les pistards');
+  assert.match(read('Commun/js/boot.js'), /world-tour\.js', 'Commun\/js\/engine\/pistards\.js', 'Commun\/js\/jeu\/partie\.js', 'Commun\/js\/jeu\/coach-voix\.js', 'Commun\/js\/jeu\/coach\.js'/, 'la course sur route connaît les pistards');
 });
 
 test('World Tour : les côtes gardent leur nom jusqu\'à la maquette', () => {
