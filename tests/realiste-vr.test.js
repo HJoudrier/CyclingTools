@@ -195,3 +195,26 @@ test('casque : après une carte graphique reprise au passage en VR, la vue se re
   const u = new URL(againUrl('https://x.fr/monde/index.html?pyr')); assert.equal(u.searchParams.get('vr'), '1'); assert.equal(u.searchParams.get('casque'), '1'); assert.ok(u.searchParams.has('pyr'));
   assert.equal(againUrl(u.href), null);
 });
+
+test('casque : pas de mesure de temps de la carte graphique au casque, ni de relecture de celles en cours (blocage connu du navigateur du Quest)', async () => {
+  const { LiteEngine } = await imp('lite.js'), { DynamicResolution } = await imp('post/dynres.js');
+  let asked = 0; const D = new DynamicResolution({ getExtension: () => ({}), createQuery: () => ({}), beginQuery() {}, endQuery() {}, getQueryParameter: () => { asked++; return false; } });
+  D.begin();
+  const E = Object.assign(Object.create(LiteEngine.prototype), { stereo: null, dynres: D, Q: { fps: 45, msaa: 2 }, finalMat: { uniforms: { uFast: {}, uVig: {} } }, _applyScale() {}, _startMultiview() {}, resize() {}, rtScene: { samples: 2, dispose() { this.freed = true; } }, renderer: { setRenderTarget() {} } });
+  E.setStereo({ w: 10, h: 10, px: 100, rate: 72, view: {} });
+  assert.equal(D.blind, true); assert.equal(D.cur, null); D.update(0.014); assert.equal(asked, 0); assert.equal(E.rtScene.samples, 2);
+  E.setStereo(null); assert.equal(D.blind, false);
+  E.setStereo({ w: 10, h: 10, px: 100, rate: 72, view: {}, safe: true }); assert.equal(E.rtScene.samples, 0); assert.ok(E.rtScene.freed);
+  E.setStereo(null); assert.equal(E.rtScene.samples, 2, 'l\'antialiasage revient à l\'écran');
+});
+
+test('casque : le journal dit jusqu\'où le passage en VR est allé ; après un essai qui n\'a rien montré, le suivant est en mode prudent', async () => {
+  const { needSafe, journalText } = await imp('vr-journal.js');
+  assert.equal(needSafe(null), false);
+  assert.equal(needSafe({ steps: [['demande', 0]], drawn: 0 }), false, 'refusé par le joueur : rien n\'a été dessiné');
+  assert.equal(needSafe({ steps: [['première image', 0]], frames: 3, drawn: 1 }), true);
+  assert.equal(needSafe({ frames: 400, drawn: 300, ok: true }), false);
+  assert.equal(needSafe({ frames: 400, drawn: 300, ok: true, safe: true }), true, 'le mode prudent qui marche est gardé');
+  assert.match(journalText({ steps: [['demande', 0], ['session', 1200]], frames: 3, drawn: 1, err: 'panne' }), /session.*1,2 s[\s\S]*panne/);
+  await headset({}, async ({ V, s, frame }) => { await V.enter(); frame(100); assert.equal(V.log.data.frames, 1); assert.ok(s.q.length); V.exit(); assert.ok(V.log.data.steps.some(([n]) => n === 'fin')); });
+});

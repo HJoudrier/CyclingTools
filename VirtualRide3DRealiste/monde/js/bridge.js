@@ -82,7 +82,6 @@ export class Bridge {
     this.me = null;
     this.hudOn = /[?&]hud=1/.test(location.search) || !this.embedded;
     this.soundOn = !this.embedded;
-    this.again = /[?&]casque=1/.test(location.search);         // vue rechargée au passage en VR (js/vr.js, againUrl) : elle y revient dès qu'elle est prête
     this.list = [];
     this.film = null;                                          // le film de l'arrivée, quand il passe
     this.arrival = new Arrival(this.filmRules());
@@ -125,7 +124,6 @@ export class Bridge {
 
   status(extra) {
     const d = this.app.director;
-    if (this.again && this.ready && this.app.vr.supported) { this.again = false; this.armVR(true); }
     this.post(Object.assign({ type: 'status', state: this.ready ? 'ready' : 'building', seed: this.seed, cam: d ? d.index : 0, cams: d ? d.list : [], camId: d ? d.id : '', camLock: !!d && d.hand.locked, camMoved: !!d && d.hand.moved, sound: this.soundOn, playing: this.app.sound.playing, vr: this.app.vr.supported }, extra || {}));
   }
 
@@ -145,7 +143,7 @@ export class Bridge {
     if (m.cmd === 'camera') { if (this.ready) this.app.camera(typeof m.id === 'string' ? m.id : undefined); }
     else if (m.cmd === 'camlock') this.app.lockCamera(m.on);
     else if (m.cmd === 'camreset') this.app.resetCamera();
-    else if (m.cmd === 'vr') { if (this.ready) this.app.vr.enter({ quiet: true }).then((ok) => { if (!ok) this.armVR(true); }); }
+    else if (m.cmd === 'vr') { if (this.ready) this.app.vr.enter({ quiet: true }).then((ok) => { if (!ok) this.app.vr.arm(true); }); }
     else if (m.cmd === 'sound') { this.soundOn = m.on === undefined ? !this.soundOn : !!m.on; this.app.setSound(this.soundOn); }
     else if (m.cmd === 'reroll') { if (this.course && !this.building) this.build(this.course, (this.seed + 7919) % 1000000); }
     else if (m.cmd === 'hud') { this.hudOn = m.on === undefined ? !this.hudOn : !!m.on; $('hud').classList.toggle('hidden', !this.hudOn || !this.ready); }
@@ -435,22 +433,6 @@ export class Bridge {
     const b = new Array(17).fill(0);
     b[0] = bt(R, 4); b[1] = bt(R, 5); b[2] = bt(L, 4); b[3] = bt(L, 5); b[4] = bt(L, 1); b[5] = bt(R, 1); b[6] = bt(L, 0); b[7] = bt(R, 0); b[10] = bt(L, 3); b[11] = bt(R, 3);
     this.post({ type: 'pad', src: 'vr', axes: [ax(L, 2), ax(L, 3), ax(R, 2), ax(R, 3)], buttons: b });
-  }
-
-  /** Carte « Touche ici pour passer dans le casque » : le navigateur ne le lance que d'un geste fait dans cette vue. */
-  armVR(on) {
-    let c = $('casque');
-    if (!c && on) {
-      c = document.createElement('div');
-      c.id = 'casque'; c.className = 'casque';
-      const go = document.createElement('button'), no = document.createElement('button');
-      go.type = no.type = 'button'; go.textContent = 'Touche ici pour passer dans le casque'; no.textContent = 'Annuler';
-      go.addEventListener('click', () => { this.armVR(false); this.app.vr.enter(); });
-      no.addEventListener('click', () => this.armVR(false));
-      c.append(go, no);
-      document.body.appendChild(c);
-    }
-    if (c) c.hidden = !on;
   }
 
   /** Ce que montre le compteur du casque (js/vr.js). */

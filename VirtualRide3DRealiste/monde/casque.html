@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<!-- author : Hugo Joudrier-Faure -->
+<!-- Contrôle du casque : le journal du dernier passage en VR (js/vr-journal.js), et deux essais qui isolent la panne. Rien n'est envoyé. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contrôle du casque VR</title>
+<style>
+  body { margin: 0 auto; padding: 24px; max-width: 760px; font: 18px/1.5 system-ui, sans-serif; background: #14161b; color: #f2efe8; }
+  h1 { font-size: 28px; margin: 0 0 12px; } h2 { font-size: 20px; margin: 28px 0 8px; } p { margin: 0 0 12px; }
+  button, a.b { display: inline-block; box-sizing: border-box; min-height: 52px; padding: 12px 20px; margin: 0 8px 8px 0; border: 0; border-radius: 12px; background: #ff6a13; color: #1b1420; font: 600 18px/1.5 system-ui, sans-serif; text-decoration: none; cursor: pointer; }
+  button.s { background: #2c313b; color: #f2efe8; }
+  :focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  pre { margin: 0 0 12px; padding: 16px; border-radius: 12px; background: #0b0c0f; font: 16px/1.5 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<h1>Contrôle du casque VR</h1>
+<p>Si le casque reste noir, fais les deux essais, puis copie ou photographie le journal.</p>
+<h2>Essai 1 : une couleur</h2>
+<p>Sans le jeu. Tu dois voir du vert, puis du bleu, pendant six secondes.</p>
+<button id="couleur" type="button">Essayer la couleur</button>
+<p id="dit" role="status"></p>
+<h2>Essai 2 : le monde seul</h2>
+<p>La démonstration, sans l'écran de jeu autour. Attends le bouton « Touche ici pour passer dans le casque ».</p>
+<a class="b" href="index.html?vr=1&amp;casque=1&amp;n=8">Ouvrir le monde seul</a>
+<h2>Journal du dernier passage en VR</h2>
+<pre id="journal"></pre>
+<button id="copier" class="s" type="button">Copier le journal</button>
+<button id="effacer" class="s" type="button">Effacer le journal et le mode prudent</button>
+<script type="module">
+import { KEY, readJournal, journalText } from './js/vr-journal.js';
+const $ = (id) => document.getElementById(id), say = (t) => { $('dit').textContent = t; };
+const show = () => { $('journal').textContent = journalText(readJournal()); };
+show();
+window.addEventListener('pageshow', show); document.addEventListener('visibilitychange', show);
+$('copier').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('journal').textContent); $('copier').textContent = 'Journal copié'; } catch (e) { $('copier').textContent = 'Copie refusée : photographie-le'; } });
+$('effacer').addEventListener('click', () => { try { localStorage.removeItem(KEY); } catch (e) { /* stockage indisponible */ } show(); });
+$('couleur').addEventListener('click', async () => {
+  let s = null;
+  try {
+    if (!navigator.xr) throw new Error('ce navigateur n\'a pas de réalité virtuelle');
+    s = await navigator.xr.requestSession('immersive-vr');
+    const gl = document.createElement('canvas').getContext('webgl2', { xrCompatible: true });
+    await gl.makeXRCompatible();
+    const layer = new XRWebGLLayer(s, gl); let n = 0, poses = 0, t0 = 0;
+    s.updateRenderState({ baseLayer: layer });
+    const space = await s.requestReferenceSpace('local');
+    s.addEventListener('end', () => say(`Terminé : ${n} images demandées par le casque, ${poses} avec la position de la tête.`));
+    const draw = (t, f) => {
+      s.requestAnimationFrame(draw);
+      t0 = t0 || t; n++; if (f.getViewerPose(space)) poses++;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
+      if (t - t0 < 3000) gl.clearColor(0.1, 0.6, 0.25, 1); else gl.clearColor(0.1, 0.35, 0.8, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      if (t - t0 > 6000) s.end().catch(() => {});
+    };
+    s.requestAnimationFrame(draw);
+  } catch (e) { if (s) s.end().catch(() => {}); say('Impossible : ' + (e.message || e)); }
+});
+</script>
+</body>
+</html>
