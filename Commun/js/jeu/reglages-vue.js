@@ -1,6 +1,6 @@
 /* author : Hugo Joudrier-Faure */
 /* Wattlas — les réglages du jeu à l'écran : tout ce que règlent les menus de la course se règle aussi ici, avant de partir (reglages.js : une seule valeur pour les deux).
- * Six vues : Affichage (casque VR, plein écran, style, qualité, caméra, éléments à l'écran), Pilotage, Temps, Son, Partie, propre à chaque page, et Données (la place prise sur
+ * Six vues : Affichage (casque VR, langue, plein écran, style, qualité, caméra, éléments à l'écran), Pilotage, Temps, Son, Partie, propre à chaque page, et Données (la place prise sur
  * cet appareil, core/stockage.js ; le cloud : relier Dropbox, mettre à jour, quitter), la même partout. Commun à l'écran de jeu
  * (Jouer/jouer-reglages.js) et à la fenêtre qu'ouvre l'engrenage des autres pages (Commun/js/roue.js). */
 (function (PYR) {
@@ -17,6 +17,12 @@
     partie: ['M5 21V4', 'M5 4h13l-3 4 3 4H5'],
     donnees: ['M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3z', 'M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6', 'M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3'],
   };
+  /** Les drapeaux des langues, dessinés : Windows n'affiche pas ceux des polices. [chemin, couleur, épaisseur du trait (0 : plein)]. */
+  const FLAGS = {
+    fr: [['M0 0h10v20H0z', '#21468b', 0], ['M10 0h10v20H10z', '#fff', 0], ['M20 0h10v20H20z', '#d7263d', 0]],
+    en: [['M0 0h30v20H0z', '#1f2f6b', 0], ['M0 0 30 20M30 0 0 20', '#fff', 4], ['M0 0 30 20M30 0 0 20', '#c8102e', 1.6], ['M15 0v20M0 10h30', '#fff', 6.6], ['M15 0v20M0 10h30', '#c8102e', 4]],
+  };
+  const flag = (l) => D.svg('svg', { viewBox: '0 0 30 20', class: 'drapeau', 'aria-hidden': 'true' }, FLAGS[l].map(([d, c, w]) => D.svg('path', w ? { d, fill: 'none', stroke: c, 'stroke-width': w } : { d, fill: c })));
   const PHONE = '(max-width: 900px), (max-width: 950px) and (max-height: 520px) and (orientation: landscape)';       // le même écran de téléphone que dans la course (hud-piste.js)
   const is = (q) => !!(window.matchMedia && window.matchMedia(q).matches);
 
@@ -32,6 +38,8 @@
       return [
         { sec: 'affichage', id: 'vr', kind: 'choix', name: trad('Casque VR'), value: !!p.vr, off: (v) => v && no && !p.vr, list: [[false, trad('Sans casque')], [true, trad('Avec casque VR')]], set: (v) => x.set({ vr: v }),
           say: no ? trad('Aucun casque ici. Ouvre Wattlas dans le navigateur de ton casque (Meta Quest, par exemple).') : p.vr ? trad`En style ${style}, en vue cycliste ou en poursuite. Au départ, touche « Mettre le casque ».` : trad('La course se joue sur cet écran.') },
+        // son nom dans les deux langues, pour qui ne lit pas celle de la page ; la page se recharge
+        { sec: 'affichage', id: 'langue', kind: 'choix', name: 'Langue · Language', say: '', value: trad.langue, list: trad.langues, dessin: flag, set: (l) => trad.choisir(l) },
         ...full(),
         { sec: 'affichage', id: 'style', kind: 'choix', name: 'Style', say: '', value: p.style, list: Object.keys(P.STYLES).map((k) => [k, P.STYLES[k].name]), set: (v) => x.set({ style: v }) }];
     }
@@ -39,7 +47,7 @@
 
     /* ---------- Données, sur cet appareil (core/stockage.js) ---------- */
 
-    const T = PYR.stockage, M = { got: null, busy: false }, many = (n, mot) => `${n.toLocaleString('fr-FR')} ${mot}${n > 1 ? 's' : ''}`;
+    const T = PYR.stockage, M = { got: null, busy: false }, many = (n, mot) => `${n.toLocaleString(trad.locale)} ${mot}${n > 1 ? 's' : ''}`;
     function device() {
       const m = M.got, wait = trad('Mesure en cours…'), info = (id, name, say, value, lines) => ({ sec: 'donnees', id, kind: 'info', name, say, value, lines });
       const place = !m ? wait : (m.quota ? trad`Le navigateur accorde jusqu’à ${T.size(m.quota)}. ` : '') + (m.kept ? trad('Il n’effacera pas ces données de lui-même.') : m.kept === false ? trad('Il peut effacer ces données si l’appareil manque de place.') : '');
@@ -74,7 +82,7 @@
     function dropbox() {
       const st = PYR.cloud.status(), geste = (id, name, say, verb, act, main) => ({ sec: 'donnees', id, kind: 'geste', name, say, verb, act, main, busy: st.busy });
       if (!st.connected) return [geste('relier', trad('Dropbox n’est pas relié'), st.error || trad('Relie ton compte pour retrouver tes parcours et tes coureurs sur tous tes appareils. Sans lui, ils restent sur celui-ci.'), trad('Relier Dropbox'), () => PYR.cloud.login(x.back && x.back()).catch((e) => x.tell(e.message)), true)];
-      const when = st.lastSync ? trad`Dernière mise à jour : ${new Date(st.lastSync).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}.` : trad('Pas encore mis à jour sur cet appareil.');
+      const when = st.lastSync ? trad`Dernière mise à jour : ${new Date(st.lastSync).toLocaleString(trad.locale, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}.` : trad('Pas encore mis à jour sur cet appareil.');
       const does = !sends() ? trad('Reprend ce qui vient de tes autres appareils.') : editing() ? trad('Envoie ce que tu as changé ici.') : trad('Envoie et reprend ce qui a changé.');
       return [geste('actualiser', trad('Dropbox est relié'), st.busy ? trad('Échange avec ton Dropbox…') : st.error || `${when} ${does}`, trad('Mettre à jour'), update, true),
         geste('quitter', trad('Quitter Dropbox sur cet appareil'), trad('Tes parcours et tes coureurs restent ici et dans ton Dropbox.'), trad('Quitter'), () => { PYR.cloud.logout(); x.render(); }),
@@ -113,7 +121,7 @@
       const many = it.kind === 'cases';
       return h('div', { class: 'reg' + (it.id.startsWith('cas-') ? ' serre' : ''), role: 'group', 'aria-label': it.name }, text, h('div', { class: 'pastilles' + (many ? ' plusieurs' : '') }, it.list.map(([id, name, lit]) => {
         const on = many ? lit : id === it.value, off = !!(it.off && it.off(id));
-        return h('button', { type: 'button', 'data-o': `${it.id}:${id}`, 'aria-pressed': String(on), 'aria-disabled': off ? 'true' : null, onclick: () => { if (off) return; if (many) act(id, !on); else if (!on) act(id); } }, name);
+        return h('button', { type: 'button', 'data-o': `${it.id}:${id}`, 'aria-pressed': String(on), 'aria-disabled': off ? 'true' : null, onclick: () => { if (off) return; if (many) act(id, !on); else if (!on) act(id); } }, it.dessin ? [it.dessin(id), name] : name);
       })));
     }
 

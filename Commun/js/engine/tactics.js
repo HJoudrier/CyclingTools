@@ -1005,9 +1005,9 @@
     const toLine = tac.target !== null && tac.target !== undefined ? Math.max(0, tac.target - r.st.s) : null;
     if (tac.mode === 'attack') {
       if (toLine !== null) return trad`${label} : ${tac.phase === 'surge' ? trad('démarrage !') : trad('tiens bon')} (sommet dans ${Math.round(toLine)} m)`;
-      return `${label} : ${tac.phase === 'surge' ? trad('démarrage !') : trad('tiens bon')} (${Math.max(0, ATTACK_SURGE + ATTACK_HOLD - (t - tac.since))} s)`;
+      return trad`${label} : ${tac.phase === 'surge' ? trad('démarrage !') : trad('tiens bon')} (${Math.max(0, ATTACK_SURGE + ATTACK_HOLD - (t - tac.since))} s)`;
     }
-    if (tac.mode === 'sprint') return toLine !== null ? trad`${label} ! Ligne dans ${Math.round(toLine)} m` : `${label} !`;
+    if (tac.mode === 'sprint') return toLine !== null ? trad`${label} ! Ligne dans ${Math.round(toLine)} m` : trad`${label} !`;
     return label;
   }
 

@@ -274,7 +274,7 @@
         const id = preview && preview.cat === c.id ? preview.id : mounted(c.id);
         return id ? `${c.label.toLowerCase()} ${Cat.get(c.id, id).name}` : null;
       }).filter(Boolean);
-      const opts = Object.assign(T.artOptions(preview), { label: `${PAGES.find((x) => x.id === pg).art} : ${names.join(', ')}` });
+      const opts = Object.assign(T.artOptions(preview), { label: trad`${PAGES.find((x) => x.id === pg).art} : ${names.join(', ')}` });
       for (const b of document.querySelectorAll('[data-shop-view]')) {
         b.setAttribute('aria-pressed', String(b.dataset.shopView === mode));
         if (b.dataset.shopView === '3d') b.disabled = v3.failed;

@@ -6,7 +6,7 @@
   'use strict';
 
   const U = PYR.util, D = PYR.dom, L = PYR.library, Ph = PYR.physics, We = PYR.weather;
-  const ICONS = { 'Beau temps': 'soleil', Canicule: 'chaud', 'Grand vent': 'vent', Pluie: 'pluie', Orage: 'orage', Froid: 'froid' };
+  const ICONS = { [trad('Beau temps')]: 'soleil', [trad('Canicule')]: 'chaud', [trad('Grand vent')]: 'vent', [trad('Pluie')]: 'pluie', [trad('Orage')]: 'orage', [trad('Froid')]: 'froid' };
   const fmt = (x, d) => U.fmt(x, d || 0);
 
   /** Temps de parcours (s) et vent relatif, à puissance constante (85 % de la FTP) ; sans météo (w nul) : air calme à tempC. */
@@ -85,7 +85,7 @@
         M.busy = false;
         useApi({ startAt, snapshot: r.snapshot, utcOffset: r.utcOffset, fetchedAt: Date.now(), fetchedFor: key(startAt) }, 'previsions');
       } catch (e) {
-        M.busy = false; M.bad = /^(Les prévisions|Open-Meteo ne|Pas de|Indique)/.test(e.message || '') ? e.message : trad('Prévisions indisponibles pour l’instant. Vérifie ta connexion, puis réessaie.');
+        M.busy = false; M.bad = /^(Les prévisions|Open-Meteo ne|Pas de|Indique|Forecasts do|Open-Meteo does|No forecast|(First )?[Ss]et the)/.test(e.message || '') ? e.message : trad('Prévisions indisponibles pour l’instant. Vérifie ta connexion, puis réessaie.');
         o.focus('previsions'); H.render();
       }
     }
@@ -120,7 +120,7 @@
       const d = Math.round((r.t - calm.t) / 5) * 5, L0 = r.pts.reduce((a, p) => a + p.len, 0), part = (f) => Math.round(100 * r.pts.reduce((a, p) => a + (f(p.head) ? p.len : 0), 0) / L0), face = part((v) => v > 0.7), dos = part((v) => v < -0.7);
       const big = !snap ? trad('Air calme') : Math.abs(d) < 5 ? trad('Presque rien') : `${d > 0 ? '+' : '−'} ${U.fmtDuration(Math.abs(d))}`;
       return h('section', { class: 'bloc effet', id: 'effet', 'aria-label': trad('Ce que la météo change') }, mapOf(r.pts, snap),
-        h('div', { role: 'status' }, h('strong', null, big), h('p', null, snap ? trad`environ, par rapport à l’air calme à ${fmt(mild())} °C, à puissance égale.` : `${fmt(mild())} °C, ni vent ni pluie : rien ne te pousse, rien ne te retient.`),
+        h('div', { role: 'status' }, h('strong', null, big), h('p', null, snap ? trad`environ, par rapport à l’air calme à ${fmt(mild())} °C, à puissance égale.` : trad`${fmt(mild())} °C, ni vent ni pluie : rien ne te pousse, rien ne te retient.`),
           windOf(snap), face + dos > 0 ? h('p', { class: 'vents' }, h('span', { class: 'face' }, trad`Vent de face ${face} %`), h('span', { class: 'dos' }, trad`Vent de dos ${dos} %`)) : null));
     }
     function preview(k) { const el = document.getElementById('effet'); if (el) el.replaceWith(effect(k)); }
@@ -162,7 +162,7 @@
       const w = wx(), now = sky(), day = dayOf(w) ? w : M.api && dayOf(M.api) ? M.api : null, p = preset(w);
       const tiles = [{ id: 'calme', name: trad('Air calme'), say: trad`Ni vent ni pluie, ${fmt(mild())} °C`, icon: 'calme', on: !now.on && !now.old, act: () => save({ enabled: false }, 'calme') }];
       if (day) tiles.push({ id: 'jour', name: trad('Le jour de la course'), say: trad('Relevée sur le parcours'), icon: 'date', on: now.on && dayOf(w), act: () => useApi(day, 'jour') });
-      for (const [name, k] of We.SKIES) tiles.push({ id: 'ciel-' + name, name, say: `${k.baseT} °C, ${k.baseRain ? `pluie, vent ${k.baseWind.speed} km/h` : `vent ${k.baseWind.speed} km/h`}`, icon: ICONS[name], on: !!w.enabled && p && p[0] === name, act: () => useSky(k, 'ciel-' + name) });
+      for (const [name, k] of We.SKIES) tiles.push({ id: 'ciel-' + name, name, say: `${k.baseT} °C, ${k.baseRain ? trad`pluie, vent ${k.baseWind.speed} km/h` : trad`vent ${k.baseWind.speed} km/h`}`, icon: ICONS[name], on: !!w.enabled && p && p[0] === name, act: () => useSky(k, 'ciel-' + name) });
       const fx = effect(M.draft), list = [h('div', { class: 'ciels' }, tiles.map(tile)), forecastBox(), handBox()];
       return { title: trad('La météo'), kind: 'meteo', extra: o.low() ? null : fx, list: o.low() ? [fx, ...list] : list };
     }

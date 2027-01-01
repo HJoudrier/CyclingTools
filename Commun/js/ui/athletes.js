@@ -67,7 +67,7 @@
 
   const initials = (n) => String(n || '?').split(/\s+/).filter(Boolean).map((w) => w[0]).slice(-2).join('').toUpperCase();
   const plain = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const bare = (name) => String(name || '').replace(/( · )?projet en cours$/, '').trim();
+  const bare = (name) => String(name || '').replace(/( · )?(?:projet en cours|current project)$/, '').trim();
   /** Couleur du pays derrière ses trois lettres blanches : la première qui n'est pas trop claire. */
   const flag = (nat) => PYR.pistards.NATIONS[nat].slice(1, 4).find((c) => { const v = parseInt(c.slice(1), 16); return 0.3 * (v >> 16) + 0.59 * (v >> 8 & 255) + 0.11 * (v & 255) < 165; }) || '#3a3357';
 

@@ -30,7 +30,7 @@
     const st = PYR.cloud.status(), c = C.state;
     box.classList.toggle('is-error', !!c.error);
     const n = (k) => c.lib[L.KINDS[k].list].length;
-    const when = c.pulledAt ? new Date(c.pulledAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '';
+    const when = c.pulledAt ? new Date(c.pulledAt).toLocaleString(trad.locale, { dateStyle: 'short', timeStyle: 'short' }) : '';
     let txt;
     if (c.busy) txt = h('span', null, trad('Échange avec ton Dropbox…'));
     else if (c.error) txt = h('span', null, h('b', null, trad('Dropbox : ')), c.error);
@@ -54,7 +54,7 @@
 
   /* ---------- 1. parcours ---------- */
 
-  const fmt = (x, d) => (Math.round(x * Math.pow(10, d || 0)) / Math.pow(10, d || 0)).toLocaleString('fr-FR');
+  const fmt = (x, d) => (Math.round(x * Math.pow(10, d || 0)) / Math.pow(10, d || 0)).toLocaleString(trad.locale);
 
   /** Écran de jeu : c'est là qu'on choisit le parcours et le coureur de la partie. */
   /** Le parcours ou le coureur de la partie, en une ligne ; « Changer » ouvre l'écran de jeu sur ce choix (Jouer/index.html?ouvre=…). */

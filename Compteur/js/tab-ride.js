@@ -255,7 +255,7 @@
     V.formRefRow.hidden = true;
     const plan = page('sobre',
       bloc(null, V.planStats, V.planLine, V.planWarn, h('div', { class: 'rd-btns' }, V.planBtn, V.perfBtn), V.planProg),
-      bloc(trad('Ta forme du jour'), h('p', { class: 'rd-note' }, trad('100 % : tout ce dont ton profil te dit capable. Baisse-la pour garder de la marge.')), rowEl(trad('Part de mes capacités'), h('span', { class: 'rd-inline' }, V.margin, ' %')), V.formRefRow),
+      bloc(trad('Ta forme du jour'), h('p', { class: 'rd-note' }, trad('100 % : tout ce dont ton profil te dit capable. Baisse-la pour garder de la marge.')), rowEl(trad('Part de mes capacités'), h('span', { class: 'rd-inline' }, V.margin, trad(' %'))), V.formRefRow),
       V.segDetails, linkTo(trad('Régler la stratégie au détail'), 'PaceYourRide/pacing.html'));
 
     // ---------- défi contre des coureurs virtuels : réglages du mode jeu (nombre, niveau) et points de passage du parcours
@@ -337,7 +337,7 @@
 
   const Kit = PYR.gearKit;
   const initials = (n) => String(n || '?').split(/\s+/).filter(Boolean).map((w) => w[0]).slice(-2).join('').toUpperCase();
-  const bare = (n) => String(n || '').replace(/( · )?projet en cours$/, '').trim();
+  const bare = (n) => String(n || '').replace(/( · )?(?:projet en cours|current project)$/, '').trim();
   const many = (n, one) => `${n} ${one}${n > 1 ? 's' : ''}`;
   const planState = () => {
     const plan = run.plan, p = store.profile, info = store.state.ride.planInfo;
@@ -376,7 +376,7 @@
     },
     capteurs() {
       const pw = Sx.power.state === 'on', demo = demoOn();
-      return { label: trad('Capteurs'), name: demo ? trad('Mode démo') : run.gpsOn ? run.lastFix ? 'GPS actif' : 'GPS : recherche…' : trad('GPS coupé'), say: demo ? trad('Rien n’est mesuré') : pw ? Sx.power.name || trad('Puissance connectée') : trad('Puissance estimée'), icon: 'capteur', todo: !demo && !run.gpsOn };
+      return { label: trad('Capteurs'), name: demo ? trad('Mode démo') : run.gpsOn ? run.lastFix ? trad('GPS actif') : trad('GPS : recherche…') : trad('GPS coupé'), say: demo ? trad('Rien n’est mesuré') : pw ? Sx.power.name || trad('Puissance connectée') : trad('Puissance estimée'), icon: 'capteur', todo: !demo && !run.gpsOn };
     },
     defi() { const on = !!cfg().mixed, n = botCount(); return { label: trad('Défi'), name: on ? many(n, trad('adversaire')) : trad('Sans adversaire'), say: on ? trad('Virtuels, sur ta route') : trad('Coureurs virtuels'), icon: 'defi', libre: !on }; },
     partie() { const on = inGame(); return { label: trad('Partie en direct'), name: on ? trad('Partie rejointe') : trad('Tu roules seul'), say: on ? trad('Départ avec les autres') : trad('Avec d’autres joueurs'), icon: 'partie', libre: !on }; },
@@ -393,7 +393,7 @@
     if (!p) return { label: trad('Choisir un parcours'), hint: trad('Il en faut un pour calculer ton plan et te guider.'), run: () => V.R.open('parcours') };
     if (run.busy) return { label: trad('Calcul du plan…'), hint: trad('Quelques secondes.'), off: true, run() {} };
     if (state === 'none' || state === 'autre') return { label: trad('Calculer le plan'), hint: state === 'autre' ? trad('Le plan enregistré est celui d’un autre parcours.') : trad('La puissance à tenir du départ à l’arrivée.'), run: () => computePlan() };
-    if (!demo && !run.gpsOn && !run.lastFix) return { label: trad('Activer le GPS'), hint: run.gpsErr ? `GPS : ${run.gpsErr}.` : trad('Il te situe sur le parcours.'), run: () => toggleGps(), alt: { label: trad('Essayer en démo'), run: () => setDemo(true) } };
+    if (!demo && !run.gpsOn && !run.lastFix) return { label: trad('Activer le GPS'), hint: run.gpsErr ? trad`GPS : ${run.gpsErr}.` : trad('Il te situe sur le parcours.'), run: () => toggleGps(), alt: { label: trad('Essayer en démo'), run: () => setDemo(true) } };
     const old = state === 'vieux' ? trad('Le plan date d’avant tes derniers changements. ') : '';
     return { label: trad('Démarrer la sortie'), run: () => startLive(), alt: old ? { label: trad('Recalculer le plan'), run: () => computePlan() } : demo ? { label: trad('Quitter la démo'), run: () => setDemo(false) } : null,
       hint: old || (demo ? (run.replayAct ? trad`Démo : la sortie « ${run.replayName} » est rejouée.` : trad('Démo : un cycliste simulé suit la consigne.'))
@@ -459,7 +459,7 @@
 
   function renderCloud() {
     const st = PYR.cloud.status(), c = LC.state, n = (k) => c.lib[PYR.library.KINDS[k].list].length;
-    const when = c.pulledAt ? new Date(c.pulledAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '';
+    const when = c.pulledAt ? new Date(c.pulledAt).toLocaleString(trad.locale, { dateStyle: 'short', timeStyle: 'short' }) : '';
     setTxt(V.cloudLine, run.cloudBusy ? trad('Échange avec Dropbox…') : run.cloudMsg ? run.cloudMsg
       : !st.connected ? trad('Relie Dropbox pour retrouver ici les parcours et les athlètes de tes autres appareils.')
         : trad`Dropbox connecté · ${n('route')} parcours, ${n('athlete')} athlète${n('athlete') > 1 ? 's' : ''}${when ? trad(' · lu le ') + when : ''}`);
@@ -795,7 +795,7 @@
       rowEl(trad('Sans capteur : part de l\'altitude mesurée'), h('span', { class: 'rd-inline' }, numEl(Math.round(cfg().altAlpha * 100), 0, 100, 10, (v) => {
         store.set('ride.cfg.altAlpha', v / 100);
         if (on.alpha) on.alpha(v / 100);
-      }), ' %')),
+      }), trad(' %'))),
       h('p', { class: 'rd-note' }, trad('Sans capteur, la puissance est estimée d\'après la vitesse, la météo et la pente. Cette part de la dénivelée vient des altitudes mesurées par le GPS (bruitées), le reste de l\'altitude corrigée du parcours. 0 % : le parcours seul.')));
     const P = {
       gps: rowEl('GPS', gpsBtn, gpsSt),
@@ -826,7 +826,7 @@
           else {
             const age = (now - l.ts) / 1000, v = l.v;
             t += Number.isFinite(v.w) ? ` · ${Math.round(v.w)} W` : trad(' · pas de puissance dans ce profil');
-            if (Number.isFinite(v.cad) && v.cad > 0) t += ` · ${Math.round(v.cad)} tr/min`;
+            if (Number.isFinite(v.cad) && v.cad > 0) t += trad` · ${Math.round(v.cad)} tr/min`;
             t += age > 4 ? trad` · silencieux depuis ${Math.round(age)} s` : '';
           }
         } else if (Pw.error) t += ' · ' + Pw.error;
@@ -865,7 +865,7 @@
     V.segTable.append(h('thead', null, h('tr', null, ...['N°', 'Km', trad('Puissance'), trad('Pente'), trad('Durée')].map((x) => h('th', null, x)))));
     const body = h('tbody');
     R.segments(plan, course).forEach((g, i) => body.append(h('tr', null, h('td', null, i + 1), h('td', null, `${km(g.a)} → ${km(g.b)}`),
-      h('td', null, `${Math.round(g.P / 5) * 5} W`), h('td', null, `${U.fmt(g.grade * 100, 1)} %`), h('td', null, hmm(g.t1 - g.t0)))));
+      h('td', null, `${Math.round(g.P / 5) * 5} W`), h('td', null, trad`${U.fmt(g.grade * 100, 1)} %`), h('td', null, hmm(g.t1 - g.t0)))));
     V.segTable.append(body);
   }
 
@@ -1082,7 +1082,7 @@
     const Cl = PYR.classif, CV = PYR.classifView;
     for (const e of PYR.rideMixed.update(m, sess, MIX_BUDGET_MS)) {
       const gap = e.gap > 0.05 ? ` (${CV.gapText(e.gap)})` : e.gap < -0.05 ? trad` (${U.fmt(-e.gap, 0)} s d'avance)` : '';
-      notify('info', `${Cl.shortLabel(e.point, m.cps)} : ${CV.ordinal(e.rank)}${gap}${e.pts ? ' · ' + CV.pts(e.pts) : ''}`, true);
+      notify('info', trad`${Cl.shortLabel(e.point, m.cps)} : ${CV.ordinal(e.rank)}${gap}${e.pts ? ' · ' + CV.pts(e.pts) : ''}`, true);
     }
   }
 
@@ -1574,7 +1574,7 @@
 
   function renderHead(g) {
     const sess = run.sess;
-    const sensor = (el, ok, say) => { setAttr(el, 'data-ok', ok); el._say = `${el._name} : ${say}`; };
+    const sensor = (el, ok, say) => { setAttr(el, 'data-ok', ok); el._say = trad`${el._name} : ${say}`; };
     sensor(V.chGps, g.offCourse ? 'off' : g.gpsLost ? 'no' : run.demo || run.lastFix ? 'yes' : 'no', g.offCourse ? trad('hors du tracé') : g.gpsLost || !(run.demo || run.lastFix) ? trad('pas de signal') : trad('reçu'));
     sensor(V.chPwr, run.demo || run.powerOn ? 'yes' : g.powerEstimated ? 'est' : 'no', run.demo || run.powerOn ? trad('mesurée') : g.powerEstimated ? trad('estimée') : trad('aucune'));
     const hrIn = run.hrOn || (run.demo && run.demo.replay && sess.hr > 0);
@@ -1619,7 +1619,7 @@
     // plage affichée : la cible ± 30 % (roue libre : 0 à 150 W) ; la bande est le tube de la consigne
     const lo = coast ? 0 : Math.floor(tg * 0.7 / 10) * 10, hi = coast ? 150 : Math.ceil(tg * 1.3 / 10) * 10;
     const bLo = coast ? 0 : g.band[0], bHi = coast ? 40 : g.band[1], p = g.p3;
-    const zone = (g.zonePct === null ? '–' : Math.round(g.zonePct * 100) + ' %') + trad(' dans la cible') + (g.cad > 0 ? ` · ${Math.round(g.cad)} tr/min` : '');
+    const zone = (g.zonePct === null ? '–' : Math.round(g.zonePct * 100) + trad(' %')) + trad(' dans la cible') + (g.cad > 0 ? trad` · ${Math.round(g.cad)} tr/min` : '');
     const tgtTxt = coast ? trad('Roue libre') : tg + '';
     if (!dial) {
       const f = (x) => U.clamp((x - lo) / (hi - lo), 0, 1) * 100;
@@ -1692,7 +1692,7 @@
     // W′ et puissance critique du moment
     V.rW.fill.style.width = pct(g.wbalFrac) + '%';
     V.rW.tick.hidden = false; V.rW.tick.style.left = pct(g.wbalPlanFrac) + '%';
-    setTxt(V.rW.val, signed(g.wbalFrac) + ' %'); setTxt(V.rW.sub, trad`plan ${signed(g.wbalPlanFrac)} %`);
+    setTxt(V.rW.val, signed(g.wbalFrac) + trad(' %')); setTxt(V.rW.sub, trad`plan ${signed(g.wbalPlanFrac)} %`);
     setAttr(V.rW.el, 'data-lvl', g.wbalFrac < 0 ? 'neg' : g.wbalFrac < 0.15 ? 'low' : g.wbalFrac < 0.4 ? 'mid' : 'ok');
     const te = g.tenable;
     setTxt(V.tenable, te && Number.isFinite(te.t) ? trad`À ${Math.round(g.p3)} W, tu tiens encore ${hmm(te.t)}${te.by === 'wprime' ? ' (W′)' : trad(' (courbe record)')}` : g.p3 > 20 ? trad`À ${Math.round(g.p3)} W, tu peux tenir jusqu'à l'arrivée` : '');
@@ -1711,7 +1711,7 @@
     }
     // glycogène et hydratation : valeurs du moment dans la légende du graphique
     const tb = g.timeToBonk;
-    setTxt(V.lgG, trad`Glycogène ${pct(g.energy)} % · ${g.bonk ? trad('fringale !') : tb < 5400 ? trad`fringale dans ${hmm(tb)}` : `${g.trend >= 0 ? '+' : '−'}${U.fmt(Math.abs(g.trend) * 100, 0)} %/h`}`);
+    setTxt(V.lgG, trad`Glycogène ${pct(g.energy)} % · ${g.bonk ? trad('fringale !') : tb < 5400 ? trad`fringale dans ${hmm(tb)}` : trad`${g.trend >= 0 ? '+' : '−'}${U.fmt(Math.abs(g.trend) * 100, 0)} %/h`}`);
     const sp = gs && gs.split;
     setAttr(V.lgG.parentNode, 'title', (sp ? trad`Muscles ${pct(sp.muscle)} %, foie ${pct(sp.liver)} %. ` : '')
       + (gs && gs.gut > 1 ? trad`Glucides avalés pas encore absorbés : ${Math.round(gs.gut)} g (absorption ${Math.round(gs.absorbing)} g/h).` : ''));
@@ -1721,10 +1721,10 @@
     if (ph) {
       V.rT.fill.style.width = pct((ph.Tc - 37) / 3) + '%';
       setTxt(V.rT.val, U.fmt(ph.Tc, 1) + ' °C');
-      setTxt(V.rT.sub, ph.critical ? trad('trop chaud !') : ph.hot ? trad('ralentis, bois') : `sueur ${U.fmt(ph.SR, 1)} L/h`);
+      setTxt(V.rT.sub, ph.critical ? trad('trop chaud !') : ph.hot ? trad('ralentis, bois') : trad`sueur ${U.fmt(ph.SR, 1)} L/h`);
       setAttr(V.rT.el, 'data-lvl', ph.Tc >= 39.5 ? 'low' : ph.Tc >= 38.8 ? 'mid' : 'ok');
       setAttr(V.rT.el, 'title', (hf ? trad('Température centrale du modèle, recalée sur la fréquence cardiaque mesurée (filtre de Kalman)') : trad('Température centrale prévue par le modèle (sans ceinture cardio, rien ne la recale)'))
-        + ` ; sueur ${U.fmt(ph.SR, 1)} L/h.`);
+        + trad` ; sueur ${U.fmt(ph.SR, 1)} L/h.`);
     }
     // statistiques de la sortie
     const st = updateStats(sess), n = sess.t;
@@ -1768,7 +1768,7 @@
       if (!x) { setAttr(it.el, 'data-state', 'off'); setTxt(it.txt, trad('plus utile avant l\'arrivée')); return; }
       const st = x.inS <= 0 ? (x.urgent ? 'urgent' : 'due') : x.inS < 120 ? 'soon' : 'later';
       setAttr(it.el, 'data-state', x.deferred ? 'soon' : st);
-      setTxt(it.txt, x.empty ? trad('plus rien dans les poches') : x.deferred ? trad('après cet effort') : x.inS <= 0 ? (x.urgent ? trad('maintenant !') : trad`maintenant${noun ? ' : ' + noun : ''}`) : trad`dans ${hmm(x.inS)}${noun ? ' · ' + noun : ''}`);
+      setTxt(it.txt, x.empty ? trad('plus rien dans les poches') : x.deferred ? trad('après cet effort') : x.inS <= 0 ? (x.urgent ? trad('maintenant !') : trad`maintenant${noun ? trad(' : ') + noun : ''}`) : trad`dans ${hmm(x.inS)}${noun ? ' · ' + noun : ''}`);
     };
     const lbl = (k) => (k === 'gel' ? trad('un gel') : k === 'bar' ? trad('une barre') : '');
     show(V.nEat, r && r.eat, r && r.eat && !r.eat.empty ? lbl(r.eat.kind) : '');
@@ -1954,8 +1954,8 @@
       const last = fc.s.length - 1;
       ctx.font = '800 12px "Sofia Sans", system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
       const yG = Y(fc.G[last]), yH = Y(fc.hyd[last]), lab = (y, other) => Math.max(top + 12, Math.abs(y - other) < 13 && y <= other ? Math.min(y, other - 13) : y - 3);
-      ctx.fillStyle = col.gly; ctx.fillText(Math.round(fc.G[last] * 100) + ' %', w - right - 2, lab(yG, yH));
-      ctx.fillStyle = col.low; ctx.fillText(Math.round(fc.hyd[last] * 100) + ' %', w - right - 2, lab(yH, yG));
+      ctx.fillStyle = col.gly; ctx.fillText(Math.round(fc.G[last] * 100) + trad(' %'), w - right - 2, lab(yG, yH));
+      ctx.fillStyle = col.low; ctx.fillText(Math.round(fc.hyd[last] * 100) + trad(' %'), w - right - 2, lab(yH, yG));
     }
     // maintenant
     const x = X(g.s);
@@ -2397,7 +2397,7 @@
           });
           m.disabled = store.state.perf.formRef === 'form';                 // W′bal suit le profil ajusté au départ : la forme est figée pendant la sortie
           return m;
-        })(), ' %')),
+        })(), trad(' %'))),
         h('p', { class: 'rd-note' }, store.state.perf.formRef === 'form'
           ? trad('W′bal suit le profil ajusté à la forme du départ : pour la changer en cours de sortie, choisis le profil de l\'athlète à 100 % dans la préparation.')
           : trad('Changer la forme recalcule aussitôt le plan du reste du parcours ; W′bal reste lu sur le profil de l\'athlète à 100 %.')),
@@ -2501,7 +2501,7 @@
     const d = readSaved();
     const on = !!(d && d.session && !d.demo && run.mode === 'prep');
     V.R.notice(on ? V.resume : null);
-    if (on) setTxt(V.resumeTxt, trad`Interrompue à ${hmm(d.session.t)} (${km(d.session.S[0] !== undefined ? d.session.S.reduce((a, b) => a + b, 0) / 10 : 0)} km), enregistrée à ${new Date(d.savedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}.`);
+    if (on) setTxt(V.resumeTxt, trad`Interrompue à ${hmm(d.session.t)} (${km(d.session.S[0] !== undefined ? d.session.S.reduce((a, b) => a + b, 0) / 10 : 0)} km), enregistrée à ${new Date(d.savedAt).toLocaleTimeString(trad.locale, { hour: '2-digit', minute: '2-digit' })}.`);
   }
 
   function resumeSession() {
@@ -2604,18 +2604,18 @@
         tile(trad('Temps'), hmm(n)), tile('Distance', km(sess.s) + ' km'),
         tile(trad('Plan de départ'), plan0 ? hmm(plan0.tFinish) : '–'), tile(trad('Écart'), plan0 && done ? U.fmtDelta(n - plan0.tFinish) : '–'),
         tile(trad('Puissance moy.'), n ? Math.round(work / n) + ' W' : '–'), tile(trad('Puissance norm.'), np ? Math.round(np) + ' W' : '–'),
-        tile(trad('W′ minimal'), Math.round(wmin / sess.athlete.w0 * 100) + ' %'), tile(trad('Glycogène final'), g ? Math.round(g.energy * 100) + ' %' : '–'),
+        tile(trad('W′ minimal'), Math.round(wmin / sess.athlete.w0 * 100) + trad(' %')), tile(trad('Glycogène final'), g ? Math.round(g.energy * 100) + trad(' %') : '–'),
         tile(trad('Recalculs'), Math.max(0, sess.planLog.length - 1) + ''), tile(trad('Prises'), sess.intakes.length + ''),
         ...(g && g.fuelStatus && g.fuelStatus.phys ? [
           tile(trad('Temp. centrale max'), U.fmt(g.fuelStatus.phys.maxTc, 1) + ' °C'), tile(trad('Glycémie min.'), U.fmt(g.fuelStatus.phys.minGlu, 1) + ' mmol/L'),
           tile(trad('Sueur'), U.fmt(g.fuelStatus.phys.sweatL, 1) + ' L'), tile(trad('Glucides brûlés'), Math.round(g.fuelStatus.phys.choTot) + ' g'),
-          tile('PC effective finale', Math.round(g.fuelStatus.phys.cpK * 100) + ' %'),
+          tile('PC effective finale', Math.round(g.fuelStatus.phys.cpK * 100) + trad(' %')),
           // recalage par la FC : FC de repos et max apprises, à reporter dans la carte athlète (page Athlète) si elles se confirment
           ...(g.fuelStatus.phys.hrFit && g.fuelStatus.phys.hrFit.n >= 600 ? [tile(trad('FC repos / max recalées'), `${Math.round(g.fuelStatus.phys.hrFit.HRrest)} / ${Math.round(g.fuelStatus.phys.hrFit.HRmax)} bpm`)] : [])] : [])),
       h('h4', null, trad('Enregistrer l\'activité')),
       h('p', { class: 'rd-note' }, trad('Un point par seconde : position, altitude, distance, vitesse, puissance, cardio, cadence, W′bal et glycogène dépensé (cardio et cadence s\'ils étaient mesurés).')),
       h('div', { class: 'rd-btns' }, ...PYR.activityExport.FORMATS.map((fm, i) => h('button', { class: 'btn' + (i === 0 ? ' primary' : ''), type: 'button', title: fm.hint, onclick: () => exportActivity(fm.id) }, fm.label))),
-      h('ul', { class: 'rd-export-hints' }, ...PYR.activityExport.FORMATS.map((fm) => h('li', null, h('strong', null, fm.label), ' : ' + fm.hint))),
+      h('ul', { class: 'rd-export-hints' }, ...PYR.activityExport.FORMATS.map((fm) => h('li', null, h('strong', null, fm.label), trad(' : ') + fm.hint))),
       h('div', { class: 'rd-btns' },
         h('button', { class: 'btn', type: 'button', onclick: () => newRide() }, trad('Nouvelle sortie')))));
     V.doneMix = h('div', { class: 'rd-card rd-done-mix', hidden: !run.mix }, h('p', { class: 'rd-note' }, trad('Calcul des arrivées des coureurs virtuels…')));
@@ -2628,7 +2628,7 @@
     if (!sess) return;
     if (sess.t < 2) { D.toast(trad('Sortie trop courte pour être enregistrée.'), 'error'); return; }
     try {
-      const out = PYR.activityExport.build(sess, id, trad`Sortie du ${new Date(sess.startMs).toLocaleDateString('fr-FR')}`);
+      const out = PYR.activityExport.build(sess, id, trad`Sortie du ${new Date(sess.startMs).toLocaleDateString(trad.locale)}`);
       D.download(out.filename, new Blob([out.data], { type: out.mime }), out.mime);
     } catch (e) {
       console.error(e);

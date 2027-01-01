@@ -164,8 +164,8 @@
     const l = readLibrary(), src = itemOf(it.id);
     if (!src) return;
     const taken = new Set(l.athletes.map((a) => a.name.toLowerCase()));
-    let name = `${it.name} (copie)`;
-    for (let k = 2; taken.has(name.toLowerCase()); k++) name = `${it.name} (copie ${k})`;
+    let name = trad`${it.name} (copie)`;
+    for (let k = 2; taken.has(name.toLowerCase()); k++) name = trad`${it.name} (copie ${k})`;
     const data = JSON.parse(JSON.stringify(src.data));
     if (data.rider) data.rider.name = name.slice(0, 30);
     const added = L.add(l, 'athlete', name, data);

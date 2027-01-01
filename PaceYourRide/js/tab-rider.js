@@ -149,7 +149,7 @@
         if (!f) return;
         try {
           const obj = JSON.parse(await D.readFile(f));
-          const who = obj && obj.rider && typeof obj.rider.name === 'string' && obj.rider.name ? ` « ${obj.rider.name.slice(0, 30)} »` : '';
+          const who = obj && obj.rider && typeof obj.rider.name === 'string' && obj.rider.name ? trad` « ${obj.rider.name.slice(0, 30)} »` : '';
           if (!(obj && obj.rider && typeof obj.rider === 'object')) throw new Error(trad('Fichier d\'athlète invalide'));
           if (!confirm(trad`Charger l'athlète${who} ? Il remplace l'athlète actuel (le parcours et le vélo sont conservés).`)) return;
           store.importRider(obj);
@@ -201,7 +201,7 @@
         const inp = $('#r-' + k);
         inp.placeholder = U.fmt(est, dec);
         inp.classList.toggle('estimated', src !== 'saisie');
-        $(`#r-${k}-src`).textContent = src === 'saisie' ? 'saisie' : trad`estimée : ${U.fmt(est, dec)}`;
+        $(`#r-${k}-src`).textContent = src === 'saisie' ? trad('saisie') : trad`estimée : ${U.fmt(est, dec)}`;
       });
       // catégorie et toile d'araignée de l'athlète, à l'échelle de sa catégorie
       const rs = PYR.riderRadar.scores(r);
@@ -219,7 +219,7 @@
         const inp = $('#r-' + id);
         inp.placeholder = U.fmt(bc.est[k], 3);
         inp.classList.toggle('estimated', bc.src[k] !== 'saisie');
-        $(`#r-${id}-src`).textContent = bc.src[k] === 'saisie' ? 'saisi' : trad`estimé : ${U.fmt(bc.est[k], 3)}`;
+        $(`#r-${id}-src`).textContent = bc.src[k] === 'saisie' ? trad('saisi') : trad`estimé : ${U.fmt(bc.est[k], 3)}`;
       });
       // note du modèle
       const note = $('#rider-model-note');
@@ -234,7 +234,7 @@
       if (model(300) < ath.mmp(300) * 0.9) warn.push(trad('le modèle CP1/CP2/W′/Pmax sous-estime nettement ton record 5 min'));
       if (ath.ftp > ath.mmp(1200)) warn.push(trad('ta FTP dépasse ton record 20 min'));
       note.classList.toggle('warn', warn.length > 0);
-      if (warn.length) note.appendChild(h('div', null, trad('À vérifier : ') + warn.join(' ; ') + trad('. La simulation retient toujours la contrainte la plus stricte.')));
+      if (warn.length) note.appendChild(h('div', null, trad('À vérifier : ') + warn.join(trad(' ; ')) + trad('. La simulation retient toujours la contrainte la plus stricte.')));
       T.renderGut();
       if (PYR.riderPhysio) PYR.riderPhysio.render();
     },
@@ -256,7 +256,7 @@
       D.clear(tb);
       for (const z of zones) {
         const last = z.to === Infinity;
-        const pct = last ? `> ${U.fmt(z.from * 100, 0)} %` : `${U.fmt(z.from * 100, 0)}–${U.fmt(z.to * 100, 0)} %`;
+        const pct = last ? trad`> ${U.fmt(z.from * 100, 0)} %` : trad`${U.fmt(z.from * 100, 0)}–${U.fmt(z.to * 100, 0)} %`;
         const watts = last ? `> ${U.fmt(z.lo, 0)}` : `${U.fmt(z.lo, 0)}–${U.fmt(z.hi, 0)}`;
         const kg = last ? `> ${U.fmt(z.lo / w, 1)}` : `${U.fmt(z.lo / w, 1)}–${U.fmt(z.hi / w, 1)}`;
         tb.appendChild(h('tr', null,

@@ -51,7 +51,7 @@
       return { label: trad('Athlète'), name, say: trad`${fmt(r.weight, r.weight % 1 ? 1 : 0)} kg, ${fmt(r.ftp)} W au seuil`, letters: on ? initials(name) : trad('Toi'), photoSrc: r.avatar, photo: !r.avatar && PYR.athletes.known(name) ? name : '', face: true, todo: !on };
     },
     velo() { const st = full(S.p), o = mounted(st, 'frame'), w = mounted(st, 'wheels'); return { label: trad('Vélo'), name: st.bike.name || (o ? o.name : cut(label(Ph.FRAMES, st.bike.frame))), say: [st.bike.name && o ? o.name : w ? w.name : cut(label(Ph.WHEELS, st.bike.wheels)), `${fmt(st.bike.weight, 1)} kg`].join(', '), img: thumb(o || Kit.options(partOf('frame'))[0], st), clair: true }; },
-    tenue() { const st = full(S.p), o = mounted(st, 'clothing'), c = mounted(st, 'helmet'); return { label: trad('Tenue'), name: st.rider.outfitName || (o ? o.name : cut(label(Ph.CLOTHING, st.rider.clothing))), say: c ? (/^casque/i.test(c.name) ? c.name : trad`Casque ${c.name.toLowerCase()}`) : cut(label(Ph.HELMETS, st.rider.helmet)), img: thumb(o || Kit.options(partOf('clothing'))[0], st), clair: true }; },
+    tenue() { const st = full(S.p), o = mounted(st, 'clothing'), c = mounted(st, 'helmet'); return { label: trad('Tenue'), name: st.rider.outfitName || (o ? o.name : cut(label(Ph.CLOTHING, st.rider.clothing))), say: c ? (/^casque|helmet$/i.test(c.name) ? c.name : trad`Casque ${c.name.toLowerCase()}`) : cut(label(Ph.HELMETS, st.rider.helmet)), img: thumb(o || Kit.options(partOf('clothing'))[0], st), clair: true }; },
     position() { const st = full(S.p), o = mounted(st, 'position'), [name, ...rest] = (o ? o.name : trad('À toi')).split(/,\s*|\s*\(/); return { label: 'Position', name, say: rest.join(', ').replace(/\)$/, '').replace(/^./, (c) => c.toUpperCase()), img: o ? thumb(o, st) : '', clair: true }; },
     cda() {
       const st = full(S.p), s = setupOf(st), a = measured.crr(st), b = measured.cda(st);
@@ -194,7 +194,7 @@
   }
   /** Saisir les valeurs à la main ; une case vide rend la main au matériel. */
   function typed(st, own) {
-    const on = measured.cda(st) || measured.crr(st), txt = (x) => String(x || '').replace('.', ',');
+    const on = measured.cda(st) || measured.crr(st), txt = (x) => trad.virgule(x || '');
     const box = (k, text, now, hint) => h('label', { class: 'champ' }, h('span', null, text), h('input', { type: 'text', inputmode: 'decimal', id: 'valeur-' + k, value: txt(measured[k](st) ? now : on ? '' : S[k]), placeholder: hint }));
     const use = (e) => {
       e.preventDefault();
@@ -239,7 +239,7 @@
   /** Créer un athlète, modifier, dupliquer ou retirer celui qui est choisi. */
   function gestures(o) {
     const it = o && o.id && H.itemOf(o.id), go = (url) => () => H.goTo(url), list = [[trad('Nouvel athlète'), trad('Son nom, son gabarit et sa FTP'), H.addAthlete]];
-    if (it) for (const a of H.athleteActions(it)) list.push([a.label.replace(/^\S+ /, '') + ` « ${it.name} »`, { M: trad('Son profil complet, sur la page Athlète'), D: trad('Une copie dans ta bibliothèque'), S: trad('Il quitte ta bibliothèque'), R: trad('Son profil d’origine revient') }[a.label.split(' ')[1][0]], a.fn]);
+    if (it) for (const a of H.athleteActions(it)) list.push([a.label.replace(/^\S+ /, '') + trad` « ${it.name} »`, { M: trad('Son profil complet, sur la page Athlète'), D: trad('Une copie dans ta bibliothèque'), S: trad('Il quitte ta bibliothèque'), R: trad('Son profil d’origine revient') }[a.label.split(' ')[1][0]], a.fn]);
     list.push([trad('Importer mes sorties'), trad('Pour lire tes records de puissance'), go(`${H.PAGE.rider}#importer`)]);
     const box = PYR.filtres.sheet(trad('Créer ou modifier'), h('div', { class: 'gestes' }, list.map(([t, s, fn]) => h('button', { type: 'button', onclick: () => { box.close(); fn(); } }, h('b', null, t), h('small', null, s)))), () => { const b = $('.outil'); if (b) b.focus({ preventScroll: true }); });
   }

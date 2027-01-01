@@ -130,7 +130,7 @@ export class World {
       const kk = info && info.sector ? L.surf[i] : -1;
       if (a >= 0 && kk !== k) {
         const s0 = a * sp, s1 = i * sp;
-        if (s1 - s0 > 80) { const inf = SURFACE_INFO[SURFACE_IDS[k]]; out.push({ s0, s1, k, title: inf.sector, name: inf.name, stars: inf.stars, icon: inf.sector.startsWith('SECTEUR') ? '🧱' : inf.sector.startsWith('HERBE') ? '🌾' : '🪨' }); }
+        if (s1 - s0 > 80) { const inf = SURFACE_INFO[SURFACE_IDS[k]]; out.push({ s0, s1, k, title: inf.sector, name: inf.name, stars: inf.stars, icon: inf.sector === trad('SECTEUR PAVÉ') ? '🧱' : inf.sector === trad('HERBE ET SABLE') ? '🌾' : '🪨' }); }
         a = -1;
       }
       if (a < 0 && kk >= 0) { a = i; k = kk; }

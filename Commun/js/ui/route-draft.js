@@ -10,7 +10,7 @@
 
   const L = PYR.library, C = PYR.libCache, NS = PYR.storageNs || 'paceyourride.jouer', STATE = NS + '.v1', META = NS + '.brouillon', MIN = 500;       // m : plus court, ce n'est pas une course
   const read = (k) => { try { return JSON.parse(PYR.kv.getItem(k)) || null; } catch (e) { return null; } };
-  const plain = (n) => String(n || '').replace(/\s*·\s*projet en cours$/i, '').trim();
+  const plain = (n) => String(n || '').replace(/\s*·\s*(?:projet en cours|current project)$/i, '').trim();
   const mine = (id) => !!id && (id === C.PROJECT_ID || !!L.find(C.state.lib, 'route', id));
   const address = (id) => `PaceYourRide/parcours.html?editeur=${encodeURIComponent(id || '')}`;
 

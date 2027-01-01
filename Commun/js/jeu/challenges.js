@@ -364,7 +364,7 @@
           h('td', null, U.fmtClock(e.time)),
           h('td', null, i ? U.fmtDelta(e.time - best) : '–'),
           h('td', null, U.fmt(e.avgP, 0) + ' W'),
-          h('td', null, e.date ? new Date(e.date).toLocaleDateString() : '')));
+          h('td', null, e.date ? new Date(e.date).toLocaleDateString(trad.locale) : '')));
       });
       wrap.appendChild(h('div', { class: 'table-wrap' }, h('table', { class: 'simple num leaderboard' },
         h('thead', null, h('tr', null, ...['#', trad('Cycliste'), trad('Temps'), trad('Écart'), trad('P moy.'), 'Date'].map((x) => h('th', null, x)))), tb)));

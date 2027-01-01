@@ -166,7 +166,7 @@
     pat.append(node('rect', { width: 6, height: 6, fill: '#e5484d' }), node('rect', { width: 3, height: 6, fill: '#ffb14d' }));
     defs.append(pat);
     E.brakeHint = h('small');
-    E.brake = h('button', { class: 'h3-core h3-brake', type: 'button', title: trad('Freiner : maintiens appuyé (touche F, gâchette gauche)') }, h('span', { class: 'h3-core-ico' }, icon(ICON.brake)), h('span', { class: 'h3-core-txt' }, 'FREINER'), E.brakeHint);
+    E.brake = h('button', { class: 'h3-core h3-brake', type: 'button', title: trad('Freiner : maintiens appuyé (touche F, gâchette gauche)') }, h('span', { class: 'h3-core-ico' }, icon(ICON.brake)), h('span', { class: 'h3-core-txt' }, trad('FREINER')), E.brakeHint);
     const brake = (on) => (e) => {
       if (e.cancelable) e.preventDefault();
       if (on && !E.brake.classList.contains('on')) vibrate(20);
@@ -370,7 +370,7 @@
     if (E.matePct) {
       const set = T.pctOf(r);
       txt(E.actsHead, r.name);
-      txt(E.matePct, `${fmt(set === null ? T.pctNow(r) : set, 0)} %`);
+      txt(E.matePct, trad`${fmt(set === null ? T.pctNow(r) : set, 0)} %`);
       E.mateAuto.setAttribute('aria-pressed', String(!r.order));
     } else txt(E.actsHead, G.auto ? trad('Pilote automatique') : r.tac.mode === 'manual' ? trad`${SHORT.manual} : tu règles l'effort` : Tac.describe(r, G.rules || {}));
   }
@@ -396,7 +396,7 @@
     for (const m of E.mates) {
       const r = m.r, me = r === G.me, p = S.pos.get(r.id), d = r.st.s - G.me.st.s;
       const what = r.finished ? trad`arrivé en ${U.fmtClock(r.time)}` : r.incident ? (r.incident.type === 'crash' ? trad('chute !') : trad('crevaison !')) : r.order ? trad`ordre : ${Tac.LABELS[r.order.mode] || r.order.mode}` : me ? trad('piloté') : r.strat ? r.strat.label : '';
-      txt(m.sub, [p ? `${p}ᵉ` : '', me || r.finished ? '' : `${d < 0 ? '−' : '+'}${fmt(Math.abs(d), 0)} m`, what].filter(Boolean).join(' · '));
+      txt(m.sub, [p ? p + trad.rang(p, false, true) : '', me || r.finished ? '' : `${d < 0 ? '−' : '+'}${fmt(Math.abs(d), 0)} m`, what].filter(Boolean).join(' · '));
       m.aer.style.width = (r.fuel ? U.clamp(Fu.status(r.fuel).energy, 0, 1) * 100 : 0).toFixed(0) + '%';
       m.ana.style.width = (U.clamp(r.st.wbal / Math.max(1, Sim.w0Of(r.ctx, r.st)), 0, 1) * 100).toFixed(0) + '%';
       m.el.classList.toggle('on', me);
@@ -530,7 +530,7 @@
     const marks = [];
     let free = -1;
     for (const cp of (G.cps || []).filter((x) => x.type !== 'finish')) {
-      const x = cp.s / P.L * 100, name = cp.hors ? '€' : cp.type === 'sprint' ? 'S' : PYR.classif.catOf(cp.cat).short.replace(' cat.', '');
+      const x = cp.s / P.L * 100, name = cp.hors ? '€' : cp.type === 'sprint' ? 'S' : PYR.classif.catOf(cp.cat).short.replace(/ cat\.$|^Cat\. /, '');
       const m = h('span', { class: 'h3-prof-mark ' + cp.type }, x >= free && x < 97 ? h('em', null, name) : null);
       m.style.left = x.toFixed(2) + '%';
       if (x >= free) free = x + 7;
@@ -603,7 +603,7 @@
     fillArc(E.arcLow, val / 100);
     fillArc(E.arcHigh, (val - 100) / (PCT_MAX - 100));
     E.needle.setAttribute('transform', `rotate(${angleOf(cur).toFixed(1)} ${MID} ${MID})`);
-    txt(E.pct, `${fmt(val, 0)} %`);
+    txt(E.pct, trad`${fmt(val, 0)} %`);
     E.pct.classList.toggle('high', val > 100);
     E.slider.setAttribute('aria-valuenow', String(Math.round(val)));
     const sprint = nearLine(s);
@@ -616,9 +616,9 @@
     const aer = s.fuel ? s.fuel.energy : null;
     for (const el of [E.aer, E.aerOff]) el.style.display = aer === null ? 'none' : '';
     E.aerBox.hidden = aer === null;
-    if (aer !== null) { fillArc(E.aer, aer); txt(E.aerPct, `${fmt(U.clamp(aer, 0, 1) * 100, 0)} %`); }
+    if (aer !== null) { fillArc(E.aer, aer); txt(E.aerPct, trad`${fmt(U.clamp(aer, 0, 1) * 100, 0)} %`); }
     fillArc(E.ana, s.wf);
-    txt(E.anaPct, `${fmt(U.clamp(s.wf, 0, 1) * 100, 0)} %`);
+    txt(E.anaPct, trad`${fmt(U.clamp(s.wf, 0, 1) * 100, 0)} %`);
     E.dialL.classList.toggle('low', aer !== null && aer < 0.2);
     E.dialL.classList.toggle('over', !!s.over);
     // pilotage manuel : le disque freine ; automatique : il montre l'action en cours et ouvre les ordres (renderTop)
@@ -630,7 +630,7 @@
   function renderTop(s) {
     const team = !!G.team, me = G.me, p = S.pos.get(me.id) || s.rank;
     E.posBtn.hidden = !(p && s.total > 1);
-    if (!E.posBtn.hidden) { if (E.rankN.dataset.p !== String(p)) { E.rankN.dataset.p = String(p); D.clear(E.rankN); E.rankN.append(String(p), h('sup', null, p === 1 ? (T.fem() ? 're' : 'er') : 'e')); } txt(E.rankT, `/ ${s.total}`); }
+    if (!E.posBtn.hidden) { if (E.rankN.dataset.p !== String(p)) { E.rankN.dataset.p = String(p); D.clear(E.rankN); E.rankN.append(String(p), h('sup', null, trad.rang(p, T.fem()))); } txt(E.rankT, `/ ${s.total}`); }
     E.team.hidden = !team;
     E.root.toggleAttribute('data-team', team);
     E.side.classList.toggle('team', team);

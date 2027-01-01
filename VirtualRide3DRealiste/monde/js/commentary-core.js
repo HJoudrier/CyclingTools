@@ -1,6 +1,7 @@
 /* Virtual Ride 3D Réaliste — commentaires de la course, partie calcul (testée sous Node). RaceReader lit la course image après image et en tire ce
    qu'un commentateur raconterait (attaque, écart, jonction, col, sprint, chute, arrivée… et la route qui vient : js/commentary-course.js) ; Booth choisit quand parler et avec quelles répliques
    (js/commentary-lines.js). Le jeu des voix est dans js/commentary.js. */
+import { trad } from './langue.js';
 import { SCENES, near, scenesFor, valuesOf } from './commentary-lines.js';
 import { announce, big, enter, over, programme } from './commentary-course.js';
 
@@ -217,7 +218,7 @@ export class RaceReader {
       if (at(s)) say('sprint', 52, 6, ['sprint.passage']);
     }
     for (const z of o.feeds || []) if (at(z.s0)) say('ravito', 38, 8, ['ravito']);
-    for (const z of (o.book ? null : o.sectors) || []) if (at(z.s0)) { if (z.title.startsWith('SECTEUR')) say('paves', 60, 10, ['paves']); else say('gravier', 44, 8, ['gravier']); }
+    for (const z of (o.book ? null : o.sectors) || []) if (at(z.s0)) { if ((z.title.startsWith('SECTEUR') || z.title === trad('SECTEUR PAVÉ'))) say('paves', 60, 10, ['paves']); else say('gravier', 44, 8, ['gravier']); }
     for (const n of valuesOf('km')) if (n * 1000 < L - 500 && at(o.end - n * 1000)) say('km', n <= 5 ? 62 : 36, 15, ['km.' + n, n <= 20 && n !== 2 ? 'km.avis' : null], (x) => x.left > n * 850);
     if (L > 12000 && at(o.end - L / 2)) say('mi', 34, 15, ['mi']);
     if (L > 1500 && at(o.end - 1000)) say('flamme', 80, 6, ['flamme', S.field < 2 ? null : S.duel > 1 ? 'flamme.groupe' : 'flamme.seul'], (x) => x.left > 500);

@@ -36,22 +36,22 @@
     return (byKey && byKey.get(key)) || null;
   }
 
-  const day = (iso, year) => { const [y, m, d] = iso.split('-').map(Number); return (d === 1 ? '1er' : d) + ' ' + MOIS[m - 1] + (year ? ' ' + y : ''); };
+  const day = (iso, year) => { const [y, m, d] = iso.split('-').map(Number); return (d === 1 && trad.langue === 'fr' ? '1er' : d) + ' ' + MOIS[m - 1] + (year ? ' ' + y : ''); };
   /** « 5 au 27 juillet », « 9 mai au 1er juin », « 22 mars ». */
   function dates(r) {
     if (r.de === r.a) return day(r.de);
     return r.de.slice(5, 7) === r.a.slice(5, 7) ? trad`${day(r.de).split(' ')[0]} au ${day(r.a)}` : trad`${day(r.de)} au ${day(r.a)}`;
   }
-  const kind = (e) => (e.c === 'eq' ? trad('contre-la-montre par équipes') : e.c ? 'contre-la-montre' : e.t ? trad`étape ${TYPES[e.t]}` : '');
+  const kind = (e) => (e.c === 'eq' ? trad('contre-la-montre par équipes') : e.c ? trad('contre-la-montre') : e.t ? trad`étape ${TYPES[e.t]}` : '');
   const stageNo = (e) => (e.n === null ? '' : e.n === 0 ? 'Prologue' : trad`Étape ${e.n}`);
-  const nb = (x) => String(Math.round(x)).replace(/\B(?=(\d{3})+$)/g, ' ');
+  const nb = (x) => String(Math.round(x)).replace(/\B(?=(\d{3})+$)/g, trad.langue === 'fr' ? ' ' : ',');
   /** Météo en bref : « 27 à 34 °C, sec, vent 15 km/h ». */
   function sky(e) {
     if (!e.w) return '';
     const [lo, hi, mm, wind] = e.w;
-    return (lo === hi ? `${hi} °C` : trad`${lo} à ${hi} °C`) + ', ' + (mm < 0.2 ? trad('sec') : mm < 1.5 ? trad('quelques gouttes') : mm < 6 ? trad('pluie') : trad('forte pluie')) + `, vent ${wind} km/h`;
+    return (lo === hi ? `${hi} °C` : trad`${lo} à ${hi} °C`) + ', ' + (mm < 0.2 ? trad('sec') : mm < 1.5 ? trad('quelques gouttes') : mm < 6 ? trad('pluie') : trad('forte pluie')) + trad`, vent ${wind} km/h`;
   }
-  const size = (e) => `${String(Math.round(e.km * 10) / 10).replace('.', ',')} km` + (e.up ? trad`, ${nb(e.up)} m à grimper` : '');
+  const size = (e) => `${trad.virgule(Math.round(e.km * 10) / 10)} km` + (e.up ? trad`, ${nb(e.up)} m à grimper` : '');
   /** Altitudes relatives (0 à 1) du petit profil de l'index. */
   /** Sprints et côtes d'une étape, pour sa carte : [{ kind: 's' | 'hc' | '1'…'4', x (0 à 1) }], sans lire son fichier (champ q du calendrier, écrit par tools/world-tour/reperes.js). */
   const marks = (e) => String(e.q || '').split(' ').filter(Boolean).map((t) => ({ kind: t[0] === 'h' ? 'hc' : t[0], x: Number(t.slice(1)) / 1000 }));
@@ -156,7 +156,7 @@
   /** « Tour de France 2025, étape 16 : Montpellier – Mont Ventoux », « Paris – Roubaix 2025 ». */
   function title(info) {
     const { race: r, year, stage: e } = info;
-    return `${r.nom} ${year}` + (e.n === null ? '' : `, ${stageNo(e).toLowerCase()}` + (e.v ? ` : ${e.v}` : ''));
+    return `${r.nom} ${year}` + (e.n === null ? '' : `, ${stageNo(e).toLowerCase()}` + (e.v ? trad` : ${e.v}` : ''));
   }
 
   /* ---------- étape choisie, gardée sur l'appareil ---------- */
@@ -191,10 +191,13 @@
     return memo[id];
   }
 
+  /** Le même parcours, même si son nom a été enregistré dans l'autre langue : ses majuscules et ses chiffres ne changent pas. */
+  const memeNom = (a, b) => a === b || [a, b].map((x) => String(x || '').replace(/[^A-ZÀ-Ý0-9]/g, '')).every((x, i, l) => x && x === l[0]);
+
   /** Vrai si la partie en cours est une épreuve courue avec sa météo : le paysage prend la saison de ce jour-là (view3d.js). */
   function onRaceDay() {
     const p = PYR.partie && PYR.partie.read(), it = p && p.wx !== 'jeu' && item(p.route), r = PYR.store && PYR.store.state && PYR.store.state.route;
-    return !!(it && r && r.name === it.name);
+    return !!(it && r && memeNom(r.name, it.name));
   }
 
   /** Épreuve de la partie en cours (« pr », « tdf »…), avec sa météo ou non : la vue 3D lui donne ses couleurs ; '' : un autre parcours. */
@@ -202,7 +205,7 @@
   /** La même avec son année et son étape (« pr-2026 », « tdf-2025-16 ») : la vue 3D y cherche le paysage réel (Commun/donnees/paysages/). */
   function stageId() {
     const p = PYR.partie && PYR.partie.read(), q = p && parse(p.route), it = q && item(p.route), r = PYR.store && PYR.store.state && PYR.store.state.route;
-    return it && r && r.name === it.name ? q.key : '';
+    return it && r && memeNom(r.name, it.name) ? q.key : '';
   }
 
   /** L'étape gardée sur l'appareil peut dater d'avant une mise à jour du site : relit son fichier. Renvoie vrai s'il a changé (promesse) ; sans réseau, rien ne bouge. */

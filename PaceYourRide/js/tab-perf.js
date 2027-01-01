@@ -59,7 +59,7 @@
         { v: 0, color: col.red }, { v: 0, color: col.neg },
       ],
       refs: Lv.map((l) => ({ v: l.frac * w0, label: l.frac === 0.05 ? '' : l.label, dash: l.frac > 0, color: l.frac === 0 ? undefined : th.muted })),
-      fmt: (v) => `${U.fmt(v, 1)} kJ · ${U.fmt(v / w0 * 100, 0)} % · ${PYR.physio.wbalState(v / w0)}`,
+      fmt: (v) => trad`${U.fmt(v, 1)} kJ · ${U.fmt(v / w0 * 100, 0)} % · ${PYR.physio.wbalState(v / w0)}`,
     };
   }
 
@@ -262,7 +262,7 @@
         }
       }
       const w0 = plan.w0Ref || 1;
-      D.clear($('#res-cles')).append(...[[trad('Puissance moyenne'), `${U.fmt(st.avgPower, 0)} W`], [trad('Vitesse moyenne'), `${U.fmt(st.avgSpeed * 3.6, 1)} km/h`], [trad('Réserve (W′) au plus bas'), `${Math.max(0, Math.round(plan.wbalMinRef / w0 * 100))} %`]]
+      D.clear($('#res-cles')).append(...[[trad('Puissance moyenne'), `${U.fmt(st.avgPower, 0)} W`], [trad('Vitesse moyenne'), `${U.fmt(st.avgSpeed * 3.6, 1)} km/h`], [trad('Réserve (W′) au plus bas'), trad`${Math.max(0, Math.round(plan.wbalMinRef / w0 * 100))} %`]]
         .map(([l, v]) => h('div', null, h('dt', null, l), h('dd', null, v))));
       T.renderPlan();
       const tiles = $('#res-tiles');
@@ -274,7 +274,7 @@
       tile(trad('Intensité (IF)'), U.fmt(st.IF, 2));
       tile(trad('Charge (TSS)'), U.fmt(st.tss, 0));
       tile(trad('Travail'), U.fmt(st.work / 1000, 0), 'kJ');
-      tile('W/kg moyen', U.fmt(st.wkg, 2));
+      tile(trad('W/kg moyen'), U.fmt(st.wkg, 2));
       tile(trad('W′ minimum'), U.fmt(plan.wbalMinRef / 1000, 1), 'kJ');
       tile(trad('Puissance max'), U.fmt(st.pMax, 0), 'W');
       tile(trad('Vitesse max'), U.fmt(st.maxSpeed * 3.6, 1), 'km/h');
@@ -295,8 +295,8 @@
       PYR.physio.ZONES.forEach((z, i) => {
         const col = PYR.map.HEAT[i];
         const frac = st.zones[i] / total;
-        if (frac > 0) zones.appendChild(h('div', { style: { width: (frac * 100) + '%', background: col }, title: `${z.id} ${z.label} : ${U.fmtClock(st.zones[i])}` }));
-        legend.appendChild(h('div', null, h('span', { class: 'sw', style: { background: col } }), `${z.id} ${z.label} — ${U.fmtClock(st.zones[i])} (${U.fmt(frac * 100, 0)} %)`));
+        if (frac > 0) zones.appendChild(h('div', { style: { width: (frac * 100) + '%', background: col }, title: trad`${z.id} ${z.label} : ${U.fmtClock(st.zones[i])}` }));
+        legend.appendChild(h('div', null, h('span', { class: 'sw', style: { background: col } }), trad`${z.id} ${z.label} — ${U.fmtClock(st.zones[i])} (${U.fmt(frac * 100, 0)} %)`));
       });
 
       T.renderSplits();
@@ -357,7 +357,7 @@
         panels,
         extraRows: (t) => {
           const i = Math.min(t, n - 1);
-          const rows = [{ value: U.fmt(S.grade[i] * 100, 1) + ' %', label: trad('pente') }];
+          const rows = [{ value: U.fmt(S.grade[i] * 100, 1) + trad(' %'), label: trad('pente') }];
           if (S.W[i] > 0.1) rows.push({ value: U.fmt(Math.abs(S.wh[i]) * 3.6, 0) + ' km/h', label: S.wh[i] >= 0 ? trad('vent de face') : trad('vent de dos') });
           if (S.brk[i]) rows.push({ value: trad('freinage'), label: '' });
           return rows;
@@ -408,7 +408,7 @@
           h('td', null, U.fmtClock(dur)),
           h('td', null, U.fmt(cnt ? sum / cnt : 0, 0) + ' W'),
           h('td', null, U.fmt(segLen / Math.max(1, dur) * 3.6, 1) + ' km/h'),
-          h('td', null, U.fmt(grade * 100, 1) + ' %')));
+          h('td', null, U.fmt(grade * 100, 1) + trad(' %'))));
         lastPass = tPass; prev = target;
         if (target >= L) break;
       }
@@ -436,7 +436,7 @@
           h('td', null, U.fmt(S.s[t] / 1000, 2)),
           h('td', null, h('strong', null, U.fmt(S.P[t], 0) + ' W')),
           h('td', null, U.fmt(S.v[t] * 3.6, 1)),
-          h('td', null, U.fmt(S.grade[t] * 100, 1) + ' %'),
+          h('td', null, U.fmt(S.grade[t] * 100, 1) + trad(' %')),
           h('td', null, S.W[t] > 0.1 ? U.fmt(S.wh[t] * 3.6, 0) : '–'),
           h('td', null, U.fmt(S.wbalRef[t] / 1000, 1))));
       }
@@ -497,7 +497,7 @@
           h('td', null, s.P + ' W'),
           h('td', null, U.fmt(s.kmh, 1) + ' km/h'),
           h('td', null, U.fmtClock(s.t1 - s.t0)),
-          h('td', null, U.fmt(s.grade * 100, 1) + ' %'))));
+          h('td', null, U.fmt(s.grade * 100, 1) + trad(' %')))));
         table.appendChild(body);
       }
     },
@@ -560,15 +560,15 @@
       const plan = store.plan;
       if (!plan) return;
       const S = plan.series;
-      const num = (v, d) => Number(v).toFixed(d).replace('.', ',');
+      const num = (v, d) => trad.virgule(Number(v).toFixed(d));
       const ph = plan.physio;   // modèle physiologique : PC effective prévue et température centrale en plus
-      const lines = ['temps_s;temps;distance_m;altitude_m;pente_pct;puissance_W;vitesse_kmh;wbal_kJ;vent_face_kmh;vent_lateral_kmh;freinage'
-        + (ph ? ';pc_effective_W;temp_centrale_C' : '')];
+      const lines = [trad('temps_s;temps;distance_m;altitude_m;pente_pct;puissance_W;vitesse_kmh;wbal_kJ;vent_face_kmh;vent_lateral_kmh;freinage')
+        + (ph ? trad(';pc_effective_W;temp_centrale_C') : '')];
       for (let t = 0; t < plan.n; t++) {
         const row = [t, U.fmtClock(t), num(S.s[t], 1), num(S.ele[t], 1), num(S.grade[t] * 100, 2), num(S.P[t], 0), num(S.v[t] * 3.6, 2),
           num(S.wbalRef[t] / 1000, 2), num(S.wh[t] * 3.6, 1), num(S.wc[t] * 3.6, 1), S.brk[t] ? 1 : 0];
         if (ph) row.push(num(ph.cpK[t] * plan.cpRef, 0), num(ph.Tc[t], 2));
-        lines.push(row.join(';'));
+        lines.push(row.join(trad.langue === 'fr' ? ';' : ','));   // le séparateur que le tableur de chaque langue attend
       }
       D.download('strategie-wattlas.csv', '﻿' + lines.join('\r\n'), 'text/csv;charset=utf-8');
     },

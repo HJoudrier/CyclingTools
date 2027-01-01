@@ -65,7 +65,7 @@
   /** « 12 Ko », « 3,4 Mo ». */
   function size(n) {
     const [d, u] = n >= 1e9 ? [1e9, trad('Go')] : n >= 1e6 ? [1e6, trad('Mo')] : n >= 1e3 ? [1e3, trad('Ko')] : [1, n > 1 ? trad('octets') : trad('octet')], v = n / d;
-    return v.toLocaleString('fr-FR', { maximumFractionDigits: d > 1e3 && v < 100 ? 1 : 0 }) + '\u00a0' + u;
+    return v.toLocaleString(trad.locale, { maximumFractionDigits: d > 1e3 && v < 100 ? 1 : 0 }) + '\u00a0' + u;
   }
 
   PYR.stockage = { measure, size, weight, BASES };

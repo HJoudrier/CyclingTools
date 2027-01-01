@@ -142,6 +142,7 @@ body { overflow: hidden; }
 .legende { position: absolute; z-index: 1; right: var(--bord); top: calc(9vh + 6px); display: flex; gap: 4px 12px; font-size: 13px; pointer-events: none; }
 .legende span { display: flex; align-items: center; gap: 5px; white-space: nowrap; } .legende u { width: 14px; height: 6px; border-radius: 3px; box-shadow: 0 0 0 1.5px #fff; }
 .relief.vrai::after { content: "Relief : Terrain Tiles"; position: absolute; z-index: 1; right: var(--bord); top: calc(9vh + 28px); font-size: 12px; color: rgba(255, 255, 255, .8); }
+:lang(en) .relief.vrai::after { content: "Relief: Terrain Tiles"; }
 @media (max-width: 1000px), (max-height: 520px) { .legende { display: none; } }
 .maquette-prete .fond::after { pointer-events: none; background: linear-gradient(90deg, rgba(var(--nuit), .74), rgba(var(--nuit), 0) 46%), linear-gradient(0deg, rgba(var(--nuit), .7), rgba(var(--nuit), 0) 22%); }
 .maquette-prete .ecran { pointer-events: none; }

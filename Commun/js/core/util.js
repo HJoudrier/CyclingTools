@@ -71,7 +71,7 @@
   U.fmt = function (x, digits = 0) {
     if (x === null || x === undefined || !isFinite(x)) return '–';
     let f = numberFormats.get(digits);
-    if (!f) { f = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: digits, maximumFractionDigits: digits }); numberFormats.set(digits, f); }
+    if (!f) { f = new Intl.NumberFormat(trad.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits }); numberFormats.set(digits, f); }
     return f.format(Number(x));
   };
 

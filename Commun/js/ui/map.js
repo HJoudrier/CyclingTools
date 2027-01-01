@@ -510,7 +510,7 @@
         const mk = L.marker(pos, {
           icon: L.divIcon({ className: '', html, iconSize: [size, size], iconAnchor: [size / 2, size / 2] }),
           interactive: true, keyboard: false,
-          title: trad`Vent de ${U.cardinal(w.dir)} (${Math.round(w.dir)}°), ${w.speed} km/h${w.gusty ? `, rafales ${w.gust} km/h` : ''}`,
+          title: trad`Vent de ${U.cardinal(w.dir)} (${Math.round(w.dir)}°), ${w.speed} km/h${w.gusty ? trad`, rafales ${w.gust} km/h` : ''}`,
         });
         M.layers.winds.addLayer(mk);
       }
@@ -532,7 +532,7 @@
       const cls = PYR.charts.GRADE_CLASSES;
       el.appendChild(D.h('div', null, trad('Pente')));
       el.appendChild(D.h('div', { class: 'bar', style: { background: `linear-gradient(90deg, ${cls.map((c) => c.color).join(',')})` } }));
-      el.appendChild(D.h('div', { class: 'ticks' }, D.h('span', null, '−8 %'), D.h('span', null, '0'), D.h('span', null, '+14 %')));
+      el.appendChild(D.h('div', { class: 'ticks' }, D.h('span', null, trad('−8 %')), D.h('span', null, '0'), D.h('span', null, trad('+14 %'))));
     } else el.hidden = true;
   };
 
@@ -647,7 +647,7 @@
       g.addLayer(L.marker(pos, {
         icon: L.divIcon({ className: '', html: el, iconSize: [24, 24], iconAnchor: [12, 12] }),
         keyboard: false, zIndexOffset: 600,
-        title: Cl.longLabel(cp, cps) + (cp.type === 'kom' ? ' : ' + Cl.climbText(cp) : ''),
+        title: Cl.longLabel(cp, cps) + (cp.type === 'kom' ? trad(' : ') + Cl.climbText(cp) : ''),
       }));
     }
   };

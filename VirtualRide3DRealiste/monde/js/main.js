@@ -158,7 +158,7 @@ const App = {
       if (!shaders) { world.atmo.updateEnv(); shaders = prepareShaders(E); }
       const p = world.terrain.pendingNear(E.camera.position, 600);
       const f = p.total ? 1 - p.left / p.total : 0;
-      this.progress(0.35 + 0.6 * f, trad('Paysage : ') + Math.round(f * 100) + ' %');
+      this.progress(0.35 + 0.6 * f, trad('Paysage : ') + Math.round(f * 100) + trad(' %'));
       if ((p.total && p.left === 0) || performance.now() - t0 > 45000) break;
       await new Promise((r) => setTimeout(r, 60));
     }

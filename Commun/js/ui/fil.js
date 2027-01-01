@@ -12,7 +12,7 @@
     let n = 0;
     const parts = (s) => s.parts || [s];
     const step = (s) => h('li', { class: s.todo ? 'reste' : s.libre ? 'libre' : null },
-      h('button', { type: 'button', class: 'pas', 'data-k': s.id, 'aria-label': trad`${s.label} : ${parts(s).map((p) => [p === s ? '' : p.label, p.name, p.say].filter(Boolean).join(', ')).join(' ; ')}. Changer`, onclick: () => open(s.id) },
+      h('button', { type: 'button', class: 'pas', 'data-k': s.id, 'aria-label': trad`${s.label} : ${parts(s).map((p) => [p === s ? '' : p.label, p.name, p.say].filter(Boolean).join(', ')).join(trad(' ; '))}. Changer`, onclick: () => open(s.id) },
         h('span', { class: 'rond', 'aria-hidden': 'true' }, String(n += 1)),
         h('span', { class: 'quoi' }, vignette(s), h('span', { class: 'dit' }, parts(s).map((p) => [h('small', { class: 'sorte' }, p.label), h('b', null, p.name), p.say ? h('small', { class: 'plus' }, p.say) : null]).flat()))));
     const fork = (f) => h('li', { class: 'fourche' + (f.voies[1].prise ? ' prise' : '') }, f.voies.map((v) => h('div', { class: 'voie', role: 'group', 'aria-label': v.label }, h('p', null, v.label), h('ol', { class: 'fil' }, v.steps.map(step)))));

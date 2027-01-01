@@ -103,7 +103,7 @@
     buildOval(); buildDials();
     const info = (id, title, ico, unit, cls) => h('div', { class: 'h3-info ' + (cls || ''), title }, h('span', { class: 'h3-val' }, icon(ico), E[id] = h('b', null, '–')), h('span', { class: 'h3-unit' }, ...unit));
     E.draft = h('span', { class: 'h3-draft', title: trad('Part de l’air que t’épargne l’abri des autres') });
-    E.infos = h('div', { class: 'h3-infos' }, h('div', { class: 'h3-infos-row' }, info('rpm', trad('Cadence : le pignon est fixe, elle suit la vitesse'), 'tour', ['tr/min']), info('hr', trad('Fréquence cardiaque, mesurée par ton capteur'), 'heart', ['bpm'], 'h3-w-hr'), info('power', trad('Puissance'), 'bolt', ['W', E.draft], 'h3-w-power'), info('v', trad('Vitesse'), 'speed', ['km/h'])));
+    E.infos = h('div', { class: 'h3-infos' }, h('div', { class: 'h3-infos-row' }, info('rpm', trad('Cadence : le pignon est fixe, elle suit la vitesse'), 'tour', [trad('tr/min')]), info('hr', trad('Fréquence cardiaque, mesurée par ton capteur'), 'heart', ['bpm'], 'h3-w-hr'), info('power', trad('Puissance'), 'bolt', ['W', E.draft], 'h3-w-power'), info('v', trad('Vitesse'), 'speed', ['km/h'])));
     E.hrBox = E.hr.closest('.h3-info'); E.hrBox.hidden = true; E.hrBox.querySelector('svg').classList.add('h3-heart');
     E.rankN = h('b'); E.rankT = h('span'); E.pts = h('div', { class: 'hp-pts' }); E.top = h('ol', { class: 'h3-rank-list hp-top', 'aria-hidden': 'true' });
     E.pos = btn('h3-pos h3-opener', trad('Ta place : le classement'), [E.rankN, E.rankT], () => H.toggle('rank'));
@@ -198,7 +198,7 @@
   let topKey = '';
   function render() {
     const race = T.race(), me = T.me(), rk = Y.ranks(race), mine = rk.find((x) => x.r === me), f = me.sex === 'f';
-    if (E.rankN.dataset.p !== String(mine.rank)) { E.rankN.dataset.p = String(mine.rank); D.clear(E.rankN).append(String(mine.rank), h('sup', null, mine.rank === 1 ? (f ? 're' : 'er') : 'e')); }
+    if (E.rankN.dataset.p !== String(mine.rank)) { E.rankN.dataset.p = String(mine.rank); D.clear(E.rankN).append(String(mine.rank), h('sup', null, trad.rang(mine.rank, f))); }
     txt(E.rankT, `/ ${rk.length}`);
     txt(E.pts, [mine.pts !== null ? Y.nb(mine.pts, 'pt') : '', Y.lapsText(mine.laps)].filter(Boolean).join(' · '));
     if (!S.phone) {
@@ -211,9 +211,9 @@
     E.draft.hidden = me.R < 0.05; txt(E.draft, trad`abri ${fmt(me.R * 100)} %`);
     const cur = me.P / me.cp * 100, set = T.pct(), val = set === null ? cur : set;
     fill(E.low, val / 100); fill(E.high, (val - 100) / (PCT_MAX - 100)); E.needle.setAttribute('transform', `rotate(${angleOf(cur).toFixed(1)} ${MID} ${MID})`);
-    txt(E.pct, `${fmt(val)} %`); E.pct.classList.toggle('high', val > 100); E.slider.setAttribute('aria-valuenow', String(Math.round(val)));
+    txt(E.pct, trad`${fmt(val)} %`); E.pct.classList.toggle('high', val > 100); E.slider.setAttribute('aria-valuenow', String(Math.round(val)));
     E.sprint.dataset.sprint = String(T.sprinting()); E.dialR.classList.toggle('mesure', !!me.measured);
-    const wk = U.clamp(me.w / me.w0, 0, 1); fill(E.ana, wk); txt(E.anaPct, `${fmt(wk * 100)} %`); E.dialL.classList.toggle('bas', wk < 0.2);
+    const wk = U.clamp(me.w / me.w0, 0, 1); fill(E.ana, wk); txt(E.anaPct, trad`${fmt(wk * 100)} %`); E.dialL.classList.toggle('bas', wk < 0.2);
     E.auto.setAttribute('aria-pressed', String(T.auto()));
     // en haut à droite
     const m = T.mode(), a = ACTIONS.find((x) => x.id === m);
@@ -244,7 +244,7 @@
   let fortT = 0;
   H.say = function (m) {
     if (!E.card.hidden) return;                 // la présentation de la course dit déjà ce qu'il faut
-    if (m.kind !== 'fort') { D.toast(m.sub ? `${m.text} : ${m.sub}` : m.text, null, 4500); return; }
+    if (m.kind !== 'fort') { D.toast(m.sub ? trad`${m.text} : ${m.sub}` : m.text, null, 4500); return; }
     D.clear(E.fort).append(h('b', null, m.text), m.sub ? h('span', null, m.sub) : '');
     E.fort.classList.add('vu'); clearTimeout(fortT); fortT = setTimeout(() => E.fort.classList.remove('vu'), 3200);
   };

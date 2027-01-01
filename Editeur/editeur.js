@@ -38,7 +38,7 @@
 
   const routeRow = (it) => ({ id: it.id, name: E.plainName(it), say: info(it).say, art: () => heights(sampled(info(it).pr, 64), info(it).tone) });
   const riderRow = (it, who, look) => Object.assign({ id: it.id, name: E.plainName(it) || trad('Sans nom'), say: who, letters: initials(it.name), face: it.data.rider.avatar }, look);
-  const stageRow = (y, r, e) => ({ id: 'wt:' + WT.stageKey(y, r, e), name: e.n === null ? r.nom : `${WT.stageNo(e)}${e.v ? ' : ' + e.v : ''}`, find: `${r.nom} ${y} ${r.pays}`, say: `${e.n === null ? WT.day(e.d) + ', ' : ''}${WT.size(e)}`, art: () => heights(WT.spark(e), TONES[e.t] || TONES.plat) });
+  const stageRow = (y, r, e) => ({ id: 'wt:' + WT.stageKey(y, r, e), name: e.n === null ? r.nom : `${WT.stageNo(e)}${e.v ? trad(' : ') + e.v : ''}`, find: `${r.nom} ${y} ${r.pays}`, say: `${e.n === null ? WT.day(e.d) + ', ' : ''}${WT.size(e)}`, art: () => heights(WT.spark(e), TONES[e.t] || TONES.plat) });
   const powers = (r) => trad`${fmt(r.ftp / r.weight, 1)} W/kg au seuil`;
 
   /** Les lignes de la liste : { head } ou { id, name, say, find, art | letters }. */
@@ -89,7 +89,7 @@
   function routePane(it) {
     const i = info(it), cp = it.data.checkpoints || [], has = (t) => cp.filter((c) => c.type === t).length;
     const wx = L.sky(it.data), extra = [many(has('sprint'), 'sprint', 'sprints'), many(has('kom'), trad('côte classée'), trad('côtes classées')), many((it.data.surfaces || []).length, trad('portion de route particulière'), trad('portions de route particulières'))].filter(Boolean).join(', ');
-    return [h('h1', null, E.plainName(it)), h('p', null, [i.say, extra, wx && trad('Météo : ') + wx.text.replace('la météo du', 'celle du')].filter(Boolean).join('. ') + '.'), M.no ? null : stage(), h('div', { class: 'coupe' }, heights(sampled(i.pr, 320), i.tone)), actions(it)];
+    return [h('h1', null, E.plainName(it)), h('p', null, [i.say, extra, wx && trad('Météo : ') + wx.text.replace(trad('la météo du'), trad('celle du'))].filter(Boolean).join('. ') + '.'), M.no ? null : stage(), h('div', { class: 'coupe' }, heights(sampled(i.pr, 320), i.tone)), actions(it)];
   }
 
   /** Toutes les valeurs de l'athlète, par famille ; ≈ devant celles qui sont estimées. */

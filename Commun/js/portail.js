@@ -14,7 +14,7 @@
     PYR.libCache.load();
     const p = P.read(), r = P.route(p), t = p.team.on ? PYR.pros.TEAMS[p.team.team] : '';
     const against = t ? trad`avec ${t}` : p.bots ? trad`contre ${p.bots} coureur${p.bots > 1 ? 's' : ''}` : trad('seul sur la route');
-    box.textContent = trad`Reprends où tu en étais : ${r.name.replace(/ · projet en cours$/, '')}, ${against}, en style ${P.STYLES[p.style].name}.`;
+    box.textContent = trad`Reprends où tu en étais : ${r.name.replace(/ · (?:projet en cours|current project)$/, '')}, ${against}, en style ${P.STYLES[p.style].name}.`;
   }
 
   /* ---------- le jeu, dans la page ---------- */

@@ -217,7 +217,7 @@
         return { snapshot: PYR.weather.fromApi(list, stations, start, { off: offset }), utcOffset: offset };
       } catch (e) {
         lastErr = e;
-        if (/prévision|incompl|invalide|incohér/.test(e.message)) break; // inutile de réessayer
+        if (/prévision|incompl|invalide|incohér|forecast|invalid|inconsist/.test(e.message)) break; // inutile de réessayer
         await U.sleep(800 * (attempt + 1));
       }
     }
@@ -227,7 +227,7 @@
   /* ---------- Géocodage ---------- */
   async function geocode(q) {
     try {
-      const data = await fetchJson(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=6&lang=fr`);
+      const data = await fetchJson(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=6&lang=${trad.langue}`);
       const res = (data.features || []).map((f) => {
         const p = f.properties || {};
         const sub = [p.city && p.city !== p.name ? p.city : null, p.state, p.country].filter(Boolean).join(', ');

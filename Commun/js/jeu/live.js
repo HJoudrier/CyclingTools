@@ -720,7 +720,7 @@
     const d = new Date(localMs);
     const today = new Date();
     const sameDay = d.toDateString() === today.toDateString();
-    return (sameDay ? '' : d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }) + ' ') + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    return (sameDay ? '' : d.toLocaleDateString(trad.locale, { weekday: 'long', day: 'numeric', month: 'long' }) + ' ') + d.toLocaleTimeString(trad.locale, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   }
 
   function localStart() {

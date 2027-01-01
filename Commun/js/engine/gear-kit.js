@@ -44,7 +44,7 @@
 
   /** Articles proposés pour une partie, dans l'ordre : [{cat, id, name, desc, mass}]. */
   function options(part) {
-    if (part.position) return Ph.POSITIONS.map((p) => ({ cat: 'position', id: p.id, name: p.label, desc: trad`Aérodynamisme : ×${String(p.factor).replace('.', ',')} (plus c'est bas, plus c'est rapide).` }));
+    if (part.position) return Ph.POSITIONS.map((p) => ({ cat: 'position', id: p.id, name: p.label, desc: trad`Aérodynamisme : ×${trad.virgule(p.factor)} (plus c'est bas, plus c'est rapide).` }));
     const out = [];
     for (const cat of part.cats) for (const it of Cat.ITEMS[cat]) out.push({ cat, id: it.id, name: it.name, desc: it.desc || '', mass: it.mass });
     return out;

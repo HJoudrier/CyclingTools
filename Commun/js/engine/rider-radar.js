@@ -18,7 +18,7 @@
     { id: 'climb', label: trad('Grimpeur'), short: trad('Grimpeur'), info: trad('Watts par kilo à 5 min, 20 min et 1 h, VO₂max.') },
     { id: 'sprint', label: trad('Sprinteur'), short: 'Sprint', info: trad('Puissance sur 5, 15 et 30 s, sur 1 min (approche du sprint), W′, fibres rapides.') },
     { id: 'flat', label: 'Rouleur', short: 'Rouleur', info: trad('Puissance absolue et watts par m² de CdA en position route, endurance.') },
-    { id: 'tt', label: trad('Contre-la-montre'), short: 'CLM', info: trad('Watts par m² de CdA en position chrono, puissance à 20–60 min.') },
+    { id: 'tt', label: trad('Contre-la-montre'), short: trad('CLM'), info: trad('Watts par m² de CdA en position chrono, puissance à 20–60 min.') },
     { id: 'stage', label: trad('Courses par étapes'), short: trad('Étapes'), info: trad('Montée, chrono et récupération : fibres lentes, lipides, VO₂max.') },
     { id: 'classic', label: trad('Classiques'), short: trad('Classiques'), info: trad('Puissance absolue, Pmax, W′, aérodynamisme, endurance.') },
     { id: 'punch', label: 'Puncheur', short: 'Puncheur', info: trad('Efforts de 1 à 5 min : puissance par kilo, W′, pouvoir tampon.') },

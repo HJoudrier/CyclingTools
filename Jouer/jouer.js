@@ -74,7 +74,7 @@
     s.appendChild(path);
     return s;
   }
-  const cleanName = (it) => (it.project ? it.name.replace(/ · projet en cours$/, '') : it.name);
+  const cleanName = (it) => (it.project ? it.name.replace(/ · (?:projet en cours|current project)$/, '') : it.name);
 
   /** Séance d'entraînement : son dessin à la place du profil, et la course écrite pour elle. */
   const Se = PYR.seance, seance = () => S.p.seance;
@@ -163,7 +163,7 @@
     const of = S.sub === 'velo' ? 'velo' : 'tenue', tabs = gearTabs(of), tab = tabs.find((t) => t.id === S.part) || tabs[0], st = P.kit(S.p), t = team();
     const locked = tab.id === 'couleur' && of === 'tenue' && t;
     const opts = locked ? [] : tab.id === 'couleur' ? colors(of === 'velo' ? 'paint' : 'jersey') : tab.id === 'biblio' ? fromLibrary(of === 'velo' ? 'bike' : 'outfit')
-      : Kit.options(tab.part).map((o) => ({ id: `${o.cat}-${o.id}`, name: o.name, say: [o.desc, o.mass ? `${String(o.mass).replace('.', ',')} kg` : ''].filter(Boolean).join(' '), img: thumb(o.cat, o.id, st), on: Kit.isOn(st, o), act: () => setGear({ items: Kit.withItem(S.p.gear.items, o) }) }));
+      : Kit.options(tab.part).map((o) => ({ id: `${o.cat}-${o.id}`, name: o.name, say: [o.desc, o.mass ? `${trad.virgule(o.mass)} kg` : ''].filter(Boolean).join(' '), img: thumb(o.cat, o.id, st), on: Kit.isOn(st, o), act: () => setGear({ items: Kit.withItem(S.p.gear.items, o) }) }));
     return { title: trad('Ta tenue et ton vélo'), say: trad`${gearName(st, 'clothing')}, ${gearName(st, 'frame')}. Le matériel change ta masse, ton aérodynamisme et ton roulement.`, bg: 'heros', opts, kind: tab.id === 'couleur' ? 'teintes' : tab.part ? 'articles' : 'sobre',
       empty: locked ? trad`En équipe, tes coureurs portent le maillot de ${t.name}. Tu peux choisir la coupe, le casque et le reste.` : '',
       extra: () => h('div', { class: 'rangs' }, segments([[trad('Tenue'), of === 'tenue', () => open('materiel', 'tenue')], [trad('Vélo'), of === 'velo', () => open('materiel', 'velo')]]),
@@ -399,7 +399,7 @@
       if (Pi.on()) return { label: trad('Vélodrome'), name: Pi.title(), say: Pi.say(), art: Pi.art };
       if (seance()) { const st = Se.stats(seance().w); return { label: trad('Séance'), name: seance().w.name, say: trad`${Se.fmt(st.s)}, charge ${Math.round(st.tss)}`, art: () => seanceArt(seance().w) }; }
       const cur = P.route(S.p), at = isStage(cur), say = at && !cur.wt.final ? WT.size(at.stage) : routeInfo(cur).say;
-      return { label: trad('Parcours'), name: cur.wt ? cur.name.replace(/ :.*?(, \d+ derniers km)?$/, '$1') : cleanName(cur), say: at && at.stage.n !== null && at.stage.v ? `${at.stage.v}, ${say}` : say, art: () => Par.art(cur) };
+      return { label: trad('Parcours'), name: cur.wt ? cur.name.replace(/ ?: .*?(, \d+ derniers km|, last \d+ km)?$/, '$1') : cleanName(cur), say: at && at.stage.n !== null && at.stage.v ? `${at.stage.v}, ${say}` : say, art: () => Par.art(cur) };
     },
     coureur() {
       const t = team(), k = Pi.on() ? Pi.rider() : null, a = P.athlete(S.p);
@@ -411,7 +411,7 @@
     materiel() {
       if (Pi.on()) return { label: trad('Couleurs'), name: Pi.rider() ? PYR.pistards.nation(Pi.rider().pro.nat) : trad('Tenue de piste'), say: trad('Pignon fixe, roues pleines, pas de freins'), img: PYR.gearArt.thumb('piste', 'tenue', { style: S.p.style, sex: P.pisteSex(S.p) }), clair: true };
       const st = P.kit(S.p), pick = (id) => { const o = Kit.options(Kit.PARTS.find((x) => x.id === id)); return o.find((x) => Kit.isOn(st, x)) || null; }, on = pick('frame') || Kit.options(Kit.PARTS.find((x) => x.id === 'frame'))[0], hat = pick('helmet');
-      return { label: trad('Tenue et vélo'), name: gearName(st, 'frame'), say: gearName(st, 'clothing') + (hat ? trad`, casque ${hat.name.replace(/^Casque /, '').toLowerCase()}` : ''), img: thumb(on.cat, on.id, st), clair: true };
+      return { label: trad('Tenue et vélo'), name: gearName(st, 'frame'), say: gearName(st, 'clothing') + (hat ? trad`, casque ${hat.name.replace(/^Casque | helmet$/, '').toLowerCase()}` : ''), img: thumb(on.cat, on.id, st), clair: true };
     },
     rivaux() {
       if (Pi.on()) return Object.assign({ label: trad('Adversaires'), img: IMG('velodrome') }, Pi.rivals());

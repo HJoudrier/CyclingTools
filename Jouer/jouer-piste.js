@@ -15,7 +15,7 @@
     const laps = (kind, length) => R.lapsOf(kind, length, P.pisteSex(S.p), n());
 
     /** Vignette d'une épreuve : la piste vue de dessus, et ce qui la distingue au milieu. */
-    const MARK = { keirin: '6', tournoi: '18', omnium: '4', points: '5·3·2·1', scratch: '1er', tempo: '+1', elimination: '−1' };
+    const MARK = { keirin: '6', tournoi: '18', omnium: '4', points: '5·3·2·1', scratch: '1' + trad.rang(1), tempo: '+1', elimination: '−1' };
     function art(ev) {
       const q = {}; let d = '';
       for (let i = 0; i <= 80; i++) { V.at(i * V.L / 80, 3.5, q); d += `${i ? 'L' : 'M'}${q.x.toFixed(1)} ${q.z.toFixed(1)}`; }
@@ -42,7 +42,7 @@
 
     function panelRivaux() {
       const c = cur(), sizes = E().family === 'endurance' ? [{ head: trad('Au départ') }, ...[[12, trad('Une petite course')], [20, trad('Le compte d’un championnat')], [24, trad('La piste pleine')]].map(([x, s]) => ({ id: 'n' + x, name: `${x} ${who()}`, say: s, icon: 'rivaux', on: c.n === x, act: () => put({ n: x }) }))] : [];
-      return { title: trad('Choisis tes adversaires'), say: `${n() - 1} ${who()}, ${c.level === 'monde' ? 'les meilleurs du monde'.replace('meilleurs', fem() ? 'meilleures' : 'meilleurs') : trad('à ton niveau')}.`, bg: 'velodrome',
+      return { title: trad('Choisis tes adversaires'), say: `${n() - 1} ${who()}, ${c.level === 'monde' ? fem() ? trad('les meilleures du monde') : trad('les meilleurs du monde') : trad('à ton niveau')}.`, bg: 'velodrome',
         opts: [{ id: 'toi', name: trad('À ton niveau'), say: trad('Les vrais noms, ramenés à ta puissance'), icon: 'coureur', on: c.level === 'toi', act: () => put({ level: 'toi' }) },
           { id: 'monde', name: trad('Championnat du monde'), say: trad('Leur vraie puissance : il faut des jambes'), img: J.IMG('velodrome'), on: c.level === 'monde', act: () => put({ level: 'monde' }) }, ...sizes],
         extra: rider() ? null : () => J.h('div', { class: 'rangs' }, J.segments([[trad('Femmes'), 'f'], [trad('Hommes'), 'm']].map(([t, x]) => [t, P.pisteSex(S.p) === x, () => put({ sex: x })]))) };

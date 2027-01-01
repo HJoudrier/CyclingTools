@@ -310,7 +310,7 @@
       try {
         D.download(`${T.fileBase()}.pyr-parcours.gpx`, PYR.routeFile.build(store.state, p), 'application/gpx+xml');
         const what = PYR.routeFile.summary(store.state);
-        D.toast(trad`Parcours complet exporté${what ? ` : ${what}` : ''}.`);
+        D.toast(trad`Parcours complet exporté${what ? trad` : ${what}` : ''}.`);
       } catch (err) { D.toast(err.message, 'error'); }
     },
 
@@ -323,7 +323,7 @@
       store.importRoute(data);
       if (PYR.routeDraft && PYR.routeDraft.on) PYR.routeDraft.reload();
       const what = PYR.routeFile.summary(data);
-      D.flash(trad`Parcours « ${name} » importé${what ? ` : ${what}` : ''}.`);
+      D.flash(trad`Parcours « ${name} » importé${what ? trad` : ${what}` : ''}.`);
       location.reload();
     },
 
@@ -435,7 +435,7 @@
       } catch (e) {
         if (ctrl.signal.aborted) { say(trad('Détection annulée.')); D.toast(trad('Détection annulée.')); }
         else {
-          const why = e && e.reasons ? ' — ' + e.reasons.slice(-3).join(' ; ') : '';
+          const why = e && e.reasons ? ' — ' + e.reasons.slice(-3).join(trad(' ; ')) : '';
           say(trad('OpenStreetMap n\'a pas répondu') + why);
           D.toast(trad('OpenStreetMap n\'a pas répondu') + why, 'error', 8000);
         }

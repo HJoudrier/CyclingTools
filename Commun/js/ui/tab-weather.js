@@ -380,7 +380,7 @@
       if (note) note.hidden = !act;
       const fresh = !!w.snapshot && isFresh();
       const used = w.enabled ? trad(' Vent saisi à la main et température sont remplacés par la météo.') : trad(' Non utilisée par les simulations.');
-      const when = w.fetchedAt ? new Date(w.fetchedAt).toLocaleString([], { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+      const when = w.fetchedAt ? new Date(w.fetchedAt).toLocaleString(trad.locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
       const noApi = trad("Aucune prévision : indique l'heure de départ puis récupère la météo.");
       if (!p) { const sky = PYR.library.sky(store.state); T.setStatus(trad("Trace d'abord un parcours.")); T.setCustomStatus(sky && isCustom() ? trad`Sur le parcours que tu traceras : ${sky.text}.` : trad("Trace d'abord un parcours.")); }
       else if (custom) {

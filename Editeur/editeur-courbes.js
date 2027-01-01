@@ -56,15 +56,15 @@
       y: { unit: 'g/h', max: Math.max(caps, ...q.map((x) => x.cho)) },
       series: [{ name: trad('Glucides'), color: ORANGE, pts: line((x) => x.cho) }, { name: trad('Lipides'), color: BLUE, pts: line((x) => x.fat) }], dots: [[best.P, best.fat, BLUE]], levels: [{ y: caps, label: trad`Absorbés au plus ${fmt(caps)} g/h` }],
       best: best.P, cross: cross ? cross.P : null,
-      at: (P) => { const x = read(P); return { head: `${fmt(P)} W, ${zoneName(P, a.ftp)}`, rows: [[`${fmt(x.cho)} g/h`, trad('glucides'), ORANGE], [`${fmt(x.fat)} g/h`, 'lipides', BLUE], [`${fmt(fatShare(x))} %`, trad('de l’énergie vient des lipides')], [`${fmt(burnt(x))} kcal/h`, trad('dépensées')]] }; },
+      at: (P) => { const x = read(P); return { head: `${fmt(P)} W, ${zoneName(P, a.ftp)}`, rows: [[`${fmt(x.cho)} g/h`, trad('glucides'), ORANGE], [`${fmt(x.fat)} g/h`, 'lipides', BLUE], [trad`${fmt(fatShare(x))} %`, trad('de l’énergie vient des lipides')], [`${fmt(burnt(x))} kcal/h`, trad('dépensées')]] }; },
       say: trad`Il brûle le plus de lipides vers ${fmt(best.P)} W (${fmt(best.fat)} g/h).${cross && cross.P > c.CP2 * 0.1 ? trad` Au-delà de ${fmt(cross.P)} W, l’énergie vient surtout des glucides.` : ''} Au-dessus du trait pointillé, il en brûle plus qu’il ne peut en absorber : ses réserves baissent.`,
-      table: { head: [trad('Puissance'), trad('Glucides (g/h)'), trad('Lipides (g/h)'), trad('Part des lipides'), trad('Dépense (kcal/h)')], rows: rows.map((P) => { const x = read(P); return [`${fmt(P)} W`, fmt(x.cho), fmt(x.fat), `${fmt(fatShare(x))} %`, fmt(burnt(x))]; }) },
+      table: { head: [trad('Puissance'), trad('Glucides (g/h)'), trad('Lipides (g/h)'), trad('Part des lipides'), trad('Dépense (kcal/h)')], rows: rows.map((P) => { const x = read(P); return [`${fmt(P)} W`, fmt(x.cho), fmt(x.fat), trad`${fmt(fatShare(x))} %`, fmt(burnt(x))]; }) },
     });
   }
 
   function fibres(rider) {
     const { line, read, rows, base, a } = byPower(rider, wide), PARTS = [[trad('Fibres lentes'), BLUE, (x) => x.pI], [trad('Fibres rapides'), ORANGE, (x) => x.pIIa], [trad('Fibres très rapides'), GREEN, (x) => x.pIIx], [trad('Réserve W′'), YELLOW, (x) => Math.max(0, x.P - x.pI - x.pIIa - x.pIIx)]];
-    const sum = (n) => (x) => PARTS.slice(0, n).reduce((s, p) => s + p[2](x), 0), pct = (v, P) => (P ? `${fmt(v)} W (${fmt(100 * v / P)} %)` : '0 W');
+    const sum = (n) => (x) => PARTS.slice(0, n).reduce((s, p) => s + p[2](x), 0), pct = (v, P) => (P ? trad`${fmt(v)} W (${fmt(100 * v / P)} %)` : '0 W');
     return Object.assign(base, {
       y: { unit: 'W', max: base.x.max }, stacked: true, series: PARTS.map(([name, color], i) => ({ name, color, pts: line(sum(i + 1)), base: line(sum(i)).map((p) => p[1]) })),
       at: (P) => { const x = read(P); return { head: `${fmt(P)} W, ${zoneName(P, a.ftp)}`, rows: PARTS.map(([name, color, f]) => [pct(f(x), P), name.toLowerCase().replace('w′', 'W′'), color]) }; },
@@ -77,9 +77,9 @@
     const { c, line, read, rows, base, a } = byPower(rider, (k) => k.CP2);
     return Object.assign(base, {
       y: { unit: 'bpm', max: c.HRmax }, series: [{ name: trad('Fréquence cardiaque'), color: PINK, pts: line((x) => x.HR) }], levels: [{ y: c.HRmax, label: trad`Maximale ${fmt(c.HRmax)} bpm` }],
-      at: (P) => { const x = read(P); return { head: `${fmt(P)} W, ${zoneName(P, a.ftp)}`, rows: [[`${fmt(x.HR)} bpm`, trad('cœur'), PINK], [`${fmt(x.VO2, 1)} L/min`, trad('oxygène consommé')], [`${fmt(100 * x.GE, 1)} %`, trad('de rendement')]] }; },
+      at: (P) => { const x = read(P); return { head: `${fmt(P)} W, ${zoneName(P, a.ftp)}`, rows: [[`${fmt(x.HR)} bpm`, trad('cœur'), PINK], [`${fmt(x.VO2, 1)} L/min`, trad('oxygène consommé')], [trad`${fmt(100 * x.GE, 1)} %`, trad('de rendement')]] }; },
       say: trad('À allure stable, frais, jusqu’à la puissance critique. Au-dessus, le cœur monte vers son maximum.'),
-      table: { head: [trad('Puissance'), trad('Cœur (bpm)'), trad('Oxygène (L/min)'), trad('Rendement')], rows: rows.map((P) => { const x = read(P); return [`${fmt(P)} W`, fmt(x.HR), fmt(x.VO2, 1), `${fmt(100 * x.GE, 1)} %`]; }) },
+      table: { head: [trad('Puissance'), trad('Cœur (bpm)'), trad('Oxygène (L/min)'), trad('Rendement')], rows: rows.map((P) => { const x = read(P); return [`${fmt(P)} W`, fmt(x.HR), fmt(x.VO2, 1), trad`${fmt(100 * x.GE, 1)} %`]; }) },
     });
   }
 

@@ -226,7 +226,7 @@ export class VRView {
 
   _end() {
     const E = this.engine;
-    this.log.step(this.app.ready ? 'fin' : 'fin : carte graphique perdue');
+    this.log.step(this.app.ready ? 'fin' : trad('fin : carte graphique perdue'));
     this.session = null; this.eyes.length = 0;
     // la toile du casque n'appartient pas à three.js : on oublie la cible sans détruire son tampon
     this.target = null; this.layer = null;
@@ -435,7 +435,7 @@ export class VRView {
 
   /** Compteur : puissance, vitesse, pente ; réserve ; temps, distance restante, place. */
   _draw(D) {
-    const { ctx: c, canvas, map } = this.dash, W = canvas.width, H = canvas.height, fr = (x, n) => x.toFixed(n).replace('.', ',');
+    const { ctx: c, canvas, map } = this.dash, W = canvas.width, H = canvas.height, fr = (x, n) => trad.virgule(x.toFixed(n));
     c.clearRect(0, 0, W, H);
     c.fillStyle = 'rgba(14, 16, 20, 0.82)'; c.beginPath(); c.roundRect(6, 6, W - 12, H - 12, 44); c.fill();
     c.textBaseline = 'alphabetic';
@@ -446,7 +446,7 @@ export class VRView {
     big(40, String(Math.round(D.P)), 'W', 118);
     big(400, fr(D.v * 3.6, 0), 'km/h', 118);
     c.font = `600 44px ${FONT}`; c.fillStyle = '#ffffff';
-    c.textAlign = 'left'; c.fillText(D.piste ? D.a : `${D.grade < 0 ? '−' : ''}${fr(Math.abs(D.grade * 100), 1)} %`, 40, 214);
+    c.textAlign = 'left'; c.fillText(D.piste ? D.a : trad`${D.grade < 0 ? '−' : ''}${fr(Math.abs(D.grade * 100), 1)} %`, 40, 214);
     c.textAlign = 'right'; c.fillText(D.piste ? D.b : `${fr(D.left / 1000, 1)} km`, W - 40, 214);
     // réserve au-dessus du seuil (W′)
     if (D.w !== null) {
@@ -456,7 +456,7 @@ export class VRView {
     }
     c.fillStyle = '#ffffff'; c.font = `600 44px ${FONT}`;
     c.textAlign = 'left'; c.fillText(D.time, 40, 334);
-    c.textAlign = 'right'; if (D.total > 1) c.fillText(trad`${D.rank}${D.rank === 1 ? 'er' : 'e'} sur ${D.total}`, W - 40, 334);
+    c.textAlign = 'right'; if (D.total > 1) c.fillText(trad`${D.rank}${trad.rang(D.rank)} sur ${D.total}`, W - 40, 334);
     map.needsUpdate = true;
   }
 }

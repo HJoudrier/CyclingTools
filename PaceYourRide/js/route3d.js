@@ -127,7 +127,7 @@
     R.loading = new Promise((resolve, reject) => {
       const s = document.createElement('script');
       s.src = (PYR.root || '') + THREE_FILE;
-      s.onload = () => (globalThis.THREE ? resolve(globalThis.THREE) : reject(new Error('three.js introuvable')));
+      s.onload = () => (globalThis.THREE ? resolve(globalThis.THREE) : reject(new Error(trad('three.js introuvable'))));
       s.onerror = () => { R.loading = null; reject(new Error(trad('three.js n\'a pas pu être chargé'))); };
       document.head.appendChild(s);
     });

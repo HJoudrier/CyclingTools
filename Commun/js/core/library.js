@@ -316,7 +316,7 @@
   function summary(kind, data) {
     const P = PYR.physics || {};
     const C = PYR.catalog;
-    const fmt = (x, d) => (Math.round(x * Math.pow(10, d || 0)) / Math.pow(10, d || 0)).toLocaleString('fr-FR');
+    const fmt = (x, d) => (Math.round(x * Math.pow(10, d || 0)) / Math.pow(10, d || 0)).toLocaleString(trad.locale);
     if (kind === 'route') {
       const km = routeLength(data) / 1000;
       if (!km) return null;
@@ -325,7 +325,7 @@
       const n = (a) => (Array.isArray(a) ? a.length : 0);
       const cps = n(data.checkpoints) && data.checkpoints.filter((c) => c && c.type !== 'finish').length;
       if (cps) extras.push(cps + ' point' + (cps > 1 ? 's' : '') + trad(' en jeu'));
-      if (n(data.feedZones)) extras.push(n(data.feedZones) + ' ravito' + (n(data.feedZones) > 1 ? 's' : ''));
+      if (n(data.feedZones)) extras.push(n(data.feedZones) + trad(' ravito') + (n(data.feedZones) > 1 ? 's' : ''));
       if (data.weather && data.weather.enabled && (data.weather.snapshot || sky(data))) extras.push(trad('météo'));
       if (n(data.surfaces)) extras.push(trad('revêtements'));
       if (n(data.winds)) extras.push(trad('vent'));
@@ -372,7 +372,7 @@
     const some = list(data.winds), wind = Math.max(n(b.speed), ...some.map((p) => n(p.speed))), lo = Math.round(Math.min(...T)), hi = Math.round(Math.max(...T));
     const from = !some.length && wind > 0 ? ' ' + WINDS[Math.round((((n(b.dir) % 360) + 360) % 360) / 45) % 8] : '';
     return { own: true, text: [lo === hi ? `${hi} °C` : trad`${lo} à ${hi} °C`, rain < 0.2 ? trad('sec') : rain < 1 ? trad('bruine') : rain < 3 ? trad('pluie faible') : rain < 7 ? trad('pluie') : trad('forte pluie'),
-      wind < 1 ? trad('sans vent') : `vent${from} ${some.length ? trad('jusqu’à ') : trad('à ')}${Math.round(wind)} km/h`].join(', ') };
+      wind < 1 ? trad('sans vent') : trad`vent${from} ${some.length ? trad('jusqu’à ') : trad('à ')}${Math.round(wind)} km/h`].join(', ') };
   }
 
   PYR.library = { sky, STORAGE_KEY, KINDS, empty, normalize, extract, apply, newAthlete, defaultRouteName, defaultAthleteName, startRoute, add, findByName, save, find, rename, remove, merge, summary, routeChains, routeLength, routeAscent, routeProfile };

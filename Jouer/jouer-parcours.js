@@ -87,7 +87,7 @@
     function stage(y, r, e, full) {
       const key = WT.stageKey(y, r, e), on = now(), ok = WT.playable(e), f = fits(e, final());
       return { id: key, carte: true, name: e.n === null ? r.nom : full ? `${r.nom}, ${WT.stageNo(e).toLowerCase()}` : WT.stageNo(e), who: e.n === null ? WT.day(e.d) : e.v || WT.day(e.d), find: r.pays + ' ' + (e.v || ''),
-        say: S.busy === key ? trad('Lecture du parcours…') : !ok ? trad('Tracé introuvable') : (e.n === null ? '' : WT.day(e.d) + ', ') + WT.size(e) + (e.c ? ', contre-la-montre' : ''), busy: S.busy === key,
+        say: S.busy === key ? trad('Lecture du parcours…') : !ok ? trad('Tracé introuvable') : (e.n === null ? '' : WT.day(e.d) + ', ') + WT.size(e) + (e.c ? trad(', contre-la-montre') : ''), busy: S.busy === key,
         art: () => (ok ? trace(WT.spark(e), tone(e), f ? 1 - f / e.km : 0, WT.marks(e)) : J.ico('route')), marks: WT.marks(e), on: !!on && on.year === y && on.stage === e, off: !ok, act: () => pick(key) };
     }
     /** La carte d'une épreuve : une course d'un jour est son parcours, une course par étapes les montre toutes. */

@@ -79,7 +79,7 @@
       inp.placeholder = fmtV(f, c.values[f.key]);
       inp.classList.toggle('estimated', c.src[f.key] !== 'saisie');
       const src = document.getElementById('phy-' + f.key + '-src');
-      if (src) src.textContent = (c.src[f.key] === 'saisie' ? 'saisie' : trad`estimée : ${fmtV(f, c.values[f.key])}`) + (NOTE[f.key] ? ` · ${NOTE[f.key](c)}` : '');
+      if (src) src.textContent = (c.src[f.key] === 'saisie' ? trad('saisie') : trad`estimée : ${fmtV(f, c.values[f.key])}`) + (NOTE[f.key] ? ` · ${NOTE[f.key](c)}` : '');
     }
   }
 
@@ -245,7 +245,7 @@
     return [
       { color: T.s2, value: `${U.fmt(q.cho, 0)} g/h`, label: trad('glucides') },
       { color: T.s1, value: `${U.fmt(q.fat, 0)} g/h`, label: trad`lipides (${U.fmt(fatE / Math.max(1, fatE + choE) * 100, 0)} % de l'énergie)` },
-      { value: `${U.fmt(q.GE * 100, 1)} %`, label: trad('rendement brut') },
+      { value: trad`${U.fmt(q.GE * 100, 1)} %`, label: trad('rendement brut') },
       { value: `${U.fmt(q.HR, 0)} bpm`, label: trad('FC en régime établi') },
     ].concat(zoneTip(P));
   }
@@ -269,7 +269,7 @@
   function recTip(P) {
     if (!last) return [];
     const i = Math.max(0, Math.min(last.recFresh.length - 1, Math.round(P / last.dP))), q = last.recFresh[i], e = last.recEnd[i], T = PYR.charts.theme();
-    const pct = (x) => `${U.fmt(x / Math.max(1, q.P) * 100, 0)} %`;
+    const pct = (x) => trad`${U.fmt(x / Math.max(1, q.P) * 100, 0)} %`;
     return [
       { color: T.s3, value: `${U.fmt(q.pI, 0)} W (${pct(q.pI)})`, label: trad('fibres I') },
       { color: T.s4, value: `${U.fmt(q.pIIa, 0)} W (${pct(q.pIIa)})`, label: trad('fibres IIa') },
@@ -342,8 +342,8 @@
       const tile = (label, value, warn) => h('div', { class: 'phy-kpi' + (warn ? ' warn' : '') }, h('span', { class: 'l' }, label), h('strong', null, value));
       kp.append(
         tile(trad('Allure'), `${U.fmt(sim.P, 0)} W · ${U.fmt(sim.v * 3.6, 1)} km/h`),
-        tile(trad('PC effective à la fin'), `${U.fmt(L.CP2e, 0)} W (${U.fmt(L.cpK * 100, 0)} %)`, L.CP2e < sim.P),
-        tile(trad('W′ effectif à la fin'), `${U.fmt(L.WpE, 1)} kJ (${U.fmt(L.wK * 100, 0)} %)`),
+        tile(trad('PC effective à la fin'), trad`${U.fmt(L.CP2e, 0)} W (${U.fmt(L.cpK * 100, 0)} %)`, L.CP2e < sim.P),
+        tile(trad('W′ effectif à la fin'), trad`${U.fmt(L.WpE, 1)} kJ (${U.fmt(L.wK * 100, 0)} %)`),
         tile(trad('Fringale'), sim.bonkT === null ? trad('aucune') : trad`à ${U.fmtClock(sim.bonkT)}`, sim.bonkT !== null),
         tile(trad('Glycémie la plus basse'), `${U.fmt(L.minGlu, 1)} mmol/L`, L.minGlu < Mx.HYPO),
         tile(trad('Température centrale max'), `${U.fmt(L.maxTc, 1)} °C`, L.maxTc >= 39.5),
@@ -360,7 +360,7 @@
         const pct = (1 - k) * 100, gain = pct < 0;
         lim.appendChild(h('div', { class: 'phy-lim-row' }, h('span', null, label),
           h('span', { class: 'bar' }, h('i', { class: gain ? 'gain' : '', style: { width: Math.min(100, Math.abs(pct) / 30 * 100).toFixed(1) + '%' } })),
-          h('span', { class: 'v' }, Math.abs(pct) < 0.05 ? '0 %' : `${gain ? '+' : '−'}${U.fmt(Math.abs(pct), 1)} %`)));
+          h('span', { class: 'v' }, Math.abs(pct) < 0.05 ? trad('0 %') : trad`${gain ? '+' : '−'}${U.fmt(Math.abs(pct), 1)} %`)));
       }
     }
     if (!simChart) return;
@@ -380,7 +380,7 @@
           overlays: [{ label: trad('Peau'), color: T.s2, values: S.Tsk, fmt: f(2, '°C') }], refs: [{ v: 40, label: trad('zone critique'), dash: true }] },
         { id: 'w', label: trad('Déshydratation'), unit: trad('% du poids'), color: T.s1, values: S.dehy, fmt: f(1, '%'), area: true, tickDigits: 1, refs: [{ v: 2, label: trad('seuil 2 %'), dash: true }] },
         { id: 'h', label: trad('Fréquence cardiaque'), unit: 'bpm', color: T.critical || '#d03b3b', values: S.HR, fmt: f(0, 'bpm') },
-        { id: 'o', label: 'Oxydation', unit: 'g/h', color: T.s2, values: S.cho, fmt: f(0, 'g/h'), seriesLabel: trad('Glucides'), min: 0,
+        { id: 'o', label: trad('Oxydation'), unit: 'g/h', color: T.s2, values: S.cho, fmt: f(0, 'g/h'), seriesLabel: trad('Glucides'), min: 0,
           overlays: [{ label: trad('Lipides'), color: T.s1, values: S.fat, fmt: f(0, 'g/h'), dash: false }, { label: trad('Glucides ingérés'), color: T.s3, values: S.exo, fmt: f(0, 'g/h') }] },
       ],
     });

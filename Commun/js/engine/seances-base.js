@@ -38,11 +38,11 @@
     ['seuil-2x20', 'seuil', trad('Seuil 2 × 20'), trad('Le grand classique du rouleur.'), [W(15), R(2, 20, 0.98, 8, 0.55, trad('Les cinq premières minutes doivent sembler faciles')), C(9)]],
     // PMA
     ['30-30', 'pma', '30/30', trad('Trente secondes fort, trente faciles : on accumule du temps près de la PMA.'), [W(15), R(8, N, 1.18, N, 0.5, trad('Vite en place, puis tu lâches')), S(5, 0.5), R(8, N, 1.18, N, 0.5), C(9)]],
-    ['pma-5x3', 'pma', 'PMA 5 × 3', trad('Des attaques de trois minutes, avec le temps de récupérer.'), [W(15), R(5, 3, 1.13, 3, 0.5, trad('Suis l\'attaque, ne la dépasse pas')), C(9)]],
+    ['pma-5x3', 'pma', trad('PMA 5 × 3'), trad('Des attaques de trois minutes, avec le temps de récupérer.'), [W(15), R(5, 3, 1.13, 3, 0.5, trad('Suis l\'attaque, ne la dépasse pas')), C(9)]],
     ['40-20', 'pma', '40/20', trad('Moins de repos que d\'effort : trois séries.'), [W(15), R(8, 40 / 60, 1.18, 20 / 60, 0.5, trad('Le repos est court : souffle')), S(5, 0.5), R(8, 40 / 60, 1.18, 20 / 60, 0.5), S(5, 0.5), R(8, 40 / 60, 1.18, 20 / 60, 0.5), C(8)]],
     ['ronnestad', 'pma', trad('30/15 de Rønnestad'), trad('Trois séries de treize efforts de trente secondes, quinze de repos : le protocole étudié en Norvège.'), [W(15), R(13, N, 1.18, N / 2, 0.59, trad('La même puissance jusqu\'au treizième')), S(3, 0.5), R(13, N, 1.18, N / 2, 0.59), S(3, 0.5), R(13, N, 1.18, N / 2, 0.59), C(10)]],
-    ['pma-5x4', 'pma', 'PMA 5 × 4', trad('La séance qui fait le plus progresser la PMA, et l\'une des plus dures.'), [W(15), R(5, 4, 1.11, 4, 0.5, trad('Les deux dernières minutes comptent double')), C(10)]],
-    ['pma-6x4', 'pma', 'PMA 6 × 4', trad('Une répétition de plus.'), [W(15), R(6, 4, 1.11, 3.5, 0.5, trad('Garde la même puissance du premier au dernier')), C(10)]],
+    ['pma-5x4', 'pma', trad('PMA 5 × 4'), trad('La séance qui fait le plus progresser la PMA, et l\'une des plus dures.'), [W(15), R(5, 4, 1.11, 4, 0.5, trad('Les deux dernières minutes comptent double')), C(10)]],
+    ['pma-6x4', 'pma', trad('PMA 6 × 4'), trad('Une répétition de plus.'), [W(15), R(6, 4, 1.11, 3.5, 0.5, trad('Garde la même puissance du premier au dernier')), C(10)]],
     // anaérobie
     ['minute-6', 'anaerobie', trad('Six contres d\'une minute'), trad('Pour sortir du peloton et ne pas être repris.'), [W(15), R(6, 1, 1.32, 3, 0.5, trad('Pars fort, tiens')), C(9)]],
     ['tabata', 'anaerobie', trad('Vingt-dix'), trad('Vingt secondes à fond, dix de repos, deux séries de huit.'), [W(15), R(8, 20 / 60, 1.45, 10 / 60, 0.5, trad('Tout de suite à la puissance')), S(8, 0.5), R(8, 20 / 60, 1.45, 10 / 60, 0.5), C(9)]],

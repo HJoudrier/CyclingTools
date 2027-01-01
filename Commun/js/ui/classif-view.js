@@ -13,7 +13,7 @@
     kom: trad('Maillot à pois : meilleur grimpeur'),
   };
 
-  const ordinal = (r) => (r === 1 ? '1ᵉʳ' : `${r}ᵉ`);
+  const ordinal = (r) => r + trad.rang(r, false, true);
   const pts = (n) => `${n} pt${n > 1 ? 's' : ''}`;
   const euros = (n) => `${U.fmt(n, 0)}\u00a0€`;
   /** Ce que rapporte un passage : « 20 pts, 1 500 € » ('' s'il ne rapporte rien ; une prime inconnue n'est pas dite). */
@@ -49,7 +49,7 @@
   function leaders(cps, sd, name, meId) {
     const part = (list, kind, label, say = (x) => pts(x.pts)) => {
       const lead = list[0], me = list.find((x) => x.id === meId);
-      return h('div', { class: 'classif-lead' }, kind ? jersey(kind) : null, h('span', null, `${label} : `),
+      return h('div', { class: 'classif-lead' }, kind ? jersey(kind) : null, h('span', null, trad`${label} : `),
         lead ? h('strong', null, `${name(lead.id)}, ${say(lead)}`) : h('span', { class: 'muted' }, trad('personne pour l\'instant')),
         me && me !== lead ? h('span', { class: 'muted' }, trad` · toi ${ordinal(me.rank)}, ${say(me)}`) : null);
     };
@@ -91,14 +91,14 @@
       const ps = sd.passages[k], first = ps[0];
       const other = withMe ? ps.find((p) => p.id === meId) : ps[1];
       const cell = other ? [withMe ? ordinal(other.rank) : name(other.id), gapText(other.gap)].filter(Boolean).join(' · ') : '–';
-      tb.appendChild(h('tr', { title: Cl.longLabel(cp, cps) + (cp.type === 'kom' ? ' : ' + Cl.climbText(cp) : '') },
+      tb.appendChild(h('tr', { title: Cl.longLabel(cp, cps) + (cp.type === 'kom' ? trad(' : ') + Cl.climbText(cp) : '') },
         h('td', null, cpBadge(cp), ' ', Cl.shortLabel(cp, cps), sub(cp)),
         h('td', null, U.fmt(cp.s / 1000, 1)),
         h('td', null, first ? name(first.id) : '–', won(first)),
         h('td', null, cell, withMe ? won(other) : null)));
     });
     return h('div', { class: 'table-wrap' }, h('table', { class: 'simple num classif-table' },
-      h('thead', null, h('tr', null, ...['Point', 'km', trad('En tête'), withMe ? trad('Toi') : '2ᵉ'].map((x) => h('th', null, x)))), tb));
+      h('thead', null, h('tr', null, ...['Point', 'km', trad('En tête'), withMe ? trad('Toi') : ordinal(2)].map((x) => h('th', null, x)))), tb));
   }
 
   /** Classement complet (points ou montagne ; kind 'eur' : les primes gagnées, sans maillot). */

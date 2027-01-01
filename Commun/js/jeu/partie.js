@@ -140,7 +140,7 @@
   function own(kind) {
     const C = PYR.libCache, id = C.pickId(kind, PROJECT), list = C.items(kind);
     if (id !== PROJECT || list.some((x) => x.id === id)) return id;
-    const name = C.find(kind, id).name.replace(/ · projet en cours$/, ''), same = list.find((x) => x.name === name);
+    const name = C.find(kind, id).name.replace(/ · (?:projet en cours|current project)$/, ''), same = list.find((x) => x.name === name);
     return same ? same.id : id;
   }
   /** Identifiant du parcours de la partie : le choix, sinon le projet en cours ou la bibliothèque, sinon une démonstration. */
@@ -195,7 +195,7 @@
     const it = pisteRider(p), measured = p.source === 'trainer';
     if (it) return { id: 'me', name: it.name, nat: it.pro.nat, color: PYR.pistards.NATIONS[it.pro.nat][1], rider: it.data.rider, type: it.pro.type, piste: it.id, sex: it.pro.sex, measured };
     const a = athlete(p), r = kit(p).rider;
-    return { id: 'me', name: (a && a.name.replace(/ · projet en cours$/, '')) || r.name || trad('Toi'), nat: '', color: jersey(p) || PYR.gearKit.JERSEYS[0][0], rider: r, type: '', piste: '', sex: r.sex === 'f' ? 'f' : 'm', measured };
+    return { id: 'me', name: (a && a.name.replace(/ · (?:projet en cours|current project)$/, '')) || r.name || trad('Toi'), nat: '', color: jersey(p) || PYR.gearKit.JERSEYS[0][0], rider: r, type: '', piste: '', sex: r.sex === 'f' ? 'f' : 'm', measured };
   }
   /** Vélo et tenue de piste pour la vue 3D : donnés par l'épreuve. */
   const PISTE_GEAR = { frame: 'piste', wheels: 'piste', tire: 'race', position: 'drops', helmet: 'aero', clothing: 'skinsuit', glasses: 'sport', socks: 'aero', shoes: 'aero' };

@@ -39,11 +39,11 @@
   }
   /* ---------- la bibliothèque ---------- */
 
-  const plainName = (it) => String(it.name || '').replace(/\s*·\s*projet en cours$/i, '').trim();
+  const plainName = (it) => String(it.name || '').replace(/\s*·\s*(?:projet en cours|current project)$/i, '').trim();
   /** Ce qui t'appartient s'enregistre à sa place ; le reste (World Tour, piste, parcours du jeu) devient une copie. */
   const mine = (kind, it) => !!it && (it.id === C.PROJECT_ID || !!PYR.library.find(C.state.lib, kind, it.id));
   function named(kind, name, data) { const d = clone(data); if (kind === 'route') d.route.name = name; else d.rider.name = name; return d; }
-  function said(r, text) { D.toast(r.error ? `${text} Dropbox : ${r.error}` : text, r.error ? 'error' : undefined); }
+  function said(r, text) { D.toast(r.error ? trad`${text} Dropbox : ${r.error}` : text, r.error ? 'error' : undefined); }
   async function save(kind, item, name, data) {
     const id = mine(kind, item) ? item.id : '', free = C.freeName(kind, name, id), r = await C.put(kind, id, free, named(kind, free, data));
     said(r, trad`« ${free} » est enregistré.`);
@@ -111,7 +111,7 @@
     const cells = {}, marks = [];
     const cell = (f, set) => {
       let typed = false;
-      const back = h('button', { type: 'button', class: 'lien', 'aria-label': `${f.name} : ${f.undo ? trad('effacer ce record') : trad('revenir à l’estimation')}`, onclick: () => { set(''); (i || back).focus(); } }, f.undo || trad('Estimer')), guess = h('em', null, trad('Estimé'));
+      const back = h('button', { type: 'button', class: 'lien', 'aria-label': trad`${f.name} : ${f.undo ? trad('effacer ce record') : trad('revenir à l’estimation')}`, onclick: () => { set(''); (i || back).focus(); } }, f.undo || trad('Estimer')), guess = h('em', null, trad('Estimé'));
       const i = f.list ? null : h('input', { type: 'number', inputmode: f.step < 1 ? 'decimal' : 'numeric', min: f.min, max: f.max, step: 'any', 'aria-label': `${f.name}${f.unit ? ', ' + f.unit : ''}`, oninput: () => { typed = true; }, onchange: () => { typed = false; set(i.value); }, onblur: () => { if (typed) { typed = false; set(i.value); } } });          // retaper la valeur estimée la fixe
       const pick = f.list && h('div', { class: 'segments', role: 'group', 'aria-label': f.name }, f.list.map(([v, t]) => h('button', { type: 'button', 'data-v': v, onclick: () => set(v) }, t)));
       const sure = A.SURE.includes(f.id), el = h('div', { class: 'valeur' }, h('div', { class: 'nom-valeur' }, h('b', null, f.name), sure ? null : [guess, back]), i ? h('span', { class: 'saisie' }, i, h('i', null, f.unit)) : pick, f.say ? h('small', null, f.say) : null);

@@ -18,7 +18,7 @@
       D.fillSelect($('#b-frame'), Ph.FRAMES, b.frame);
       D.fillSelect($('#b-wheels'), Ph.WHEELS, b.wheels);
       D.fillSelect($('#b-tire'), Ph.TIRES.map((t) => ({ id: t.id, label: t.crr ? trad`${t.label} — Crr ${U.fmt(t.crr, 4)}` : t.label })), b.tire);
-      D.fillSelect($('#b-drivetrain'), Ph.DRIVETRAINS.map((t) => ({ id: t.id, label: t.eff ? `${t.label} — ${U.fmt(t.eff * 100, 1)} %` : t.label })), b.drivetrain);
+      D.fillSelect($('#b-drivetrain'), Ph.DRIVETRAINS.map((t) => ({ id: t.id, label: t.eff ? trad`${t.label} — ${U.fmt(t.eff * 100, 1)} %` : t.label })), b.drivetrain);
       D.fillSelect($('#b-shoes'), Ph.SHOES.map((x) => ({ id: x.id, label: trad`${x.label} — ${U.fmt(x.k * 100, 1)} % transmis` })), b.shoes);
       $('#btn-save-bike').addEventListener('click', () => T.saveToLibrary('bike'));
       $('#btn-save-outfit').addEventListener('click', () => T.saveToLibrary('outfit'));
@@ -87,7 +87,7 @@
       const rho = Ph.airDensity(200, 20);
       const ath = PYR.physio.buildAthlete(store.state.rider);
       const powers = [150, 200, 250, 300].concat(Math.round(ath.ftp)).filter((x, i, a) => a.indexOf(x) === i).sort((x, y) => x - y);
-      const grades = [[0, trad('Plat')], [0.03, '3 %'], [0.06, '6 %'], [0.09, '9 %']];
+      const grades = [[0, trad('Plat')], [0.03, trad('3 %')], [0.06, trad('6 %')], [0.09, trad('9 %')]];
       const st = $('#speed-table');
       D.clear(st);
       st.classList.add('num');

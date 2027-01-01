@@ -148,7 +148,7 @@ export class Hall {
     const { g, w, h } = this.tex.userData, k = w / 1024;
     g.save(); g.scale(k, k); g.fillStyle = '#050a18'; g.fillRect(0, 0, 1024, 576);
     g.fillStyle = B.bell ? '#d3122a' : '#0f2f86'; g.fillRect(0, 0, 1024, 92); fit(g, String(B.title || 'WATTLAS').toUpperCase(), 34, 50, 52, B.left > 0 ? 700 : 950, '#fff', 900, 'left');
-    if (B.left > 0) fit(g, B.left === 1 ? 'DERNIER TOUR' : B.left + ' TOURS', 996, 50, 50, 250, '#ffe27a', 900, 'right');
+    if (B.left > 0) fit(g, B.left === 1 ? trad('DERNIER TOUR') : B.left + trad(' TOURS'), 996, 50, 50, 250, '#ffe27a', 900, 'right');
     const R = (B.rows || []).slice(0, 7);
     R.forEach((r, i) => {
       const y = 134 + i * 57; g.fillStyle = i % 2 ? '#0a1432' : '#0d1a42'; g.fillRect(20, y - 25, 984, 52);

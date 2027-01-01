@@ -69,7 +69,7 @@
   }
   function startGps() {
     gpsErr = '';
-    const ok = Sx.gps.start(onFix, (e) => { gpsErr = e && e.message ? e.message : 'GPS indisponible.'; gps = 'error'; render(); });
+    const ok = Sx.gps.start(onFix, (e) => { gpsErr = e && e.message ? e.message : trad('GPS indisponible.'); gps = 'error'; render(); });
     gps = ok ? 'on' : 'error';
     if (!ok) gpsErr = trad('Géolocalisation indisponible sur cet appareil.');
     Sx.wake.request(); // l'écran reste allumé pendant la sortie
@@ -130,7 +130,7 @@
     const btns = h('div', { class: 'toolbar' });
     const pw = feed.at(Date.now());
     // capteur (indispensable sur home-trainer, facultatif sur la route)
-    const pState = pwr === 'on' ? trad`Relié : ${Sx.power.name || trad('capteur')}${Sx.power.profile ? ` (${Sx.power.profile.replace(/^un /, '')})` : ''}${pw !== null ? ` · ${Math.round(pw)} W` : ''}`
+    const pState = pwr === 'on' ? trad`Relié : ${Sx.power.name || trad('capteur')}${Sx.power.profile ? ` (${Sx.power.profile.replace(/^(un|a) /, '')})` : ''}${pw !== null ? ` · ${Math.round(pw)} W` : ''}`
       : pwr === 'connecting' || pwr === 'reconnecting' ? trad('Connexion au capteur…') : pwr === 'lost' ? trad('Capteur perdu.') : null;
     if (pwr !== 'on') {
       btns.append(h('button', { class: 'btn small' + (k === 'trainer' ? ' primary' : ''), type: 'button', onclick: () => connectPower('service') }, k === 'trainer' ? trad('Connecter le home-trainer') : trad('Capteur de puissance')));
@@ -160,7 +160,7 @@
         let txt = trad('GPS : en attente d\'une position…');
         if (f) txt = trad`GPS : précision ${Math.round(f.acc || 0)} m` + (p ? (p.ok ? trad` · au km ${U.fmt(p.s / 1000, 2)} du tracé (à ${Math.round(p.d)} m)` : trad` · à ${U.fmt((p.d || 0) / 1000, 1)} km du tracé : rejoins le départ`) : '');
         box.append(line(txt));
-      } else if (gps === 'error') box.append(line(`GPS : ${gpsErr}`, 'warn'));
+      } else if (gps === 'error') box.append(line(trad`GPS : ${gpsErr}`, 'warn'));
       if (!secure()) box.append(line(trad('Le GPS et le Bluetooth demandent une page en https (ou localhost).'), 'warn'));
       box.append(line(trad('Fais le vrai parcours : ta position vient du GPS, tes watts du capteur (sinon 0). Les autres joueurs te voient sur la carte, le profil et la vue 3D. Pas d\'aspiration (tu roules pour de vrai), pas de pause, ni d\'incident tiré au sort. Garde l\'écran allumé et l\'onglet au premier plan.')));
     }

@@ -72,7 +72,7 @@
         } catch (e) {
           if (signal && signal.aborted) throw e;
           strikes[url] = (strikes[url] || 0) + 1;
-          why.push(new URL(url).hostname + ' : ' + (ctrl.signal.aborted ? trad('délai dépassé') : e.message === 'Failed to fetch' ? trad('injoignable (réseau, blocage ou CORS)') : e.message));
+          why.push(new URL(url).hostname + trad(' : ') + (ctrl.signal.aborted ? trad('délai dépassé') : e.message === 'Failed to fetch' ? trad('injoignable (réseau, blocage ou CORS)') : e.message));
         } finally {
           clearTimeout(timer);
           if (signal) signal.removeEventListener('abort', onAbort);
@@ -82,7 +82,7 @@
       await wait(4000, signal);                     // serveurs saturés : on laisse souffler avant le second tour
       if (signal && signal.aborted) break;
     }
-    const err = new Error(trad('Overpass indisponible : ') + why.join(' ; '));
+    const err = new Error(trad('Overpass indisponible : ') + why.join(trad(' ; ')));
     err.reasons = why;
     throw err;
   }

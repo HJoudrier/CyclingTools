@@ -127,10 +127,10 @@
       curve, fit,
       recF: ageRecoveryFactor(rider.age),
       pmax: Number(rider.pmax) > 0 ? Number(rider.pmax) : curve.fn(1),   // saisie, sinon le record 1 s de la courbe
-      cpSource: Number(rider.cp) > 0 ? 'saisie' : trad('estimée'),
-      w0Source: Number(rider.wPrime) > 0 ? 'saisie' : trad('estimée'),
-      pmaxSource: Number(rider.pmax) > 0 ? 'saisie' : trad('estimée'),
-      ftpSource: ftpIn ? 'saisie' : trad('estimée'),
+      cpSource: Number(rider.cp) > 0 ? 'saisie' : 'estimée',
+      w0Source: Number(rider.wPrime) > 0 ? 'saisie' : 'estimée',
+      pmaxSource: Number(rider.pmax) > 0 ? 'saisie' : 'estimée',
+      ftpSource: ftpIn ? 'saisie' : 'estimée',
     };
   }
 

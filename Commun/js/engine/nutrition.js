@@ -153,7 +153,7 @@
     const capacity = kit.slots.reduce((a, mix, i) => a + (mix ? Fu.CONTAINERS[Fu.SLOTS[i]].cap : 0), 0);
     // la boisson qu'on finit par boire n'est pas qu'une gorgée de rappel : le besoin total en liquide est fluidH × durée
     const fluidNeed = fluidH * hours;
-    if (hours >= 0.5 && capacity < 0.85 * fluidNeed) warnings.push(trad`Environ ${fluidNeed.toFixed(1).replace('.', ',')} L à boire pour ${capacity.toFixed(1).replace('.', ',')} L emportés : prévois de remplir en route.`);
+    if (hours >= 0.5 && capacity < 0.85 * fluidNeed) warnings.push(trad`Environ ${trad.virgule(fluidNeed.toFixed(1))} L à boire pour ${trad.virgule(capacity.toFixed(1))} L emportés : prévois de remplir en route.`);
     if (plan.short) warnings.push(trad('Pas assez de gels et de barres pour tenir l\'apport visé : ajoutes-en ou prévois un ravitaillement.'));
     if (target >= ceil - 1e-9 && target > 0 && hours > 2.5 && !dual) warnings.push(trad('Avec du glucose seul, l\'absorption plafonne vers 60 g/h : prends des gels « double source » (glucose + fructose) pour aller plus haut.'));
 

@@ -152,7 +152,7 @@
   function flagsFor(cps, feed) {
     const flags = cps.filter((c) => c.type !== 'finish').map((c) => (c.type === 'sprint'
       ? { s: c.s, label: 'S', color: SPRINT_COLOR }
-      : { s: c.s, from: c.start, label: Cl.catOf(c.cat).short.replace(' cat.', ''), color: KOM_COLOR }));
+      : { s: c.s, from: c.start, label: Cl.catOf(c.cat).short.replace(/ cat\.$|^Cat\. /, ''), color: KOM_COLOR }));
     for (const z of feed || []) flags.push({ s: z.end, from: z.s, label: 'R', color: FEED_COLOR, band: 'rgba(10, 126, 164, 0.22)' });
     return flags;
   }
@@ -926,7 +926,7 @@
           return;
         }
         b.hidden = false; b.classList.add('info');
-        b.textContent = left > 60 ? trad`Départ à ${new Date(G.liveStart).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} (dans ${U.fmtClock(left)})` : trad`Départ dans ${left}…`;
+        b.textContent = left > 60 ? trad`Départ à ${new Date(G.liveStart).toLocaleTimeString(trad.locale, { hour: '2-digit', minute: '2-digit' })} (dans ${U.fmtClock(left)})` : trad`Départ dans ${left}…`;
         return;
       }
       if (!G.running) {
@@ -1428,7 +1428,7 @@
       if (sd) {
         const ref = sd.ahead || sd.behind;
         const vs = ref ? (Number.isFinite(ref.gap) ? `${U.fmtDelta(ref.gap)} vs ${ref.o.name}` : trad`${ref.o.name} est arrivé`) : '';
-        gap.textContent = `${sd.rank}ᵉ/${sd.total}${vs ? ' · ' + vs : ''}`;
+        gap.textContent = `${sd.rank}${trad.rang(sd.rank, false, true)}/${sd.total}${vs ? ' · ' + vs : ''}`;
       } else gap.textContent = '';
       T.renderDraft();
       for (const id of ['#hud-gap', '#hud-draft-sub', '#hud-tte-sub']) { const n = $(id); n.title = n.textContent; } // texte tronqué sur petit écran
@@ -1652,7 +1652,7 @@
      */
     recordText() {
       const b = PYR.sim.recordBinding(G.ctx, G.st);
-      const ahead = G.fwd ? G.fwd.filter((f) => f.tau === 15 || f.tau === 60 || f.tau === 300).map((f) => `${durLabel(f.tau)} : ${U.fmt(f.P, 0)} W`).join(', ') : '';
+      const ahead = G.fwd ? G.fwd.filter((f) => f.tau === 15 || f.tau === 60 || f.tau === 300).map((f) => trad`${durLabel(f.tau)} : ${U.fmt(f.P, 0)} W`).join(', ') : '';
       return trad`Fatigue : puissance limitée à ${U.fmt(b.P, 0)} W par ta courbe record (${durLabel(b.d)}${b.sustain ? trad(', anticipé') : ''} : record ${U.fmt(b.rec, 0)} W)${ahead ? trad` · tenable ${ahead}` : ''}`;
     },
 
@@ -1792,9 +1792,9 @@
       w.style.width = (s.hydration * 100).toFixed(1) + '%';
       w.style.background = levelColor((s.hydration - 0.3) / 0.5);
       // tendance : manger la ralentit (ou l'inverse si l'on roule doucement), sans forcément la faire remonter
-      const trend = Math.abs(s.trend) < 0.005 ? '' : ` · ${s.trend > 0 ? '+' : '−'}${U.fmt(Math.abs(s.trend) * 100, 0)} %/h`;
-      $('#hud-energy').textContent = `${U.fmt(s.energy * 100, 0)} %${s.gut > 1 ? trad` · +${U.fmt(s.gut, 0)} g à absorber` : ''}${trend}${s.bonk ? trad(' — fringale !') : s.energy < 0.35 ? trad(' — mange !') : ''}`;
-      $('#hud-hydra').textContent = `${U.fmt(s.hydration * 100, 0)} %${s.dehydrated ? trad(' — bois !') : ''}`;
+      const trend = Math.abs(s.trend) < 0.005 ? '' : trad` · ${s.trend > 0 ? '+' : '−'}${U.fmt(Math.abs(s.trend) * 100, 0)} %/h`;
+      $('#hud-energy').textContent = trad`${U.fmt(s.energy * 100, 0)} %${s.gut > 1 ? trad` · +${U.fmt(s.gut, 0)} g à absorber` : ''}${trend}${s.bonk ? trad(' — fringale !') : s.energy < 0.35 ? trad(' — mange !') : ''}`;
+      $('#hud-hydra').textContent = trad`${U.fmt(s.hydration * 100, 0)} %${s.dehydrated ? trad(' — bois !') : ''}`;
       $('#hud-eat-count').textContent = trad`${s.gels} gel${s.gels > 1 ? 's' : ''} · ${s.bars} barre${s.bars > 1 ? 's' : ''}`;
       $('#hud-drink-count').textContent = `${U.fmt(s.fluid, 2)} L`;
       $('#hud-eat').disabled = s.gels + s.bars === 0;
@@ -1811,7 +1811,7 @@
       PYR.weatherFx.update(on && cond.wx ? { ws: cond.wx.ws, wd: cond.wx.wd, gust: cond.wx.gust, rain: cond.wx.rain } : null);
       if (!on) return;
       const wind = Math.abs(cond.wh) < 0.3 ? trad('vent nul') : trad`${U.fmt(Math.abs(cond.wh) * 3.6, 0)} km/h de ${cond.wh > 0 ? trad('face') : trad('dos')}`;
-      el.textContent = `${U.fmt(cond.T, 0)} °C · ${wind}${cond.rain >= 0.2 ? ` · pluie ${U.fmt(cond.rain, 1)} mm/h` : ''}`;
+      el.textContent = `${U.fmt(cond.T, 0)} °C · ${wind}${cond.rain >= 0.2 ? trad` · pluie ${U.fmt(cond.rain, 1)} mm/h` : ''}`;
       el.classList.toggle('rain', cond.wet > 0.4);
     },
 
@@ -2211,7 +2211,7 @@
       if (G.machineFrom) el.appendChild(D.stat('Machine', G.machineFrom));
       const ph = me.fuel && me.fuel.phy ? Fu.status(me.fuel).phys : null;
       if (ph) {
-        el.appendChild(D.stat('PC effective', `${U.fmt(ph.CP2e, 0)} W · ${U.fmt(ph.cpK * 100, 0)} %`));
+        el.appendChild(D.stat('PC effective', trad`${U.fmt(ph.CP2e, 0)} W · ${U.fmt(ph.cpK * 100, 0)} %`));
         el.appendChild(D.stat(trad('Glycogène I · II · foie'), `${U.fmt(ph.gI * 100, 0)} · ${U.fmt(ph.gII * 100, 0)} · ${U.fmt(ph.gL * 100, 0)}`, '%'));
         el.appendChild(D.stat(trad('Glycémie'), U.fmt(ph.glu, 1), 'mmol/L'));
         el.appendChild(D.stat(trad('Température centrale'), U.fmt(ph.Tc, 1), '°C'));
@@ -2339,7 +2339,7 @@
           const cl = PYR.challenges.classif(ch);
           if (cl) {
             const won = cl.sd.gains.find((y) => y.id === entry.id);
-            const place = (list, label) => { const x = list.find((y) => y.id === entry.id); return x ? `${label} : ${CV.ordinal(x.rank)} (${CV.pts(x.pts)})` : trad`${label} : aucun point`; };
+            const place = (list, label) => { const x = list.find((y) => y.id === entry.id); return x ? trad`${label} : ${CV.ordinal(x.rank)} (${CV.pts(x.pts)})` : trad`${label} : aucun point`; };
             box.appendChild(h('div', null, [place(cl.sd.points, 'points'), cl.cps.some((c) => c.type === 'kom') ? place(cl.sd.kom, trad('montagne')) : null, won ? trad`primes : ${CV.euros(won.eur)}` : null].filter(Boolean).join(' · ') + '.'));
           }
           box.appendChild(h('div', { class: 'toolbar' }, h('button', { class: 'btn primary', onclick: () => document.querySelector('#challenge-box .btn.primary') && document.querySelector('#challenge-box .btn.primary').click() }, trad('Partager le défi'))));

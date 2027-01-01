@@ -38,7 +38,7 @@
   const FIT_MAX_S = 1200;      // s : le modèle de Morton est ajusté de 1 s à 20 min
   const DAY_MS = 86400000;
 
-  const fmt = (x, d) => x.toFixed(d).replace('.', ',');
+  const fmt = (x, d) => trad.virgule(x.toFixed(d));
   const lab = (d) => Pz.durationLabel(d);
 
   /* ---------- sport ---------- */
@@ -336,8 +336,8 @@
   const LEVELS = ['faible', 'moyenne', 'bonne'];
   const rel = (level, why) => ({ level, why });
   /** Fiabilité abaissée d'un cran (pas en dessous de « faible »), avec la raison en plus. */
-  const down = (r, why) => (r ? rel(LEVELS[Math.max(0, LEVELS.indexOf(r.level) - 1)], r.why + ' ; ' + why) : r);
-  const cap = (r, level, why) => (r && LEVELS.indexOf(r.level) > LEVELS.indexOf(level) ? rel(level, r.why + ' ; ' + why) : r);
+  const down = (r, why) => (r ? rel(LEVELS[Math.max(0, LEVELS.indexOf(r.level) - 1)], r.why + trad(' ; ') + why) : r);
+  const cap = (r, level, why) => (r && LEVELS.indexOf(r.level) > LEVELS.indexOf(level) ? rel(level, r.why + trad(' ; ') + why) : r);
   const T = Pz.templateRatio;
 
   /** Rapport env(d1) / env(d2), relatif à celui du profil type (1 : même forme ; moins : env(d1) en creux). NaN sans données. */
@@ -406,8 +406,8 @@
     let r;
     if (hr.n < 3) r = rel('faible', trad`seulement ${hr.n} sortie${hr.n > 1 ? 's' : ''} avec FC`);
     else if (hr.near >= 3) r = rel('bonne', trad`${hr.near} sorties à 5 bpm ou moins de cette valeur`);
-    else r = rel('moyenne', trad`${hr.near > 1 ? hr.near + ' sorties' : trad('une seule sortie')} à 5 bpm ou moins de cette valeur`);
-    if (hr.dropped) r.why += ` ; ${hr.dropped > 1 ? hr.dropped + trad(' pics isolés plus hauts écartés') : trad('1 pic isolé plus haut écarté')} (${hr.droppedMax} bpm)`;
+    else r = rel('moyenne', trad`${hr.near > 1 ? hr.near + trad(' sorties') : trad('une seule sortie')} à 5 bpm ou moins de cette valeur`);
+    if (hr.dropped) r.why += trad` ; ${hr.dropped > 1 ? hr.dropped + trad(' pics isolés plus hauts écartés') : trad('1 pic isolé plus haut écarté')} (${hr.droppedMax} bpm)`;
     const a = Number(age) > 0 ? Number(age) : 35, exp = 208 - 0.7 * a;
     if (hr.value < exp - 15) r = down(r, trad`nettement sous la valeur attendue à ${Math.round(a)} ans (≈ ${Math.round(exp)} bpm) : la FC maximale n'est atteinte qu'au bout d'un effort à fond`);
     else if (hr.value > exp + 25) r = down(r, trad`très au-dessus de la valeur attendue à ${Math.round(a)} ans (≈ ${Math.round(exp)} bpm) : artefact de capteur ?`);

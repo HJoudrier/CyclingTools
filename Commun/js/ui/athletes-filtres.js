@@ -56,7 +56,7 @@
     { id: 'profil', name: trad('Profil'), opts: () => [['grimpeur', trad('Grimpeur')], ['puncheur', 'Puncheur'], ['sprinteur', trad('Sprinteur')], ['rouleur', 'Rouleur'], ['classiques', trad('Classiques')], ['etapes', trad('Courses par étapes')]] },
   ];
   const POWERS = ['wkg', 'ftp', 'p5', 'p1', 'p300'], SPANS = ['poids', 'age'];
-  const PROFILE = { climber: 'grimpeur', puncher: 'puncheur', sprinter: 'sprinteur', tt: 'rouleur', domestique: 'rouleur', classic: 'classiques', stage: 'etapes', vitesse: 'sprinteur', finisseur: 'sprinteur rouleur', endurance: 'rouleur',
+  const PROFILE = { climber: 'grimpeur', puncher: 'puncheur', sprinter: 'sprinteur', tt: 'rouleur', domestique: 'rouleur', classic: 'classiques', stage: 'etapes', vitesse: 'sprinteur', finisseur: trad('sprinteur rouleur'), endurance: 'rouleur',
     climb: 'grimpeur', punch: 'puncheur', sprint: 'sprinteur', flat: 'rouleur' };
 
   const blank = () => ({ off: { sexe: [], discipline: [], categorie: [], profil: [] }, min: {}, max: {} });
@@ -95,7 +95,7 @@
       for (let i = 0; i < keys.length; i++) {
         const x = a.v[i], y = b.v[i], none = (x === null) - (y === null);
         if (none) return keys[i].id === 'niveau' ? -none : none;
-        const d = x === null ? 0 : typeof x === 'string' ? x.localeCompare(y, 'fr') : x - y;
+        const d = x === null ? 0 : typeof x === 'string' ? x.localeCompare(y, trad.langue) : x - y;
         if (d) return keys[i].up ? d : -d;
       }
       return 0;

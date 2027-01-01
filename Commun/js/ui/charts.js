@@ -35,7 +35,7 @@
 
   /** Classes de pente (palette divergente bleu ↔ rouge, milieu neutre). */
   const GRADE_CLASSES = [
-    { max: -0.08, color: '#1c5cab', label: '< −8 %' },
+    { max: -0.08, color: '#1c5cab', label: trad('< −8 %') },
     { max: -0.04, color: '#3987e5', label: trad('−8 à −4 %') },
     { max: -0.015, color: '#86b6ef', label: trad('−4 à −1,5 %') },
     { max: 0.015, color: '#cfcdc6', label: trad('plat') },
@@ -43,7 +43,7 @@
     { max: 0.07, color: '#ec8a80', label: trad('4 à 7 %') },
     { max: 0.10, color: '#e34948', label: trad('7 à 10 %') },
     { max: 0.14, color: '#b3261e', label: trad('10 à 14 %') },
-    { max: Infinity, color: '#7f1d1a', label: '> 14 %' },
+    { max: Infinity, color: '#7f1d1a', label: trad('> 14 %') },
   ];
   let gradeFill = { span: 0, alpha: 0.75 };      // aire du profil : longueur sur laquelle la pente est mesurée au moins (m), opacité
   /** Les couleurs de pente du jeu (maquette d'un parcours, route-thumb.js), avec leur nom : la page Parcours ouverte par l'Éditeur s'en sert partout. */
@@ -603,7 +603,7 @@
           const e0 = PYR.course.eleAt({ step: this.profile.step, n: this.profile.n - 1, ele: this.profile.ele }, s);
           const rows = [
             { value: U.fmt(e0, 0) + ' m', label: trad('altitude') },
-            { value: U.fmt(this.gradeAt(s) * 100, 1) + ' %', label: trad('pente') },
+            { value: U.fmt(this.gradeAt(s) * 100, 1) + trad(' %'), label: trad('pente') },
           ];
           if (this.opts.extraTip) rows.push(...this.opts.extraTip(s));
           this.tip.show(pt.x, pt.y, 'km ' + U.fmt(s / 1000, 2), rows);
@@ -1453,7 +1453,7 @@
       let p = this.panels[0];
       let [tLo, tHi] = range('T', 1);
       grid(p, tLo, tHi); axis(p, tLo, tHi, 'l', (v) => U.fmt(v, 0), T.s2);
-      axis(p, 0, 100, 'r', (v) => U.fmt(v, 0) + ' %', T.s1);
+      axis(p, 0, 100, 'r', (v) => U.fmt(v, 0) + trad(' %'), T.s1);
       line(p, 0, 100, 'rh', T.s1, 1.5, [3, 3]);
       line(p, tLo, tHi, 'T', T.s2, 2.5);
       title(p, trad('Température (°C) · humidité (%)'));
@@ -1575,7 +1575,7 @@
         const q = S[bi];
         const th = theme();
         const rows = [
-          { color: th.s2, value: `${U.fmt(q.T, 1)} °C · ${U.fmt(q.rh, 0)} %`, label: trad('température · humidité') },
+          { color: th.s2, value: trad`${U.fmt(q.T, 1)} °C · ${U.fmt(q.rh, 0)} %`, label: trad('température · humidité') },
           { color: th.s1, value: trad`${U.fmt(q.ws * 3.6, 0)} km/h (rafales ${U.fmt(q.gust * 3.6, 0)}) du ${PYR.weather.compass(q.wd)} (${U.fmt(q.wd, 0)}°)`, label: trad('vent') },
           { color: q.head > 0 ? th.critical : th.s3, value: `${U.fmt(Math.abs(q.head) * 3.6, 0)} km/h ${q.head > 0 ? trad('de face') : trad('de dos')}`, label: trad('sur ton cap') },
           { color: th.s1, value: trad`${U.fmt(q.rain, 1)} mm/h · ${U.fmt(q.rainCum, 1)} mm cumulés`, label: trad('pluie') },

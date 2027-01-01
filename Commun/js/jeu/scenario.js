@@ -22,7 +22,7 @@
   const EPS = {
     depart: { t: trad('Départ fictif'), say: trad('Le peloton se met en route. Échauffe-toi bien à l\'abri.'), grade: [0, 0.008], draft: 0.5 },
     peloton: { t: trad('Dans le peloton'), say: trad('Rien ne sert de forcer : reste dans les roues.'), grade: [-0.012, 0.016], draft: 0.5 },
-    recup: { t: 'On souffle', say: trad('Ça se relève. Récupère dans les roues.'), grade: [-0.022, -0.002], draft: 0.68, ok: '', ko: '' },
+    recup: { t: trad('On souffle'), say: trad('Ça se relève. Récupère dans les roues.'), grade: [-0.022, -0.002], draft: 0.68, ok: '', ko: '' },
     relais: { t: trad('Prends ton relais'), say: trad('Avec {a} et {b}, l\'échappée tourne. Régulier, sans à-coups.'), grade: [0, 0.01], draft: 0.93, ok: trad('Beau relais : l\'écart augmente.'), ko: trad('L\'échappée te trouve un peu juste.') },
     ecart: { t: trad('Tiens l\'écart'), say: trad('Le peloton s\'organise derrière. Tant que tu tiens la cible, il ne revient pas.'), grade: [0.002, 0.022], draft: 0.66, gap: 'behind', ok: trad('Le peloton renonce.'), ko: trad('Le peloton a repris du terrain.') },
     train: { t: trad('Montée au train'), say: trad('{a} imprime le rythme. Garde la roue : derrière, ça lâche un par un.'), grade: [0.05, 0.075], draft: 0.62, lacets: true, gap: 'ahead', ok: trad('Tu es resté dans le bon groupe.'), ko: trad('Tu as perdu le contact par moments.') },

@@ -7,7 +7,7 @@
   const V = PYR.velodrome, L = V.L, R = PYR.pisteRegles, C = PYR.pisteCourse;
   const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
   const nb = (n, one, many) => `${n} ${n > 1 ? many || one + 's' : one}`;
-  const ORD = (n, f) => `${n}${n === 1 ? (f ? 're' : 'er') : 'e'}`;
+  const ORD = (n, f) => n + trad.rang(n, f);
 
   const lead = (race) => { let b = null; for (const r of race.riders) if (R.racing(r) && (!b || r.d > b.d)) b = r; return b; };
   /** Mètres de la tête de course jusqu'à la fin du tour n. */

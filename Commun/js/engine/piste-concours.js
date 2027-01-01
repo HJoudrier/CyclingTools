@@ -107,7 +107,7 @@
       M.next = () => {
         if (M.step >= 4) return null;
         const kind = OMNIUM[M.step++];
-        M.title = `Omnium ${M.step} / 4 : ${R.KINDS[kind].name.toLowerCase()}`;
+        M.title = trad`Omnium ${M.step} / 4 : ${R.KINDS[kind].name.toLowerCase()}`;
         const pts = {};
         if (kind === 'points') for (const x of row.values()) pts[x.id] = x.pts;
         return go(kind, o.list, len(kind), kind === 'points' ? pts : null);

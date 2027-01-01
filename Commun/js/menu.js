@@ -55,7 +55,7 @@
   'use strict';
   const host = document.querySelector('[data-vues]');
   if (!host) return;
-  const vues = host.dataset.vues.split('|').map((x) => x.split(':')), bar = document.createElement('nav'), parts = [];
+  const vues = host.dataset.vues.split('|').map((x) => x.split(':')).map(([id, name]) => [id, trad(name, 'vue')]), bar = document.createElement('nav'), parts = [];
   for (const el of document.querySelectorAll('[data-vue]')) {
     const ids = el.dataset.vue.split(' ');
     for (let n = el; n && (n === el || !n.dataset.vue); n = n.nextElementSibling) parts.push([n, ids]);

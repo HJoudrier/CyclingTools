@@ -30,9 +30,15 @@
   const plat = (s) => s.replace(/[ \t\r\n]+/g, ' ').trim();
   const lisible = (k) => /[a-zA-Zà-ÿ]/.test(k.replace(/\{\d+\}/g, '').replace(/<[^>]*>/g, '').replace(/&\w+;/g, ''));
 
-  /** Remplace chaque morceau lisible de s par f(clé) ; f rend undefined pour le laisser tel quel. */
+  /** La ponctuation anglaise : ni espace avant « : ; ! ? % », ni guillemets français. */
+  const ponct = (t) => t.replace(/\s+([:;!?%])/g, '$1').replace(/«\s*/g, '“').replace(/\s*»/g, '”');
+
+  /** Remplace chaque morceau lisible de s par f(clé) ; f rend undefined pour le laisser en français. Ce qui n'a pas de lettre ne perd que ses espaces. */
   function morceaux(s, f) {
-    const un = (t) => { const k = plat(t); if (!lisible(k)) return t; const v = f(k); return v === undefined ? t : /^\s*/.exec(t)[0] + v + /\s*$/.exec(t)[0]; };
+    const un = (t) => {
+      const k = plat(t), v = lisible(k) ? f(k) : undefined;
+      return v === undefined ? ponct(t) : (/^[:;!?%]/.test(v) ? '' : /^\s*/.exec(t)[0]) + v + /\s*$/.exec(t)[0];
+    };
     if (!/<[a-zA-Z/]/.test(s)) return un(s);
     return s.split(TAG).map((p) => (TAG.test(p) ? p.replace(ATTR, (_, a, b, c) => a + un(b) + c) : un(p))).join('');
   }

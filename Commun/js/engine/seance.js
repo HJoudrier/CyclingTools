@@ -123,10 +123,10 @@
     if (hh) return `${hh} h${m ? ' ' + String(m).padStart(2, '0') : ''}`;
     return m ? `${m} min${r ? ' ' + r : ''}` : `${r} s`;
   }
-  const pct = (p) => `${Math.round(p * 100)} %`;
+  const pct = (p) => trad`${Math.round(p * 100)} %`;
   /** Un bloc en clair : « 4 × 8 min à 95 %, 4 min à 55 % ». */
   function describe(b) {
-    const c = b.cad ? `, ${b.cad} tr/min` : '';
+    const c = b.cad ? trad`, ${b.cad} tr/min` : '';
     if (b.k === 'free') return trad`${fmt(b.s)} libre`;
     if (b.k === 'steady') return trad`${fmt(b.s)} à ${pct(b.a)}${c}`;
     if (b.k === 'reps') return trad`${b.n} × ${fmt(b.s)} à ${pct(b.a)}${c}, ${fmt(b.s2)} à ${pct(b.b)}`;

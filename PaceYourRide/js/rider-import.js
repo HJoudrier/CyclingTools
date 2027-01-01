@@ -20,7 +20,7 @@
   // pause rendue au navigateur : MessageChannel plutôt que setTimeout(0), ralenti à 1 s dans un onglet en arrière-plan
   const tick = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
   const bytesOf = async (f) => new Uint8Array(await f.arrayBuffer());
-  const day = (ms) => (Number.isFinite(ms) ? new Date(ms).toLocaleDateString('fr-FR') : '?');
+  const day = (ms) => (Number.isFinite(ms) ? new Date(ms).toLocaleDateString(trad.locale) : '?');
 
   /** Sorties à lire (fichiers isolés, dossier, archives zip) et index de l'export Strava (activities.csv : type de chaque activité). */
   async function collect(files) {
@@ -128,7 +128,7 @@
   }
 
   const relCell = (rl) => (rl
-    ? h('td', { class: 'imp-rel' }, h('b', { class: 'rel rel-' + rl.level }, rl.level), h('small', null, rl.why))
+    ? h('td', { class: 'imp-rel' }, h('b', { class: 'rel rel-' + rl.level }, trad(rl.level, 'fiabilité')), h('small', null, rl.why))
     : h('td', { class: 'imp-rel' }, h('span', { class: 'hint' }, '–')));
 
   function check(key, label, enabled) {
@@ -174,7 +174,7 @@
     if (data.other) li(trad`${data.other} activité${data.other > 1 ? 's' : ''} d'autres sports écartée${data.other > 1 ? 's' : ''} (course à pied, marche, natation…).`);
     if (data.ebike) li(trad`${data.ebike} sortie${data.ebike > 1 ? 's' : ''} à assistance électrique écartée${data.ebike > 1 ? 's' : ''}.`);
     if (data.errors.length) {
-      const ex = data.errors.slice(0, 3).map((e) => `${H.baseName(e.name)} (${e.msg})`).join(' ; ');
+      const ex = data.errors.slice(0, 3).map((e) => `${H.baseName(e.name)} (${e.msg})`).join(trad(' ; '));
       li(trad`${data.errors.length} fichier${data.errors.length > 1 ? 's' : ''} illisible${data.errors.length > 1 ? 's' : ''} : ${ex}${data.errors.length > 3 ? '…' : ''}`);
     }
     let spikes = 0, hrBad = 0;
@@ -191,7 +191,7 @@
     const row = (key, label, value, cur, rl) => tb.appendChild(h('tr', null,
       h('td', null, check(key, label, value !== null)), h('td', null, label), h('td', { class: 'num' }, value === null ? '–' : value),
       h('td', { class: 'num cur' }, cur), relCell(rl)));
-    row('cp', 'CP2 (puissance critique)', fit ? `${U.fmt(fit.cp, 0)} W` : null, `${U.fmt(ath.cp, 0)} W${est(ath.cpSource)}`, a.rel.cp);
+    row('cp', trad('CP2 (puissance critique)'), fit ? `${U.fmt(fit.cp, 0)} W` : null, `${U.fmt(ath.cp, 0)} W${est(ath.cpSource)}`, a.rel.cp);
     row('cp', trad('W′ (avec CP2)'), fit ? `${U.fmt(fit.wPrime / 1000, 1)} kJ` : null, `${U.fmt(ath.w0 / 1000, 1)} kJ${est(ath.w0Source)}`, a.rel.wPrime);
     row('rec:1', trad('Pmax (record 1 s)'), a.pmax > 0 ? `${U.fmt(a.pmax, 0)} W` : null,
       `${U.fmt(ath.pmax, 0)} W${est(ath.pmaxSource === 'saisie' || Number(r.records[1]) > 0 ? 'saisie' : '')}`, a.rel.pmax);

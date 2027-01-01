@@ -172,7 +172,7 @@
     for (const k of ['road', 'sprint', 'tt']) {
       const given = ov[k] > 0.05 && ov[k] < 1;
       out[k] = given ? ov[k] : est[k];
-      out.src[k] = given ? 'saisie' : trad('estimée');
+      out.src[k] = given ? 'saisie' : 'estimée';
     }
     return out;
   }

@@ -47,7 +47,7 @@
     { id: 'p5', label: '5 s', dur: 5, what: trad('neuromusculaire') },
     { id: 'p15', label: '15 s', dur: 15, what: 'sprint', derived: trad('interpolée entre les seuils à 5 s et 1 min') },
     { id: 'p60', label: '1 min', dur: 60, what: trad('anaérobie') },
-    { id: 'p180', label: '3 min', dur: 180, what: 'PMA courte', derived: trad('interpolée entre les seuils à 1 min et 5 min') },
+    { id: 'p180', label: '3 min', dur: 180, what: trad('PMA courte'), derived: trad('interpolée entre les seuils à 1 min et 5 min') },
     { id: 'p300', label: '5 min', dur: 300, what: trad('PMA') },
     { id: 'p1200', label: '20 min', dur: 1200, what: trad('seuil'), derived: trad('FTP ÷ 0,95') },
     { id: 'ftp', label: 'FTP', dur: 3600, what: trad('seuil 1 h') },

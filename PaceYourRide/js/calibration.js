@@ -72,7 +72,7 @@
       problems.push(err.message);
     }
     prob.hidden = !problems.length;
-    prob.textContent = problems.length ? trad`Estimation impossible : ${problems.join(' ; ')}. Le tracé peut tout de même servir de parcours.` : '';
+    prob.textContent = problems.length ? trad`Estimation impossible : ${problems.join(trad(' ; '))}. Le tracé peut tout de même servir de parcours.` : '';
     $('#cal-controls').hidden = !!problems.length && (!act.hasTime || !act.hasEle || !act.hasPower);
   }
 

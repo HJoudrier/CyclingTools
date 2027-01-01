@@ -358,7 +358,7 @@ export class Bridge {
     put('b', photo ? 'Photo finish' : slow ? trad('Le film de l’arrivée, au ralenti') : trad('Le film de l’arrivée'));
     if (!photo) return;
     const ol = put('ol', '');
-    for (const p of photo) { const li = put('li', '', ol); put('span', String(p.place), li); put('span', p.name, li); put('span', p.place > 1 ? '+' + p.gap.toFixed(3).replace('.', ',') + ' s' : '', li); }
+    for (const p of photo) { const li = put('li', '', ol); put('span', String(p.place), li); put('span', p.name, li); put('span', p.place > 1 ? '+' + trad.virgule(p.gap.toFixed(3)) + ' s' : '', li); }
   }
 
   focus() {
@@ -392,7 +392,7 @@ export class Bridge {
     if (cur === this.sector) return;
     this.sector = cur;
     if (!cur || !this.timeK) return;
-    const km = ((cur.s1 - cur.s0) / 1000).toFixed(1).replace('.', ',');
+    const km = trad.virgule(((cur.s1 - cur.s0) / 1000).toFixed(1));
     this.app.toast(cur.icon + ' ' + cur.title.charAt(0) + cur.title.slice(1).toLowerCase() + ' n°' + cur.n + '<small>' + cur.name + ' · ' + km + ' km · ' + '★'.repeat(cur.stars) + '☆'.repeat(5 - cur.stars) + '</small>', 2800);
   }
 
@@ -468,15 +468,15 @@ export class Bridge {
     const q = W.path.sample(m.s, {});
     set('h-speed', String(Math.round(m.v * 3.6)));
     set('h-power', Math.round(num(meO && meO.P, 0)) + ' W');
-    set('h-grade', Math.round(q.grade * 100) + ' %');
+    set('h-grade', Math.round(q.grade * 100) + trad(' %'));
     set('h-time', fmtTime(num(F.t, 0)));
     const done = meO ? num(meO.s, 0) : 0;
-    set('h-dist', (done / 1000).toFixed(1).replace('.', ',') + ' / ' + (W.pyrLen / 1000).toFixed(1).replace('.', ',') + ' km');
+    set('h-dist', trad.virgule((done / 1000).toFixed(1)) + ' / ' + trad.virgule((W.pyrLen / 1000).toFixed(1)) + ' km');
     if (meO) {
       const racers = F.riders.filter((o) => o.kind !== 'ghost');
       const ahead = racers.filter((o) => o !== meO && (o.fin && !meO.fin ? true : o.s > meO.s)).length;
-      set('h-rank', racers.length > 1 ? (ahead + 1) + 'ᵉ / ' + racers.length : '');
-      set('h-wbal', Number.isFinite(meO.w) ? '🔋 ' + Math.round(clamp(meO.w, 0, 1) * 100) + ' %' : '');
+      set('h-rank', racers.length > 1 ? (ahead + 1) + trad.rang(ahead + 1, false, true) + ' / ' + racers.length : '');
+      set('h-wbal', Number.isFinite(meO.w) ? '🔋 ' + Math.round(clamp(meO.w, 0, 1) * 100) + trad(' %') : '');
     }
     const surf = W.surfaceAt(m.s);
     set('h-surf', surf === 'asphalt' ? '' : (W.surfaceName ? W.surfaceName(surf) : surf));

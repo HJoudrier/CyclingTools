@@ -9,7 +9,7 @@
   const D = PYR.dom, L = PYR.library;
   const { h, $$ } = D;
 
-  const fmt = (x, d) => (Math.round(x * Math.pow(10, d || 0)) / Math.pow(10, d || 0)).toLocaleString('fr-FR');
+  const fmt = (x, d) => (Math.round(x * Math.pow(10, d || 0)) / Math.pow(10, d || 0)).toLocaleString(trad.locale);
 
   const profiles = new Map();
   function profileOf(it) {
@@ -127,7 +127,7 @@
     cats.forEach((c, i) => {
       const [x, y] = pt(i, r.scores[c.id]), top = r.best[0] === c.id;
       const dot = el('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: top ? 3.6 : 2.4, class: 'gr-dot' + (top ? ' gr-top' : '') }, svg);
-      dot.appendChild(Object.assign(document.createElementNS(NS, 'title'), { textContent: `${c.label} : ${r.scores[c.id]} / 100 — ${c.info}` }));
+      dot.appendChild(Object.assign(document.createElementNS(NS, 'title'), { textContent: trad`${c.label} : ${r.scores[c.id]} / 100 — ${c.info}` }));
       const [lx, ly] = pt(i, 100, RL), a = Math.cos(ang(i));
       const t = el('text', { x: lx.toFixed(1), y: (ly + 3).toFixed(1), class: 'gr-lbl' + (top ? ' gr-top' : ''), 'text-anchor': Math.abs(a) < 0.2 ? 'middle' : a > 0 ? 'start' : 'end' }, svg);
       t.textContent = c.short + ' ';

@@ -160,7 +160,7 @@
     for (const f of FIELDS) {
       const u = userValue(rider.physio, f.key);
       v[f.key] = u === null ? d[f.key] : u;
-      src[f.key] = u === null ? trad('estimée') : 'saisie';
+      src[f.key] = u === null ? 'estimée' : 'saisie';
     }
     const mass = Number(rider.weight) > 0 ? Number(rider.weight) : 72;
     const height = Number(rider.height) > 0 ? Number(rider.height) : 178;

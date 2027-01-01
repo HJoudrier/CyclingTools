@@ -126,7 +126,7 @@
     t(E.rep, v.step.reps ? `${v.step.rep}/${v.step.reps}` : '');
     t(E.w, v.free || v.done ? trad('libre') : String(Math.round(v.target)));
     t(E.left, clock(v.left)); t(E.say, v.say || '');
-    t(E.gap, v.gap && !v.done ? (v.gap.who === 'Roue' ? (v.gap.m < 3 ? trad('Dans la roue') : trad`${Math.round(v.gap.m)} m de retard`) : `${v.gap.who} : ${v.gap.m < 60 ? Math.round(v.gap.m) + ' m' : clock(v.gap.s)}`) : '');
+    t(E.gap, v.gap && !v.done ? (v.gap.who === 'Roue' ? (v.gap.m < 3 ? trad('Dans la roue') : trad`${Math.round(v.gap.m)} m de retard`) : trad`${v.gap.who} : ${v.gap.m < 60 ? Math.round(v.gap.m) + ' m' : clock(v.gap.s)}`) : '');
     E.gap.className = 'co-gap' + (v.gap && v.gap.who === 'Roue' && v.gap.m > 12 ? ' ko' : '');
     // aiguille : ± 25 % autour de la cible ; la zone claire fait ± 5 %
     const r = v.free || !v.target ? 1 : v.pace, off = U.clamp((r - 1) / 0.25, -1, 1);
@@ -135,7 +135,7 @@
     E.root.style.setProperty('--z', v.free ? '#fff' : z.color);
     const n = v.next;
     t(E.next, n ? trad`Ensuite : ${X.EPISODES[n.ep].t.charAt(0).toLowerCase() + X.EPISODES[n.ep].t.slice(1)}, ${n.free ? '' : Math.round(Se.powerIn(n, n.t) * sc.ftp * v.bias) + ' W, '}${Se.fmt(n.s)}` : trad('Dernier bloc'));
-    t(E.bias, `${Math.round(v.bias * 100)} %`);
+    t(E.bias, trad`${Math.round(v.bias * 100)} %`);
     E.cur.style.left = v.clock / v.total * 100 + '%';
     t(E.tot, clock(v.total - v.clock));
   }

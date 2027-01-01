@@ -339,7 +339,7 @@
         if (!ss) return;
         ss.cancel();
         const u = new SpeechSynthesisUtterance(text);
-        u.lang = 'fr-FR'; u.rate = 1.05;
+        u.lang = trad.locale; u.rate = 1.05;
         ss.speak(u);
       } catch (e) { /* sans voix */ }
     },

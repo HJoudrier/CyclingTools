@@ -114,7 +114,7 @@
     if (own && own.name.trim().toLowerCase() === base.toLowerCase()) return base;
     const taken = (n) => { const x = L.findByName(C.lib, kind, n); return (x && x.id !== id) || (kind === 'route' && !!PYR.partie && PYR.partie.demos().some((r) => r.name.toLowerCase() === n.toLowerCase())) || (kind === 'athlete' && ((PYR.pros && PYR.pros.idOfName(n)) || (PYR.pistards && PYR.pistards.all().some((r) => r.name.toLowerCase() === n.toLowerCase())))); };
     if (!taken(base)) return base;
-    for (let k = 1; ; k++) { const end = k === 1 ? trad(' (copie)') : trad` (copie ${k})`, n = base.replace(/ \(copie( \d+)?\)$/, '').slice(0, max - end.length).trim() + end; if (!taken(n)) return n; }
+    for (let k = 1; ; k++) { const end = k === 1 ? trad(' (copie)') : trad` (copie ${k})`, n = base.replace(/ \((?:copie|copy)( \d+)?\)$/, '').slice(0, max - end.length).trim() + end; if (!taken(n)) return n; }
   }
 
   /** Le projet en cours de ce navigateur contient-il exactement ces données ? */

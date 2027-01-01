@@ -86,7 +86,7 @@
 
   /* ---------- réserve W′ ---------- */
 
-  const pc = (x) => `${Math.round(x * 100)} %`;
+  const pc = (x) => trad`${Math.round(x * 100)} %`;
   /** Le dessin d'une séance avec sa réserve W′ : trait du seuil, point le plus bas, et les valeurs sous le doigt ou la souris. */
   function drawing(w, wb, F, cls, svg) {
     const T = Se.duration(w), list = Se.steps(w), low = lowMark(w, wb), cur = h('i', { class: 'curseur', hidden: true }), tip = h('span', { class: 'bulle', hidden: true });
@@ -150,7 +150,7 @@
     return h('section', { class: 'droite', 'aria-label': w.name },
       btn(trad('Retour aux séances'), () => { S.open = false; render(); }, 'b retour'),
       h('div', { class: 'tete' }, h('h1', null, w.name), w.note ? h('p', null, w.note) : null, plan ? h('p', { class: 'pl' }, trad`Prévue ${longDate(plan)} dans ton plan.`) : null),
-      drawing(w, wb, F, '', V.chart(w, { height: 200, line: true, wbal: wb, label: trad`${w.name} : ${w.blocks.map(Se.describe).join(' ; ')}. Réserve W′ au plus bas : ${pc(Math.max(0, wb.min))}.` })),
+      drawing(w, wb, F, '', V.chart(w, { height: 200, line: true, wbal: wb, label: trad`${w.name} : ${w.blocks.map(Se.describe).join(trad(' ; '))}. Réserve W′ au plus bas : ${pc(Math.max(0, wb.min))}.` })),
       wbalSay(w, wb, A),
       h('p', { class: 'chiffres' }, h('b', null, Se.fmt(st.s)), h('span', null, trad`charge ${Math.round(st.tss)}`), h('span', null, trad`intensité ${Math.round(st.IF * 100)} %`), h('span', null, trad`${Math.round(sc.length / 1000)} km, ${Math.round(up / 10) * 10} m à grimper`)),
       h('div', { class: 'colonnes' },
@@ -166,9 +166,9 @@
   /* ---------- plan ---------- */
 
   const DATE = { weekday: 'long', day: 'numeric', month: 'long' };
-  const longDate = (d) => new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', DATE);
-  const shortDate = (d) => new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
-  const hours = (m) => `${String(Math.round(m / 6) / 10).replace('.', ',')} h`;
+  const longDate = (d) => new Date(d + 'T12:00:00').toLocaleDateString(trad.locale, DATE);
+  const shortDate = (d) => new Date(d + 'T12:00:00').toLocaleDateString(trad.locale, { day: 'numeric', month: 'short' });
+  const hours = (m) => `${trad.virgule(Math.round(m / 6) / 10)} h`;
 
   function viewPlan() {
     const it = planItem();
@@ -239,7 +239,7 @@
     const E = S.ed, w = Se.normalize(E), A = profile(), F = Math.round(A.ftp), st = Se.stats(w, F), wb = Se.wbal(w, A, F);
     S.at = clamp(S.at, 0, E.blocks.length - 1);
     const b = E.blocks[S.at];
-    const chart = V.chart(w, { height: 260, line: true, wbal: wb, label: `${w.name} : ${w.blocks.map(Se.describe).join(' ; ')}` });
+    const chart = V.chart(w, { height: 260, line: true, wbal: wb, label: trad`${w.name} : ${w.blocks.map(Se.describe).join(trad(' ; '))}` });
     $$('[data-b]', chart).forEach((x) => x.classList.toggle('sel', Number(x.dataset.b) === S.at));
     drag(chart, A);
     const zone = (p) => { const z = Se.zoneOf(p); return `${Math.round(p * F)} W, ${z.name.toLowerCase()}`; };
@@ -254,9 +254,9 @@
       return h('div', { class: 'pas' }, h('label', { for: id }, label, kind === 'p' ? h('small', null, zone(v)) : unit ? h('small', null, unit) : null),
         h('div', null, h('button', { type: 'button', class: 'b', 'data-f': key + '-', 'aria-label': trad`${label}, moins`, onclick: () => put(kind === 'c' && !v ? 0 : down) }, '−'), h('input', { id, type: 'text', inputmode: kind === 't' ? 'text' : 'decimal', value: show, 'data-f': key, onchange: (e) => { if (e.target.value !== show) put(read(e.target.value)); } }), h('button', { type: 'button', class: 'b', 'data-f': key + '+', 'aria-label': trad`${label}, plus`, onclick: () => put(kind === 'c' && !v ? 90 : v + d) }, '+')));
     };
-    const T = b.k === 'reps' ? [field(trad('Répétitions'), 'n', 'n'), field('Effort', 's', 't', 'min:s'), field(trad('Puissance de l’effort, %'), 'a', 'p'), field(trad('Récupération'), 's2', 't', 'min:s'), field(trad('Puissance de la récupération, %'), 'b', 'p'), field('Cadence', 'cad', 'c', 'tr/min')]
-      : b.k === 'steady' ? [field(trad('Durée'), 's', 't', 'min:s'), field(trad('Puissance, %'), 'a', 'p'), field('Cadence', 'cad', 'c', 'tr/min')]
-        : b.k === 'free' ? [field(trad('Durée'), 's', 't', 'min:s')] : [field(trad('Durée'), 's', 't', 'min:s'), field(trad('De, %'), 'a', 'p'), field('À, %', 'b', 'p'), field('Cadence', 'cad', 'c', 'tr/min')];
+    const T = b.k === 'reps' ? [field(trad('Répétitions'), 'n', 'n'), field('Effort', 's', 't', 'min:s'), field(trad('Puissance de l’effort, %'), 'a', 'p'), field(trad('Récupération'), 's2', 't', 'min:s'), field(trad('Puissance de la récupération, %'), 'b', 'p'), field('Cadence', 'cad', 'c', trad('tr/min'))]
+      : b.k === 'steady' ? [field(trad('Durée'), 's', 't', 'min:s'), field(trad('Puissance, %'), 'a', 'p'), field('Cadence', 'cad', 'c', trad('tr/min'))]
+        : b.k === 'free' ? [field(trad('Durée'), 's', 't', 'min:s')] : [field(trad('Durée'), 's', 't', 'min:s'), field(trad('De, %'), 'a', 'p'), field(trad('À, %'), 'b', 'p'), field('Cadence', 'cad', 'c', trad('tr/min'))];
     const act = (fn) => () => { remember(); fn(E.blocks); fix(); render(); };
     const move = (d) => act((l) => { const [x] = l.splice(S.at, 1); S.at = clamp(S.at + d, 0, l.length); l.splice(S.at, 0, x); });
     return h('div', { class: 'edit' },

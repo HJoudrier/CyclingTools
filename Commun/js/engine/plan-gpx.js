@@ -169,7 +169,7 @@
       `      <AltitudeMeters>${PYR.course.eleAt(course, s).toFixed(1)}</AltitudeMeters><PointType>Generic</PointType><Notes>${xml(notes)}</Notes>`,
       '    </CoursePoint>');
     for (const { g, P, dt, kmh } of info) {
-      cp(g.a, g.t0, `${P} W`, `Km ${km(g.a)} → ${km(g.b)} (${U.fmt((g.b - g.a) / 1000, 1)} km) · cible ${P} W · moy. ${U.fmt(kmh, 1)} km/h · ${U.fmtClock(dt)} · pente ${U.fmt(g.grade * 100, 1)} %`);
+      cp(g.a, g.t0, `${P} W`, trad`Km ${km(g.a)} → ${km(g.b)} (${U.fmt((g.b - g.a) / 1000, 1)} km) · cible ${P} W · moy. ${U.fmt(kmh, 1)} km/h · ${U.fmtClock(dt)} · pente ${U.fmt(g.grade * 100, 1)} %`);
     }
     cp(L, plan.tFinish, trad('Arrivée'), trad`Km ${km(L)} · temps prévu ${U.fmtDuration(plan.tFinish)} · moy. ${U.fmt(L / Math.max(1e-6, plan.tFinish) * 3.6, 1)} km/h`);
     lines.push('  </Course></Courses>', '</TrainingCenterDatabase>');

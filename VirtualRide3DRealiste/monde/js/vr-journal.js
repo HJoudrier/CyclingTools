@@ -19,7 +19,7 @@ export class Journal {
 export function journalText(j) {
   if (!j) return trad('Aucun passage en VR enregistré dans ce navigateur.');
   const L = [trad`Essai du ${j.date || '?'}`, trad`Navigateur : ${j.ua || '?'}`, trad`Carte graphique : ${j.gpu || '?'}`, trad`Vue : ${j.where || '?'} · qualité ${j.q || '?'} · style ${j.style || '?'} · mode ${j.safe ? trad('prudent') : 'normal'}`, ''];
-  for (const [n, t] of j.steps || []) L.push(`${(t / 1000).toFixed(1).replace('.', ',').padStart(6)} s  ${n}`);
+  for (const [n, t] of j.steps || []) L.push(`${trad.virgule((t / 1000).toFixed(1)).padStart(6)} s  ${n}`);
   // l'étape d'abord, son heure ensuite : plus facile à recopier
   for (let i = 5; i < L.length; i++) L[i] = L[i].replace(/^\s*(\S+ s) {2}(.*)$/, '$2 : $1');
   L.push('', trad`Images demandées par le casque : ${j.frames || 0} (dont ${j.noPose || 0} sans position de la tête)`, trad`Images du monde dessinées : ${j.drawn || 0}${j.ok ? trad(' (tient)') : ''}`);

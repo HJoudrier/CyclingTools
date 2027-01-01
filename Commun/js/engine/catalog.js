@@ -80,7 +80,7 @@
     ],
     shoes: [
       { id: 'flat', name: trad('Baskets'), price: 60, bike: { shoes: 'flat' }, desc: trad('Pédales plates : une partie de l\'effort se perd.') },
-      { id: 'mtb', name: 'VTT / gravel', price: 130, bike: { shoes: 'mtb' }, desc: trad('Semelle souple, on peut marcher.') },
+      { id: 'mtb', name: trad('VTT / gravel'), price: 130, bike: { shoes: 'mtb' }, desc: trad('Semelle souple, on peut marcher.') },
       { id: 'road', name: trad('Route'), price: 160, bike: { shoes: 'road' }, desc: trad('Semelle rigide et cales.') },
       { id: 'carbon', name: trad('Route carbone'), price: 360, bike: { shoes: 'carbon' }, desc: trad('Plus légères et plus rigides.') },
       { id: 'aero', name: trad('Carbone + couvre-chaussures'), price: 430, bike: { shoes: 'aero' }, desc: trad('Le petit gain aéro des rouleurs.') },

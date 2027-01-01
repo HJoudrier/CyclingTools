@@ -30,10 +30,10 @@
     let count = dv.getUint16(e + 10, true), cdSize = dv.getUint32(e + 12, true), cdOff = dv.getUint32(e + 16, true);
     if (count === 0xFFFF || cdSize === 0xFFFFFFFF || cdOff === 0xFFFFFFFF) {
       const l = e - 20;                                   // localisateur zip64, juste avant
-      if (l < 0 || dv.getUint32(l, true) !== SIG_Z64_LOC) throw new Error('archive zip64 illisible');
+      if (l < 0 || dv.getUint32(l, true) !== SIG_Z64_LOC) throw new Error(trad('archive zip64 illisible'));
       const zOff = u64(dv, l + 8);
       const z = await slice(blob, zOff, zOff + 56), zdv = new DataView(z.buffer, z.byteOffset, z.byteLength);
-      if (z.length < 56 || zdv.getUint32(0, true) !== SIG_Z64_EOCD) throw new Error('archive zip64 illisible');
+      if (z.length < 56 || zdv.getUint32(0, true) !== SIG_Z64_EOCD) throw new Error(trad('archive zip64 illisible'));
       count = u64(zdv, 32); cdSize = u64(zdv, 40); cdOff = u64(zdv, 48);
     }
     if (cdOff + cdSize > size) throw new Error(trad('archive zip incomplète (répertoire central hors du fichier)'));

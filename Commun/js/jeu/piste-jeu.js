@@ -76,7 +76,7 @@
     H.show();
     const rules = race.rules, say = { keirin: trad('Six tours. Personne ne double le derny ; il sort à trois tours de la fin.'), points: trad`${rules.laps} tours. Un sprint tous les dix tours : 5, 3, 2, 1 points, le double au dernier. Un tour pris : 20 points.`, scratch: trad`${rules.laps} tours. Le premier sur la ligne gagne, sauf si un autre a pris un tour.`,
       tempo: trad`${rules.laps} tours. Dès le cinquième, un point au premier de chaque tour. Un tour pris : 20 points.`, elimination: trad('Tous les deux tours, le dernier dont la roue arrière passe la ligne quitte la course.') }[rules.kind];
-    const [head, name] = G.M.title.split(' : ');
+    const [head, name] = G.M.title.split(/ ?: /);
     H.intro({ title: name ? name.replace(/^./, (x) => x.toUpperCase()) : head, over: name ? head.replace(/ (\d) \/ (\d)/, trad(', course $1 sur $2')) : '', say, help: !memo.help });
     save({ help: 1 });
     if (G.vr) post({ type: 'cmd', cmd: 'dire', text: G.M.title, sub: say, ms: 5000 });

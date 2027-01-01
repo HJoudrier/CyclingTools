@@ -64,7 +64,7 @@
     if (i >= 0) {
       const o = opts[i];
       V.name.textContent = o.name;
-      V.desc.textContent = [o.desc, o.mass ? `${String(o.mass).replace('.', ',')} kg` : ''].filter(Boolean).join(' · ');
+      V.desc.textContent = [o.desc, o.mass ? `${trad.virgule(o.mass)} kg` : ''].filter(Boolean).join(' · ');
       V.count.textContent = `${i + 1} / ${opts.length}`;
     } else {
       V.name.textContent = trad('Réglage de ta bibliothèque');
