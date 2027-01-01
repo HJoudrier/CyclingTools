@@ -108,4 +108,4 @@ python3 tools/voix.py --projet <projet Google Cloud> --langue en   # les voix an
 
 Les voix sont faites par Gemini, un service payant de Google (moins d'un centime pour une réplique) ; le mode d'emploi est en tête de `tools/voix.py`. Une situation nouvelle (`## …`) peut y recevoir son ton, dans `TONS`. La voix avale parfois un mot ou dit la phrase deux fois : `tools/ecouter.py` retranscrit les enregistrements et montre ceux qui ne correspondent pas au texte.
 
-`npm test` vérifie que chaque phrase a son enregistrement. En anglais, il ne le vérifie qu'une fois les premières voix enregistrées (`sons/voix/langues.json` contient alors `en`) ; d'ici là, les commentateurs anglais se taisent.
+`npm test` vérifie que chaque phrase a son enregistrement, en français et en anglais. `sons/voix/langues.json`, tenu à jour par `tools/voix.py`, dit quelles langues ont des voix ; dans une langue qui n'en a pas, les commentateurs se taisent.

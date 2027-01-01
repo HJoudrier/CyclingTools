@@ -11,6 +11,6 @@ Relu par Claude au début de chaque session.
 
 Une phrase modifiée dans `VirtualRide3DRealiste/monde/commentaires/` n'a plus de voix : le jeu la passe et `npm test` échoue. Depuis `VirtualRide3DRealiste/monde` : `python3 tools/voix.py --projet <identifiant du projet Google Cloud>` (n'enregistre que ce qui manque ; moins d'un centime la phrase).
 
-Voix anglaises : la même commande avec `--langue en` (dossier `sons/voix/en/`). Tant qu'aucune n'est enregistrée, les commentateurs anglais se taisent et `npm test` ne les réclame pas.
+Voix anglaises : la même commande avec `--langue en` (dossier `sons/voix/en/`). `npm test` les réclame aussi : une phrase changée se réenregistre dans les deux langues.
 
 Le token Google dure environ une heure. S'il a expiré (401, `ACCESS_TOKEN_EXPIRED`), l'utilisateur en crée un dans Google Cloud Shell (`gcloud auth print-access-token`) et remplace celui de `aiplatform.googleapis.com` dans les réglages de l'environnement Claude (Network secrets), jamais dans la conversation ni dans le dépôt.
