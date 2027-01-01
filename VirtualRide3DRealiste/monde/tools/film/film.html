@@ -1,0 +1,77 @@
+<!doctype html><meta charset="utf-8"><style>
+@font-face{font-family:Anybody;src:url(../../../../Commun/polices/anybody.woff2);font-weight:500 900;font-stretch:50% 150%}
+@font-face{font-family:Sofia;src:url(../../../../Commun/polices/sofia-sans.woff2);font-weight:400 800}
+*{box-sizing:border-box;margin:0}html,body{width:1920px;height:1080px;overflow:hidden;background:transparent;color:#fff;font-family:Sofia,sans-serif}
+#r{position:absolute;inset:0;overflow:hidden}
+.T{font:850 84px/1.02 Anybody;font-stretch:125%;letter-spacing:-.01em}
+.s{font:600 38px/1.25 Sofia;color:#ffe3d0}
+.w{display:inline-block;overflow:hidden;vertical-align:top;padding:.06em .02em .14em 0;margin-bottom:-.12em}.w>span{display:inline-block;will-change:transform}
+.barre{height:8px;background:#ff6a1a;border-radius:4px;margin:0 0 22px}
+.scrim{position:absolute;left:0;right:0;bottom:0;height:520px;background:linear-gradient(0deg,rgba(18,12,34,.78),rgba(18,12,34,.38) 45%,transparent)}
+.bas{position:absolute;left:96px;bottom:84px;text-shadow:0 2px 24px rgba(10,6,24,.45)}
+.ui{position:absolute;inset:0;background:#181428;perspective:2200px}
+.ui .fond{position:absolute;inset:-80px;background-size:cover;background-position:center;filter:blur(34px) brightness(.5) saturate(1.2)}
+.pan{position:absolute;left:160px;top:236px;width:1600px;height:900px;border-radius:24px;overflow:hidden;box-shadow:0 50px 120px rgba(0,0,0,.55),0 0 0 2px rgba(255,255,255,.16);background:#201a36}
+.pan .z{position:absolute;inset:0;transform-origin:0 0}.pan img{position:absolute;inset:0;width:1600px;height:900px}
+.haut{position:absolute;left:160px;top:54px;right:160px}.haut .T{font-size:74px}.haut .s{margin-top:8px;font-size:34px}
+.cur{position:absolute;width:44px;height:44px;margin:-4px 0 0 -6px;filter:drop-shadow(0 4px 8px rgba(0,0,0,.5))}
+.rip{position:absolute;border:5px solid #ff6a1a;border-radius:50%}
+.hud{position:absolute;background:rgba(24,20,40,.72);border:1px solid rgba(255,255,255,.14);border-radius:22px;padding:16px 26px}
+.hud b{font:850 62px/1 Anybody;font-stretch:115%;font-variant-numeric:tabular-nums}.hud i{font:600 27px Sofia;color:#d9d2ee;font-style:normal;margin-left:8px}.hud u{display:block;text-decoration:none;font:700 24px Sofia;color:#ffb68c;margin-bottom:4px}
+.tag{position:absolute;transform:translate(-50%,-100%);background:rgba(24,20,40,.85);border-radius:16px;padding:10px 20px;font:700 30px Sofia;white-space:nowrap}.tag small{display:block;font:600 23px Sofia;color:#c9c1e2}
+.tag:after{content:"";position:absolute;left:50%;bottom:-12px;margin-left:-12px;border:12px solid transparent;border-bottom:0;border-top-color:rgba(24,20,40,.85)}
+.pt{display:inline-block;width:15px;height:15px;border-radius:50%;margin-right:10px;vertical-align:2px}
+</style><div id="r"></div><script>
+const UI='travail/ecrans/',PL='travail/fonds/';
+const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),ss=x=>{x=cl(x);return x*x*(3-2*x)},eo=x=>1-(1-cl(x))**4,mix=(a,b,k)=>a+(b-a)*k;
+// mots qui montent un à un ; k : secondes depuis l'entrée ; o : secondes avant la sortie
+const mots=(s,k,o,d=.07)=>s.split(' ').map((w,i)=>{if(w==='|')return'<br>';const a=eo((k-i*d)/.55),b=o<.35?ss(1-o/.35):0;return`<span class="w"><span style="transform:translateY(${((1-a)*115-b*115).toFixed(2)}%)">${w}</span></span>`}).join(' ');
+const bloc=(t,a,b,titre,sub)=>{const k=t-a,o=b-t,v=Math.min(eo(k/.5),ss(o/.35));return`<div class="barre" style="width:${(150*v).toFixed(1)}px"></div><div class="T">${mots(titre,k,o)}</div>${sub?`<div class="s" style="opacity:${Math.min(ss((k-.45)/.4),ss(o/.3)).toFixed(3)}">${sub}</div>`:''}`};
+const TITRES=[ // début, fin, titre, sous-titre
+ [12.3,16,'Entrez dans le peloton',''],
+ [36.3,39.9,'Puis roulez dedans','Votre tracé devient un monde en 3D'],
+ [46.3,49.9,'Les plus grands cols',''],[50.3,53.9,'Les secteurs pavés',''],
+ [54.3,57.9,'Le vélodrome','Keirin, omnium, scratch, course aux points'],
+ [68.3,71.9,'Le World Tour, | femmes et hommes',''],
+ [72.3,75.9,'Ou de vrais cyclistes','en sortie, en ce moment, sur une vraie route'],
+ [88.3,91.9,'Ou comme un jeu vidéo','Au clavier, à la manette ou du bout du pouce'],
+];
+const ECR=[
+ {a:29,b:36,f:'survol',t:'Tracez votre parcours',s:'Quelques points sur la carte suffisent',img:window.CARTE||[[0,'wt20_a.png']],cam:[[0,800,450,1],[1,760,450,1.06],[3.9,640,470,1.16],[5,760,440,1.08],[7,720,430,1.12]],cur:window.CARTE_CUR||[]},
+ {a:40,b:46,f:'alpes',t:'Les étapes du World Tour',s:'Déjà modélisées, avec la météo du jour de course',seq:['wt/',90,15],cam:[[0,800,450,1],[1.2,800,450,1],[6,1010,420,1.2]],cur:[]},
+ {a:62,b:68,f:'femmes',t:'Choisissez vos adversaires',s:'De votre niveau, ou les professionnels du World Tour',img:[[0,'rivaux_a.png'],[2.9,'rivaux_b.png']],cam:[[0,800,450,1],[6,640,500,1.14]],cur:[[.6,1000,300],[2.6,420,712],[2.85,420,712,1],[6,430,715]]},
+ {a:80,b:84,f:'yeux',t:'Sur votre home trainer',s:'Vos vrais watts font avancer le coureur, la pente règle la résistance',img:[[0,'trainer_a.png'],[1.5,'trainer_b.png']],cam:[[0,800,450,1],[4,560,480,1.15]],cur:[[.2,800,500],[1.25,330,364],[1.45,330,364,1],[4,340,380]]},
+ {a:92,b:99,f:'femmes',t:'Créez votre avatar',s:'Vos watts, votre cœur, votre VO₂max : il a vos jambes',cut:1,img:[[0,'avatar/0.png'],[.7,'avatar/1.png'],[1.1,'avatar/2.png'],[1.5,'avatar/3.png'],[2.1,'avatar/4.png'],[2.6,'avatar/5.png'],[3,'avatar/6.png'],[3.4,'avatar/7.png'],[4,'avatar/8.png'],[4.3,'avatar/9.png'],[4.6,'avatar/10.png'],[4.9,'avatar/11.png'],[5.4,'avatar/13.png']],cam:[[0,800,450,1],[1.4,700,400,1.12],[3,760,420,1.16],[5.2,760,430,1.12],[7,900,420,1.06]],
+  cur:[[.1,800,600],[.65,365,365],[.7,365,365,1],[1.05,275,514],[1.1,275,514,1],[1.45,500,514],[1.5,500,514,1],[2,352,161],[2.1,352,161,1],[2.5,377,608],[2.6,377,608,1],[2.95,439,467],[3,439,467,1],[3.35,589,559],[3.4,589,559,1],[3.9,478,161],[4,478,161,1],[4.25,377,468],[4.3,377,468,1],[4.55,758,468],[4.6,758,468,1],[4.85,377,588],[4.9,377,588,1],[5.3,848,781],[5.4,848,781,1],[7,900,800]]},
+ {a:99,b:104,f:'danseuse',t:'Choisissez votre vélo',s:'Cadre aéro, jantes hautes, couleurs : tout compte',img:[[0,'velo/0.png'],[.7,'velo/1.png'],[1.5,'velo/3.png'],[2.1,'velo/4.png'],[3.2,'velo/5.png'],[3.7,'velo/6.png']],cam:[[0,800,450,1],[1.4,800,450,1],[2.6,900,470,1.14],[5,960,470,1.1]],cur:[[.1,700,600],[.6,338,806],[.7,338,806,1],[1.4,438,353],[1.5,438,353,1],[2,338,631],[2.1,338,631,1],[3.1,273,353],[3.2,273,353,1],[3.6,485,485],[3.7,485,485,1],[5,520,520]]},
+ {a:104,b:109,f:'danseuse',t:"Votre plan d'entraînement",s:'Un objectif, des semaines, des séances',img:[[0,'plan_a.png'],[1.4,'plan_b.png']],cam:[[0,800,450,1],[1.4,800,450,1],[5,760,420,1.1]],cur:[]},
+ {a:109,b:114,f:'danseuse',t:'Vos propres séances',s:'Chaque bloc, chaque watt, chaque seconde',img:[[0,'plan_e0.png'],[1,'plan_e1.png'],[1.4,'plan_e2.png'],[1.8,'plan_e3.png'],[2.5,'plan_e4.png'],[2.8,'plan_e5.png'],[3.1,'plan_e6.png'],[3.4,'plan_e7.png'],[3.7,'plan_e8.png']],cut:1,cam:[[0,800,450,1],[5,800,380,1.08]],cur:[[.2,700,500],[.9,382,676],[1,382,676,1],[1.4,382,676,1],[1.8,382,676,1],[2.3,1138,676],[2.5,1138,676,1],[2.8,1138,676,1],[3.1,1138,676,1],[3.4,1138,676,1],[3.7,1138,676,1],[5,1140,680]]},
+ {a:114,b:122,f:'profil',t:'La puissance idéale',s:'Combien de watts, et où, pour votre meilleur temps',img:[[0,'pacing_a.png'],[1.5,'pac_c0.png'],[1.9,'pac_c1.png'],[2.3,'pac_c2.png'],[2.7,'pac_c4.png'],[3.1,'pac_c6.png'],[3.6,'pac_fin.png']],cam:[[0,800,450,1],[3.8,800,450,1],[5.2,400,330,1.45],[6.2,400,330,1.45],[8,1100,560,1.3]],cur:[[.3,800,600],[1.25,360,172],[1.45,360,172,1],[3,380,230],[8,380,240]]},
+];
+function val(K,t,i,e=ss){let a=K[0];if(t<=a[0])return a[i];for(const b of K){if(t<b[0])return mix(a[i],b[i],e((t-a[0])/(b[0]-a[0])));a=b}return a[i]}
+function ecran(e,T){const t=T-e.a,L=e.b-e.a,z=val(e.cam,t,3),cx=val(e.cam,t,1),cy=val(e.cam,t,2);
+ const tx=cl(800-cx*z,1600-1600*z,0),ty=cl(450-cy*z,900-900*z,0);let im='';
+ if(e.seq){const i=Math.min(e.seq[1]-1,Math.floor(t*e.seq[2]));im=`<img src="${UI+e.seq[0]}${String(i).padStart(3,'0')}.jpg">`}
+ else{let j=0;e.img.forEach((x,i)=>{if(t>=x[0])j=i});const k=e.cut?1:ss((t-e.img[j][0])/.3);if(j&&k<1)im+=`<img src="${UI+e.img[j-1][1]}">`;im+=`<img src="${UI+e.img[j][1]}" style="opacity:${j?k.toFixed(3):1}">`}
+ let c='';if(e.cur.length){const x=val(e.cur,t,1),y=val(e.cur,t,2);for(const p of e.cur)if(p[3]&&t>=p[0]&&t<p[0]+.5){const k=(t-p[0])/.5,r=12+52*eo(k);c+=`<div class="rip" style="left:${p[1]*z+tx-r}px;top:${p[2]*z+ty-r}px;width:${2*r}px;height:${2*r}px;opacity:${1-k}"></div>`}
+  c+=`<svg class="cur" style="left:${x*z+tx}px;top:${y*z+ty}px" viewBox="0 0 24 24"><path d="M3 2l7 19 2.6-7.8L20.5 10z" fill="#fff" stroke="#181428" stroke-width="1.6" stroke-linejoin="round"/></svg>`}
+ const q=eo(t/.8),ry=mix(-5,4,t/L),rx=mix(9,4,q);
+ return`<div class="ui"><div class="fond" style="background-image:url(${PL+e.f}.jpg);transform:scale(${1+.02*t})"></div><div class="pan" style="transform:translateY(${((1-q)*260).toFixed(1)}px) rotateX(${rx.toFixed(3)}deg) rotateY(${ry.toFixed(3)}deg)"><div class="z" style="transform:translate(${tx.toFixed(2)}px,${ty.toFixed(2)}px) scale(${z.toFixed(4)})">${im}</div>${c}</div><div class="haut">${`<div class="T">${mots(e.t,t-.1,9)}</div><div class="s" style="opacity:${ss((t-.5)/.4).toFixed(3)}">${e.s}</div>`}</div></div>`}
+const LOGO=(s)=>`<svg width="${s}" height="${s}" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#4a3aa7"/><path d="M12 20 22 45 32 28 42 45 51 20V52H12Z" fill="#fff" fill-opacity=".22"/><path d="M12 20 22 45 32 28 42 45 51 20" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="51" cy="20" r="5" fill="#fff"/></svg>`;
+function hud(T){ if(T>=84&&T<88){const t=T-84,p=Math.round(262+16*Math.sin(t*1.9)+6*Math.sin(t*5.1)),v=Math.min(ss((t-.2)/.4),ss((4-t)/.25));
+  const c=(x,y,u,b,i)=>`<div class="hud" style="left:${x}px;top:${y}px;opacity:${v.toFixed(3)}"><u>${u}</u><b>${b}</b><i>${i}</i></div>`;
+  return c(96,90,'Puissance',p,'W')+c(390,90,'Cadence',Math.round(90+2*Math.sin(t*1.3)),'tr/min')+c(716,90,'Cœur',Math.round(148+t),'bpm')+c(1006,90,'Vitesse',(41.2+1.1*Math.sin(t*.9)).toFixed(1).replace('.',','),'km/h')}
+ return''}
+window.TAGS=window.TAGS||[];
+function direct(T){if(T<76||T>=80)return'';const t=T-76,v=Math.min(ss((t-.3)/.4),ss((4-t)/.25));return TAGS.map(g=>`<div class="tag" style="left:${mix(g.x[0],g.x[1],t/4)}px;top:${mix(g.y[0],g.y[1],t/4)}px;opacity:${v.toFixed(3)}"><span class="pt" style="background:${g.c};box-shadow:0 0 0 ${(6*((t*1.2)%1)).toFixed(1)}px ${g.c}55"></span>${g.n}<small>${g.s}</small></div>`).join('')}
+window.rendre=function(T){let h='';
+ const e=ECR.find(e=>T>=e.a&&T<e.b);if(e)h+=ecran(e,T);
+ const t=TITRES.find(x=>T>=x[0]&&T<x[1]);if(t){const v=Math.min(ss((T-t[0])/.4),ss((t[1]-T)/.35));h+=`<div class="scrim" style="opacity:${v.toFixed(3)}"></div><div class="bas">${bloc(T,t[0],t[1],t[2],t[3])}</div>`}
+ if(T>=2&&T<7.8){const k=T-2,o=7.8-T,v=Math.min(eo(k/.7),ss(o/.5));h+=`<div style="position:absolute;inset:0;background:radial-gradient(ellipse at 50% 46%,rgba(24,16,44,.5),transparent 62%);opacity:${v.toFixed(3)}"></div><div style="position:absolute;left:0;right:0;top:330px;text-align:center"><div style="opacity:${v.toFixed(3)};transform:scale(${mix(.8,1,eo(k/.7)).toFixed(4)})">${LOGO(150)}</div><div class="T" style="font-size:170px;margin-top:14px;letter-spacing:${mix(.02,.05,k/5.8).toFixed(4)}em">${mots('Wattlas',k-.2,o)}</div><div class="s" style="font-size:46px;color:#fff;opacity:${Math.min(ss((k-.9)/.5),ss(o/.4)).toFixed(3)}">Votre course commence ici</div></div>`}
+ h+=hud(T)+direct(T);
+ if(T>=163.6){const k=T-163.6,v=ss(k/.6);h+=`<div class="scrim" style="height:760px;opacity:${v.toFixed(3)}"></div><div class="bas" style="left:0;right:0;text-align:center;bottom:${150+30}px"><div class="T" style="font-size:66px;font-weight:750">${mots('Pour vous mener',k,99)}</div><div class="T" style="font-size:150px;margin-top:6px">${mots('vers la victoire',k-.5,99,.14)}</div></div><div style="position:absolute;left:0;right:0;bottom:62px;display:flex;justify-content:center;align-items:center;gap:20px;opacity:${ss((k-3.6)/.7).toFixed(3)}">${LOGO(72)}<span class="T" style="font-size:58px">Wattlas</span></div>`}
+ const fl=T>=12&&T<12.3?.55*(1-(T-12)/.3):T>=160&&T<160.35?.8*(1-(T-160)/.35):0;if(fl)h+=`<div style="position:absolute;inset:0;background:#fff;opacity:${fl.toFixed(3)}"></div>`;
+ const nr=T<1.2?1-T/1.2:T>172.4?ss((T-172.4)/1.3):0;if(nr>0)h+=`<div style="position:absolute;inset:0;background:#0d0918;opacity:${nr.toFixed(3)}"></div>`;
+ const r=document.getElementById('r');if(r.__h===h)return 0;r.__h=h;r.innerHTML=h;return h?1:2};
+window.pret=()=>Promise.all([...document.images].map(i=>i.decode().catch(()=>0)));
+</script>

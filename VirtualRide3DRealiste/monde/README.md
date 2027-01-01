@@ -248,6 +248,7 @@ Non publiés, dans `tools/`. Les captures passent par un rendu logiciel : leurs 
   ```
 
   Une prise accepte aussi `wx`, `at`, `frames`, `js` et `debug` (1 à 9 : profondeur, occlusion, normales, rugosité, vitesse, couleur de base, illumination globale, reflets, contact). `--vitrine "frame=aero"` photographie la vitrine.
+- `film/` : fabrique la vidéo de présentation de Wattlas (plans 3D, écrans, titres, musique, montage) ; mode d'emploi : [`tools/film/LISEZMOI.md`](tools/film/LISEZMOI.md).
 - `audit-rendu.js` : captures, appels, triangles, passes et mémoire, comparés aux budgets de `budgets-rendu.json`.
 - `audit-modeles.js` : cotes des vélos et des cyclistes comparées à `references-modelisation.json` (sous Node, sans navigateur).
 - `essai-pont.html` : page d'essai du protocole.

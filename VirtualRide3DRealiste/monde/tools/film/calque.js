@@ -1,0 +1,7 @@
+// node calque.js <images/s> <travailleurs> <secondes ou plage a-b> : dessine la couche graphique (PNG transparents)
+const {chromium}=require('playwright'),fs=require('fs'),D=__dirname,{TRAVAIL}=require('./serveur.js');const fps=+process.argv[2]||30,W=+process.argv[3]||2,P=process.argv[4]||'0-174',out=TRAVAIL+'/calque';fs.mkdirSync(out,{recursive:true});
+const init=fs.existsSync(D+'/carte.js')?fs.readFileSync(D+'/carte.js','utf8'):'';
+(async()=>{const b=await chromium.launch({args:['--allow-file-access-from-files']});let L;
+if(P.includes('-')){const[a,z]=P.split('-').map(Number);L=[];for(let i=Math.round(a*fps);i<Math.round(z*fps);i++)L.push(i)}else L=P.split(',').map(x=>Math.round(x*fps));
+const n=Math.ceil(L.length/W);await Promise.all([...Array(W)].map(async(_,w)=>{const p=await b.newPage({viewport:{width:1920,height:1080}});p.on('pageerror',e=>console.log('ERR',String(e)));await p.addInitScript(init||';');await p.goto('file://'+D+'/film.html');await p.evaluate(()=>Promise.all([document.fonts.load('850 80px Anybody'),document.fonts.load('600 30px Sofia')]));
+ let prev=null;for(const i of L.slice(w*n,(w+1)*n)){const f=`${out}/${String(i).padStart(5,'0')}.png`;const r=await p.evaluate(t=>{const r=rendre(t);return pret().then(()=>r)},i/fps);fs.rmSync(f,{force:true});if(!r&&prev){fs.linkSync(prev,f)}else{await p.screenshot({path:f,omitBackground:true});prev=f}}}));await b.close();console.log('calque',L.length)})()
