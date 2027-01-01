@@ -242,3 +242,14 @@ test('casque : une cadence un peu sous celle du casque garde toute la netteté ;
   assert.ok(ride((s) => 36 / s) < 1, 'trop lent : la résolution aide');
   assert.ok(ride(() => 20) >= 0.77, 'jamais floue');
 });
+
+test('casque : l\'aide des commandes tient en quatre lignes, et la commande du moment s\'écrit sur le compteur', async () => {
+  const { VRView } = await imp('vr.js');
+  const wrote = [], ctx = { clearRect() {}, beginPath() {}, roundRect() {}, fill() {}, fillText: (t) => wrote.push(t), measureText: (t) => ({ width: t.length * 10 }) };
+  const V = Object.create(VRView.prototype); V.app = { driver: { vrPad() {} } };
+  V.panel = { ctx, canvas: { width: 1024, height: 320 }, map: {}, mesh: {} }; V.dash = { ctx, canvas: { width: 768, height: 384 }, map: {} };
+  V.toast('Dans la course', V.manual());
+  assert.equal(wrote.length, 5); for (const k of [/Stick gauche : tourner/, /Gâchette droite : puissance/, /B maintenu : dans la roue/, /A à répétition : sprint/]) assert.ok(wrote.some((t) => k.test(t)));
+  const D = { v: 10, P: 200, w: 1, grade: 0, left: 5000, time: '0:10', rank: 1, total: 2 };
+  wrote.length = 0; V._draw(Object.assign({ note: 'Consigne 250 W' }, D)); assert.ok(wrote.includes('Consigne 250 W'));
+});

@@ -2805,6 +2805,12 @@ trad.dico({
   'Accès au capteur d\'orientation refusé : autorise-le dans les réglages du navigateur.': 'Access to the orientation sensor denied: allow it in the browser settings.',
   'Pas de capteur d\'inclinaison sur cet appareil.': 'No tilt sensor on this device.',
   'Pilotage manuel : pas d\'ordre à donner, tout est à toi. Pour en donner, repasse en pilotage Auto (menu ☰': 'Manual steering: no orders to give, everything is up to you. To give some, switch back to Auto steering (menu ☰',
+  'Tu tiens la trajectoire': 'You are steering',
+  'Y : la rendre à ton coureur': 'Y: hand it back to your rider',
+  'Trajectoire automatique': 'Automatic line',
+  'Tourne le stick gauche pour la reprendre': 'Move the left stick to steer again',
+  'Personne devant': 'Nobody ahead',
+  'Consigne {0} W': 'Target {0} W',
   'Pilotage manuel : ton coureur ne suit plus d\'ordre. Accélère, tourne et freine toi-même.': 'Manual steering: your rider no longer follows orders. Accelerate, turn and brake yourself.',
   'Pilotage manuel : le temps passe à ×1 pour que tu puisses piloter.': 'Manual steering: time goes to ×1 so that you can steer.',
   '🎮 Manette connectée{0} : stick gauche pour la trajectoire manuelle, gâchette gauche pour freiner.': '🎮 Gamepad connected{0}: left stick for the manual line, left trigger to brake.',
@@ -4939,7 +4945,7 @@ trad.dico({
   // VirtualRide3DRealiste/monde/js/bridge-piste.js
   'Course sur piste illisible.': 'Unreadable track race.',
   'tours': 'laps',
-  'Stick gauche : monter ou descendre dans la piste. Stick droit haut et bas : effort. Gâchette gauche : retenir. Stick droit appuyé : changer de vue': 'Left stick: go up or down the track. Right stick up and down: effort. Left trigger: hold back. Right stick pressed: change view',
+  'Stick gauche : monter ou descendre · Gâchette gauche : retenir | Gâchette droite : puissance · Boutons de côté : consigne ±5 % | B maintenu : dans la roue · A à répétition : sprint | Y : ligne auto · Stick droit appuyé : changer de vue': 'Left stick: go up or down · Left trigger: hold back | Right trigger: power · Side buttons: target ±5% | Hold B: on the wheel · Tap A repeatedly: sprint | Y: auto line · Press right stick: change view',
 
   // VirtualRide3DRealiste/monde/js/bridge.js
   'Cette vue s\'ouvre depuis l\'écran de course de Course 3D réaliste (Wattlas).': 'This view opens from the race screen of Realistic 3D Race (Wattlas).',
@@ -5213,7 +5219,7 @@ trad.dico({
   '{0} (état {1}, erreurs {2})': '{0} (state {1}, errors {2})',
   'dans {0} cadre{1}': 'in {0} frame{1}',
   'seule': 'alone',
-  'Stick droit appuyé : changer de vue. Stick droit haut et bas : effort. Gâchette gauche : frein': 'Right stick pressed: change view. Right stick up and down: effort. Left trigger: brake',
+  'Stick gauche : tourner · Gâchette gauche : freiner | Gâchette droite : puissance · Boutons de côté : consigne ±5 % | B maintenu : dans la roue · A à répétition : sprint | X : manger · Y : trajectoire auto · Stick droit appuyé : vue': 'Left stick: steer · Left trigger: brake | Right trigger: power · Side buttons: target ±5% | Hold B: on the wheel · Tap A repeatedly: sprint | X: eat · Y: auto line · Press right stick: view',
   'Pince les doigts pour changer de vue': 'Pinch your fingers to change view',
   'fin : carte graphique perdue': 'end: graphics card lost',
   'Sortie du casque': 'Left the headset',

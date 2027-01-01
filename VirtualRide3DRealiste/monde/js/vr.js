@@ -164,7 +164,7 @@ export class VRView {
     this.home = null; this.fresh = true; this.last = 0; this.msg = null;
     this.app.sound.hush(false);
     this._tell(true);
-    this.toast(trad('Dans la course'), this.manual());
+    { const how = this.manual(); this.toast(trad('Dans la course'), how, how.includes(' | ') ? 12000 : 0); }
     s.requestAnimationFrame((t, f) => this._frame(t, f));
     return true;
   }
@@ -220,7 +220,7 @@ export class VRView {
   exit() { if (this.session) this.session.end().catch(() => {}); }
 
   /** Rappel des commandes, dans le casque. */
-  manual() { if (this.app.driver && this.app.driver.vrManual) return this.app.driver.vrManual(); return this.app.driver && this.app.driver.vrPad ? trad('Stick droit appuyé : changer de vue. Stick droit haut et bas : effort. Gâchette gauche : frein') : trad('Pince les doigts pour changer de vue'); }
+  manual() { if (this.app.driver && this.app.driver.vrManual) return this.app.driver.vrManual(); return this.app.driver && this.app.driver.vrPad ? trad('Stick gauche : tourner · Gâchette gauche : freiner | Gâchette droite : puissance · Boutons de côté : consigne ±5 % | B maintenu : dans la roue · A à répétition : sprint | X : manger · Y : trajectoire auto · Stick droit appuyé : vue') : trad('Pince les doigts pour changer de vue'); }
 
   _tell(on) { const d = this.app.driver; if (d && d.post) d.post({ type: 'vr', on }); }
 
@@ -412,7 +412,7 @@ export class VRView {
     if (this.msg && now > this.msg.until) { this.msg = null; this.panel.mesh.visible = false; }
   }
 
-  /** Annonce au-dessus de la route : titre, précision. */
+  /** Annonce au-dessus de la route : titre, précision ; « | » y sépare jusqu'à quatre lignes, plus petites. */
   toast(title, sub, ms) {
     if (!this.panel) return;
     this.msg = { until: performance.now() + (ms || 4500) };
@@ -421,8 +421,10 @@ export class VRView {
     c.fillStyle = 'rgba(14, 16, 20, 0.86)'; c.beginPath(); c.roundRect(12, sub ? 12 : 60, W - 24, sub ? H - 24 : H - 120, 36); c.fill();
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#ffffff';
     const line = (t, y, size, weight, min) => { c.font = `${weight} ${size}px ${FONT}`; while (c.measureText(t).width > W - 110 && size > min) { size -= 2; c.font = `${weight} ${size}px ${FONT}`; } c.fillText(t, W / 2, y); };
-    line(title, sub ? 92 : H / 2, 76, 700, 36);
-    if (sub) {
+    const list = sub && sub.includes(' | ') ? sub.split(' | ').slice(0, 4) : null;
+    line(title, list ? 58 : sub ? 92 : H / 2, list ? 52 : 76, 700, 36);
+    if (list) list.forEach((t, i) => line(t, 118 + i * 52, 36, 500, 22));
+    else if (sub) {
       // deux lignes au plus, coupées à un mot
       c.font = `500 42px ${FONT}`;
       const words = sub.split(' '), L = [''];
@@ -456,7 +458,15 @@ export class VRView {
     }
     c.fillStyle = '#ffffff'; c.font = `600 44px ${FONT}`;
     c.textAlign = 'left'; c.fillText(D.time, 40, 334);
-    c.textAlign = 'right'; if (D.total > 1) c.fillText(trad`${D.rank}${trad.rang(D.rank)} sur ${D.total}`, W - 40, 334);
+    const rank = D.total > 1 ? trad`${D.rank}${trad.rang(D.rank)} sur ${D.total}` : '';
+    c.textAlign = 'right'; c.fillText(rank, W - 40, 334);
+    // la commande du moment (bridge.vrData, note) : consigne, dans la roue, sprint ; dans la place qui reste entre le temps et le rang
+    if (D.note) {
+      const x0 = 40 + c.measureText(D.time).width, x1 = W - 40 - c.measureText(rank).width;
+      let px = 42;
+      do { px -= 2; c.font = `600 ${px}px ${FONT}`; } while (c.measureText(D.note).width > x1 - x0 - 44 && px > 20);
+      c.textAlign = 'center'; c.fillStyle = '#ffd24a'; c.fillText(D.note, (x0 + x1) / 2, 332);
+    }
     map.needsUpdate = true;
   }
 }

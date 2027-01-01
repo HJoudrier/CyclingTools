@@ -9,6 +9,7 @@
               cel (célébration du gagnant : celebrations.js), env: {hour, doy, T, rain, ws, wd, gust, rh, wet}}
      gear   : {gear}           (équipement du joueur : vélo, roues, position, tenue)
      cmd    : {cmd: 'camera' (id : cette caméra, sinon la suivante) | 'camlock' | 'camreset' | 'sound' | 'reroll' | 'hud', on}
+              {cmd: 'dire', text, sub, ms} : annonce dans le casque (js/vr.js, toast)
               {cmd: 'film', on} : rejouer l'arrivée (js/arrival-film.js), ou couper le film
    vue → PaceYourRide
      hello  : prête à recevoir le parcours (chaque seconde tant qu'il n'est pas arrivé)
@@ -149,6 +150,7 @@ export class Bridge {
     else if (m.cmd === 'reroll') { if (this.course && !this.building) this.build(this.course, (this.seed + 7919) % 1000000); }
     else if (m.cmd === 'hud') { this.hudOn = m.on === undefined ? !this.hudOn : !!m.on; $('hud').classList.toggle('hidden', !this.hudOn || !this.ready); }
     else if (m.cmd === 'film') { if (m.on) this.startFilm(); else this.endFilm(); return; }
+    else if (m.cmd === 'dire') { if (this.app.vr.on) this.app.vr.toast(String(m.text || ''), String(m.sub || ''), m.ms); return; }
     else if (m.cmd === 'settings') $('menu').classList.toggle('hidden', m.on === false);
     this.status();
   }
@@ -424,7 +426,7 @@ export class Bridge {
     this.post({ type: 'pad', src: 'gamepad', axes: Array.from(gp.axes || []).slice(0, 4), buttons: Array.from(gp.buttons || []).slice(0, 17).map(val) });
   }
 
-  /** Contrôleurs du casque : la même disposition qu'une manette ; sticks, A B, X Y, grips, gâchettes (frein, sprint), clics. */
+  /** Contrôleurs du casque : la même disposition qu'une manette ; sticks, A B, X Y, grips, gâchettes, clics. Leur rôle : jeu/steer-input.js, VR_ACTIONS. */
   vrPad(pads) {
     const now = performance.now();
     if (!this.hostWin || now - (this.vrPadAt || 0) < 33) return;
@@ -443,7 +445,7 @@ export class Bridge {
     if (!F || !m || !W) return null;
     const o = F.riders.find((x) => String(x.id) === String(F.me)) || {}, racers = F.riders.filter((x) => x.kind !== 'ghost');
     return {
-      v: m.v, P: num(o.P, 0), w: Number.isFinite(o.w) ? clamp(o.w, 0, 1) : null, grade: W.path.sample(m.s, {}).grade, left: Math.max(0, W.pyrLen - num(o.s, 0)), time: fmtTime(num(F.t, 0)),
+      v: m.v, P: num(o.P, 0), w: Number.isFinite(o.w) ? clamp(o.w, 0, 1) : null, grade: W.path.sample(m.s, {}).grade, left: Math.max(0, W.pyrLen - num(o.s, 0)), time: fmtTime(num(F.t, 0)), note: F.note,
       rank: racers.filter((x) => x !== o && (x.fin && !o.fin ? true : x.s > o.s)).length + 1, total: racers.length,
     };
   }

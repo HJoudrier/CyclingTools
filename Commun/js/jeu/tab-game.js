@@ -12,6 +12,8 @@
   'use strict';
 
   const BIG_FIELD = 12; // au-delà de 12 coureurs, on n'annonce plus tous les évènements des autres
+  const VR_TOP = 1.5;       // × PC : puissance de la gâchette droite du casque à fond
+  const VR_TURN = 0.2;      // stick gauche du casque au-delà : le joueur prend la trajectoire en main
   const MAX_LEGEND = 8; // au-delà, la légende ne nomme plus les coureurs virtuels
   const LIVE_SEND_MS = 200; // direct : une position envoyée toutes les 200 ms
   const PAINT_3D_MS = 28, HUD_3D_MS = 160; // vue 3D par-dessus la carte : envois à la vue et rafraîchissement du HUD (ms)
@@ -376,7 +378,7 @@
 
     /** Trajectoire réglable ici (Course 3D, peloton 2D) : 'auto' (corde), 'wide' (large) ou 'manual'. */
     steerMode() {
-      return store.state.game.steer === 'manual' ? 'manual' : 'auto';
+      return (G.vrSteer || store.state.game.steer) === 'manual' ? 'manual' : 'auto';
     },
     steerable() { return !!(PYR.steerInput && PYR.hud3d && PYR.hud3d.on() && G.me && G.me.lat); },
     /** Trajectoire manuelle, là où elle se règle. */
@@ -413,7 +415,7 @@
     /** Choisit la trajectoire du coureur piloté. En manuel, le temps passe à ×1 (il revient à sa vitesse d'avant au retour en automatique). */
     setSteer(mode) {
       const m = mode === 'manual' ? 'manual' : 'auto';
-      store.set('game.steer', m, true);
+      if (PYR.steerInput.vrOn) G.vrSteer = m; else store.set('game.steer', m, true); // au casque : le temps de la session, le réglage ne change pas
       if (T.applySteer()) D.toast(trad('Pilotage manuel : ton coureur ne suit plus d\'ordre. Accélère, tourne et freine toi-même.'));
       if (PYR.hud3d) PYR.hud3d.refresh();
     },
@@ -447,10 +449,10 @@
     /** Auto ↔ manuel (touche V, bouton View de la manette). */
     toggleSteer() { T.setSteer(T.steerMode() === 'manual' ? 'auto' : 'manual'); },
 
-    /** Aide au pilotage en trajectoire manuelle (handling.AIDS) : celle choisie, sinon selon l'appareil (légère sur téléphone, aucune sinon). */
+    /** Aide au pilotage en trajectoire manuelle (handling.AIDS) : celle choisie, sinon selon l'appareil (légère sur téléphone et au casque, aucune sinon). */
     steerAid() {
       const a = store.state.game.steerAid;
-      return a || (PYR.gameMobile && PYR.gameMobile.isPhone() ? 'light' : 'none');
+      return a || (PYR.steerInput.vrOn || (PYR.gameMobile && PYR.gameMobile.isPhone()) ? 'light' : 'none');
     },
 
     /** Aide « Rester sur la route » (game.roadGuard), en trajectoire manuelle : elle freine avant un virage pris trop vite et garde le vélo sur la chaussée. */
@@ -528,23 +530,98 @@
     /** Boucle de secours pendant la VR : si le navigateur suspend les images de la page, la course avance quand même. */
     setVrLoop(on) {
       if (G.vrTimer) { clearInterval(G.vrTimer); G.vrTimer = null; }
-      if (!on) return;
+      if (!on) {
+        T.vrHold(null);
+        if (G.vrSteer) { G.vrSteer = null; if (G.race) T.applySteer(); if (PYR.hud3d) PYR.hud3d.refresh(); } // le pilotage réglé avant le casque revient
+        return;
+      }
       G.vrTimer = setInterval(() => {
         const now = performance.now();
         if (G.running && G.mode !== 'live' && now - (G.lastFrameAt || 0) > 150) T.frame(now, true);
       }, 50);
     },
 
-    /** Actions de la manette (steer-input.js). */
+    /** Annonce dans le casque (js/vr.js, toast) : la page ne s'y voit pas. */
+    vrSay(text, sub, ms) { if (PYR.steerInput.vrOn && PYR.view3d) PYR.view3d.command('dire', { text, sub: sub || '', ms: ms || 2500 }); },
+
+    /**
+     * Commandes tenues du casque, à chaque image : gâchette droite (la puissance monte au-dessus de la consigne, jusqu'à VR_TOP × PC, tant
+     * qu'on appuie), bouton B (dans la roue de celui qui précède, puissance et trajectoire automatiques) et stick gauche (le tourner prend
+     * la trajectoire en main). Au relâchement, la consigne ou l'ordre d'avant reprend. Puissance mesurée ou séance : seul le stick compte.
+     */
+    vrFrame() {
+      const x = PYR.steerInput && PYR.steerInput.vrRead(), me = G.me;
+      if (!me || (!x && !G.hold)) return;
+      const mine = !!x && source() === 'avatar' && !coach() && !me.finished, tac = me.tac, burst = () => tac.mode === 'sprint' || tac.mode === 'attack';
+      T.vrHold(mine && x.wheel ? 'wheel' : mine && x.throttle > 0 && (!burst() || (G.hold && G.hold.kind === 'push')) ? 'push' : null);
+      const H = G.hold;
+      if (H && H.kind === 'wheel' && tac.mode === 'follow' && !tac.glue) tac.glue = { id: null };  // un sprint pendant qu'on tient B : on revient dans la roue
+      if (H && H.kind === 'push' && !burst()) tac.cmd = G.cmd + x.throttle * Math.max(0, VR_TOP * me.ctx.cp - G.cmd);
+      if (x && T.steerable() && !me.finished && !me.lat.manual && !(H && H.kind === 'wheel') && Math.abs(x.u) > VR_TURN) T.vrSteer('manual');
+    },
+
+    /** Trajectoire prise en main ou rendue, au casque. */
+    vrSteer(mode) {
+      if (mode === 'manual' && G.hold) Object.assign(G.hold, { mode: 'manual', shown: G.hold.cmd, auto: false }); // plus d'ordre à reprendre
+      T.setSteer(mode);
+      if (mode === 'manual') T.vrSay(trad('Tu tiens la trajectoire'), trad('Y : la rendre à ton coureur'));
+      else T.vrSay(trad('Trajectoire automatique'), trad('Tourne le stick gauche pour la reprendre'));
+    },
+
+    /** Commande tenue du casque : 'wheel' (B), 'push' (gâchette droite) ou null. La première retient consigne et ordre, la fin les rend. */
+    vrHold(kind) {
+      const me = G.me, H = G.hold;
+      if ((H ? H.kind : null) === kind || !me) return;
+      const tac = me.tac, t = me.st.t, burst = () => tac.mode === 'sprint' || tac.mode === 'attack';
+      if (H) {
+        G.hold = null;
+        const own = H.kind === 'push' && G.cmd !== H.cmd;          // consigne changée aux grips en accélérant : c'est elle qui reste
+        const back = own || H.mode === 'manual' ? { mode: 'manual', cmd: G.cmd, on: null } : { mode: H.mode, cmd: H.base, on: H.on };
+        if (burst()) tac.resume = back;                            // sprint en cours : on reprendra la suite après lui
+        else { Tac.setMode(me, back.mode, t); if (back.on) tac.on = back.on; tac.cmd = back.cmd; }
+        if (!own) G.cmd = H.shown;
+        if (H.auto && !own) { G.auto = true; $('#g-auto').checked = true; }
+        if (H.kind === 'wheel' && T.manual()) { PYR.steer.init(me.lat); me.lat.stepY = me.lat.y; me.lat.manual = true; }
+      }
+      if (kind) {
+        if (burst()) { if (kind === 'push') return; Tac.afterLine(me, t); }
+        const shown = G.cmd;
+        if (tac.mode !== 'manual' || G.auto) G.cmd = Math.round(me.lastPcmd > 0 ? me.lastPcmd : G.cmd);
+        G.hold = { kind, mode: tac.mode, on: tac.on ? Object.assign({}, tac.on) : null, base: tac.cmd, shown, cmd: G.cmd, auto: G.auto };
+        if (tac.mode === 'manual' && !G.auto) G.hold.base = G.cmd;
+        if (G.auto) { G.auto = false; $('#g-auto').checked = false; }
+        Tac.setMode(me, kind === 'wheel' ? 'follow' : 'manual', t);
+        tac.cmd = G.cmd;
+        if (kind === 'wheel') { tac.glue = { id: null }; if (me.lat) me.lat.manual = false; } // la trajectoire suit la roue, elle aussi
+      }
+      T.renderTactics();
+      if (PYR.hud3d) PYR.hud3d.refresh();
+    },
+
+    /** Ce que le compteur du casque dit de la commande : « Dans la roue », l'ordre en cours ou la consigne (W). */
+    vrNote() {
+      const me = G.me;
+      if (!PYR.steerInput || !PYR.steerInput.vrOn || source() !== 'avatar' || me.finished) return undefined;
+      const mode = me.tac.mode;
+      if (mode === 'sprint' || mode === 'attack') return 'Sprint';
+      if (G.hold && G.hold.kind === 'wheel') return me.tac.phase === 'wheel' ? trad('Dans la roue') : trad('Personne devant');
+      if (G.auto || (mode !== 'manual' && mode !== 'front')) return trad('Automatique');
+      return trad`Consigne ${Math.round(G.cmd)} W`;
+    },
+
+    /** Actions de la manette ou des contrôleurs du casque (steer-input.js) ; extra : la source, 'gamepad' ou 'vr' (le nom de la manette pour 'pad-on'). */
     padAction(act, extra) {
       if (act === 'pad-on') { D.toast(trad`🎮 Manette connectée${extra ? ' (' + String(extra).slice(0, 40) + ')' : ''} : stick gauche pour la trajectoire manuelle, gâchette gauche pour freiner.`); return; }
       if (store.state.ui.tab !== 'game' || !G.ready || !(PYR.hud3d && PYR.hud3d.on())) return;
       if (document.querySelector('dialog[open]')) { if (act === 'menu') PYR.hud3d.menu(); return; }
+      const held = G.hold && G.hold.kind === 'wheel';
       if (act === 'menu') PYR.hud3d.menu();
+      else if (act === 'steer' && extra === 'vr') { if (!held) T.vrSteer(T.steerMode() === 'manual' ? 'auto' : 'manual'); }
       else if (act === 'steer') T.toggleSteer();
+      else if (act === 'rider') { if (G.team) T.nextRider(1); }
       else if (act === 'camera') { if (PYR.view3d) PYR.view3d.command('camera'); }
       else if (act === 'prev' || act === 'next') { if (G.team) T.nextRider(act === 'prev' ? -1 : 1); }
-      else if (act === 'up' || act === 'down') PYR.hud3d.effort(act === 'up' ? 5 : -5);
+      else if (act === 'up' || act === 'down') { if (!held) PYR.hud3d.effort(act === 'up' ? 5 : -5); }
       else if (act === 'accel') T.sprintTap();
       else T.act(act);
       PYR.hud3d.refresh();
@@ -679,6 +756,7 @@
       G.acc = 0; G.renderS = 0; G.pHist = []; G.savedHist = []; G.tteKey = null; G.surfKey = undefined;
       G.boostT = 0;
       G.slow = PYR.slowdown.create(); G.slowed = false;
+      G.hold = null;
       G.roll = null; G.back = null; G.liveV = null;
       G.cel = Ro.pick(store.state.game.celSeen, Ro.CELEBRATIONS, Math.random);
       G.usedAuto = G.auto;
@@ -868,6 +946,7 @@
         return;
       }
       T.decayBoost(now);
+      T.vrFrame();
       const base = timeScale();
       const scale = T.effScale(base);
       if (T.steerable()) T.steerFrame(dt, dt * scale); // Course 3D : frein, et trajectoire manuelle, à chaque image
@@ -966,7 +1045,7 @@
       const dtL = Math.min(0.25, Math.max(0, (now - (G.liveLast || now)) / 1000));
       G.liveLast = now;
       if (G.running && !G.finished && raceT >= 0 && T.steerable()) T.steerFrame(dtL, dtL); // Course 3D : frein, trajectoire manuelle
-      if (G.running) T.decayBoost(now);
+      if (G.running) { T.decayBoost(now); if (!G.finished && raceT >= 0) T.vrFrame(); }
       if (G.finished && G.race) T.paint(now, 1, U.clamp(raceT - G.race.t, 0, 1.5), 150);
       else if (raceT < 0) T.paint(now, 0, undefined, 150);
       else T.paint(now, 1, U.clamp(raceT - G.st.t, 0, 1.5), 150);
@@ -1269,6 +1348,7 @@
         k: G.after ? G.after.k : T.effScale(timeScale()),
         run: G.running && !T.filming() && (!!G.after || (!G.finished && performance.now() >= G.slow.holdUntil)),
         cel: G.cel ? G.cel.i : undefined,
+        note: T.vrNote(),                                               // casque : la consigne, sur son compteur
         coach: coach() ? PYR.coach.cue() || undefined : undefined,      // ce que disent les voix de l'entraînement
         me: {
           id: meId(), name: myName(), color: G.team ? G.me.color : myColor(), sex, bc: store.state.game.paint || undefined, kind: source(), s, y, v: mine ? mine.v : at && at.roll ? at.roll : me.incident ? 0 : me.st.v, P: mine ? 0 : G.lastP, w: me.st.wbal / G.ctx.w0,
@@ -1949,6 +2029,7 @@
       const me = G.me;
       if (!me || G.finished || !G.running || source() !== 'avatar' || coach()) return;
       if (G.auto) { G.auto = false; $('#g-auto').checked = false; }
+      if (G.hold && G.hold.kind === 'push' && me.tac.mode === 'manual') me.tac.cmd = G.cmd; // gâchette du casque : après le sprint, la consigne
       const line = Tac.lineFor(me, G.cps, 'sprint') ?? Tac.lineFor(me, G.cps, 'attack');
       Tac.sprintTap(me, me.st.t, line);
       if (!G.sprintHinted) {
@@ -2517,6 +2598,7 @@
       const r = race.riders.find((x) => x.id === id && x.own);
       if (!r || r === G.me) return false;
       if (r.finished) { D.toast(trad`${r.name} est déjà arrivé.`); return false; }
+      T.vrHold(null);
       if (G.after) T.resume();
       // ce qu'on affichait pour celui qu'on quitte (courbe de puissance, moyennes lissées) est gardé pour son retour
       G.saved[G.me.id] = { pHist: G.pHist, savedHist: G.savedHist, cmd: G.cmd };

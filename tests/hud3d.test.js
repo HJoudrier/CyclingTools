@@ -225,9 +225,9 @@ test('sensations : bord rouge et cœur au rythme de la FC, vibrations', () => {
   assert.equal(f.riders[2].own, undefined);
 });
 
-test('aide au pilotage : légère sur téléphone, aucune sinon, réglable dans « Affichage », et gardée', () => {
+test('aide au pilotage : légère sur téléphone et au casque, aucune sinon, réglable dans « Affichage », et gardée', () => {
   const tg = read('Commun/js/jeu/tab-game.js');
-  assert.match(tg, /isPhone\(\) \? 'light' : 'none'/);
+  assert.match(tg, /vrOn \|\| \(PYR\.gameMobile && PYR\.gameMobile\.isPhone\(\)\) \? 'light' : 'none'/);
   assert.match(tg, /Hd\.manual\(L, dtSim, inp\.u, \{ v, kappa: k, mu, brake: [^}]*aid: T\.steerAid\(\), edge, [^}]*\}\)/);
   assert.deepEqual(PYR.handling.AIDS.map((a) => a.id), ['none', 'light', 'full']);
   assert.match(HUD, /store\.set\('game\.steerAid', sel\.value, true\)/);

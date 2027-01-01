@@ -335,6 +335,7 @@
     tac.phase = null;
     tac.phaseT = t;
     tac.wheel = null;
+    tac.glue = null;     // « dans la roue de celui qui précède » (casque VR) : à poser après setMode
     tac.target = burst(mode) && target > 0 ? target : null;
     tac.letGo = undefined;
     tac.front = undefined;
@@ -537,6 +538,25 @@
     const P = sitInRaw(r, view, cover);
     // final (400 derniers mètres) : on suit tout le monde sans retenue, pas de lissage
     return !led(r) || r.ctx.course.length - r.st.s < FINALE ? P : slew(r, P);
+  }
+
+  /**
+   * Dans la roue de celui qui précède, et elle seule (bouton B du casque) : la roue choisie en premier est gardée, même si elle attaque, tant qu'elle
+   * est devant et à portée. tac.glue : {id} ; null s'il n'y a personne devant (on roule alors comme « dans les roues »).
+   */
+  function gluePower(r, view) {
+    const tac = r.tac, G = tac.glue, L = levels(r), near = (o) => o.s - r.st.s > Dr.BIKE - 0.5 && o.s - r.st.s - Dr.BIKE <= CHASE_RANGE;
+    const ok = (o) => o.id !== r.id && !o.stopped && !o.finished && near(o);
+    let w = G.id ? view.field.find((o) => o.id === G.id && ok(o)) : null;
+    if (!w) w = wheelToFollow(view.field, r, CHASE_RANGE, (o) => ok(o) && o.phase !== 'swing');
+    if (!w) { G.id = null; return null; }
+    G.id = w.id;
+    if (tac.wheel !== w.id) tac.wheelT = r.st.t;
+    const info = view.info.get(r.id), finale = r.ctx.course.length - r.st.s < FINALE, max = finale ? L.pmax : followEffort(r, L, isAttack(w) ? COVER_EFFORT : FOLLOW_EFFORT);
+    tac.phase = 'wheel'; tac.wheel = w.id; tac.front = undefined; tac.tight = 0;
+    tac.pack = !!r.lat && !!info && info.groupSize >= PACK_SIZE;
+    if (finale || isAttack(w)) return followPower(r, w, max);
+    return slew(r, tac.pack ? packFollow(r, w, max, view.field) : softFollow(r, w, max));
   }
 
   function sitInRaw(r, view, cover) {
@@ -869,7 +889,7 @@
         return steadyPower(r, 'recover');
       }
       case 'follow': {
-        if (led(r)) return withLimits(r, sitIn(r, view));
+        if (led(r)) { const P = tac.glue ? gluePower(r, view) : null; return withLimits(r, P === null ? sitIn(r, view) : P); }
         // peloton : le coureur virtuel qui « flotte » dans le groupe remonte vers la place qu'il vise (peloton.js)
         if (r.lat && r.lat.mode === 'up') {
           const P = movePower(r, view, view.info.get(r.id));

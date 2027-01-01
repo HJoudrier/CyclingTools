@@ -3,7 +3,7 @@
      course : {piste: true, key, name, seed, me: {name, color, gear}, cp, sex, nations: {FRA: [nom, dominante, détail, troisième]}, fans: [[c1, c2, c3], …]}
      frame  : riders : [{id, name, color, nat, sex, kind (avatar | bot | derny), s (m, à la ligne noire), vs (m/s le long de cette ligne), h (m de planches), vh, v, P, w, st, fin,
               pl, po, tone}] ; piste : {title, left, bell, next, rows, excite, intro, party, dash : [gauche, droite]}
-     cmd    : {cmd: 'piste', ev: 'cloche' | 'clameur' | 'ola' | 'confettis' | 'choc', k} ; {cmd: 'piste', ev: 'fait', fait: {…}} : ce que les commentateurs racontent (js/commentary-piste.js) ; {cmd: 'dire', text, sub, ms} (affiché dans le casque) */
+     cmd    : {cmd: 'piste', ev: 'cloche' | 'clameur' | 'ola' | 'confettis' | 'choc', k} ; {cmd: 'piste', ev: 'fait', fait: {…}} : ce que les commentateurs racontent (js/commentary-piste.js)  */
 import { trad } from './langue.js';
 import { Bridge, follow } from './bridge.js';
 import { leanOf } from './velodrome.js';
@@ -42,7 +42,6 @@ export class TrackBridge extends Bridge {
   }
 
   onCmd(m) {
-    if (m.cmd === 'dire') { if (this.app.vr.on) this.app.vr.toast(String(m.text || ''), String(m.sub || ''), m.ms); return; }
     if (m.cmd !== 'piste') { super.onCmd(m); return; }
     if (m.ev === 'fait') { const s = this.app.sound; if (s && s.fact && m.fait) s.fact(m.fait); return; }
     const W = this.world, S = W && W.show; if (!S || !this.ready) return;
@@ -124,9 +123,9 @@ export class TrackBridge extends Bridge {
     const F = this.fr, m = this.me;
     if (!F || !m) return null;
     const o = F.riders.find((x) => String(x.id) === String(F.me)) || {}, p = F.piste || {};
-    return { v: m.v, P: num(o.P, 0), w: Number.isFinite(o.w) ? clamp(o.w, 0, 1) : null, piste: true, a: (p.dash || [])[0] || '', b: (p.dash || [])[1] || '', time: p.left > 0 ? (p.left === 1 ? trad('Dernier tour') : p.left + trad(' tours')) : '', rank: num(p.rank, 1), total: num(p.total, 1) };
+    return { v: m.v, P: num(o.P, 0), w: Number.isFinite(o.w) ? clamp(o.w, 0, 1) : null, piste: true, a: (p.dash || [])[0] || '', b: (p.dash || [])[1] || '', time: p.left > 0 ? (p.left === 1 ? trad('Dernier tour') : p.left + trad(' tours')) : '', note: F.note, rank: num(p.rank, 1), total: num(p.total, 1) };
   }
-  vrManual() { return trad('Stick gauche : monter ou descendre dans la piste. Stick droit haut et bas : effort. Gâchette gauche : retenir. Stick droit appuyé : changer de vue'); }
+  vrManual() { return trad('Stick gauche : monter ou descendre · Gâchette gauche : retenir | Gâchette droite : puissance · Boutons de côté : consigne ±5 % | B maintenu : dans la roue · A à répétition : sprint | Y : ligne auto · Stick droit appuyé : changer de vue'); }
   updateHud() {}
   applyEnv() {}
   sectorCheck() {}
