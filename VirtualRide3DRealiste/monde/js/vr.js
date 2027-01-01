@@ -16,6 +16,9 @@ const FONT = 'system-ui, "Segoe UI", Roboto, sans-serif';
 const RATE = 72;         // images par seconde demandées au casque
 const FAR = 30000;
 const CURTAIN = 40;      // premières images : une couleur unie, avant le monde (le casque reçoit tout de suite quelque chose)
+/** Tampons d'image demandés au casque, du plus sûr au plus sobre ; le suivant sert si rien ne s'y dessine. D'abord les réglages par défaut : le Quest refuse
+ *  tout dessin (erreur 1286) dans un tampon demandé sans alpha ni profondeur. */
+export const LAYERS = [{}, { alpha: true, antialias: false }, { alpha: true, antialias: false, depth: false }];
 const STEADY = 150;      // images du monde dessinées avant de juger que le passage a réussi
 const FAULTS = 20;       // images de suite en erreur avant de ressortir du casque
 
@@ -34,6 +37,9 @@ export function unionTan(projections, margin = 1.05) {
   for (const e of projections) { x = Math.max(x, (1 + Math.abs(e[8])) / e[0]); y = Math.max(y, (1 + Math.abs(e[9])) / e[5]); }
   return { x: x * margin, y: y * margin };
 }
+
+/** Vide la liste des erreurs WebGL ; rend leurs numéros. */
+function drain(gl) { const e = []; for (let x; e.length < 5 && (x = gl.getError());) e.push(x); return e.join(' '); }
 
 /** Taille du rendu d'un œil : celle de l'écran du casque, plafonnée à px points. */
 export function eyeSize(w, h, px) {
@@ -135,13 +141,8 @@ export class VRView {
       if (gl.makeXRCompatible) await gl.makeXRCompatible();
       // sur un PC à deux cartes graphiques, le navigateur peut refaire le contexte sur celle du casque : il revient vide, plus rien ne s'y dessine
       if (gl.isContextLost() || !this.app.ready) throw new Error('La carte graphique a été reprise par le casque.');
-      const layer = new XRWebGLLayer(s, gl, { antialias: false, depth: false, stencil: false, alpha: false, framebufferScaleFactor: 1 });
-      s.updateRenderState({ baseLayer: layer, depthNear: 0.12, depthFar: FAR });
+      this._layer(s, 0);
       this.space = await s.requestReferenceSpace('local');          // assis : l'origine est la tête au lancement
-      this.layer = layer;
-      L.data.size = `${layer.framebufferWidth} × ${layer.framebufferHeight}`;
-      this.target = new THREE.WebGLRenderTarget(layer.framebufferWidth, layer.framebufferHeight, { depthBuffer: false });
-      E.renderer.setRenderTargetFramebuffer(this.target, layer.framebuffer);
     } catch (e) {
       L.data.err = String(e.message || e); L.step('refus');
       if (s) s.end().catch(() => {});
@@ -165,6 +166,46 @@ export class VRView {
     this.toast('Dans la course', this.manual());
     s.requestAnimationFrame((t, f) => this._frame(t, f));
     return true;
+  }
+
+  /** Donne au casque le tampon n° k (LAYERS) ; il sert à partir de l'image suivante. */
+  _layer(s, k) {
+    const E = this.engine, layer = new XRWebGLLayer(s, E.gl, LAYERS[k]);
+    s.updateRenderState({ baseLayer: layer, depthNear: 0.12, depthFar: FAR });
+    this.layer = layer; this.layerN = k; this.curtain = 0; this.sure = false;
+    this.target = new THREE.WebGLRenderTarget(layer.framebufferWidth, layer.framebufferHeight, { depthBuffer: false });
+    E.renderer.setRenderTargetFramebuffer(this.target, layer.framebuffer);
+    this.log.data.size = `${layer.framebufferWidth} × ${layer.framebufferHeight}`;
+  }
+
+  /** Le tampon du casque reçoit-il ce qu'on y dessine ? Un bleu y est posé, puis relu. Sinon, tampon suivant ; après le dernier, sortie avec la raison. */
+  _sound() {
+    const gl = this.engine.gl, L = this.log, px = new Uint8Array(4), name = JSON.stringify(LAYERS[this.layerN]).replace(/"/g, '');
+    if (!gl.checkFramebufferStatus) return true;
+    drain(gl);
+    this._plain();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.layer.framebuffer);
+    const st = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+    gl.readPixels(this.layer.framebufferWidth >> 2, this.layer.framebufferHeight >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    const e = drain(gl), ok = st === gl.FRAMEBUFFER_COMPLETE && px[2] > 60;
+    this.engine.renderer.resetState();
+    L.step(`tampon ${this.layerN + 1} ${name} : ${ok ? 'bon' : `refusé (état ${st}, erreurs ${e || 'aucune'}, lu ${Array.from(px).join(' ')})`}`);
+    if (ok) return true;
+    if (this.layerN + 1 < LAYERS.length) { try { this._layer(this.session, this.layerN + 1); return false; } catch (x) { L.data.err = String(x.message || x); } }
+    this._quit('Le casque refuse l\'image du jeu.');
+    return false;
+  }
+
+  _quit(why) { if (!this.why) { this.why = why; this.log.data.err = why; this.exit(); } }
+
+  /** Après chaque passe des premières images (js/lite.js) : note l'état de la cible qui vient d'être dessinée. */
+  check(name) {
+    const D = this.log.data, gl = this.engine.gl;
+    if (D.drawn > 1) return;
+    const st = gl.checkFramebufferStatus(gl.FRAMEBUFFER), e = drain(gl);
+    if (st === gl.FRAMEBUFFER_COMPLETE && !e) return;
+    D.bad = (D.bad ? D.bad + ' ; ' : '') + `${name} (état ${st}, erreurs ${e || 'aucune'})`;
+    if (name === 'scène') this.rough = true;               // la cible antialiasée est refusée : sans antialiasage dès l'image suivante
   }
 
   _journal() {
@@ -211,7 +252,8 @@ export class VRView {
     const L = this.log, D = L.data, pose = frame.getViewerPose(this.space);
     if (!D.frames++) L.step('première image');
     if (!pose || !pose.views.length) { if (!D.noPose++) L.step('pas de position de la tête'); this._plain(); return; }      // casque posé, suivi perdu
-    if (D.frames <= CURTAIN) { this._plain(); return; }
+    if (!this.sure) { this.sure = this._sound(); return; }
+    if (++this.curtain <= CURTAIN) { this._plain(); return; }
     const dt = clamp((t - (this.last || t - 14)) / 1000, 0.0005, 0.1);
     this.last = t;
     this.pose = pose;
@@ -238,7 +280,8 @@ export class VRView {
   /** Le monde vient d'être dessiné : journal, et contrôle de ce que le casque a reçu, aux premières images seulement. */
   _drawnOk() {
     const D = this.log.data, gl = this.engine.gl, n = ++D.drawn;
-    if (n <= 3 && gl.getError) { const e = []; for (let x; e.length < 5 && (x = gl.getError());) e.push(x); if (e.length) D.gl = (D.gl ? D.gl + ' ' : '') + e.join(' '); }
+    if (this.rough) { this.rough = false; const T = this.engine.rtScene; if (T.samples) { T.samples = 0; T.dispose(); this.log.step('sans antialiasage'); } }
+    if ((n <= 3 || n === 10) && gl.getError) { const e = drain(gl); if (e) { D.gl = (D.gl ? D.gl + ' ' : '') + e; if (n === 10) { this._quit('Le casque refuse l\'image du jeu (' + e + ').'); return; } } }
     if (n === 5 && gl.readPixels) {
       const px = new Uint8Array(8 * 8 * 4), v = this.eyes[0] && this.eyes[0].rect, t = [0, 0, 0];
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.layer.framebuffer);
