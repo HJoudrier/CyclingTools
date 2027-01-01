@@ -25,7 +25,7 @@ Application web **100 % HTML, CSS et JavaScript** (aucun serveur, aucune étape 
 L'application existe en **français** et en **anglais** : le choix se fait par un drapeau dans les réglages (l'engrenage), vue « Affichage ». À la première visite, elle suit le navigateur : français s'il est en français, sinon anglais.
 
 - Le français est écrit dans le code ; tout texte visible passe par `trad` (`Commun/js/core/langue.js`) et sa traduction est dans `Commun/langues/en.js`.
-- Les phrases des commentateurs sont dans `VirtualRide3DRealiste/monde/commentaires/` et, en anglais, dans `commentaires/en/` ; les voix anglaises ne sont pas encore enregistrées (voir `LISEZMOI.md` de ce dossier).
+- Les phrases des commentateurs sont dans `VirtualRide3DRealiste/monde/commentaires/` et, en anglais, dans `commentaires/en/` ; chaque langue a ses voix, à réenregistrer quand une phrase change (voir `LISEZMOI.md` de ce dossier).
 - Chaque page de documentation a sa version `.html` (français) et `.en.html` (anglais).
 - `tests/langues.test.js` signale tout texte sans traduction.
 
