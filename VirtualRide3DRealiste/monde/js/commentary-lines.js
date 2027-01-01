@@ -149,6 +149,20 @@ export async function loadCulture(box) {
   return out;
 }
 
+/* ---------- les coureurs par leur nom (commentaires/coureurs.md) : lus quand une course en a besoin ---------- */
+let riders = null;
+/** Coureurs connus : Map nom → nombre d'histoires (les plus titrés en ont plusieurs) ; leurs phrases entrent dans SCENES : « coureur|Nom » (son histoire), « coureur.tete|Nom », « coureur.avec|Nom », « coureur.victoire|Nom ». */
+export function loadRiders() {
+  return riders || (riders = read('coureurs.md').then((md) => {
+    const names = new Map();
+    for (const [title, list] of sections(md)) {
+      const [, name, what] = /^(.+?)(\.(?:tete|avec|victoire))?$/.exec(title); if (!what) names.set(name, list.length);
+      SCENES[`coureur${what || ''}|${name}`] = list.map((ex) => { const lines = ex.map(parse); if (ex.races) lines.races = ex.races; return lines; });
+    }
+    return names;
+  }, (e) => { riders = null; throw e; }));
+}
+
 const node = typeof process !== 'undefined' && process.versions && process.versions.node && typeof document === 'undefined';
 async function load() {
   const files = {};

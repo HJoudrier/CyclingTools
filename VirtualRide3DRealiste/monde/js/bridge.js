@@ -236,6 +236,7 @@ export class Bridge {
       c.dr = num(o.dr, 0); c.w = o.w; c.hr = o.hr;        // réserve anaérobie et FC : battements de cœur (js/sound.js)
       c.po = POSES.includes(o.po) ? o.po : '';
       c.name = (KIND_ICON[o.kind] || '') + String(o.name || 'Cycliste').slice(0, 30);
+      c.who = String(o.name || '');                                        // son nom seul, pour les commentateurs
       c.color = /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '#6f6d66';
       c.bikeColor = /^#[0-9a-f]{6}$/i.test(o.bc) ? o.bc : undefined;      // peinture du cadre du joueur (choisie sur l'écran de jeu)
       c.kind = o.kind; c.sex = o.sex; c.fin = !!o.fin; c.st = !!o.st;

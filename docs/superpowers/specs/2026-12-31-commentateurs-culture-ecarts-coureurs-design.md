@@ -177,7 +177,7 @@ Tarif de 2027 : 18 $ par million de jetons audio, 25 jetons par seconde. **Plafo
 8. **Lot 3**, qui peut passer avant les points 5 à 7 si Hugo le préfère.
 9. **Lot 4**, les encouragements à l'entraînement : choisir les voix, enregistrer, puis brancher sur la séance.
 
-**État au 1ᵉʳ janvier 2027** : tous les textes sont écrits (points 4 à 9 ; 1 362 histoires du savant). Restent l'enregistrement, puis le branchement des lots 3 et 4 dans le jeu, qui ne lit pas encore leurs fichiers.
+**État au 1ᵉʳ janvier 2027** : tous les textes sont écrits (points 4 à 9 ; 1 362 histoires du savant). Le lot 3 est branché dans le jeu ; « les plus forts » y sont ceux qui ont le plus d'histoires. Restent, pour le lot 4, le choix des deux voix, l'enregistrement et le branchement.
 
 Chaque étape de cet ordre est livrée seule, enregistrée et testée : on peut s'arrêter après n'importe laquelle.
 

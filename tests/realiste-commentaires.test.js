@@ -147,6 +147,43 @@ test('les coureurs par leur nom : chacun a ses phrases, au moins une histoire po
   }
 });
 
+test('les coureurs par leur nom : jusqu\'à trois devant, chacun est nommé, une fois ; au-delà, les deux plus connus ; un inconnu reste anonyme', async () => {
+  const { loadRiders } = await imp('commentary-lines.js'), known = await loadRiders(), noms = (l) => l.filter((e) => e.type === 'noms').map((e) => e.keys);
+  const play = async (who, n) => { const c = await course({ road: { known } }); who.forEach((w, i) => { c.riders[i].who = w; }); c.step(40); for (let i = 0; i < n; i++) c.riders[i].v = 11; c.step(400); return c; };
+  const a = await play(['Marianne Vos', 'Jean Inconnu', 'Lotte Kopecky'], 3), L = noms(a.all);
+  assert.equal(L.length, 1); assert.equal(L[0].length, 2);
+  assert.match(L[0][0], /^coureur\.tete\|(Marianne Vos|Lotte Kopecky)$/); assert.match(L[0][1], /^coureur\.avec\|(Marianne Vos|Lotte Kopecky)$/);
+  const i = a.all.findIndex((e) => e.type === 'noms'); assert.ok(a.all.slice(0, i).some((e) => e.type === 'attaque'), 'l\'attaque d\'abord');
+  assert.deepEqual([...a.R.sit.portraits].sort(), ['Lotte Kopecky', 'Marianne Vos']);
+  const b = await play(['Kaja Rysz', 'Nina Berton', 'Mathieu van der Poel', 'Tadej Pogačar', 'Linda Zanetti'], 5);
+  assert.deepEqual(noms(b.all).map((k) => k.map((x) => x.split('|')[1]).sort()), [['Mathieu van der Poel', 'Tadej Pogačar']]);
+  assert.deepEqual(noms((await play(['Jean Inconnu', 'Anne Onyme'], 2)).all), []);
+});
+
+test('les coureurs par leur nom : une histoire dans un moment calme, une fois par course, et le palmarès seulement dans sa course', async () => {
+  const { loadRiders, SCENES } = await imp('commentary-lines.js'), { Booth } = await imp('commentary-core.js'); await loadRiders();
+  const hear = (race) => {
+    let x = 7; const B = new Booth(() => (x = (x * 16807) % 2147483647) / 2147483647), sit = { run: true, big: true, field: 20, front: 1, duel: 1, gap: 90, grade: 0, left: 50000, race, portraits: ['Lotte Kopecky'] }, out = [];
+    for (let t = 0; t < 3000; t++) { const q = B.next(t, false, sit, {}); if (q && SCENES['coureur|Lotte Kopecky'].includes(q.lines)) out.push(q.lines); }
+    return out;
+  };
+  const r = hear('rvv'), o = hear(''); assert.equal(r.length, 1); assert.deepEqual(r[0].races, ['rvv']); assert.equal(o.length, 1); assert.equal(o[0].races, undefined);
+});
+
+test('les coureurs par leur nom : le vainqueur est nommé, tout de suite s\'il est seul, après la ligne au sprint, après la photo si elle décide', async () => {
+  const { loadRiders } = await imp('commentary-lines.js'), known = await loadRiders();
+  const end = async (gap, who = 'Jonas Vingegaard') => {
+    const c = await course({ at: FIN - 4000, t: 5000, road: { known } }); c.riders[0].who = who; if (gap > 3) c.riders[0].s += 10 * gap; c.step(20);
+    c.step(500, (o) => { let p = o.riders.filter((r) => r.fin).length; for (const r of o.riders) if (!r.fin && r.s >= FIN) { r.fin = true; r.pl = ++p; r.ft = p === 1 ? o.t : c.riders[0].ft + gap; r.v = 0; } });
+    return c.all.filter((e) => ['arrivee', 'nom', 'photo'].includes(e.type)).map((e) => [e.type, ...e.keys]);
+  };
+  const V = 'coureur.victoire|Jonas Vingegaard', solo = await end(40), sprint = await end(0.3), photo = await end(0.01);
+  assert.equal(solo[0][1], V); assert.ok(!solo.some((e) => e[0] === 'nom'));
+  assert.equal(sprint[0][1], 'arrivee.sprint'); assert.ok(sprint.some((e) => e[0] === 'nom' && e[1] === V));
+  assert.deepEqual(photo.find((e) => e[0] === 'photo'), ['photo', 'arrivee.photo', V]); assert.ok(!photo.some((e) => e[0] === 'nom'));
+  assert.equal((await end(40, 'Jean Inconnu'))[0][1], 'arrivee.seul');
+});
+
 test('entraînement : chaque objectif, chaque épisode et chaque zone a ses encouragements, dits par les deux voix, sans chiffre ni accord au masculin', async () => {
   const { PYR: P } = require('./helpers.js'), S = new Map(); for (const f of ['engine/seance.js', 'jeu/scenario.js']) require(path.join(__dirname, '..', 'Commun', 'js', f));
   for (const l of fs.readFileSync(path.join(MONDE, 'commentaires', 'entrainement.md'), 'utf8').split('\n')) {
@@ -252,7 +289,7 @@ test('commentaires : la cabine ne coupe la parole que pour l\'important, oublie 
 });
 
 test('commentaires : quatre voix, toutes les clés existent, et chaque réplique a son enregistrement (sinon : tools/voix.py)', async () => {
-  const { SCENES, allLines, valuesOf, loadCulture } = await imp('commentary-lines.js'); await loadCulture(); const L = allLines(), dir = path.join(MONDE, 'sons', 'voix');
+  const { SCENES, allLines, valuesOf, loadCulture, loadRiders } = await imp('commentary-lines.js'); await loadCulture(); await loadRiders(); const L = allLines(), dir = path.join(MONDE, 'sons', 'voix');
   assert.deepEqual([...new Set(L.map((l) => l.voice))].sort(), ['consultante', 'meneur', 'moto', 'savant']);
   assert.deepEqual(fs.readdirSync(dir).sort(), L.map((l) => l.id + '.mp3').sort());
   for (const f of fs.readdirSync(dir)) assert.ok(fs.statSync(path.join(dir, f)).size > 3000, f);
@@ -396,7 +433,9 @@ test('commentaires d\'une course de femmes : chaque réplique qui parle des cour
   for (const [id, r] of FEMININE) { const o = byId.get(id); assert.ok(o, 'réplique ordinaire absente : ' + r.text); assert.equal(r.voice, o.voice, r.text); assert.notEqual(r.text, o.text); assert.doesNotMatch(r.text, /\b(coureurs?|équipiers?|sprinteurs|grimpeurs|hommes de tête)\b/i, r.text); }
   // restent au masculin : l'histoire de la course et ses champions
   const free = /19|dix-neuf cent|Une coureuse ou un coureur|Tom Simpson|en passant/;
-  for (const r of said) if (/\b(coureurs?|équipiers?|sprinteurs|grimpeurs|hommes de tête)\b/i.test(r.text) && !free.test(r.text)) assert.ok(FEMININE.has(r.id), 'sans version au féminin (commentaires/feminin.md) : ' + r.text);
+  // (ce que l'on raconte d'un coureur, commentaires/coureurs.md, est déjà écrit pour lui ou pour elle)
+  const own = new Set(Object.keys(SCENES).filter((k) => k.startsWith('coureur')).flatMap((k) => SCENES[k]).flat());
+  for (const r of said) if (!own.has(r) && /\b(coureurs?|équipiers?|sprinteurs|grimpeurs|hommes de tête)\b/i.test(r.text) && !free.test(r.text)) assert.ok(FEMININE.has(r.id), 'sans version au féminin (commentaires/feminin.md) : ' + r.text);
 });
 
 test('commentaires de la victoire : la photo, l\'écart, la roue arrière, l\'équipe sur le podium ou la déception — une seule fois', async () => {

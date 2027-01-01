@@ -86,6 +86,10 @@ TONS = {
     'lieu.grave': ('Storyteller, calm and respectful, sober on the last sentences.', 'Sober.'),
     'savant.lance': ('Affectionate teasing, smiling.', 'Amused.'),
     'savant.apres': ('Amused, affectionate teasing.', 'Amused.'),
+    'coureur': ('Knows this rider well, affectionate, amused, lively.', 'Lively.'),
+    'coureur.tete': ('Naming a rider in the breakaway, lively, interested.', 'Excited.'),
+    'coureur.avec': ('Naming another rider in the breakaway, lively.', 'Excited.'),
+    'coureur.victoire': ('Joyful.', 'Explosive joy, shouting, victory.'),
     'programme': ('Presenting the day ahead, enthusiastic.', 'Enthusiastic.'),
     'annonce': ('Announcing what is coming, anticipation.', 'Excited.'),
     'longueur': ('Clear, informative, lively.', 'Impressed.'),
@@ -128,7 +132,7 @@ def fiche(r):
 def lignes():
     """Toutes les répliques, avec la première situation où chacune sert (celle de la réplique ordinaire pour sa version au féminin)."""
     url = (ICI / 'js' / 'commentary-lines.js').as_uri()
-    js = f'''import {{ allLines, ready, loadCulture, SCENES, FEMININE }} from "{url}"; await ready; await loadCulture(); const s = new Map();
+    js = f'''import {{ allLines, ready, loadCulture, loadRiders, SCENES, FEMININE }} from "{url}"; await ready; await loadCulture(); await loadRiders(); const s = new Map();
       for (const [k, l] of Object.entries(SCENES)) for (const ex of l) for (const r of ex) if (!s.has(r.id)) s.set(r.id, k);
       for (const [id, r] of FEMININE) if (!s.has(r.id)) s.set(r.id, s.get(id) || "");
       console.log(JSON.stringify(allLines().map((r) => ({{ ...r, scene: s.get(r.id) }}))));'''

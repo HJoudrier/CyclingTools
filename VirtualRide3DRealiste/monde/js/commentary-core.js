@@ -15,6 +15,9 @@ const SETTLED = 90;        // s : un écart qui stagne depuis ce temps peut êtr
 const BIKE = 1.8;          // m
 const HOLD = 4;            // s de course : une situation doit durer pour être annoncée
 const FIELD = 6;           // coureurs : en dessous, on ne parle ni de peloton ni d'échappée
+const NAMING = 10;         // s : la composition de la tête doit tenir ce temps avant que l'on dise les noms
+const RENAME = 900;        // s : un nom déjà dit peut l'être à nouveau
+const PORTRAIT = 20;       // s de calme avant de raconter un coureur
 const REPEAT = 5400;       // s : une phrase d'ambiance ne revient pas avant
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -48,7 +51,7 @@ export const worth = (g, left) => `ecart.zone.${left > 50000 ? 'loin' : left > F
 const words = (g, S) => { const w = worth(g, S.left); return ['ecart.mot.' + g, w, S.duel > 1 ? w + '.groupe' : null].filter(Boolean); };
 
 const counted = (base, n) => (SCENES[base + '.' + n] ? `${base}.${n}` : base + '.n');
-const AFTER = { photo: 1, marge: 1, fete: 1, podium: 1, joueur: 1 };
+const AFTER = { photo: 1, nom: 1, marge: 1, fete: 1, podium: 1, joueur: 1 };
 const WET = { pluie: 1, orage: 1, neige: 1 };
 
 /**
@@ -57,6 +60,7 @@ const WET = { pluie: 1, orage: 1, neige: 1 };
  * o : {t (s de course), k (s de course par seconde réelle), run, me (id), end (abscisse de l'arrivée), s0 (départ), riders: [{id, s, v, kind, fin, st, down,
  *      ft (temps à l'arrivée), pl (1 à 3 : place), ally (2ᵉ ou 3ᵉ, équipier du vainqueur)}], roue (le vainqueur fête sur la roue arrière),
  *      grade (pente en tête), koms: [{s0, s1, cat}], sprints: [s], feeds: [{s0}], sectors: [{s0, title}], sky (temps qu'il fait), wind (m/s),
+ *      known (coureurs que l'on sait nommer : loadRiders de js/commentary-lines.js ; r.who : le nom du coureur),
  *      book (livre de route, js/commentary-course.js : remplace koms et sectors)}.
  * `sit` garde la situation : {field, big, lead, left, front (coureurs devant le peloton), gap (s), lost, meFront, groups, part (part du parcours faite en tête), here (lieu où
  * se trouve la tête)}.
@@ -68,6 +72,7 @@ export class RaceReader {
   reset() {
     this.t = null; this.pel = null; this.away = new Set(); this.front = 0; this.seen = 0; this.held = 0; this.lost = 0; this.lostSeen = 0; this.lostHeld = 0; this.meBack = false; this.meHeld = 0;
     this.hotAt = -1e9; this.gapSaid = null; this.gapAt = -1e9; this.calm = this.told = this.chaseCalm = null; this.headSeen = 0; this.headHeld = 0; this.headAt = -1e9; this.chaseSaid = null; this.chaseAt = -1e9; this.head = 0; this.s = null; this.sky = null; this.windAt = -1e9; this.steepAt = -1e9; this.down = new Set(); this.stop = new Map(); this.stopAt = -1e9;
+    this.named = new Map(); this.stir = ''; this.stirAt = 0; this.close = false;
     this.fin = null; this.won = false; this.after = 0; this.finals = false; this.clock = 0; this.fresh = true; this.told = new Set(); this.plan = false;
   }
 
@@ -87,10 +92,14 @@ export class RaceReader {
     G.forEach((g, i) => { if (i < p) S.front += g.n; else if (i > p) S.lost += g.n; });
     if (p > 0) S.gap = (G[0].tail - G[p].head - BIKE) / Math.max(3, G[p].v);
     if (p > 1) S.chase = { n: G[1].n, gap: (G[0].tail - G[1].head - BIKE) / Math.max(3, G[1].v) };
+    S.stars = S.front ? G[0].ids.map((id) => this._name(o, riders.find((r) => r.id === id))).filter(Boolean).sort((a, b) => o.known.get(b) - o.known.get(a)).slice(0, S.duel > 3 ? 2 : 3) : [];
     const mine = G.findIndex((g) => g.ids.includes(o.me));
     S.meFront = mine >= 0 && mine < p; S.meBack = mine > p;
     return S;
   }
+
+  /** Le nom du coureur, si on sait le dire ; un coureur créé ou renommé par le joueur reste anonyme. */
+  _name(o, r) { const n = r && (r.who || r.name); return n && o.known && o.known.has(n) ? n : ''; }
 
   read(dt, o) {
     const E = [], say = (type, prio, ttl, keys, ok, long) => { const k = keys.filter(Boolean); if (k.length) E.push({ type, prio, ttl, keys: k, ok, long: !!long }); };
@@ -116,6 +125,7 @@ export class RaceReader {
     this._sky(o, say);
     if (E.some((e) => e.prio >= 60)) this.hotAt = this.clock;
     S.calm = this.clock - this.hotAt;
+    S.portraits = S.big && S.left > 3000 && S.calm > PORTRAIT ? (S.stars || []).filter((n) => this.named.has(n)) : [];
     return E;
   }
 
@@ -153,7 +163,18 @@ export class RaceReader {
     }
     this.meHeld = S.meBack !== this.meBack ? this.meHeld + dr : 0;
     if (this.meHeld > HOLD) { this.meBack = S.meBack; this.meHeld = 0; if (S.meBack && !final) say('lache', 58, 15, ['joueur.lache'], (x) => x.meBack); }
-    if (this.front && S.front === this.front) this._gaps(dr, S, say);
+    if (this.front && S.front === this.front) { this._gaps(dr, S, say); this._names(S, say); }
+  }
+
+  /* qui est devant : jusqu'à trois, chacun est nommé ; au-delà, les deux plus connus */
+  _names(S, say) {
+    const now = this.front + '/' + this.head + '/' + S.duel;
+    if (now !== this.stir) { this.stir = now; this.stirAt = this.clock; }
+    if (this.clock - this.stirAt < NAMING || S.left < 800) return;
+    const L = S.stars.filter((n) => !(this.clock - this.named.get(n) < RENAME));
+    if (!L.length) return;
+    for (const n of L) this.named.set(n, this.clock);
+    say('noms', 47, 45, L.map((n, i) => `coureur.${i ? 'avec' : 'tete'}|${n}`), (x) => x.front > 0 && L.every((n) => x.stars.includes(n)));
   }
 
   /* l'écart sur le peloton quand il passe près d'une valeur enregistrée, puis celui des poursuivants ; des valeurs sont sautées : on ne parle pas sans arrêt */
@@ -250,7 +271,9 @@ export class RaceReader {
       const mine = done.has(o.me) && !this.fin.has(o.me);
       if (S.field < 2) { if (mine) say('fin', 100, 20, ['seul.fin']); } else {
         const rest = o.riders.filter((r) => r.kind !== 'ghost' && !done.has(r.id)), close = rest.some((r) => (o.end - r.s) / Math.max(3, r.v || 0) < 3) || done.size > 1;
-        if (!this.fin.size && done.size) say('arrivee', 100, 20, [close ? 'arrivee.sprint' : 'arrivee.seul', mine ? 'joueur.1' : 'arrivee.avis']);
+        const win = this._name(o, o.riders.find((r) => r.fin && r.pl === 1 && r.kind !== 'ghost'));
+        if (!this.fin.size && done.size) this.close = close;      // au sprint, le nom vient quand le deuxième a passé la ligne (_after)
+        if (!this.fin.size && done.size) say('arrivee', 100, 20, [close ? 'arrivee.sprint' : win ? 'coureur.victoire|' + win : 'arrivee.seul', mine ? 'joueur.1' : 'arrivee.avis']);
         else if (mine) { const n = done.size; say('joueur', 98, 20, [n <= 3 ? 'joueur.' + n : n <= 10 && S.field > 15 ? 'joueur.10' : 'joueur.fin']); }
       }
       if (S.field > 1) this._after(o, done, say);
@@ -264,8 +287,9 @@ export class RaceReader {
     if (!a) return;
     if (was < 1 && done.size) { this.after = 1; if (o.roue) say('fete', 90, 25, ['arrivee.roue']); }
     if (was < 2 && b) {
-      this.after = 2; const gap = b.ft - a.ft;
-      if (gap >= 0 && gap < 0.06) say('photo', 92, 20, ['arrivee.photo']); else if (gap >= 1.5) say('marge', 88, 20, [near('arrivee.ecart', gap < 13.5 ? Math.round(gap) : gap)]);
+      this.after = 2; const gap = b.ft - a.ft, photo = gap >= 0 && gap < 0.06, win = this.close && this._name(o, a);
+      if (win && !photo) say('nom', 91, 20, ['coureur.victoire|' + win]);
+      if (photo) say('photo', 92, 20, ['arrivee.photo', win ? 'coureur.victoire|' + win : null]); else if (gap >= 1.5) say('marge', 88, 20, [near('arrivee.ecart', gap < 13.5 ? Math.round(gap) : gap)]);
     }
     if (was < 3 && c) { this.after = 3; if (b.ally || c.ally) say('podium', 89, 30, ['arrivee.equipe']); else if (b.id !== o.me) say('podium', 86, 25, ['arrivee.decu']); }
   }
@@ -338,6 +362,15 @@ export class Booth {
     return lines.length ? { lines, prio } : null;
   }
 
+  /** L'histoire d'un des coureurs de tête, une fois par course ; d'abord celle que l'on n'a jamais entendue, et son palmarès dans l'épreuve du jour. */
+  _portrait(now, names) {
+    const name = names.find((n) => this._pick('coureur|' + n, now, true)); if (!name) return null;
+    const t = (ex) => { const l = ex.at(-1).id; return this.said.has(l) ? this.said.get(l) : -1e9; }, ex = scenesFor('coureur|' + name, this.race).sort((a, b) => t(a) - t(b) || (b.races ? 1 : 0) - (a.races ? 1 : 0))[0];
+    for (const l of ex) this.said.set(l.id, now);
+    this.prio = 10; this.last = now; this.wait = 16 + 22 * this.rnd();
+    return { lines: ex, prio: 10, cut: false };
+  }
+
   /** Le savant raconte le lieu où l'on passe : course calme, loin de l'arrivée, et le temps de finir avant d'en sortir ; jamais deux fois la même histoire dans une course. */
   _tale(now, sit, spots) {
     if (sit.ending || sit.top || !(sit.calm > AFTERMATH) || now - this.last < 6 || now - this.taleAt < TALES) return null;
@@ -381,6 +414,7 @@ export class Booth {
     if (place.legend && now - this.last > 1 && SCENES['legende.' + place.legend] && this._pick('legende.' + place.legend, now, true)) return this._scene(['legende.' + place.legend], 20, now);
     const tale = place.spots && this._tale(now, sit, place.spots); if (tale) return tale;
     if (now - this.last < this.wait) return null;
+    if (!place.quiet && sit.portraits && sit.portraits.length && this.rnd() < 0.45) { const p = this._portrait(now, sit.portraits); if (p) return p; }
     const keys = (place.quiet || quietKeys(sit, place)).filter((k) => this._pick(k, now, true));
     if (!keys.length) { this.last = now; return null; }
     // ce qu'on a sous les yeux d'abord ; et plutôt un sujet où il reste des choses jamais dites
