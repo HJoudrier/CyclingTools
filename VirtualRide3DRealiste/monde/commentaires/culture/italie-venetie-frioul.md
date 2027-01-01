@@ -185,4 +185,4 @@ Histoires du savant. Format : [LISEZMOI.md](../LISEZMOI.md). Chaque fait vient d
 ## Le lac de Barcis
 > 46.1900 12.5600 · 9 km · [source](https://fr.wikipedia.org/wiki/Lac_de_Barcis) · [source](https://fr.wikipedia.org/wiki/Barcis)
 
-- S Barcis a un lac si vert qu'on le croirait peint. C'est un barrage de mille neuf cent cinquante-quatre, et un poète, Giuseppe Malattia, habitait au-dessus. Il chantait l'Italie, et il vendait des lunettes, à travers toute l'Europe, sur une charrette. Il y avait donc un homme, ici, qui vous faisait voir la vie en rose, et sur mesure.
+- S Barcis a un lac si vert qu'on le croirait peint. C'est un barrage de mille neuf cent cinquante-quatre, et un poète, Giuseppe Malattia, a chanté cette vallée toute sa vie. Il y a un prix de poésie à son nom. Le vert, lui, vient du calcaire, et de la lumière. Les poètes disent que non. Ils ont rarement tort, par ici.

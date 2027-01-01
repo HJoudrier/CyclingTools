@@ -160,7 +160,7 @@ Histoires du savant. Format : [LISEZMOI.md](../LISEZMOI.md). Chaque fait vient d
 ## Teverga
 > 43.1590 -6.0960 · 10 km · [source](https://fr.wikipedia.org/wiki/Teverga) · [source](https://en.wikipedia.org/wiki/Teverga)
 
-- S Dans la collégiale de Teverga, deux momies reposent sous verre, un abbé et son père, du dix-huitième siècle. Ils ont encore leur visage, et le père, dit-on, gardait de l'argent caché. On l'aurait embaumé pour tirer l'affaire au clair. Ici, à côté, un parc raconte toute la préhistoire. Les deux messieurs trouvent cela très moderne.
+- S Dans la collégiale de Teverga, deux momies reposent sous verre, un abbé et son père, du dix-huitième siècle. Ils ont encore leur visage, et un air un peu surpris. À quelques kilomètres, un parc raconte toute la préhistoire. Les deux messieurs trouvent cela très moderne.
 
 ## Fonsagrada
 > 43.1250 -7.0680 · 12 km · [source](https://en.wikipedia.org/wiki/A_Fonsagrada) · [source](https://fr.wikipedia.org/wiki/A_Fonsagrada)

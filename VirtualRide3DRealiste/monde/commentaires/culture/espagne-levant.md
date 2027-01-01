@@ -130,7 +130,7 @@ Histoires du savant. Format : [LISEZMOI.md](../LISEZMOI.md). Chaque fait vient d
 ## L'arc de Cabanes
 > 40.1550 0.0440 · 10 km · [source](https://fr.wikipedia.org/wiki/Arc_romain_de_Cabanes) · [source](https://fr.wikipedia.org/wiki/Via_Augusta)
 
-- S Un arc romain, tout seul, au milieu des champs. C'est l'arc de Cabanes, sur la voie Auguste, la route qui allait de Rome à Cadix. Douze pierres en équilibre, sans une inscription. Personne ne sait qui l'a payé, ni pour quelle victoire. Il est peut-être pour celui qui passera dessous en premier. Je dis cela comme je le pense.
+- S Un arc romain, tout seul, au milieu des champs. C'est l'arc de Cabanes, sur la voie Auguste, la route qui allait de Rome à Cadix. Quatorze pierres en équilibre, sans une inscription. Personne ne sait qui l'a payé, ni pour quelle victoire. Il est peut-être pour celui qui passera dessous en premier. Je dis cela comme je le pense.
 
 ## La pierre sèche
 > 40.3530 0.0250 · 13 km · [source](https://fr.wikipedia.org/wiki/Pierre_s%C3%A8che) · [source](https://fr.wikipedia.org/wiki/Alboc%C3%A0sser)
@@ -178,6 +178,6 @@ Histoires du savant. Format : [LISEZMOI.md](../LISEZMOI.md). Chaque fait vient d
 - S Dans cette plaine, le campo de Carthagène, il y a des moulins avec des voiles de bateau, des triangles de toile, comme des focs. Ils montaient l'eau, ils écrasaient le sel et le sparte. Des marins à la retraite, sans doute, qui n'avaient pas su s'arrêter. Quand le vent tourne, il faut que tout le toit tourne. Et nous, l'éventail.
 
 ## La Unión
-> 37.6190 -0.8770 · 10 km · [source](https://fr.wikipedia.org/wiki/La_Uni%C3%B3n_%28r%C3%A9gion_de_Murcie%29) · [source](https://en.wikipedia.org/wiki/Festival_Internacional_del_Cante_de_las_Minas)
+> 37.6190 -0.8770 · 10 km · [source](https://fr.wikipedia.org/wiki/La_Uni%C3%B3n_%28r%C3%A9gion_de_Murcie%29)
 
 - S La Unión, une ville de mineurs, l'argent, le plomb, et des mains noires. Le soir, on chantait la taranta, la cartagenera, des plaintes qui ne ressemblent à aucune autre, et l'on buvait un mélange de café et de cognac, l'asiático. Le marché couvert, grand comme une gare, accueille chaque été le concours du chant des mines. On gagne une lampe.

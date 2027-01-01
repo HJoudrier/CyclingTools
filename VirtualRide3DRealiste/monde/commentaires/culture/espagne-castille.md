@@ -110,7 +110,7 @@ Histoires du savant. Format : [LISEZMOI.md](../LISEZMOI.md). Chaque fait vient d
 ## Simancas
 > 41.5910 -4.8290 · 10 km · [source](https://fr.wikipedia.org/wiki/Bataille_de_Simancas) · [source](https://fr.wikipedia.org/wiki/Simancas)
 
-- S Simancas, sur sa butte, garde dans un château toutes les archives de l'Espagne des rois. Des kilomètres de papiers, trente-cinq millions de feuilles, les comptes, les espions, les lettres d'amour. Philippe deux lisait tout, et il notait dans la marge. Il est même tombé sur un mot inconnu. Il a écrit : je ne comprends pas. Rangé. Classé.
+- S Simancas, sur sa butte, garde dans un château toutes les archives de l'Espagne des rois. Des kilomètres de papiers, trente-cinq millions de feuilles, les comptes, les espions, les lettres d'amour. Philippe deux lisait tout, et il notait dans la marge, jusqu'à l'orthographe. Une feuille perdue, et c'était un royaume qui attendait. Rangé. Classé.
 
 ## Valle de los Caídos
 > 40.6420 -4.1550 · 10 km · grave · [source](https://fr.wikipedia.org/wiki/Valle_de_los_Ca%C3%ADdos)
@@ -143,6 +143,6 @@ Histoires du savant. Format : [LISEZMOI.md](../LISEZMOI.md). Chaque fait vient d
 - S La Puerta del Sol, à Madrid, c'est le kilomètre zéro de toutes les routes d'Espagne. Une plaque, par terre, et des gens posent le pied dessus. Il y a un ours et un arbousier, le blason de la ville, et une horloge qui commande à tout le pays, le trente et un décembre : douze coups, douze raisins. C'est aussi un final au sprint.
 
 ## Les chats de Madrid
-> 40.4320 -3.6630 · 7 km · [source](https://en.wikipedia.org/wiki/Madrid) · [source](https://fr.wikipedia.org/wiki/Madrid)
+> 40.4320 -3.6630 · 7 km · [source](https://fr.wikipedia.org/wiki/Madrid)
 
 - S Madrid a inventé une petite excuse très noble : le chat. On appelle gatos, les chats, ceux dont les quatre grands-parents sont nés ici. Un soldat du roi, en mille quatre-vingt-cinq, aurait escaladé la muraille, un poignard à la main, avec tant d'agilité que l'on a crié : on dirait un chat ! Il y a de moins en moins de vrais chats. On les compte.

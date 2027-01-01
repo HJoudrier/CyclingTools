@@ -14,6 +14,8 @@ Tout ce que disent les commentateurs de la Course 3D est ici, et le jeu lit ces 
 | [`lieux-recits.md`](lieux-recits.md) | ce que l'on raconte des lieux célèbres |
 | [`culture/`](culture/) | ce que raconte le savant des villes et des régions traversées (un fichier par région) |
 | [`feminin.md`](feminin.md) | les répliques à dire autrement quand ce sont des femmes qui courent |
+| [`coureurs.md`](coureurs.md) | les coureurs du World Tour par leur nom : à l'avant, vainqueurs, et une histoire sur chacun. **Pas encore lu par le jeu** |
+| [`entrainement.md`](entrainement.md) | les encouragements pendant une séance d'entraînement, par deux autres voix. **Pas encore lu par le jeu** |
 
 Dans `course.md`, l'écart entre l'échappée et le peloton a ses propres situations :
 - `ecart.plus`, `ecart.moins`, `ecart.stable` : l'écart monte, baisse, ne bouge plus ; `ecart.chasse` : l'écart d'un groupe intercalé ;
@@ -31,7 +33,7 @@ Dans `course.md`, l'écart entre l'échappée et le peloton a ses propres situat
 
 - Le titre `##` dit quand la phrase sert. Le jeu choisit un des échanges de la section, celui qui a été entendu il y a le plus longtemps : **en ajouter suffit pour varier**.
 - `M` le meneur, `C` la consultante, `R` le reporter à moto (au centre de la piste, au vélodrome), `S` le savant (seulement dans `culture/`). Un `!` après la lettre : ton de l'action, débit plus rapide.
-- Une phrase finit par un point, et ses nombres sont écrits en toutes lettres. Pas de nom de coureur : les phrases sont enregistrées d'avance.
+- Une phrase finit par un point, et ses nombres sont écrits en toutes lettres. Pas de nom de coureur, sauf dans `coureurs.md` : les phrases sont enregistrées d'avance.
 
 ## Réservée à une course
 

@@ -131,6 +131,35 @@ test('le savant : chaque fiche a son lieu, ses sources et des phrases qui valent
   assert.deepEqual(numbersIn('En mille trois cent trente-six, il y a quatre-vingt-quatorze ans ; vingt et un, deux.'), [1336, 94, 21]);
 });
 
+test('les coureurs par leur nom : chacun a ses phrases, au moins une histoire pour toutes les courses, ni équipe ni chiffre ; un palmarès porte sa marque', async () => {
+  for (const f of ['core/util.js', 'engine/pros.js']) require(path.join(__dirname, '..', 'Commun', 'js', f));
+  const { sections } = await imp('commentary-lines.js');
+  const S = new Map(sections(fs.readFileSync(path.join(MONDE, 'commentaires', 'coureurs.md'), 'utf8'))), names = globalThis.PYR.pros.RIDERS.map((r) => r.name);
+  assert.equal(S.size, names.length * 4, 'une section de trop, ou un nom inconnu du jeu');
+  for (const n of names) {
+    for (const k of ['.tete', '.avec', '.victoire']) { const l = S.get(n + k); assert.ok(l && l.length, n + k); for (const ex of l) assert.ok(ex[0].includes(n), ex[0]); }
+    const L = S.get(n); assert.ok(L && L.some((ex) => !ex.races), n);
+    for (const ex of L) {
+      assert.equal(ex.length, 2, n); assert.ok(ex[0].startsWith('M ') && ex[0].includes(n), n); assert.match(ex[1], /^[CR] .*[.!?]$/, n); assert.ok(ex[1].length > 60 && ex[1].length < 300, `${n} : ${ex[1].length} caractères`);
+      assert.doesNotMatch(ex[1], /\d/, n);
+      if (!ex.races) assert.doesNotMatch(ex[1], /\b(Tour (de|d'|des)|Giro|Vuelta|Roubaix|San Remo|Liège|maillot (jaune|rose|rouge|vert)|championne? olympique sur route)\b/, n);
+    }
+  }
+});
+
+test('entraînement : chaque objectif, chaque épisode et chaque zone a ses encouragements, dits par les deux voix, sans chiffre ni accord au masculin', async () => {
+  const { PYR: P } = require('./helpers.js'), S = new Map(); for (const f of ['engine/seance.js', 'jeu/scenario.js']) require(path.join(__dirname, '..', 'Commun', 'js', f));
+  for (const l of fs.readFileSync(path.join(MONDE, 'commentaires', 'entrainement.md'), 'utf8').split('\n')) {
+    if (l.startsWith('## ')) { const k = l.slice(3).trim(); assert.ok(!S.has(k), k); S.set(k, []); } else if (S.size && l && !l.startsWith('#')) { assert.match(l, /^- [DE]!? (\{n:\w+\}|[A-ZÀÇÉÈÊÎÔ]).*[.!?]$/, l); S.get([...S.keys()].at(-1)).push(l); }
+  }
+  for (const [k, L] of S) {
+    for (const v of 'DE') assert.ok(L.some((l) => l[2] === v), `${k} : voix ${v}`);
+    for (const l of L) { assert.doesNotMatch(l, /\d/, l); assert.doesNotMatch(l, /\btu (es|as été) (\w+ )?(prêt|seul|fort|parti|arrivé|allé|resté|revenu|fatigué)s?\b/i, l); }
+  }
+  for (const g of Object.keys(P.seance.GOALS)) assert.ok(S.has('debut.' + g), g);
+  for (const e of Object.keys(P.scenario.EPISODES)) if (!['depart', 'recup', 'retour'].includes(e)) assert.ok(S.has('episode.' + e), e);
+});
+
 test('le savant : sur Montpellier – mont Ventoux, une dizaine d\'histoires, chacune une fois, chacune chez elle, et rien dans le final ; rien au Groenland', async () => {
   const { loadCulture, SCENES } = await imp('commentary-lines.js'), { Booth, RaceReader } = await imp('commentary-core.js'), { spotsOn } = await imp('commentary-course.js'), { frameOf } = await imp('commentary-places.js'), pts = etape16();
   assert.deepEqual(await loadCulture([70, -45, 71, -44]), []);
