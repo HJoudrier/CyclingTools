@@ -12,6 +12,7 @@ Tout ce que disent les commentateurs de la Course 3D est ici, et le jeu lit ces 
 | [`lieux-grands-tours.md`](lieux-grands-tours.md) | cols et côtes du Tour, du Giro et de la Vuelta |
 | [`lieux-courses-par-etapes.md`](lieux-courses-par-etapes.md) | cols et côtes des courses par étapes d'une semaine |
 | [`lieux-recits.md`](lieux-recits.md) | ce que l'on raconte des lieux célèbres |
+| [`culture/`](culture/) | ce que raconte le savant des villes et des régions traversées (un fichier par région) |
 | [`feminin.md`](feminin.md) | les répliques à dire autrement quand ce sont des femmes qui courent |
 
 Dans `course.md`, l'écart entre l'échappée et le peloton a ses propres situations :
@@ -29,7 +30,7 @@ Dans `course.md`, l'écart entre l'échappée et le peloton a ses propres situat
 ```
 
 - Le titre `##` dit quand la phrase sert. Le jeu choisit un des échanges de la section, celui qui a été entendu il y a le plus longtemps : **en ajouter suffit pour varier**.
-- `M` le meneur, `C` la consultante, `R` le reporter à moto (au centre de la piste, au vélodrome). Un `!` après la lettre : ton de l'action, débit plus rapide.
+- `M` le meneur, `C` la consultante, `R` le reporter à moto (au centre de la piste, au vélodrome), `S` le savant (seulement dans `culture/`). Un `!` après la lettre : ton de l'action, débit plus rapide.
 - Une phrase finit par un point, et ses nombres sont écrits en toutes lettres. Pas de nom de coureur : les phrases sont enregistrées d'avance.
 
 ## Réservée à une course
@@ -69,6 +70,24 @@ Une ligne dans un des tableaux `lieux-*.md` :
 Pour le raconter, ajouter une section `## <nom du lieu>` dans `lieux-recits.md`.
 
 Noms, longueurs, pentes et étoiles viennent des fiches d'étape de [cyclingstage.com](https://www.cyclingstage.com) (saisons 2025 et 2026) ; les coordonnées, des tracés du jeu. Quelques pentes maximales de monts célèbres sont des valeurs couramment citées, ajoutées à la main.
+
+## Ajouter une histoire du savant
+
+Dans un fichier de `culture/` :
+
+```
+## Roquemaure
+> 44.0525 4.7792 · 3 km · [source](https://fr.wikipedia.org/wiki/Roquemaure_%28Gard%29)
+
+- S Roquemaure. En mille huit cent soixante-six, un minuscule insecte…
+```
+
+- La ligne `>` donne la latitude et la longitude, puis le rayon où l'histoire peut être dite (3 km s'il manque ; au-delà de 8 km, c'est une région, racontée quand aucun lieu n'est proche), puis `grave ·` pour un drame (ton sobre, pas de plaisanterie autour), puis les sources.
+- Une histoire tient en une seule réplique `S` de dix à vingt-cinq secondes, avec un fait fort, vérifié dans la source citée. Une légende est dite comme telle.
+- Elle vaut pour toutes les courses et toutes les saisons : ni coureurs, ni peloton, ni étape, ni « cette année ». Pas de « regardez » : le décor du jeu ne montre pas toujours le lieu.
+- Le savant ne parle que si la course est calme, jamais dans les dix derniers kilomètres, et s'il a le temps de finir avant de quitter le lieu.
+
+Depuis `monde/` : `node tools/culture.mjs --etape tdf-2025-16` liste ce qu'il y a le long d'un parcours, `--article "Titre"` donne un texte à lire, `--verifier` contrôle que les nombres dits sont dans la source, et sans option l'index des fichiers est refait (à lancer après chaque ajout).
 
 ## Après un changement
 

@@ -1,9 +1,11 @@
-/* Virtual Ride 3D Réaliste — texte des commentateurs, lu dans commentaires/*.md (format : commentaires/LISEZMOI.md). Trois voix : M le meneur
+/* Virtual Ride 3D Réaliste — texte des commentateurs, lu dans commentaires/*.md (format : commentaires/LISEZMOI.md). Quatre voix : M le meneur
    (raconte la course), C la consultante (ancienne coureuse : elle analyse), R le reporter à moto (au contact des coureurs, dans une radio).
-   Une phrase enregistrée par réplique (sons/voix/<id>.mp3) : après un changement de texte, relancer tools/voix.py, qui n'enregistre que ce qui
+   S le savant (histoire et géographie des lieux traversés, commentaires/culture/). Une phrase enregistrée par réplique (sons/voix/<id>.mp3) : après un changement de texte, relancer tools/voix.py, qui n'enregistre que ce qui
    manque. SCENES et PLACES se remplissent quand `ready` est tenue ; sans les fichiers (hors ligne), elles restent vides et personne ne parle. */
 
-const VOICES = { M: 'meneur', C: 'consultante', R: 'moto' };
+import { readSpots, keyOf, meets } from './commentary-places.js';
+
+const VOICES = { M: 'meneur', C: 'consultante', R: 'moto', S: 'savant' };
 const DIR = '../commentaires/';
 const TEXTS = ['course.md', 'parcours.md', 'piste.md'], TALES = 'lieux-recits.md', WOMEN = 'feminin.md';
 const TABLES = ['lieux-paves-et-monts.md', 'lieux-classiques.md', 'lieux-grands-tours.md', 'lieux-courses-par-etapes.md'];
@@ -47,15 +49,15 @@ function fill(text, n, place) {
 const hash = (raw) => { let x = 2166136261; for (let i = 0; i < raw.length; i++) { x ^= raw.charCodeAt(i); x = Math.imul(x, 16777619) >>> 0; } return x; };
 /** Identifiant d'une réplique : sa voix et l'empreinte de son texte (nom du fichier enregistré). */
 export const idOf = (raw) => raw[0].toLowerCase() + hash(raw).toString(36);
-const parse = (raw) => { const m = /^([MCR])(!?) (.+)$/.exec(raw); if (!m) throw new Error('réplique mal écrite : ' + raw); return { id: idOf(raw), voice: VOICES[m[1]], hot: !!m[2], text: m[3] }; };
+const parse = (raw) => { const m = /^([MCRS])(!?) (.+)$/.exec(raw); if (!m) throw new Error('réplique mal écrite : ' + raw); return { id: idOf(raw), voice: VOICES[m[1]], hot: !!m[2], text: m[3] }; };
 
 /** Sections d'un fichier : [titre, échanges (listes de répliques brutes ; races : les épreuves auxquelles l'échange est réservé, « - [tdf giro] M … »)]. */
 export function sections(md) {
   const out = []; let m;
   for (const l of md.split(/\r?\n/)) {
     if (l.startsWith('## ')) out.push([l.slice(3).trim(), []]);
-    else if (out.length && (m = /^- (?:\[([a-z0-9 ]+)\] )?([MCR]!? .*)$/.exec(l))) { const ex = [m[2].trim()]; if (m[1]) ex.races = m[1].trim().split(/\s+/); out[out.length - 1][1].push(ex); }
-    else if (/^ {2}[MCR]!? /.test(l) && out.length && out[out.length - 1][1].length) out[out.length - 1][1].at(-1).push(l.trim());
+    else if (out.length && (m = /^- (?:\[([a-z0-9 ]+)\] )?([MCRS]!? .*)$/.exec(l))) { const ex = [m[2].trim()]; if (m[1]) ex.races = m[1].trim().split(/\s+/); out[out.length - 1][1].push(ex); }
+    else if (/^ {2}[MCRS]!? /.test(l) && out.length && out[out.length - 1][1].length) out[out.length - 1][1].at(-1).push(l.trim());
   }
   return out;
 }
@@ -128,10 +130,27 @@ export function near(prefix, v, tol = 0.08) {
   return best !== null && Math.abs(best - v) <= tol * v + 1e-9 ? `${prefix}.${best}` : null;
 }
 
+/* ---------- les lieux du savant : seuls les fichiers que le parcours touche sont lus ---------- */
+const read = (f) => (node ? import('node:fs/promises').then((fs) => fs.readFile(new URL(DIR + f, import.meta.url), 'utf8'))
+  : fetch(new URL(DIR + f, import.meta.url)).then((r) => { if (!r.ok) throw new Error(`${f} : ${r.status}`); return r.text(); }));
+const CULTURE = new Map();
+/** Fiches des lieux [{name, lat, lon, r, grave…}] à portée du cadre [sud, ouest, nord, est] (sans cadre : toutes) ; leurs phrases entrent dans SCENES. */
+export async function loadCulture(box) {
+  const index = JSON.parse(await read('culture/index.json')), out = [];
+  for (const f of Object.keys(index)) {
+    if (box && !meets(box, index[f])) continue;
+    if (!CULTURE.has(f)) {
+      const spots = readSpots(await read('culture/' + f));
+      for (const p of spots) SCENES[keyOf(p)] = p.list.map((ex) => { const lines = ex.map(parse); if (ex.races) lines.races = ex.races; return lines; });
+      CULTURE.set(f, spots);
+    }
+    out.push(...CULTURE.get(f));
+  }
+  return out;
+}
+
 const node = typeof process !== 'undefined' && process.versions && process.versions.node && typeof document === 'undefined';
 async function load() {
-  const read = node ? await import('node:fs/promises').then((fs) => (f) => fs.readFile(new URL(DIR + f, import.meta.url), 'utf8'))
-    : async (f) => { const r = await fetch(new URL(DIR + f, import.meta.url)); if (!r.ok) throw new Error(`${f} : ${r.status}`); return r.text(); };
   const files = {};
   await Promise.all(FILES.map(async (f) => { files[f] = await read(f); }));
   build(files, SCENES, PLACES, FEMININE);

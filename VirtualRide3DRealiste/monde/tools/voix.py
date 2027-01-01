@@ -1,4 +1,4 @@
-"""Enregistre les commentateurs de la course : chaque réplique de commentaires/*.md (lus par js/commentary-lines.js) devient sons/voix/<id>.mp3 (voix de synthèse Gemini 3.8 Flash TTS).
+"""Enregistre les commentateurs de la course : chaque réplique de commentaires/ (lus par js/commentary-lines.js) devient sons/voix/<id>.mp3 (voix de synthèse Gemini 3.8 Flash TTS).
 N'enregistre que ce qui manque et retire les fichiers dont la réplique n'existe plus ; --tout refait tout ; --seules id1,id2 : refait ces répliques-là ;
 --sortie : écrit dans un autre dossier (reprise sans rien repayer, à recopier ensuite) ; --budget : s'arrête à ce montant estimé, en dollars.
 
@@ -23,6 +23,7 @@ RADIO = 'highpass=f=330,lowpass=f=3600,acompressor=threshold=-26dB:ratio=5:attac
 VOIX = {
     'meneur': ('Sadachbia', 'Lead commentator of a live cycling race on French TV.', CLAIR),
     'consultante': ('Gacrux', 'Former cycling champion, expert commentator on French TV. Natural, friendly.', CLAIR),
+    'savant': ('Achird', 'French scholar in his seventies, a beloved character of a live cycling broadcast. Mature, slightly husky voice, relishes every detail of his stories, twinkle in the eye, a bit theatrical, never solemn for long.', CLAIR),
     'moto': ('Zubenelgenubi', 'Reporter on a motorbike inside a cycling race, live on French TV. Speaks up over wind and engine.', RADIO),
 }
 
@@ -81,6 +82,10 @@ TONS = {
     'calme.pluie': ('Sympathising with the riders in the rain.', 'Alert.'),
     'animaux': ('Amused, playful, holding back a laugh.', 'Amazed, laughing.'),
     'legende': ('Deadpan disbelief, amused.', 'Panicked and amazed, shouting.'),
+    'lieu': ('Storyteller savouring the anecdote, smiling, mischievous on the last sentence.', 'Delighted.'),
+    'lieu.grave': ('Storyteller, calm and respectful, sober on the last sentences.', 'Sober.'),
+    'savant.lance': ('Affectionate teasing, smiling.', 'Amused.'),
+    'savant.apres': ('Amused, affectionate teasing.', 'Amused.'),
     'programme': ('Presenting the day ahead, enthusiastic.', 'Enthusiastic.'),
     'annonce': ('Announcing what is coming, anticipation.', 'Excited.'),
     'longueur': ('Clear, informative, lively.', 'Impressed.'),
@@ -111,18 +116,19 @@ def ton(r):
 
 
 DEBIT = ['very fast, tight delivery, no pauses between sentences']
+CONTEUR = 'lively but unhurried storyteller, short natural pauses'
 
 
 def fiche(r):
     """Le texte est séparé des consignes par des titres : sinon le modèle les lit à voix haute."""
-    return (f"# AUDIO PROFILE\n{VOIX[r['voice']][1]}\n\n## DIRECTOR'S NOTES\nStyle: {ton(r)}\nPace: {DEBIT[0]}, no added words or sounds.\n"
+    return (f"# AUDIO PROFILE\n{VOIX[r['voice']][1]}\n\n## DIRECTOR'S NOTES\nStyle: {ton(r)}\nPace: {CONTEUR if r['voice'] == 'savant' else DEBIT[0]}, no added words or sounds.\n"
             f"Accent: French from France.\n\n#### TRANSCRIPT\n{r['text']}")
 
 
 def lignes():
     """Toutes les répliques, avec la première situation où chacune sert (celle de la réplique ordinaire pour sa version au féminin)."""
     url = (ICI / 'js' / 'commentary-lines.js').as_uri()
-    js = f'''import {{ allLines, ready, SCENES, FEMININE }} from "{url}"; await ready; const s = new Map();
+    js = f'''import {{ allLines, ready, loadCulture, SCENES, FEMININE }} from "{url}"; await ready; await loadCulture(); const s = new Map();
       for (const [k, l] of Object.entries(SCENES)) for (const ex of l) for (const r of ex) if (!s.has(r.id)) s.set(r.id, k);
       for (const [id, r] of FEMININE) if (!s.has(r.id)) s.set(r.id, s.get(id) || "");
       console.log(JSON.stringify(allLines().map((r) => ({{ ...r, scene: s.get(r.id) }}))));'''
@@ -187,13 +193,14 @@ def finir(son, genre, filtres):
 def dire(projet, r, sortie):
     """Enregistre une réplique ; une prise trop courte (mots avalés) ou trop longue (phrase dite deux fois, consigne lue, silence) est refaite, deux fois au plus, et la moins mauvaise gardée."""
     n, prises = len(r['text']), []
+    long = n / 11.5 + 1.5 if r['voice'] == 'savant' else n / 18 + 1
     for _ in range(3):
         p = demander(projet, r)
         y = finir(*p, VOIX[r['voice']][2]) if p else None
         if y is None:
             continue
         d = len(y) / CADENCE
-        prises.append((max(n / 30 - d, d - (n / 18 + 1), 0), len(prises), y))
+        prises.append((max(n / 30 - d, d - long, 0), len(prises), y))
         if prises[-1][0] == 0:
             break
     if not prises:

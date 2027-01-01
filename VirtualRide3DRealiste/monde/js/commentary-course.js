@@ -2,6 +2,7 @@
    nom quand ils sont connus (commentaires/lieux-*.md, reconnus à leurs coordonnées : le pied, puis le sommet, dans ce sens), leur longueur, leur
    pente, leur dénivelé et leur profil ; puis les phrases qui les annoncent. RaceReader (js/commentary-core.js) les dit au passage de la course. */
 import { SCENES, PLACES, near, scenesFor } from './commentary-lines.js';
+import { passages } from './commentary-places.js';
 
 const STEP = 25;           // m : pas du profil
 const RAD = Math.PI / 180, R = 6371008.8;
@@ -81,6 +82,9 @@ export function descent(P, i) {
   const perKm = turns / (len / 1000);
   return { i0: j0, i1: low, len, avg, shape: perKm > 2.4 ? 'technique' : avg > 8 ? 'raide' : perKm < 1.2 ? 'rapide' : null };
 }
+
+/** Passages du parcours à portée des lieux du savant (js/commentary-places.js) ; o : comme pour roadbook. */
+export function spotsOn(o, spots) { const P = profile(o.pts, o.length); return passages(P, spots, (i) => o.toS(Math.min(P.len, i * STEP))); }
 
 /**
  * Le livre de route : {items, total (dénivelé, m), koms, secs}. Chaque élément : {type: 'montee' | 'secteur', s0, s1 (abscisses du monde), name, place, cat, len,

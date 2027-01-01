@@ -1590,3 +1590,27 @@ Ce que disent les commentateurs quand il se passe quelque chose, ou quand il ne 
 
 ## legende.diplo.appel
 - R! Il s'est dressé sur ses pattes arrière ! C'est immense ! Je vois le ciel entre ses pattes !
+
+## savant.lance
+- M Notre savant a encore ouvert un livre, je le sens.
+- M Je vois un doigt qui se lève. Nous vous écoutons !
+- M Et si l'on apprenait quelque chose ?
+- M La parole est à notre puits de science.
+- M Profitons du calme pour nous cultiver un peu.
+- M Cher ami, je crois que ce coin vous parle.
+- M Une page d'histoire, entre deux coups de pédale ?
+- M Attention, interrogation écrite à l'arrivée !
+- M On me dit que notre savant a des choses à nous raconter.
+- M Le paysage vous inspire, on dirait.
+
+## savant.apres
+- C Mais où va-t-il chercher tout ça ?
+- C Je roule ici depuis des années, et je n'en savais rien.
+- C Et il n'a même pas regardé ses notes !
+- C Celle-là, je la ressortirai à table.
+- C J'aurais dû mieux écouter à l'école.
+- C Je passais mes courses à regarder ma roue avant. J'ai raté tout ça.
+- C Voilà, maintenant je vais devoir revenir en vacances.
+- C Ne l'encouragez pas, il en a encore trois pages !
+- C Je retiens tout, et je ferai semblant de l'avoir toujours su.
+- C C'est pour ça qu'on l'aime.

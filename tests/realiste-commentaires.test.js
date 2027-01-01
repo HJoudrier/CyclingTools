@@ -104,6 +104,63 @@ test('commentaires : un écart figé est redit une fois, puis plus rien ; en cou
   assert.ok(n >= 3);
 });
 
+/** L'étape 16 du Tour 2025 (Montpellier – mont Ventoux) : ses points, lus dans le jeu. */
+function etape16() {
+  const dir = path.join(__dirname, '..', 'Commun'), g = {}, src = fs.readFileSync(path.join(dir, 'js', 'jeu', 'world-tour.js'), 'utf8');
+  new Function('PYR', fs.readFileSync(path.join(dir, 'donnees', 'world-tour', 'tdf-2025-16.js'), 'utf8'))(g);
+  const decode = new Function(src.slice(src.indexOf('function decode('), src.indexOf('function cumul(')).replace(/\/\*[\s\S]*$/, '') + '\nreturn decode;')();
+  return decode(g.wtData['tdf-2025-16'].pts).map((p) => ({ lat: p[0], lon: p[1], ele: p[2] }));
+}
+
+test('le savant : chaque fiche a son lieu, ses sources et des phrases qui valent pour toutes les courses ; l\'index est à jour', async () => {
+  const { readSpots, frame, numbersIn } = await imp('commentary-places.js'), dir = path.join(MONDE, 'commentaires', 'culture'), files = fs.readdirSync(dir).filter((f) => f.endsWith('.md')).sort(), seen = new Set();
+  const index = {};
+  for (const f of files) {
+    const S = readSpots(fs.readFileSync(path.join(dir, f), 'utf8')); index[f] = frame(S);
+    for (const p of S) {
+      assert.ok(!seen.has(p.name), p.name); seen.add(p.name); assert.ok(p.sources.length && p.list.length, p.name); assert.ok(p.r >= 1000 && p.r <= 40000, p.name);
+      for (const ex of p.list) {
+        assert.equal(ex.length, 1, p.name); const t = ex[0].slice(2);
+        assert.match(ex[0], /^S [A-ZÀÉÈÊÎÔ].*[.!?]$/, t); assert.ok(t.length > 120 && t.length < 420, `${t.length} caractères : ${t}`);
+        assert.doesNotMatch(t, /\d|\b(coureu(r|se)s?|peloton|étape|regarde[zr]?|cette année|récemment|l'an dernier)\b/i, t);
+        if (!ex.races) assert.doesNotMatch(t, /\b(Tour de|Giro|Vuelta|maillot jaune|Roubaix)\b/, t);
+      }
+    }
+  }
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8')), index, 'relancer : node tools/culture.mjs');
+  assert.deepEqual(numbersIn('En mille trois cent trente-six, il y a quatre-vingt-quatorze ans ; vingt et un, deux.'), [1336, 94, 21]);
+});
+
+test('le savant : sur Montpellier – mont Ventoux, une dizaine d\'histoires, chacune une fois, chacune chez elle, et rien dans le final ; rien en Belgique', async () => {
+  const { loadCulture, SCENES } = await imp('commentary-lines.js'), { Booth, RaceReader } = await imp('commentary-core.js'), { spotsOn } = await imp('commentary-course.js'), { frameOf } = await imp('commentary-places.js'), pts = etape16();
+  assert.deepEqual(await loadCulture([50.5, 3, 51, 4]), []);
+  const L = await loadCulture(frameOf(pts)), end = 170862, spots = spotsOn({ pts, length: end, toS: (d) => d }, L); assert.ok(spots.length >= 10);
+  for (const k of [1, 10]) {
+    let x = 11, t = 0, busy = 0; const B = new Booth(() => (x = (x * 16807) % 2147483647) / 2147483647), R = new RaceReader(), told = [];
+    const riders = Array.from({ length: 20 }, (_, i) => ({ id: 'r' + i, s: 40 - i * 2, v: 11, kind: 'bot' })), o = { t: 0, k, run: true, me: 'r5', end, s0: 0, riders, grade: 0, koms: [{ s0: 155160, s1: 170860, cat: 0 }], sprints: [], feeds: [], sectors: [], sky: 'soleil', wind: 2, race: 'tdf' };
+    for (; riders[0].s < end - 2000; t++) {
+      o.t += k; for (const r of riders) r.s += r.v * k;
+      B.push(R.read(1, o), t); const sc = B.next(t, t < busy, R.sit, { spots }); if (!sc) continue;
+      busy = t + sc.lines.reduce((a, l) => a + l.text.length / 15 + 0.3, 0);
+      const say = sc.lines.find((l) => l.voice === 'savant'); if (!say) continue;
+      const p = spots.find((q) => SCENES[q.key].some((ex) => ex[0].id === say.id) && riders[0].s >= q.s0 && riders[0].s <= q.s1); assert.ok(p, say.text); assert.ok(riders[0].s + (busy - t) * 11 * k <= p.s1 + 400 * k, 'fini avant de quitter le lieu : ' + say.text);
+      assert.ok(R.sit.left > 10000); if (told.length) assert.ok(t - told.at(-1).t >= 75); told.push({ t, id: say.id });
+    }
+    assert.equal(new Set(told.map((q) => q.id)).size, told.length); assert.ok(told.length >= (k === 1 ? 10 : 8) && told.length <= 14, `×${k} : ${told.length}`);
+  }
+});
+
+test('le savant : il se tait après une attaque, une attaque lui coupe la parole, et l\'histoire coupée peut être reprise', async () => {
+  const { loadCulture } = await imp('commentary-lines.js'), { Booth } = await imp('commentary-core.js'); await loadCulture();
+  const spots = [{ key: 'lieu.grave|Bédoin', region: false, grave: true, s0: 0, s1: 9000 }], sit = { run: true, big: true, field: 20, front: 0, gap: 0, grade: 0, left: 50000, lead: 1000, pace: 11, calm: 5 }, B = new Booth(() => 0.05);
+  B.next(0, false, sit, { spots }); assert.equal(B.next(7, false, sit, { spots }), null, 'une attaque vient d\'avoir lieu');
+  sit.calm = 60; const a = B.next(8, false, sit, { spots }); assert.equal(a.lines.length, 1); assert.equal(a.lines[0].voice, 'savant'); assert.equal(a.prio, 15);
+  B.push([{ type: 'attaque', prio: 70, ttl: 20, keys: ['attaque.1'] }], 12); const b = B.next(12, true, sit, { spots }); assert.equal(b.cut, true); assert.notEqual(b.lines[0].voice, 'savant');
+  B.list = []; B.last = 200; const c = B.next(210, false, sit, { spots }); assert.equal(c.lines[0].id, a.lines[0].id);
+  B.next(230, false, sit, { spots }); B.last = 300; B.wait = 1e9; assert.equal(B.next(400, false, sit, { spots }), null, 'dite en entier : plus dans cette course');
+  for (const no of [{ ending: true }, { top: true }, { pace: 2000 }]) { const D = new Booth(() => 0.5); D.next(0, false, sit, {}); D.wait = 1e9; assert.equal(D.next(50, false, { ...sit, ...no }, { spots }), null); }
+});
+
 test('commentaires : une course entière, à vitesse réelle et accélérée dix fois : les voix occupent moins de la moitié du temps', async () => {
   const { Booth } = await imp('commentary-core.js');
   for (const k of [1, 10]) {
@@ -165,9 +222,9 @@ test('commentaires : la cabine ne coupe la parole que pour l\'important, oublie 
   assert.ok(seen.length > 5 && seen.length < 55); assert.equal(new Set(seen).size, seen.length, 'aucune phrase d\'ambiance deux fois en un quart d\'heure');
 });
 
-test('commentaires : trois voix, toutes les clés existent, et chaque réplique a son enregistrement (sinon : tools/voix.py)', async () => {
-  const { SCENES, allLines, valuesOf } = await imp('commentary-lines.js'), L = allLines(), dir = path.join(MONDE, 'sons', 'voix');
-  assert.deepEqual([...new Set(L.map((l) => l.voice))].sort(), ['consultante', 'meneur', 'moto']);
+test('commentaires : quatre voix, toutes les clés existent, et chaque réplique a son enregistrement (sinon : tools/voix.py)', async () => {
+  const { SCENES, allLines, valuesOf, loadCulture } = await imp('commentary-lines.js'); await loadCulture(); const L = allLines(), dir = path.join(MONDE, 'sons', 'voix');
+  assert.deepEqual([...new Set(L.map((l) => l.voice))].sort(), ['consultante', 'meneur', 'moto', 'savant']);
   assert.deepEqual(fs.readdirSync(dir).sort(), L.map((l) => l.id + '.mp3').sort());
   for (const f of fs.readdirSync(dir)) assert.ok(fs.statSync(path.join(dir, f)).size > 3000, f);
   // clés écrites en toutes lettres dans le lecteur de course

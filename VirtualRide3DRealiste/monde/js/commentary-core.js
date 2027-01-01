@@ -9,6 +9,8 @@ const CLOSE = 1.5;         // s : une échappée déjà partie le reste jusque-l
 const LATE = 2;            // s : dans le final, une attaque compte dès cet écart
 const FINALE = 10000;      // m : le final
 const STILL = 180;         // s : un écart qui n'a pas bougé depuis ce temps est redit une fois
+const AFTERMATH = 30;      // s : après une attaque, une chute ou une jonction, le savant attend
+const TALES = 75;          // s : silence du savant entre deux histoires
 const SETTLED = 90;        // s : un écart qui stagne depuis ce temps peut être arrondi
 const BIKE = 1.8;          // m
 const HOLD = 4;            // s de course : une situation doit durer pour être annoncée
@@ -65,7 +67,7 @@ export class RaceReader {
   /** Oublie la course ; ce qui est déjà en place à la lecture suivante n'est pas annoncé. */
   reset() {
     this.t = null; this.pel = null; this.away = new Set(); this.front = 0; this.seen = 0; this.held = 0; this.lost = 0; this.lostSeen = 0; this.lostHeld = 0; this.meBack = false; this.meHeld = 0;
-    this.gapSaid = null; this.gapAt = -1e9; this.calm = this.told = this.chaseCalm = null; this.headSeen = 0; this.headHeld = 0; this.headAt = -1e9; this.chaseSaid = null; this.chaseAt = -1e9; this.head = 0; this.s = null; this.sky = null; this.windAt = -1e9; this.steepAt = -1e9; this.down = new Set(); this.stop = new Map(); this.stopAt = -1e9;
+    this.hotAt = -1e9; this.gapSaid = null; this.gapAt = -1e9; this.calm = this.told = this.chaseCalm = null; this.headSeen = 0; this.headHeld = 0; this.headAt = -1e9; this.chaseSaid = null; this.chaseAt = -1e9; this.head = 0; this.s = null; this.sky = null; this.windAt = -1e9; this.steepAt = -1e9; this.down = new Set(); this.stop = new Map(); this.stopAt = -1e9;
     this.fin = null; this.won = false; this.after = 0; this.finals = false; this.clock = 0; this.fresh = true; this.told = new Set(); this.plan = false;
   }
 
@@ -74,6 +76,7 @@ export class RaceReader {
     const G = groupsOf(riders, (g, r, n) => (!this.away.has(r.id) && g.ids.every((id) => this.away.has(id)) ? CLOSE : last && n <= few ? LATE : SPLIT)), S = { t: o.t, run: o.run, k: o.k || 1, race: o.race || '', grade: o.grade || 0, field: riders.length, big: riders.length >= FIELD, groups: G, front: 0, gap: 0, chase: null, lost: 0, flip: false, meFront: false, meBack: false, lead: 0, left: Infinity, duel: 1, part: 0, here: null, sky: o.sky, wind: o.wind || 0 };
     if (!G.length) return S;
     S.lead = G[0].head; S.left = o.end - S.lead; S.duel = G[0].n; S.part = (S.lead - o.s0) / Math.max(1, o.end - o.s0);
+    S.pace = Math.max(1, G[0].v) * S.k; S.ending = S.left <= (o.end - o.s0 < 40000 ? 3000 : FINALE); S.top = (o.koms || []).some((c) => S.lead > c.s1 - 1000 && S.lead < c.s1);
     if (o.book) for (const x of o.book.items) if (x.name && S.lead >= x.s0 && S.lead < x.s1) S.here = x.name;
     // le peloton : le groupe qui garde le plus de l'ancien ; s'il s'est éparpillé, le plus gros
     let p = 0, best = -1;
@@ -111,6 +114,8 @@ export class RaceReader {
     }
     this._incidents(dr, o, S, say);
     this._sky(o, say);
+    if (E.some((e) => e.prio >= 60)) this.hotAt = this.clock;
+    S.calm = this.clock - this.hotAt;
     return E;
   }
 
@@ -299,7 +304,7 @@ export function quietKeys(sit, place) {
 
 /** La cabine : file des événements, tour de parole, phrases déjà dites. */
 export class Booth {
-  constructor(rnd = Math.random) { this.rnd = rnd; this.race = ''; this.list = []; this.said = new Map(); this.last = null; this.prio = 0; this.wait = 12; this.over = false; }
+  constructor(rnd = Math.random) { this.rnd = rnd; this.race = ''; this.list = []; this.said = new Map(); this.last = null; this.prio = 0; this.wait = 12; this.over = false; this.tale = null; this.taleAt = -1e9; this.tales = new Set(); }
 
   push(events, now) {
     for (const e of events) { this.list = this.list.filter((x) => x.type !== e.type); this.list.push(Object.assign({ at: now }, e)); }
@@ -333,10 +338,33 @@ export class Booth {
     return lines.length ? { lines, prio } : null;
   }
 
+  /** Le savant raconte le lieu où l'on passe : course calme, loin de l'arrivée, et le temps de finir avant d'en sortir ; jamais deux fois la même histoire dans une course. */
+  _tale(now, sit, spots) {
+    if (sit.ending || sit.top || !(sit.calm > AFTERMATH) || now - this.last < 6 || now - this.taleAt < TALES) return null;
+    const L = [];
+    for (const p of spots) {
+      if (sit.lead > p.s1 || sit.lead + 90 * sit.pace < p.s0) continue;
+      for (const ex of scenesFor(p.key, this.race)) {
+        if (this.tales.has(ex[0].id)) continue;
+        const dur = 2 + ex.reduce((a, l) => a + l.text.length, 0) / 14, t = this.said.has(ex[0].id) ? this.said.get(ex[0].id) : -1e9;
+        if (sit.lead + dur * sit.pace <= p.s1) L.push({ p, ex, t, on: sit.lead >= p.s0 });
+      }
+    }
+    // jamais entendue d'abord, puis le lieu avant la région (qui attend si un lieu arrive), puis celui que l'on quitte le plus tôt
+    L.sort((a, b) => a.t - b.t || a.p.region - b.p.region || a.p.s1 - b.p.s1 || this.rnd() - 0.5);
+    if (!L.length || !L[0].on) return null;
+    const { p, ex } = L[0], x = this.rnd(), lead = !p.grave && x < 0.14 ? this._pick('savant.lance', now, true) : null, tail = !p.grave && x > 0.86 ? this._pick('savant.apres', now, true) : null;
+    const lines = [...(lead || []), ...ex, ...(tail || [])];
+    for (const l of lines) this.said.set(l.id, now);
+    this.tales.add(ex[0].id); this.tale = ex.map((l) => l.id); this.taleAt = this.last = now; this.prio = 15; this.wait = 16 + 22 * this.rnd();
+    return { lines, prio: 15, cut: false };
+  }
+
   /** À dire maintenant : {lines, prio, cut (couper la parole)} ou null. speaking : quelqu'un parle. */
   next(now, speaking, sit, place) {
     this.race = sit.race || '';
     if (speaking || this.last === null) this.last = now;
+    if (this.tale) { if (speaking) this.taleAt = now; else this.tale = null; }
     this.list = this.list.filter((e) => now - e.at <= e.ttl && (!e.ok || e.ok(sit)));
     let best = null;
     for (const e of this.list) if (!best || e.prio > best.prio) best = e;
@@ -344,11 +372,14 @@ export class Booth {
       // le vainqueur est connu : plus rien de ce qui précède n'a d'intérêt, sauf les suites de l'arrivée (photo, écart, podium)
       this.list = this.list.filter((e) => e !== best && (best.prio < 98 || AFTER[e.type]));
       if (best.prio >= 98) this.over = true; else if (best.type === 'depart') this.over = false;
+      if (best.type === 'depart') this.tales.clear();
+      if (this.tale) { for (const id of this.tale) { this.said.delete(id); this.tales.delete(id); } this.tale = null; }       // histoire coupée : il pourra la reprendre
       const sc = this._scene(best.keys, best.prio, now, best.long);
       return sc && Object.assign(sc, { cut: speaking });
     }
     if (speaking || best || !sit.run || this.over) return null;
     if (place.legend && now - this.last > 1 && SCENES['legende.' + place.legend] && this._pick('legende.' + place.legend, now, true)) return this._scene(['legende.' + place.legend], 20, now);
+    const tale = place.spots && this._tale(now, sit, place.spots); if (tale) return tale;
     if (now - this.last < this.wait) return null;
     const keys = (place.quiet || quietKeys(sit, place)).filter((k) => this._pick(k, now, true));
     if (!keys.length) { this.last = now; return null; }

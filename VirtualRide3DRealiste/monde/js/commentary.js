@@ -2,8 +2,9 @@
    moment de les dire et les joue l'une après l'autre sur le bus « voix » ; le reste du mixage s'efface pendant qu'ils parlent (speaking). */
 import { RaceReader, Booth, filmKey } from './commentary-core.js';
 import { fetchBuffer } from './audio-files.js';
-import { FEMININE, SCENES, ready } from './commentary-lines.js';
-import { roadbook } from './commentary-course.js';
+import { FEMININE, SCENES, ready, loadCulture } from './commentary-lines.js';
+import { roadbook, spotsOn } from './commentary-course.js';
+import { frameOf } from './commentary-places.js';
 import { isWheelie } from './celebrations.js';
 
 const HEARD = 'pyr.realiste.commentaires.dits', MEMORY = 1500;   // phrases déjà entendues, gardées d'une course à l'autre pour varier
@@ -30,10 +31,15 @@ export class Commentary {
   /** Livre de route du monde affiché, lu une fois. */
   _book(W) {
     if (this.world === W) return this.book;
-    this.world = W; this.book = null;
+    this.world = W; this.book = null; this.place.spots = null; this.booth.tales.clear();
     const P = W.points || {}, pts = W.course && W.course.points;
-    try { if (pts && pts.length > 1) this.book = roadbook({ pts, length: W.pyrLen, toS: (d) => W.toS(d), koms: P.koms, sectors: W.sectors }); } catch (e) { console.warn('Parcours non décrit :', e); }
+    try { if (pts && pts.length > 1) this.book = roadbook({ pts, length: W.pyrLen, toS: (d) => W.toS(d), koms: P.koms, sectors: W.sectors }); if (pts && pts.length > 1) this._spots(W, pts); } catch (e) { console.warn('Parcours non décrit :', e); }
     return this.book;
+  }
+
+  /** Les lieux dont le savant peut parler sur ce parcours ; sans eux (hors ligne), il se tait. */
+  async _spots(W, pts) {
+    try { const L = await loadCulture(frameOf(pts)); if (this.world === W) this.place.spots = spotsOn({ pts, length: W.pyrLen, toS: (d) => W.toS(d) }, L); } catch (e) { console.warn('Lieux indisponibles :', e.message); }
   }
 
   _read(app, scape) {

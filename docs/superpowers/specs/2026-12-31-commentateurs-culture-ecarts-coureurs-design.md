@@ -150,7 +150,7 @@ Tarif de 2027 : 18 $ par million de jetons audio, 25 jetons par seconde. **Plafo
 
 1. **La voix du savant** : choisie (Achird).
 2. **Lot 1** en entier. Fait le 1ᵉʳ janvier 2027. Dépensé jusqu'ici, essais de voix compris : environ 2,20 $ sur 50.
-3. **Pilote de la 4ᵉ voix** : étape 16 du Tour 2025 (Montpellier – Mont Ventoux), dix anecdotes, en jeu. Moins de 1 $. **Hugo écoute et décide** avant la suite.
+3. **Pilote de la 4ᵉ voix** : étape 16 du Tour 2025 (Montpellier – Mont Ventoux), dix anecdotes, en jeu. Moins de 1 $. Fait le 1ᵉʳ janvier 2027 : treize histoires sur onze lieux, vingt phrases d'accompagnement, 0,14 $ ; dépensé jusqu'ici, environ 2,35 $ sur 50. **Hugo écoute et décide** avant la suite.
 4. Tour de France (42 parcours).
 5. Giro (42), puis Vuelta (42).
 6. Paris – Nice, Dauphiné, Paris – Roubaix ; classiques belges, néerlandaises et italiennes.

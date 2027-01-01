@@ -68,7 +68,7 @@ Pendant la construction, un **petit vélo gris** (`Commun/js/ui/velo.js`) roule 
 
 ## Commentateurs
 
-Trois voix racontent la course : le meneur, une consultante et un reporter à moto. Elles suivent ce qui se passe vraiment (`js/commentary-core.js`) : départ, attaques et nombre d'attaquants, écart de l'échappée, jonctions, cassures, sprints, météo, chutes, kilomètres restants, arrivée, place du joueur ; et meublent quand il ne se passe rien. Sous six coureurs, il n'est question ni de peloton ni d'échappée.
+Quatre voix racontent la course : le meneur, une consultante, un reporter à moto et un savant, qui raconte les lieux traversés quand la course est calme (`commentaires/culture/`). Elles suivent ce qui se passe vraiment (`js/commentary-core.js`) : départ, attaques et nombre d'attaquants, écart de l'échappée, jonctions, cassures, sprints, météo, chutes, kilomètres restants, arrivée, place du joueur ; et meublent quand il ne se passe rien. Sous six coureurs, il n'est question ni de peloton ni d'échappée.
 
 Elles décrivent aussi la route qui vient (`js/commentary-course.js`) : programme du jour au départ, puis chaque montée et chaque secteur, annoncés 1 à 3 km avant, abordés et quittés, avec longueur, pente moyenne et maximale, dénivelé, étoiles des pavés, profil (régulière, irrégulière, mur, fin raide…), descente qui suit (technique, rapide, raide) et distance restante. Les nombres sont arrondis à la phrase enregistrée la plus proche. Une attaque ou une chute coupe la description.
 
@@ -215,7 +215,7 @@ Les fichiers sont dans `js/`, sauf mention contraire.
 | `vfx.js`, `vfx-presets.js`, `vfx-shader.js`, `vfx-fluid.js`, `vfx-debris.js`, `vfx-cover.js` | particules, fumée, bidons |
 | `feel.js`, `feel-core.js`, `input.js` | sensations (secousses, vibrations) ; manette |
 | `sound.js`, `audio-core.js`, `audio-bank.js`, `audio-files.js`, `audio-scape.js`, `audio-dsp.js` | sons calculés et enregistrés, mixage |
-| `commentary.js`, `commentary-core.js`, `commentary-course.js`, `commentary-lines.js` | commentateurs : jeu des voix, lecture de la course, lecture du parcours, chargement des textes |
+| `commentary.js`, `commentary-core.js`, `commentary-course.js`, `commentary-lines.js`, `commentary-places.js` | commentateurs : jeu des voix, lecture de la course, lecture du parcours, chargement des textes, lieux du savant |
 | `commentaires/` | textes des commentateurs et tableaux des lieux connus |
 | `sons/` | enregistrements : public, animaux, commentateurs (`voix/`) ; origine et licences dans `CREDITS.md` |
 | `cameras.js`, `camkit.js` | caméras de la course |
@@ -250,6 +250,7 @@ Non publiés, dans `tools/`. Les captures passent par un rendu logiciel : leurs 
 - `audit-rendu.js` : captures, appels, triangles, passes et mémoire, comparés aux budgets de `budgets-rendu.json`.
 - `audit-modeles.js` : cotes des vélos et des cyclistes comparées à `references-modelisation.json` (sous Node, sans navigateur).
 - `essai-pont.html` : page d'essai du protocole.
+- `culture.mjs` : lieux du savant le long d'un parcours, contrôle des textes, index (mode d'emploi en tête du fichier).
 - `voix.py` : enregistre les répliques des commentateurs (mode d'emploi en tête du fichier).
 
 ## Tests
