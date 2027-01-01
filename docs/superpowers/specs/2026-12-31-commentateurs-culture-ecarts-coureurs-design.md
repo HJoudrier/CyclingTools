@@ -147,7 +147,7 @@ Demandé le 1ᵉʳ janvier 2027. Textes dans `commentaires/entrainement.md`.
 
 **Règles** : jamais de reproche ni de conseil médical ; après deux efforts manqués, on propose de baisser l'intensité ; rien ne suppose que le joueur est un homme ou une femme. Un réglage « Voix de l'entraînement » les coupe, comme pour les commentateurs.
 
-**À décider par Hugo** : deux voix ou une seule, et lesquelles (essais à écouter, comme pour le savant). Environ 300 phrases, moins de 1 $.
+**Décidé par Hugo** : deux voix. Lesquelles : il choisit après avoir écouté des essais, comme pour le savant ; rien n'est enregistré avant. Environ 300 phrases, moins de 1 $.
 
 ## Enregistrer
 
