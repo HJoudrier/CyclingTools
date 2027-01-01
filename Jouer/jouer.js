@@ -582,9 +582,10 @@
     }, 250);
   }
 
-  /** L'écran de course rend la main : retour à « Ta course » ('jeu'), à la page des réglages ('reglages') ou à l'accueil ('accueil'). */
+  /** L'écran de course rend la main : retour à « Ta course » ('jeu') ou à l'accueil ('accueil'). La langue changée dans le menu de la course vaut à partir d'ici. */
   function quit(where) {
     if (!S.frame) return;
+    const spoken = trad.choisie() !== trad.langue;
     clearInterval(S.timer);
     try { PYR.reglages.adopt(S.frame.contentWindow.PYR); } catch (e) { /* course fermée avant d'être prête */ }
     S.frame = null;
@@ -593,12 +594,12 @@
     $('#ecran').inert = false;
     power().listen(onPower, onPowerState); cardio().listen(onHr, onHrState);
     if (PYR.sensors.trainer) PYR.sensors.trainer.detach();
-    if (where === 'accueil') { PYR.plein.exit(); const A = PYR.plein.top().PYR.accueil; if (A) A.fermer(); else location.href = ROOT + 'index.html'; return; }
+    if (where === 'accueil') { PYR.plein.exit(); const A = PYR.plein.top().PYR.accueil; if (A && !spoken) A.fermer(); else if (A) PYR.plein.top().location.reload(); else location.href = ROOT + 'index.html'; return; }
     PYR.plein.unlock();
     S.p = P.read();
     show('partie');
     $('#go').focus();
-    const next = where === 'reglages' ? () => open('reglages') : null;
+    const next = spoken ? () => location.reload() : null;
     if (history.state && history.state.course) { S.next = next; history.back(); } else if (next) next();      // la page suivante attend que l'historique soit revenu (onBack)
   }
 

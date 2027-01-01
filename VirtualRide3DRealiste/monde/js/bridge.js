@@ -126,7 +126,8 @@ export class Bridge {
 
   status(extra) {
     const d = this.app.director;
-    this.post(Object.assign({ type: 'status', state: this.ready ? 'ready' : 'building', seed: this.seed, cam: d ? d.index : 0, cams: d ? d.list : [], camId: d ? d.id : '', camLock: !!d && d.hand.locked, camMoved: !!d && d.hand.moved, sound: this.soundOn, playing: this.app.sound.playing, vr: this.app.vr.supported }, extra || {}));
+    this.post(Object.assign({ type: 'status', state: this.ready ? 'ready' : 'building', seed: this.seed, cam: d ? d.index : 0, cams: d ? d.list : [], camId: d ? d.id : '', camLock: !!d && d.hand.locked, camMoved: !!d && d.hand.moved, sound: this.soundOn, playing: this.app.sound.playing, vr: this.app.vr.supported,
+      bench: this.ready && !!this.app.engine.Q.lite, real: !!(this.ready && this.app.world && this.app.world.landscape && this.app.world.landscape.real) }, extra || {}));
   }
 
   fail(text) { this.post({ type: 'status', state: 'error', text }); }
@@ -151,7 +152,8 @@ export class Bridge {
     else if (m.cmd === 'hud') { this.hudOn = m.on === undefined ? !this.hudOn : !!m.on; $('hud').classList.toggle('hidden', !this.hudOn || !this.ready); }
     else if (m.cmd === 'film') { if (m.on) this.startFilm(); else this.endFilm(); return; }
     else if (m.cmd === 'dire') { if (this.app.vr.on) this.app.vr.toast(String(m.text || ''), String(m.sub || ''), m.ms); return; }
-    else if (m.cmd === 'settings') $('menu').classList.toggle('hidden', m.on === false);
+    else if (m.cmd === 'prefs') this.app.prefs();
+    else if (m.cmd === 'bench') { if (m.on === false) this.app.benchOff(); else this.app.bench(); return; }
     this.status();
   }
 

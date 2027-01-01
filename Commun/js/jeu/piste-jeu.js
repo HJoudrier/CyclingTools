@@ -20,11 +20,12 @@
   if (SPEEDS.includes(memo.speed)) G.base = memo.speed;          // la dernière vitesse choisie, ici ou avant la course (reglages.js)
 
   /* ---------- la vue 3D ---------- */
-  const W = { el: null, ready: false, vr: false, cam: null, course: null, frame: null, sound: (() => { try { return localStorage.getItem(MUTE) !== '1'; } catch (e) { return true; } })() };
+  const W = { el: null, ready: false, loading: false, world: {}, vr: false, cam: null, course: null, frame: null, sound: (() => { try { return localStorage.getItem(MUTE) !== '1'; } catch (e) { return true; } })() };
   const post = (m) => { if (W.el && W.el.contentWindow) W.el.contentWindow.postMessage(Object.assign({ pyr3d: 1 }, m), '*'); };
   const film = PYR.arrivalFilm((on) => post({ type: 'cmd', cmd: 'film', on }));
+  const viewUrl = () => `${PYR.root}VirtualRide3DRealiste/monde/index.html?pyr&piste=1${G.p.vr ? '&vr=1' : ''}`;
   function openView() {
-    W.el = D.h('iframe', { class: 'v3d-frame', title: trad('Le vélodrome en 3D'), src: `${PYR.root}VirtualRide3DRealiste/monde/index.html?pyr&piste=1${G.p.vr ? '&vr=1' : ''}`, allow: 'autoplay; fullscreen; xr-spatial-tracking; gamepad' });
+    W.el = D.h('iframe', { class: 'v3d-frame', title: trad('Le vélodrome en 3D'), src: viewUrl(), allow: 'autoplay; fullscreen; xr-spatial-tracking; gamepad' });
     D.$('#vue').prepend(W.el);
   }
   function courseMessage() {
@@ -36,12 +37,12 @@
   function onMessage(e) {
     const m = e.data;
     if (!m || m.pyr3d !== 1 || !W.el || e.source !== W.el.contentWindow) return;
-    if (m.type === 'hello') { document.body.removeAttribute('data-h3-monde'); W.ready = false; if (W.course) { post(W.course); if (W.frame) post(W.frame); } post({ type: 'cmd', cmd: 'sound', on: W.sound }); }
-    else if (m.type === 'status') { W.vr = !!m.vr; W.cam = PYR.camMenu.read(m); H.cam(); if (m.state === 'error' && m.text) D.toast(trad`Vue 3D : ${String(m.text).slice(0, 160)}`, 'error'); if ((m.state === 'ready' || m.state === 'error') && !W.ready) { W.ready = true; begin(); } }
+    if (m.type === 'hello') { W.loading = W.ready = false; if (W.course) { post(W.course); if (W.frame) post(W.frame); } post({ type: 'cmd', cmd: 'sound', on: W.sound }); }
+    else if (m.type === 'status') { if (W.loading) return; W.vr = !!m.vr; W.world = { bench: !!m.bench, real: false }; W.cam = PYR.camMenu.read(m); H.cam(); if (m.state === 'error' && m.text) D.toast(trad`Vue 3D : ${String(m.text).slice(0, 160)}`, 'error'); if ((m.state === 'ready' || m.state === 'error') && !W.ready) { W.ready = true; begin(); } }
     else if (m.type === 'toast' && typeof m.text === 'string') D.toast(m.sub ? `${m.text.slice(0, 120)} · ${String(m.sub).slice(0, 160)}` : m.text.slice(0, 120), null, 2200);
     else if (m.type === 'celebration') D.toast(trad`Célébration : ${String(m.text).slice(0, 80)}`, null, 4000);
     else if (m.type === 'film') film.message(m);
-    else if (m.type === 'settings' && !m.open) document.body.removeAttribute('data-h3-monde');
+    else if (m.type === 'settings' && !m.open) H.benchDone();
     else if (m.type === 'key' && typeof m.key === 'string' && m.key.length <= 20) T.onKey({ key: m.key, code: String(m.code || ''), shiftKey: !!m.shift, ctrlKey: !!m.ctrl, altKey: !!m.alt, metaKey: !!m.meta, target: document.body, preventDefault() {} });
     else if (m.type === 'keyup' && typeof m.key === 'string') I.key(m.key, String(m.code || ''), false);
     else if (m.type === 'pad') I.padState(m);
@@ -49,7 +50,9 @@
     else if (m.type === 'vr') { G.vr = I.vrOn = !!m.on; if (m.on && G.helmet) { G.helmet = false; G.paused = false; G.last = performance.now(); } }
   }
   PYR.view3d = {
-    on: true, isReady: () => W.ready, vrSupported: () => W.vr, enterVR: () => post({ type: 'cmd', cmd: 'vr' }), command: (cmd, x) => post(Object.assign({ type: 'cmd', cmd }, x || {})), get cam() { return W.cam; }, get sound() { return W.sound; },
+    on: true, isReady: () => W.ready, vrSupported: () => W.vr, enterVR: () => post({ type: 'cmd', cmd: 'vr' }), command: (cmd, x) => post(Object.assign({ type: 'cmd', cmd }, x || {})), get cam() { return W.cam; }, get world() { return W.world; }, get sound() { return W.sound; },
+    /** Recharge le monde : style, qualité, moteur du casque (menu-course.js). La course attend. */
+    reload() { G.p.vr = P.read().vr; W.loading = true; W.ready = W.vr = false; W.world = {}; W.el.contentWindow.location.replace(viewUrl()); },
     toggleSound() { W.sound = !W.sound; try { if (W.sound) localStorage.removeItem(MUTE); else localStorage.setItem(MUTE, '1'); } catch (e) { /* stockage indisponible */ } post({ type: 'cmd', cmd: 'sound', on: W.sound }); },
   };
   function wakeSound() { if (!W.sound || !W.el) return; try { const A = W.el.contentWindow.VR3R; if (A && A.driver && A.driver.wakeSound) A.driver.wakeSound(); } catch (e) { /* vue pas encore là */ } }
@@ -240,19 +243,18 @@
   /** Course suivante de l'omnium ou du tournoi. */
   function go() { H.closeCard(); if (!next()) { D.toast(trad('Le concours est terminé.')); restart(); } }
   function restart() { G.seed = 1 + Math.floor(Math.random() * 1e6); H.closeCard(); setup(); const key = W.course && W.course.key; W.course = Object.assign(courseMessage(), { key }); next(); }
-  /** Rend la main à l'écran de jeu : « Ta course », ou sa page des réglages (where : 'reglages'). */
-  function quit(where) {
-    const page = where === 'reglages' ? where : 'jeu';
+  /** Rend la main à l'écran de jeu, « Ta course ». */
+  function quit() {
     const host = P.host();
     I.release();
-    if (host) host.quit(page); else location.href = PYR.root + 'Jouer/index.html' + (page === 'reglages' ? '?ouvre=reglages' : '');
+    if (host) host.quit('jeu'); else location.href = PYR.root + 'Jouer/index.html';
   }
 
   /* ---------- commandes ---------- */
 
   const T = {
     filming: () => film.on, skipFilm: () => film.stop(),
-    SPEEDS, race: () => G.race, me: () => G.me, title: () => G.M.title, part: () => G.acc / C.DT, speed, settle, restart, quit,
+    SPEEDS, part0: () => G.p, race: () => G.race, me: () => G.me, title: () => G.M.title, part: () => G.acc / C.DT, speed, settle, restart, quit,
     mode: () => G.me.ctl.mode, auto: () => G.me.ctl.auto, sprinting: () => G.me.ctl.mode === 'sprint', pct: () => (G.me.ctl.mode === 'manuel' ? G.pct : Tac.MODES[G.me.ctl.mode].k ? Tac.MODES[G.me.ctl.mode].k * 100 : null),
     /** Lance une action ; la même une deuxième fois : retour dans les roues. */
     act(id) { const c = G.me.ctl; if (!Tac.MODES[id]) return; c.boost = NaN; c.mode = id === c.mode && id !== 'roue' ? 'roue' : id; if (id !== 'sprint') G.before = c.mode; H.update(true); },
@@ -271,7 +273,8 @@
     setAuto(on) { G.me.ctl.auto = on; },
     /** Fréquence cardiaque mesurée (sensors.js) ; null sans capteur : la piste n'en estime pas. */
     pulse: () => (G.me && G.me.measured ? Sx.pulse() : null),
-    setSpeed(n) { G.base = n; save({ speed: n }); G.resumed = ''; G.paused = false; }, resume() { G.resumed = G.why; }, setCalm(on) { save({ calm: on ? 1 : 0 }); },
+    /** still : sans relancer la course. */
+    setSpeed(n, still) { G.base = n; save({ speed: n }); G.resumed = ''; if (!still) G.paused = false; }, resume() { G.resumed = G.why; }, setCalm(on) { save({ calm: on ? 1 : 0 }); },
     pause() { if (G.closed) return; G.paused = !G.paused; G.last = performance.now(); if (!G.paused) I.recalibrate(); I.release(); H.update(true); }, hold(on) { if (G.race && !G.closed && G.paused !== on) T.pause(); },
     onKey(e) {
       if (!G.race || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -304,6 +307,7 @@
   function onAction(act) {
     if (!G.race || !PAD[act]) return;
     // A valide la carte affichée ; il se tapote pour sprinter : les derniers appuis du sprint ne valident pas le résultat
+    if (document.querySelector('dialog[open]')) { if (act === 'menu') H.menu(); return; }
     if (H.cardOpen()) { if (act === 'accel' && !(performance.now() - G.cardAt < 1500)) { const b = D.$('.hp-carte .go'); if (b) b.click(); } return; }
     if (G.me.measured && EFFORT.has(act)) return;
     if (G.hold && !FREE.has(act) && !(G.hold.kind === 'push' && (act === 'up' || act === 'down' || act === 'steer'))) return;     // B tenu : tout est automatique ; gâchette tenue : pas d'ordre

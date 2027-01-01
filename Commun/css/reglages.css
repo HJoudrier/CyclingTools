@@ -69,3 +69,17 @@
 /* la langue : un petit drapeau devant chaque nom */
 .pastilles button:has(.drapeau) { display: inline-flex; align-items: center; gap: 8px; }
 .drapeau { width: 24px; height: 16px; flex: none; border-radius: 3px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .25); overflow: hidden; }
+/* dans la course (menu-course.js) : les vues de l'écran de course à côté des réglages, et en bas le retour à la course, toujours visible */
+.menu-course { width: min(900px, 94vw); }
+.menu-course .rangs .segments { width: 100%; } .menu-course .rangs .segments > [data-o^="vue:"] { flex: 1 1 auto; padding: 0 10px; }
+@container (max-width: 560px) { .menu-course .rangs .segments:has(> [data-o^="vue:"]) { flex-wrap: wrap; } .menu-course .rangs .segments > [data-o^="vue:"] { flex: 1 1 22%; } }
+@media (max-width: 950px) and (max-height: 520px), (max-width: 700px) { .menu-course { width: 100vw; } }
+.menu-course .volets { flex: 1; min-height: 0; display: flex; flex-direction: column; } .menu-course .dit[hidden] { display: none; }
+.menu-course header { padding-bottom: 12px; }
+.menu-course .volet { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 4px var(--marge) 20px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .5) transparent; } .menu-course .volet[hidden] { display: none; }
+.menu-course footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; padding: 12px var(--marge) calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid rgba(255, 255, 255, .16); }
+.menu-course footer .ailleurs { display: flex; flex-wrap: wrap; gap: 6px; }
+.menu-course footer button { min-height: 48px; padding: 0 16px; border-radius: 12px; font-weight: 700; text-align: center; } .menu-course footer .ailleurs button { background: rgba(255, 255, 255, .1); } .menu-course footer .ailleurs button:hover { background: rgba(255, 255, 255, .2); }
+.menu-course footer .valider { margin-left: auto; padding: 0 22px; background: var(--feu); color: var(--encre); font-size: 17px; font-weight: 850; } .menu-course footer .valider:hover { background: #ff8440; }
+@media (max-width: 700px) { .menu-course footer .valider { order: -1; flex: 1 0 100%; } .menu-course footer .ailleurs { flex: 1; } .menu-course footer .ailleurs button { flex: 1 1 auto; } }
+@media (max-height: 520px) { .menu-course header { padding-bottom: 4px; } .menu-course footer { padding-top: 6px; padding-bottom: calc(6px + env(safe-area-inset-bottom)); flex-wrap: nowrap; } .menu-course footer button { min-height: 44px; padding: 0 12px; font-size: 15px; } .menu-course footer .valider { font-size: 16px; } }

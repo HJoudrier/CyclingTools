@@ -18,7 +18,7 @@
  * (VirtualRide3DRealiste/course.html : body data-hud="overlay").
  * Course ouverte par l'écran de jeu (Jouer/, dans un cadre) : le plein écran est celui de l'écran de jeu, et « Quitter » lui rend la main.
  * Trajectoire (menu ☰, touche V) : automatique (à la corde) ou manuelle (← → et F, manette, gyroscope, contrôleurs VR : jeu/steer-input.js).
- * Sensations (réglables dans l'onglet Affichage) : sur téléphone, le bord de l'écran rougit et bat au rythme du cœur quand
+ * Sensations (réglables dans « Pause et réglages », Affichage) : sur téléphone, le bord de l'écran rougit et bat au rythme du cœur quand
  * l'anaérobie se vide, et le téléphone vibre (battements, bas-côté, chute, coup de frein). */
 (function (PYR) {
   'use strict';
@@ -31,7 +31,7 @@
   const UPDATE_MS = 150, RANK_MS = 500;
   const SVG = 'http://www.w3.org/2000/svg';
 
-  /** Éléments du HUD qu'on peut masquer et sensations (onglet « Affichage » du menu, et « Réglages » de l'écran de jeu) : reglages.js. */
+  /** Éléments du HUD qu'on peut masquer et sensations (« Éléments affichés » dans les réglages) : reglages.js. */
   const { WIDGETS, FEEL } = PYR.reglages;
   const EDGE_FROM = 0.4, VIBE_FROM = 0.2; // anaérobie (W′) : le bord rougit sous 40 %, le téléphone bat sous 20 %
 
@@ -62,13 +62,14 @@
     speed: ['M5.6 18.4a9 9 0 1 1 12.8 0', 'M12 13l4-4'],
     route: ['M6 21a2.5 2.5 0 1 0 0-5 2.5 2.5 0 1 0 0 5', 'M18 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 1 0 0 5', 'M8.5 18.5H16a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7.5'],
     up: ['M6 15l6-6 6 6'],
+    info: ['M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18', 'M12 11v6', 'M12 7v.5'],
     flag: ['M5 21V4', 'M5 4h12l-3 4 3 4H5'],
     son: ['M4 9v6h4l5 4V5L8 9z', 'M16 9a4 4 0 0 1 0 6', 'M18.5 6.5a8 8 0 0 1 0 11'],
     muet: ['M4 9v6h4l5 4V5L8 9z', 'M17 10l4 4', 'M21 10l-4 4'],
     win: ['M4 8h11v11H4z', 'M9 8V4h11v11h-5'],
     ranks: ['M5 20v-6h4v6', 'M10 20V8h4v12', 'M15 20v-9h4v9'],
     reg: ['M4 7h9M17 7h3M4 17h3M11 17h9', 'M15 5a2 2 0 1 0 0 4 2 2 0 1 0 0-4', 'M9 15a2 2 0 1 0 0 4 2 2 0 1 0 0-4'],
-    gear: ['M12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6', 'M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1'], home: ['M4 11l8-7 8 7', 'M6 9.5V20h12V9.5'],
+    home: ['M4 11l8-7 8 7', 'M6 9.5V20h12V9.5'],
     accel: ['M5 13l7-7 7 7', 'M5 20l7-7 7 7'],
     // radio d'équipe : un casque à micro (les consignes du directeur sportif)
     radio: ['M4 14v-2a8 8 0 0 1 16 0v2', 'M4 14a2 2 0 0 0 2 2h1v-5H6a2 2 0 0 0-2 2', 'M20 14a2 2 0 0 1-2 2h-1v-5h1a2 2 0 0 1 2 2', 'M18 16v1a4 4 0 0 1-4 4h-2'],
@@ -85,7 +86,7 @@
   ];
 
   const H = {};
-  const S = { mode: null, key: '', me: null, at: 0, rankAt: 0, menu: null, pausedByMenu: false, parked: [], pos: new Map(), pop: null, prof: false, profOf: null, profCps: null, actsFor: null, fsDone: false, steerWarn: '',
+  const S = { mode: null, key: '', me: null, at: 0, rankAt: 0, parked: [], pos: new Map(), pop: null, prof: false, profOf: null, profCps: null, actsFor: null, fsDone: false, steerWarn: '',
     feel: { wf: 1, hr: 0, zone: 'road', v: 0, crash: false }, beatAt: 0, rumbleAt: 0, beat: 0, vibeTimer: null };
   const E = {};                                  // éléments construits par build()
   let T = null, G = null;
@@ -433,9 +434,8 @@
     }
     if (phone) { const f = row(fsOn() ? ICON.unfull : ICON.full, fsOn() ? trad('Quitter le plein écran') : trad('Plein écran'), null, go(toggleFullscreen)); f.classList.add('h3-fsrow'); box.append(f); }
     box.append(row(ICON.ranks, trad('Profil et classements'), kbd('P'), go(() => H.menu('profile'))));
-    box.append(row(ICON.reg, trad('Pause et réglages'), kbd(trad('Échap')), go(() => H.menu())));
-    box.append(row(ICON.gear, trad('Tous les réglages'), null, go(() => quitTo('reglages')), trad('La page des réglages du jeu ; la course s’arrête')),
-      row(ICON.home, trad('Menu principal'), null, go(() => quitTo('jouer')), trad('« Ta course » : parcours, coureur, adversaires ; la course s’arrête')));
+    box.append(row(ICON.reg, trad('Pause et réglages'), kbd(trad('Échap')), go(() => H.menu()), trad('Tous les réglages du jeu, sans quitter la course')));
+    box.append(row(ICON.home, trad('Menu principal'), null, go(() => PYR.app.go('jouer')), trad('« Ta course » : parcours, coureur, adversaires ; la course s’arrête')));
   }
 
   /* ---------- vitesse du temps ---------- */
@@ -760,72 +760,70 @@
     });
   }
 
-  /* ---------- menu (Échap) ---------- */
-  /** Ouvre le menu sur l'onglet tab ('race', 'profile', 'classif', 'display', 'result'). La course est mise en pause, sauf en direct. */
-  H.menu = function (tab) {
-    if (!S.mode) return;
-    if (S.pop) togglePop(null);
-    if (S.menu && !S.menu.closed) { S.menu.close(); return; }
-    S.pausedByMenu = false;
-    if (G.running && !G.finished && G.mode !== 'live') { T.togglePause(); S.pausedByMenu = true; }
-    const tabs = [
-      { id: 'race', label: trad('Course') }, { id: 'profile', label: trad('Profil') }, { id: 'classif', label: trad('Classements') }, { id: 'display', label: trad('Affichage') },
-    ];
-    if (G.finished && !G.after) tabs.unshift({ id: 'result', label: trad('Résultat') });
-    const seg = h('div', { class: 'seg-control h3-tabs', role: 'tablist' });
-    const body = h('div', { class: 'h3-menu-body' });
-    const panes = {};
-    const open = (id) => {
-      for (const b of seg.children) b.setAttribute('aria-pressed', String(b.dataset.tab === id));
-      for (const k of Object.keys(panes)) panes[k].hidden = k !== id;
-      if (id === 'profile' && G.chart) { // toute l'étape (la largeur choisie au zoom revient à la fermeture du menu)
-        const z = G.chart.zoom;
-        if (S.span === undefined) S.span = z.userSpan;
-        z.manual = false; z.userSpan = 1; z.ensureVisible(z.lastF);
-        setTimeout(() => G.chart.surface.request(), 30);
-      }
-    };
-    for (const t of tabs) seg.appendChild(h('button', { type: 'button', role: 'tab', 'data-tab': t.id, onclick: () => open(t.id) }, t.label));
-    panes.race = paneRace();
-    panes.profile = h('div', { class: 'h3-pane h3-pane-profile' });
-    panes.classif = h('div', { class: 'h3-pane' });
-    panes.display = paneDisplay();
-    if (G.finished && !G.after) panes.result = h('div', { class: 'h3-pane' });
-    for (const k of Object.keys(panes)) body.appendChild(panes[k]);
-    // le profil de l'étape (le graphique de la page, qui suit le coureur) et les classements viennent dans le menu le temps qu'il est ouvert
-    park($('.bottom-view[data-view="game"]'), panes.profile);
-    park($('#game-classif'), panes.classif);
-    if (panes.result) park($('#game-result'), panes.result);
-    const actions = [];
-    if (G.mode !== 'live') actions.push({ label: trad('Recommencer'), onClick: () => { T.reset(); T.start(); } });
-    actions.push({ label: trad('Tous les réglages'), onClick: () => quitTo('reglages') });
-    actions.push({ label: trad('Menu principal'), onClick: () => quitTo('jouer') });
-    actions.push({ label: trad('Accueil'), onClick: () => quitTo('home') });
-    actions.push({ label: G.finished ? trad('Fermer') : trad('Reprendre'), primary: true });
-    S.menu = D.modal({
-      title: G.after ? trad('Menu (la course continue)') : G.finished ? trad('Arrivée') : G.mode === 'live' ? trad('Menu (la course continue)') : 'Pause',
-      body: [seg, body], actions, wide: true,
-      onClose: () => {
-        if (S.span !== undefined && G.chart) { const z = G.chart.zoom; z.userSpan = S.span; z.ensureVisible(z.lastF); }
-        S.span = undefined;
-        unpark();
-        S.menu = null;
-        if (S.pausedByMenu && !G.running && !G.finished) T.togglePause();
-        S.pausedByMenu = false;
-        update(true);
-      },
-    });
-    S.menu.el.classList.add('h3-menu');
-    // le profil et les classements ne sont pas tenus à jour tant qu'ils sont cachés (tab-game.js, bare)
-    G.boardDirty = true;
-    if (G.me && G.st && G.ctx && !G.finished) T.renderHud(true);
-    open(tab || (G.finished && !G.after ? 'result' : 'race'));
+  /* ---------- « Pause et réglages » (Échap) : menu-course.js ---------- */
+  /** Les vues que la route ajoute aux réglages ; le résultat, à l'arrivée, passe devant. */
+  const PANES = {
+    result: [trad('Résultat'), ICON.flag], race: [trad('Course'), ICON.info], profile: [trad('Profil'), ICON.grade], classif: [trad('Classements'), ICON.ranks],
   };
-
-  function quitTo(page) {
-    S.pausedByMenu = false; // on part : pas de reprise
-    PYR.app.go(page);
-  }
+  const M = PYR.menuCourse && PYR.reglagesVue ? PYR.menuCourse({
+    part: () => ({ piste: null, source: store.state.game.source }),
+    /** Un réglage a-t-il un sens dans cette course ? En direct, sur home trainer ou pendant une séance, le temps est imposé ; une séance se pilote toute seule. */
+    keep(id) {
+      const seance = document.body.hasAttribute('data-seance');
+      if (id === 'trajectoire' || id === 'aide' || id === 'garde') return T.steerable() && !seance;
+      if (id === 'vitesse') return !T.speedState().fixed;
+      if (id === 'ralentir' || id.startsWith('cas-')) return !seance && !T.speedState().fixed;
+      return true;
+    },
+    now: (id) => (id === 'trajectoire' ? T.steerMode() : id === 'aide' ? T.steerAid() : undefined),
+    did(id, v) {
+      if (id === 'trajectoire') T.setSteer(v); else if (id === 'vitesse') T.setSpeed(v, true); else if (id === 'elements') applyPrefs();
+      update(true);
+    },
+    title: () => (G.after || (G.mode === 'live' && !G.finished) ? trad('Réglages (la course continue)') : G.finished ? trad('Arrivée') : trad('Pause et réglages')),
+    panes() {
+      const make = (id, el) => ({ id, label: PANES[id][0], ico: PANES[id][1], el, first: id === 'result' });
+      const box = (cls) => h('div', { class: 'h3-pane' + (cls || '') }), out = [];
+      // le profil de l'étape (le graphique de la page, qui suit le coureur) et les classements viennent dans le menu le temps qu'il est ouvert
+      if (G.finished && !G.after) { const r = box(); park($('#game-result'), r); out.push(make('result', r)); }
+      const p = box(' h3-pane-profile'), c = box();
+      park($('.bottom-view[data-view="game"]'), p); park($('#game-classif'), c);
+      out.push(make('race', paneRace()), make('profile', p), make('classif', c));
+      return out;
+    },
+    links: () => (G.mode === 'live' ? [] : [[trad('Recommencer'), () => { T.reset(); T.start(); }]]).concat([[trad('Menu principal'), () => PYR.app.go('jouer')], [trad('Accueil'), () => PYR.app.go('home')]]),
+    main: () => (G.finished && !G.after ? trad('Fermer') : trad('Valider et reprendre la course')),
+    paused: () => G.ready && !G.running && !G.finished && !G.counting && G.mode !== 'live' && !!G.st && G.st.t > 0,
+    /** Met en pause si la course peut l'être ; vrai si c'est fait. */
+    pause() { if (!G.running || G.finished || G.mode === 'live') return false; T.togglePause(); return !G.running; },
+    resume: () => T.togglePause(),
+    onOpen() {
+      // le profil et les classements ne sont pas tenus à jour tant qu'ils sont cachés (tab-game.js, bare)
+      G.boardDirty = true;
+      if (G.me && G.st && G.ctx && !G.finished) T.renderHud(true);
+    },
+    onTab(id) {
+      if (id !== 'profile' || !G.chart) return;           // toute l'étape (la largeur choisie au zoom revient à la fermeture du menu)
+      const z = G.chart.zoom;
+      if (S.span === undefined) S.span = z.userSpan;
+      z.manual = false; z.userSpan = 1; z.ensureVisible(z.lastF);
+      setTimeout(() => G.chart.surface.request(), 30);
+    },
+    onClose() {
+      if (S.span !== undefined && G.chart) { const z = G.chart.zoom; z.userSpan = S.span; z.ensureVisible(z.lastF); }
+      S.span = undefined;
+      unpark();
+      update(true);
+    },
+  }) : null;
+  /** Ouvre le menu ('' : les réglages ; 'race', 'profile', 'classif', 'result', ou une vue des réglages), ou le ferme. La course est mise en pause, sauf en direct. */
+  H.menu = function (tab) {
+    if (!S.mode || !M) return;
+    if (S.pop) togglePop(null);
+    if (M.isOpen) M.leave(false); else M.open(tab || (G.finished && !G.after ? 'result' : ''));
+  };
+  /** La mesure de la carte graphique est lue (ou Échap) : retour au menu. */
+  H.benchDone = () => M.bench();
 
   /** Onglet « Course » : où l'on en est, et les touches. */
   function paneRace() {
@@ -854,68 +852,6 @@
     return h('div', { class: 'h3-pane' }, ...lines);
   }
 
-  /** Réglages du monde réaliste (style, qualité graphique, banc d'essai) : ils s'ouvrent dans la vue, le HUD s'efface ; fermés, on retrouve le menu. */
-  H.worldSettings = function (on) {
-    if (!!on === document.body.hasAttribute('data-h3-monde')) return;
-    document.body.toggleAttribute('data-h3-monde', on);
-    if (on) {
-      const paused = S.pausedByMenu;
-      S.pausedByMenu = false;                       // la course reste en pause pendant le réglage
-      if (S.menu && !S.menu.closed) S.menu.close();
-      S.worldPaused = paused;
-      PYR.view3d.command('settings', { on: true });
-    } else {
-      PYR.view3d.command('settings', { on: false });
-      H.menu('display');
-      S.pausedByMenu = S.pausedByMenu || !!S.worldPaused;
-      S.worldPaused = false;
-    }
-  };
-
-  /** Onglet « Affichage » : une case par élément du HUD. */
-  function paneDisplay() {
-    const p = prefs();
-    const box = h('div', { class: 'field checks h3-display' });
-    for (const w of WIDGETS) {
-      const cb = h('input', { type: 'checkbox' });
-      cb.checked = p[w.id] !== false;
-      cb.addEventListener('change', () => {
-        const next = Object.assign(prefs(), { [w.id]: cb.checked });
-        store.set('ui.hud3d', next, true);
-        applyPrefs();
-        update(true);
-      });
-      box.appendChild(h('label', null, cb, ' ', w.label));
-    }
-    const feel = h('div', { class: 'field checks h3-display' });
-    for (const w of FEEL) {
-      if (w.id === 'vibe' && !canVibrate()) continue; // iPhone : pas de vibrations depuis une page web
-      const cb = h('input', { type: 'checkbox' });
-      cb.checked = p[w.id] !== false;
-      cb.addEventListener('change', () => { store.set('ui.hud3d', Object.assign(prefs(), { [w.id]: cb.checked }), true); update(true); });
-      feel.appendChild(h('label', null, cb, ' ', w.label));
-    }
-    // aide au pilotage (trajectoire manuelle)
-    const aids = PYR.handling.AIDS, sel = h('select', { class: 'h3-aid', 'aria-label': trad('Aide au pilotage') }, aids.map((a) => h('option', { value: a.id }, a.label)));
-    const help = h('p', { class: 'hint' });
-    const showAid = () => { sel.value = T.steerAid(); help.textContent = (aids.find((a) => a.id === sel.value) || aids[0]).help + '.'; };
-    sel.addEventListener('change', () => { store.set('game.steerAid', sel.value, true); showAid(); });
-    showAid();
-    const aid = h('div', { class: 'field' }, h('label', null, trad('Aide au pilotage (trajectoire manuelle) '), sel), help);
-    const keep = h('input', { type: 'checkbox' });
-    keep.checked = T.roadGuard();
-    keep.addEventListener('change', () => { store.set('game.roadGuard', keep.checked, true); update(true); });
-    aid.append(h('label', { class: 'h3-garde' }, keep, trad(' Rester sur la route : freine tout seul avant un virage pris trop vite, et garde le vélo sur la chaussée')));
-    // réalité virtuelle : le casque se lance d'ici (la vue n'a plus de bouton VR)
-    const vr = PYR.view3d && PYR.view3d.vrSupported()
-      ? h('button', { class: 'btn primary h3-vr-go', type: 'button', onclick: () => { if (S.menu && !S.menu.closed) S.menu.close(); PYR.view3d.enterVR(); } }, trad('🥽 Passer dans le casque'))
-      : h('p', { class: 'hint h3-vr-none' }, trad('Aucun casque de réalité virtuelle prêt. Sur ordinateur, choisis « Avec casque VR » avant de lancer la partie (écran de jeu, Réglages, Affichage) ; sinon, ouvre Wattlas dans le navigateur du casque (Meta Quest, par exemple).'));
-    const gfx = h('button', { class: 'btn h3-gfx', type: 'button', onclick: () => H.worldSettings(true) }, trad('Style et qualité graphique'));
-    return h('div', { class: 'h3-pane' }, gfx, h('p', { class: 'hint' }, trad('Les éléments affichés par-dessus la vue 3D. La touche H masque ou affiche tout le HUD.')), box,
-      h('h4', { class: 'h3-feel-head' }, 'Sensations'), feel, aid,
-      h('h4', { class: 'h3-feel-head' }, trad('Réalité virtuelle')), vr);
-  }
-
   /* ---------- clavier (tab-game.onKey le passe ici d'abord ; vrai si la touche est prise) ---------- */
   H.onKey = function (e) {
     if (!S.mode) return false;
@@ -923,7 +859,7 @@
     const me = G.me;
     if (k === 'Escape' && T.filming()) { T.skipFilm(); return true; }
     if (k === 'Escape' && S.pop) { togglePop(null); return true; }
-    if (k === 'Escape') { if (document.body.hasAttribute('data-h3-monde')) H.worldSettings(false); else H.menu(); return true; }
+    if (k === 'Escape') { if (document.body.hasAttribute('data-h3-monde')) H.benchDone(); else H.menu(); return true; }
     if (kl === 'h') { document.body.toggleAttribute('data-h3-hidden'); return true; }
     if (kl === 'p') { H.menu('profile'); return true; }
     if (kl === 'c') { if (PYR.view3d) PYR.view3d.command('camera'); return true; }
@@ -963,7 +899,7 @@
   };
 
   H.unmount = function () {
-    if (S.menu && !S.menu.closed) S.menu.close();
+    if (M) M.stop();
     S.mode = null;
     togglePop(null);
     E.root.hidden = true;
@@ -975,7 +911,7 @@
 
   /** Le HUD est à l'écran ; son menu (profil de l'étape, classements) est ouvert. */
   H.active = () => !!S.mode;
-  H.menuOpen = () => !!S.menu && !S.menu.closed;
+  H.menuOpen = () => !!M && M.isOpen;
 
   H.update = (s) => update(false);
   /** Effort du coureur piloté ±d % (manette). */
@@ -988,7 +924,7 @@
 
   H.finished = function () {
     update(true);              // le bandeau de l'attente s'en va
-    if (S.menu && !S.menu.closed) S.menu.close();
+    M.stop();
     setTimeout(() => H.menu('result'), 400);
   };
 

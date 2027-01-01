@@ -29,7 +29,6 @@
   const PAGES = {
     home: 'index.html',
     jouer: 'Jouer/index.html',
-    reglages: 'Jouer/index.html?ouvre=reglages',
     route: 'PaceYourRide/parcours.html',
     rider: 'PaceYourRide/athlete.html',
     bike: 'PaceYourRide/equipement.html',
@@ -54,7 +53,7 @@
     store.saveNow();
     // course ouverte dans l'écran de jeu : on lui rend la main, il ferme la course sans quitter le plein écran
     const host = PYR.partie && PYR.partie.host();
-    if (host && ['jouer', 'reglages', 'game', 'home'].includes(page)) { host.quit({ home: 'accueil', reglages: 'reglages' }[page] || 'jeu'); return; }
+    if (host && ['jouer', 'game', 'home'].includes(page)) { host.quit(page === 'home' ? 'accueil' : 'jeu'); return; }
     location.href = url(page, params);
   }
 

@@ -257,7 +257,9 @@ const App = {
 
   /** Banc d'essai (js/perf.js) : le monde s'arrête quelques secondes ; le résultat reste affiché jusqu'à ce qu'on le touche. */
   async bench() {
-    if (!this.ready || this._bench) return;
+    const done = () => { if (this.driver.post) this.driver.post({ type: 'settings', open: false }); };
+    if (this._bench) return;
+    if (!this.ready) { done(); return; }
     const el = $('stats');
     this._bench = true;
     $('menu').classList.add('hidden'); el.classList.remove('hidden');
@@ -267,7 +269,21 @@ const App = {
     this._bench = 'fini';
     this.last = 0;
     el.style.pointerEvents = 'auto';
-    el.addEventListener('click', () => { this._bench = null; el.style.pointerEvents = ''; this.perf.set(this._stats); el.classList.toggle('hidden', !this._stats); if (this.driver.post) this.driver.post({ type: 'settings', open: false }); }, { once: true });
+    el.addEventListener('click', () => { this.benchOff(); done(); }, { once: true });
+  },
+  /** Le résultat de la mesure s'en va. */
+  benchOff() {
+    if (this._bench !== 'fini') return;
+    const el = $('stats');
+    this._bench = null; el.style.pointerEvents = ''; this.perf.set(this._stats); el.classList.toggle('hidden', !this._stats);
+  },
+
+  /** Les réglages changés dans le menu de la course (Commun/js/jeu/menu-course.js) : relus sur l'appareil, et appliqués comme si l'on touchait les cases de la vue. */
+  prefs() {
+    for (const [id, key, def] of [['m-auto', SCALE_KEY, true], ['m-stats', STATS_KEY, false], ['m-creatures', 'pyr.realiste.creatures', true], ['m-feel', 'pyr.realiste.sensations', true], ['m-voices', 'pyr.realiste.commentaires', true], ['m-coach', 'pyr.realiste.entrainement', true]]) {
+      const box = $(id), v = flag(key), on = v === null ? def : v === '1';
+      if (box && box.checked !== on) { box.checked = on; box.dispatchEvent(new Event('change')); }
+    }
   },
 
   /* ---------- interface de la vue ---------- */

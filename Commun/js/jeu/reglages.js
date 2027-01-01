@@ -1,5 +1,5 @@
 /* author : Hugo Joudrier-Faure */
-/* Wattlas — les réglages du jeu, communs au menu d'avant course (reglages-vue.js : écran de jeu, et engrenage de toutes les pages) et aux menus de la course (hud3d.js, hud-piste.js, menu du monde 3D).
+/* Wattlas — les réglages du jeu, communs au menu d'avant course (reglages-vue.js : écran de jeu, et engrenage de toutes les pages) et au menu « Pause et réglages » de la course (menu-course.js).
  * Une seule valeur par réglage, là où la course la lit déjà : changée d'un côté, elle l'est de l'autre.
  *   - état du jeu de la route (store.js, clé JEU du stockage) : éléments de l'écran, sensations, pilotage, vitesse du temps, ralentis ;
  *   - mémoire de la piste (piste-jeu.js, clé PISTE) : vitesse du temps, ralentis ;
@@ -10,7 +10,7 @@
   'use strict';
 
   const JEU = 'paceyourride.jeu3dr.v1', PISTE = 'paceyourride.piste.v1';
-  const KEYS = { quality: 'pyr.realiste.qualite', scale: 'pyr.realiste.resolution', stats: 'pyr.realiste.images', creatures: 'pyr.realiste.creatures', voices: 'pyr.realiste.commentaires', shake: 'pyr.realiste.sensations',
+  const KEYS = { quality: 'pyr.realiste.qualite', scale: 'pyr.realiste.resolution', stats: 'pyr.realiste.images', creatures: 'pyr.realiste.creatures', voices: 'pyr.realiste.commentaires', coach: 'pyr.realiste.entrainement', shake: 'pyr.realiste.sensations',
     mute: 'pyr.view3d.muet', tilt: 'pyr.inclinaison', camRoute: 'pyr.camera.route', camPiste: 'pyr.camera.piste' };
 
   /** Éléments du HUD qu'on peut masquer, dans l'ordre du menu. court : nom sur une pastille ; off : masqué d'office (store.js, ui.hud3d). */
@@ -79,7 +79,7 @@
   /* ---------- la liste ---------- */
 
   /**
-   * Les réglages d'avant course. o : { piste (vélodrome), phone (écran de téléphone), touch (écran tactile), vibrate (l'appareil vibre), trainer (home trainer) }.
+   * Les réglages, avant la course et pendant. o : { piste (vélodrome), phone (écran de téléphone), touch (écran tactile), vibrate (l'appareil vibre), trainer (home trainer) }.
    * Chacun : { sec: 'affichage' | 'pilotage' | 'temps' | 'son', id, name, say, kind: 'oui' (value, set(bool)) | 'choix' (list: [[id, nom]], value, set(id))
    * | 'cases' (list: [[id, nom, actif]], set(id, bool)) }, ou un titre { sec, head }.
    */
@@ -135,6 +135,7 @@
     // son
     oui('son', 'son', trad('Son'), trad('La course, le public, la nature'), text(KEYS.mute) !== '1', (v) => keep(KEYS.mute, v ? null : '1'));
     box('son', 'voix', trad('Commentateurs'), trad('Les voix qui racontent la course'), KEYS.voices, true);
+    if (road) box('son', 'coach', trad('Voix de l’entraînement'), trad('Les consignes, pendant une séance'), KEYS.coach, true);
     return L;
   }
 

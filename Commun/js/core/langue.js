@@ -72,10 +72,14 @@
   trad.dico = (o) => { for (const k of Object.keys(o)) dico.set(k, o[k]); tout.clear(); };
   /** L'adresse d'une page qui existe dans les deux langues : documentation.html, documentation.en.html. */
   trad.adresse = (href, l = langue) => String(href).replace(/\b(documentation|DocModelePhysioCycliste)(\.en)?\.html/, (_, n) => `${n}${l === 'en' ? '.en' : ''}.html`);
+  /** Garde la langue choisie sans rien recharger : pendant une course, elle vaut pour la page suivante. */
+  trad.garder = (l) => { if (LOCALE[l]) try { localStorage.setItem(KEY, l); } catch (e) { /* stockage refusé */ } };
+  /** La langue choisie, que la page la montre déjà ou non. */
+  trad.choisie = () => { let l = null; try { l = localStorage.getItem(KEY); } catch (e) { /* stockage refusé */ } return LOCALE[l] ? l : langue; };
   /** Garde la langue choisie et recharge la page (ou ouvre sa version dans cette langue). */
   trad.choisir = (l) => {
     if (!LOCALE[l]) return;
-    try { localStorage.setItem(KEY, l); } catch (e) { /* stockage refusé */ }
+    trad.garder(l);
     const to = trad.adresse(location.href, l);
     if (to !== location.href) location.replace(to); else location.reload();
   };

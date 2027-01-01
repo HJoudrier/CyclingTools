@@ -30,7 +30,7 @@ test('écran de course : plein écran, avec le HUD superposé', () => {
 
 test('chargeur : un seul jeu, avec steer-input.js puis hud3d.js après les écrans de jeu ; steer.js avec le moteur', () => {
   const boot = read('Commun/js/boot.js');
-  assert.match(boot, /'Commun\/js\/jeu\/steer-input\.js', 'Commun\/js\/jeu\/cam-menu\.js', 'Commun\/js\/jeu\/hud3d\.js',\n  \];/);
+  assert.match(boot, /'Commun\/js\/jeu\/steer-input\.js', 'Commun\/js\/jeu\/cam-menu\.js', 'Commun\/js\/jeu\/reglages-vue\.js', 'Commun\/js\/jeu\/menu-course\.js', 'Commun\/js\/jeu\/hud3d\.js',\n  \];/);
   assert.match(boot, /^\s*jeu3dr: \{ dir: 'VirtualRide3DRealiste', ns: 'paceyourride\.jeu3dr', scripts: ENGINE\.concat\(SHARED_UI, GAME_UI\) \}/m);
   assert.doesNotMatch(boot, /jeu2d|jeu3d\b/);
   assert.ok(boot.indexOf('engine/steer.js') > 0 && boot.indexOf('engine/steer.js') < boot.indexOf('engine/peloton.js'));
@@ -218,36 +218,34 @@ test('sensations : bord rouge et cœur au rythme de la FC, vibrations', () => {
   assert.match(CSS, /\.h3-edge\.on::after \{ animation: h3-pulse var\(--beat\)/);
   assert.match(CSS, /\.h3-heart\.beat \{ animation: h3-heart var\(--beat\)/);
   assert.match(HUD, /navigator\.vibrate\(pattern\)/);
-  assert.match(HUD, /if \(w\.id === 'vibe' && !canVibrate\(\)\) continue;/);
+  assert.match(read('Commun/js/jeu/reglages.js'), /FEEL\.filter\(\(f\) => f\.id !== 'vibe' \|\| o\.vibrate\)/);
   const f = PYR.view3d.frameMessage({ t: 1, me: { id: 'a', s: 10, v: 9, hr: 151.4, own: true }, others: [{ id: 'b', s: 12, own: true, w: 0.25 }, { id: 'c', s: 3 }] });
   assert.equal(f.riders[0].hr, 151);
   assert.equal(f.riders[1].own, 1);
   assert.equal(f.riders[2].own, undefined);
 });
 
-test('aide au pilotage : légère sur téléphone, au casque et au stick, aucune sinon, réglable dans « Affichage », et gardée', () => {
+test('aide au pilotage : légère sur téléphone, au casque et au stick, aucune sinon, réglable dans « Pilotage », et gardée', () => {
   const tg = read('Commun/js/jeu/tab-game.js');
   assert.match(tg, /G\.padSteer \|\| PYR\.steerInput\.vrOn \|\| \(PYR\.gameMobile && PYR\.gameMobile\.isPhone\(\)\) \? 'light' : 'none'/);
   assert.match(tg, /Hd\.manual\(L, dtSim, inp\.u, \{ v, kappa: k, mu, brake: [^}]*aid: T\.steerAid\(\), edge, [^}]*\}\)/);
   assert.deepEqual(PYR.handling.AIDS.map((a) => a.id), ['none', 'light', 'full']);
-  assert.match(HUD, /store\.set\('game\.steerAid', sel\.value, true\)/);
+  assert.match(read('Commun/js/jeu/reglages.js'), /set\('game\.steerAid', v\)/); assert.match(HUD, /id === 'aide' \? T\.steerAid\(\)/);
 });
 
-test('« Rester sur la route » : dans le menu, la pause et les réglages, coupée au départ ; le menu mène à la page des réglages et au menu principal', () => {
+test('« Rester sur la route » : dans le menu, la pause et les réglages, coupée au départ ; un seul menu pour la pause et les réglages, et le menu principal', () => {
   const tg = read('Commun/js/jeu/tab-game.js'), piste = read('Commun/js/jeu/hud-piste.js'), jouer = read('Jouer/jouer.js');
   assert.match(tg, /L\.guard = L\.manual && T\.roadGuard\(\)/); assert.match(read('Commun/js/core/store.js'), /roadGuard: false,/);
-  assert.equal(HUD.match(/store\.set\('game\.roadGuard'/g).length, 2); assert.match(read('VirtualRide3DRealiste/index.html'), /data-bind="game\.roadGuard"/);
-  for (const src of [HUD, piste]) for (const name of ['Tous les réglages', 'Menu principal']) assert.ok(src.includes(`'${name}'`), name);
-  assert.match(HUD, /quitTo\('reglages'\)/); assert.match(piste, /T\.quit\('reglages'\)/); assert.match(read('Commun/js/app.js'), /reglages: 'Jouer\/index\.html\?ouvre=reglages'/);
-  assert.match(jouer, /where === 'reglages' \? \(\) => open\('reglages'\)/); assert.match(jouer, /id: 'accueil', name: 'Menu principal de Wattlas'/); assert.doesNotMatch(read('Jouer/index.html'), /Quitter/);
+  assert.equal(HUD.match(/store\.set\('game\.roadGuard'/g).length, 1); assert.match(read('Commun/js/jeu/reglages.js'), /set\('game\.roadGuard', v\)/); assert.match(read('VirtualRide3DRealiste/index.html'), /data-bind="game\.roadGuard"/);
+  for (const src of [HUD, piste]) { for (const name of ['Pause et réglages', 'Menu principal', 'Valider et reprendre la course']) assert.ok(src.includes(`'${name}'`), name); assert.doesNotMatch(src, /'Tous les réglages'|Style et qualité graphique/); }
+  assert.match(jouer, /id: 'accueil', name: 'Menu principal de Wattlas'/); assert.doesNotMatch(read('Jouer/index.html'), /Quitter/);
 });
 
-test('réalité virtuelle : lancée depuis le menu (onglet Affichage), plus de bouton VR dans la vue intégrée', () => {
+test('réalité virtuelle : lancée depuis « Pause et réglages » (Affichage), plus de bouton VR dans la vue intégrée', () => {
   assert.match(read('VirtualRide3DRealiste/monde/js/bridge.js'), /m\.cmd === 'vr'/);
   const v3 = read('Commun/js/jeu/view3d.js');
   assert.match(v3, /vrSupported, enterVR,/);
-  assert.match(HUD, /'Réalité virtuelle'/);
-  assert.match(HUD, /PYR\.view3d\.enterVR\(\)/);
+  assert.match(read('Commun/js/jeu/menu-course.js'), /'Passer dans le casque', act: \(\) => \{ leave\(true\); W\(\)\.enterVR\(\); \}/);
 });
 
 test('plein écran sur téléphone : dans le menu, essai à chaque geste (HUD, vue 3D, Démarrer), écran d\'accueil sur iPhone', () => {

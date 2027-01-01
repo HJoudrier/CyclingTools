@@ -140,7 +140,7 @@ test('anglais : le moteur calcule la même course, et les nombres prennent le po
 
 test('réglages : la langue se choisit avec un drapeau, le nom écrit dans sa langue', () => {
   const src = read('Commun/js/jeu/reglages-vue.js');
-  assert.match(src, /id: 'langue', kind: 'choix', name: 'Langue · Language'[^\n]*value: trad\.langue, list: trad\.langues, dessin: flag, set: \(l\) => trad\.choisir\(l\)/);
+  assert.match(src, /id: 'langue', kind: 'choix', name: 'Langue · Language'[^\n]*value: Co \? trad\.choisie\(\) : trad\.langue, list: trad\.langues, dessin: flag, set: \(l\) => \(Co \? trad\.garder\(l\) : trad\.choisir\(l\)\)/);
   assert.deepEqual(trad.langues, [['fr', 'Français'], ['en', 'English']]);
   for (const [l] of trad.langues) assert.ok(src.includes(`    ${l}: [[`), 'un drapeau pour ' + l);
   assert.equal(JSON.parse(read('Jouer/jeu.en.webmanifest')).lang, 'en');
