@@ -177,7 +177,7 @@ Tarif de 2027 : 18 $ par million de jetons audio, 25 jetons par seconde. **Plafo
 8. **Lot 3**, qui peut passer avant les points 5 à 7 si Hugo le préfère.
 9. **Lot 4**, les encouragements à l'entraînement : choisir les voix, enregistrer, puis brancher sur la séance.
 
-**État au 1ᵉʳ janvier 2027** : tous les textes sont écrits (points 4 à 9 ; 1 362 histoires du savant). Le lot 3 est branché dans le jeu ; « les plus forts » y sont ceux qui ont le plus d'histoires. Le lot 4 aussi : voix Schedar (directeur sportif) et Sulafat (équipière), choisies à l'écoute ; `Commun/js/jeu/coach-voix.js` décide quand parler, la vue 3D choisit la phrase. Sans capteur de cadence en course, les conseils de cadence ne sont dits que si la séance en prescrit une.
+**État au 1ᵉʳ janvier 2027** : tous les textes sont écrits (points 4 à 9 ; 1 362 histoires du savant). Le lot 3 est branché dans le jeu ; « les plus forts » y sont ceux qui ont le plus d'histoires. Le lot 4 aussi : voix Schedar (directeur sportif) et Sulafat (équipière), choisies à l'écoute ; `Commun/js/jeu/coach-voix.js` décide quand parler, la vue 3D choisit la phrase. Dépensé pour le savant, les coureurs et l'entraînement : environ 18,5 $ (environ 21 $ depuis le début, sans compter la réécoute). Sans capteur de cadence en course, les conseils de cadence ne sont dits que si la séance en prescrit une.
 
 Chaque étape de cet ordre est livrée seule, enregistrée et testée : on peut s'arrêter après n'importe laquelle.
 
