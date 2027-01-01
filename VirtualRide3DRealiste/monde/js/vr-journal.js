@@ -1,12 +1,12 @@
 /* Virtual Ride 3D Réaliste — journal du passage en VR (js/vr.js). Dans un casque, un défaut ne montre que du noir : ce journal garde, dans le navigateur,
    chaque étape franchie, au moment où elle l'est ; il se lit ensuite sur casque.html, même si l'onglet s'est figé. Rien n'est envoyé. */
-export const KEY = 'pyr.casque.journal';
+export const KEY = 'pyr.casque.journal.2';      // 2 : depuis le contrôle du tampon ; les échecs d'avant ne comptent plus
 const store = () => { try { return globalThis.localStorage || null; } catch (e) { return null; } };
 
 export function readJournal() { try { return JSON.parse(store().getItem(KEY)); } catch (e) { return null; } }
 
 /** Le passage précédent a-t-il commencé à dessiner sans jamais tenir ? Le suivant se fait en mode prudent ; et on y reste s'il a marché ainsi. */
-export const needSafe = (j) => !!j && (!!j.safe || ((j.drawn || 0) > 0 && !j.ok));
+export const needSafe = (j) => !!j && (!!j.safe || ((j.drawn || 0) > 0 && (!j.ok || !!j.gl)));
 
 export class Journal {
   constructor(info) { this.t0 = performance.now(); this.data = Object.assign({ date: new Date().toISOString(), steps: [], frames: 0, noPose: 0, drawn: 0, ok: false }, info); }
@@ -25,6 +25,7 @@ export function journalText(j) {
   if (j.size) L.push(`Taille : ${j.size}`);
   if (j.pixel) L.push(`Couleur moyenne lue au centre : ${j.pixel}`);
   if (j.gl) L.push(`Erreurs WebGL : ${j.gl}`);
+  if (j.bad) L.push(`Passes refusées : ${j.bad}`);
   if (j.err) L.push(`Erreur : ${j.err}`);
   return L.join('\n');
 }

@@ -154,7 +154,7 @@ async function headset(o, run) {
   const { VRView } = await imp('vr.js'), keep = ['navigator', 'XRWebGLLayer'].map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]);
   const s = Object.assign(new EventTarget(), { ended: 0, q: [], inputSources: [], updateRenderState() {}, requestReferenceSpace: async () => new EventTarget(), requestAnimationFrame(f) { this.q.push(f); }, async end() { this.ended++; this.dispatchEvent(new Event('end')); } });
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { xr: { isSessionSupported: async () => true, requestSession: async () => s } } });
-  Object.defineProperty(globalThis, 'XRWebGLLayer', { configurable: true, value: class { constructor() { Object.assign(this, { framebuffer: {}, framebufferWidth: 20, framebufferHeight: 10 }); } getViewport() { return { x: 0, y: 0, width: 10, height: 10 }; } } });
+  Object.defineProperty(globalThis, 'XRWebGLLayer', { configurable: true, writable: true, value: class { constructor() { Object.assign(this, { framebuffer: {}, framebufferWidth: 20, framebufferHeight: 10 }); } getViewport() { return { x: 0, y: 0, width: 10, height: 10 }; } } });
   try {
     const said = [], app = { ready: true, sound: { hush() {} }, toast: (t) => said.push(t), step() {}, driver: null };
     app.engine = { Q: { lite: 1, vrPx: 1e6 }, setStereo() {}, renderer: { setRenderTargetFramebuffer() {} }, gl: { lost: false, isContextLost() { return this.lost; }, makeXRCompatible: async () => o.compat && o.compat(app) } };
@@ -217,4 +217,17 @@ test('casque : le journal dit jusqu\'où le passage en VR est allé ; après un 
   assert.equal(needSafe({ frames: 400, drawn: 300, ok: true, safe: true }), true, 'le mode prudent qui marche est gardé');
   assert.match(journalText({ steps: [['demande', 0], ['session', 1200]], frames: 3, drawn: 1, err: 'panne' }), /session.*1,2 s[\s\S]*panne/);
   await headset({}, async ({ V, s, frame }) => { await V.enter(); frame(100); assert.equal(V.log.data.frames, 1); assert.ok(s.q.length); V.exit(); assert.ok(V.log.data.steps.some(([n]) => n === 'fin')); });
+});
+
+test('casque : le tampon est demandé avec alpha ; refusé, le suivant est essayé ; tous refusés, on ressort avec la raison', async () => {
+  const { LAYERS } = await imp('vr.js');
+  for (const o of LAYERS) assert.notEqual(o.alpha, false);
+  for (const good of [0, 1, 9]) await headset({}, async ({ V, s, app, said, frame }) => {
+    let made = -1, bound = null; const L = globalThis.XRWebGLLayer;
+    globalThis.XRWebGLLayer = class extends L { constructor(a, b, o) { super(); this.framebuffer = { n: ++made }; assert.equal(o, LAYERS[made]); } };
+    app.engine.renderer.resetState = () => {};
+    Object.assign(app.engine.gl, { FRAMEBUFFER_COMPLETE: 1, getError: () => 0, bindFramebuffer(t, f) { bound = f; }, checkFramebufferStatus: () => (bound.n === good ? 1 : 2), disable() {}, colorMask() {}, clearColor() {}, clear() {}, readPixels: (a, b, c, d, e, f, px) => { px[2] = bound.n === good ? 133 : 0; } });
+    await V.enter(); for (let i = 0; i < 6 && s.q.length && V.on; i++) frame(100 + i * 14);
+    if (good < LAYERS.length) { assert.equal(V.on, true); assert.equal(V.layerN, good); assert.equal(V.sure, true); } else { assert.equal(V.on, false); assert.match(said.join(), /refuse l'image/); }
+  });
 });
