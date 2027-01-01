@@ -3,7 +3,7 @@ N'enregistre que ce qui manque et retire les fichiers dont la réplique n'existe
 --langue en : les voix anglaises (commentaires/en/, sons/voix/en/) ; --sortie : écrit dans un autre dossier (reprise sans rien repayer, à recopier ensuite) ; --budget : s'arrête à ce montant estimé, en dollars.
 
 Il faut Node, ffmpeg, « pip install numpy » et un projet Google Cloud payant avec l'API aiplatform.googleapis.com. Le jeton d'accès (gcloud auth print-access-token)
-est lu dans la variable GOOGLE_JETON ; sans elle, l'appel part sans jeton (un proxy peut l'ajouter). Compter 5 à 6 $ pour tout refaire, reprises comprises.
+est lu dans la variable GOOGLE_JETON ; sans elle, l'appel part sans jeton (un proxy peut l'ajouter). Compter 20 à 30 $ par langue pour tout refaire, réécoute non comprise (relevé en janvier 2027).
 
     python3 tools/voix.py --projet <identifiant du projet> [--langue en]
 """
