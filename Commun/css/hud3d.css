@@ -347,18 +347,10 @@ body[data-h3-off~="time"] .h3-w-time, body[data-h3-off~="point"] .h3-w-point, bo
 body[data-hud="overlay"] dialog.modal { --surface: #1d1830; --surface-2: #2b2445; --border: rgba(255, 255, 255, .14); --border-strong: rgba(255, 255, 255, .3); --ink: #fff; --ink-2: #dcd8ea; --muted: #b5aecb; --accent: #ff6a1a; --accent-ink: #181428; --danger: #ff8d7a; border-radius: 18px; font-family: 'Sofia Sans', system-ui, sans-serif; font-size: 16px; }
 body[data-hud="overlay"] dialog.modal h3 { font-family: Anybody, system-ui, sans-serif; font-stretch: 120%; font-weight: 850; font-size: 26px; line-height: 1.05; }
 body[data-hud="overlay"] dialog.modal .btn { font-family: inherit; font-size: 16px; font-weight: 700; min-height: 44px; padding: 8px 16px; border-radius: 11px; }
-dialog.modal.h3-menu { width: min(720px, calc(100vw - 32px)); }
-.h3-menu .h3-tabs { margin: 0 0 12px; }
-.h3-gfx { margin-bottom: 10px; }
-.h3-garde { display: block; margin-top: 8px; }
-.h3-menu-body { min-height: 180px; }
-.h3-menu .h3-pane[hidden] { display: none; }
-.h3-menu .h3-pane-profile .bottom-view { display: flex; }
-.h3-menu .h3-pane-profile .chart-box { flex: none; height: min(300px, 45vh); }
-.h3-menu .h3-keys { margin-top: 12px; }
-.h3-menu .h3-display label { display: block; margin: 4px 0; }
-.h3-menu .h3-padkeys h4 { margin: 12px 0 2px; font-size: 13px; }
-.h3-menu .h3-aid { width: auto; max-width: 100%; margin-left: 6px; }
-.h3-menu .h3-feel-head { margin: 14px 0 4px; font-size: 13px; }
-.h3-menu .h3-vr-go { margin-top: 4px; }
-.h3-menu .h3-vr-none { margin: 4px 0 0; }
+/* « Pause et réglages » (menu-course.js ; sa fenêtre et ses lignes : reglages.css) : ce que la route y ajoute */
+.menu-course { --surface: #1d1830; --surface-2: #2b2445; --border: rgba(255, 255, 255, .14); --border-strong: rgba(255, 255, 255, .3); --ink: #fff; --ink-2: #dcd8ea; --muted: #b5aecb; --accent: #ff6a1a; --accent-ink: #181428; --danger: #ff8d7a; }
+.menu-course .h3-pane-profile .bottom-view { display: flex; }
+.menu-course .h3-pane-profile .chart-box { flex: none; height: min(300px, 45vh); }
+.menu-course .h3-pane .hint { font-size: 15px; }
+.menu-course .h3-keys { margin-top: 12px; font-size: 14px; }
+.menu-course .h3-padkeys h4 { margin: 12px 0 2px; font-size: 15px; }

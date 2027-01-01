@@ -1135,14 +1135,14 @@
         hold, paused: G.ready && !G.running && !G.finished && !G.counting };
     },
 
-    /** Le joueur choisit la vitesse du temps : elle s'applique tout de suite, même pendant un ralenti ou une pause. */
-    setSpeed(n) {
+    /** Le joueur choisit la vitesse du temps : elle s'applique tout de suite, même pendant un ralenti ou une pause (still : sans relancer la course). */
+    setSpeed(n, still) {
       if (T.speedState().fixed || !Sd.SPEEDS.includes(n)) return;
       G.scaleBeforeSteer = 0;
       store.set('game.timeScale', n, true);
       PYR.app.refreshBindings();
       T.resumeSpeed();
-      if (T.speedState().paused && G.st && G.st.t > 0) T.togglePause();
+      if (!still && T.speedState().paused && G.st && G.st.t > 0) T.togglePause();
     },
 
     /** Fin du ralenti et de la pause minutée : la vitesse choisie reprend. */

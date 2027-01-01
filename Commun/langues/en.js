@@ -2166,6 +2166,8 @@ trad.dico({
   'La 3D n\'est pas disponible dans ce navigateur : tu peux quand même choisir le matériel avec les flèches.': '3D is not available in this browser: you can still choose the equipment with the arrows.',
 
   // Commun/js/jeu/hud-piste.js
+  'Tous les réglages du jeu, sans quitter la course': 'All the game’s settings, without leaving the race',
+  'Valider et reprendre la course': 'Confirm and resume the race',
   'À l’abri, dans la roue de celui de devant': 'Sheltered, on the wheel of the rider in front',
   'Par l’extérieur, jusqu’aux premières places': 'Around the outside, up to the first places',
   'Un effort violent, puis tenir pour prendre un tour': 'A violent effort, then hold it to gain a lap',
@@ -2209,9 +2211,6 @@ trad.dico({
   'Casque VR': 'VR headset',
   'Quitter le plein écran': 'Exit full screen',
   'Plein écran': 'Full screen',
-  'Style et qualité graphique': 'Style and graphics quality',
-  'Tous les réglages': 'All settings',
-  'La page des réglages du jeu ; la course s’arrête': 'The game settings page; the race stops',
   'Menu principal': 'Main menu',
   '« Ta course » : épreuve, coureur, adversaires ; la course s’arrête': '“Your race”: event, rider, opponents; the race stops',
   'Reprendre la course': 'Resume the race',
@@ -2242,6 +2241,7 @@ trad.dico({
   'Résultat': 'Result',
 
   // Commun/js/jeu/hud3d.js
+  'Réglages (la course continue)': 'Settings (the race goes on)',
   'Remonter vite aux premières places, par l\'extérieur du groupe (exposé au vent), puis rester dans les roues': 'Move up quickly to the front places, around the outside of the group (exposed to the wind), then stay on the wheels',
   'Attaquer : une accélération, puis un effort tenu une minute (jusqu\'au sommet dans une côte classée)': 'Attack: an acceleration, then an effort held for a minute (to the summit on a categorised climb)',
   'Rester aux premières places et sauter dans la roue de ceux qui attaquent': 'Stay in the front places and jump on the wheel of anyone who attacks',
@@ -2339,7 +2339,6 @@ trad.dico({
   'L’aide freine pour le virage': 'The assist is braking for the corner',
   'Étape · {0} {1}': 'Stage · {0} {1}',
   'tête': 'front',
-  'Menu (la course continue)': 'Menu (the race goes on)',
   '{0} km parcourus, {1} km avant l\'arrivée · {2} de course': '{0} km covered, {1} km to the finish · {2} of racing',
   '{0}ᵉ sur {1}': 'Position {0} of {1}',
   'Niveau Arcade : l\'effort, l\'endurance (glycogène) et l\'effort court (W′) ; ni chaleur, ni hydratation. Au-dessus de ta courbe de puissance record, le W′ se vide plus vite et se recharge moins vite : 2 fois à 5 % de dépassement, 4 fois à 10 %, 5 fois au plus.': 'Arcade level: effort, endurance (glycogen) and short effort (W′); no heat, no hydration. Above your record power curve, W′ drains faster and recharges more slowly: 2 times at 5% over, 4 times at 10%, 5 times at most.',
@@ -2368,12 +2367,6 @@ trad.dico({
   'Manette': 'Gamepad',
   'Stick gauche : tourner · gâchette gauche : freiner · gâchette droite : puissance · B maintenu : dans la roue · stick droit ↑ ↓ : consigne ·': 'Left stick: steer · left trigger: brake · right trigger: power · hold B: on the wheel · right stick ↑ ↓: target ·',
   'Aide au pilotage': 'Steering assist',
-  'Aide au pilotage (trajectoire manuelle)': 'Steering assist (manual line)',
-  'Rester sur la route : freine tout seul avant un virage pris trop vite, et garde le vélo sur la chaussée': 'Stay on the road: brakes by itself before a corner taken too fast, and keeps the bike on the road',
-  '🥽 Passer dans le casque': '🥽 Switch to the headset',
-  'Aucun casque de réalité virtuelle prêt. Sur ordinateur, choisis « Avec casque VR » avant de lancer la partie (écran de jeu, Réglages, Affichage) ; sinon, ouvre Wattlas dans le navigateur du casque (Meta Quest, par exemple).': 'No virtual reality headset ready. On a computer, choose “With VR headset” before starting the game (game screen, Settings, Display); otherwise, open Wattlas in the headset’s browser (Meta Quest, for example).',
-  'Les éléments affichés par-dessus la vue 3D. La touche H masque ou affiche tout le HUD.': 'The elements shown over the 3D view. The H key hides or shows the whole HUD.',
-  'Réalité virtuelle': 'Virtual reality',
   'maintiens': 'hold',
   'touche F': 'key F',
   '← Écran de jeu': '← Game screen',
@@ -2526,6 +2519,21 @@ trad.dico({
   '— course terminée': '— race over',
   '— course en cours': '— race in progress',
 
+  // Commun/js/jeu/menu-course.js
+  'Monde 3D': '3D world',
+  'Mesurer la carte graphique': 'Measure the graphics card',
+  '30 s environ. Touche le résultat pour revenir ici.': 'About 30 s. Tap the result to come back here.',
+  'Mesurer': 'Measure',
+  'Paysage réel': 'Real landscape',
+  '© contributeurs OpenStreetMap (ODbL), Overture Maps.': '© OpenStreetMap contributors (ODbL), Overture Maps.',
+  'Casque prêt': 'Headset ready',
+  'La course continue dans le casque': 'The race goes on in the headset',
+  'Passer dans le casque': 'Switch to the headset',
+  'Fermer (Échap)': 'Close (Esc)',
+  'Vues du menu': 'Menu views',
+  'Le monde 3D se recharge : la course reprend dès qu’il est prêt.': 'The 3D world is reloading: the race resumes as soon as it is ready.',
+  'Casque prêt : ouvre « Pause et réglages », puis touche « Passer dans le casque ».': 'Headset ready: open “Pause and settings”, then tap “Switch to the headset”.',
+
   // Commun/js/jeu/partie.js
   'Animé': 'Anime',
   'Réaliste': 'Realistic',
@@ -2613,6 +2621,9 @@ trad.dico({
   'Caméra indisponible (il faut une page en https).': 'Camera unavailable (an https page is required).',
 
   // Commun/js/jeu/reglages-vue.js
+  'Le monde se recharge avec le moteur du casque ; ensuite, « Passer dans le casque » est ici.': 'The world reloads with the headset’s engine; then “Switch to the headset” is here.',
+  'Elle change une fois la course quittée': 'It changes once you leave the race',
+  'Casque et langue': 'Headset and language',
   'Données': 'Data',
   'Sans les barres du navigateur': 'Without the browser’s bars',
   'Sans casque': 'Without headset',
@@ -2666,6 +2677,8 @@ trad.dico({
   'Sur cet appareil': 'On this device',
 
   // Commun/js/jeu/reglages.js
+  'Voix de l’entraînement': 'Training voice',
+  'Les consignes, pendant une séance': 'The instructions, during a workout',
   'Cœur': 'Heart',
   'Fréquence cardiaque': 'Heart rate',
   'Abri': 'Shelter',

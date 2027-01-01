@@ -37,6 +37,8 @@
   let winPlays = false;     // le son sort de la fenêtre à part : le cadre se tait, sinon tout s'entendrait en double
   const status = new Map(); // fenêtre → dernier état annoncé ('building', 'ready', 'error')
   let cam = null;           // les caméras de la vue de la page, celle qu'elle montre, l'angle verrouillé ou non (cam-menu.js)
+  let world = {};           // ce que la vue dit d'elle : la carte graphique se mesure (bench), le paysage est réel (real)
+  let loading = false;      // la vue de la page se recharge : ce que disait l'ancienne ne compte plus
   let vrOk = false;         // la vue de la page a un casque de réalité virtuelle (WebXR)
 
   function readSound() { try { return localStorage.getItem(SOUND_KEY) !== '1'; } catch (e) { return true; } }
@@ -243,7 +245,7 @@
     if (!src) return;
     if (m.type === 'hello') {
       // une vue qui s'ouvre (ou se recharge) : le parcours, puis la dernière image
-      if (PYR.hud3d) PYR.hud3d.worldSettings(false);   // rechargée depuis ses réglages : le HUD revient
+      if (frameEl && src === frameEl.contentWindow) { loading = false; status.delete(src); }
       if (last && last.course) {
         courseRef = last.course;
         courseMsg = courseMessage(last.course, last.cps, last.feed, last.me);
@@ -253,8 +255,9 @@
       }
       sendSound(src);
     } else if (m.type === 'status') {
+      if (loading && frameEl && src === frameEl.contentWindow) return;
       status.set(src, String(m.state || ''));
-      if (frameEl && src === frameEl.contentWindow) { vrOk = !!m.vr; cam = PYR.camMenu ? PYR.camMenu.read(m) : null; if (PYR.hud3d && PYR.hud3d.cam) PYR.hud3d.cam(); }
+      if (frameEl && src === frameEl.contentWindow) { vrOk = !!m.vr; world = { bench: !!m.bench, real: !!m.real }; cam = PYR.camMenu ? PYR.camMenu.read(m) : null; if (PYR.hud3d && PYR.hud3d.cam) PYR.hud3d.cam(); }
       if (m.state === 'error' && film) film.message({ on: false });
       if (m.state === 'error' && m.text) D.toast(trad`Vue 3D : ${String(m.text).slice(0, 160)}`, 'error');
       if (src === win && !!m.playing !== winPlays) { winPlays = !!m.playing; if (frameEl) sendSound(frameEl.contentWindow); }
@@ -265,7 +268,7 @@
     } else if (m.type === 'film') {
       if (frameEl && src === frameEl.contentWindow && film) film.message(m);
     } else if (m.type === 'settings') {
-      if (!m.open && PYR.hud3d) PYR.hud3d.worldSettings(false);
+      if (!m.open && PYR.hud3d) PYR.hud3d.benchDone();      // la mesure de la carte graphique est lue : retour au menu
     } else if (m.type === 'key') {
       // touches pressées dans la vue : elles pilotent le jeu comme si la page avait le focus
       if (!PYR.tabGame || typeof m.key !== 'string' || m.key.length > 20) return;
@@ -351,16 +354,23 @@
   /** La vue 3D de la page est-elle construite et prête ('ready') ? Faux tant qu'elle se construit ; vrai aussi si elle a échoué (rien à attendre). */
   function isReady() {
     if (!on() || !frameEl || !frameEl.contentWindow) return true;
-    const s = status.get(frameEl.contentWindow);
+    const s = loading ? '' : status.get(frameEl.contentWindow);
     return s === 'ready' || s === 'error';
+  }
+
+  /** Recharge le monde : le style, la qualité et le moteur du casque sont lus au chargement. La course, elle, ne bouge pas : la vue redemande le parcours en arrivant. */
+  function reload() {
+    vrOk = false; world = {};
+    if (frameEl) { loading = true; status.delete(frameEl.contentWindow); frameEl.contentWindow.location.replace(urlOf(false)); }
+    if (win && !win.closed) { status.delete(win); win.location.replace(urlOf(true)); }
   }
 
   /** La vue 3D couvre-t-elle toute la carte ? Ce qui est dessous n'a alors pas à être redessiné. */
   const covers = () => !!frameEl && !frameEl.hidden;
 
-  /** Casque de réalité virtuelle : la vue de la page en a-t-elle un (WebXR), et l'y faire passer (Course 3D : menu, onglet Affichage). */
+  /** Casque de réalité virtuelle : la vue de la page en a-t-elle un (WebXR), et l'y faire passer (« Pause et réglages », Affichage). */
   const vrSupported = () => vrOk && on() && stage;
   function enterVR() { if (frameEl && frameEl.contentWindow) post(frameEl.contentWindow, { type: 'cmd', cmd: 'vr' }); }
 
-  PYR.view3d = { isReady, covers, vrSupported, enterVR, V, urlOf, courseKey, courseMessage, ambianceOf, surfaceKind, surfacesOf, frameMessage, envAt, publish, toggleSound, setStage, openWindow, command, film, get cam() { return cam; }, get sound() { return sound; }, get on() { return on(); } };
+  PYR.view3d = { isReady, reload, covers, vrSupported, enterVR, V, urlOf, courseKey, courseMessage, ambianceOf, surfaceKind, surfacesOf, frameMessage, envAt, publish, toggleSound, setStage, openWindow, command, film, get cam() { return cam; }, get world() { return world; }, get sound() { return sound; }, get on() { return on(); } };
 })(globalThis.PYR = globalThis.PYR || {});

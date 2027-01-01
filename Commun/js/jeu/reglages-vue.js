@@ -1,8 +1,8 @@
 /* author : Hugo Joudrier-Faure */
-/* Wattlas — les réglages du jeu à l'écran : tout ce que règlent les menus de la course se règle aussi ici, avant de partir (reglages.js : une seule valeur pour les deux).
+/* Wattlas — les réglages du jeu à l'écran, les mêmes avant la course et pendant (reglages.js : une seule valeur pour les deux).
  * Six vues : Affichage (casque VR, langue, plein écran, style, qualité, caméra, éléments à l'écran), Pilotage, Temps, Son, Partie, propre à chaque page, et Données (la place prise sur
  * cet appareil, core/stockage.js ; le cloud : relier Dropbox, mettre à jour, quitter), la même partout. Commun à l'écran de jeu
- * (Jouer/jouer-reglages.js) et à la fenêtre qu'ouvre l'engrenage des autres pages (Commun/js/roue.js). */
+ * (Jouer/jouer-reglages.js), à la fenêtre qu'ouvre l'engrenage des autres pages (Commun/js/roue.js) et au menu de la course (menu-course.js), qui n'a pas les deux dernières. */
 (function (PYR) {
   'use strict';
 
@@ -26,10 +26,11 @@
   const PHONE = '(max-width: 900px), (max-width: 950px) and (max-height: 520px) and (orientation: landscape)';       // le même écran de téléphone que dans la course (hud-piste.js)
   const is = (q) => !!(window.matchMedia && window.matchMedia(q).matches);
 
-  /** x : p() (la partie), set(patch) (la change), vrOk() (faux : aucun casque), render(), tell(texte) (un refus à dire), back() (facultatif : l'adresse où revenir une fois Dropbox relié). */
+  /** x : p() (la partie), set(patch) (la change), vrOk() (faux : aucun casque), render(), tell(texte) (un refus à dire), back() (facultatif : l'adresse où revenir une fois Dropbox relié).
+   *  course (pendant la course seulement, menu-course.js) : { keep(id) : ce réglage a-t-il un sens ici ?, now(id) : sa valeur du moment si elle n'est pas celle retenue, did(id, ...valeurs) : l'appliquer aussitôt, more() : lignes en plus }. */
   PYR.reglagesVue = function (x) {
     /** Le plein écran (core/plein.js), quand le navigateur l'a (pas Safari sur iPhone). Échap ou le système le quittent aussi : la ligne suit, et un appui part de l'état réel. */
-    const F = PYR.plein;
+    const F = PYR.plein, Co = x.course;
     const full = () => (F && F.ok() ? [{ sec: 'affichage', id: 'plein', kind: 'oui', name: trad('Plein écran'), say: trad('Sans les barres du navigateur'), value: F.on(), set: () => (F.on() ? F.exit() : F.enter()) }] : []);
     if (F) F.listen(() => { for (const e of D.$$('.reg[data-o="plein"]')) e.setAttribute('aria-checked', String(F.on())); });
     /** Ce qui vient de la partie, le casque et le style, et entre les deux le plein écran. */
@@ -37,13 +38,22 @@
       const no = x.vrOk() === false, p = x.p(), style = P.STYLES[p.style].name;
       return [
         { sec: 'affichage', id: 'vr', kind: 'choix', name: trad('Casque VR'), value: !!p.vr, off: (v) => v && no && !p.vr, list: [[false, trad('Sans casque')], [true, trad('Avec casque VR')]], set: (v) => x.set({ vr: v }),
-          say: no ? trad('Aucun casque ici. Ouvre Wattlas dans le navigateur de ton casque (Meta Quest, par exemple).') : p.vr ? trad`En style ${style}, en vue cycliste ou en poursuite. Au départ, touche « Mettre le casque ».` : trad('La course se joue sur cet écran.') },
+          say: no ? trad('Aucun casque ici. Ouvre Wattlas dans le navigateur de ton casque (Meta Quest, par exemple).') : Co ? trad('Le monde se recharge avec le moteur du casque ; ensuite, « Passer dans le casque » est ici.') : p.vr ? trad`En style ${style}, en vue cycliste ou en poursuite. Au départ, touche « Mettre le casque ».` : trad('La course se joue sur cet écran.') },
         // son nom dans les deux langues, pour qui ne lit pas celle de la page ; la page se recharge
-        { sec: 'affichage', id: 'langue', kind: 'choix', name: 'Langue · Language', say: '', value: trad.langue, list: trad.langues, dessin: flag, set: (l) => trad.choisir(l) },
+        { sec: 'affichage', id: 'langue', kind: 'choix', name: 'Langue · Language', say: Co ? trad('Elle change une fois la course quittée') : '', value: Co ? trad.choisie() : trad.langue, list: trad.langues, dessin: flag, set: (l) => (Co ? trad.garder(l) : trad.choisir(l)) },
         ...full(),
         { sec: 'affichage', id: 'style', kind: 'choix', name: 'Style', say: '', value: p.style, list: Object.keys(P.STYLES).map((k) => [k, P.STYLES[k].name]), set: (v) => x.set({ style: v }) }];
     }
-    const all = () => own().concat(R.list({ piste: !!x.p().piste, phone: is(PHONE), touch: is('(pointer: coarse)'), vibrate: typeof navigator.vibrate === 'function', trainer: x.p().source === 'trainer' }));
+    const base = () => own().concat(R.list({ piste: !!x.p().piste, phone: is(PHONE), touch: is('(pointer: coarse)'), vibrate: typeof navigator.vibrate === 'function', trainer: x.p().source === 'trainer' }));
+    /** Pendant la course : seulement ce qui y a un sens, à sa valeur du moment ; ce qu'on change s'applique aussitôt. Un titre sans rien dessous s'en va. */
+    function race() {
+      // le casque et la langue se changent rarement en course : ils passent à la fin d'Affichage
+      const b = base(), late = (it) => it.id === 'vr' || it.id === 'langue';
+      const l = b.filter((it) => !late(it)).concat(Co.more(), { sec: 'affichage', head: trad('Casque et langue') }, b.filter(late)).filter((it) => it.head || Co.keep(it.id));
+      for (const it of l) if (it.set) { const v = Co.now(it.id), set = it.set; if (v !== undefined) it.value = v; it.set = (...a) => { set(...a); Co.did(it.id, ...a); }; }
+      return l.filter((it, i) => { if (!it.head) return true; const rest = l.slice(i + 1).filter((o) => o.sec === it.sec); return rest.length > 0 && !rest[0].head; });
+    }
+    const all = () => (Co ? race() : base());
 
     /* ---------- Données, sur cet appareil (core/stockage.js) ---------- */
 
@@ -127,13 +137,13 @@
 
     /** Les réglages d'une vue, et les vues qui en ont (« Partie » et « Données » toujours) : { sub (celle à montrer), views, list }. */
     function view(want) {
-      const l = all(), views = VIEWS.filter(([id]) => id === 'partie' || id === 'donnees' || l.some((it) => it.sec === id)), sub = views.some(([id]) => id === want) ? want : 'affichage';
+      const l = all(), views = VIEWS.filter(([id]) => (!Co && (id === 'partie' || id === 'donnees')) || l.some((it) => it.sec === id)), sub = views.some(([id]) => id === want) ? want : 'affichage';
       if (sub === 'donnees') measure();
       return { sub, views, list: sub === 'donnees' ? [...project(), { head: trad('Sur cet appareil') }, ...device(), { head: 'Cloud' }, ...dropbox()] : l.filter((it) => it.sec === sub) };
     }
 
-    /** Ce que porte le bouton d'une vue : son icône (un décor, le nom reste écrit et lu) et son nom. */
-    const tab = (id, name) => [D.svg('svg', { viewBox: '0 0 24 24', class: 'ico', 'aria-hidden': 'true' }, ICONS[id].map((d) => D.svg('path', { d }))), h('span', null, name)];
+    /** Ce que porte le bouton d'une vue : son icône (un décor, le nom reste écrit et lu) et son nom ; ico : celle d'une vue du menu de la course. */
+    const tab = (id, name, ico) => [D.svg('svg', { viewBox: '0 0 24 24', class: 'ico', 'aria-hidden': 'true' }, (ico || ICONS[id]).map((d) => D.svg('path', { d }))), h('span', null, name)];
 
     /** Clavier et manette : ↑ ↓ d'un réglage à l'autre, ← → dans ses pastilles, sinon d'une vue à l'autre. */
     function move(box, dx, dy, act) {

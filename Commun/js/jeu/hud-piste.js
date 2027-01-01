@@ -20,7 +20,7 @@
     menu: ['M4 6h16', 'M4 12h16', 'M4 18h16'], fast: ['M4 6l7 6-7 6z', 'M13 6l7 6-7 6z'], pause: ['M8 5v14', 'M16 5v14'], minus: ['M5 12h14'], plus: ['M5 12h14', 'M12 5v14'], left: ['M15 6l-6 6 6 6'], right: ['M9 6l6 6-6 6'],
     heart: ['M12 21s-7.5-4.6-9.5-9.3C1 8 3.4 4.5 7 4.5c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.6 0 6 3.5 4.5 7.2C19.5 16.4 12 21 12 21z'], bolt: ['M13 2 4 14h7l-1 8 9-12h-7z'], speed: ['M5.6 18.4a9 9 0 1 1 12.8 0', 'M12 13l4-4'], tour: ['M20 12a8 8 0 1 1-3-6.2', 'M20 3v4h-4'], flag: ['M5 21V4', 'M5 4h12l-3 4 3 4H5'], line: ['M4 16c0-7 4-10 8-10s8 3 8 10', 'M8 16c0-4 2-6 4-6s4 2 4 6'],
     tilt: ['M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z', 'M3 9l2 3-2 3', 'M21 9l-2 3 2 3'], son: ['M4 9v6h4l5 4V5L8 9z', 'M16 9a4 4 0 0 1 0 6', 'M18.5 6.5a8 8 0 0 1 0 11'], muet: ['M4 9v6h4l5 4V5L8 9z', 'M17 10l4 4', 'M21 10l-4 4'],
-    vr: ['M3 8h18v9h-6l-2-3h-2l-2 3H3z'], reg: ['M4 7h9M17 7h3M4 17h3M11 17h9', 'M15 5a2 2 0 1 0 0 4 2 2 0 1 0 0-4', 'M9 15a2 2 0 1 0 0 4 2 2 0 1 0 0-4'], full: ['M4 9V4h5', 'M20 9V4h-5', 'M4 15v5h5', 'M20 15v5h-5'], again: ['M20 12a8 8 0 1 1-3-6.2', 'M20 3v4h-4'], gear: ['M12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6', 'M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1'], home: ['M4 11l8-7 8 7', 'M6 9.5V20h12V9.5'],
+    vr: ['M3 8h18v9h-6l-2-3h-2l-2 3H3z'], reg: ['M4 7h9M17 7h3M4 17h3M11 17h9', 'M15 5a2 2 0 1 0 0 4 2 2 0 1 0 0-4', 'M9 15a2 2 0 1 0 0 4 2 2 0 1 0 0-4'], full: ['M4 9V4h5', 'M20 9V4h-5', 'M4 15v5h5', 'M20 15v5h-5'], home: ['M4 11l8-7 8 7', 'M6 9.5V20h12V9.5'],
     rotate: ['M4 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z', 'M16 3a5 5 0 0 1 5 5', 'M19 8l2 0 0-2'], roue: ['M3 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0', 'M15 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0', 'M6 12l6-5 6 5'], remonter: ['M6 13l6-6 6 6', 'M6 19l6-6 6 6'], rouler: ['M4 12h12', 'm11 6 6 6-6 6', 'M21 4v16'],
   };
   /** Actions proposées : dans piste-tactique.js (MODES), avec leur touche et ce qu'elles font. */
@@ -159,8 +159,7 @@
     box.append(row(W.sound ? 'son' : 'muet', trad('Son'), tag(W.sound ? trad('Oui') : trad('Non'), W.sound), () => { W.toggleSound(); renderMenu(); }));
     if (W.vrSupported()) box.append(row('vr', trad('Casque VR'), null, go(W.enterVR)));
     if (PYR.plein.ok()) box.append(row('full', PYR.plein.on() ? trad('Quitter le plein écran') : trad('Plein écran'), null, go(() => { if (PYR.plein.on()) PYR.plein.exit(); else PYR.plein.enter().then((ok) => { if (ok && S.phone) PYR.plein.lock(); }); })));
-    box.append(row('reg', trad('Style et qualité graphique'), null, go(() => H.worldSettings(true))), row('again', trad('Recommencer'), null, go(T.restart)), 
-      row('gear', trad('Tous les réglages'), null, go(() => T.quit('reglages')), trad('La page des réglages du jeu ; la course s’arrête')), row('home', trad('Menu principal'), null, go(() => T.quit()), trad('« Ta course » : épreuve, coureur, adversaires ; la course s’arrête')));
+    box.append(row('reg', trad('Pause et réglages'), kbd(trad('Échap')), go(() => H.menu()), trad('Tous les réglages du jeu, sans quitter la course')), row('home', trad('Menu principal'), null, go(() => T.quit()), trad('« Ta course » : épreuve, coureur, adversaires ; la course s’arrête')));
   }
   function buildTime() {
     const box = D.clear(E.pops.time), s = T.speed();
@@ -279,12 +278,21 @@
 
   function autoFull() { if (!S.phone || S.full || PYR.plein.on()) return; PYR.plein.enter().then((ok) => { if (ok) { S.full = true; PYR.plein.lock(); } }); }
   H.gesture = () => { autoFull(); if (S.phone) PYR.steerInput.wakeTilt(); };
-  H.worldSettings = function (on) { document.body.toggleAttribute('data-h3-monde', on); PYR.view3d.command('settings', { on }); if (on) T.hold(true); };
+  /** « Pause et réglages » : menu-course.js, le même que sur la route. */
+  const M = PYR.menuCourse({
+    part: () => ({ piste: T.part0().piste, source: T.part0().source }),
+    keep: (id) => !(id === 'vitesse' || id === 'ralentir') || T.part0().source !== 'trainer', now: () => undefined,
+    did(id, v) { if (id === 'vitesse') T.setSpeed(v, true); else if (id === 'ralentir') T.setCalm(v); H.update(true); },
+    title: () => trad('Pause et réglages'), main: () => trad('Valider et reprendre la course'), panes: () => [], onTab() {}, onOpen() {}, onClose() { H.update(true); },
+    links: () => [[trad('Recommencer'), () => { T.restart(); T.hold(false); }], [trad('Menu principal'), T.quit]],
+    paused: () => !!T.race() && T.speed().paused, pause() { const was = T.speed().paused; T.hold(true); return !was && T.speed().paused; }, resume: () => T.hold(false),
+  });
+  H.benchDone = () => M.bench();
   H.on = () => true;
   /** Téléphone debout : l'écran demande de le tourner, la course attend. */
   H.upright = () => S.phone && window.innerHeight > window.innerWidth;
-  /** Échap ou « Retour » du téléphone : la pause et le menu. */
-  H.menu = function () { if (document.body.hasAttribute('data-h3-monde')) { H.worldSettings(false); return; } if (H.cardOpen()) return; if (S.pop) { H.toggle(null); return; } T.hold(true); H.toggle('menu'); };
+  /** Échap, bouton Menu ou « Retour » du téléphone : la pause et les réglages. */
+  H.menu = function () { if (document.body.hasAttribute('data-h3-monde')) { M.bench(); return; } if (M.isOpen) { M.leave(false); return; } if (H.cardOpen()) return; if (S.pop) { H.toggle(null); return; } M.open(); };
   H.init = function (jeu) { T = jeu; build(); };
   H.ACTIONS = ACTIONS;
   PYR.hud3d = H;                     // même nom que l'écran de la route : l'écran de jeu (Jouer/) s'adresse aux deux de la même façon
