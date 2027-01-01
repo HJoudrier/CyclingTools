@@ -59,7 +59,7 @@ export class DynamicResolution {
     this.gov = new ScaleGovernor();
     this.free = []; this.wait = []; this.cur = null;
     this.ms = 0;
-    this.blind = false;      // mesure impossible (js/multiview.js) : l'intervalle entre les images fait foi
+    this.blind = false;      // mesure interdite (dans un casque, js/lite.js) : l'intervalle entre les images fait foi
   }
 
   /** Autour de toute l'image. */
@@ -79,7 +79,7 @@ export class DynamicResolution {
   update(dt) {
     const gl = this.gl;
     let ms = 0;
-    while (this.wait.length && gl.getQueryParameter(this.wait[0], gl.QUERY_RESULT_AVAILABLE)) {
+    while (!this.blind && this.wait.length && gl.getQueryParameter(this.wait[0], gl.QUERY_RESULT_AVAILABLE)) {
       const q = this.wait.shift();
       if (!gl.getParameter(this.ext.GPU_DISJOINT_EXT)) ms = gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6;
       this.free.push(q);
