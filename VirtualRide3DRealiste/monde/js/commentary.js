@@ -2,13 +2,14 @@
    moment de les dire et les joue l'une après l'autre sur le bus « voix » ; le reste du mixage s'efface pendant qu'ils parlent (speaking). */
 import { RaceReader, Booth, filmKey } from './commentary-core.js';
 import { fetchBuffer } from './audio-files.js';
-import { FEMININE, SCENES, ready, loadCulture } from './commentary-lines.js';
+import { FEMININE, SCENES, ready, loadCulture, loadRiders, loadCoach } from './commentary-lines.js';
 import { roadbook, spotsOn } from './commentary-course.js';
 import { frameOf } from './commentary-places.js';
 import { isWheelie } from './celebrations.js';
 
 const HEARD = 'pyr.realiste.commentaires.dits', MEMORY = 1500;   // phrases déjà entendues, gardées d'une course à l'autre pour varier
 const KEEP = 40;         // répliques gardées décodées
+const STALE = 6;           // s : une phrase d'entraînement qui n'a pas pu être dite à temps est oubliée
 const LATE = 8;          // s : au-delà, la phrase arrive après la bataille
 const NEAR = 60;         // m : un troupeau dont on parle
 
@@ -47,6 +48,8 @@ export class Commentary {
     o.riders = D.list || D.riders || []; o.me = D.me ? D.me.id : null; o.women = o.riders.length > 0 && o.riders.every((r) => r.kind === 'ghost' || r.sex === 'f'); o.k = D.timeK === undefined ? 1 : D.timeK; o.run = o.k > 0; o.t = F ? Number(F.t) || 0 : D.t || 0;
     o.end = W.toS(W.pyrLen); o.s0 = W.toS(0); o.koms = P.koms; o.sprints = P.sprints; o.feeds = P.feeds; o.sectors = W.sectors; o.book = this._book(W); o.race = (W.opts && W.opts.epreuve) || ''; o.sky = A.state; o.wind = A.wind.length();
     let lead = o.s0; for (const r of o.riders) if (!r.fin && r.kind !== 'ghost' && r.s > lead) lead = r.s;
+    if (!this.asked && o.riders.length > 1) { this.asked = true; loadRiders().then((m) => { this.known = m; }, (e) => console.warn('Coureurs indisponibles :', e.message)); }
+    o.known = this.known || null;
     o.grade = W.path.sample(lead, this.q).grade;
     const p = this.place; p.village = scape.ctxt.village; p.crowd = scape.crowd.x; p.beast = scape.beast && scape.beast.d < NEAR ? scape.beast.kind : app.fauna && app.fauna.seen; o.roue = !!F && isWheelie(F.cel);
     p.legend = this.legend && this.mx.ctx.currentTime - this.legendT < 9 ? this.legend : null;
@@ -76,6 +79,19 @@ export class Commentary {
     this.told++; this.planned = this.told > 1;                  // après l'annonce du film, le premier plan a encore sa phrase
     const sc = this.booth._scene([key], 90, now);
     if (sc) this._tell(sc, (D.list || []).length > 0 && D.list.every((r) => r.sex === 'f'));
+  }
+
+  /** Une séance d'entraînement (fr.coach, écrit par Commun/js/jeu/coach-voix.js) : ses deux voix parlent à la place des commentateurs. say : la case « Voix de l'entraînement ». */
+  coach(c, say) {
+    if (!this.coached) { this.stop(); this.coached = true; this.cue = null; loadCoach().catch((e) => console.warn('Voix de l\'entraînement indisponibles :', e.message)); }
+    if (!say || !c || !(c.n > 0)) return;
+    if (this.cue && this.cue.n === c.n && this.cue.done) return;
+    if (!this.cue || this.cue.n !== c.n) this.cue = { n: c.n, done: false };
+    if (c.a > STALE) { this.cue.done = true; return; }          // trop tard : le moment est passé
+    if (this.loading || (this.speaking && !(c.prio >= 60))) return;
+    const now = this.mx.ctx.currentTime, sc = this.booth._scene(c.keys, c.prio, now, true);
+    if (!sc) return;                                            // phrases pas encore lues
+    this.cue.done = true; this._tell(sc, false);
   }
 
   _load(id) {

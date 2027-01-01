@@ -1,6 +1,6 @@
 /* Les lieux du savant (commentaires/culture/*.md). Lancé à la main, avec le réseau pour --etape et --verifier (fr.wikipedia.org : une demande à la fois, espacées).
      node tools/culture.mjs                        refait commentaires/culture/index.json (cadre géographique de chaque fichier)
-     node tools/culture.mjs --etape tdf-2025-16    articles de Wikipédia le long du parcours, avec le kilomètre et la distance à la route
+     node tools/culture.mjs --etape tdf-2025-16    articles de Wikipédia le long du parcours : kilomètre, distance à la route, longueur
      node tools/culture.mjs --article "Titre"      texte d'un article (pour écrire à partir de lui)
      node tools/culture.mjs --verifier [fichier]   les années et les nombres dits figurent-ils dans la source ? */
 import fs from 'node:fs';
@@ -38,18 +38,21 @@ function track(id) {
   let d = 0; return pts.map((p, i) => { if (i) { const q = pts[i - 1]; d += 6371 * RAD * Math.hypot(p[0] - q[0], (p[1] - q[1]) * Math.cos(p[0] * RAD)); } return { lat: p[0], lon: p[1], km: d }; });
 }
 
+/** Articles à moins de 6 km de la route : kilomètre, distance, coordonnées, longueur de l'article (les plus longs ont le plus à raconter). */
 async function stage(id) {
   const T = track(id), end = T.at(-1).km, seen = new Map();
-  for (let km = 0; km < end + 6; km += 9) {
+  for (let km = 0; km < end + 9; km += 14) {
     const c = T.reduce((a, b) => (Math.abs(b.km - km) < Math.abs(a.km - km) ? b : a));
-    for (const g of (await wiki({ action: 'query', list: 'geosearch', gscoord: `${c.lat}|${c.lon}`, gsradius: '7000', gslimit: '200' })).query.geosearch) {
-      if (seen.has(g.title)) continue;
-      let best = null; for (const t of T) { const e = 111.19 * Math.hypot(t.lat - g.lat, (t.lon - g.lon) * Math.cos(t.lat * RAD)); if (!best || e < best.e) best = { e, km: t.km }; }
-      seen.set(g.title, { title: g.title, lat: g.lat, lon: g.lon, ...best });
+    const q = (await wiki({ action: 'query', generator: 'geosearch', ggscoord: `${c.lat}|${c.lon}`, ggsradius: '10000', ggslimit: '500', prop: 'info|coordinates', colimit: '500' })).query;
+    for (const g of (q && q.pages) || []) {
+      if (seen.has(g.title) || !g.coordinates) continue;
+      const { lat, lon } = g.coordinates[0]; let best = null;
+      for (const t of T) { const e = 111.19 * Math.hypot(t.lat - lat, (t.lon - lon) * Math.cos(t.lat * RAD)); if (!best || e < best.e) best = { e, km: t.km }; }
+      seen.set(g.title, { title: g.title, lat, lon, kb: g.length / 1000, ...best });
     }
   }
   console.log(`${id} : ${end.toFixed(1)} km`);
-  for (const s of [...seen.values()].filter((x) => x.e < 5).sort((a, b) => a.km - b.km)) console.log(`${s.km.toFixed(0).padStart(4)} km  à ${s.e.toFixed(1)} km  ${s.lat.toFixed(4)} ${s.lon.toFixed(4)}  ${s.title}`);
+  for (const s of [...seen.values()].filter((x) => x.e < 6).sort((a, b) => a.km - b.km)) console.log(`${s.km.toFixed(0).padStart(4)} km  à ${s.e.toFixed(1)} km  ${s.lat.toFixed(4)} ${s.lon.toFixed(4)}  ${s.kb.toFixed(0).padStart(3)} ko  ${s.title}`);
 }
 
 const files = () => (fs.existsSync(DIR) ? fs.readdirSync(DIR).filter((f) => f.endsWith('.md')).sort() : []);

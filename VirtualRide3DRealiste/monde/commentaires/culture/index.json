@@ -1,8 +1,350 @@
 {
+ "albanie.md": [
+  39.984,
+  19.305,
+  41.428,
+  20.177
+ ],
+ "australie.md": [
+  -35.678,
+  138.296,
+  -34.403,
+  139.155
+ ],
+ "belgique-ardenne-brabant.md": [
+  49.884,
+  4.573,
+  51.075,
+  6.249
+ ],
+ "belgique-flandre.md": [
+  50.666,
+  2.39,
+  51.42,
+  4.578
+ ],
+ "bulgarie.md": [
+  42.054,
+  23.144,
+  43.184,
+  27.814
+ ],
+ "emirats.md": [
+  22.936,
+  53.495,
+  25.916,
+  56.449
+ ],
+ "espagne-andalousie.md": [
+  36.371,
+  -7.029,
+  38.326,
+  -2.972
+ ],
+ "espagne-castille.md": [
+  40.327,
+  -5.819,
+  41.724,
+  -3.58
+ ],
+ "espagne-catalogne.md": [
+  41.073,
+  1.193,
+  42.577,
+  2.291
+ ],
+ "espagne-costa-brava.md": [
+  40.742,
+  0.207,
+  42.394,
+  3.257
+ ],
+ "espagne-levant.md": [
+  37.473,
+  -1.814,
+  41.233,
+  0.939
+ ],
+ "espagne-nord.md": [
+  41.957,
+  -8.89,
+  43.628,
+  -3.329
+ ],
+ "espagne-pays-basque.md": [
+  42.768,
+  -3.514,
+  43.573,
+  -1.752
+ ],
+ "espagne-pyrenees-aragon.md": [
+  41.542,
+  -1.044,
+  42.802,
+  2.797
+ ],
+ "espagne-rioja-navarre.md": [
+  42.014,
+  -3.122,
+  42.998,
+  -0.673
+ ],
+ "espagne-sud-est.md": [
+  36.626,
+  -4.124,
+  38.774,
+  -1.574
+ ],
+ "france-alsace.md": [
+  47.669,
+  6.806,
+  48.038,
+  7.46
+ ],
+ "france-aude-ariege.md": [
+  42.835,
+  1.522,
+  43.279,
+  2.687
+ ],
+ "france-auvergne.md": [
+  45.521,
+  2.779,
+  45.95,
+  3.222
+ ],
+ "france-bourbonnais-nivernais.md": [
+  46.055,
+  3.055,
+  47.116,
+  3.572
+ ],
+ "france-bourgogne-comte.md": [
+  46.564,
+  3.079,
+  47.942,
+  6.971
+ ],
+ "france-bretagne-maine.md": [
+  47.821,
+  -3.101,
+  48.744,
+  -0.909
+ ],
+ "france-correze-cantal.md": [
+  44.756,
+  1.544,
+  45.698,
+  2.908
+ ],
+ "france-cote-azur-provence.md": [
+  43.367,
+  4.548,
+  44.298,
+  7.515
+ ],
+ "france-dauphine-oisans.md": [
+  44.496,
+  5.435,
+  45.371,
+  6.547
+ ],
+ "france-dauphine-savoie.md": [
+  45.002,
+  5.594,
+  45.825,
+  6.847
+ ],
+ "france-drome-rhone.md": [
+  44.186,
+  4.549,
+  44.896,
+  5.175
+ ],
+ "france-flandre-artois.md": [
+  50.249,
+  1.524,
+  50.883,
+  3.636
+ ],
+ "france-ile-de-france.md": [
+  48.76,
+  1.628,
+  49.049,
+  2.384
+ ],
+ "france-jura-leman.md": [
+  46.009,
+  5.723,
+  46.564,
+  6.654
+ ],
+ "france-jura.md": [
+  46.116,
+  5.539,
+  47.169,
+  6.479
+ ],
+ "france-landes-bordelais.md": [
+  43.629,
+  -0.756,
+  44.896,
+  -0.178
+ ],
  "france-languedoc-provence.md": [
   43.749,
   3.773,
   44.444,
   5.654
+ ],
+ "france-nord-pierres.md": [
+  49.337,
+  2.702,
+  50.782,
+  3.698
+ ],
+ "france-normandie.md": [
+  48.572,
+  -0.981,
+  49.777,
+  2.208
+ ],
+ "france-paris-nice.md": [
+  44.874,
+  1.552,
+  49.226,
+  6.759
+ ],
+ "france-perigord.md": [
+  44.749,
+  0.356,
+  45.238,
+  1.267
+ ],
+ "france-pyrenees.md": [
+  42.745,
+  -0.448,
+  43.871,
+  0.896
+ ],
+ "france-savoie-chartreuse.md": [
+  45.219,
+  5.375,
+  45.842,
+  6.219
+ ],
+ "france-toulouse-lauragais.md": [
+  43.157,
+  1.253,
+  43.868,
+  2.522
+ ],
+ "france-touraine-berry.md": [
+  46.616,
+  0.134,
+  47.24,
+  1.463
+ ],
+ "italie-abruzzes.md": [
+  41.179,
+  13.153,
+  43.013,
+  14.36
+ ],
+ "italie-calabre.md": [
+  38.475,
+  15.579,
+  40.484,
+  16.692
+ ],
+ "italie-campanie.md": [
+  40.348,
+  14.167,
+  40.996,
+  15.366
+ ],
+ "italie-emilie.md": [
+  43.994,
+  10.288,
+  45.108,
+  12.467
+ ],
+ "italie-ligurie.md": [
+  43.754,
+  7.539,
+  44.718,
+  9.876
+ ],
+ "italie-lombardie.md": [
+  44.92,
+  8.653,
+  46.59,
+  10.629
+ ],
+ "italie-marches.md": [
+  42.682,
+  12.462,
+  44.085,
+  13.977
+ ],
+ "italie-ombrie.md": [
+  42.59,
+  11.934,
+  43.419,
+  13.198
+ ],
+ "italie-piemont-aoste.md": [
+  44.076,
+  6.777,
+  46.083,
+  8.889
+ ],
+ "italie-pouilles-basilicate.md": [
+  39.966,
+  15.361,
+  41.155,
+  18.258
+ ],
+ "italie-rome.md": [
+  41.683,
+  12.195,
+  41.949,
+  12.632
+ ],
+ "italie-toscane.md": [
+  42.855,
+  9.962,
+  44.178,
+  12.085
+ ],
+ "italie-trentin-dolomites.md": [
+  45.633,
+  9.968,
+  46.619,
+  12.62
+ ],
+ "italie-venetie-frioul.md": [
+  44.998,
+  11.131,
+  46.42,
+  13.749
+ ],
+ "pays-bas-limbourg.md": [
+  50.665,
+  3.413,
+  51.496,
+  6.163
+ ],
+ "quebec.md": [
+  45.456,
+  -73.669,
+  46.874,
+  -71.116
+ ],
+ "suisse.md": [
+  46.05,
+  6.044,
+  47.768,
+  10.064
  ]
 }

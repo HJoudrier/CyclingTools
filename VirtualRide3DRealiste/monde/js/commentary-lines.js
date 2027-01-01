@@ -1,11 +1,12 @@
 /* Virtual Ride 3D Réaliste — texte des commentateurs, lu dans commentaires/*.md (format : commentaires/LISEZMOI.md). Quatre voix : M le meneur
    (raconte la course), C la consultante (ancienne coureuse : elle analyse), R le reporter à moto (au contact des coureurs, dans une radio).
+   D le directeur sportif et E l'équipière parlent au joueur pendant une séance d'entraînement (commentaires/entrainement.md).
    S le savant (histoire et géographie des lieux traversés, commentaires/culture/). Une phrase enregistrée par réplique (sons/voix/<id>.mp3) : après un changement de texte, relancer tools/voix.py, qui n'enregistre que ce qui
    manque. SCENES et PLACES se remplissent quand `ready` est tenue ; sans les fichiers (hors ligne), elles restent vides et personne ne parle. */
 
 import { readSpots, keyOf, meets } from './commentary-places.js';
 
-const VOICES = { M: 'meneur', C: 'consultante', R: 'moto', S: 'savant' };
+const VOICES = { M: 'meneur', C: 'consultante', R: 'moto', S: 'savant', D: 'directeur', E: 'equipiere' };
 const DIR = '../commentaires/';
 const TEXTS = ['course.md', 'parcours.md', 'piste.md'], TALES = 'lieux-recits.md', WOMEN = 'feminin.md';
 const TABLES = ['lieux-paves-et-monts.md', 'lieux-classiques.md', 'lieux-grands-tours.md', 'lieux-courses-par-etapes.md'];
@@ -49,15 +50,15 @@ function fill(text, n, place) {
 const hash = (raw) => { let x = 2166136261; for (let i = 0; i < raw.length; i++) { x ^= raw.charCodeAt(i); x = Math.imul(x, 16777619) >>> 0; } return x; };
 /** Identifiant d'une réplique : sa voix et l'empreinte de son texte (nom du fichier enregistré). */
 export const idOf = (raw) => raw[0].toLowerCase() + hash(raw).toString(36);
-const parse = (raw) => { const m = /^([MCRS])(!?) (.+)$/.exec(raw); if (!m) throw new Error('réplique mal écrite : ' + raw); return { id: idOf(raw), voice: VOICES[m[1]], hot: !!m[2], text: m[3] }; };
+const parse = (raw) => { const m = /^([MCRSDE])(!?) (.+)$/.exec(raw); if (!m) throw new Error('réplique mal écrite : ' + raw); return { id: idOf(raw), voice: VOICES[m[1]], hot: !!m[2], text: m[3] }; };
 
 /** Sections d'un fichier : [titre, échanges (listes de répliques brutes ; races : les épreuves auxquelles l'échange est réservé, « - [tdf giro] M … »)]. */
 export function sections(md) {
   const out = []; let m;
   for (const l of md.split(/\r?\n/)) {
     if (l.startsWith('## ')) out.push([l.slice(3).trim(), []]);
-    else if (out.length && (m = /^- (?:\[([a-z0-9 ]+)\] )?([MCRS]!? .*)$/.exec(l))) { const ex = [m[2].trim()]; if (m[1]) ex.races = m[1].trim().split(/\s+/); out[out.length - 1][1].push(ex); }
-    else if (/^ {2}[MCRS]!? /.test(l) && out.length && out[out.length - 1][1].length) out[out.length - 1][1].at(-1).push(l.trim());
+    else if (out.length && (m = /^- (?:\[([a-z0-9 ]+)\] )?([MCRSDE]!? .*)$/.exec(l))) { const ex = [m[2].trim()]; if (m[1]) ex.races = m[1].trim().split(/\s+/); out[out.length - 1][1].push(ex); }
+    else if (/^ {2}[MCRSDE]!? /.test(l) && out.length && out[out.length - 1][1].length) out[out.length - 1][1].at(-1).push(l.trim());
   }
   return out;
 }
@@ -147,6 +148,33 @@ export async function loadCulture(box) {
     out.push(...CULTURE.get(f));
   }
   return out;
+}
+
+/* ---------- les coureurs par leur nom (commentaires/coureurs.md) : lus quand une course en a besoin ---------- */
+let riders = null;
+/** Coureurs connus : Map nom → nombre d'histoires (les plus titrés en ont plusieurs) ; leurs phrases entrent dans SCENES : « coureur|Nom » (son histoire), « coureur.tete|Nom », « coureur.avec|Nom », « coureur.victoire|Nom ». */
+export function loadRiders() {
+  return riders || (riders = read('coureurs.md').then((md) => {
+    const names = new Map();
+    for (const [title, list] of sections(md)) {
+      const [, name, what] = /^(.+?)(\.(?:tete|avec|victoire))?$/.exec(title); if (!what) names.set(name, list.length);
+      SCENES[`coureur${what || ''}|${name}`] = list.map((ex) => { const lines = ex.map(parse); if (ex.races) lines.races = ex.races; return lines; });
+    }
+    return names;
+  }, (e) => { riders = null; throw e; }));
+}
+
+/* ---------- les voix de l'entraînement (commentaires/entrainement.md) : lues quand une séance commence ---------- */
+let coach = null;
+/** Leurs phrases entrent dans SCENES, clés « seance.… » ; rend true. */
+export function loadCoach() {
+  return coach || (coach = read('entrainement.md').then((md) => {
+    for (const [title, list] of sections(md)) {
+      const [key, vals] = title.split(' — n = ');
+      for (const v of vals ? vals.trim().split(/\s+/) : [0]) SCENES['seance.' + key.replace('{n}', v)] = list.map((ex) => ex.map((raw) => parse(fill(raw, +v))));
+    }
+    return true;
+  }, (e) => { coach = null; throw e; }));
 }
 
 const node = typeof process !== 'undefined' && process.versions && process.versions.node && typeof document === 'undefined';

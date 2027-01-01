@@ -24,6 +24,8 @@ VOIX = {
     'meneur': ('Sadachbia', 'Lead commentator of a live cycling race on French TV.', CLAIR),
     'consultante': ('Gacrux', 'Former cycling champion, expert commentator on French TV. Natural, friendly.', CLAIR),
     'savant': ('Achird', 'French scholar in his seventies, a beloved character of a live cycling broadcast. Mature, slightly husky voice, relishes every detail of his stories, twinkle in the eye, a bit theatrical, never solemn for long.', CLAIR),
+    'directeur': ('Schedar', 'Cycling team director talking to one rider through the earpiece, in French. Calm, precise, reassuring, dry humour.', CLAIR),
+    'equipiere': ('Sulafat', 'Cycling teammate riding alongside, talking to one rider through the earpiece, in French. Warm, energetic, smiling, encouraging.', CLAIR),
     'moto': ('Zubenelgenubi', 'Reporter on a motorbike inside a cycling race, live on French TV. Speaks up over wind and engine.', RADIO),
 }
 
@@ -86,6 +88,22 @@ TONS = {
     'lieu.grave': ('Storyteller, calm and respectful, sober on the last sentences.', 'Sober.'),
     'savant.lance': ('Affectionate teasing, smiling.', 'Amused.'),
     'savant.apres': ('Amused, affectionate teasing.', 'Amused.'),
+    'coureur': ('Knows this rider well, affectionate, amused, lively.', 'Lively.'),
+    'coureur.tete': ('Naming a rider in the breakaway, lively, interested.', 'Excited.'),
+    'coureur.avec': ('Naming another rider in the breakaway, lively.', 'Excited.'),
+    'coureur.victoire': ('Joyful.', 'Explosive joy, shouting, victory.'),
+    'seance': ('Supportive, confident.', 'Urgent, galvanising.'),
+    'seance.debut': ('Welcoming, confident.', 'Energetic.'),
+    'seance.effort': ('Steady, supportive, during a hard effort.', 'Urgent, galvanising.'),
+    'seance.milieu': ('Supportive, close, quiet intensity.', 'Urgent.'),
+    'seance.dur': ('Warm, caring, quiet intensity.', 'Urgent, caring.'),
+    'seance.episode': ('Lively.', 'Urgent, galvanising, voice rising.'),
+    'seance.recup': ('Relaxed, soft, satisfied.', 'Relieved.'),
+    'seance.reussi': ('Proud, smiling.', 'Joyful.'),
+    'seance.manque': ('Kind, constructive, never disappointed.', 'Encouraging.'),
+    'seance.conseil': ('Friendly practical advice.', 'Lively.'),
+    'seance.fin': ('Warm, satisfied, proud of the rider.', 'Joyful.'),
+    'seance.fin.effort': ('Urgent.', 'Urgent, galvanising, final seconds of the effort.'),
     'programme': ('Presenting the day ahead, enthusiastic.', 'Enthusiastic.'),
     'annonce': ('Announcing what is coming, anticipation.', 'Excited.'),
     'longueur': ('Clear, informative, lively.', 'Impressed.'),
@@ -115,20 +133,21 @@ def ton(r):
     return TONS[cle][1 if r['hot'] else 0]
 
 
+COACH = 'lively and clear, short natural pauses'
 DEBIT = ['very fast, tight delivery, no pauses between sentences']
 CONTEUR = 'lively but unhurried storyteller, short natural pauses'
 
 
 def fiche(r):
     """Le texte est séparé des consignes par des titres : sinon le modèle les lit à voix haute."""
-    return (f"# AUDIO PROFILE\n{VOIX[r['voice']][1]}\n\n## DIRECTOR'S NOTES\nStyle: {ton(r)}\nPace: {CONTEUR if r['voice'] == 'savant' else DEBIT[0]}, no added words or sounds.\n"
+    return (f"# AUDIO PROFILE\n{VOIX[r['voice']][1]}\n\n## DIRECTOR'S NOTES\nStyle: {ton(r)}\nPace: {CONTEUR if r['voice'] == 'savant' else COACH if r['voice'] in ('directeur', 'equipiere') else DEBIT[0]}, no added words or sounds.\n"
             f"Accent: French from France.\n\n#### TRANSCRIPT\n{r['text']}")
 
 
 def lignes():
     """Toutes les répliques, avec la première situation où chacune sert (celle de la réplique ordinaire pour sa version au féminin)."""
     url = (ICI / 'js' / 'commentary-lines.js').as_uri()
-    js = f'''import {{ allLines, ready, loadCulture, SCENES, FEMININE }} from "{url}"; await ready; await loadCulture(); const s = new Map();
+    js = f'''import {{ allLines, ready, loadCulture, loadRiders, loadCoach, SCENES, FEMININE }} from "{url}"; await ready; await loadCulture(); await loadRiders(); await loadCoach(); const s = new Map();
       for (const [k, l] of Object.entries(SCENES)) for (const ex of l) for (const r of ex) if (!s.has(r.id)) s.set(r.id, k);
       for (const [id, r] of FEMININE) if (!s.has(r.id)) s.set(r.id, s.get(id) || "");
       console.log(JSON.stringify(allLines().map((r) => ({{ ...r, scene: s.get(r.id) }}))));'''
@@ -193,7 +212,7 @@ def finir(son, genre, filtres):
 def dire(projet, r, sortie):
     """Enregistre une réplique ; une prise trop courte (mots avalés) ou trop longue (phrase dite deux fois, consigne lue, silence) est refaite, deux fois au plus, et la moins mauvaise gardée."""
     n, prises = len(r['text']), []
-    long = n / 11.5 + 1.5 if r['voice'] == 'savant' else n / 18 + 1
+    long = n / 11.5 + 1.5 if r['voice'] == 'savant' else n / 12.5 + 1.2 if r['voice'] in ('directeur', 'equipiere') else n / 18 + 1
     for _ in range(3):
         p = demander(projet, r)
         y = finir(*p, VOIX[r['voice']][2]) if p else None

@@ -1269,6 +1269,7 @@
         k: G.after ? G.after.k : T.effScale(timeScale()),
         run: G.running && !T.filming() && (!!G.after || (!G.finished && performance.now() >= G.slow.holdUntil)),
         cel: G.cel ? G.cel.i : undefined,
+        coach: coach() ? PYR.coach.cue() || undefined : undefined,      // ce que disent les voix de l'entraînement
         me: {
           id: meId(), name: myName(), color: G.team ? G.me.color : myColor(), sex, bc: store.state.game.paint || undefined, kind: source(), s, y, v: mine ? mine.v : at && at.roll ? at.roll : me.incident ? 0 : me.st.v, P: mine ? 0 : G.lastP, w: me.st.wbal / G.ctx.w0,
           hr: G.feel.hr, e: G.feel.e, own: !!G.team,

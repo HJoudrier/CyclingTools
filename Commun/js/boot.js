@@ -43,7 +43,7 @@
 
   // la course : la page de réglages et l'écran de jeu plein écran (commandes de la trajectoire manuelle : steer-input.js ; HUD superposé : hud3d.js)
   const GAME_UI = [
-    'Commun/vendor/qrcode-generator/qrcode.js', 'Commun/js/monde/demo-routes.js', ...TRAIN, 'Commun/js/jeu/world-tour.js', 'Commun/js/engine/pistards.js', 'Commun/js/jeu/partie.js', 'Commun/js/jeu/coach.js',
+    'Commun/vendor/qrcode-generator/qrcode.js', 'Commun/js/monde/demo-routes.js', ...TRAIN, 'Commun/js/jeu/world-tour.js', 'Commun/js/engine/pistards.js', 'Commun/js/jeu/partie.js', 'Commun/js/jeu/coach-voix.js', 'Commun/js/jeu/coach.js',
     'Commun/js/jeu/film.js', 'Commun/js/jeu/view3d.js', 'Commun/js/jeu/game-source.js', 'Commun/js/jeu/gear-edit.js', 'Commun/js/jeu/game-setup.js', 'Commun/js/jeu/team-setup.js', 'Commun/js/jeu/team-panel.js', 'Commun/js/jeu/tab-game.js', 'Commun/js/jeu/game-mobile.js',
     'Commun/js/jeu/challenges.js', 'Commun/js/jeu/qr.js', 'Commun/js/jeu/relay.js', 'Commun/js/jeu/live.js', 'Commun/js/jeu/reglages.js', 'Commun/js/jeu/steer-input.js', 'Commun/js/jeu/cam-menu.js', 'Commun/js/jeu/hud3d.js',
   ];

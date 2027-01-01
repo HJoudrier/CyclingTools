@@ -14,6 +14,8 @@ Tout ce que disent les commentateurs de la Course 3D est ici, et le jeu lit ces 
 | [`lieux-recits.md`](lieux-recits.md) | ce que l'on raconte des lieux célèbres |
 | [`culture/`](culture/) | ce que raconte le savant des villes et des régions traversées (un fichier par région) |
 | [`feminin.md`](feminin.md) | les répliques à dire autrement quand ce sont des femmes qui courent |
+| [`coureurs.md`](coureurs.md) | les coureurs du World Tour par leur nom : à l'avant, vainqueurs, et une histoire sur chacun |
+| [`entrainement.md`](entrainement.md) | les encouragements pendant une séance d'entraînement, par deux autres voix (quand elles parlent : `Commun/js/jeu/coach-voix.js`) |
 
 Dans `course.md`, l'écart entre l'échappée et le peloton a ses propres situations :
 - `ecart.plus`, `ecart.moins`, `ecart.stable` : l'écart monte, baisse, ne bouge plus ; `ecart.chasse` : l'écart d'un groupe intercalé ;
@@ -31,7 +33,7 @@ Dans `course.md`, l'écart entre l'échappée et le peloton a ses propres situat
 
 - Le titre `##` dit quand la phrase sert. Le jeu choisit un des échanges de la section, celui qui a été entendu il y a le plus longtemps : **en ajouter suffit pour varier**.
 - `M` le meneur, `C` la consultante, `R` le reporter à moto (au centre de la piste, au vélodrome), `S` le savant (seulement dans `culture/`). Un `!` après la lettre : ton de l'action, débit plus rapide.
-- Une phrase finit par un point, et ses nombres sont écrits en toutes lettres. Pas de nom de coureur : les phrases sont enregistrées d'avance.
+- Une phrase finit par un point, et ses nombres sont écrits en toutes lettres. Pas de nom de coureur, sauf dans `coureurs.md` : les phrases sont enregistrées d'avance.
 
 ## Réservée à une course
 
@@ -88,6 +90,10 @@ Dans un fichier de `culture/` :
 - Le savant ne parle que si la course est calme, jamais dans les dix derniers kilomètres, et s'il a le temps de finir avant de quitter le lieu.
 
 Depuis `monde/` : `node tools/culture.mjs --etape tdf-2025-16` liste ce qu'il y a le long d'un parcours, `--article "Titre"` donne un texte à lire, `--verifier` contrôle que les nombres dits sont dans la source, et sans option l'index des fichiers est refait (à lancer après chaque ajout).
+
+## Ajouter un coureur
+
+Dans `coureurs.md`, ses quatre sections (`## Nom`, `.tete`, `.avec`, `.victoire`), avec son nom écrit comme dans `Commun/js/engine/pros.js`. Jusqu'à trois coureurs à l'avant, chacun est nommé ; au-delà, les deux plus connus, c'est-à-dire ceux qui ont le plus d'histoires. L'histoire se raconte dans un moment calme, une fois par course. Un coureur créé ou renommé par le joueur reste anonyme.
 
 ## Après un changement
 

@@ -131,9 +131,75 @@ test('le savant : chaque fiche a son lieu, ses sources et des phrases qui valent
   assert.deepEqual(numbersIn('En mille trois cent trente-six, il y a quatre-vingt-quatorze ans ; vingt et un, deux.'), [1336, 94, 21]);
 });
 
-test('le savant : sur Montpellier – mont Ventoux, une dizaine d\'histoires, chacune une fois, chacune chez elle, et rien dans le final ; rien en Belgique', async () => {
+test('les coureurs par leur nom : chacun a ses phrases, au moins une histoire pour toutes les courses, ni équipe ni chiffre ; un palmarès porte sa marque', async () => {
+  for (const f of ['core/util.js', 'engine/pros.js']) require(path.join(__dirname, '..', 'Commun', 'js', f));
+  const { sections } = await imp('commentary-lines.js');
+  const S = new Map(sections(fs.readFileSync(path.join(MONDE, 'commentaires', 'coureurs.md'), 'utf8'))), names = globalThis.PYR.pros.RIDERS.map((r) => r.name);
+  assert.equal(S.size, names.length * 4, 'une section de trop, ou un nom inconnu du jeu');
+  for (const n of names) {
+    for (const k of ['.tete', '.avec', '.victoire']) { const l = S.get(n + k); assert.ok(l && l.length, n + k); for (const ex of l) assert.ok(ex[0].includes(n), ex[0]); }
+    const L = S.get(n); assert.ok(L && L.some((ex) => !ex.races), n);
+    for (const ex of L) {
+      assert.equal(ex.length, 2, n); assert.ok(ex[0].startsWith('M ') && ex[0].includes(n), n); assert.match(ex[1], /^[CR] .*[.!?]$/, n); assert.ok(ex[1].length > 60 && ex[1].length < 300, `${n} : ${ex[1].length} caractères`);
+      assert.doesNotMatch(ex[1], /\d/, n);
+      if (!ex.races) assert.doesNotMatch(ex[1], /\b(Tour (de|d'|des)|Giro|Vuelta|Roubaix|San Remo|Liège|maillot (jaune|rose|rouge|vert)|championne? olympique sur route)\b/, n);
+    }
+  }
+});
+
+test('les coureurs par leur nom : jusqu\'à trois devant, chacun est nommé, une fois ; au-delà, les deux plus connus ; un inconnu reste anonyme', async () => {
+  const { loadRiders } = await imp('commentary-lines.js'), known = await loadRiders(), noms = (l) => l.filter((e) => e.type === 'noms').map((e) => e.keys);
+  const play = async (who, n) => { const c = await course({ road: { known } }); who.forEach((w, i) => { c.riders[i].who = w; }); c.step(40); for (let i = 0; i < n; i++) c.riders[i].v = 11; c.step(400); return c; };
+  const a = await play(['Marianne Vos', 'Jean Inconnu', 'Lotte Kopecky'], 3), L = noms(a.all);
+  assert.equal(L.length, 1); assert.equal(L[0].length, 2);
+  assert.match(L[0][0], /^coureur\.tete\|(Marianne Vos|Lotte Kopecky)$/); assert.match(L[0][1], /^coureur\.avec\|(Marianne Vos|Lotte Kopecky)$/);
+  const i = a.all.findIndex((e) => e.type === 'noms'); assert.ok(a.all.slice(0, i).some((e) => e.type === 'attaque'), 'l\'attaque d\'abord');
+  assert.deepEqual([...a.R.sit.portraits].sort(), ['Lotte Kopecky', 'Marianne Vos']);
+  const b = await play(['Kaja Rysz', 'Nina Berton', 'Mathieu van der Poel', 'Tadej Pogačar', 'Linda Zanetti'], 5);
+  assert.deepEqual(noms(b.all).map((k) => k.map((x) => x.split('|')[1]).sort()), [['Mathieu van der Poel', 'Tadej Pogačar']]);
+  assert.deepEqual(noms((await play(['Jean Inconnu', 'Anne Onyme'], 2)).all), []);
+});
+
+test('les coureurs par leur nom : une histoire dans un moment calme, une fois par course, et le palmarès seulement dans sa course', async () => {
+  const { loadRiders, SCENES } = await imp('commentary-lines.js'), { Booth } = await imp('commentary-core.js'); await loadRiders();
+  const hear = (race) => {
+    let x = 7; const B = new Booth(() => (x = (x * 16807) % 2147483647) / 2147483647), sit = { run: true, big: true, field: 20, front: 1, duel: 1, gap: 90, grade: 0, left: 50000, race, portraits: ['Lotte Kopecky'] }, out = [];
+    for (let t = 0; t < 3000; t++) { const q = B.next(t, false, sit, {}); if (q && SCENES['coureur|Lotte Kopecky'].includes(q.lines)) out.push(q.lines); }
+    return out;
+  };
+  const r = hear('rvv'), o = hear(''); assert.equal(r.length, 1); assert.deepEqual(r[0].races, ['rvv']); assert.equal(o.length, 1); assert.equal(o[0].races, undefined);
+});
+
+test('les coureurs par leur nom : le vainqueur est nommé, tout de suite s\'il est seul, après la ligne au sprint, après la photo si elle décide', async () => {
+  const { loadRiders } = await imp('commentary-lines.js'), known = await loadRiders();
+  const end = async (gap, who = 'Jonas Vingegaard') => {
+    const c = await course({ at: FIN - 4000, t: 5000, road: { known } }); c.riders[0].who = who; if (gap > 3) c.riders[0].s += 10 * gap; c.step(20);
+    c.step(500, (o) => { let p = o.riders.filter((r) => r.fin).length; for (const r of o.riders) if (!r.fin && r.s >= FIN) { r.fin = true; r.pl = ++p; r.ft = p === 1 ? o.t : c.riders[0].ft + gap; r.v = 0; } });
+    return c.all.filter((e) => ['arrivee', 'nom', 'photo'].includes(e.type)).map((e) => [e.type, ...e.keys]);
+  };
+  const V = 'coureur.victoire|Jonas Vingegaard', solo = await end(40), sprint = await end(0.3), photo = await end(0.01);
+  assert.equal(solo[0][1], V); assert.ok(!solo.some((e) => e[0] === 'nom'));
+  assert.equal(sprint[0][1], 'arrivee.sprint'); assert.ok(sprint.some((e) => e[0] === 'nom' && e[1] === V));
+  assert.deepEqual(photo.find((e) => e[0] === 'photo'), ['photo', 'arrivee.photo', V]); assert.ok(!photo.some((e) => e[0] === 'nom'));
+  assert.equal((await end(40, 'Jean Inconnu'))[0][1], 'arrivee.seul');
+});
+
+test('entraînement : chaque objectif, chaque épisode et chaque zone a ses encouragements, dits par les deux voix, sans chiffre ni accord au masculin', async () => {
+  const { PYR: P } = require('./helpers.js'), S = new Map(); for (const f of ['engine/seance.js', 'jeu/scenario.js']) require(path.join(__dirname, '..', 'Commun', 'js', f));
+  for (const l of fs.readFileSync(path.join(MONDE, 'commentaires', 'entrainement.md'), 'utf8').split('\n')) {
+    if (l.startsWith('## ')) { const k = l.slice(3).trim(); assert.ok(!S.has(k), k); S.set(k, []); } else if (S.size && l && !l.startsWith('#')) { assert.match(l, /^- [DE]!? (\{n:\w+\}|[A-ZÀÇÉÈÊÎÔ]).*[.!?]$/, l); S.get([...S.keys()].at(-1)).push(l); }
+  }
+  for (const [k, L] of S) {
+    for (const v of 'DE') assert.ok(L.some((l) => l[2] === v), `${k} : voix ${v}`);
+    for (const l of L) { assert.doesNotMatch(l, /\d/, l); assert.doesNotMatch(l, /\btu (es|as été) (\w+ )?(prêt|seul|fort|parti|arrivé|allé|resté|revenu|fatigué)s?\b/i, l); }
+  }
+  for (const g of Object.keys(P.seance.GOALS)) assert.ok(S.has('debut.' + g), g);
+  for (const e of Object.keys(P.scenario.EPISODES)) if (!['depart', 'recup', 'retour'].includes(e)) assert.ok(S.has('episode.' + e), e);
+});
+
+test('le savant : sur Montpellier – mont Ventoux, une dizaine d\'histoires, chacune une fois, chacune chez elle, et rien dans le final ; rien au Groenland', async () => {
   const { loadCulture, SCENES } = await imp('commentary-lines.js'), { Booth, RaceReader } = await imp('commentary-core.js'), { spotsOn } = await imp('commentary-course.js'), { frameOf } = await imp('commentary-places.js'), pts = etape16();
-  assert.deepEqual(await loadCulture([50.5, 3, 51, 4]), []);
+  assert.deepEqual(await loadCulture([70, -45, 71, -44]), []);
   const L = await loadCulture(frameOf(pts)), end = 170862, spots = spotsOn({ pts, length: end, toS: (d) => d }, L); assert.ok(spots.length >= 10);
   for (const k of [1, 10]) {
     let x = 11, t = 0, busy = 0; const B = new Booth(() => (x = (x * 16807) % 2147483647) / 2147483647), R = new RaceReader(), told = [];
@@ -222,9 +288,9 @@ test('commentaires : la cabine ne coupe la parole que pour l\'important, oublie 
   assert.ok(seen.length > 5 && seen.length < 55); assert.equal(new Set(seen).size, seen.length, 'aucune phrase d\'ambiance deux fois en un quart d\'heure');
 });
 
-test('commentaires : quatre voix, toutes les clés existent, et chaque réplique a son enregistrement (sinon : tools/voix.py)', async () => {
-  const { SCENES, allLines, valuesOf, loadCulture } = await imp('commentary-lines.js'); await loadCulture(); const L = allLines(), dir = path.join(MONDE, 'sons', 'voix');
-  assert.deepEqual([...new Set(L.map((l) => l.voice))].sort(), ['consultante', 'meneur', 'moto', 'savant']);
+test('commentaires : six voix, toutes les clés existent, et chaque réplique a son enregistrement (sinon : tools/voix.py)', async () => {
+  const { SCENES, allLines, valuesOf, loadCulture, loadRiders, loadCoach } = await imp('commentary-lines.js'); await loadCulture(); await loadRiders(); await loadCoach(); const L = allLines(), dir = path.join(MONDE, 'sons', 'voix');
+  assert.deepEqual([...new Set(L.map((l) => l.voice))].sort(), ['consultante', 'directeur', 'equipiere', 'meneur', 'moto', 'savant']);
   assert.deepEqual(fs.readdirSync(dir).sort(), L.map((l) => l.id + '.mp3').sort());
   for (const f of fs.readdirSync(dir)) assert.ok(fs.statSync(path.join(dir, f)).size > 3000, f);
   // clés écrites en toutes lettres dans le lecteur de course
@@ -259,7 +325,7 @@ test('commentaires : une anecdote sur une course ne se raconte que pendant cette
   const ids = new Set(Object.values(globalThis.PYR.wtIndex.saisons).flat().map((r) => r.id)), all = Object.values(L.SCENES).flat();
   for (const ex of all) {
     for (const r of ex.races || []) assert.ok(ids.has(r), 'épreuve inconnue : ' + r);
-    if (/\b(le|du|au|son) Tour\b|Tour d[e']|Giro|Vuelta|maillots? (jaune|rose|vert|à pois)|Roubaix, le vainqueur|enfer du Nord|San Remo|Liège|dix-neuf cent/.test(text(ex))) assert.ok(ex.races, 'à quelle course cette phrase est-elle réservée ? ' + text(ex));
+    if (/\b(le|du|au|son) Tour\b|Tour d[e']|Giro\b|Vuelta|maillots? (jaune|rose|vert|à pois)|Roubaix, le vainqueur|enfer du Nord|San Remo|Liège|dix-neuf cent/.test(text(ex))) assert.ok(ex.races, 'à quelle course cette phrase est-elle réservée ? ' + text(ex));
   }
   // une heure de calme : le maillot jaune au Tour seulement, et jamais l'anecdote d'une autre course
   const hear = (race) => {
@@ -354,6 +420,18 @@ test('commentaires : l\'ambiance ne baisse que lorsqu\'une voix se fait entendre
   assert.equal(T.speaking, true); ctx.currentTime += 5; assert.equal(T.speaking, false); assert.equal(T.busy, false);
 });
 
+test('voix de l\'entraînement : dans la vue, chaque consigne est dite une fois ; l\'urgente coupe, l\'autre attend, la périmée est oubliée, et la case les fait taire', async () => {
+  const { Commentary } = await imp('commentary.js'), { loadCoach, SCENES } = await imp('commentary-lines.js'); await loadCoach();
+  const { ctx, T, arrive } = stage(Commentary), said = []; const say = T._say.bind(T); T._say = (sc) => { said.push(sc.lines.map((l) => l.id)); return say(sc); };
+  T.coach({ n: 0, keys: [], prio: 0, a: 0 }, true); assert.equal(said.length, 0);
+  const A = { n: 1, keys: ['seance.debut', 'seance.debut.pma'], prio: 80, a: 0 }; T.coach(A, true); await arrive(); T.coach(A, true); ctx.currentTime += 1;
+  assert.equal(said.length, 1); assert.equal(said[0].length, 2, 'deux phrases à la suite, même de la même voix'); assert.ok(SCENES['seance.debut'].some((ex) => ex[0].id === said[0][0]));
+  T.coach({ n: 2, keys: ['seance.milieu'], prio: 51, a: 1 }, true); assert.equal(said.length, 1, 'attend la fin de la phrase');
+  T.coach({ n: 3, keys: [['seance.effort.pma', 'seance.episode.trou']], prio: 64, a: 0 }, true); assert.equal(said.length, 2, 'un nouvel effort n\'attend pas'); await arrive(); ctx.currentTime += 10;
+  T.coach({ n: 4, keys: ['seance.milieu'], prio: 51, a: 8 }, true); T.coach({ n: 5, keys: ['seance.milieu'], prio: 51, a: 0 }, false); assert.equal(said.length, 2);
+  T.coach({ n: 5, keys: ['seance.milieu'], prio: 51, a: 1 }, true); assert.equal(said.length, 3);
+});
+
 test('commentaires : une voix coupée parle jusqu\'à ce que la suivante soit prête ; une phrase arrivée trop tard est oubliée', async () => {
   const { Commentary } = await imp('commentary.js'), { ctx, T, arrive } = stage(Commentary);
   T._say(scene(false)); await arrive(); const first = T.playing[0];
@@ -367,7 +445,9 @@ test('commentaires d\'une course de femmes : chaque réplique qui parle des cour
   for (const [id, r] of FEMININE) { const o = byId.get(id); assert.ok(o, 'réplique ordinaire absente : ' + r.text); assert.equal(r.voice, o.voice, r.text); assert.notEqual(r.text, o.text); assert.doesNotMatch(r.text, /\b(coureurs?|équipiers?|sprinteurs|grimpeurs|hommes de tête)\b/i, r.text); }
   // restent au masculin : l'histoire de la course et ses champions
   const free = /19|dix-neuf cent|Une coureuse ou un coureur|Tom Simpson|en passant/;
-  for (const r of said) if (/\b(coureurs?|équipiers?|sprinteurs|grimpeurs|hommes de tête)\b/i.test(r.text) && !free.test(r.text)) assert.ok(FEMININE.has(r.id), 'sans version au féminin (commentaires/feminin.md) : ' + r.text);
+  // (ce que l'on raconte d'un coureur, commentaires/coureurs.md, est déjà écrit pour lui ou pour elle)
+  const own = new Set(Object.keys(SCENES).filter((k) => k.startsWith('coureur')).flatMap((k) => SCENES[k]).flat());
+  for (const r of said) if (!own.has(r) && /\b(coureurs?|équipiers?|sprinteurs|grimpeurs|hommes de tête)\b/i.test(r.text) && !free.test(r.text)) assert.ok(FEMININE.has(r.id), 'sans version au féminin (commentaires/feminin.md) : ' + r.text);
 });
 
 test('commentaires de la victoire : la photo, l\'écart, la roue arrière, l\'équipe sur le podium ou la déception — une seule fois', async () => {

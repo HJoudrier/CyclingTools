@@ -22,6 +22,8 @@ export function brass(rate) {
 export function peal(last) { return Array.from({ length: last ? 14 : 8 }, (_, i) => [i * 0.23 + 0.02 * (i % 2), i % 2 ? 0.8 : 1]); }
 
 export class TrackSound extends Sound {
+  get trains() { return false; }
+
   constructor(ctx) {
     super(ctx);
     this.hall = true; this.x = 0;

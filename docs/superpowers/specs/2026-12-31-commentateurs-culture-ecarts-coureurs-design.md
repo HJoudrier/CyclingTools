@@ -130,6 +130,25 @@ Dans le doute, on n'écrit pas : neuf anecdotes sûres valent mieux que dix.
 
 L'équipe n'est dite que dans l'anecdote, et seulement telle que le jeu l'affiche : après un transfert, une seule phrase est à refaire.
 
+**Textes écrits le 1ᵉʳ janvier 2027** : 429 coureurs, 563 histoires, dont 134 réservées à une course. Trois choix : l'équipe n'est jamais dite, même dans l'histoire (rien à refaire après un transfert) ; les titres sur route, mondiaux, nationaux ou olympiques, sont évités ou à peine effleurés, puisque ce sont d'autres courses ; l'histoire commence par le nom, dit par le meneur, et se suffit donc à elle-même.
+
+## Lot 4 : les encouragements à l'entraînement (proposé, à valider)
+
+Demandé le 1ᵉʳ janvier 2027. Textes dans `commentaires/entrainement.md`.
+
+**Ce que l'on entend.** Pendant une séance (`Commun/js/jeu/coach.js`), le jeu affiche une consigne et joue des bips. Deux voix nouvelles parlent au joueur, en le tutoyant : `D` le directeur sportif, calme, qui annonce, compte et corrige ; `E` l'équipière, chaleureuse, qui encourage quand c'est dur. Les commentateurs et le savant se taisent : la course d'une séance est mise en scène, et la consigne mène.
+
+**Quand** :
+- début de séance, selon son objectif (les onze de `seance.js`) ; échauffement ; dix à quinze secondes avant un effort ;
+- pendant l'effort : une phrase au départ, une au milieu s'il dure plus de deux minutes, le temps restant (dix, cinq, trois, deux, une minute, puis trente, vingt et dix secondes), jamais deux phrases en moins de vingt secondes, sauf dans la dernière minute ;
+- l'allure : au-dessus ou au-dessous de la cible de plus de 7 % pendant dix secondes ; une remarque par minute au plus. Retrouver la cible est salué ;
+- après l'effort : réussi, manqué de peu, plusieurs réussis ou manqués de suite, réponse après un échec ;
+- récupération, conseils de position, de respiration, de boisson, et le bilan à la fin.
+
+**Règles** : jamais de reproche ni de conseil médical ; après deux efforts manqués, on propose de baisser l'intensité ; rien ne suppose que le joueur est un homme ou une femme. Un réglage « Voix de l'entraînement » les coupe, comme pour les commentateurs.
+
+**Décidé par Hugo** : deux voix. Lesquelles : il choisit après avoir écouté des essais, comme pour le savant ; rien n'est enregistré avant. Environ 300 phrases, moins de 1 $.
+
 ## Enregistrer
 
 - `tools/voix.py` apprend la voix `S` et ses tons (`lieu`, `lieu.grave`), et lit une table de prononciation pour les noms que le modèle dit mal. Le texte affiché ne change pas.
@@ -156,6 +175,9 @@ Tarif de 2027 : 18 $ par million de jetons audio, 25 jetons par seconde. **Plafo
 6. Paris – Nice, Dauphiné, Paris – Roubaix ; classiques belges, néerlandaises et italiennes.
 7. Le reste : Catalogne, Pays basque, Tirreno, Suisse, Romandie, Renewi, Australie, Émirats, Canada.
 8. **Lot 3**, qui peut passer avant les points 5 à 7 si Hugo le préfère.
+9. **Lot 4**, les encouragements à l'entraînement : choisir les voix, enregistrer, puis brancher sur la séance.
+
+**État au 1ᵉʳ janvier 2027** : tous les textes sont écrits (points 4 à 9 ; 1 362 histoires du savant). Le lot 3 est branché dans le jeu ; « les plus forts » y sont ceux qui ont le plus d'histoires. Le lot 4 aussi : voix Schedar (directeur sportif) et Sulafat (équipière), choisies à l'écoute ; `Commun/js/jeu/coach-voix.js` décide quand parler, la vue 3D choisit la phrase. Dépensé pour le savant, les coureurs et l'entraînement : environ 18,5 $ (environ 21 $ depuis le début, sans compter la réécoute). Sans capteur de cadence en course, les conseils de cadence ne sont dits que si la séance en prescrit une.
 
 Chaque étape de cet ordre est livrée seule, enregistrée et testée : on peut s'arrêter après n'importe laquelle.
 

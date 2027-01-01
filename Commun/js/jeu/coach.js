@@ -4,6 +4,7 @@
  *   begin(G)                branche la mise en scène sur la course qui vient d'être construite
  *   step(P)                 une seconde : cible, adversaires ; renvoie la puissance de l'avatar (sans home trainer, il suit la séance tout seul)
  *   target()                puissance à imposer au home trainer (mode ERG), 0 s'il doit suivre la pente
+ *   cue()                   ce que les voix de l'entraînement ont à dire (coach-voix.js), joué par la vue 3D ; null sans séance
  *   finish(box)             bilan, rangé dans le journal
  * Sans séance dans la partie, rien de tout cela n'est actif. */
 (function (PYR) {
@@ -12,8 +13,9 @@
   const D = PYR.dom, U = PYR.util, Se = PYR.seance, X = PYR.scenario, J = PYR.journal;
   const { h } = D;
   const E = {};                                          // éléments de l'affichage
-  let me = null, sc = null, dir = null, tick = null, part = null, saved = false, beep = -1, msgT = 0;
+  let me = null, sc = null, dir = null, tick = null, part = null, saved = false, beep = -1, msgT = 0, vox = null;
 
+  const real = () => performance.now() / 1000;
   const on = () => !!(sc && dir);
   /** La partie en cours porte-t-elle une séance ? (avant même que la course soit construite) */
   const asked = () => !!sc;
@@ -21,7 +23,7 @@
   const Sx = () => (host() && host().sensors) || PYR.sensors;
 
   function compose(st, partie) {
-    sc = null; dir = null; tick = null;
+    sc = null; dir = null; tick = null; vox = null;
     const s = partie && partie.seance, w = s && Se.normalize(s.w);
     document.body.toggleAttribute('data-seance', !!w);
     if (!w) return null;
@@ -48,6 +50,7 @@
     me = G.me;
     tick = X.attach(G.race, me, dir);
     saved = false; beep = -1;
+    vox = PYR.coachVoix ? PYR.coachVoix.create({ goal: sc.seance.goal }) : null;
     build(); render(true);
   }
 
@@ -56,7 +59,9 @@
     tick(P);
     const f = me && me.fuel; if (f) f.G = Math.max(f.G, 0.4 * f.G0);      // une séance ne finit pas en fringale
     const v = dir.view();
-    for (const e of dir.take()) announce(e);
+    const ev = dir.take();
+    for (const e of ev) announce(e);
+    if (vox) vox.step(v, ev, real(), () => dir.report());
     // trois bips avant un effort, deux avant une récupération
     const nx = v.next;
     if (nx && !v.paused && v.left <= 3 && beep !== v.clock) { beep = v.clock; const up = nx.a > v.step.b; sound([{ f: up ? 880 : 520, d: 90 }]); }
@@ -64,6 +69,7 @@
     if (!avatar) return 0;
     return v.done ? sc.ftp * 0.5 : v.free ? sc.ftp * 0.9 * v.bias : v.target;
   }
+  const cue = () => (on() && vox ? vox.cue(real()) : null);
   const target = () => { if (!on() || part.erg === false) return 0; const v = dir.view(); return v.done || v.free || v.paused ? 0 : Math.round(v.target); };
   function sound(list) { try { Sx().alerts.tones(list, 0.18); } catch (e) { /* sans son */ } }
 
@@ -88,6 +94,7 @@
   function nudge(d) {
     if (!on()) return;
     part.bias = dir.setBias(dir.state.bias + (d > 0 ? 0.01 : -0.01));
+    if (vox) vox.nudge(d > 0 ? 1 : -1, real());
     render(true);
   }
 
@@ -147,6 +154,7 @@
     if (!on()) return;
     save();
     const r = dir.report(), w = r.results.filter((x) => x.work);
+    if (vox && !r.done) vox.end(real());
     box.append(h('h4', { style: { marginTop: '14px' } }, r.done ? 'Séance terminée' : 'Séance interrompue'),
       h('p', null, `${Se.fmt(r.seconds)} · charge ${Math.round(r.tss)} · puissance normalisée ${Math.round(r.np)} W${w.length ? ` · efforts tenus : ${r.ok} sur ${w.length}` : ''}`));
     if (w.length) box.append(h('ol', { class: 'co-list' }, w.map((x) => h('li', { class: x.ok ? 'ok' : 'ko' }, h('span', null, x.title), h('b', null, `${Math.round(x.ratio * 100)} % de la cible`)))));
@@ -154,5 +162,5 @@
   }
   if (typeof window !== 'undefined') window.addEventListener('pagehide', save);
 
-  PYR.coach = { on, asked, compose, calm, rules, begin, step, target, nudge, save, finish, scenario: () => sc, director: () => dir };
+  PYR.coach = { on, asked, compose, calm, rules, begin, step, cue, target, nudge, save, finish, scenario: () => sc, director: () => dir };
 })(globalThis.PYR = globalThis.PYR || {});
