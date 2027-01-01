@@ -1,6 +1,6 @@
 # Commentateurs : écarts à la seconde, une 4ᵉ voix pour les lieux, les coureurs de tête par leur nom
 
-État : à valider (31 décembre 2026).
+État : validé le 1ᵉʳ janvier 2027, avec deux demandes : les écarts à la seconde jusqu'à 13 s, et la voix du savant à choisir avant tout le reste.
 
 ## Demande
 
@@ -26,14 +26,14 @@ Hugo veut plus de commentaires sur la course, l'arrivée, les coureurs à l'avan
 
 ### Écarts annoncés
 
-44 valeurs au lieu de 15 : 2 à 10 s une par une, 15 à 60 s de 5 en 5, 1 min 15 à 3 min de 15 en 15, 3 min 30 à 10 min de 30 en 30, puis 12, 15 et 20 min.
+47 valeurs au lieu de 15 : 2 à 13 s une par une, 15 à 60 s de 5 en 5, 1 min 15 à 3 min de 15 en 15, 3 min 30 à 10 min de 30 en 30, puis 12, 15 et 20 min.
 
 Pour chacune :
 - l'écart monte (3 formules), il baisse (3), il ne bouge plus (1) ;
 - le même écart pour un groupe de poursuivants intercalé (2) ;
 - **une remarque de la consultante propre à cette valeur**. Exemple à dix secondes : « Dix secondes, à cette vitesse, c'est un peu plus de cent mètres. Ils se voient. »
 
-S'y ajoutent des avis selon l'écart (8 tranches : 2–5 s, 6–10 s, 15–30 s, 35–60 s, 1 min 15–2 min, 2 min 15–5 min, 5 min 30–10 min, au-delà) et la distance restante (plus de 50 km, de 50 à 10, moins de 10). Dix secondes à un kilomètre ou à quatre-vingts, ce n'est pas la même course. Une case sans avis pertinent reste vide.
+S'y ajoutent des avis selon l'écart (8 tranches : 2–5 s, 6–13 s, 15–30 s, 35–60 s, 1 min 15–2 min, 2 min 15–5 min, 5 min 30–10 min, au-delà) et la distance restante (plus de 50 km, de 50 à 10, moins de 10). Dix secondes à un kilomètre ou à quatre-vingts, ce n'est pas la même course. Une case sans avis pertinent reste vide.
 
 ### Lire les petits écarts
 
@@ -55,7 +55,7 @@ Environ 150 échanges de plus sur la course (relais, entente, poursuite, favoris
 
 ### Le personnage
 
-« Le savant » (lettre `S` dans les textes) : un conteur érudit, gourmand et un peu malicieux, qui étale sa culture et le sait. Voix originale : ni le nom, ni le timbre, ni les tics de Jean-Paul Ollivier. Trois voix du modèle seront enregistrées sur la même anecdote, et Hugo choisira.
+« Le savant » (lettre `S` dans les textes) : un conteur érudit, gourmand et un peu malicieux, qui étale sa culture et le sait. Voix originale : ni le nom, ni le timbre, ni les tics de Jean-Paul Ollivier. Quatre voix du modèle seront enregistrées sur les mêmes anecdotes, et Hugo choisira.
 
 Une fois sur quatre environ, le meneur le lance (« Notre savant a encore ouvert un livre. ») ou la consultante le taquine après coup. Une trentaine de ces phrases suffisent ; elles ne nomment aucun lieu.
 
@@ -145,13 +145,14 @@ Tarif de 2027 : 18 $ par million de jetons audio, 25 jetons par seconde. **Plafo
 
 ## Ordre
 
-1. **Lot 1** en entier.
-2. **Pilote de la 4ᵉ voix** : étape 16 du Tour 2025 (Montpellier – Mont Ventoux), dix anecdotes, trois voix à comparer. Moins de 1 $. **Hugo écoute et décide** avant la suite.
-3. Tour de France (42 parcours).
-4. Giro (42), puis Vuelta (42).
-5. Paris – Nice, Dauphiné, Paris – Roubaix ; classiques belges, néerlandaises et italiennes.
-6. Le reste : Catalogne, Pays basque, Tirreno, Suisse, Romandie, Renewi, Australie, Émirats, Canada.
-7. **Lot 3**, qui peut passer avant les points 4 à 6 si Hugo le préfère.
+1. **La voix du savant** : quatre voix du modèle disent les deux mêmes anecdotes. **Hugo choisit.**
+2. **Lot 1** en entier.
+3. **Pilote de la 4ᵉ voix** : étape 16 du Tour 2025 (Montpellier – Mont Ventoux), dix anecdotes, en jeu. Moins de 1 $. **Hugo écoute et décide** avant la suite.
+4. Tour de France (42 parcours).
+5. Giro (42), puis Vuelta (42).
+6. Paris – Nice, Dauphiné, Paris – Roubaix ; classiques belges, néerlandaises et italiennes.
+7. Le reste : Catalogne, Pays basque, Tirreno, Suisse, Romandie, Renewi, Australie, Émirats, Canada.
+8. **Lot 3**, qui peut passer avant les points 5 à 7 si Hugo le préfère.
 
 Chaque étape de cet ordre est livrée seule, enregistrée et testée : on peut s'arrêter après n'importe laquelle.
 
@@ -165,4 +166,4 @@ Chaque étape de cet ordre est livrée seule, enregistrée et testée : on peut 
 
 ## Choix faits sans demander
 
-À corriger si besoin : le surnom « le savant » et son caractère ; les délais entre deux annonces ; 12, 15 et 20 min gardés au-delà de 10 min ; pas de réglage séparé pour la 4ᵉ voix ; les coureurs nommés par leur nom complet ; le lot 1 avant le pilote.
+À corriger si besoin : le surnom « le savant » et son caractère ; les délais entre deux annonces ; 12, 15 et 20 min gardés au-delà de 10 min ; pas de réglage séparé pour la 4ᵉ voix ; les coureurs nommés par leur nom complet.
