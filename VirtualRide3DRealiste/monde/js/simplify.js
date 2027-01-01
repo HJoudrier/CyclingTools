@@ -5,8 +5,9 @@
 import * as THREE from '../vendor/three/three.module.min.js';
 
 /** Rend une copie de geo (indexée) ramenée à `target` triangles au plus, ou au plus près si la surface ne s'y prête pas. keep(geo, i) : le
- *  sommet i reste (formes déjà au juste nombre de facettes : casque plein). */
-export function simplify(geo, target, keep) {
+ *  sommet i reste (formes déjà au juste nombre de facettes : casque plein). zone(geo, i) : matière du sommet i ; un sommet posé sur la limite
+ *  entre deux matières ne glisse que le long d'elle, sinon les ourlets se dentellent. */
+export function simplify(geo, target, keep, zone) {
   const P = geo.attributes.position.array, n = P.length / 3, src = geo.index.array, nt = src.length / 3, T = new Uint32Array(src);
   const dead = new Uint8Array(nt), gone = new Uint8Array(n), near = Array.from({ length: n }, () => []), Q = new Float64Array(n * 10);
   const normal = (a, b, c, o) => {
@@ -27,7 +28,10 @@ export function simplify(geo, target, keep) {
     return Math.max(0, e) + 1e-3 * l * l;
   };
   const ring = (v) => { const s = new Set(); for (const t of near[v]) if (!dead[t]) for (let k = 0; k < 3; k++) if (T[t * 3 + k] !== v) s.add(T[t * 3 + k]); return s; };
+  const seam = new Int32Array(n);      // 0 : loin de toute limite
+  if (zone) for (let t = 0; t < nt * 3; t++) { const a = T[t], b = T[t - t % 3 + (t + 1) % 3], za = zone(geo, a), zb = zone(geo, b); if (za !== zb) { seam[a] = 1 + za * 16 + zb; seam[b] = 1 + zb * 16 + za; } }
   const fits = (u, v, Ru) => {
+    if (seam[u] && seam[u] !== seam[v]) return false;
     let common = 0; for (const r of ring(v)) if (Ru.has(r)) common++;
     if (common !== 2) return false;                                  // la surface resterait-elle une surface ?
     for (const t of near[u]) {

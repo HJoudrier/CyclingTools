@@ -7,7 +7,7 @@
    l'équipe, guidon, roues, pédalier et chaîne qui tournent. Le vélo s'incline dans les virages et suit la pente.
    Matières : rider-shading.js (corps), rider-bike.js (vélos) ; cheveux : hair.js ; public : rider-crowd.js. */
 import * as THREE from 'three';
-import { bodyRecipe, crowdRecipes } from './figures.js';
+import { bodyRecipe, crowdRecipes, silhouette } from './figures.js';
 import { take } from './figure-store.js';
 import { packGeometry } from './geo-pack.js';
 import { restJoints, restInverse, morphology } from './body.js';
@@ -38,8 +38,8 @@ const DETAIL = [
 // téléphone : speck [m, triangles du corps, du vélo], silhouette des coureurs plus loin que cette distance et de toutes les ombres du peloton ;
 // pace [m, …] : au-delà de chaque distance, la pose attend une image de plus (une sur deux, sur trois…, chacun son tour)
 const LIGHT = [
-  { me: [0.027, 0.0108, 0.0088], bot: [0.036, 0.0165, 0.0155], near: 1, fine: 5, mid: 6.5, strands: 24, body: 0.039, full: [13000, 9000], half: 3000, tris: 1500, shade: 45, thin: true, parts: 1, far: 2, speck: [13, 1000, 2000], pace: [9, 22, 40, 70] },
-  { me: [0.0165, 0.0062, 0.0068], bot: [0.022, 0.0092, 0.0112], near: 3, fine: 6, mid: 22, strands: 48, body: 0.026, tris: 3000, shade: 90, thin: false, parts: 0, far: 1 },
+  { me: [0.027, 0.0108, 0.0088], bot: [0.036, 0.0165, 0.0155], near: 1, fine: 5, mid: 6.5, strands: 24, body: 0.039, full: [12300, 6500], half: 3000, tris: 1500, shade: 45, thin: true, parts: 1, far: 2, speck: [13, 1300, 2000], pace: [9, 22, 40, 70] },
+  { me: [0.0165, 0.0062, 0.0068], bot: [0.022, 0.0092, 0.0112], near: 3, fine: 6, mid: 22, strands: 48, body: 0.026, half: 9200, tris: 3000, shade: 90, thin: false, parts: 0, far: 1 },
 ];
 // style animé, Haute et Ultra : plus de voisins détaillés, et plus loin ; un corps à facettes compte dix fois moins de triangles qu'en réaliste
 const PAINTED = [[8, 10, 45, 120], [14, 14, 60, 160]].map(([near, fine, mid, shade]) => Object.assign({}, LIGHT[1], { near, fine, mid, shade }));
@@ -229,7 +229,7 @@ export class Riders {
       const [fineGeo, midGeo, coarseGeo] = take(bodyRecipe(G, me, D));      // js/figures.js : fabriqués d'avance, d'habitude
       let hair = null;
       if (G.sex === 'f' && G.helmet !== 'none' && G.helmet !== 'tt') { const rest = ponytailRest(J, morph); hair = { rest, inv: ponytailInverse(rest) }; }
-      const speckGeo = D.speck && !me ? simplify(coarseGeo, D.speck[1]) : null;
+      const speckGeo = D.speck && !me ? silhouette(coarseGeo, D.speck[1]) : null;
       const racing = ['tops', 'hoods', 'hoods_bent', 'drops'].includes(G.position), drop = racing && !!bike.layout.cockpit.dropBar;
       BD = { morph, P, fineGeo, midGeo, coarseGeo, speckGeo, hair, restInv: restInverse(J), neck: J.neck, stand: plan(bike.layout, 'hoods', true, morph), tops: racing && bike.layout.F.bar !== 'flat' ? plan(bike.layout, 'tops', false, morph) : null,
         // sur un cintre de route, la position change en roulant (rider-anim.js) ; sinon elle reste celle de la tenue

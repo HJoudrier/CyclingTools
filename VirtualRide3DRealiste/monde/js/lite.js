@@ -384,7 +384,9 @@ export class LiteEngine extends Engine {
       // (défaut signalé à Meta) : au casque, pas de mesure de temps, la cadence fait foi
       if (!was) { this.dynres.end(); this.dynres.blind = true; }
       if (!was && s.safe) { this.rtScene.samples = 0; this.rtScene.dispose(); }
-      if (!was) { this._screen = this.dynres.gov; this.dynres.gov = new ScaleGovernor(1000 / s.rate, 0.5); this.scale = 1; }
+      // un Quest 3 tient 55 à 65 images par seconde sur 72 quelle que soit la résolution, et le casque comble l'écart : on ne vise donc que 48,
+      // et jamais moins de 77 %, car une image floue se voit bien plus dans un casque
+      if (!was) { this._screen = this.dynres.gov; this.dynres.gov = new ScaleGovernor(1000 / 48, 0.77); this.scale = 1; }
       this.outW = s.w; this.outH = s.h;
       this._applyScale(true);
       if (!was) this._startMultiview();

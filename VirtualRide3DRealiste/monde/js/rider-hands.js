@@ -42,7 +42,7 @@ const WIDE = [1, 1.04, 1, 0.92];
 export function handForms(H, grip, detail) {
   const { f, o, at } = H, G = GRIPS[grip] || GRIPS.drops, L = [], pt = (p) => at(p[0], p[1], p[2]), fingers = G.fingers.map((q) => q.map(pt)), [t0, t1, t2] = G.thumb.map(pt);
   fingers.push([t0, t1, t2, t2]);
-  L.push(cone(at(0, -0.012, 0), at(0, 0.03, 0), 0.0245, 0.022, 0.02));                              // poignet
+  L.push(cone(at(0, -0.012, 0), at(0, 0.03, 0), 0.0245, 0.022, 0.006));                             // poignet : peu fondu, sinon il gonfle à la jonction
   if (!detail) {
     L.push(elp(ell(at(0, 0.063, 0), f, o, 0.042, 0.049, 0.022), 0.022));
     for (const [a, b, ra, rb] of G.far) L.push(cone(pt(a), pt(b), ra, rb, 0.012));
