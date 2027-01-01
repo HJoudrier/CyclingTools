@@ -55,7 +55,10 @@ Environ 150 échanges de plus sur la course (relais, entente, poursuite, favoris
 
 ### Le personnage
 
-« Le savant » (lettre `S` dans les textes) : un conteur érudit, gourmand et un peu malicieux, qui étale sa culture et le sait. Voix originale : ni le nom, ni le timbre, ni les tics de Jean-Paul Ollivier. Quatre voix du modèle seront enregistrées sur les mêmes anecdotes, et Hugo choisira.
+« Le savant » (lettre `S` dans les textes) : un conteur érudit, gourmand et un peu malicieux, qui étale sa culture et le sait. Voix originale : ni le nom, ni le timbre, ni les tics de Jean-Paul Ollivier. **Voix choisie par Hugo le 1ᵉʳ janvier 2027, parmi dix : Achird**, avec ces consignes exactes pour `tools/voix.py` :
+- rôle : `French scholar in his seventies, a beloved character of a live cycling broadcast. Mature, slightly husky voice, relishes every detail of his stories, twinkle in the eye, a bit theatrical, never solemn for long.`
+- ton ordinaire : `Storyteller savouring the anecdote, smiling, mischievous on the last sentence.` ; ton sobre : `Storyteller, calm and respectful, sober on the last sentences.`
+- débit : `lively but unhurried storyteller, short natural pauses` ; mêmes filtres que le meneur (`CLAIR`).
 
 Une fois sur quatre environ, le meneur le lance (« Notre savant a encore ouvert un livre. ») ou la consultante le taquine après coup. Une trentaine de ces phrases suffisent ; elles ne nomment aucun lieu.
 
@@ -145,8 +148,8 @@ Tarif de 2027 : 18 $ par million de jetons audio, 25 jetons par seconde. **Plafo
 
 ## Ordre
 
-1. **La voix du savant** : quatre voix du modèle disent les deux mêmes anecdotes. **Hugo choisit.**
-2. **Lot 1** en entier.
+1. **La voix du savant** : choisie (Achird).
+2. **Lot 1** en entier. Fait le 1ᵉʳ janvier 2027. Dépensé jusqu'ici, essais de voix compris : environ 2,20 $ sur 50.
 3. **Pilote de la 4ᵉ voix** : étape 16 du Tour 2025 (Montpellier – Mont Ventoux), dix anecdotes, en jeu. Moins de 1 $. **Hugo écoute et décide** avant la suite.
 4. Tour de France (42 parcours).
 5. Giro (42), puis Vuelta (42).

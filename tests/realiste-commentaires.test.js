@@ -52,8 +52,69 @@ test('commentaires : quinze minutes d\'avance, « c\'est peut-être le bon coup 
   const c = await course(), { SCENES } = await imp('commentary-lines.js'); c.step(30);
   for (const r of c.riders.slice(0, 3)) r.s += 8900;
   const l = c.step(400, () => { for (const r of c.riders.slice(0, 3)) r.v = 10.5; }).filter((e) => e.type === 'ecart');
-  assert.deepEqual(l[0].keys, ['ecart.plus.900', 'ecart.grand.avis']);
+  assert.deepEqual(l[0].keys, ['ecart.plus.900', ['ecart.mot.900', 'ecart.zone.loin.1200', 'ecart.zone.loin.1200.groupe', 'ecart.grand.avis']]);
   assert.match(SCENES['ecart.plus.900'][0][0].text, /quinze minutes d'avance/); assert.match(SCENES['ecart.grand.avis'][0][0].text, /peut-être le bon coup/);
+});
+
+test('commentaires : chaque écart a ses phrases, à la seconde jusqu\'à treize, et sa remarque ; la distance restante change l\'avis', async () => {
+  const { SCENES, valuesOf } = await imp('commentary-lines.js'), { worth, pause } = await imp('commentary-core.js'), L = valuesOf('ecart.plus'), seq = (a, b, k) => Array.from({ length: (b - a) / k + 1 }, (_, i) => a + i * k);
+  assert.deepEqual(L, [...seq(2, 13, 1), ...seq(15, 60, 5), ...seq(75, 180, 15), ...seq(210, 600, 30), 720, 900, 1200]); assert.equal(L.length, 47);
+  for (const g of L) {
+    for (const [k, n] of [['plus', 3], ['moins', 3], ['stable', 1], ['chasse', 2], ['mot', 1]]) assert.ok((SCENES[`ecart.${k}.${g}`] || []).length >= n, `ecart.${k}.${g}`);
+    for (const left of [80000, 30000, 5000]) assert.ok(SCENES[worth(g, left)], worth(g, left));
+  }
+  for (const k of Object.keys(SCENES).filter((x) => /^ecart\.zone\..*\.groupe$/.test(x))) assert.ok(SCENES[k.slice(0, -7)], k);
+  assert.equal(worth(13, 5000), 'ecart.zone.fin.13'); assert.equal(worth(15, 60000), 'ecart.zone.loin.30');
+  assert.deepEqual([60000, 30000, 8000, 2000].map((l) => pause(l)), [90, 40, 20, 12]); assert.equal(pause(60000, true), 40);
+});
+
+test('commentaires : dans le final, la poursuite se suit presque seconde par seconde, jusqu\'à la jonction', async () => {
+  const c = await course({ at: FIN - 30000, t: 9000 }); c.step(5); for (const r of c.riders.slice(0, 3)) r.s += 260; c.step(21500 / 10);
+  for (const r of c.riders.slice(0, 3)) r.v = 9.6;
+  const said = []; let fin = 0;
+  for (let i = 0; i < 690 && !fin; i++) for (const e of c.step(1)) { if (e.type === 'ecart' && e.keys[0].startsWith('ecart.moins.')) { const g = +e.keys[0].split('.')[2]; assert.ok(Math.abs(c.R.sit.gap - g) <= Math.max(0.6, 0.06 * g), g + ' dit, ' + c.R.sit.gap); said.push(g); } if (e.type === 'repris') fin = c.R.sit; }
+  assert.ok(fin, 'jonction dite'); assert.ok(said.filter((g) => g <= 13).length >= 6, said.join(' ')); assert.ok(said.at(-1) <= 3, said.join(' '));
+  assert.deepEqual(said, [...said].sort((a, b) => b - a));
+});
+
+test('commentaires : un peloton étiré ne fait pas d\'attaques en série ; repris puis ressorti, une jonction et une attaque de plus', async () => {
+  const c = await course({ at: FIN - 30000, t: 9000 }); c.step(2100);
+  c.riders.forEach((r, i) => { r.s -= i * 16; }); const l = c.step(300, (o) => o.riders.forEach((r, i) => { r.v = 10 + 0.6 * Math.sin(o.t / 7 + i * 2); }));
+  assert.ok(types(l).filter((t) => t === 'attaque').length <= 1, types(l).join(' '));
+  const d = await course(); d.step(30); d.riders[0].s += 120; d.step(40); d.riders[0].s = d.riders[1].s + 2; d.step(40); d.riders[0].s += 120; d.step(60);
+  assert.deepEqual(types(d.all).filter((t) => t === 'attaque' || t === 'repris'), ['attaque', 'repris', 'attaque']);
+});
+
+test('commentaires : un contre derrière l\'échappée n\'est pas « du renfort en tête », et son écart est dit', async () => {
+  const c = await course(), { Booth } = await imp('commentary-core.js'); c.step(30); for (const r of c.riders.slice(0, 2)) r.s += 1500; c.step(60);
+  for (const r of c.riders.slice(2, 5)) r.s += 700;
+  const l = c.step(300); assert.ok(types(l).includes('contre'), types(l).join(' ')); assert.ok(!types(l).includes('renfort')); assert.equal(c.R.sit.chase.n, 3); assert.equal(c.R.sit.duel, 2);
+  const e = l.find((x) => x.type === 'chasse'); assert.ok(e, types(l).join(' ')); assert.ok(Math.abs(+e.keys[0].split('.')[2] - c.R.sit.chase.gap) <= 6, e.keys[0] + ' ' + c.R.sit.chase.gap);
+  for (const r of c.riders.slice(2, 5)) r.s = c.riders[1].s - 3;
+  const m = c.step(60).find((x) => x.type === 'renfort'); assert.deepEqual(m.keys, ['renfort.5']);
+  const B = new Booth(() => 0.5); B.push([{ type: 'ecart', prio: 45, ttl: 12, keys: ['ecart.plus.20', ['ecart.mot.20', 'ecart.zone.loin.30']] }], 0);
+  B.next(0, false, c.R.sit, {}); assert.equal(B.next(2, false, c.R.sit, {}).lines.length, 2, 'une liste de situations : une seule est dite');
+});
+
+test('commentaires : un écart figé est redit une fois, puis plus rien ; en course accélérée, l\'écart dit est encore vrai', async () => {
+  const c = await course(); c.step(30); for (const r of c.riders.slice(0, 3)) r.s += 1220;
+  const l = c.step(3600).filter((e) => e.type === 'ecart'); assert.deepEqual(l.map((e) => e.keys[0]), ['ecart.plus.120', 'ecart.stable.120']);
+  const d = await course(); d.step(30); for (const r of d.riders.slice(0, 3)) r.v = 11;
+  let n = 0; for (let i = 0; i < 300; i++) { d.o.t += 10; for (const r of d.riders) r.s += r.v * 10; d.o.k = 10; for (const e of d.R.read(1, d.o)) if (e.type === 'ecart') { n++; assert.ok(e.ok(d.R.sit), e.keys[0]); } }
+  assert.ok(n >= 3);
+});
+
+test('commentaires : une course entière, à vitesse réelle et accélérée dix fois : les voix occupent moins de la moitié du temps', async () => {
+  const { Booth } = await imp('commentary-core.js');
+  for (const k of [1, 10]) {
+    let x = 7; const c = await course(), B = new Booth(() => (x = (x * 16807) % 2147483647) / 2147483647); let busy = 0, said = 0, t = 0; c.o.k = k;
+    for (; c.riders[0].s < FIN; t++) {
+      c.o.t += k; c.riders.forEach((r, i) => { r.v = i < 3 ? (r.s < 10000 ? 10 : r.s < 50000 ? 10.5 : c.R.sit.gap > 0.5 ? 9.6 : 10) : 10; r.s += r.v * k; });
+      B.push(c.R.read(1, c.o), t); const sc = B.next(t, t < busy, c.R.sit, {});
+      if (sc) { const d = sc.lines.reduce((a, l) => a + l.text.length / 16 + 0.3, 0); said += sc.cut ? d - (busy - t) : d; busy = t + d; }
+    }
+    assert.ok(said / t > 0.08 && said / t < 0.5, `×${k} : ${(100 * said / t).toFixed(0)} %`);
+  }
 });
 
 test('commentaires : une crevaison de l\'échappé, ou l\'arrivée des premiers, ne passe pas pour une jonction', async () => {
@@ -260,7 +321,7 @@ test('commentaires de la victoire : la photo, l\'écart, la roue arrière, l\'é
   };
   assert.deepEqual(await run([0, 0.02, 0.5]), ['arrivee.photo', 'arrivee.decu']);
   assert.deepEqual(await run([0, 30.2, 31], { 1: { ally: true } }, true), ['arrivee.roue', 'arrivee.ecart.30', 'arrivee.equipe']);
-  assert.deepEqual(await run([0, 3, 4]), ['arrivee.decu']);
+  assert.deepEqual(await run([0, 3, 4]), ['arrivee.ecart.3', 'arrivee.decu']);
   // le joueur passe la ligne pendant que l'on parle du vainqueur : la photo est dite quand même, après lui
   const { Booth } = await imp('commentary-core.js'), B = new Booth(() => 0.5), sit = { run: true, field: 20 }, ev = (type, prio, key) => ({ type, prio, ttl: 20, keys: [key] });
   B.push([ev('km', 62, 'km.2'), ev('arrivee', 100, 'arrivee.sprint')], 0); B.next(0, false, sit, {}); assert.equal(B.list.length, 0);

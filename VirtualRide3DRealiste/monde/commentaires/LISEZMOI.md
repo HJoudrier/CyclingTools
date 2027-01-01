@@ -14,6 +14,11 @@ Tout ce que disent les commentateurs de la Course 3D est ici, et le jeu lit ces 
 | [`lieux-recits.md`](lieux-recits.md) | ce que l'on raconte des lieux célèbres |
 | [`feminin.md`](feminin.md) | les répliques à dire autrement quand ce sont des femmes qui courent |
 
+Dans `course.md`, l'écart entre l'échappée et le peloton a ses propres situations :
+- `ecart.plus`, `ecart.moins`, `ecart.stable` : l'écart monte, baisse, ne bouge plus ; `ecart.chasse` : l'écart d'un groupe intercalé ;
+- `ecart.mot.13` : une remarque sur cet écart précis. Elle doit rester vraie qu'il monte ou qu'il baisse, et à tout moment de la course ;
+- `ecart.zone.fin.13` : ce que vaut un écart de 13 secondes au plus (`loin` : plus de 50 km à parcourir ; `milieu` : de 50 à 10 ; `fin` : moins de 10). Avec `.groupe` à la fin : seulement s'ils sont plusieurs devant.
+
 ## Écrire une réplique
 
 ```
@@ -73,6 +78,6 @@ Une phrase nouvelle ou modifiée n'a pas encore de voix : le jeu la passe. Pour 
 python3 tools/voix.py --projet <projet Google Cloud>
 ```
 
-Les voix sont faites par Gemini, un service payant de Google (moins d'un centime pour une réplique) ; le mode d'emploi est en tête de `tools/voix.py`. Une situation nouvelle (`## …`) peut y recevoir son ton, dans `TONS`.
+Les voix sont faites par Gemini, un service payant de Google (moins d'un centime pour une réplique) ; le mode d'emploi est en tête de `tools/voix.py`. Une situation nouvelle (`## …`) peut y recevoir son ton, dans `TONS`. La voix avale parfois un mot ou dit la phrase deux fois : `tools/ecouter.py` retranscrit les enregistrements et montre ceux qui ne correspondent pas au texte.
 
 `npm test` vérifie que chaque phrase a son enregistrement.

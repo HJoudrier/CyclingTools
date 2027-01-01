@@ -36,6 +36,10 @@ TONS = {
     'renfort': ('Lively, interested.', 'Excited, voice rising.'),
     'seul': ('Admiring, focused.', 'Thrilled, admiring, voice rising.'),
     'ecart': ('Factual but lively, tension underneath.', 'Breathless suspense, urgent.'),
+    'ecart.mot': ('Expert explaining with a smile, a little wry.', 'Tense.'),
+    'ecart.zone.fin': ('Tense, weighing the chances.', 'Breathless suspense, urgent.'),
+    'ecart.stable': ('Factual, calm, a little intrigued.', 'Tense.'),
+    'contre': ('Interested, sharp analysis.', 'Sudden excitement, voice rising.'),
     'repris': ('Compassionate, a little disappointed for them.', 'Excited, the race starts again.'),
     'cassure': ('Concerned, urgent advice.', 'Alarmed, urgent.'),
     'col': ('Anticipation, respect for the climb.', 'Impressed, epic, voice rising.'),
@@ -66,6 +70,9 @@ TONS = {
     'calme': ('Relaxed, friendly chat, slight smile.', 'Lively.'),
     'calme.savoir': ('Storyteller, passionate about cycling history, smiling.', 'Passionate.'),
     'calme.echappee': ('Admiring the effort.', 'Excited.'),
+    'calme.seul': ('Admiring a lone effort, quiet intensity.', 'Thrilled.'),
+    'calme.chasse': ('Suspense, playful, tension underneath.', 'Excited.'),
+    'calme.poursuivants': ('Analytical, a little sympathetic.', 'Excited.'),
     'calme.montee': ('Admiring, feeling the effort.', 'Excited.'),
     'calme.descente': ('Thrilled by the speed.', 'Excited, voice raised.'),
     'calme.public': ('Delighted by the crowd.', 'Joyful, voice raised.'),
@@ -178,7 +185,7 @@ def finir(son, genre, filtres):
 
 
 def dire(projet, r, sortie):
-    """Enregistre une réplique ; une prise trop courte (mots avalés) ou trop longue (consigne lue, silence) est refaite, deux fois au plus, et la moins mauvaise gardée."""
+    """Enregistre une réplique ; une prise trop courte (mots avalés) ou trop longue (phrase dite deux fois, consigne lue, silence) est refaite, deux fois au plus, et la moins mauvaise gardée."""
     n, prises = len(r['text']), []
     for _ in range(3):
         p = demander(projet, r)
@@ -186,7 +193,7 @@ def dire(projet, r, sortie):
         if y is None:
             continue
         d = len(y) / CADENCE
-        prises.append((max(n / 30 - d, d - (n / 13 + 1.2), 0), len(prises), y))
+        prises.append((max(n / 30 - d, d - (n / 18 + 1), 0), len(prises), y))
         if prises[-1][0] == 0:
             break
     if not prises:
