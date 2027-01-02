@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { bodyRecipe, crowdRecipes, silhouette } from './figures.js';
 import { take } from './figure-store.js';
 import { packGeometry } from './geo-pack.js';
-import { restJoints, restInverse, morphology } from './body.js';
+import { restJoints, restInverse, morphology, chestMark } from './body.js';
 import { buildBike, plan, normGear } from './bike.js';
 import { bodyMaterial, faceTraits, FACE_F, kitAtlas, packTint, COL, ST, ROW_W } from './rider-shading.js';
 import { bikeMaterial, veilGeometry, veilMaterial, PIECE } from './rider-bike.js';
@@ -43,7 +43,7 @@ const LIGHT = [
 ];
 // style animé, Haute et Ultra : plus de voisins détaillés, et plus loin ; un corps à facettes compte dix fois moins de triangles qu'en réaliste
 const PAINTED = [[8, 10, 45, 120], [14, 14, 60, 160]].map(([near, fine, mid, shade]) => Object.assign({}, LIGHT[1], { near, fine, mid, shade }));
-const BODY_ATTRS = [['aTint', 4], ['aWho', 3]], BIKE_ATTRS = [['aPaint', 4], ['aPaint2', 4]];
+const BODY_ATTRS = [['aTint', 4], ['aWho', 4]], BIKE_ATTRS = [['aPaint', 4], ['aPaint2', 4]];
 
 /* ---------------------------------------------------------------- lots instanciés */
 
@@ -235,7 +235,7 @@ export class Riders {
       if (G.sex === 'f' && G.helmet !== 'none' && G.helmet !== 'tt') { const rest = ponytailRest(J, morph); hair = { rest, inv: ponytailInverse(rest) }; }
       const speckGeo = D.speck && !me ? silhouette(coarseGeo, D.speck[1]) : null;
       const racing = ['tops', 'hoods', 'hoods_bent', 'drops'].includes(G.position), drop = racing && !!bike.layout.cockpit.dropBar;
-      BD = { morph, P, fineGeo, midGeo, coarseGeo, speckGeo, hair, restInv: restInverse(J), neck: J.neck, stand: plan(bike.layout, 'hoods', true, morph), tops: racing && bike.layout.F.bar !== 'flat' ? plan(bike.layout, 'tops', false, morph) : null,
+      BD = { morph, P, fineGeo, midGeo, coarseGeo, speckGeo, hair, restInv: restInverse(J), neck: J.neck, mark: chestMark(J, morph), stand: plan(bike.layout, 'hoods', true, morph), tops: racing && bike.layout.F.bar !== 'flat' ? plan(bike.layout, 'tops', false, morph) : null,
         // sur un cintre de route, la position change en roulant (rider-anim.js) ; sinon elle reste celle de la tenue
         ride: drop ? Object.fromEntries(['neutral', 'cruise', 'tops', 'aero', 'drops'].map((k) => [k, plan(bike.layout, k, false, morph)])) : null };
       this.bodies.set(bodyKey, BD);
@@ -245,7 +245,7 @@ export class Riders {
     if (lite) for (const g of [far.static, bike.static, bike.front, bike.rear, bike.crank]) packGeometry(g);
     const bodyLot = (geo, n) => new Batch(this.group, geo, this.bodyMat, this.bodyDepth, n, BODY_ATTRS), bikeLot = (geo, n) => new Batch(this.group, geo, this.bikeMat, this.bikeDepth, n, BIKE_ATTRS);
     const M = {
-      key, G, layout: bike.layout, morph, neck, restInv: BD.restInv, hair: BD.hair, spokes: bike.spokes,
+      key, G, layout: bike.layout, morph, neck, mark: BD.mark, restInv: BD.restInv, hair: BD.hair, spokes: bike.spokes,
       plans: { seat: BD.P, stand: BD.stand, tops: BD.tops, ride: BD.ride },
       fine: bodyLot(fineGeo, me ? 1 : D.near * 2),
       mid: midGeo ? bodyLot(midGeo, cap) : null,
@@ -293,7 +293,7 @@ export class Riders {
       stand: 0, pony: new Ponytail(), v: 0, lod: 0, lodOld: 0, lodT: 1, far: false, seen: false, speck: false, col: null, colSrc: '',
       B: new Float32Array(COL.N * 16), M: new THREE.Matrix4(), parts: [0, 1, 2, 3].map(() => new THREE.Matrix4()), age: -1,
       number: 2 + (a.h >>> 7) % 217,
-      body: { aTint: [0, 0, 0, 0], aWho: [0, 1, 0] }, bike: { aPaint: [0, 0, 0, 1], aPaint2: [0, 0, 0, 0] },
+      body: { aTint: [0, 0, 0, 0], aWho: [0, 1, 0, 0] }, bike: { aPaint: [0, 0, 0, 1], aPaint2: [0, 0, 0, 0] },
     });
     this.state.set(o.id, a);
     this._face(a, o.name);
@@ -438,7 +438,7 @@ export class Riders {
       /* --- niveau de détail : d'après la distance, avec une marge ; l'ancien et le nouveau se fondent en un tiers de seconde (bascule nette dans les paliers légers) --- */
       const V = a.body, K = a.bike, d = o._d;
       const seen = !only || isMe || inView(FRUSTUM, x, y, z, lake);
-      a.seen = seen; V.aWho[0] = row;
+      a.seen = seen; V.aWho[0] = row; V.aWho[3] = M.mark;
       if (isMe) { V.aWho[1] = 1; M.fine.push(this._m, V); }
       else {
         const m = !cull && a.lod === 0 ? 1.12 : 1, want = pickLod(a.lod, d, D, o._rank <= nearest * m, M.fine.n < M.fine.cap, cull && seen);

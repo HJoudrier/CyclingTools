@@ -98,7 +98,7 @@ attribute vec4 aLoc;        // coordonnées de matière (body.js : matter)
 attribute vec4 aFx;         // occlusion précalculée, courbure, mâchoire (maillot : m au-delà de l'emmanchure), ampleur du tissu
 // par coureur, en deux attributs (WebGL garantit 16 emplacements : 8 pour le corps, 4 pour la matrice, 1 pour l'uv de three.js)
 attribute vec4 aTint;       // couleurs sur 24 bits (racine carrée) : maillot, accent, casque, teint
-attribute vec3 aWho;        // ligne de la texture des os ; fondu entre niveaux de détail ; motif du maillot
+attribute vec4 aWho;        // ligne de la texture des os ; fondu entre niveaux de détail ; motif du maillot ; hauteur du nom sur la poitrine
 vec3 tint(float c) { vec3 v = vec3(floor(c / 65536.0), floor(mod(c, 65536.0) / 256.0), mod(c, 256.0)) / 255.0; return v * v; }
 mat4 skinMat(int c0) {
   int y = int(aWho.x + 0.5);
@@ -154,7 +154,7 @@ varying vec4 vRef;
 varying vec4 vLoc;
 varying vec4 vFx;
 flat varying vec4 vJersey;
-flat varying vec3 vAccent;
+flat varying vec4 vAccent;      // couleur des détails ; hauteur (m, au repos) du nom sur la poitrine
 flat varying vec4 vLook;
 flat varying vec4 vSkinTone;
 `;
@@ -223,8 +223,8 @@ vec3 jerseyColor(vec3 p, float a, int code, bool ok, float px) {
   bool trunk = code == 0 && ok;
   int pat = int(mod(vLook.w, 10.0) + 0.5);
   float k = 0.0, w = max(fwidth(p.y), 0.0006);
-  float rel = p.y - 1.25;
-  if (pat == 1) k = 1.0 - smoothstep(-w, w, abs(rel - 0.02) - 0.045);                       // bande sur la poitrine
+  float rel = p.y - vAccent.w;
+  if (pat == 1) k = 1.0 - smoothstep(-w, w, abs(rel - 0.017) - 0.045);                      // bande sur la poitrine, le nom dedans
   else if (pat == 2) k = trunk ? smoothstep(-w, w, abs(a) - 0.115) : 1.0;                   // flancs et manches
   else if (pat == 3) k = smoothstep(-w, w, rel - 0.1);                                      // épaules
   else if (pat == 4) k = trunk ? 1.0 - smoothstep(-w, w, abs(p.x) - 0.035) : 0.0;           // bande verticale
@@ -338,6 +338,7 @@ vec3 skinSurface(vec3 tone, float px, vec4 s0, vec4 s3, int code, bool ok) {
 vec3 clothSurface(int reg, vec3 col, float px, vec4 s0, vec4 s1, vec4 s3, int code, bool ok) {
   bKind = 0; bSpec = 0.55;
   vec3 p = vRef.xyz, c = col;
+  float ink = dot(c, vec3(0.33)) > 0.28 ? 0.02 : 0.88;      // encre des inscriptions, d'après le tissu sous elles
   float h = 0.0, fine = 1.0 - smoothstep(0.0006, 0.002, px), fs = 1.0 - smoothstep(0.0004, 0.0011, px), v = vLoc.x, a = vLoc.y, sweat = s0.z;
   // l'abscisse a saute d'un bout à l'autre sur la ligne du ventre : là, on compte en largeur (p.x)
   float mid = code == 0 && vLoc.z < 0.0 ? 1.0 - smoothstep(0.03, 0.04, abs(p.x)) : 0.0, aa = mix(abs(a), 0.33, mid);
@@ -409,7 +410,7 @@ vec3 clothSurface(int reg, vec3 col, float px, vec4 s0, vec4 s1, vec4 s3, int co
       }
       // nom de l'équipe en travers du haut du dos
       float wd = word(vec2(0.5 - a / 0.2, (v - 0.262) / 0.05), 2.0);
-      c = mix(c, dot(c, vec3(0.33)) > 0.28 ? vec3(0.02) : vec3(0.88), wd * 0.95);
+      c = mix(c, vec3(ink), wd * 0.95);
       // sueur le long de la colonne ; projections de la roue arrière sous la pluie
       float wet = max(uWetB * 0.8, sweat * smoothstep(0.11, 0.0, aa + 0.1 * vnoise(vec2(a * 30.0, v * 12.0)) - 0.02) * smoothstep(0.05, 0.25, v));
       c *= 1.0 - 0.42 * wet; bRough -= 0.12 * wet; bSheen *= 1.0 - 0.6 * wet;
@@ -422,7 +423,7 @@ vec3 clothSurface(int reg, vec3 col, float px, vec4 s0, vec4 s1, vec4 s3, int co
       h += 0.001 * fs * (1.0 - smoothstep(0.004, 0.007, z)); c = mix(c, vec3(0.03), zip * 0.85); bMetal = zip * 0.4 * fine;
       h -= 0.0008 * fs * seam(z - 0.0075, 0.001);
       float wd = word(vec2(p.x / 0.2 + 0.5, (v - 0.29) / 0.046), 2.0);
-      c = mix(c, dot(c, vec3(0.33)) > 0.28 ? vec3(0.02) : vec3(0.88), wd * 0.95);
+      c = mix(c, vec3(ink), wd * 0.95);
       c *= 1.0 - 0.3 * max(uWetB, sweat * smoothstep(0.12, 0.0, abs(p.x)) * band(v, 0.2, 0.32, 0.05));
     }
   } else if (jersey && code == 3 && ok) {
@@ -686,7 +687,7 @@ export function bodyMaterial(engine, U, colors, crowdRow) {
       .replace('#include <common>', '#include <common>\nuniform vec3 uNeck;\n' + BODY_VERT_PARS + BODY_VARY)
       .replace('#include <beginnormal_vertex>', `mat4 skinM = skinMat(0);
         vec3 objectNormal = normalize((skinM * vec4(faceNormal(normal), 0.0)).xyz);
-        vRegW = aRegW; vRef = aRef; vJersey = vec4(tint(aTint.x), aWho.y); vAccent = tint(aTint.y); vLook = vec4(tint(aTint.z), aWho.z); vSkinTone = vec4(tint(aTint.w), aWho.x); vLoc = aLoc; vFx = aFx;
+        vRegW = aRegW; vRef = aRef; vJersey = vec4(tint(aTint.x), aWho.y); vAccent = vec4(tint(aTint.y), aWho.w); vLook = vec4(tint(aTint.z), aWho.z); vSkinTone = vec4(tint(aTint.w), aWho.x); vLoc = aLoc; vFx = aFx;
         if (aLoc.w > 29.5) vLoc.xyz = normalize(normalMatrix * mat3(instanceMatrix) * mat3(skinM) * aLoc.xyz);   // mèche : sa direction, en repère de vue`)
       .replace('#include <begin_vertex>', `vec3 restP = bodyMorph(position, normal);
         // dans un casque, l'œil est à la place de la tête : elle est repliée sur la base du cou, qui ferme le buste
