@@ -25,7 +25,7 @@ export const EYE = { x: 0.032, u: 0.001, f: 0.0634, r: 0.0152 };
 /** Formes du cou et de la tête ; detail : visage modelé (le modèle vu de près ; 'solid', paliers légers : narines dessinées, pas creusées), sinon les volumes seuls. */
 export function headForms(HF, M, J, detail) {
   const { at, U, hs } = HF, L = [];
-  L.push(cone(J.neck.clone(), at(0, -0.058, -0.03), M.neckR + 0.01, M.neckR, 0.05));
+  L.push(cone(J.neck.clone(), at(0, -0.058, -0.03), M.neckR + 0.002, M.neckR, 0.05));
   L.push(elp(ell(at(0, 0.016, -0.008), U, X, 0.077 * hs, 0.098 * hs, 0.098 * hs), 0.03));          // crâne
   L.push(elp(ell(at(0, -0.042, 0.03), U, X, 0.059 * hs, 0.076 * hs, 0.061 * hs), 0.035));           // visage, mâchoire
   if (!detail) {
@@ -42,7 +42,7 @@ export function headForms(HF, M, J, detail) {
     L.push(elp(ell(at(sx * 0.04, -0.022, 0.053), U, X, 0.0225 * q, 0.019 * q, 0.0195 * q), 0.034));
     L.push(elp(ell(at(sx * 0.036, -0.0515, 0.049), U, X, 0.0225 * q, 0.031 * q, 0.0265 * q), 0.03));
     // cou : du derrière de l'oreille à la clavicule
-    L.push(cone(at(sx * 0.052, -0.056, -0.034), J.neck.clone().addScaledVector(X, sx * 0.026).add(V(0, -0.012, 0.04)), 0.0135, 0.0125, 0.024));
+    L.push(cone(at(sx * (f ? 0.047 : 0.0485), -0.056, -0.034), J.neck.clone().addScaledVector(X, sx * 0.024).add(V(0, -0.012, 0.036)), 0.0125, 0.0115, 0.024));
   }
   L.push(elp(ell(at(0, -0.066, 0.066), U, X, 0.031 * q, 0.027 * q, 0.0245 * q), 0.026));             // autour de la bouche : un seul arrondi, du nez au menton
   L.push(ball(at(0, -0.1, 0.071), (f ? 0.0165 : 0.0185) * q, 0.026));                       // menton

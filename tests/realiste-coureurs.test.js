@@ -74,18 +74,20 @@ test('coureurs : en danseuse, le corps reste vertical et c\'est le vélo qui pas
 });
 
 test('coureurs : boire — la main prend le bidon dans la cage, le porte à la bouche, le repose', async () => {
-  const { A, L, run, rider, D } = await model(), a = rider();
+  const { A, B, L, run, rider, D } = await model(), a = rider();
   run(a, { v: 9, P: 150 }, {}, 2);
+  const col = (B.BONES.length + 2) * 16;                            // la gourde : après les os et la queue de cheval
   a.drinkT = 0;
-  let cage = 9, high = 0;
+  let cage = 9, high = 0, lift = 0;
   run(a, { v: 9, P: 150 }, {}, A.DRINK_T + 1, (J) => {
     if (a.drink < 0) return;
     const hand = J.wrL.clone().lerp(J.hdL, 0.7);
+    if (a.drink > 0.45 && a.drink < 0.58) lift = Math.max(lift, Math.abs(D[col + 13]));
     if (a.drink < 0.25) cage = Math.min(cage, hand.distanceTo(L.bottle.center));
     if (a.drink > 0.45 && a.drink < 0.58) high = Math.max(high, hand.y / J.head.y);
   });
-  assert.ok(cage < 0.12, 'main à ' + cage.toFixed(3) + ' m du bidon'); assert.ok(high > 0.88, 'bidon à la bouche');
-  assert.ok(a.drink < 0); for (let k = 0; k < 16; k++) assert.ok(Math.abs(D[17 * 16 + k] - (k % 5 === 0 ? 1 : 0)) < 1e-6, 'bidon rendu à sa cage');
+  assert.ok(cage < 0.12, 'main à ' + cage.toFixed(3) + ' m du bidon'); assert.ok(high > 0.88 && lift > 0.2, 'bidon à la bouche');
+  assert.ok(a.drink < 0); for (let k = 0; k < 16; k++) assert.ok(Math.abs(D[col + k] - (k % 5 === 0 ? 1 : 0)) < 1e-6, 'bidon rendu à sa cage');
   // un effort violent interrompt le geste
   a.drinkT = 0; run(a, { v: 9, P: 150 }, {}, 1); assert.ok(a.drink > 0);
   run(a, { v: 9, P: 900 }, {}, 0.8); assert.ok(a.drink < 0, 'geste abandonné');
@@ -277,6 +279,69 @@ test('coureurs : l\'épaule suit le bras (l\'omoplate monte quand il se lève), 
         const p = J[at + s].clone().applyMatrix4(m(a + s).invert()).applyMatrix4(m(b + s));
         assert.ok(p.distanceTo(J[at + s]) < 1e-3, `${name} : ${a} et ${b} se rejoignent (${p.distanceTo(J[at + s]).toFixed(4)} m)`);
       }
+    }
+  }
+});
+
+test('coureurs : le maillot élastique passe tout droit de la poitrine au ventre, et du col à la poitrine, selon la tenue', async () => {
+  const B = await load('body.js'), K = await load('bike.js'), L = K.frameLayout('alu');
+  for (const sex of ['m', 'f']) for (const [pos, clothing] of [['hoods', 'aero'], ['drops', 'fitted'], ['hoods', 'loose'], ['tt', 'skinsuit']]) {
+    const mo = B.morphology(sex), J = B.restJoints(K.plan(L, pos, false, mo), L.BB, mo);
+    const g = B.buildBody(J, { helmet: 'road', clothing, glasses: 'sport', socks: 'classic', shoes: 'road', sex }, 0.012), P = g.attributes.position, loc = g.attributes.aLoc;
+    const t = J.neck.clone().sub(J.pelvis), l = t.length(); t.normalize();
+    // devant du buste (m sous la droite bassin-cou) le long de cette droite, sur une bande de demi-largeur w ; puis le plus grand creux sous un fil tendu
+    const hollow = (w, from, to) => {
+      const N = 24, at = new Array(N).fill(-9), line = [];
+      for (let i = 0; i < P.count; i++) {
+        if (loc.getW(i) !== (clothing === 'skinsuit' ? 8 : 0) || Math.abs(P.getX(i)) > w) continue;
+        const y = P.getY(i) - J.pelvis.y, z = P.getZ(i) - J.pelvis.z, b = Math.floor(((y * t.y + z * t.z) / l - from) / (to - from) * N);
+        if (b >= 0 && b < N) at[b] = Math.max(at[b], z * t.y - y * t.z);
+      }
+      at.forEach((h, i) => { if (h > 0) line.push([i, h]); });
+      assert.ok(line.length > 12, 'le devant du buste est mesuré');
+      let m = 0;
+      for (const a of line) for (const b of line) for (const c of line) if (c[0] > a[0] && c[0] < b[0]) m = Math.max(m, a[1] + (b[1] - a[1]) * (c[0] - a[0]) / (b[0] - a[0]) - c[1]);
+      return m * 1000;
+    };
+    const chest = hollow(0.08, 0.3, 0.95), neck = hollow(0.025, 0.72, 1.05);
+    assert.ok(chest < 9, `${sex} ${pos} ${clothing} : creux de ${chest.toFixed(0)} mm sous la poitrine`);
+    assert.ok(neck < 4, `${sex} ${pos} ${clothing} : creux de ${neck.toFixed(0)} mm sous le col`);
+  }
+});
+
+test('coureurs : base du cou : fine, sans bosse sous le col, ni dôme entre les épaules quand les bras se lèvent', async () => {
+  const C = await load('celebrations.js');
+  for (const sex of ['m', 'f']) {
+    const { B, M, D, run, rider, L } = await model(sex), J0 = B.restJoints(M.plans.seat, L.BB, M.morph);
+    const g = B.buildBody(J0, { helmet: 'road', clothing: 'aero', glasses: 'sport', socks: 'classic', shoes: 'road', sex }, 0.012);
+    const P = g.attributes.position, I = g.attributes.skinIndex.array, W = g.attributes.skinWeight.array, loc = g.attributes.aLoc;
+    // largeur du cou (mm) au plus mince, entre le col et la mâchoire
+    const up = J0.head.clone().sub(J0.neck).normalize(), wide = [0, 0, 0];
+    for (let i = 0; i < P.count; i++) {
+      const y = P.getY(i) - J0.neck.y, z = P.getZ(i) - J0.neck.z, k = Math.floor((y * up.y + z * up.z - 0.06) / 0.012);
+      if (k >= 0 && k < 3 && Math.hypot(P.getX(i), y, z) < 0.2) wide[k] = Math.max(wide[k], 2000 * Math.abs(P.getX(i)));
+    }
+    const neck = Math.min(...wide), fit = sex === 'f' ? [98, 112] : [106, 120];
+    assert.ok(neck > fit[0] && neck < fit[1], `${sex} : cou de ${neck.toFixed(0)} mm de large`);
+    // par centimètre depuis l'axe : le point le plus haut (le long du buste) et le plus en avant à la hauteur du cou (mm)
+    const shape = (name) => {
+      let J; run(rider(), { v: 10, P: 100 }, name ? { win: 1, toLine: 20, cel: C.byName(name) } : {}, 2.5, (q) => { J = q; });
+      const t = J.neck.clone().sub(J.chest).normalize(), top = new Array(18).fill(-99), front = new Array(18).fill(-99);
+      for (let i = 0; i < P.count; i++) {
+        if (loc.getW(i) > 2) continue;
+        const p = [0, 0, 0];
+        for (let k = 0; k < 4; k++) { const w = W[i * 4 + k], o = I[i * 4 + k] * 16; for (let a = 0; a < 3; a++) p[a] += w * (D[o + a] * P.getX(i) + D[o + 4 + a] * P.getY(i) + D[o + 8 + a] * P.getZ(i) + D[o + 12 + a]); }
+        const y = p[1] - J.neck.y, z = p[2] - J.neck.z, k = Math.floor(Math.abs(p[0] - J.neck.x) * 100), h = y * t.y + z * t.z;
+        if (k < 18 && h < 0.2) { top[k] = Math.max(top[k], h * 1000); if (Math.abs(h) < 0.01) front[k] = Math.max(front[k], (z * t.y - y * t.z) * 1000); }
+      }
+      return { top, front };
+    };
+    const { front } = shape(null), dip = front[0] - Math.min(...front.slice(5, 13).filter((v) => v > 0));
+    assert.ok(dip < 36, `${sex}, au guidon : le centre ressort de ${dip.toFixed(0)} mm sous le col`);
+    for (const n of ['Les bras en V', 'Les bras au ciel']) {
+      const { top } = shape(n); let dome = 0;
+      for (let a = 9; a < 17; a++) for (let b = a + 1; b < 18; b++) dome = Math.max(dome, top[a] - top[b]);
+      assert.ok(dome < 7, `${sex}, ${n} : dôme de ${dome.toFixed(0)} mm autour du cou`);
     }
   }
 });
