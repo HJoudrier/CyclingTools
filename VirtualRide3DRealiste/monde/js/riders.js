@@ -147,7 +147,11 @@ export function paceOf(d, pace) {
   return n;
 }
 
-const detailOf = (Q) => (Q && Q.level !== undefined ? tier(Q, DETAIL, LIGHT, PAINTED) : DETAIL[1]);
+const detailOf = (Q) => {
+  if (!Q || Q.level === undefined) return DETAIL[1];
+  const D = tier(Q, DETAIL, LIGHT, PAINTED, { coureurs: ['me', 'bot', 'strands', ...(Q.lite ? ['body', 'full', 'half', 'tris', 'shade', 'thin', 'parts', 'far', 'speck', 'pace'] : [])], proches: ['near', 'fine'], moyens: ['mid'] });
+  return D.mid <= D.fine ? Object.assign({}, D, { mid: D.fine * 1.3 }) : D;      // réglages détaillés : le modèle simplifié commence après le fin
+};
 const myGear = (gear) => normGear(Object.assign({ frame: 'aero', wheels: 'c45' }, gear || {}));
 const botGear = (sex, kind) => (HALL ? normGear({ frame: 'piste', wheels: kind ? 'piste' : 'disc', position: 'drops', helmet: 'aero', clothing: 'skinsuit', glasses: 'sport', socks: 'aero', shoes: 'aero', sex }) : normGear({ frame: kind ? 'climber' : 'aero', wheels: kind ? 'c45' : 'c65', position: 'hoods', helmet: 'road', clothing: 'fitted', glasses: 'sport', socks: 'classic', shoes: kind ? 'road' : 'carbon', sex }));
 
@@ -170,7 +174,7 @@ export class Riders {
     this.boneTex = new THREE.DataTexture(this.boneData, ROW_W, MAXR + CROWD_ROWS, THREE.RGBAFormat, THREE.FloatType);
     this.boneTex.needsUpdate = true;
     this.U = { uBones: { value: this.boneTex }, uWetB: world.atmo.u.uWet, uTimeR: { value: 0 }, uDtR: { value: 1 / 60 }, uNeck: { value: new THREE.Vector3() }, uFrameR: E.shared ? E.shared.uFrame : { value: 0 }, uKit: { value: kitAtlas() } };
-    this.kits = new KitSheets(E.Q && E.Q.lite === 1 ? 256 : 512); this.U.uTeam = this.kits.u;
+    this.kits = new KitSheets((E.Q && E.Q.own && E.Q.own.maillots) || (E.Q && E.Q.lite === 1 ? 256 : 512)); this.U.uTeam = this.kits.u;
     this.colors = { shorts: new THREE.Color(0.014, 0.014, 0.016), sock: new THREE.Color(0.72, 0.72, 0.7), shoe: new THREE.Color(0.68, 0.68, 0.67), glove: new THREE.Color(0.02, 0.02, 0.022) };
     const bm = bodyMaterial(E, this.U, this.colors, MAXR), km = bikeMaterial(E, this.U);
     this.bodyMat = bm.material; this.bodyDepth = bm.depth;

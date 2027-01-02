@@ -62,7 +62,7 @@ export class World {
     prog(0.1, trad('Textures (enrobé, herbe, roche…)'));
     await frame();
     // style animé : le sol et la route sont peints sans ces textures, qui ne servent plus qu'aux pierres et au lit des rivières ; la place va aux arbres (js/impostor.js)
-    const big = this.Q.lite === 1 ? 512 : 1024;
+    const big = (this.Q.own && this.Q.own.sol) || (this.Q.lite === 1 ? 512 : 1024);
     this.tex = bakeAll(E.renderer, big, null, ANIME ? big / 2 : big);
     E.setupShadows();
     this.atmo = new Atmosphere(E, { lat: route.lat0, lon: route.lon0, doy: this.doy, hour: num(this.opts.hour, 10.5) });

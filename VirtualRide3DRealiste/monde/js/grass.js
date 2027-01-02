@@ -107,7 +107,7 @@ const PAINT = ANIME ? /* glsl */`
 export class Grass {
   constructor(world) {
     this.world = world;
-    const E = this.engine = world.engine, Q = this.Q = tier(world.Q, GQ, LIGHT, PAINTED), u = world.atmo.u;
+    const E = this.engine = world.engine, Q = this.Q = tier(world.Q, GQ, LIGHT, PAINTED, { herbe: ['R', 'd0', 'seg', 'px'], herbeDense: ['dens'] }), u = world.atmo.u;
     this.ground = new VegGround(world, Math.ceil((Q.R * 2 + 24) / 8) * 8, Q.px);
     this.uGO = new THREE.Vector3(); this.uCam = new THREE.Vector3(); this.uQ = new THREE.Vector4(Q.R, Q.d0, 1, 0);
     this.uniforms = Object.assign({ uTimeV: u.uTime, uWindV: u.uWind, uCamG: { value: this.uCam }, uGO: { value: this.uGO }, uGQ: { value: this.uQ }, uGreen: { value: world.season.green } }, this.ground.uniforms);

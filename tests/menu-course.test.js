@@ -27,7 +27,7 @@ globalThis.window = { matchMedia: () => ({ matches: false }) };
 const toasts = [];
 PYR.dom = { h: (t, a, ...k) => new El(t, a, k), svg: (t, a, ...k) => new El(t, a, k), $$: () => [], clear(e) { e.kids = []; return e; }, toast: (t) => toasts.push(t) };
 PYR.plein = { ok: () => false, listen() {} };
-for (const f of ['engine/slowdown', 'engine/handling', 'jeu/reglages']) require(path.join(ROOT, 'Commun/js', f + '.js'));
+for (const f of ['engine/slowdown', 'engine/handling', 'jeu/graphismes', 'jeu/reglages']) require(path.join(ROOT, 'Commun/js', f + '.js'));
 const STYLE = 'pyr.realiste.style';
 PYR.partie = { STYLES: { anime: { name: 'Animé' }, realiste: { name: 'Réaliste' } }, read: () => ({ style: mem.get(STYLE) || 'anime', vr: mem.get('vr') === '1' }), choose: (p, patch) => Object.assign({}, p, patch), write(p) { mem.set(STYLE, p.style); mem.set('vr', p.vr ? '1' : '0'); } };
 for (const f of ['reglages-vue', 'menu-course']) require(path.join(ROOT, `Commun/js/jeu/${f}.js`));
@@ -93,4 +93,16 @@ test('les deux écrans de course ont ce menu, et la vue 3D sait relire ses régl
   assert.match(read('VirtualRide3DRealiste/monde/js/bridge.js'), /m\.cmd === 'prefs'\) this\.app\.prefs\(\)/);
   for (const k of [K.creatures, K.shake, K.voices, K.coach]) assert.ok(main.includes(`'${k}'`), k);
   assert.match(read('VirtualRide3DRealiste/monde/js/sound.js'), new RegExp(`TKEY = '${K.coach.replace(/\./g, '\\.')}'`));
+});
+
+test('réglages graphiques détaillés : leur page remplace les autres lignes, et le monde se recharge une seule fois, à la validation', (t) => {
+  const G = course(t), K = PYR.reglages.KEYS, ids = () => G.box.all.map((e) => e.dataset.o).filter(Boolean);
+  mem.set(STYLE, 'realiste'); mem.set(K.quality, 'mobile');
+  G.M.open('affichage'); assert.ok(ids().includes('camera:tv')); assert.ok(!ids().some((i) => i.startsWith('g-')));
+  G.click('details'); assert.ok(!ids().includes('camera:tv')); assert.ok(ids().includes('qualite:mobile'), 'les préréglages restent en haut');
+  G.click('g-resolution:1080'); G.click('g-sol:1024'); G.click('g-sol:512');
+  assert.deepEqual(JSON.parse(mem.get(K.details)), { on: true, own: { resolution: 1080 } }); assert.equal(G.reloads, 0);
+  G.M.leave(true); assert.equal(G.reloads, 1); G.ready = true; t.mock.timers.tick(300); assert.equal(G.run, true);
+  G.M.open(); G.M.leave(true); assert.equal(G.reloads, 1, 'rien de changé : rien à recharger');
+  G.ready = true; G.M.open('affichage'); G.click('g-resolution:0'); G.M.leave(true); assert.equal(G.reloads, 2); assert.ok(!mem.has(K.details));
 });

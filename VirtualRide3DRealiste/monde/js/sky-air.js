@@ -71,7 +71,7 @@ const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a
 export class Air {
   constructor(world) {
     this.world = world;
-    const E = this.engine = world.engine, u = world.atmo.u, n = tier(world.Q, COUNT, LIGHT);
+    const E = this.engine = world.engine, u = world.atmo.u, n = tier(world.Q, COUNT, LIGHT, null, { pluie: true });
     const g = new THREE.BufferGeometry(), pos = new Float32Array(n * 3);
     for (let i = 0; i < pos.length; i++) pos[i] = Math.random();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));

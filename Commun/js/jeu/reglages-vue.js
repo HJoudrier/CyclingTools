@@ -44,7 +44,12 @@
         ...full(),
         { sec: 'affichage', id: 'style', kind: 'choix', name: 'Style', say: '', value: p.style, list: Object.keys(P.STYLES).map((k) => [k, P.STYLES[k].name]), set: (v) => x.set({ style: v }) }];
     }
-    const base = () => own().concat(R.list({ piste: !!x.p().piste, phone: is(PHONE), touch: is('(pointer: coarse)'), vibrate: typeof navigator.vibrate === 'function', trainer: x.p().source === 'trainer' }));
+    /** Les réglages graphiques détaillés prennent la place des autres lignes d'Affichage, le temps qu'on y est. */
+    let fine = false;
+    const world = () => { const p = x.p(); return { piste: !!p.piste, style: p.style, vr: !!p.vr }; };
+    const door = () => ({ sec: 'affichage', id: 'details', kind: 'geste', name: trad('Réglages graphiques détaillés'), say: fine ? trad('Choisis un préréglage, puis change ce que tu veux.') : trad('Textures, distances, ombres, lumière… un par un'),
+      verb: fine ? trad('Retour') : trad('Ouvrir'), act: () => { fine = !fine; x.render(); } });
+    const base = () => own().concat(R.list({ ...world(), phone: is(PHONE), touch: is('(pointer: coarse)'), vibrate: typeof navigator.vibrate === 'function', trainer: x.p().source === 'trainer' })).flatMap((it) => (it.id === 'qualite' ? [it, door()] : [it]));
     /** Pendant la course : seulement ce qui y a un sens, à sa valeur du moment ; ce qu'on change s'applique aussitôt. Un titre sans rien dessous s'en va. */
     function race() {
       // le casque et la langue se changent rarement en course : ils passent à la fin d'Affichage
@@ -135,11 +140,12 @@
       })));
     }
 
-    /** Les réglages d'une vue, et les vues qui en ont (« Partie » et « Données » toujours) : { sub (celle à montrer), views, list }. */
+    /** Les réglages d'une vue, et les vues qui en ont (« Partie » et « Données » toujours) : { sub (celle à montrer), page (la même, ou ses réglages détaillés : une page de plus à faire défiler), views, list }. */
     function view(want) {
       const l = all(), views = VIEWS.filter(([id]) => (!Co && (id === 'partie' || id === 'donnees')) || l.some((it) => it.sec === id)), sub = views.some(([id]) => id === want) ? want : 'affichage';
+      if (sub !== 'affichage') fine = false;
       if (sub === 'donnees') measure();
-      return { sub, views, list: sub === 'donnees' ? [...project(), { head: trad('Sur cet appareil') }, ...device(), { head: 'Cloud' }, ...dropbox()] : l.filter((it) => it.sec === sub) };
+      return { sub, page: fine ? sub + '-details' : sub, views, list: fine ? [door(), ...R.list({ ...world(), details: true })] : sub === 'donnees' ? [...project(), { head: trad('Sur cet appareil') }, ...device(), { head: 'Cloud' }, ...dropbox()] : l.filter((it) => it.sec === sub) };
     }
 
     /** Ce que porte le bouton d'une vue : son icône (un décor, le nom reste écrit et lu) et son nom ; ico : celle d'une vue du menu de la course. */

@@ -5,7 +5,7 @@
 import { trad } from './langue.js';
 import * as THREE from 'three';
 import { createEngine } from './lite.js';
-import { LIMIT_KEY, QUALITY, capped, chooseQuality, headsetQuality, openTry, readDevice } from './quality.js';
+import { LIMIT_KEY, QUALITY, capped, chooseQuality, headsetQuality, openTry, ownSettings, readDevice } from './quality.js';
 import { STYLE, ANIME, STYLES, STYLE_KEY } from './style.js';
 import { World } from './world.js';
 import { Director, CAMERAS } from './cameras.js';
@@ -37,6 +37,7 @@ import { TrackSound } from './velodrome-sound.js';
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
 const QKEY = 'pyr.realiste.qualite', SCALE_KEY = 'pyr.realiste.resolution', STATS_KEY = 'pyr.realiste.images';
+const DETAILS_KEY = 'pyr.realiste.details';      // réglages détaillés (Commun/js/jeu/graphismes.js)
 const flag = (key) => { try { return localStorage.getItem(key); } catch (e) { return null; } };
 const keepFlag = (key, on) => { try { localStorage.setItem(key, on ? '1' : '0'); } catch (e) { /* stockage indisponible */ } };
 const CAPTURE = Q.get('capture') === '1';
@@ -68,9 +69,10 @@ const App = {
     this.trying = openTry(box);
     window.addEventListener('pagehide', () => this.trying.done());   // quitter pendant le chargement n'est pas un échec
     try {
-      const name = qualityName(gl);
-      this.trying.start(name);
-      this.engine = createEngine(canvas, name);
+      // réglages détaillés du joueur ; une adresse qui impose la qualité les ignore
+      const name = qualityName(gl), own = Q.get('q') ? null : ownSettings(flag(DETAILS_KEY), flag(LIMIT_KEY), name, Q.get('vr') === '1');
+      this.trying.start(name, !!own);
+      this.engine = createEngine(canvas, name, own);
       const x = gl.getExtension('WEBGL_lose_context');   // les téléphones n'accordent que quelques contextes
       if (x) x.loseContext();
     } catch (e) {
@@ -189,7 +191,7 @@ const App = {
   settled() {
     this.ready = true;
     setTimeout(() => this.trying.done(), 15000);
-    if (this.trying.died) this.toast(trad('Qualité baissée : le chargement précédent n’avait pas abouti.'), 5000);
+    if (this.trying.died) this.toast(this.trying.custom ? trad('Réglages détaillés mis de côté : le chargement précédent n’avait pas abouti.') : trad('Qualité baissée : le chargement précédent n’avait pas abouti.'), 5000);
   },
 
   /** Le vélodrome (js/velodrome.js) : même déroulé, sans paysage. */
@@ -376,7 +378,7 @@ const App = {
         b.setAttribute('aria-pressed', String(id === now));
         b.addEventListener('click', () => {
           let kept = true;
-          try { localStorage.setItem(key, id); if (key === QKEY) localStorage.removeItem(LIMIT_KEY); } catch (e) { kept = false; }
+          try { localStorage.setItem(key, id); if (key === QKEY) { localStorage.removeItem(LIMIT_KEY); const d = flag(DETAILS_KEY); if (d) localStorage.setItem(DETAILS_KEY, d.replace('"on":true', '"on":false')); } } catch (e) { kept = false; }
           const to = new URL(location.href);
           if (kept) to.searchParams.delete(param); else to.searchParams.set(param, id);
           if (to.href === location.href) location.reload(); else location.replace(to.href);

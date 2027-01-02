@@ -133,7 +133,7 @@ function frame(s) { _Z.normalize(); _X.crossVectors(_Y, _Z).normalize(); _Y.cros
 export class Fauna {
   constructor(world) {
     this.world = world;
-    const E = this.engine = world.engine, Q = this.Q = tier(world.Q, LEVELS, LIGHT), L = this.L = world.landscape, R = world.route, C = window.B3D.Landscape.COVER;
+    const E = this.engine = world.engine, Q = this.Q = tier(world.Q, LEVELS, LIGHT, null, { animaux: ['far', 'near', 'live', 'shade', 'cap', 'flock', 'soar'] }), L = this.L = world.landscape, R = world.route, C = window.B3D.Landscape.COVER;
     this.C = C; this._o = {}; this._c = new THREE.Color(); this.t = 0; this.rnd = Math.random;
     const mats = this.mats = materials(E, world.atmo.u);
     this.group = new THREE.Group(); this.group.name = 'animaux'; E.scene.add(this.group);

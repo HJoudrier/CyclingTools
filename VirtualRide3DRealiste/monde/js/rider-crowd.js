@@ -10,7 +10,7 @@ import { take } from './figure-store.js';
 import { Flags } from './cloth.js';
 import { V, clamp } from './rider-sdf.js';
 import { packTint } from './rider-shading.js';
-import { tier } from './quality.js';
+import { rising, tier } from './quality.js';
 
 export { standing, LIGHT_BODY };
 
@@ -128,7 +128,7 @@ export class Crowd {
     const T = this.world.terrain;
     for (const M of this.models) for (const k in M) M[k].begin();
     this.flags.begin();
-    const [near2, mid2, far2] = tier(E.Q, REACH, LIGHT, PAINTED).map((d) => d * d), few2 = Math.max(far2, 130 * 130);      // un petit groupe isolé se voit de plus loin
+    const [near2, mid2, far2] = rising(tier(E.Q, REACH, LIGHT, PAINTED, { proches: [0], moyens: [1], public: [2] })).map((d) => d * d), few2 = Math.max(far2, 130 * 130);      // un petit groupe isolé se voit de plus loin
     const tel = E.Q.lite === 1, thin = tel ? 25 * 25 : Infinity;   // téléphone : un spectateur sur deux au-delà de 25 m dans la foule (tous, dans un petit groupe), et des ombres seulement près du sujet
     let near = 0, n = 0, wait = false;
     for (let i = 0; i < this.list.length; i++) {

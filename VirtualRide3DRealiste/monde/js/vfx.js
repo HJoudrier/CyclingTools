@@ -29,7 +29,7 @@ function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>>
 export class Vfx {
   constructor(world) {
     this.world = world; this.engine = world.engine;
-    const E = this.engine, cfg = this.cfg = tier(E.Q, LEVELS, LIGHT, PAINTED);
+    const E = this.engine, cfg = this.cfg = tier(E.Q, LEVELS, LIGHT, PAINTED, { projections: ['max', 'riders', 'far', 'k'] });
     this.time = 0; this.head = 0; this.dirty0 = 0; this.dirtyN = 0; this.lastDeath = 0;
     this.rnd = Math.random;          // effets de passage, sans incidence sur le monde partagé
     this.planche = bakeSmoke(E, cfg.jac);

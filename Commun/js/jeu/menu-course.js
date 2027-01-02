@@ -12,8 +12,8 @@
   /** Ce que le monde 3D relit sur l'appareil (bridge.js, commande « prefs »). */
   const WORLD = new Set(['resolution', 'images', 'creatures', 'secousses', 'voix', 'coach']);
   const key = (k) => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
-  /** Ce qui demande de recharger le monde. */
-  const look = () => { const p = P.read(); return [p.style, !!p.vr, key(R.KEYS.quality)].join(); };
+  /** Ce qui demande de recharger le monde ; des réglages détaillés mis de côté, puis repris, aussi. */
+  const look = () => { const p = P.read(), d = PYR.graphismes.read(key(R.KEYS.details)); return [p.style, !!p.vr, key(R.KEYS.quality), d.on ? JSON.stringify(d.own) + key(R.KEYS.limit) : ''].join(); };
 
   /**
    * x : { part() (la partie en cours), keep(id), now(id) et did(id, ...valeurs) (reglages-vue.js, course ; celles de tous les écrans sont ici), title(), panes() ([{ id, label, ico, el }]
@@ -70,14 +70,14 @@
       if (!isOpen()) return;
       const E = S.parts, pane = S.panes.find((p) => p.id === S.sub), v = V.view(pane ? '' : S.sub), act = document.activeElement, keep = S.box.contains(act) && act.dataset.o;
       if (!pane) S.sub = v.sub;
-      const old = E.body.querySelector('.regs'), top = old && old.dataset.vue === S.sub ? old.scrollTop : 0;
+      const old = E.body.querySelector('.regs'), top = old && old.dataset.vue === v.page ? old.scrollTop : 0;
       E.say.textContent = S.refus; E.say.classList.toggle('refus', !!S.refus); E.say.hidden = !S.refus;
       const views = S.panes.filter((p) => p.first).concat(v.views.map(([id, label]) => ({ id, label })), S.panes.filter((p) => !p.first));
       D.clear(E.tabs).append(h('div', { class: 'segments', role: 'group', 'aria-label': trad('Vues du menu') }, views.map((t) => h('button', { type: 'button', 'data-o': 'vue:' + t.id, 'aria-pressed': String(t.id === S.sub), onclick: () => show(t.id) }, V.tab(t.id, t.label, t.ico)))));
       for (const p of S.panes) p.el.hidden = p !== pane;
       if (old) old.remove();
       if (!pane) {
-        const regs = h('div', { class: 'regs', 'data-vue': S.sub }, v.list.map((it) => (it.head ? h('h3', null, it.head) : V.row(it))));
+        const regs = h('div', { class: 'regs', 'data-vue': v.page }, v.list.map((it) => (it.head ? h('h3', null, it.head) : V.row(it))));
         E.body.append(regs); regs.scrollTop = top;
       }
       const again = keep && D.$$('[data-o]', S.box).find((e) => e.dataset.o === keep);

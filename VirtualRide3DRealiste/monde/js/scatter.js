@@ -64,7 +64,7 @@ export class Scatter {
   /** veg : Vegetation (atlas, matériaux, monde). */
   constructor(veg) {
     this.veg = veg; this.world = veg.world;
-    const E = veg.engine, W = veg.world, Q = this.Q = tier(W.Q, SQ, LIGHT, PAINTED), u = veg.u, V4 = (r, k) => new THREE.Vector4(-2, -1, r * (k || 0.72), r);
+    const E = veg.engine, W = veg.world, Q = this.Q = tier(W.Q, SQ, LIGHT, PAINTED, { plantes: ['dens', 'plant', 'fern', 'wood', 'stone'] }), u = veg.u, V4 = (r, k) => new THREE.Vector4(-2, -1, r * (k || 0.72), r);
     const common = { engine: E, u, atlas: veg.atlas, bark: W.tex.bark, plant: true, motion: veg.Q.motion };
     const plant = makeVegMaterial(Object.assign({ range: V4(Q.plant) }, common)).material, fern = makeVegMaterial(Object.assign({ range: V4(Q.fern) }, common)).material;
     const stone = makeRockMaterial({ engine: E, u, ground: W.tex.ground, layer: 4, tile: 1.3, moss: true, gain: 0.95, range: V4(Q.stone) });

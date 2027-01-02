@@ -228,10 +228,24 @@ export function cascadeSpheres(n, focus, k, far) {
   return out;
 }
 
+/** Douceur des bords, d'après le nombre de prises : au-delà de 6, le moteur complet cherche aussi ce qui fait l'ombre (pénombre vraie). */
+const SEARCH = { 16: 8, 22: 14 };
+/** Réglages d'un moteur, avec ceux du joueur : une ombre qui porte plus loin demande plus de cascades, les lointaines rarement refaites. */
+function shadowLevel(engine) {
+  const Q = engine.Q, T = tier(Q, TABLE, LIGHT, PAINTED), own = Q.own;
+  if (!own || !(own.ombreFine || own.ombreLoin || own.ombreDouce)) return T;
+  const R = Object.assign({}, T);
+  if (own.ombreFine) R.tile = Math.min(own.ombreFine, engine.renderer.capabilities.maxTextureSize >> 1);
+  if (own.ombreDouce) { R.pcf = own.ombreDouce; R.search = Q.lite ? 0 : SEARCH[R.pcf] || 0; }
+  const n = own.ombreLoin > 300 ? 4 : own.ombreLoin > 150 ? 3 : 2;
+  if (own.ombreLoin && n > T.n) { R.n = n; R.every = n > 3 ? [1, 2, 3, 4] : [1, 2, 4]; }
+  return R;
+}
+
 class SunShadows {
   constructor(engine) {
     this.engine = engine;
-    const T = this.T = tier(engine.Q, TABLE, LIGHT, PAINTED), n = this.cascades = T.n;
+    const T = this.T = shadowLevel(engine), n = this.cascades = T.n;
     this.maxFar = engine.Q.shadowFar;
     this.lightDirection = new THREE.Vector3(-1, -1, -1).normalize();   // sens de la lumière (world.js la fait suivre le soleil)
     this._dir = new THREE.Vector3();

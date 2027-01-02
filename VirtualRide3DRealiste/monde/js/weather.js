@@ -175,7 +175,7 @@ export class Weather {
   constructor(world) {
     this.world = world;
     const E = this.engine = world.engine, A = world.atmo;
-    this.count = tier(world.Q, COUNT, ANIME ? PAINTED[0] : LIGHT, PAINTED[1]);
+    this.count = tier(world.Q, COUNT, ANIME ? PAINTED[0] : LIGHT, PAINTED[1], { pluie: true });
     this.u = A.u;
     this.wet = 0; this.snow = this.u.uSnow.value; this.rain = 0;
     this.env = null;

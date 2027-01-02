@@ -298,7 +298,7 @@ export class Clouds {
   /** u : uniformes partagés de l'atmosphère, complétés ici (panorama, carte d'ombre). */
   constructor(engine, u, uSkyView) {
     this.engine = engine; this.u = u;
-    const S = this.S = tier(engine.Q, SETTINGS, LIGHT);
+    const S = this.S = tier(engine.Q, SETTINGS, LIGHT, null, { nuages: ['noise', 'w', 'h', 'steps', 'light', 'shadow'] });
     // bruits, calculés une fois
     this.shape = ANIME ? { texture: null, dispose() {} } : this._bake3(SHAPE_FRAG, S.noise);
     this.detail = ANIME ? { texture: null, dispose() {} } : this._bake3(DETAIL_FRAG, 32);

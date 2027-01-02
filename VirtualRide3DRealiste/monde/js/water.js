@@ -27,6 +27,12 @@ const LIGHT = [
 ];
 // style animé, Haute et Ultra : l'eau n'a que deux tons, plus d'ondes n'y changeraient rien ; des liserés d'écume dessinés longent les rives
 const PAINTED = [{ ring: 4, rocks: 0.8 }, { ring: 3.5, rocks: 1 }].map((o) => Object.assign({}, LIGHT[1], o, { foam: true }));
+/** Réglages de l'eau. Ses reflets lisent la pyramide de profondeur de l'éclairage en espace écran : sans lui, pas de reflets ; les rives, le détail et le miroir des lacs
+ *  n'existent que dans le moteur complet. */
+function waterLevel(Q) {
+  const cfg = tier(Q, LEVELS, LIGHT, PAINTED, { eau: ['waves', 'tile', 'ring', 'rocks', ...(Q.lite ? [] : ['ssr', 'detail', 'shore', 'mirror'])] }), own = Q.own || {};
+  return cfg.ssr && own.ecran !== undefined && own.ecran < 2 ? Object.assign({}, cfg, { ssr: 0 }) : cfg;
+}
 const VISIBLE = 2500;      // m : au-delà, le clapot n'est plus recalculé
 
 function waterMaterial(engine, u, cfg) {
@@ -119,7 +125,7 @@ class Nappe {
 export class Water {
   constructor(world) {
     this.world = world;
-    const W = world, L = world.landscape, E = this.engine = world.engine, cfg = this.cfg = tier(E.Q, LEVELS, LIGHT, PAINTED);
+    const W = world, L = world.landscape, E = this.engine = world.engine, cfg = this.cfg = waterLevel(E.Q);
     this.group = new THREE.Group(); this.group.name = 'eau';
     this.bodies = [];           // { x, z, r } : pour savoir si l'eau est assez proche
     this.sources = [];          // points de rivière qui bruissent (sons) : { x, y, z, force }

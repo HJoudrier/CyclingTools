@@ -20,7 +20,7 @@ import { SurfaceRegistry } from './surface.js';
 import { ScreenLight } from './post/screenlight.js';
 import { Temporal } from './post/temporal.js';
 import { Lens } from './post/lens.js';
-import { DynamicResolution } from './post/dynres.js';
+import { DynamicResolution, ScaleGovernor } from './post/dynres.js';
 import { QUALITY, settings } from './quality.js';
 
 export { QUALITY };
@@ -89,10 +89,10 @@ FS_GEO.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, 
 FS_GEO.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
 
 export class Engine {
-  constructor(canvas, qualityName) {
+  constructor(canvas, qualityName, own) {
     this.canvas = canvas;
     this.qName = QUALITY[qualityName] ? qualityName : 'haute';
-    this.Q = settings(this.qName);
+    this.Q = settings(this.qName, undefined, undefined, own);
     // partie au casque : contexte créé d'emblée sur la carte graphique du casque, sinon le passage en VR peut le faire perdre (js/vr.js). three.js
     // reprend le contexte déjà ouvert sur la toile : mêmes options que les siennes, ci-dessous
     if (navigator.xr && /[?&]vr=1(&|$)/.test(location.search)) canvas.getContext('webgl2', { xrCompatible: true, alpha: true, antialias: false, depth: !this.Q.lite, stencil: false, premultipliedAlpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: /[?&]capture/.test(location.search) });
@@ -105,6 +105,7 @@ export class Engine {
     r.shadowMap.autoUpdate = false;                    // une seule fois par image, avant la passe opaque
     r.info.autoReset = false;
     this.gl = r.getContext();
+    this._blur();
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(55, 16 / 9, 0.2, 30000);
     this.camera.position.set(0, 2, 5);
@@ -121,6 +122,7 @@ export class Engine {
     this.cut = true;           // changement de plan : l'historique temporel est oublié
     this._fpsAcc = 0; this._fpsN = 0; this.fps = 60;
     this.dynres = new DynamicResolution(this.gl);
+    if (this.Q.fps && !this.Q.lite) this.dynres.gov = new ScaleGovernor(1000 / this.Q.fps);
     const M = () => ({ value: new THREE.Matrix4() }), T = () => ({ value: null });
     /** Uniformes communs à toutes les passes (à passer tels quels : leurs valeurs suivent l'image). */
     this.shared = {
@@ -139,6 +141,12 @@ export class Engine {
     this._buildPasses();
     this.resize();
     window.addEventListener('resize', () => this.resize());
+  }
+
+  /** Filtrage des textures vues de biais (anisotrope) : huit lectures par accès sur ordinateur, deux au plus sur un téléphone, ou ce que le joueur a choisi. */
+  _blur() {
+    const C = this.renderer.capabilities, own = this.Q.own || {}, top = own.biais || (this.Q.lite === 1 ? 2 : 0);
+    if (top) { const most = Math.min(top, C.getMaxAnisotropy()); C.getMaxAnisotropy = () => most; }
   }
 
   /** Matériau d'une passe plein écran : vUv en entrée, uniformes communs (shared) déjà branchés. */
@@ -258,7 +266,7 @@ export class Engine {
 
   resize() {
     const w = Math.max(2, this.canvas.clientWidth || window.innerWidth), h = Math.max(2, this.canvas.clientHeight || window.innerHeight);
-    const dpr = Math.min(window.devicePixelRatio || 1, this.Q.maxDpr);
+    const dpr = Math.min(window.devicePixelRatio || 1, this.Q.maxDpr, Math.sqrt((this.Q.maxPx || Infinity) / (w * h)));
     this.cssW = w; this.cssH = h;
     this.outW = Math.round(w * dpr); this.outH = Math.round(h * dpr);
     this.renderer.setSize(this.outW, this.outH, false);
