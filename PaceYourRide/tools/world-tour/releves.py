@@ -64,6 +64,7 @@ LIGNES = {
     'dauph-2025-8': dict(L=133.3, c=[('Côte d’Aiton', 4.7, 1.2, '3', 8.8), ('Côte de Saint-Georges-d’Hurtières', 15.3, 4.7, '2', 7.1), ('Col de Beaune', 66.7, 6.6, '1', 6.8), ('Côte de Saint-André', 88, 2.5, '3', 7.6), ('Côte d’Aussois', 101.1, 6.3, '2', 6.2), ('Col du Mont-Cenis', 128.3, 9.6, '1', 6.9)], s=[('', 75.4)]),
     'dauph-2025-5': dict(L=183, c=[('Côte de Saint-Amour', 91, 1.2, '4'), ('Col de Fontmartin', 109, 6.7, '3'), ('Côte de Boubon', 120.5, 4.7, '3'), ('Col des Quatre Vents', 155.8, 5.3, '3')], s=[('', 142.6)]),
     # Giro : ce que les fiches n'ont pas, ou recopié d'une autre étape
+    'tdff-2025-4': dict(corrige={'Côte de Marigny': -30.7}),      # le kilomètre de la fiche tombe après le sommet
     'giro-2026-1': dict(rb=114.7), 'giro-2026-4': dict(corrige={'Cozzo Tunno': None}), 'giro-2026-11': dict(rb=182.4), 'giro-2026-13': dict(rb=172.3, corrige={'Ungiasca': -13.3}), 'giro-2026-16': dict(rb=100.6),
     # Vuelta 2026 : itinéraires de lavuelta.es
     'vuelta-2026-2': dict(L=204, c=[('Alto de Châteauneuf-Grasse', 34.2, 12.8, '3'), ('Col de Saint-Andrieu', 94.3, 4.8, '3')], s=[('Gréoux-les-Bains', 168.1)]),

@@ -2,6 +2,7 @@
    troupeaux, leurs cris et leurs sonnailles, animaux des fermes, oiseaux, grillons, vent dans les arbres, tonnerre. Sept boucles au plus (peloton 2, public 2,
    rivière, feuillage, insectes), qui n'existent que quand on les entend, et cinq sons brefs à la fois ; hauteur selon l'effet Doppler, timbre et niveau selon la distance et le relief. */
 import { Loop } from './audio-core.js';
+import { Texture, Fans } from './audio-crowd.js';
 import { BELLS } from './fauna-rules.js';
 import { treesAt } from './vfx-cover.js';
 import { doppler, occlusion, tyreTone, freewheelRate, soundscape, zoneOf, cheer, hear, clamp, smooth, rng } from './audio-dsp.js';
@@ -23,8 +24,8 @@ export class Scape {
     const L = (buf, bus, o) => new Loop(mx, buf, bus, o);
     // peloton : le roulement de tout le groupe, et la roue libre la plus proche
     this.pel = { roll: L(bank.pink, 'peloton', { type: 'bandpass', freq: 700, q: 0.7, pan: true, send: 0.35 }), wheel: L(bank.freewheel, 'peloton', { pan: true }) };
-    // public : la clameur et les applaudissements, placés au milieu des spectateurs proches
-    this.pub = { cry: L(bank.crowd, 'public', { pan: true, send: 0.8 }), clap: L(bank.claps, 'public', { pan: true }) }; this.fans = { x: 0, y: 0, z: 0, n: 0 };
+    // public : la clameur et les applaudissements, placés au milieu des spectateurs proches, et ceux d'entre eux que l'on distingue
+    this.pub = { cry: new Texture(mx, bank.cheers, 'public', { pan: true, send: 0.8 }), clap: new Texture(mx, [bank.claps], 'public', { pan: true }) }; this.fans = { x: 0, y: 0, z: 0, n: 0 }; this.folk = new Fans(mx, bank); this.close = [];
     this.riv = L(bank.stream, 'monde', { type: 'lowpass', freq: 12000, pan: true }); this.brook = null;
     this.leaf = L(bank.pink, 'monde', { type: 'bandpass', freq: 1100, q: 0.5 }); this.crick = L(bank.crickets, 'monde', {}); this.gust = 0;
     this.busyT = []; this.h = {};
@@ -74,12 +75,13 @@ export class Scape {
     this.mx.setZone(zoneOf(c));
     // public proche : son centre, les plus proches comptant davantage
     const list = (W.roadside && W.roadside.crowd) || [], g = this.fans;
-    g.x = g.y = g.z = g.n = 0;
+    g.x = g.y = g.z = g.n = 0; const near = this.close; near.length = 0;
     for (const p of list) {
       const d2 = (p.x - cam.x) ** 2 + (p.z - cam.z) ** 2;
       if (d2 > 90 * 90) continue;
       const w = 1 / (1 + d2 / 400);
       g.x += p.x * w; g.y += p.y * w; g.z += p.z * w; g.n += w;
+      if (d2 < 2000) near.push(p);
     }
     // le point d'eau le plus proche
     let bd = 150 * 150; this.brook = null;
@@ -136,7 +138,8 @@ export class Scape {
   }
 
   _public(dt, ear) {
-    const c = this.fans, amb = cheer(this.crowd, clamp(c.n / 16 + this.excite * (c.n > 0.5 ? 0.6 : 0.25), 0, 1), dt), h = this.h, p = this._c || (this._c = {});
+    const c = this.fans, amb = cheer(this.crowd, clamp(c.n / 60 + this.excite * (c.n > 0.5 ? 0.6 : 0.25), 0, 1), dt), h = this.h, p = this._c || (this._c = {});
+    this.folk.update(dt, this.close, amb, clamp(c.n / 30, 0, 1), this.lv, this.spare);
     if (c.n < 0.05) { this.pub.cry.set(0, 0.8); this.pub.clap.set(0, 0.8); return; }
     p.x = c.x / c.n; p.y = c.y / c.n + 1.5; p.z = c.z / c.n; hear(ear, p, 7, 1.1, 0, h);
     this.pub.cry.set((0.25 * amb + 1.0 * amb * amb) * h.gain, 0.4, 0, 0, h.pan); this.pub.clap.set(0.45 * amb * h.gain, 0.5, 0, 0, h.pan);
@@ -185,5 +188,5 @@ export class Scape {
     setTimeout(() => { this.thunderK = 1 / (0.7 + 0.5 * km); }, delay * 1000);
   }
 
-  dispose() { for (const l of [this.pel.roll, this.pel.wheel, this.pub.cry, this.pub.clap, this.riv, this.leaf, this.crick]) l.stop(); }
+  dispose() { for (const l of [this.pel.roll, this.pel.wheel, this.pub.cry, this.pub.clap, this.riv, this.leaf, this.crick]) l.stop(); this.folk.stop(); }
 }

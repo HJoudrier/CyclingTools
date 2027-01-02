@@ -31,7 +31,7 @@ VILLES_AN = {('rvv', 2025): 'Bruges – Audenarde', ('rvv', 2026): 'Anvers – A
 EN_FRANCAIS = {'Dunkirk': 'Dunkerque', 'Baveux': 'Bayeux', 'Napels': 'Naples', 'Geneva': 'Genève', 'Seville': 'Séville', 'Zaragoza': 'Saragosse', 'Siena': 'Sienne', 'Barcelona': 'Barcelone', 'Granada': 'Grenade',
                'Cartagena': 'Carthagène', 'Tarragona': 'Tarragone', 'Pamplona': 'Pampelune', 'Córdoba': 'Cordoue', 'Pisa': 'Pise', 'Lucca': 'Lucques', 'Modena': 'Modène', 'Treviso': 'Trévise', 'Leuven': 'Louvain',
                'Geraardsbergen': 'Grammont', 'Durazzo': 'Durrës', 'Valona': 'Vlora', 'Bourg d\'Oissans': 'Le Bourg-d\'Oissans', 'Alpe d’Huez': 'L\'Alpe d\'Huez', 'Alpe d\'Huez': 'L\'Alpe d\'Huez',
-               'Evian-les-Bains': 'Évian-les-Bains', 'Font Romeu': 'Font-Romeu', 'Umm al Quwain': 'Umm Al Quwain', 'Côte-Saint-André': 'La Côte-Saint-André'}
+               'Evian-les-Bains': 'Évian-les-Bains', 'Font Romeu': 'Font-Romeu', 'Umm al Quwain': 'Umm Al Quwain', 'Côte-Saint-André': 'La Côte-Saint-André', 'Voulte-sur-Rhône': 'La Voulte-sur-Rhône', 'Ravenna': 'Ravenne'}
 # dernier secteur de Paris – Roubaix : la fiche le met trop près de l'arrivée ; place de l'espace Charles-Crupelandt (OpenStreetMap) sur chaque tracé, (km, longueur en km)
 CRUPELANDT = {'pr-2025': (257.62, 0.27), 'pr-2026': (256.18, 0.27)}
 # Strade Bianche 2025, km de départ et longueur des secteurs de terre (Sky Sport Italia, olympics.com) ; 2026 : les mêmes routes, retrouvées sur le tracé
@@ -83,15 +83,54 @@ def transferer(src, S, dst):
     return sorted(set(o for o in out if not any(0 < o[0] - x[0] < .3 for x in out)))
 
 
-def main(dos, sortie):
+def decode(s):
+    out, a, i = [], [0, 0, 0], 0
+    while i < len(s):
+        for c in range(3):
+            v = m = 0
+            while True:
+                b = ord(s[i]) - 63; i += 1; v |= (b & 31) << m; m += 5
+                if b < 32: break
+            a[c] += ~(v >> 1) if v & 1 else v >> 1
+        out.append([a[0] / 1e5, a[1] / 1e5, a[2] / 10])
+    return out
+
+
+def du_site(sortie, k):
+    return json.loads(re.search(r'(?s)\] = (.*);\s*$', open(f'{sortie}/{k}.js').read())[1])
+
+
+def secteurs_femmes(e, t, T, sortie):
+    """Secteurs d'une classique féminine : ceux de sa fiche ; sinon ceux d'une autre édition et de la course des hommes, sur les mêmes routes, retrouvés sur son tracé. → [(début, longueur, revêtement)]"""
+    out, c, an = [], e['course'], e['an']
+    def ajoute(src, S):
+        for q in sorted({x[2] for x in S}):
+            for a, b in transferer(src, [x[:2] for x in S if x[2] == q], t):
+                if not any(min(a + b, x[0] + x[1]) - max(a, x[0]) > .3 * min(b, x[1]) for x in out): out.append((a, b, q))
+    dur = lambda x: 'cobbles_hard' if (x['etoiles'] or 0) >= 4 else 'cobbles'
+    if c in ('prf', 'rvvf') and not e['secteurs']:
+        ref = next(x for x in json.load(open(T['dos'] + '/etapes.json')) if nom(x) == f'{c}-2025'); ajoute(T[f'{c}-2025'], [(x['km'] * T[f'{c}-2025']['km'] / ref['km'], x['long'] / 1000, dur(x)) for x in ref['secteurs']])
+    if not e['secteurs'] and c in ('prf', 'rvvf', 'stradef', 'gwf'):
+        h = du_site(sortie, f'{c[:-1]}-{an}'); ajoute(dict(pts=decode(h['pts'])), [(a, b - a, q) for a, b, q in h['secteurs']])
+    import femmes as F
+    out += [(a, b, 'gravel_hard') for a, b in F.TERRE.get(nom(e), [])]
+    return sorted(out)
+
+
+def main(dos, sortie, femmes=False):
+    global COURSES, AUTRE_NOM, calendrier
+    if femmes:
+        import femmes as F
+        COURSES, AUTRE_NOM, calendrier = F.COURSES, F.AUTRE_NOM, F.calendrier
+    ids = {c[0] for c in COURSES}
     E = json.load(open(dos + '/etapes.json')); T = {}
     for e in E:
         f = f'{dos}/traces/{nom(e)}.json'
         if e['gpx'] and os.path.exists(f): T[nom(e)] = json.load(open(f))
     os.makedirs(sortie, exist_ok=True)
     for f in os.listdir(sortie):
-        if f.endswith('.js'): os.remove(f'{sortie}/{f}')
-    par, poids = {}, 0
+        if f.endswith('.js') and f.split('-')[0] in ids: os.remove(f'{sortie}/{f}')
+    par, poids, T['dos'] = {}, 0, dos
     for e in E:
         k, t = nom(e), T.get(nom(e)); L = par.setdefault((e['course'], e['an']), [])
         villes = VILLES_AN.get((e['course'], e['an'])) or e['villes'] or VILLES.get(e['course'], '')
@@ -127,6 +166,7 @@ def main(dos, sortie):
             ref = next(x for x in E if nom(x) == 'pr-2025')['secteurs']; dur = [x for x in ref if (x['etoiles'] or 0) >= 4]
             for l, q in ((dur, 'cobbles_hard'), ([x for x in ref if x not in dur], 'cobbles')): S += [(a, b, q) for a, b in transferer(T['pr-2025'], [(x['km'], x['long'] / 1000) for x in l], t)]
         else: S = [(x['km'] * ratio, x['long'] / 1000, 'cobbles_hard' if (x['etoiles'] or 0) >= 4 else 'gravel_hard' if 'Plug' in x['nom'] or e['course'] == 'gw' else 'cobbles') for x in e['secteurs']]
+        if femmes and not S: S = secteurs_femmes(e, t, T, sortie)
         if k in CRUPELANDT: S = sorted(S)[:-1] + [(*CRUPELANDT[k], 'cobbles')]
         if S: o['secteurs'] = [[round(a, 2), round(min(km, a + b), 2), q] for a, b, q in sorted(S)]; ligne['s'] = len(S)
         if os.path.exists(fm):
@@ -138,12 +178,19 @@ def main(dos, sortie):
         open(f'{sortie}/{k}.js', 'w').write(f'(PYR.wtData = PYR.wtData || {{}})["{k}"] = {x};\n')
     S = {}
     for an in (2025, 2026):
-        C = calendrier(dos, an); assert len(C) == 36, (an, len(C))
+        C = calendrier(dos, an); assert femmes or len(C) == 36, (an, len(C))
         S[an] = []
         for c in COURSES:
+            if femmes and (c[0] not in C or (c[0], an) in F.ANNULEES): continue
             a, b, g = C[c[0]]
             S[an].append(dict(id=c[0], nom=AUTRE_NOM.get((c[0], an), c[1]), pays=c[2], de=a, a=b, gagne=g, etapes=par.get((c[0], an), [])))
         S[an].sort(key=lambda x: (x['de'], x['a']))
+    if femmes:
+        for v in S.values():
+            for r in v: r['f'] = 1
+        x = json.dumps(S, ensure_ascii=False, separators=(',', ':')).replace('}]},{"id"', '}]},\n{"id"').replace('"f":1},{"id"', '"f":1},\n{"id"')
+        open(sortie + '/femmes.js', 'w').write('/* Épreuves du World Tour féminin 2025 et 2026 : fichier fabriqué par PaceYourRide/tools/world-tour. Mêmes sources que index.js. */\n((globalThis.PYR = globalThis.PYR || {}).wtIndex = PYR.wtIndex || { saisons: {} }).femmes = ' + x + ';\n')
+        print('femmes', len(x) // 1024, 'Ko ; étapes', poids // 1024, 'Ko ;', sum('p' in e for v in S.values() for r in v for e in r['etapes']), 'jouables'); return
     x = json.dumps(dict(saisons=S), ensure_ascii=False, separators=(',', ':'))
     open(sortie + '/index.js', 'w').write('/* Épreuves World Tour 2025 et 2026 : fichier fabriqué par PaceYourRide/tools/world-tour. Calendrier : Wikipédia ; fiches : cyclingstage.com ;\n * relief : Terrain Tiles ; météo : Open-Meteo (CC BY 4.0). */\n(globalThis.PYR = globalThis.PYR || {}).wtIndex = ' + x.replace('}]},{"id"', '}]},\n{"id"') + ';\n')
     print('index', len(x) // 1024, 'Ko ; étapes', poids // 1024, 'Ko ;', sum(1 for v in S.values() for r in v for e in r['etapes'] if 'p' in e), 'jouables ;', sum(1 for v in S.values() for r in v if not any('p' in e for e in r['etapes'])), 'épreuves sans tracé')

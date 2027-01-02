@@ -93,12 +93,15 @@ export const LIGHT_BODY = [{ h: 0.036, tris: [3600, 1500, 640] }, { h: 0.03, tri
 /** Recettes des quatre silhouettes du public, dans l'ordre des modèles de rider-crowd.js ; lite : rang du moteur léger, 0 pour le complet. */
 export const crowdRecipes = (lite) => ['m', 'f'].flatMap((sex) => [false, true].map((trousers) => ({ kind: 'public', sex, trousers, lite: lite || 0 })));
 
-// [de près, simplifié, silhouette]
+/** Triangles d'un spectateur lointain (quelques pixels de large) : ce qui permet une foule. */
+export const DOT_BODY = 210;
+
+// [de près, simplifié, silhouette, au loin]
 function crowd({ sex, trousers, lite }) {
   const J = standing(sex === 'f' ? 0.172 : 0.185), gear = { helmet: 'none', glasses: 'none', clothing: 'casual', trousers, socks: 'short', shoes: 'flat', sex, hair: sex === 'f' ? 'long' : 'short' };
-  if (!lite) return [0.026, 0.05, 0.085].map((h) => renameSkin(buildBody(J, gear, h)));
+  if (!lite) { const L = [0.026, 0.05, 0.085].map((h) => buildBody(J, gear, h)), dot = packGeometry(renameSkin(simplify(L[2], DOT_BODY))); return [...L.map(renameSkin), dot]; }      // renameSkin modifie ce qu'on lui donne
   const { h, tris } = LIGHT_BODY[lite - 1], base = buildBody(J, gear, h);
-  return tris.map((n) => packGeometry(renameSkin(simplify(base, n))));
+  return [...tris, DOT_BODY].map((n) => packGeometry(renameSkin(simplify(base, n))));
 }
 
 /* ---------------------------------------------------------------- toutes */

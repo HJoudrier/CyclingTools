@@ -26,6 +26,7 @@ export const TONS = {
   itz: T(-120, 1.04, 1.02, [0.95, 1.02, 1.03], [0.99, 1.02, 0.96]), css: T(40, 1.05, 1.02, [0.95, 1.01, 1.05], [1.02, 1.01, 0.95]),
   dauph: ALPES, rom: ALPES, suisse: ALPES, plouay: T(-60, 1.0, 1.02, [0.95, 1.01, 1.05], [1.02, 1.0, 0.95]),
   frankfurt: NORD, copenhague: NORD, hambourg: NORD, renewi: NORD, pologne: T(80, 1.02, 1.0, [0.98, 1.0, 1.02], [1.04, 1.0, 0.94]),
+  binda: T(60, 1.02, 1.0, [0.97, 1.0, 1.04], [1.03, 1.0, 0.95]), burgos: T(260, 0.98, 1.04, [1.01, 0.99, 0.98], [1.06, 1.0, 0.9]), brit: NORD, simac: NORD, chongming: T(-20, 0.96, 0.98, [0.97, 1.01, 1.03], [1.01, 1.01, 0.96]),      // épreuves féminines sans équivalent masculin
   quebec: ERABLE, montreal: ERABLE, guangxi: T(-40, 0.96, 0.97, [0.96, 1.02, 1.03], [1.01, 1.02, 0.95]),
 };
 
@@ -37,9 +38,12 @@ const clamp01 = (x) => Math.max(0, Math.min(1, x));
 /** Part du final (0 à 1) à `left` m de l'arrivée d'une course de `length` m : il commence dans le dernier huitième, entre 2 et 10 km. Après la ligne, il reste. */
 export function finalPart(left, length) { const d = Math.max(2000, Math.min(10000, length / 8)), t = clamp01(1 - left / d); return t * t * (3 - 2 * t); }
 
+/** Ton d'une épreuve ; celui de la course des hommes pour la même course des femmes (« tdff » : « tdf »). */
+export const tonOf = (id) => [id || '', String(id || '').replace(/f$/, '')].map((k) => (Object.hasOwn(TONS, k) ? TONS[k] : null)).find(Boolean) || null;
+
 /** Réglages du moment : ceux de l'épreuve id, puis la part f du final ; épreuve inconnue ou absente : null. */
 export function tonFor(id, f = 0) {
-  const e = Object.hasOwn(TONS, id || '') ? TONS[id] : null; if (!e) return null;
+  const e = tonOf(id); if (!e) return null;
   const F = FINAL, up = (a, b) => a * (1 + (b - 1) * f);
   return { k: e.k + F.k * f, sat: up(e.sat, F.sat), con: up(e.con, F.con), sh: e.sh.map((v, i) => up(v, F.sh[i])), li: e.li.map((v, i) => up(v, F.li[i])) };
 }

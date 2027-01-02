@@ -1,5 +1,5 @@
 /* author : Hugo Joudrier-Faure */
-/* Les épreuves World Tour de 2025 et 2026 : calendrier (Commun/donnees/world-tour/index.js) et étapes (un fichier par étape, lu quand on la choisit).
+/* Les épreuves World Tour de 2025 et 2026 : calendriers (Commun/donnees/world-tour/index.js, et femmes.js pour les épreuves féminines) et étapes (un fichier par étape, lu quand on la choisit).
  * Une étape devient un parcours comme les autres ({ id: 'wt:tdf-2025-16', name, data, wt }) : tracé, secteurs pavés ou de terre, sprints, côtes classées
  * et météo relevée le jour de la course, aux heures de course. L'étape choisie est gardée sur l'appareil : l'écran de course la retrouve sans rien charger.
  * « wt:tdf-2025-16@20 » : les vingt derniers kilomètres seulement.
@@ -19,8 +19,10 @@
   /* ---------- calendrier ---------- */
 
   const seasons = () => (PYR.wtIndex ? Object.keys(PYR.wtIndex.saisons).map(Number).sort() : []);
-  const races = (year) => (PYR.wtIndex && PYR.wtIndex.saisons[year]) || [];
-  const race = (year, id) => races(year).find((r) => r.id === id) || null;
+  /** Les épreuves d'une saison ; women : celles des femmes (leur identifiant est celui des hommes suivi de « f », et elles portent f: 1). */
+  const races = (year, women) => (PYR.wtIndex && ((women ? PYR.wtIndex.femmes : PYR.wtIndex.saisons) || {})[year]) || [];
+  const everyRace = (year) => races(year).concat(races(year, true));
+  const race = (year, id) => everyRace(year).find((r) => r.id === id) || null;
   const stageKey = (year, r, e) => `${r.id}-${year}` + (e.n === null ? '' : `-${e.n}`);
   /** Une étape se joue quand on a son tracé (elle porte alors un petit profil). */
   const playable = (e) => !!e.p;
@@ -31,7 +33,7 @@
   function lookup(key) {
     if (!byKey && PYR.wtIndex) {
       byKey = new Map();
-      for (const y of seasons()) for (const r of races(y)) for (const e of r.etapes) byKey.set(stageKey(y, r, e), { year: y, race: r, stage: e });
+      for (const y of seasons()) for (const r of everyRace(y)) for (const e of r.etapes) byKey.set(stageKey(y, r, e), { year: y, race: r, stage: e });
     }
     return (byKey && byKey.get(key)) || null;
   }
@@ -169,7 +171,7 @@
   }
   function keep(raw) {
     const info = lookup(raw.id);
-    kept = Object.assign({}, raw, info ? { info: { year: info.year, race: { id: info.race.id, nom: info.race.nom, de: info.race.de, a: info.race.a, etapes: [] }, stage: info.stage } } : {});
+    kept = Object.assign({}, raw, info ? { info: { year: info.year, race: Object.assign({ id: info.race.id, nom: info.race.nom, de: info.race.de, a: info.race.a, etapes: [] }, info.race.f ? { f: 1 } : {}), stage: info.stage } } : {});
     memo = {};
     try { localStorage.setItem(KEY, JSON.stringify(kept)); } catch (e) { /* stockage plein ou indisponible : l'étape vaut pour cette page */ }
     return kept;
@@ -239,5 +241,5 @@
     return wait[key];
   }
 
-  PYR.worldTour = { KEY, DIR, FINALS, MOIS, seasons, races, race, stageKey, lookup, playable, isTour, day, dates, kind, stageNo, sky, size, spark, marks, pack, title, decode, build, item, load, refresh, keep, parse, onRaceDay, raceId, stageId };
+  PYR.worldTour = { KEY, DIR, FINALS, MOIS, seasons, races, everyRace, race, stageKey, lookup, playable, isTour, day, dates, kind, stageNo, sky, size, spark, marks, pack, title, decode, build, item, load, refresh, keep, parse, onRaceDay, raceId, stageId };
 })(globalThis.PYR = globalThis.PYR || {});

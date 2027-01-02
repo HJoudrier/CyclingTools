@@ -75,11 +75,11 @@ export class Hall {
     let i = 0;
     for (let s = 0; s < V().L; s += step, i++) {
       const q = V().at(s + ((i * 37) % 11) * 0.02, V().WIDTH, p), d = 0.42 + ((i * 53) % 7) * 0.05;
-      L.push({ x: q.x + q.rx * d, y: q.y, z: q.z + q.rz * d, gy: q.y, yaw: Math.atan2(-q.rx, -q.rz) + 0.25 * Math.sin(i * 12.9), up: i % 10 < 7, few: true, flat: true });      // flat : pas d'ombre jetée sur la piste
+      L.push({ x: q.x + q.rx * d, y: q.y, z: q.z + q.rz * d, gy: q.y, yaw: Math.atan2(-q.rx, -q.rz) + 0.25 * Math.sin(i * 12.9), up: i % 10 < 7, flat: true });      // flat : pas d'ombre jetée sur la piste
     }
     for (let k = 0; k < 34; k++) {
       const s = (k * 61.7) % V().L, q = V().at(s, -V().AZUR - 6.1 - (k * 7) % 4, p);
-      L.push({ x: q.x, y: 0, z: q.z, gy: 0, yaw: Math.atan2(q.rx, q.rz) + 0.8 * Math.sin(k * 3.7), up: k % 5 === 0, few: true });
+      L.push({ x: q.x, y: 0, z: q.z, gy: 0, yaw: Math.atan2(q.rx, q.rz) + 0.8 * Math.sin(k * 3.7), up: k % 5 === 0 });
     }
     return L;
   }

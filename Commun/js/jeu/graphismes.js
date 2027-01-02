@@ -36,6 +36,7 @@
     { id: 'animaux', g: 'distances', cost: 'gp', name: trad('Animaux'), say: '', list: LEVELS, at: SAME, peint: LOW, route: true },
 
     { id: 'coureurs', g: 'densite', cost: 'gm', name: trad('Modèles des coureurs'), say: '', list: LEVELS.slice(2), lite: [[0, trad('Simples')], [1, trad('Détaillés')]], at: SAME, peint: LOW },
+    { id: 'foule', g: 'densite', cost: 'gp', name: trad('Public'), say: trad('Combien de monde au bord de la route, et donc combien de bruit. « Maximum » : l’appareil n’éclaircit plus la foule au loin.'), list: [[0, trad('Personne')], [25, trad('Clairsemé')], [50, trad('Moyen')], [100, trad('Foule')], [200, trad('Maximum')]], at: [100, 100, 100, 100, 100], route: true },
     { id: 'herbeDense', g: 'densite', cost: 'g', name: trad('Herbe'), say: '', list: LEVELS, at: SAME, route: true },
     { id: 'arbres', g: 'densite', cost: 'gm', name: trad('Arbres et buissons'), say: '', list: LEVELS, at: SAME, peint: LOW, route: true },
     { id: 'plantes', g: 'densite', cost: 'gp', name: trad('Plantes, cailloux et bois mort'), say: '', list: LEVELS, at: SAME, route: true },

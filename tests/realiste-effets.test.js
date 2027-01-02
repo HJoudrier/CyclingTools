@@ -184,13 +184,29 @@ test('son : les réponses impulsionnelles ont une énergie de 1, s\'éteignent �
 
 test('son : la banque ne contient ni silence, ni saturation, ni boucle qui claque', async () => {
   const B = await imp('audio-bank.js'), r = 12000;
-  const all = { pink: B.pink(r, 1, 1), cobbles: B.cobbles(r, 40, 1), gravel: B.gravel(r, 1), freewheel: B.freewheel(r, 24, 1), heart: B.heart(r), crowd: B.crowd(r, 30, 1), claps: B.claps(r, 12, 1), stream: B.stream(r, 1), bell: B.cowbell(r, 600, 1), bird0: B.bird(r, 0, 1), bird1: B.bird(r, 1, 1), bird2: B.bird(r, 2, 1), owl: B.bird(r, 3, 1), crickets: B.crickets(r, 5, 1), thunder: B.thunder(r, 1, 1), rain: B.rain(r, 1), splash: B.splash(r, 1), bottle: B.bottle(r, 1) };
+  const all = { pink: B.pink(r, 1, 1), cobbles: B.cobbles(r, 40, 1), gravel: B.gravel(r, 1), freewheel: B.freewheel(r, 24, 1), heart: B.heart(r), crowd: B.crowd(r, 30, 1), claps: B.claps(r, 12, 1), stream: B.stream(r, 1), bell: B.cowbell(r, 600, 1), bird0: B.bird(r, 0, 1), bird1: B.bird(r, 1, 1), bird2: B.bird(r, 2, 1), owl: B.bird(r, 3, 1), crickets: B.crickets(r, 5, 1), thunder: B.thunder(r, 1, 1), rain: B.rain(r, 1), splash: B.splash(r, 1), bottle: B.bottle(r, 1),
+    hands: B.hands(r, 1), hands2: B.hands(r, 3), w0: B.whistle(r, 0, 1), w1: B.whistle(r, 1, 1), w2: B.whistle(r, 2, 1), w3: B.whistle(r, 3, 1), shake: B.shake(r, 700, 1), sticks: B.beats(r, 360, [1, 0.5, 0.5], 0.3, 1), drum: B.beats(r, 92, [1, 1], 0.4, 1), horn: B.horn(r, [392, 494], [[0, 0.3], [0.45, 1]], 1) };
   for (const [k, d] of Object.entries(all)) {
     assert.ok(d.every(Number.isFinite), k);
     assert.ok(peak(d) <= 1.0001 && peak(d) > 0.05, k + ' crête ' + peak(d));
     assert.ok(rms(d) > 0.004, k + ' efficace ' + rms(d));
   }
   for (const k of ['pink', 'crowd', 'stream', 'rain']) { const d = all[k]; assert.ok(Math.abs(d[0] - d[d.length - 1]) < 0.8 * peak(d), k); }
+});
+
+test('son : le public ne tourne jamais en boucle', async () => {
+  const { stitch, Bag, Fans, KINDS } = await imp('audio-crowd.js'), { rng } = await imp('audio-dsp.js'), R = rng(5), spans = [[0.1, 8.3], [0.6, 14.8]], bag = new Bag(2, R), seen = [];
+  let prev = null, len = 0;
+  for (let i = 0; i < 120; i++) { const k = stitch(spans, bag, prev, R), [a, b] = spans[k.take]; assert.ok(k.at >= a && k.at + k.len * k.rate <= b + 1e-9 && k.len >= 1.8, 'dans la prise, assez long pour deux fondus'); seen.push(k); len += k.len; prev = k; }
+  assert.ok(len > 300); assert.equal(new Set(seen.map((k) => k.take + ':' + k.at.toFixed(4) + ':' + k.rate.toFixed(4))).size, 120, 'aucun passage ne revient');
+  for (let i = 1; i < 120; i++) assert.ok(seen[i].take !== seen[i - 1].take || Math.abs(seen[i].at - seen[i - 1].at) > 0.2, 'pas deux fois de suite le même endroit');
+  const one = new Bag(5, R), L = Array.from({ length: 50 }, () => one.next()); for (let i = 0; i < 50; i += 5) assert.equal(new Set(L.slice(i, i + 5)).size, 5); for (let i = 1; i < 50; i++) assert.notEqual(L[i], L[i - 1]);
+  // qui l'on distingue : des sortes variées, et la corne de brume de temps en temps, jamais sans public
+  const B = { fans: {} }; for (const k of Object.keys(KINDS)) B.fans[k] = [1, 2, 3];
+  const run = (near, many) => { const F = new Fans({ ctx: { currentTime: 0 } }, B, rng(9)), n = {}; F.play = (k) => { n[k] = (n[k] || 0) + 1; }; for (let t = 0; t < 600; t += 0.05) F.update(0.05, near, 0.5, many, null, false); return n; };
+  const full = run([{ x: 1, y: 0, z: 1 }], 1), few = run([{ x: 1, y: 0, z: 1 }], 0.1);
+  for (const k of Object.keys(KINDS)) assert.ok(full[k] >= 3, k + ' ' + full[k]);
+  assert.ok(full.horn > 12 && full.horn < 45, 'une corne toutes les 13 à 50 s : ' + full.horn); assert.equal(few.horn, undefined); assert.ok(few.hands < full.hands / 2); assert.deepEqual(run([], 0), {});
 });
 
 test('son : le paysage sonore suit l\'heure, la saison et le temps ; le public étouffe le reste', async () => {

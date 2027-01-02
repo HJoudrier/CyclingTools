@@ -234,9 +234,9 @@ export function planStreet(S, v, real) {
     const core = Math.abs(s - sc) < 150 && paved(s, side), p = S.at(s, side * (S.halfAt(s) + (core ? 0.72 : 1.35))); if (S.again(s) || S.onRoad(p.x, p.z) || real.batiAt(p.x, p.z, 0.3) || real.rueAt(p.x, p.z, 0.3)) continue;
     P.lamps.push(place(core ? 'lantern' : 'mast', p, { y: p.y + (paved(s, side) ? 0.13 : -0.12), s })); break;
   }
-  const m = Math.min(150, Math.round((s1 - s0) * 0.16));
+  const m = Math.min(520, Math.round((s1 - s0) * 0.62));
   for (let k = 0; k < m; k++) {
-    const t = rnd() + rnd() - 1, s = Math.max(s0, Math.min(s1, sc + t * Math.min(s1 - s0, 700) * 0.5)), side = rnd() < 0.5 ? -1 : 1, on = paved(s, side), p = S.at(s, side * (S.halfAt(s) + 0.75 + rnd() * rnd() * 1.1));
+    const t = rnd() + rnd() - 1, s = Math.max(s0, Math.min(s1, sc + t * Math.min(s1 - s0, 700) * 0.5)), side = rnd() < 0.5 ? -1 : 1, on = paved(s, side), p = S.at(s, side * (S.halfAt(s) + 0.75 + rnd() * rnd() * 1.5));
     if (S.again(s) || S.onRoad(p.x, p.z) || real.batiAt(p.x, p.z, 0.35) || P.lamps.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 0.6)) continue;
     P.crowd.push({ x: p.x, y: p.y, z: p.z, gy: on ? p.y + 0.14 : undefined, yaw: Math.atan2(p.nx, p.nz) + (rnd() - 0.5) * 0.8, up: rnd() < 0.28 });
   }

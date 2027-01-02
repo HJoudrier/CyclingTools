@@ -102,7 +102,7 @@
     D.toast(r.error ? trad`Étape gardée sur cet appareil. Dropbox : ${r.error}` : trad('Étape ajoutée à tes parcours.'), r.error ? 'error' : undefined);
   }
 
-  const Par = PYR.jouerParcours({ S, h, svg: D.svg, ico, set, open: (a, b) => open(a, b), render: () => render(), segments, sources, profile: (it) => routeInfo(it).pr, info: routeInfo, view: routeView, clean: cleanName, keep: keepStage, fmt });
+  const Par = PYR.jouerParcours({ S, h, svg: D.svg, ico, set, open: (a, b) => open(a, b), render: () => render(), segments, sources, profile: (it) => routeInfo(it).pr, info: routeInfo, sex: () => own(), fieldFor: (w) => fieldFor(w), view: routeView, clean: cleanName, keep: keepStage, fmt });
 
   function panelRoute() {
     if (seance()) return panelSeance();
@@ -285,6 +285,8 @@
   const FIELDS = [[trad('Femmes'), 'f'], [trad('Hommes'), 'm'], [trad('Mixte'), 'x']];
   /** Change de peloton ; celui du coureur redevient « sans choix », pour le suivre s'il change. */
   const setField = (x) => { const f = x === own() ? '' : x; set(Object.assign({ field: f }, team() ? { team: crew(Object.assign({}, S.p.team, { field: f }), S.p.team.size === TG.MAX_SIZE) } : {})); };
+  /** Peloton de l'épreuve World Tour choisie : des femmes pour une épreuve féminine, celui du coureur en la quittant. Une équipe ou un peloton mixte ne change pas. */
+  const fieldFor = (w) => (team() || S.p.field === 'x' ? {} : w ? { field: own() === 'f' ? '' : 'f' } : S.p.field === 'f' && ((WT.lookup((P.route(S.p).wt || {}).key) || {}).race || {}).f ? { field: '' } : {});
   /** Équipe et adversaires ; grand : autant d'équipes que le peloton en compte (vingt au plus), toutes à neuf, la sienne comprise ; sinon huit au plus. */
   function crew(t, grand, opp) {
     const field = PYR.pros.fieldOf(t.field, PYR.pros.teamSex(t.team)), n = TG.normalize(t).riders.length;

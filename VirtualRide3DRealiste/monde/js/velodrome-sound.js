@@ -4,6 +4,7 @@
    Même table de mixage que js/sound.js ; ni nature, ni roue libre (pignon fixe). Les commentateurs racontent la piste : js/commentary-piste.js. */
 import { Sound } from './sound.js';
 import { Loop } from './audio-core.js';
+import { Texture, Fans } from './audio-crowd.js';
 import { TrackCommentary } from './commentary-piste.js';
 import { windTone, heartTone, mixTargets, micro, clamp } from './audio-dsp.js';
 
@@ -41,7 +42,7 @@ export class TrackSound extends Sound {
     const mx = this.mx, B = this.B; B.brass = mx.buffer(brass(24000), 24000);
     const L = (b, bus, o) => new Loop(mx, b, bus, o);
     this.wood = L(B.pink, 'velo', { type: 'lowpass', freq: 190, q: 1.1 }); this.disc = L(B.pink, 'velo', { type: 'bandpass', freq: 620, q: 2.4 }); this.pel = L(B.pink, 'peloton', { type: 'bandpass', freq: 340, q: 0.8, send: 0.25 });
-    this.murmur = L(B.crowd, 'public', { type: 'lowpass', freq: 1500, send: 0.5 }); this.cry = L(B.crowd, 'public', { send: 0.7 }); this.clap = L(B.claps, 'public', { send: 0.35 });
+    this.murmur = new Texture(mx, B.cheers, 'public', { type: 'lowpass', freq: 1500, send: 0.5 }); this.cry = new Texture(mx, B.cheers, 'public', { send: 0.7 }); this.clap = new Texture(mx, [B.claps], 'public', { send: 0.35 }); this.folk = new Fans(mx, B);
   }
 
   update(dt, app) {
@@ -62,9 +63,8 @@ export class TrackSound extends Sound {
     const S = W.show, want = clamp(Math.max(S.excite, S.pulse, S.party), 0, 1); this.x += (want - this.x) * (1 - Math.exp(-dt * (want > this.x ? 1.8 : 0.35)));
     const x = this.x, br = 1 + 0.08 * Math.sin(this.ctx.currentTime * 0.9) + 0.05 * Math.sin(this.ctx.currentTime * 2.3);
     this.murmur.set(0.30 + 0.25 * x, 0.6); this.cry.set((0.10 * x + 0.95 * x * x) * br, 0.4, 1 + 0.05 * x); this.clap.set(0.16 + 0.42 * x, 0.5);
-    // encouragements isolés, plus serrés quand la salle s'échauffe
-    this.yellT = (this.yellT || 0) - dt;
-    if (this.yellT < 0 && this.B.bravo) { this.yellT = 5 + 9 * Math.random() * (1.2 - x); mx.shot(this.B.bravo, 'public', { gain: 0.05 + 0.13 * x, rate: 0.92 + 0.16 * Math.random(), pan: Math.random() * 1.6 - 0.8, send: 0.8 }).stop(this.ctx.currentTime + 3.5); }
+    // ceux que l'on distingue, plus serrés quand la salle s'échauffe
+    this.folk.update(dt, null, x, 0.35 + 0.5 * x, null, this.eco > 1);
     const P = Number.isFinite(me.P) ? me.P : 0, eff = P / (me.cp || 350); this.effort += (eff - this.effort) * (1 - Math.exp(-dt / 6));
     const H = heartTone(me.w, this.effort, me.hr, this.H); this.beatT -= dt;
     if (this.beatT <= 0 && H.gain > 0.02 && !me.st && !me.fin) { this.beatT = 60 / H.bpm; mx.shot(this.B.heart, 'velo', { gain: H.gain }); }
@@ -79,7 +79,7 @@ export class TrackSound extends Sound {
     const mx = this.mx, B = this.B;
     // la cloche passe au-dessus de tout : hors de l'ambiance, qui s'efface pour elle (sinon la salle la couvre)
     if (name === 'cloche') { const L = peal(a >= 1); for (const [when, f] of L) mx.shot(B.brass, 'voix', { gain: 0.5 * f, when, rate: f < 1 ? 1.006 : 1, send: 0.35, pan: -0.15 }); this.bellT = this.ctx.currentTime + L[L.length - 1][0] + 0.5; }
-    else if (name === 'clameur' && B.bravo) mx.shot(B.bravo, 'public', { gain: 0.35 * a, rate: 0.95, send: 0.7 }).stop(this.ctx.currentTime + 5);
-    else if (name === 'arrivee') for (const [w, r] of [[0, 1], [0.25, 0.93], [0.7, 1.06]]) if (B.bravo) mx.shot(B.bravo, 'public', { gain: 0.45, rate: r, when: w, pan: r > 1 ? 0.5 : r < 1 ? -0.5 : 0, send: 0.7 });
+    else if (name === 'clameur' && B.bravo) mx.shot(B.bravo, 'public', { gain: 0.3 * a, rate: 0.9 + 0.16 * Math.random(), send: 0.7 }).stop(this.ctx.currentTime + 5);
+    else if (name === 'arrivee') { this.folk.burst(1); for (const [w, r] of [[0, 1], [0.25, 0.93], [0.7, 1.06]]) if (B.bravo) mx.shot(B.bravo, 'public', { gain: 0.45, rate: r, when: w, pan: r > 1 ? 0.5 : r < 1 ? -0.5 : 0, send: 0.7 }); }
   }
 }

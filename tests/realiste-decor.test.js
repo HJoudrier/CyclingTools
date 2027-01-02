@@ -131,11 +131,32 @@ test('décor : du public tout le long du parcours, le même pour tous, jamais su
   };
   const A = run(5), B = run(5), F = A.crowd.slice(1);
   assert.deepEqual(A.crowd, B.crowd); assert.notDeepEqual(A.crowd, run(6).crowd);
-  assert.ok(F.length === A.fans && F.length > 90 && F.length < 700, F.length + ' personnes sur 6,7 km');
+  assert.ok(F.length === A.fans && F.length > 700 && F.length < 3000, F.length + ' personnes sur 6,7 km');
   for (const c of F) {
-    assert.ok(Math.abs(c.x) > 3.8 && Math.abs(c.x) < 6 && c.few, 'au bord, pas sur la route');
+    assert.ok(Math.abs(c.x) > 3.8 && Math.abs(c.x) < 7, 'au bord, pas sur la route');
     assert.ok(!(c.x < 0 && c.z < 2996), 'pas derrière la glissière'); assert.ok(!(c.z > 5004 && c.z < 5196), 'pas sur le pont');
     assert.ok(!(c.x > 0 && c.z > 6001), 'pas dans le vide'); assert.ok(c.z < 2010 || c.z > 2290, 'le village a déjà le sien');
     assert.ok(Math.sin(c.yaw) * c.x < 0, 'tourné vers la route');
   }
+  // des deux côtés, et plus nombreux près de la ligne que loin d'elle (en moyenne sur huit courses)
+  assert.ok(F.filter((c) => c.x < 0).length > 150 && F.filter((c) => c.x > 0).length > 150);
+  let far = 0, near = 0; for (let k = 1; k <= 8; k++) for (const c of run(k).crowd.slice(1)) if (c.x < 0) { if (c.z >= 3100 && c.z < 3900) far++; else if (c.z >= 6000 && c.z < 6800) near++; }
+  assert.ok(near > 1.3 * far, near + ' contre ' + far);
+});
+
+test('décor : derrière les barrières et au sommet d\'un col, une foule en rangs, où personne ne se marche dessus', async () => {
+  const { barrierRows, climbCrowd, apart, APART } = await imp('roadside-crowd.js');
+  const make = () => ({ crowd: [], world: { halfAt: () => 3 }, decor: { site: { at: (s, lat) => ({ x: lat, y: 0, z: s, nx: lat < 0 ? 1 : -1, nz: 0 }) } }, _stand: () => true, _open: (s, side) => !(side > 0 && s < 100) });
+  const A = make(); for (let k = 0, s = 0; s < 1000; s += 2.32, k++) for (const side of [-1, 1]) barrierRows(A, s, side, 1000 - s, k, 2.32, 7);
+  const L = apart(A.crowd), n = (a, b) => L.filter((c) => c.z >= a && c.z < b).length; assert.ok(n(900, 1000) > 400 && n(900, 1000) > 1.15 * n(100, 200) && n(100, 200) > 250, n(900, 1000) + ', ' + n(100, 200));
+  assert.ok(L.every((c) => Math.abs(c.x) > 4 && Math.abs(c.x) < 7)); for (let i = 1; i < 600; i++) for (let j = 0; j < i; j++) assert.ok(Math.hypot(L[i].x - L[j].x, L[i].z - L[j].z) >= APART);
+  const B = make(); climbCrowd(B, { s0: 0, s1: 8000, cat: 0 }, 7); const C = make(); climbCrowd(C, { s0: 0, s1: 8000, cat: 3 }, 7);
+  const m = (o, a, b) => o.crowd.filter((c) => c.z >= a && c.z < b).length; assert.equal(m(B, 0, 2990), 0); assert.ok(m(B, 7700, 8000) > 4 * m(B, 3500, 3800) && m(B, 7700, 8000) > 900, m(B, 7700, 8000) + ', ' + m(B, 3500, 3800)); assert.ok(C.crowd.length > 200 && C.crowd.length < B.crowd.length / 4);
+});
+
+test('réglage « Public » : personne, clairsemé, moyen ou tout le monde, et toujours les mêmes', async () => {
+  const { thin } = await imp('roadside-crowd.js'), L = Array.from({ length: 4000 }, (_, i) => i);
+  assert.equal(thin(L, 0, 3).length, 0); assert.equal(thin(L, 1, 3), L); assert.equal(thin(L, 2, 3), L);
+  for (const k of [0.25, 0.5]) { const a = thin(L, k, 3); assert.ok(Math.abs(a.length / L.length - k) < 0.04, k + ' : ' + a.length); assert.deepEqual(a, thin(L, k, 3)); }
+  const few = thin(L, 0.25, 3), half = new Set(thin(L, 0.5, 3)); assert.ok(few.every((c) => half.has(c)), 'le public clairsemé fait partie du public moyen');
 });

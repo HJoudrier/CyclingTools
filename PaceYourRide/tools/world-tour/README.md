@@ -13,6 +13,27 @@ PYTHONDONTWRITEBYTECODE=1 python3 passages.py $D ../../../Commun/donnees/world-t
 node reperes.js                   # les mêmes sprints et côtes dans index.js (champ q), pour les cartes de l'écran de jeu
 ```
 
+## Épreuves féminines
+
+Un calendrier à part (`femmes.js`) et des fichiers d'étape à elles ; rien ne change chez les hommes. Identifiant : celui de la course des hommes suivi de « f » (`tdff-2026-7`), pour que les anecdotes d'une course ne se racontent pas dans l'autre.
+
+```sh
+D=/un/autre/dossier               # pas celui des hommes
+python3 -I femmes.py $D           # fiches, tracés et etapes.json
+python3 altitudes.py $D && python3 meteo.py $D
+python3 femmes.py $D ../../../Commun/donnees/world-tour          # femmes.js et un fichier par étape
+python3 passages.py $D ../../../Commun/donnees/world-tour femmes # Tour de France Femmes : vraies côtes, vrais sprints
+node reperes.js
+```
+
+- **Jouables** : Tour de France Femmes et Giro 2025 et 2026, Vuelta 2025, Strade Bianche, Tour des Flandres, Paris – Roubaix, Amstel, Flèche et Liège 2025 et 2026, Gand – Wevelgem 2025. **Sans tracé trouvé** : toutes les autres, dont Milan – San Remo et la Vuelta 2026.
+- **Annulées en 2026**, donc absentes : Romandie et Guangxi.
+- **Côtes et sprints réels** : Tour de France Femmes seulement (fiches de Wikipédia en français). Giro et Vuelta : placés par le jeu, qui le dit.
+- **Secteurs** : ceux de la fiche ; sinon ceux de 2025 et de la course des hommes, sur les mêmes routes, retrouvés sur le tracé. Paris – Roubaix 2026 : trois nouveaux secteurs avant Hornaing peuvent manquer.
+- **Giro 2025** : distances des tracés ; Wikipédia en donne d'autres, jusqu'à 13 km d'écart.
+
+## Conseils
+
 Il faut Python 3 avec numpy et Pillow. Chaque étape reprend où elle s'était arrêtée ; `altitudes.py $D '^tdf-2025-16$' --refaire` n'en refait qu'une. `passages.py` complète les fichiers d'étape sur place : il se relance seul, sans les tracés d'origine. Il écrit ce qui lui paraît douteux (pente loin de celle annoncée) et le bilan par course. Relancer `reperes.js` après chaque `ecrire.py` ou `passages.py` : un test vérifie que les cartes et les étapes disent la même chose.
 
 ## Sources
