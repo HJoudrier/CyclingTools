@@ -51,11 +51,11 @@
   }
   async function copy(kind, item) {
     const free = C.freeName(kind, plainName(item)), r = await C.put(kind, '', free, named(kind, free, item.data));
-    said(r, trad`« ${free} » est dans tes ${kind === 'route' ? 'parcours' : trad('athlètes')}.`);
+    said(r, trad`« ${free} » est dans tes ${kind === 'route' ? trad('parcours', 'pluriel') : trad('athlètes')}.`);
     return r.item;
   }
   async function erase(kind, item) {
-    if (!await ask(trad`Supprimer « ${plainName(item)} » de tes ${kind === 'route' ? 'parcours' : trad('athlètes')} ?`, trad('Supprimer'))) return false;
+    if (!await ask(trad`Supprimer « ${plainName(item)} » de tes ${kind === 'route' ? trad('parcours', 'pluriel') : trad('athlètes')} ?`, trad('Supprimer'))) return false;
     said(await C.remove(kind, item.id), trad`« ${plainName(item)} » est supprimé.`);
     return true;
   }
