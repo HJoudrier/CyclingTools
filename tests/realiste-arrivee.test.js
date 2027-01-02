@@ -17,7 +17,7 @@ test('monde : la grille est derrière la ligne et les arrivés au-delà, chacun 
   // world.js charge tout le monde 3D : seules ses deux conversions sont exécutées ici
   const src = fs.readFileSync(path.join(JS, 'world.js'), 'utf8'), i = src.indexOf('  toS(d) {'), j = src.indexOf('  /** Demi-largeur de la chaussée');
   const W = new Function('clamp', `return { ${src.slice(i, j).replace(/\n {2}toRide/, '\n  , toRide')} };`)((v, a, b) => Math.min(b, Math.max(a, v)));
-  Object.assign(W, { pyrLen: 5000, kS: 1, route: { toS: (d) => 250 + d, spacing: 1, n: 5501 } });
+  Object.assign(W, { pyrLen: 5000, route: { sAt: (d) => 250 + d, spacing: 1, n: 5501 } });
   assert.equal(W.toS(-6.6), 250, 'les points du parcours restent dedans');
   assert.deepEqual([0, -2.2, -26.4].map((s) => W.toRide(s)), [250, 247.8, 223.6]);
   assert.deepEqual([4999, 5000, 5110].map((s) => W.toRide(s)), [5249, 5250, 5360]);

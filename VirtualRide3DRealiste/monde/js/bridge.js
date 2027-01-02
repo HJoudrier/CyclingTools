@@ -71,6 +71,10 @@ export function follow(a, sT, dt) {
   return sT < a && a - sT < 3 ? a : a + (sT - a) * (1 - Math.exp(-dt / 0.08));
 }
 
+const _pa = {}, _pb = {};
+/** Courbure de la route dessinée à l'abscisse s (1/m, > 0 à droite), sur les huit mètres autour du coureur. */
+export function bendAt(path, s) { const a = path.sample(s - 4, _pa), b = path.sample(s + 4, _pb); return Math.asin(Math.max(-1, Math.min(1, a.tx * b.tz - a.tz * b.tx))) / 8; }
+
 export class Bridge {
   constructor(app) {
     this.app = app;
@@ -257,7 +261,7 @@ export class Bridge {
       this.kept = F;
       if (!this.film) this.arrival.add(num(F.rt, num(F.t, 0)), F.riders.map((o, i) => ({ id: list[i].id, fin: !!o.fin, ft: o.ft, pl: o.pl, ghost: o.kind === 'ghost', x: { s: W.toRide(num(o.s, 0)), lat: list[i].laneT, v: list[i].v, P: list[i].P, po: list[i].po, hdg: o.h, bank: o.b } })));
     }
-    list.forEach((c, i) => glide(c, F.riders[i], dt, dtRace));
+    list.forEach((c, i) => { const o = F.riders[i]; glide(c, o, dt, dtRace, Number.isFinite(o.c) ? bendAt(W.path, c.s) - o.c : 0); });
     // position : celle de la course (Commun/js/engine/posture.js) ; pour un fantôme ou un joueur en direct, d'après son allure
     const cp = num(this.course && this.course.cp, 280), q = {};
     for (const c of list) {

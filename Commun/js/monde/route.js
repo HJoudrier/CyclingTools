@@ -49,15 +49,15 @@
     return out;
   }
 
-  // Rééchantillonne une polyligne (x,z,y) à pas constant. Renvoie aussi le pas exact.
-  function resample(xs, zs, ys, step) {
+  // Rééchantillonne une polyligne (x,z,y) à pas constant, avec la distance du parcours ds à chaque point. Renvoie aussi le pas exact.
+  function resample(xs, zs, ys, step, ds) {
     const n = xs.length;
     const cum = new Float64Array(n);
     for (let i = 1; i < n; i++) cum[i] = cum[i - 1] + Math.hypot(xs[i] - xs[i - 1], zs[i] - zs[i - 1]);
     const total = cum[n - 1];
     const count = Math.max(2, Math.round(total / step));
     const sp = total / count;
-    const ox = new Float64Array(count + 1), oz = new Float64Array(count + 1), oy = new Float64Array(count + 1);
+    const ox = new Float64Array(count + 1), oz = new Float64Array(count + 1), oy = new Float64Array(count + 1), od = new Float64Array(count + 1);
     let j = 0;
     for (let k = 0; k <= count; k++) {
       const s = Math.min(k * sp, total);
@@ -67,8 +67,17 @@
       ox[k] = xs[j] + (xs[j + 1] - xs[j]) * f;
       oz[k] = zs[j] + (zs[j + 1] - zs[j]) * f;
       oy[k] = ys[j] + (ys[j + 1] - ys[j]) * f;
+      od[k] = ds[j] + (ds[j + 1] - ds[j]) * f;
     }
-    return { x: ox, z: oz, y: oy, spacing: sp, total };
+    return { x: ox, z: oz, y: oy, d: od, spacing: sp, total };
+  }
+
+  // Distances d'un tracé dont la fin passe sur une piste (anneau.js, pose) : inchangées jusqu'au premier point retracé, puis réparties sur ce qui suit.
+  function tailDist(p, d) {
+    const n = p.x.length, out = new Float64Array(n), ia = Math.min(p.ia, n - 1), cum = new Float64Array(n);
+    for (let i = 1; i < n; i++) cum[i] = cum[i - 1] + Math.hypot(p.x[i] - p.x[i - 1], p.z[i] - p.z[i - 1]);
+    for (let i = 0; i < n; i++) out[i] = i <= ia ? d[i] : d[ia] + (d[d.length - 1] - d[ia]) * (cum[i] - cum[ia]) / (cum[n - 1] - cum[ia] || 1);
+    return out;
   }
 
   // Dénivelé (m) toléré entre deux passages d'une même route, séparés de arc m de parcours : la dérive de l'altimètre grandit avec le
@@ -161,6 +170,7 @@
 
   class Route {
     // opts.real : paysage réel (landscape.js) ; s'il a une piste, le parcours finit dessus (anneau.js)
+    // opts.length : longueur (m) que la course donne à ce parcours ; ses points sont alors à intervalle régulier (course.js)
     constructor(data, opts = {}) {
       this.name = data.name || trad('Parcours sans nom');
       const pts = data.points;
@@ -203,27 +213,29 @@
       }
 
       // --- Projection + suppression des doublons
-      const xs = [], zs = [], ys = [];
+      const xs = [], zs = [], ys = [], ds = [], even = opts.length > 0 ? opts.length / (pts.length - 1) : 0;
       for (let i = 0; i < pts.length; i++) {
         const x = (pts[i].lon - lon0) * this.kx;
         const z = -(pts[i].lat - lat0) * this.kz;
-        if (xs.length && Math.hypot(x - xs[xs.length - 1], z - zs[zs.length - 1]) < 1.0) continue;
+        const gap = xs.length ? Math.hypot(x - xs[xs.length - 1], z - zs[zs.length - 1]) : 0;
+        if (xs.length && gap < 1.0) continue;
+        ds.push(even ? i * even : xs.length ? ds[ds.length - 1] + gap : 0);
         xs.push(x); zs.push(z); ys.push(eles[i]);
       }
       if (xs.length < 2) throw new Error(trad('Le tracé est trop court.'));
 
       // --- Rééchantillonnage, lissage du tracé (bruit GPS) puis de l'altitude
-      let r = resample(xs, zs, ys, step);
+      let r = resample(xs, zs, ys, step, ds);
       if (r.total < 300) throw new Error(trad('Le parcours est trop court (moins de 300 m).'));
       const sx = gaussianSmooth(r.x, 2.2), sz = gaussianSmooth(r.z, 2.2);
-      r = resample(sx, sz, r.y, step);
+      r = resample(sx, sz, r.y, step, r.d);
       let ey = medianFilter(r.y, 3);
       ey = gaussianSmooth(ey, 30 / r.spacing);
       const one = mergePasses(r.x, r.z, ey, r.spacing);
-      if (one) { r = resample(one.x, one.z, ey, step); ey = r.y; }
+      if (one) { r = resample(one.x, one.z, ey, step, r.d); ey = r.y; }
       const D = opts.real, ring = D && D.piste && B3D.Anneau ? new B3D.Anneau(D.piste, (x) => x * this.kx / D.kx + (D.lon0 - lon0) * this.kx, (z) => z * this.kz / D.kz - (D.lat0 - lat0) * this.kz) : null, posed = ring && ring.pose(r.x, r.z, ey);
       const lead = posed ? Math.max(0, posed.ia - 4) * r.spacing : 0;
-      if (posed) { r = resample(posed.x, posed.z, posed.y, step); ey = r.y; }
+      if (posed) { r = resample(posed.x, posed.z, posed.y, step, tailDist(posed, r.d)); ey = r.y; }
 
       // --- Prolongements virtuels au départ et à l'arrivée (route plate et droite)
       const sp = r.spacing;
@@ -258,6 +270,8 @@
       this.n = n;
       this.spacing = sp;
       this.x = X; this.z = Z; this.y = Ys;
+      // distance du parcours à chaque échantillon : lissée, la route est plus courte que lui dans les lacets, et pas ailleurs
+      this.dist = gaussianSmooth(r.d, 4); this.dist[0] = r.d[0]; this.dist[nCore - 1] = r.d[nCore - 1];
       this.sStart = nExt * sp;
       this.sEnd = (nExt + nCore - 1) * sp;
       this.length = this.sEnd - this.sStart;
@@ -596,8 +610,17 @@
       return out;
     }
 
-    // Distance jouable (0 = départ) -> abscisse étendue, et inversement.
+    // Distance jouable (0 = départ) -> abscisse étendue, et inversement : mètres de la route dessinée.
     toS(d) { return this.sStart + d; }
+    // Distance du parcours, celle de la course -> abscisse étendue : au même endroit de la route, virage pour virage.
+    sAt(d) {
+      const D = this.dist;
+      let a = 0, b = D.length - 1;
+      if (d <= D[0]) return this.sStart;
+      if (d >= D[b]) return this.sEnd;
+      while (b - a > 1) { const m = (a + b) >> 1; if (D[m] <= d) a = m; else b = m; }
+      return this.sStart + (a + (d - D[a]) / (D[b] - D[a] || 1)) * this.spacing;
+    }
     toD(s) { return s - this.sStart; }
 
     lonLatOf(x, z) {
