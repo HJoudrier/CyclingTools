@@ -4303,6 +4303,7 @@ trad.dico({
   'Étape précédente': 'Previous stage',
   'Étape suivante': 'Next stage',
   '{0}. Vainqueur : {1}.': '{0}. Winner: {1}.',
+  '{0}. Gagnante : {1}.': '{0}. Winner: {1}.',
   'Météo du jeu': 'Game weather',
   'Ouvert dans Pace Your Ride': 'Open in Pace Your Ride',
   'Suivre une séance d’entraînement': 'Follow a training workout',

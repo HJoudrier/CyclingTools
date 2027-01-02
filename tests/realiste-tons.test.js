@@ -15,10 +15,13 @@ const imp = (f) => import(pathToFileURL(path.join(JS, f)).href);
 const mean = (t) => t.li[0] / t.li[2];
 
 test('toutes les épreuves du calendrier World Tour ont leurs couleurs, et des réglages mesurés', async () => {
-  const { TONS } = await imp('tons.js'), ctx = {}; ctx.globalThis = ctx;
+  const { TONS, tonOf } = await imp('tons.js'), ctx = {}; ctx.globalThis = ctx;
   vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'Commun/donnees/world-tour/index.js'), 'utf8'), ctx);
   const ids = new Set(Object.values(ctx.PYR.wtIndex.saisons).flat().map((r) => r.id));
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'Commun/donnees/world-tour/femmes.js'), 'utf8'), ctx);
   assert.ok(ids.size > 30); for (const id of ids) assert.ok(TONS[id], `épreuve sans couleurs : ${id}`);
+  for (const r of Object.values(ctx.PYR.wtIndex.femmes).flat()) assert.ok(tonOf(r.id), `épreuve féminine sans couleurs : ${r.id}`);
+  assert.equal(tonOf('tdff'), TONS.tdf); assert.equal(tonOf('inconnue'), null); assert.equal(tonOf(''), null);
   for (const [id, t] of Object.entries(TONS)) {
     assert.ok(Math.abs(t.k) <= 450 && t.sat >= 0.78 && t.sat <= 1.1 && t.con >= 0.95 && t.con <= 1.08, id);
     for (const v of [...t.sh, ...t.li]) assert.ok(v >= 0.83 && v <= 1.1, id);

@@ -13,7 +13,7 @@
     athletes: { kind: 'athlete', mine: trad('Mes athlètes'), neuf: trad('Nouvel athlète'), none: trad('Aucun athlète à toi pour l’instant.'), start: trad('Crée ton premier athlète'), how: trad('Son nom, son poids, un profil et un niveau suffisent. Tu peux aussi partir d’un coureur du World Tour ou d’un pistard.'), search: trad('Chercher un athlète') },
   };
   const TONES = { plat: '#8fce7a', vallonne: '#ffd23f', montagne: '#ff8a4a' }, WEB = '-14 12 268 150';          // WEB : la toile, cadrée au plus près de ses noms
-  const S = { v: 'parcours', from: 'miens', year: 0, q: '', sel: { parcours: '', athletes: '' }, item: null, open: false, busy: '' };
+  const S = { v: 'parcours', from: 'miens', year: 0, women: false, q: '', sel: { parcours: '', athletes: '' }, item: null, open: false, busy: '' };
   const V = () => VIEWS[S.v], route = () => S.v === 'parcours';
 
   /* ---------- la liste ---------- */
@@ -34,7 +34,7 @@
     if (S.from === 'miens') return C.items(V().kind).map((it) => (route() ? routeRow(it) : riderRow(it, `${fmt(it.data.rider.weight)} kg, ${powers(it.data.rider)}`)));
     if (route()) {
       const out = [{ head: trad('Parcours du jeu') }, ...PYR.partie.demos().map(routeRow)];
-      for (const r of WT.races(S.year)) { const l = r.etapes.filter(WT.playable); if (l.length) out.push({ head: `${r.nom} ${S.year}` }, ...l.map((e) => stageRow(S.year, r, e))); }
+      for (const r of WT.races(S.year, S.women)) { const l = r.etapes.filter(WT.playable); if (l.length) out.push({ head: `${r.nom} ${S.year}` }, ...l.map((e) => stageRow(S.year, r, e))); }
       return out;
     }
     const road = PYR.pros.all().filter((it) => !it.edited), track = K.all().filter((it) => !it.road && !it.edited);
@@ -60,7 +60,7 @@
     fill(list);
     return h('section', { class: 'gauche', 'aria-label': V().mine }, h('button', { type: 'button', class: 'go', 'data-f': 'neuf', onclick: () => edit(null) }, h('span', { class: 'plus', 'aria-hidden': 'true' }), V().neuf),
       seg([[V().mine, S.from === 'miens', from('miens')], [trad('Modèles'), S.from === 'modeles', from('modeles')]]),
-      S.from === 'modeles' || C.items(V().kind).length > 8 ? h('div', { class: 'tri-liste' }, S.from === 'modeles' && route() && WT.seasons().length > 1 ? seg(WT.seasons().map((y) => [String(y), y === S.year, () => { S.year = y; render(); }])) : null, search) : null, list);
+      S.from === 'modeles' || C.items(V().kind).length > 8 ? h('div', { class: 'tri-liste' }, S.from === 'modeles' && route() && WT.seasons().length > 1 ? seg(WT.seasons().map((y) => [String(y), y === S.year, () => { S.year = y; render(); }])) : null, S.from === 'modeles' && route() && WT.seasons().length ? seg([[trad('Hommes'), false], [trad('Femmes'), true]].map(([t, w]) => [t, w === S.women, () => { S.women = w; render(); }])) : null, search) : null, list);
   }
 
   /* ---------- ce qu'on a choisi ---------- */

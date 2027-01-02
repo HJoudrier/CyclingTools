@@ -59,7 +59,7 @@ export class Demo {
   /** Étape World Tour, ou ses derniers kilomètres : tracé, secteurs et largeur de route. */
   async _stage(key, final) {
     const load = (f) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = new URL('../../../Commun/' + f, import.meta.url); s.onload = ok; s.onerror = () => no(new Error(trad('Étape introuvable : ') + key)); document.head.appendChild(s); });
-    await load('js/jeu/world-tour.js'); await load('donnees/world-tour/index.js'); await load('donnees/world-tour/' + key + '.js');
+    await load('js/jeu/world-tour.js'); await load('donnees/world-tour/index.js'); await load('donnees/world-tour/femmes.js'); await load('donnees/world-tour/' + key + '.js');
     const P = window.PYR, d = P.worldTour.build(Object.assign({}, P.wtData[key], { wx: null }), P.worldTour.lookup(key), final).data;
     return { name: d.route.name, points: d.route.points.map(([lat, lon, ele]) => ({ lat, lon, ele })), roadW: 6, surfaces: d.surfaces.map((s) => ({ s: s.startKm * 1000, end: s.endKm * 1000, kind: s.surface, w: /cobbles/.test(s.surface) ? 3.4 : 6 })) };
   }

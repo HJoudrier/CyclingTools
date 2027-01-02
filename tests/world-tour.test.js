@@ -9,9 +9,10 @@ const { PYR } = require('./helpers.js');
 const DIR = path.join(__dirname, '../Commun/donnees/world-tour');
 for (const f of ['core/library.js', 'core/lib-cache.js', 'jeu/world-tour.js', 'jeu/partie.js']) require(path.join(__dirname, '../Commun/js', f));
 require(path.join(DIR, 'index.js'));
+require(path.join(DIR, 'femmes.js'));
 const WT = PYR.worldTour, L = PYR.library, We = PYR.weather;
 const all = [];
-for (const y of WT.seasons()) for (const r of WT.races(y)) for (const e of r.etapes) all.push({ y, r, e, key: WT.stageKey(y, r, e) });
+for (const y of WT.seasons()) for (const r of WT.everyRace(y)) for (const e of r.etapes) all.push({ y, r, e, key: WT.stageKey(y, r, e) });
 const playable = all.filter((x) => WT.playable(x.e));
 const read = (key) => { require(path.join(DIR, key + '.js')); return PYR.wtData[key]; };
 
@@ -28,11 +29,29 @@ test('calendrier : deux saisons de 36 épreuves datées, dans l’ordre, avec le
     });
     for (const id of ['tdf', 'giro', 'vuelta']) assert.equal(WT.race(y, id).etapes.filter(WT.playable).length, 21, `${id} ${y}`);
   }
-  assert.ok(playable.length >= 270, `${playable.length} parcours`);
+  assert.ok(playable.filter((x) => !x.r.f).length >= 270, `${playable.length} parcours`);
+});
+
+test('calendrier féminin : ses épreuves, dans l’ordre, avec leur gagnante ; un identifiant à elle, qui ne se confond jamais avec la course des hommes', () => {
+  for (const [y, n] of [[2025, 27], [2026, 25]]) {
+    const R = WT.races(y, true), men = new Set(WT.races(y).map((r) => r.id));
+    assert.equal(R.length, n, `${y} : deux épreuves de 2026 ont été annulées`);
+    R.forEach((r, i) => {
+      assert.ok(r.f === 1 && /f$/.test(r.id) && !men.has(r.id), r.id); assert.ok(r.a >= r.de && r.nom && r.pays && /^\p{Lu}/u.test(r.gagne) && r.gagne !== 'Cancelled', r.id);
+      if (i) assert.ok(r.de >= R[i - 1].de);
+      for (const e of r.etapes) assert.ok(e.d >= r.de && e.d <= r.a, `${r.id} ${y} : ${e.d}`);
+      assert.ok(!WT.races(y).some((m) => m.nom === r.nom), `${r.nom} : même nom que la course des hommes`);
+    });
+    assert.equal(WT.race(y, 'tdff').etapes.filter(WT.playable).length, 9); assert.ok(WT.races(y).every((r) => !r.f));
+  }
+  assert.ok(playable.filter((x) => x.r.f).length >= 54);
+  const st = (k) => WT.build(read(k), WT.lookup(k)).data, v = st('tdff-2026-7'), prv = L.routeProfile(v);
+  assert.ok(Math.abs(prv.ele[prv.n - 1] - 1900) < 25, 'le Ventoux'); assert.ok(v.checkpoints.some((c) => c.type === 'kom' && /Ventoux/.test(c.name) && c.cat === 'hc' && !c.est));
+  assert.ok(st('prf-2025').surfaces.length >= 17 && st('prf-2026').surfaces.length >= 17); assert.ok(st('stradef-2025').surfaces.length >= 12 && st('stradef-2026').surfaces.length >= 10);
 });
 
 test('un fichier par étape jouable, ni plus ni moins, et des clés uniques', () => {
-  const files = fs.readdirSync(DIR).filter((f) => f.endsWith('.js') && f !== 'index.js').map((f) => f.slice(0, -3)).sort();
+  const files = fs.readdirSync(DIR).filter((f) => f.endsWith('.js') && f !== 'index.js' && f !== 'femmes.js').map((f) => f.slice(0, -3)).sort();
   assert.deepEqual(files, playable.map((x) => x.key).sort());
 });
 
@@ -204,12 +223,12 @@ test('chaque étape en ligne d’une course par étapes a ses lignes ; seules tr
     for (const q of c) if (q.type === 'kom') assert.ok(q.km > q.startKm, `${x.key} ${q.name}`);
     if (c.some((q) => q.est)) est.add(x.key);
   }
-  assert.deepEqual([...est].sort(), ['giro-2025-21', 'giro-2026-4', 'tdu-2025-6']);
+  assert.deepEqual([...est].filter((k) => !/^(giro|vuelta)f-/.test(k)).sort(), ['giro-2025-21', 'giro-2026-4', 'tdu-2025-6']);      // Giro et Vuelta des femmes : tout y est estimé, et le jeu le dit
 });
 
 test('cartes : le calendrier porte les sprints et les côtes de chaque étape, les mêmes que dans la course (tools/world-tour/reperes.js)', () => {
   let n = 0;
-  for (const y of WT.seasons()) for (const r of WT.races(y)) for (const e of r.etapes) if (WT.playable(e)) {
+  for (const y of WT.seasons()) for (const r of WT.everyRace(y)) for (const e of r.etapes) if (WT.playable(e)) {
     const key = WT.stageKey(y, r, e); require(path.join(DIR, key + '.js'));
     assert.equal(e.q || '', WT.pack(PYR.wtData[key], { year: y, race: r, stage: e }), key); if (e.q) n++;
     const xs = WT.marks(e).map((m) => m.x); assert.ok(xs.every((x, i) => x > 0 && x <= 1 && (!i || x >= xs[i - 1])), key);

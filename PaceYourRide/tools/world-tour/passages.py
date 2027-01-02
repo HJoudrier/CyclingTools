@@ -1,6 +1,6 @@
 # author : Hugo Joudrier-Faure
 """Épreuves World Tour, 5e partie : sprints et grimpeurs aux endroits de la vraie course, avec leurs points et leurs primes.
-Usage : python3 passages.py DOSSIER SORTIE   (SORTIE : Commun/donnees/world-tour, déjà rempli par ecrire.py)
+Usage : python3 passages.py DOSSIER SORTIE [femmes]   (SORTIE : Commun/donnees/world-tour, déjà rempli par ecrire.py)
 Complète les fichiers d'étape sur place : les tracés d'origine ne sont pas nécessaires. DOSSIER garde les fiches de Wikipédia lues (fiches.json).
 Sources : fiches d'étape de Wikipédia (Tour, Giro, Dauphiné 2025), et releves.py pour le reste. Ce qui n'est trouvé nulle part reste absent : le jeu l'estime et le dit."""
 import json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
@@ -8,7 +8,7 @@ import numpy as np
 from releves import A_PART, ARRIVEES, BAREMES, LIGNES, NOMBRE
 
 UA = {'User-Agent': 'Mozilla/5.0 (compatible; route-import/1.0)'}
-TOURS = {'tdf': 'Tour de France', 'giro': "Tour d'Italie", 'vuelta': "Tour d'Espagne"}
+TOURS = {'tdf': 'Tour de France', 'tdff': 'Tour de France Femmes', 'giro': "Tour d'Italie", 'vuelta': "Tour d'Espagne"}
 RANGS = 'vainqueur deuxième troisième quatrième cinquième sixième septième huitième neuvième dixième onzième douzième treizième quatorzième quinzième'.split()
 NOMS = {'Velico di Monte Carruozzo': 'Valico di Monte Carruozzo', 'Basio': 'Baiso', 'Muro de Ca’ del Poggio': 'Muro di Ca’ del Poggio', 'Vaudry': 'Côte de Vaudry', 'Col du Finestre': 'Colle delle Finestre', 'Coll de L’Espina': 'Coll de l’Espina',
         'Alto de l’Angliru': 'Alto de L’Angliru', 'Saint-Adrien': 'Saint-Adrien', 'Alto del Vivero (2)': 'Alto del Vivero', 'Goniace/San Martino': 'Goniace – San Martino'}
@@ -33,7 +33,7 @@ def fiches(dos, cles):
 
 
 def propre(t):
-    t = re.sub(r'(?s)<ref.*?(?:/>|</ref>)|<s>.*?</s>', '', t); t = re.sub(r"''.*?''", '', t)
+    t = re.sub(r'(?s)<ref.*?(?:/>|</ref>)|<s>.*?</s>|</?small>', '', t); t = re.sub(r"''.*?''", '', t)
     t = re.sub(r'\{\{(?:nobr|unité)\|([^{}|]*)[^{}]*\}\}', r'\1', t); t = re.sub(r'\{\{(\d+(?:er|e|re))\}\}', r'\1', t); t = re.sub(r'\[\[(?:[^\]|]*\|)?([^\]]*)\]\]', r'\1', t)
     t = re.sub(r'\s*-\s*Souvenir.*', '', re.sub(r'<br */?>', ' ', t)); t = re.sub(r'passage sur la ligne(?: d\'arrivée)?', 'passage', t)
     t = re.sub(r'\s+', ' ', t).strip(' -').replace("'", '’'); t = re.sub(r'^(.*?)(?: - Guerlédan)?( \(\d.*)?$', r'\1\2', t)
@@ -48,7 +48,7 @@ def lire(txt, L):
     for b in blocs:
         m = re.search(r'\|\s*titre\s*=\s*(.*)', b)
         if not m: continue
-        t = m[1]; barre = re.search(r'<s>[^<]*?\(?km ([\d,]+)\)?</s>|<s>[^<]*\(km ([\d,]+)\)</s>', t); k = re.search(r'\(km ([\d,]+)\)', re.sub(r'<s>.*?</s>', '', t))
+        t = re.sub(r'\{\{nobr\|(km [\d,]+)\}\}', r'\1', m[1]); barre = re.search(r'<s>[^<]*?\(?km ([\d,]+)\)?</s>|<s>[^<]*\(km ([\d,]+)\)</s>', t); k = re.search(r'\(km ([\d,]+)\)', re.sub(r'<s>.*?</s>', '', t))
         km = nb(barre[1] or barre[2]) if prevu and barre else nb(k[1]) if k else None
         if km is None: continue
         p = [int(x[1]) for r in RANGS for x in [re.search(r'\| *points du ' + r + r'\s*=\s*(\d+)', b)] if x]
@@ -172,11 +172,11 @@ def poser(k, T, q, avis):
 SEUILS = []
 
 
-def main(dos, sortie):
+def main(dos, sortie, femmes=''):
     os.makedirs(dos, exist_ok=True); avis, bilan = [], {}
     js = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../Commun/js/engine/classif.js')).read()
     SEUILS[:] = [(c.lower() if c != 'hc' else 'HC', float(m)) for c, m in re.findall(r"id: '(\w+)'[^}\n]*?min: ([\d.]+)", js)]; assert len(SEUILS) == 5, SEUILS
-    saisons = json.loads(re.search(r'(?s)wtIndex = (.*);\s*$', open(sortie + '/index.js').read())[1])['saisons']
+    saisons = json.loads(re.search(r'(?s)\.femmes = (.*);\s*$', open(sortie + '/femmes.js').read())[1]) if femmes else json.loads(re.search(r'(?s)wtIndex = (.*);\s*$', open(sortie + '/index.js').read())[1])['saisons']
     E = {f"{r['id']}-{an}" + ('' if e.get('n') is None else f"-{e['n']}"): (r, e) for an, R in saisons.items() for r in R for e in r['etapes'] if len(r['etapes']) > 1 and 'p' in e}
     F = fiches(dos, [k for k in E if k.split('-')[0] in TOURS and not k.startswith('vuelta-2026')])
     for k, (r, e) in E.items():
@@ -215,4 +215,4 @@ def main(dos, sortie):
     for c, b in bilan.items(): print(f'{c:12}', *b)
 
 
-if __name__ == '__main__': main(*sys.argv[1:3])
+if __name__ == '__main__': main(*sys.argv[1:4])

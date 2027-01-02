@@ -56,6 +56,8 @@
 
     const now = () => { const it = P.route(S.p); return it.wt ? WT.lookup(it.wt.key) : null; };
     const year = () => S.wtYear || (now() || { year: Math.max(...WT.seasons()) }).year;
+    /** Le calendrier montré, hommes ou femmes : le dernier choisi, celui de la course en cours, ou celui qui ressemble au coureur. */
+    const women = () => { const on = now(); return S.wtF === undefined ? (on ? !!on.race.f : J.sex() === 'f') : S.wtF; };
     /** Les derniers kilomètres choisis (0 : la course entière) ; le choix reste d'une course à l'autre. */
     const final = () => { const it = P.route(S.p); return it.wt ? it.wt.final : S.final || 0; };
     const fits = (e, f) => (f && e.km > f + 5 ? f : 0);
@@ -67,13 +69,13 @@
     /** L'étape est lue, puis devient le parcours de la partie. Deux choix de suite : le dernier compte. */
     async function pick(key) {
       const q = WT.lookup(key), f = fits(q.stage, S.final === undefined ? final() : S.final);
-      S.busy = key; S.q = ''; S.wtYear = q.year; S.sub = WT.isTour(q.race) ? `wt:${q.year}:${q.race.id}` : 'wt';
+      S.busy = key; S.q = ''; S.wtYear = q.year; S.wtF = !!q.race.f; S.sub = WT.isTour(q.race) ? `wt:${q.year}:${q.race.id}` : 'wt';
       J.render();
       try {
         const id = await WT.load(key);
         if (S.busy !== key) return;
         S.busy = null;
-        J.set({ route: id + (f ? '@' + f : '') });
+        J.set(Object.assign({ route: id + (f ? '@' + f : '') }, J.fieldFor(!!q.race.f)));
       } catch (e) { if (S.busy !== key) return; S.busy = null; PYR.dom.toast(e.message, 'error'); J.render(); }
     }
     /** Ouvrir une épreuve : le carrousel passe à ses étapes, à celle déjà choisie ou à la première. */
@@ -127,17 +129,17 @@
 
     /** La saison : une carte par épreuve, dans l'ordre du calendrier ; la recherche trouve aussi une ville d'étape, et l'autre saison. */
     function season() {
-      const y = year(), R = WT.races(y), it = P.route(S.p), on = now(), here = on && on.year === y, n = R.reduce((a, r) => a + r.etapes.filter(WT.playable).length, 0), opts = R.map((r) => event(y, r));
+      const y = year(), w = women(), R = WT.races(y, w), it = P.route(S.p), on = now(), here = on && on.year === y && !!on.race.f === w, n = R.reduce((a, r) => a + r.etapes.filter(WT.playable).length, 0), opts = R.map((r) => event(y, r));
       for (const r of R) if (WT.isTour(r)) for (const e of r.etapes) opts.push(Object.assign(stage(y, r, e, true), { hidden: true }));
-      for (const v of WT.seasons()) if (v !== y) for (const r of WT.races(v)) for (const e of r.etapes) { const o = stage(v, r, e, true); opts.push(Object.assign(o, { hidden: true, name: `${o.name} (${v})` })); }
-      return { kind: 'bande', vue: 'wt' + y, names: NAMES, title: here ? title(on) : `World Tour ${y}`, say: here ? about(it, on) : trad`${n} parcours, avec la météo du jour de course.`, bg: here ? BG[on.stage.t] || 'campagne' : 'peloton', search: trad('Épreuve ou ville'), opts: opts.concat(CREDIT),
-        rangs: () => [J.sources('wt'), J.segments(WT.seasons().map((v) => [String(v), v === y, () => { S.wtYear = v; J.render(); }]))], extra: () => (here ? settings(it, on) : null) };
+      for (const v of WT.seasons()) for (const r of WT.everyRace(v)) if (v !== y || !!r.f !== w) for (const e of r.etapes) { const o = stage(v, r, e, true); opts.push(Object.assign(o, { hidden: true, name: `${o.name} (${v})` })); }
+      return { kind: 'bande', vue: 'wt' + y + (w ? 'f' : ''), names: NAMES, title: here ? title(on) : `World Tour ${y}`, say: here ? about(it, on) : trad`${n} parcours, avec la météo du jour de course.`, bg: here ? BG[on.stage.t] || 'campagne' : 'peloton', search: trad('Épreuve ou ville'), opts: opts.concat(CREDIT),
+        rangs: () => [J.sources('wt'), J.segments([[trad('Hommes'), false], [trad('Femmes'), true]].map(([t, f]) => [t, f === w, () => { S.wtF = f; J.render(); }])), J.segments(WT.seasons().map((v) => [String(v), v === y, () => { S.wtYear = v; J.render(); }]))], extra: () => (here ? settings(it, on) : null) };
     }
     const title = (on) => on.race.nom + (on.stage.n === null ? ` ${on.year}` : `, ${WT.stageNo(on.stage).toLowerCase()}`);
     /** Une épreuve ouverte : ses étapes. */
     function tour(y, id) {
       const r = WT.race(y, id), it = P.route(S.p), on = now(), here = on && on.year === y && on.race.id === id;
-      return { kind: 'bande', vue: `wt:${y}:${id}`, names: [trad('Étape précédente'), trad('Étape suivante')], title: here ? title(on) : `${r.nom} ${y}`, say: here ? about(it, on) : trad`${WT.dates(r)}. Vainqueur : ${r.gagne}.`, bg: here ? BG[on.stage.t] || 'campagne' : 'peloton',
+      return { kind: 'bande', vue: `wt:${y}:${id}`, names: [trad('Étape précédente'), trad('Étape suivante')], title: here ? title(on) : `${r.nom} ${y}`, say: here ? about(it, on) : r.f ? trad`${WT.dates(r)}. Gagnante : ${r.gagne}.` : trad`${WT.dates(r)}. Vainqueur : ${r.gagne}.`, bg: here ? BG[on.stage.t] || 'campagne' : 'peloton',
         back: [`World Tour ${y}`, 'route', 'wt'], opts: r.etapes.map((e) => stage(y, r, e)), extra: () => (here ? settings(it, on) : null) };
     }
 
