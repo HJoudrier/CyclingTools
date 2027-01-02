@@ -1235,7 +1235,7 @@
 
     /**
      * Physique des virages : attitude d'un coureur à cette image, pour la vue. {y, h (cap par rapport à la route, rad), b (inclinaison, rad), > 0 à droite ;
-     * fl : au sol, du côté du signe ; out : hors de la chaussée ; roll : il a crevé et se laisse aller vers le bord}. null sans cette règle.
+     * c : courbure de la route là où il est (1/m), celle du calcul ; fl : au sol, du côté du signe ; out : hors de la chaussée ; roll : il a crevé et se laisse aller vers le bord}. null sans cette règle.
      */
     pose(r, frac, ext) {
       const L = r.lat;
@@ -1250,8 +1250,8 @@
         y = p.y; b = L.phi0 + (L.phi - L.phi0) * f;
         h = Math.asin(Math.max(-0.95, Math.min(0.95, p.vy / v)));
       }
-      const o = { y, h, b };
-      if (I && I.type === 'crash') { if (I.until - r.st.t > 3) o.fl = I.side || 1; o.h = L.psi; o.b = 0; } // il se relève trois secondes avant de repartir
+      const s = ext === undefined ? r.prevS + (r.st.s - r.prevS) * f : r.st.s + r.st.v * ext, o = { y, h, b, c: PYR.handling.kappaAt(G.race.course, s) };
+      if (I && I.type === 'crash') { if (I.until - r.st.t > 3) o.fl = I.side || 1; o.h = L.psi; o.b = 0; o.c = undefined; } // il se relève trois secondes avant de repartir
       if (I && I.type === 'puncture' && I.slide > 0) o.roll = I.slide;
       if (Math.abs(y) > PYR.steer.edgeOf(G.race.course, r.st.s, PYR.steer.HALF_3D) - 0.35) o.out = true;
       return o;
@@ -1357,7 +1357,7 @@
           id: meId(), name: myName(), color: G.team ? G.me.color : myColor(), sex, bc: store.state.game.paint || undefined, kit: G.team ? undefined : store.state.game.maillot || undefined, kind: source(), s, y, v: mine ? mine.v : at && at.roll ? at.roll : me.incident ? 0 : me.st.v, P: mine ? 0 : G.lastP, w: me.st.wbal / G.ctx.w0,
           hr: G.feel.hr, e: G.feel.e, own: !!G.team,
           dr: me.draft && me.draft.k > 0 && me.draft.k < 1 ? 1 - me.draft.k : 0, po: me.posture ? me.posture.id : undefined, st: !!me.incident && !(at && at.roll), fin: !!me.finished, ft: me.finished ? me.time : undefined, pl: podium(meId()), al: al(meId()), cp: G.ctx.cp,
-          h: at ? at.h : undefined, b: at ? at.b : undefined, fl: at ? at.fl : undefined,
+          h: at ? at.h : undefined, b: at ? at.b : undefined, c: at ? at.c : undefined, fl: at ? at.fl : undefined,
           free: !mine && ((me.lat && me.lat.manual) || (at && at.out)) ? 1 : 0, // trajectoire manuelle : la vue le laisse aller sur le bas-côté
           // ton vélo et ta tenue en 3D, ceux de la vitrine du magasin
           gear: PYR.gearArt ? PYR.gearArt.gear3d({ rider: Object.assign({}, store.state.rider, { sex }), bike: store.state.bike, picks: store.state.shop || {} }) : undefined,
@@ -1370,7 +1370,7 @@
           if (o.live && G.back) { const b = G.back.get(o.id); if (b) o.s -= b * Ro.backAt(o.s); }
           return {
             id: o.id, name: o.name, color: o.color, sex: o.sex, kind: o.bot ? 'bot' : o.live ? o.kind || 'avatar' : 'ghost', s: o.s, y: o.y, P: o.P, po: o.po,
-            v: ghost ? (t > 0 ? Math.max(0, R.tracePosAt(o.trace, t + 1) - o.s) : 0) : o.at && o.at.roll ? o.at.roll : o.v, st: o.stopped && !(o.at && o.at.roll), h: o.at ? o.at.h : undefined, b: o.at ? o.at.b : undefined, fl: o.at ? o.at.fl : undefined, free: o.at && o.at.out ? 1 : 0,
+            v: ghost ? (t > 0 ? Math.max(0, R.tracePosAt(o.trace, t + 1) - o.s) : 0) : o.at && o.at.roll ? o.at.roll : o.v, st: o.stopped && !(o.at && o.at.roll), h: o.at ? o.at.h : undefined, b: o.at ? o.at.b : undefined, c: o.at ? o.at.c : undefined, fl: o.at ? o.at.fl : undefined, free: o.at && o.at.out ? 1 : 0,
             fin: ghost ? t >= o.time : o.time !== null && o.time !== undefined,
             own: o.own && mate(o.id) ? true : undefined, e: o.own && mate(o.id) ? mate(o.id).e : undefined, w: o.own && mate(o.id) ? mate(o.id).w : undefined,
           };

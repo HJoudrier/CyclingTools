@@ -60,7 +60,26 @@ test('trame : cap, inclinaison, chute et sortie de la chaussée ; absents sans l
   const g = PYR.view3d.frameMessage({ t: 60, rt: 61.23456, me: { id: 'me', s: 10, v: 8, fin: true, ft: 60.12345 }, others: [{ id: 'b', s: 5, v: 8, ft: null }, { id: 'c', s: 9, fin: true, ft: 60.5, pl: 2, al: true }] });
   assert.deepEqual(g.riders.map((r) => r.al), [undefined, undefined, 1], 'le gagnant est de son équipe');
   assert.equal(g.rt, 61.235); assert.deepEqual(g.riders.map((r) => r.ft), [60.123, undefined, 60.5], 'l\'heure de passage, pour le film de l\'arrivée');
-  const f = PYR.view3d.frameMessage({ t: 1, run: true, me: { id: 'me', s: 10, v: 8, y: 1, h: 0.12345, b: -0.4, fl: -1, free: 1 }, others: [{ id: 'b', s: 5, v: 8, y: 0 }] });
+  const f = PYR.view3d.frameMessage({ t: 1, run: true, me: { id: 'me', s: 10, v: 8, y: 1, h: 0.12345, b: -0.4, c: 0.0123456, fl: -1, free: 1 }, others: [{ id: 'b', s: 5, v: 8, y: 0 }] });
   assert.deepEqual([f.riders[0].h, f.riders[0].b, f.riders[0].fl, f.riders[0].free], [0.123, -0.4, -1, 1]);
+  assert.equal(f.riders[0].c, 0.01235); assert.ok(!('c' in f.riders[1]), 'courbure du calcul : avec l\'inclinaison');
   assert.ok(!('h' in f.riders[1]) && !('b' in f.riders[1]) && !('fl' in f.riders[1]) && !('free' in f.riders[1]));
+});
+
+test('fantômes, joueurs en direct : dans un virage, ils penchent du côté où ils tournent, même en coupant vers l\'autre bord', async () => {
+  const { attitude } = await load();
+  // virage à droite de 60 m de rayon (kappa < 0 : three.js) ; le coureur glisse vers la gauche, cap constant
+  const a = { steer: -0.15, roll: 0 }, o = { hdg: -0.15 };
+  for (let k = 0; k < 90; k++) attitude(a, o, DT, 8, -1 / 60, 0);
+  assert.ok(Math.abs(a.roll - Math.atan(64 / 60 / 9.81)) < 0.01, `penché à droite : ${a.roll}`);
+});
+
+test('inclinaison montrée : celle de la course, corrigée de la courbure de la route dessinée', async () => {
+  const { leanOn, glide } = await load(), v = 10, lean = (k) => Math.atan(v * v * k / 9.81);
+  assert.equal(leanOn(0.2, v, 0), 0.2);
+  for (const [calc, seen] of [[0.01, -0.01], [0, 0.02], [0.02, 0.005]]) assert.ok(Math.abs(leanOn(lean(calc), v, seen - calc) - lean(seen)) < 1e-9, `${calc} → ${seen}`);
+  assert.ok(Math.abs(leanOn(0, 15, 0.2)) <= 0.6 && Math.abs(leanOn(0.7, 15, 0)) === 0.7, 'bornée, sans toucher à ce que fait la course');
+  const c = { laneT: 0, lat: 0, v };
+  for (let k = 0; k < 60; k++) glide(c, { h: 0, b: lean(0.01) }, DT, DT, -0.02);
+  assert.ok(Math.abs(c.bank - lean(-0.01)) < 1e-3);
 });

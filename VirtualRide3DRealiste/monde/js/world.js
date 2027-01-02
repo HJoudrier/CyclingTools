@@ -43,15 +43,14 @@ export class World {
     prog(0.02, trad('Tracé du parcours…'));
     await frame();
     const real = await this._real();
-    const route = this.route = new B3D.Route({ name: String(c.name || trad('Parcours')).slice(0, 80), points: c.points }, { real });
+    const route = this.route = new B3D.Route({ name: String(c.name || trad('Parcours')).slice(0, 80), points: c.points }, { real, length: num(c.length, 0) });
     const seed = (num(c.seed, 1234) >>> 0) % 1000000;
     this.seed = seed;
     prog(0.06, trad('Relief, rivières et villages…'));
     await frame();
     const amb = this.opts.amb || (real ? B3D.Reel.SAISON[real.id.replace(/-.*/, '')] : undefined);
     const L = this.landscape = new B3D.Landscape(route, seed, { amb, real });
-    this.pyrLen = num(c.length, 0) > 0 ? c.length : route.length;
-    this.kS = route.length / this.pyrLen;
+    this.pyrLen = num(c.length, 0) > 0 ? c.length : route.dist[route.dist.length - 1];
     this._applySurfaces(c);
     this.path = new RoadPath(route);
     this.junctions = new Junctions(route, (i) => (L.bridgeMask[i] ? L.roadHalf : L.surfHalf[i]));
@@ -141,8 +140,8 @@ export class World {
 
   surfaceName(id) { return (SURFACE_INFO[id] || SURFACE_INFO.asphalt).name; }
 
-  /** Abscisse de Bike3D (m) d'une distance de PaceYourRide. */
-  toS(d) { return this.route.toS(clamp(d, 0, this.pyrLen) * this.kS); }
+  /** Abscisse de la route dessinée (m) d'une distance de la course : au même endroit du parcours, pour que chacun penche dans le virage qu'on voit. */
+  toS(d) { return this.route.sAt(clamp(d, 0, this.pyrLen)); }
 
   /** Le même, pour un coureur : aussi derrière la ligne de départ (d négatif : la grille) et après l'arrivée, sur la route prolongée aux deux bouts. */
   toRide(d) {

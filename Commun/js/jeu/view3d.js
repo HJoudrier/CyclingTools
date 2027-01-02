@@ -180,7 +180,7 @@
 
   /**
    * Image de la course pour la vue. o : {course, cps, feed, t (temps du joueur), rt (horloge de la course), k (secondes de course par seconde réelle), run,
-   * me : {id, name, color, kind, s, y, v, P, w, dr, st, fin, cp, hr, e, own, h, b, fl, free}, others : [{id, name, color, kind, sex, s, y, v, P, st, fin, own, e, w, h, b, fl, free}]}. own : coureur de ton équipe ; e : aérobie
+   * me : {id, name, color, kind, s, y, v, P, w, dr, st, fin, cp, hr, e, own, h, b, c, fl, free}, others : [{id, name, color, kind, sex, s, y, v, P, st, fin, own, e, w, h, b, c, fl, free}]}. own : coureur de ton équipe ; e : aérobie
    * (glycogène, 0 à 1) ; w : anaérobie (W′, 0 à 1) ; hr : FC (bpm).
    * Fonction pure (testée) : rien n'est envoyé.
    */
@@ -194,6 +194,7 @@
       // physique des virages : cap par rapport à la route et inclinaison (rad, > 0 à droite), chute (côté), hors de la chaussée
       if (Number.isFinite(x.h)) e.h = Math.round(x.h * 1000) / 1000;
       if (Number.isFinite(x.b)) e.b = Math.round(x.b * 1000) / 1000;
+      if (Number.isFinite(x.c)) e.c = Math.round(x.c * 1e5) / 1e5;       // courbure de la route du calcul : la route dessinée est lissée (attitude.js, leanOn)
       if (x.fl) e.fl = x.fl > 0 ? 1 : -1;
       if (x.free) e.free = 1;
       if (Number.isFinite(x.P)) e.P = Math.round(x.P);
