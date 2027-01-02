@@ -170,23 +170,24 @@ export function hipHeight(L, morph) {
   return Math.max(L.saddle.y + 0.07, Math.min(L.saddle.y + 0.1, ay + Math.sqrt(Math.max(0, D2 - dz * dz))));
 }
 
-/** Plan de la position : le milieu des hanches (au-dessus de la selle), le milieu des épaules, les mains, les coudes. L'angle du buste
- *  est cherché pour que l'épaule soit à e × longueur du bras des mains ; sur les manchettes, pour que les coudes y reposent.
+/** Plan de la position : le milieu des hanches (au-dessus de la selle), le milieu des épaules, les mains, et, avant-bras posés, les appuis (pads) et les coudes. L'angle du buste
+ *  est cherché pour que l'épaule soit à e × longueur du bras des mains ; avant-bras posés, à une longueur de bras du coude.
  *  stand : en danseuse (mains sur les cocottes, hanches au-dessus du boîtier de pédalier, épaules au-dessus du cintre). */
 export function plan(L, posId, stand, morph) {
   const P = POSITIONS[posId] || RIDING[posId] || POSITIONS.hoods, ck = L.cockpit, M = morph || MORPH;
   const side = (p) => [V(-p[0], p[1], p[2]), V(p[0], p[1], p[2])];
   const pelvis = V(0, hipHeight(L, M), L.saddle.z + 0.02);
   const TORSO = M.torso || MORPH.torso;
-  let elbows = null, e = P.grip === 'drops' ? ck.dropsE : P.e;
+  let pads = null, e = P.grip === 'drops' ? ck.dropsE : P.e;
   const co = P.grip === 'pads' || (P.grip === 'forearms' && L.F.bar === 'tt') ? clipOns(L, P.pro) : null;
-  if (P.grip === 'forearms' && ck.forearm) elbows = side(ck.forearm);
-  else if (co) elbows = side(co.pad);
+  if (P.grip === 'forearms' && ck.forearm) pads = side(ck.forearm);
+  else if (co) pads = side(co.pad);
   const grips = gripFrames(L, P.grip, co);
+  // avant-bras posés : il part du poignet, passe par l'appui et finit au coude, juste derrière ; l'épaule est à une longueur de bras du coude
+  const elbows = pads && pads.map((p, i) => p.clone().sub(grips[i].W).setLength(M.foreArm - WRIST).add(grips[i].W));
   let a = 0.6;
-  if (elbows) a = Math.asin(Math.max(0.05, Math.min(0.95, (elbows[1].y + M.upperArm * 0.9 - pelvis.y) / TORSO)));
-  else {
-    const h = grips[1].W, reach = (M.upperArm + M.foreArm - WRIST) * e;
+  {
+    const h = elbows ? elbows[1] : grips[1].W, reach = elbows ? M.upperArm : (M.upperArm + M.foreArm - WRIST) * e;
     let lo = P.flat || 0.08, hi = 1.3;
     for (let k = 0; k < 22; k++) {
       a = (lo + hi) / 2;
@@ -201,7 +202,9 @@ export function plan(L, posId, stand, morph) {
     while (a > 0.2 && Math.hypot(h.x - M.shoulderX, h.y - pelvis.y - TORSO * Math.sin(a), h.z - pelvis.z - TORSO * Math.cos(a)) > far) a -= 0.01;
   }
   const shoulder = V(0, pelvis.y + TORSO * Math.sin(a), pelvis.z + TORSO * Math.cos(a));
-  return { pelvis, shoulder, hands: grips.map(palmOf), elbows, grips, drops: ck.dropBar && !L.F.track && (P.grip === 'hoods' || P.grip === 'tops') ? gripFrames(L, 'drops', null) : null, pro: !!P.pro, tuckK: P.tuckK || 1, clipOns: co };
+  // côté où le coude plie pour se trouver là (joints, body.js) : les os gardent leur longueur, le coude n'est jamais placé de force
+  const bends = elbows && elbows.map((p, i) => p.clone().sub(V((i ? 1 : -1) * M.shoulderX, shoulder.y, shoulder.z)).normalize());
+  return { pelvis, shoulder, hands: grips.map(palmOf), pads, elbows, bends, grips, drops: ck.dropBar && !L.F.track && (P.grip === 'hoods' || P.grip === 'tops') ? gripFrames(L, 'drops', null) : null, pro: !!P.pro, tuckK: P.tuckK || 1, clipOns: co };
 }
 
 /* ---------------------------------------------------------------- constructeur de géométrie */

@@ -224,6 +224,27 @@ export function drinkPath(u, L, mouth, face, sx) {
   return { c, d: R.d.clone().applyQuaternion(_q2), q: _q2.clone(), k, grip: reach, lean: Math.max(ease(0.02, 0.18, u) * (1 - ease(0.22, 0.34, u)), ease(0.7, 0.8, u) * (1 - ease(0.86, 0.98, u))), tip };
 }
 
+/** Articulations, le buste penché de ce qu'il faut pour que chaque main atteigne sa prise (ou le bidon, pris par la main 0 : take de 0 à 1) ;
+ *  il tourne autour du bassin, sans s'allonger. */
+const AHEAD = 0.14;      // m
+function lean(P, c, BB, mo, jo, take) {
+  let J = joints(P, c, BB, mo, jo);
+  const long = P.shoulder.distanceTo(P.pelvis);
+  if (take > 0) {
+    // le buste part avant que le bras ne soit en butée, sans à-coup
+    const d = P.hands[0].clone().sub(J.shL), l = d.length(), t = l - (mo.upperArm + mo.foreArm) + AHEAD;
+    if (t > 0) { P.shoulder.addScaledVector(d, take * (t < 2 * AHEAD ? t * t / (4 * AHEAD) : t - AHEAD) / l).sub(P.pelvis).setLength(long).add(P.pelvis); J = joints(P, c, BB, mo, jo); }
+  }
+  for (let k = 0; k < 8; k++) {
+    let any = false;
+    for (const i of [0, 1]) { const w = Math.max(P.hold[i] * (1 - P.free[i]), i ? 0 : take); if (J.far[i] && w * J.far[i].length() > 0.002) { P.shoulder.addScaledVector(J.far[i], w); any = true; } }
+    if (!any) break;
+    P.shoulder.sub(P.pelvis).setLength(long).add(P.pelvis);
+    J = joints(P, c, BB, mo, jo);
+  }
+  return J;
+}
+
 /**
  * Pose complète d'un coureur : articulations et matrices de ses os, écrites dans D à partir de `base` (matrices 4 × 4 en colonnes : BONES,
  * puis la queue de cheval si le modèle en a une, puis le bidon). M : modèle {plans, morph, layout, restInv, hair}.
@@ -235,8 +256,8 @@ export function poseRider(M, a, D, base, dt) {
   const tk = clamp(a.tuck.x, 0, 1) * (1 - st1) * (S.tuckK || 1), tp = M.plans.tops ? clamp(a.tops.x, 0, 1) * (1 - st1) : 0, low = clamp(a.low.x, 0, 1) * (1 - st1) * (1 - tk) * (1 - tp) * (S.elbows || ride ? 0 : 1);
   const P = {
     pelvis: lerpP(S.pelvis, T.pelvis, st), shoulder: lerpP(S.shoulder, T.shoulder, st),
-    hands: null, grips: [0, 1].map((i) => mixGrip({ W: S.grips[i].W.clone(), q: S.grips[i].q.clone(), k: S.grips[i].k }, T.grips[i], st1)), free: [0, 0],
-    elbows: S.elbows && st1 < 0.5 ? S.elbows : null, bends: null,
+    hands: null, grips: [0, 1].map((i) => mixGrip({ W: S.grips[i].W.clone(), q: S.grips[i].q.clone(), k: S.grips[i].k }, T.grips[i], st1)), free: [0, 0], hold: [1, 1],
+    bends: S.bends && S.bends.map((b) => b.clone().lerp(elbowPole(), st1).normalize()),
   };
   if (ride) for (const [k, s] of [['cruise', a.relax], ['aero', a.aero], ['drops', a.drops]]) {
     const x = clamp(s.x, 0, 1) * (1 - st1), to = ride[k]; if (x < 0.001) continue;
@@ -274,6 +295,16 @@ export function poseRider(M, a, D, base, dt) {
   P.shoulder.x += clamp(-a.roll, -0.5, 0.5) * 0.06 * (1 - st1);
   if (a.bar) { _q.setFromAxisAngle(_ax.copy(L.htTop).sub(L.htBot).normalize(), a.bar); for (const g of P.grips) { steerPoint(g.W, L, a.bar); g.q.premultiply(_q); } }
   P.hands = P.grips.map(palmOf);
+  // avant-bras posés : ils restent sur leurs appuis ; quand le buste bouge, les épaules tournent autour des coudes, à une longueur de bras
+  if (S.elbows && st1 < 1) {
+    _v.set(0, 0, 0);
+    for (const i of [0, 1]) {
+      const e = S.elbows[i].clone(), d = V((i ? 1 : -1) * mo.shoulderX, 0, 0).add(P.shoulder); if (a.bar) steerPoint(e, L, a.bar);
+      d.sub(e); P.bends[i].copy(d).negate().normalize().lerp(elbowPole(), st1).normalize();
+      _v.addScaledVector(d, (mo.upperArm / d.length() - 1) / 2);
+    }
+    P.shoulder.addScaledVector(_v, 1 - st1);
+  }
   const inner = a.roll < 0 ? 1 : 0, open = moving ? 0 : ss(0.16, 0.4, Math.abs(a.roll));
   const jo = {
     look: a.look.x * 0.35, roll: 0.03 * Math.cos(c) * moving * (1 - st1) + up, stand: st1, upright: up, shRoll: a.shoulder.x * (1 - 0.4 * tk) + up, shYaw: a.look.x * 0.05,
@@ -288,10 +319,10 @@ export function poseRider(M, a, D, base, dt) {
     let G = celebrate(a.cel, a.vicT, { size, half: mo.shoulderX, bar: bar() });
     // sur la roue arrière, le vélo est cabré : le buste, déjà droit pour la route, reste penché vers le cintre, et gestes et tête se règlent sur la route
     const w = a.roue.x, cw = Math.cos(w), sw = Math.sin(w), k = clamp(G.arms[0] && G.arms[1] ? vic : vic * 0.45, 0, 1.05), ang = clamp(1.2 + G.pitch - 0.5 * w, 0.55, 1.5);
-    P.shoulder.copy(sh).lerp(V(G.side, P.pelvis.y + TO * Math.sin(ang), P.pelvis.z + TO * Math.cos(ang)), k); P.elbows = null;
+    P.shoulder.copy(sh).lerp(V(G.side, P.pelvis.y + TO * Math.sin(ang), P.pelvis.z + TO * Math.cos(ang)), k);
     const H = joints(P, c, L.BB, mo, jo).head.sub(P.shoulder);
     G = celebrate(a.cel, a.vicT, { size, half: mo.shoulderX, bar: bar(), head: [H.x, H.y * cw + H.z * sw, H.z * cw - H.y * sw] });
-    P.bends = [null, null]; jo.shRoll -= 0.9 * G.side * k2;
+    const at = S.bends ? P.bends : [null, null]; P.bends = [...at]; jo.shRoll -= 0.9 * G.side * k2;
     // le dos se redresse ; un seul bras levé : le buste s'ouvre de son côté
     const one = G.arms[0] && G.arms[1] ? 0 : G.arms[1] ? 1 : G.arms[0] ? -1 : 0;
     jo.round = 1 - (one ? 0.35 : 0.65) * k2; jo.shYaw += 0.14 * one * k2;
@@ -304,8 +335,8 @@ export function poseRider(M, a, D, base, dt) {
       P.hands[i].lerp(P.shoulder.clone().add(V(g.p[0], g.p[1] * cw - g.p[2] * sw, g.p[2] * cw + g.p[1] * sw)), go); P.hands[i].x += sx * 0.16 * arc; P.hands[i].z += 0.14 * arc;
       // bras levé vers le ciel : la main monte et recule avec l'omoplate ; une main posée sur la tête, non
       { const T0 = _v.copy(P.shoulder).sub(P.pelvis).normalize(), e = _ax.copy(P.hands[i]).sub(P.shoulder).normalize().dot(T0); P.hands[i].addScaledVector(T0, 0.055 * go * (1 - g.h) * ss(0.1, 0.7, e)).addScaledVector(V(0, T0.z, -T0.y), 0.018 * go * (1 - g.h) * ss(0.1, 0.7, e)); }
-      P.free[i] = ss(0, 0.35, go);
-      P.bends[i] = elbowPole().lerp(V(g.e[0], g.e[1] * cw - g.e[2] * sw, g.e[2] * cw + g.e[1] * sw).normalize(), Math.min(1, go)).normalize();
+      P.free[i] = ss(0, 0.35, go); P.hold[i] = 0;      // une main qui part ne retient plus le buste
+      P.bends[i] = (at[i] ? at[i].clone() : elbowPole()).lerp(V(g.e[0], g.e[1] * cw - g.e[2] * sw, g.e[2] * cw + g.e[1] * sw).normalize(), Math.min(1, go)).normalize();
     }
     a.celYaw = G.yaw * k2; a.celNod = G.nod * k2 + 0.6 * w;
   }
@@ -325,7 +356,7 @@ export function poseRider(M, a, D, base, dt) {
   } else a.headBack = 0;
   // en danseuse, le bassin se lève de ce que la jambe permet (jamais jambe tendue ni pied décollé de la pédale)
   if (st > 0.01) fitPelvisToLegs(P, c, L.BB, mo, jo);
-  const J = joints(P, c, L.BB, mo, jo), ends = boneEnds(J), NB = BONES.length;
+  const J = lean(P, c, L.BB, mo, jo, bot ? bot.grip : 0), ends = boneEnds(J), NB = BONES.length;
   for (let b = 0; b < NB; b++) {
     const [p, q, lat] = ends[b];
     boneFrame(p, q, lat, _m, 0);

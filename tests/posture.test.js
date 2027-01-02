@@ -99,6 +99,28 @@ test('le coureur 3D prend la position : bras à angle droit, mains en bas, buste
   }
 });
 
+test('bras et jambes gardent la même longueur dans toutes les positions, à l’arrêt sur image comme en mouvement', async () => {
+  const K = await imp('bike.js'), B = await imp('body.js'), A = await imp('rider-anim.js');
+  for (const sex of ['m', 'f']) for (const frame of ['aero', 'alu', 'tt', 'gravel', 'mtb', 'city', 'piste']) for (const pos of Object.keys(K.POSITIONS)) {
+    const L = K.frameLayout(frame), mo = B.morphology(sex), plan = (id, st) => K.plan(L, id, !!st, mo), seat = plan(pos), n = `${sex} ${frame} ${pos}`;
+    const same = (J, when, most) => { for (const s of ['L', 'R']) for (const [a, b, l] of [['sh', 'el', mo.upperArm], ['el', 'wr', mo.foreArm - K.WRIST], ['hip', 'kn', mo.thigh], ['kn', 'an', mo.shin]]) {
+      const d = J[a + s].distanceTo(J[b + s]); assert.ok(Math.abs(d - l) < most, `${n}, ${when} : ${a}-${b} ${(d * 1000).toFixed(0)} mm au lieu de ${(l * 1000).toFixed(0)}`); } };
+    const J0 = B.restJoints(seat, L.BB, mo); for (const s of ['L', 'R']) assert.ok(Math.abs(J0['sh' + s].distanceTo(J0['el' + s]) - mo.upperArm) < 0.001 && Math.abs(J0['el' + s].distanceTo(J0['wr' + s]) - mo.foreArm + K.WRIST) < 0.001, n + ' : modèle');
+    same(B.joints(seat, 0, L.BB, mo), 'pose', 0.001);
+    // avant-bras posés : il passe par l'appui, et le coude est juste derrière
+    if (seat.pads) for (const i of [0, 1]) {
+      const s = i ? 'R' : 'L', e = J0['el' + s], w = J0['wr' + s], p = seat.pads[i], t = p.clone().sub(e).dot(w.clone().sub(e)) / e.distanceToSquared(w);
+      assert.ok(e.clone().lerp(w, t).distanceTo(p) < 0.004 && t > -0.02 && t < 0.45, `${n} : avant-bras sur l’appui (${t.toFixed(2)})`);
+    }
+    const drop = ['tops', 'hoods', 'hoods_bent', 'drops'].includes(pos) && L.cockpit.dropBar, ride = drop ? Object.fromEntries(['neutral', 'cruise', 'tops', 'aero', 'drops'].map((k) => [k, plan(k)])) : null;
+    const M = { plans: { seat, stand: plan('hoods', true), tops: ride && ride.tops, ride }, morph: mo, layout: L, restInv: B.restInverse(J0), hair: null }, D = new Float32Array(16 * 64);
+    for (const [when, o] of [['assis', { v: 10, P: 200 }], ['recroquevillé', { v: 18, P: 0, tuck: true, pos: 'tuck' }], ['danseuse', { v: 6, P: 420, standing: true, pos: 'stand' }], ['sprint', { v: 17, P: 900, pos: 'sprint' }]]) {
+      const a = A.newState(12345, 0, 0);
+      for (let i = 0; i < 90; i++) { a.drinkT = 99; A.advance(a, o, 1 / 30, { cp: 280, grade: 0, kappa: 0, toLine: 1e9, win: 0 }); same(A.poseRider(M, a, D, 0, 1 / 30), when, 0.006); }
+    }
+  }
+});
+
 test('sprint ramassé : dos à plat, poitrine et tête juste au-dessus du cintre, coudes très pliés', async () => {
   const K = await imp('bike.js'), B = await imp('body.js'), A = await imp('rider-anim.js');
   for (const sex of ['m', 'f']) for (const frame of ['aero', 'endurance', 'gravel']) {
