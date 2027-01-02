@@ -378,3 +378,28 @@ test('coureurs : de profil, le dos est un seul arc, sans bosse d\'omoplate ; bra
     }
   }
 });
+
+test('vélo : aucune pièce n\'est à l\'envers (bidons, bouchons, moyeux, roue pleine), à tous les niveaux de détail', async () => {
+  const { buildBike, normGear, STUFF } = await load('bike.js'), NAMES = Object.fromEntries(Object.entries(STUFF).map(([k, v]) => [v, k]));
+  // on vise le vélo de partout : la première face rencontrée doit nous regarder, sinon on voit l'intérieur de la pièce
+  const flipped = (g, rays) => {
+    const P = g.attributes.position.array, T = g.attributes.aTex, I = g.index.array, n = I.length / 3, out = {}; let s = 7; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    for (let r = 0; r < rays; r++) {
+      const t0 = Math.floor(R() * n) * 3, th = R() * 6.283, z = 2 * R() - 1, c = Math.sqrt(1 - z * z), d = [c * Math.cos(th), z, c * Math.sin(th)], o = [0, 1, 2].map((k) => (P[I[t0] * 3 + k] + P[I[t0 + 1] * 3 + k] + P[I[t0 + 2] * 3 + k]) / 3 - 3 * d[k]); let best = 1e9, front = true, kind = 0;
+      for (let t = 0; t < n; t++) {
+        const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, e = I[t * 3 + 2] * 3, ax = P[a], ay = P[a + 1], az = P[a + 2], x1 = P[b] - ax, y1 = P[b + 1] - ay, z1 = P[b + 2] - az, x2 = P[e] - ax, y2 = P[e + 1] - ay, z2 = P[e + 2] - az;
+        const px = d[1] * z2 - d[2] * y2, py = d[2] * x2 - d[0] * z2, pz = d[0] * y2 - d[1] * x2, det = x1 * px + y1 * py + z1 * pz; if (Math.abs(det) < 1e-14) continue;
+        const tx = o[0] - ax, ty = o[1] - ay, tz = o[2] - az, u = (tx * px + ty * py + tz * pz) / det; if (u < 0 || u > 1) continue;
+        const qx = ty * z1 - tz * y1, qy = tz * x1 - tx * z1, qz = tx * y1 - ty * x1, v = (d[0] * qx + d[1] * qy + d[2] * qz) / det; if (v < 0 || u + v > 1) continue;
+        const h = (x2 * qx + y2 * qy + z2 * qz) / det; if (h > 0 && h < best) { best = h; front = det > 0; kind = Math.round(T.array[I[t * 3] * T.itemSize + 2]) % 100; }
+      }
+      if (best < 1e9) { const w = out[NAMES[kind]] || (out[NAMES[kind]] = [0, 0]); w[front ? 0 : 1]++; }
+    }
+    return out;
+  };
+  for (const [gear, low] of [[{ frame: 'route', wheels: 'c35' }, 0], [{ frame: 'aero', wheels: 'disc' }, 0], [{ frame: 'gravel', wheels: 'c35' }, 0], [{ frame: 'route', wheels: 'c35' }, 1], [{ frame: 'route', wheels: 'c35' }, 2]]) {
+    const parts = buildBike(normGear(gear), low); let seen = 0;
+    for (const k of ['static', 'front', 'rear', 'crank']) if (parts[k] && parts[k].index) for (const [name, [ok, ko]] of Object.entries(flipped(parts[k], 1200))) { if (/^BOTTLE/.test(name)) seen += ok; if (name !== 'TEETH') assert.ok(ko <= 2 || ko < 0.08 * (ok + ko), `${gear.frame} ${low}, ${k} ${name} : ${ko} sur ${ok + ko} à l'envers`); }      // pignons : deux disques sans tranche
+    assert.ok(seen > 20, 'bidons vus');
+  }
+});

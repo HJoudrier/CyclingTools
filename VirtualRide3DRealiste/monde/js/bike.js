@@ -319,6 +319,7 @@ class GB {
   }
   // révolution autour de l'axe x (roues) ou d'un axe donné : profil [(rayon, x)] ; mats par segment. Matière : (angle, abscisse du profil).
   // tour : matière (angle, rang sur le profil, rayon + mark)
+  /** Solide de révolution. profile : [[rayon, abscisse]…], abscisses croissantes là où la surface regarde vers le dehors ; à l'envers, on verrait l'intérieur. */
   lathe(profile, mats, segs, center, axis, fixed, mark = 0) {
     segs = segs || 64;
     if (THIN && !fixed) segs = Math.max(20, Math.round(segs / 2));
@@ -397,7 +398,7 @@ function wheel(spec, tire, front, wide, track) {
   const rimMat = W.carbon ? MAT.rimC : W.dark ? MAT.rimD : MAT.rimA;
   const half = (wide ? 0.014 : 0.0115);
   if (lent) {
-    const prof = [[0.02, 0.034], [0.05, 0.028], [rimR * 0.4, 0.022], [rimR * 0.7, 0.0165], [rimR - 0.004, half], [rimR + 0.004, 0], [rimR - 0.004, -half], [rimR * 0.7, -0.0165], [rimR * 0.4, -0.022], [0.05, -0.028], [0.02, -0.034]];
+    const prof = [[0.02, 0.034], [0.05, 0.028], [rimR * 0.4, 0.022], [rimR * 0.7, 0.0165], [rimR - 0.004, half], [rimR + 0.004, 0], [rimR - 0.004, -half], [rimR * 0.7, -0.0165], [rimR * 0.4, -0.022], [0.05, -0.028], [0.02, -0.034]].reverse();
     g.lathe(prof, [MAT.rimC], turn || 72, c, null, turn > 0);
   } else {
     // profil caréné : flancs bombés, nez arrondi du côté du moyeu, gorge du pneu
@@ -423,7 +424,7 @@ function wheel(spec, tire, front, wide, track) {
     }
     if (!LOW) g.tube([V(0, Math.cos(0.12) * (inner + 0.002), Math.sin(0.12) * (inner + 0.002)), V(0, Math.cos(0.12) * (inner - 0.03), Math.sin(0.12) * (inner - 0.03)), V(0, Math.cos(0.12) * (inner - 0.036), Math.sin(0.12) * (inner - 0.036))], [0.003, 0.003, 0.0016], 0, MAT.darkMetal, 7);
     // moyeu : corps creusé entre deux flasques
-    g.lathe([[0.004, -0.047], [0.0105, -0.046], [0.011, -0.034], [0.0225, -0.0325], [0.0225, -0.0285], [0.0125, -0.024], [0.0105, 0], [0.0125, 0.024], [0.0225, 0.0285], [0.0225, 0.0325], [0.011, 0.034], [0.0105, 0.046], [0.004, 0.047]].reverse(), [MAT.darkMetal], 22, c);
+    g.lathe([[0.004, -0.047], [0.0105, -0.046], [0.011, -0.034], [0.0225, -0.0325], [0.0225, -0.0285], [0.0125, -0.024], [0.0105, 0], [0.0125, 0.024], [0.0225, 0.0285], [0.0225, 0.0325], [0.011, 0.034], [0.0105, 0.046], [0.004, 0.047]], [MAT.darkMetal], 22, c);
   }
   // disque de frein (à gauche du coureur : x > 0) et cassette (à droite, le grand pignon contre les rayons)
   if (track) {      // moyeu de piste : un seul pignon, vissé, sans disque
@@ -493,9 +494,9 @@ function crankset(L, gear) {
 function bottle(g, C, d, mat, big) {
   // bidon : corps, ceinture, épaule, bouchon, tétine (l'axe pointe vers le goulot)
   const r = 0.0365, h = big ? 0.075 : 0.068, P = [[0.004, -0.1], [r - 0.004, -0.1], [r, -0.095], [r, 0.02], [r - 0.004, 0.028], [r - 0.004, 0.036], [r, 0.044], [r, h], [r - 0.006, h + 0.012]];
-  g.lathe(P.map(([a, b]) => [a, b]).reverse(), [mat], 28, C, d);
+  g.lathe(P, [mat], 28, C, d);
   const m2 = MAT.black.slice(); m2[7] = mat[7];
-  g.lathe([[0.0305, h + 0.011], [0.031, h + 0.024], [0.027, h + 0.029], [0.0135, h + 0.032], [0.0095, h + 0.036], [0.009, h + 0.05], [0.0065, h + 0.053], [0.0005, h + 0.0535]].reverse(), [m2], 20, C, d);
+  g.lathe([[0.0305, h + 0.011], [0.031, h + 0.024], [0.027, h + 0.029], [0.0135, h + 0.032], [0.0095, h + 0.036], [0.009, h + 0.05], [0.0065, h + 0.053], [0.0005, h + 0.0535]], [m2], 20, C, d);
 }
 
 function cage(g, C, d, back) {
