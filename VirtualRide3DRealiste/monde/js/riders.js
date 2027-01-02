@@ -320,14 +320,15 @@ export class Riders {
 
   // couleurs d'un coureur (recalculées si sa couleur change)
   _paint(a, o, isMe, sex) {
-    const src = o.color + '|' + o.bikeColor + sex + isMe + o.kind;
+    const src = o.color + '|' + o.bikeColor + '|' + (o.kit || '') + sex + isMe + o.kind;
     if (a.colSrc === src) return;
     a.colSrc = src;
     const col = hex(o.color || '#6f6d66'), acc = isMe ? hex('#1d1a2b') : accentOf(col, a.h), helmet = isMe ? col : a.h % 2 ? [0.8, 0.8, 0.8] : col, V = a.body;
     // coureur du World Tour : la tenue de son équipe ; un joueur garde la couleur qu'il a choisie, sauf si c'est celle de cette équipe
-    const kit = a.team && (o.kind === 'bot' || String(o.color).toLowerCase() === KITS[a.team].color) ? KITS[a.team] : null;
+    // … ou s'il a choisi le maillot d'une équipe, d'hier ou d'aujourd'hui (o.kit)
+    const code = Object.hasOwn(KITS, o.kit || '') ? o.kit : a.team && (o.kind === 'bot' || String(o.color).toLowerCase() === KITS[a.team].color) ? a.team : '';
     const paint = isMe ? hex(o.bikeColor || '#22252b') : col, paint2 = isMe ? col : acc;
-    if (kit) { this._kitPaint(a, kit, isMe && o.bikeColor, sex); return; }
+    if (code) { this._kitPaint(a, code, isMe && o.bikeColor, sex, isMe && !a.pro ? SKINS[1] : a.skin); return; }
     for (let k = 0; k < 3; k++) { a.bike.aPaint[k] = paint[k]; a.bike.aPaint2[k] = paint2[k]; }
     V.aTint[0] = packTint(col); V.aTint[1] = packTint(acc); V.aTint[2] = packTint(helmet); V.aTint[3] = packTint(isMe && !a.pro ? SKINS[1] : a.skin);
     // motif du maillot ; + 10 : pas de barbe
@@ -335,11 +336,11 @@ export class Riders {
   }
 
   /** Tenue d'équipe : la couche de sa planche, les couleurs unies (casque, détails, vélo). bikeColor : le cadre que le joueur a choisi. */
-  _kitPaint(a, kit, bikeColor, sex) {
-    const V = a.body, p1 = hex(bikeColor || kit.bike[0]), p2 = hex(kit.bike[1]);
+  _kitPaint(a, code, bikeColor, sex, skin) {
+    const kit = KITS[code], V = a.body, p1 = hex(bikeColor || kit.bike[0]), p2 = hex(kit.bike[1]);
     for (let k = 0; k < 3; k++) { a.bike.aPaint[k] = p1[k]; a.bike.aPaint2[k] = p2[k]; }
-    V.aTint[0] = packTint(hex(kit.main)); V.aTint[1] = packTint(hex(kit.accent)); V.aTint[2] = packTint(hex(kit.helmet)); V.aTint[3] = packTint(a.skin);
-    V.aWho[2] = 20 * (this.kits.layer(a.team) + 1) + (sex === 'f' ? 10 : 0);
+    V.aTint[0] = packTint(hex(kit.main)); V.aTint[1] = packTint(hex(kit.accent)); V.aTint[2] = packTint(hex(kit.helmet)); V.aTint[3] = packTint(skin);
+    V.aWho[2] = 20 * (this.kits.layer(code) + 1) + (sex === 'f' ? 10 : 0);
   }
 
   _state(row, st) {

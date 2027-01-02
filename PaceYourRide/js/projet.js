@@ -288,7 +288,7 @@
     }
     if (!V3.box.classList.contains('vu')) V3.still.src = thumb(o, st);
     if (!V3.ready) return;
-    const tall = narrow() && !low(), g = P.read().gear, msg = { pyr3d: 1, type: 'gear', name: String(st.rider.name || ''), gear: Art.gear3d({ rider: st.rider, bike: st.bike, picks: st.shop }), color: g.jersey || Kit.JERSEYS[0][0], bikeColor: g.paint, bg: '#4a5568', dark: true, shift: tall ? [0, 0.32] : low() ? [0.22, 0.09] : [0.2, 0.03], dist: tall ? 10 : 4.3 }, key = JSON.stringify(msg);
+    const tall = narrow() && !low(), g = P.read().gear, msg = { pyr3d: 1, type: 'gear', name: String(st.rider.name || ''), gear: Art.gear3d({ rider: st.rider, bike: st.bike, picks: st.shop }), color: g.jersey || Kit.JERSEYS[0][0], bikeColor: g.paint, kit: g.maillot || '', bg: '#4a5568', dark: true, shift: tall ? [0, 0.32] : low() ? [0.22, 0.09] : [0.2, 0.03], dist: tall ? 10 : 4.3 }, key = JSON.stringify(msg);
     if (key !== V3.sent) { V3.sent = key; V3.frame.contentWindow.postMessage(msg, '*'); }
   }
   function onRider(e) {

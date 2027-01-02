@@ -206,3 +206,8 @@ test('coureurs : un pistard se choisit pour la route, et celui qui court les deu
 test('World Tour : les côtes gardent leur nom jusqu\'à la maquette', () => {
   assert.match(read('Commun/js/jeu/world-tour.js'), /type: 'kom', name: c\[0\]/);
 });
+
+test('éditeur : les profils des parcours portent leurs sprints et leurs côtes, dans la liste comme en grand', () => {
+  const E = read('Editeur/editeur.js');
+  assert.match(E, /RP\.trace\(RP\.heights\([^;]*RP\.marks\(/); assert.match(E, /RP\.trace\(WT\.spark\(e\)[^;]*WT\.marks\(e\)/);
+});

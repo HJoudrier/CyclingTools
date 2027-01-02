@@ -244,6 +244,7 @@ export class Bridge {
       c.who = String(o.name || '');                                        // son nom seul, pour les commentateurs
       c.color = /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '#6f6d66';
       c.bikeColor = /^#[0-9a-f]{6}$/i.test(o.bc) ? o.bc : undefined;      // peinture du cadre du joueur (choisie sur l'écran de jeu)
+      c.kit = typeof o.kit === 'string' ? o.kit : '';                      // … et son maillot d'équipe
       c.kind = o.kind; c.sex = o.sex; c.fin = !!o.fin; c.st = !!o.st;
       c.pl = o.fin ? num(o.pl, 0) : 0; c.ally = !!o.al; c.ft = o.ft;       // place des trois premiers, et son temps
       c.half = W.halfAt(sT);

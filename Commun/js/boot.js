@@ -25,7 +25,7 @@
     'Commun/js/core/util.js', 'Commun/js/engine/physio.js', 'Commun/js/engine/benchmarks.js', 'Commun/js/engine/physics.js', 'Commun/js/engine/weather.js', 'Commun/js/engine/course.js',
     'Commun/js/engine/sim.js', 'Commun/js/engine/optimizer.js', 'Commun/js/engine/gradient.js', 'Commun/js/engine/draft.js', 'Commun/js/engine/steer.js', 'Commun/js/engine/handling.js', 'Commun/js/engine/peloton.js', 'Commun/js/engine/posture.js', 'Commun/js/engine/tilt.js',
     'Commun/js/engine/metabo.js', 'Commun/js/engine/rider-radar.js', 'Commun/js/engine/fuel.js', 'Commun/js/engine/classif.js', 'Commun/js/engine/feed.js', 'Commun/js/engine/tactics.js', 'Commun/js/engine/strategy.js',
-    'Commun/js/engine/slowdown.js', 'Commun/js/engine/rollout.js', 'Commun/js/engine/race.js', 'Commun/js/engine/catalog.js', 'Commun/js/engine/gear-kit.js', 'Commun/js/engine/pros.js', 'Commun/js/engine/team-game.js', 'Commun/js/engine/plan-gpx.js', 'Commun/js/engine/plan-workout.js',
+    'Commun/js/engine/slowdown.js', 'Commun/js/engine/rollout.js', 'Commun/js/engine/race.js', 'Commun/js/engine/catalog.js', 'Commun/js/engine/gear-kit.js', 'Commun/js/engine/pros.js', 'Commun/js/engine/maillots.js', 'Commun/js/engine/team-game.js', 'Commun/js/engine/plan-gpx.js', 'Commun/js/engine/plan-workout.js',
     'Commun/js/engine/activity.js', 'Commun/js/engine/nutrition.js', 'Commun/js/engine/ride.js', 'Commun/js/engine/ride-mixed.js', 'Commun/js/engine/activity-export.js',
     'Commun/js/engine/replay.js', 'Commun/js/engine/history.js', 'Commun/js/engine/nav.js', 'Commun/js/engine/presence.js',
     // état, stockage, échanges
@@ -55,7 +55,7 @@
 
   // pages légères : la bibliothèque, les coureurs du World Tour, les vignettes et Dropbox, sans le moteur de course
   const BASE = ['Commun/vendor/leaflet/leaflet.js', 'Commun/js/core/util.js', 'Commun/js/engine/physics.js', 'Commun/js/engine/classif.js', 'Commun/js/engine/physio.js', 'Commun/js/engine/benchmarks.js',
-    'Commun/js/engine/catalog.js', 'Commun/js/engine/metabo.js', 'Commun/js/engine/pros.js', 'Commun/js/engine/rider-radar.js', 'Commun/js/core/dom.js', 'Commun/js/core/plein.js', 'Commun/js/core/avatar.js', 'Commun/js/core/library.js', 'Commun/js/core/cloud.js', 'Commun/js/core/lib-cache.js', 'Commun/js/core/route-file.js',
+    'Commun/js/engine/catalog.js', 'Commun/js/engine/metabo.js', 'Commun/js/engine/pros.js', 'Commun/js/engine/maillots.js', 'Commun/js/engine/rider-radar.js', 'Commun/js/core/dom.js', 'Commun/js/core/plein.js', 'Commun/js/core/avatar.js', 'Commun/js/core/library.js', 'Commun/js/core/cloud.js', 'Commun/js/core/lib-cache.js', 'Commun/js/core/route-file.js',
     'Commun/js/ui/services.js', 'Commun/js/ui/map-tile.js', 'Commun/js/ui/route-thumb.js', 'Commun/js/ui/pro-photo.js', 'Commun/js/ui/route-profil.js', 'Commun/js/ui/lib-pick.js'];
   // scripts de l'accueil de Pace Your Ride (choix du parcours et de l'athlète ; projet en cours ; Dropbox)
   const HOME = BASE.concat(['Commun/js/engine/pistards.js', 'Commun/js/monde/demo-routes.js', 'Commun/js/jeu/partie.js', 'PaceYourRide/js/home.js']);

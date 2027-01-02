@@ -29,7 +29,7 @@ const $ = (id) => document.getElementById(id);
 
 const S = {
   running: true, yaw: HOME.yaw, pitch: HOME.pitch, dist: HOME.dist, idle: 0, got: false, announce: false,
-  color: '#eb6834', bikeColor: '', gear: { frame: 'alu', wheels: 'alu' }, rider: true, shift: [0, 0],
+  color: '#eb6834', bikeColor: '', kit: '', gear: { frame: 'alu', wheels: 'alu' }, rider: true, shift: [0, 0],
 };
 
 const canvas = $('view'), CUT = /[?&]detoure=1/.test(location.search);
@@ -207,6 +207,7 @@ window.addEventListener('message', (e) => {
     S.got = true;
     if (typeof m.color === 'string' && /^#[0-9a-f]{6}$/i.test(m.color)) S.color = m.color;
     if (typeof m.bikeColor === 'string') S.bikeColor = /^#[0-9a-f]{6}$/i.test(m.bikeColor) ? m.bikeColor : '';
+    if (typeof m.kit === 'string') S.kit = m.kit;
     if (Array.isArray(m.shift) && m.shift.length === 2 && m.shift.every((x) => Math.abs(x) <= 0.5) && String(m.shift) !== String(S.shift)) { S.shift = m.shift; resize(); }
     if (typeof m.dist === 'number' && !S.near) { S.near = true; HOME.dist = S.dist = Math.max(1.3, Math.min(14, m.dist)); FAR = Math.max(FAR, S.dist); }
     if (typeof m.bg === 'string' && /^#[0-9a-f]{6}$/i.test(m.bg)) setBg(m.bg, !!m.dark);
@@ -223,6 +224,7 @@ window.addEventListener('message', (e) => {
 
 const q = new URLSearchParams(location.search);
 if (q.get('color')) S.color = q.get('color');
+if (q.get('maillot')) S.kit = q.get('maillot');
 setBg(q.get('bg') || '#ebebea', q.get('dark') === '1');
 if (q.get('rider') === '0') setRider(false);
 if (q.get('nu')) document.body.classList.add('nu');      // sans boutons ni aide, dans l'écran de jeu
@@ -262,7 +264,7 @@ function pose(dt) {
   riders.set([ME], 'me');
   if (q.has('cel')) riders.cel = +q.get('cel');
   if (S.name) ME.name = S.name;
-  ME.color = S.color; ME.bikeColor = S.bikeColor || undefined;
+  ME.color = S.color; ME.bikeColor = S.bikeColor || undefined; ME.kit = S.kit;
   riders.update(dt, camera);
   // vélo seul : le corps (tous niveaux de détail) caché
   for (const M of riders.models.values()) for (const b of [M.fine, M.mid, M.coarse]) if (b) b.mesh.visible = S.rider;

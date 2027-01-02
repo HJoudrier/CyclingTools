@@ -138,7 +138,7 @@
   const r2 = (x) => Math.round(x * 100) / 100, r3 = (x) => Math.round(x * 1000) / 1000;
   /**
    * Message « frame ». part : fraction (0 à 1) du dernier quart de seconde déjà montrée : on montre la course avec un quart de seconde de retard, sans à-coup.
-   * o : {race, part, k (vitesse du temps), run, me (id suivi), title, intro, cel, excite}.
+   * o : {race, part, k (vitesse du temps), run, me (id suivi), title, intro, cel, excite, kit (maillot d'équipe du joueur)}.
    */
   function frame(o) {
     const race = o.race, p = clamp(o.part, 0, 1), list = [], pl = places(race), b = board(race), rk = ranks(race);
@@ -149,6 +149,7 @@
     for (const r of race.riders) {
       if (r.gone) continue;
       const fin = !Number.isNaN(r.fin), x = { name: r.name, color: r.color, nat: r.nat, sex: r.sex, kind: r.human ? 'avatar' : 'bot', P: Math.round(r.P), w: r2(r.w / r.w0), dr: r2(r.R), cp: Math.round(r.cp), num: r.num, po: fin || r.out ? 'tops' : r.v > 7 && r.P > Math.max(1.75 * r.cp, 0.5 * r.pmax) ? 'sprint' : 'drops' };
+      if (r.human && o.kit) x.kit = o.kit;
       if (fin) { x.fin = true; x.ft = r3(r.fin); if (pl[r.id]) x.pl = pl[r.id]; if (x.pl > 1 && r.nat && r.nat === rk[0].r.nat) x.al = 1; }      // al : le gagnant est de son pays
       add(r, x);
     }
