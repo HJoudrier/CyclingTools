@@ -7,7 +7,7 @@
 (function (PYR) {
   'use strict';
 
-  const D = PYR.dom, U = PYR.util, C = PYR.libCache, L = PYR.library, E = PYR.editeurAthlete, WT = PYR.worldTour, K = PYR.pistards, A = PYR.editeurValeurs, CV = PYR.editeurCourbes, { h, svg, $, $$ } = D, fmt = U.fmt;
+  const D = PYR.dom, U = PYR.util, C = PYR.libCache, L = PYR.library, E = PYR.editeurAthlete, WT = PYR.worldTour, K = PYR.pistards, A = PYR.editeurValeurs, CV = PYR.editeurCourbes, RP = PYR.routeProfil, { h, svg, $, $$ } = D, fmt = U.fmt;
   const VIEWS = {
     parcours: { kind: 'route', mine: trad('Mes parcours'), neuf: trad('Nouveau parcours'), none: trad('Aucun parcours à toi pour l’instant.'), start: trad('Trace ton premier parcours'), how: trad('Touche la carte : la route se dessine en suivant les rues, avec son altitude. Règle ensuite sa largeur, ses revêtements et sa météo. Tu peux aussi importer un fichier GPX, ou partir d’un modèle.'), search: trad('Chercher un parcours') },
     athletes: { kind: 'athlete', mine: trad('Mes athlètes'), neuf: trad('Nouvel athlète'), none: trad('Aucun athlète à toi pour l’instant.'), start: trad('Crée ton premier athlète'), how: trad('Son nom, son poids, un profil et un niveau suffisent. Tu peux aussi partir d’un coureur du World Tour ou d’un pistard.'), search: trad('Chercher un athlète') },
@@ -20,25 +20,13 @@
 
   const plain = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const initials = (n) => String(n || '?').split(/\s+/).filter(Boolean).map((w) => w[0]).slice(-2).join('').toUpperCase();
-  /** Profil en vignette : des hauteurs de 0 à 1. */
-  function heights(a, color) {
-    if (!a || a.length < 2) return null;
-    const d = a.map((e, i) => `L${(160 * i / (a.length - 1)).toFixed(1)} ${(54 - 46 * e).toFixed(1)}`).join('');
-    return svg('svg', { viewBox: '0 0 160 60', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, svg('path', { d: `M0 60${d}L160 60Z`, fill: color }));
-  }
   function info(it) {
     const pr = C.profileOf(it), up = L.routeAscent(it.data), km = pr ? pr.length / 1000 : L.routeLength(it.data) / 1000, k = up ? up / Math.max(1, km) : 0;
     return { pr, tone: TONES[k > 28 ? 'montagne' : k > 12 ? 'vallonne' : 'plat'], say: `${fmt(km, 1)} km` + (up === null ? '' : trad`, ${fmt(up)} m à grimper`) };
   }
-  function sampled(pr, n) {
-    if (!pr || !pr.ele) return null;
-    const a = Array.from({ length: n }, (_, i) => pr.ele[Math.round(i * (pr.n - 1) / (n - 1))]), lo = Math.min(...a), k = Math.max(Math.max(...a) - lo, 60);
-    return a.map((e) => (e - lo) / k);
-  }
-
-  const routeRow = (it) => ({ id: it.id, name: E.plainName(it), say: info(it).say, art: () => heights(sampled(info(it).pr, 64), info(it).tone) });
+  const routeRow = (it) => ({ id: it.id, name: E.plainName(it), say: info(it).say, art: () => { const i = info(it); return RP.trace(RP.heights(i.pr), i.tone, 0, RP.marks(it, i.pr)); } });
   const riderRow = (it, who, look) => Object.assign({ id: it.id, name: E.plainName(it) || trad('Sans nom'), say: who, letters: initials(it.name), face: it.data.rider.avatar }, look);
-  const stageRow = (y, r, e) => ({ id: 'wt:' + WT.stageKey(y, r, e), name: e.n === null ? r.nom : `${WT.stageNo(e)}${e.v ? trad(' : ') + e.v : ''}`, find: `${r.nom} ${y} ${r.pays}`, say: `${e.n === null ? WT.day(e.d) + ', ' : ''}${WT.size(e)}`, art: () => heights(WT.spark(e), TONES[e.t] || TONES.plat) });
+  const stageRow = (y, r, e) => ({ id: 'wt:' + WT.stageKey(y, r, e), name: e.n === null ? r.nom : `${WT.stageNo(e)}${e.v ? trad(' : ') + e.v : ''}`, find: `${r.nom} ${y} ${r.pays}`, say: `${e.n === null ? WT.day(e.d) + ', ' : ''}${WT.size(e)}`, art: () => RP.trace(WT.spark(e), TONES[e.t] || TONES.plat, 0, WT.marks(e)) });
   const powers = (r) => trad`${fmt(r.ftp / r.weight, 1)} W/kg au seuil`;
 
   /** Les lignes de la liste : { head } ou { id, name, say, find, art | letters }. */
@@ -56,9 +44,9 @@
 
   function line(o) {
     if (o.head) return h('h2', null, o.head);
-    const im = h('span', { class: 'im', 'aria-hidden': 'true' }, o.art ? o.art() : o.face ? null : o.letters);
+    const im = h('span', { class: 'im' + (o.art ? ' vignette-profil' : ''), 'aria-hidden': 'true' }, o.art ? o.art() : o.face ? null : o.letters);
     if (o.face) im.style.backgroundImage = `url("${o.face}")`; if (o.color) im.style.backgroundColor = o.color;
-    return h('button', { type: 'button', class: 'ligne' + (o.art ? '' : ' tete'), 'data-id': o.id, 'aria-pressed': String(o.id === S.sel[S.v]), onclick: () => pick(o.id) }, im, h('span', null, h('b', null, o.name), h('small', null, S.busy === o.id ? trad('Lecture du parcours…') : o.say)));
+    return h('button', { type: 'button', class: 'ligne' + (o.art ? ' coupee' : ' tete'), 'data-id': o.id, 'aria-pressed': String(o.id === S.sel[S.v]), onclick: () => pick(o.id) }, im, h('span', null, h('b', null, o.name), h('small', null, S.busy === o.id ? trad('Lecture du parcours…') : o.say)));
   }
   function fill(box) {
     const q = plain(S.q), all = rows(), l = q ? all.filter((o) => !o.head && plain(`${o.name} ${o.say} ${o.find || ''}`).includes(q)) : all;
@@ -87,9 +75,9 @@
   const many = (n, one, more) => (n ? `${n} ${n > 1 ? more : one}` : '');
 
   function routePane(it) {
-    const i = info(it), cp = it.data.checkpoints || [], has = (t) => cp.filter((c) => c.type === t).length;
-    const wx = L.sky(it.data), extra = [many(has('sprint'), 'sprint', 'sprints'), many(has('kom'), trad('côte classée'), trad('côtes classées')), many((it.data.surfaces || []).length, trad('portion de route particulière'), trad('portions de route particulières'))].filter(Boolean).join(', ');
-    return [h('h1', null, E.plainName(it)), h('p', null, [i.say, extra, wx && trad('Météo : ') + wx.text.replace(trad('la météo du'), trad('celle du'))].filter(Boolean).join('. ') + '.'), M.no ? null : stage(), h('div', { class: 'coupe' }, heights(sampled(i.pr, 320), i.tone)), actions(it)];
+    const i = info(it), ms = RP.marks(it, i.pr), sprints = ms.filter((m) => m.kind === 's').length;
+    const wx = L.sky(it.data), extra = [many(sprints, 'sprint', 'sprints'), many(ms.length - sprints, trad('côte classée'), trad('côtes classées')), many((it.data.surfaces || []).length, trad('portion de route particulière'), trad('portions de route particulières'))].filter(Boolean).join(', ');
+    return [h('h1', null, E.plainName(it)), h('p', null, [i.say, extra, wx && trad('Météo : ') + wx.text.replace(trad('la météo du'), trad('celle du'))].filter(Boolean).join('. ') + '.'), M.no ? null : stage(), h('div', { class: 'coupe vignette-profil' }, RP.trace(RP.heights(i.pr, 320), i.tone, 0, ms, innerWidth < 760 ? 0.062 : 0.032)), actions(it)];
   }
 
   /** Toutes les valeurs de l'athlète, par famille ; ≈ devant celles qui sont estimées. */
