@@ -56,7 +56,8 @@ void main() {
 
 export class Lens {
   constructor(engine) {
-    this.engine = engine;
+    const own = engine.Q.own || {};
+    this.engine = engine; this.fond = own.flouFond !== 0; this.vitesse = own.flouVitesse !== 0;      // flous que le joueur peut couper
     const full = engine.Q.level >= 1, expo = engine.temporal.exposure;
     // petites images calculées au même moment, chacune dans sa zone : mesures de l'image nette, puis étages flous du halo
     const mesures = this.mesures = full ? new Planche(engine, ['tuiles', 'local', 'soleil', 'proche']) : null;
@@ -89,15 +90,15 @@ export class Lens {
     this.grade.update(ctx.dt, ctx.cut);
     let tex = ctx.tColor;
     if (this.mesures) {
-      this.dof.start(tex, P);
+      if (this.fond) this.dof.start(tex, P);
       if (this.dof.active) this.mesures.draw(this.dof.tile, 'proche');
-      this.mesures.draw(this.motion.tile, 'tuiles');
+      if (this.vitesse) this.mesures.draw(this.motion.tile, 'tuiles');
       this.mesures.draw(this.local.coef, 'local');
       this.flare.render(ctx.tColor, ctx.cut);
     }
     if (this.dof) {
       if (this.dof.active) tex = this.dof.finish(tex);
-      if (!ctx.cut) tex = this.motion.render(tex);
+      if (this.vitesse && !ctx.cut) tex = this.motion.render(tex);
     }
     this.bloom.start(tex);
     this.bloom.reduce();

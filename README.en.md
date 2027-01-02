@@ -52,6 +52,8 @@ Everything is saved automatically in the browser (IndexedDB). Dropbox sync is op
 
 The application is available in **French** and **English**. Choose with the flag in **Settings** (the cog) → **Display**. On the first visit it follows the browser: French for a browser in French, otherwise English.
 
+Picture quality is also in **Settings** → **Display**: five presets, from Mobile to Ultra, and **Detailed graphics settings** to set resolution, textures, draw distances, density, shadows, light and effects one by one.
+
 - French is written in the code; every visible text goes through `trad` (`Commun/js/core/langue.js`) and its translation is in `Commun/langues/en.js`.
 - The 3D Race commentators' lines are in `VirtualRide3DRealiste/monde/commentaires/` (French) and `commentaires/en/` (English). The English voices are not recorded yet, so the English commentators stay silent; see that folder's `LISEZMOI.md` (in French).
 - Each documentation page has its French version (`.html`) and its English version (`.en.html`).

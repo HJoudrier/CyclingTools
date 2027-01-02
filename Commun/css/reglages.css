@@ -11,7 +11,7 @@
 .reg.oui[aria-checked=true] i::before { transform: translateX(22px); }
 .pastilles { display: flex; flex-wrap: wrap; gap: 6px; }
 .pastilles button { min-height: 44px; min-width: 44px; padding: 0 14px; border-radius: 11px; background: rgba(255, 255, 255, .14); font-weight: 800; font-size: clamp(14px, 1.05vw, 16px); }
-.pastilles button:hover { background: rgba(255, 255, 255, .26); }
+.pastilles button:where(:not([aria-pressed=true], [aria-disabled=true])):hover { background: rgba(255, 255, 255, .26); }
 .pastilles [aria-pressed=true] { background: #fff; color: var(--encre); }
 .pastilles [aria-disabled=true] { opacity: .5; cursor: default; }
 .pastilles.plusieurs button::before { content: "+ "; } .pastilles.plusieurs [aria-pressed=true]::before { content: "✓ "; }

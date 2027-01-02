@@ -19,7 +19,7 @@ const COARSE = 60;           // m : demi-côté d'une cascade à partir duquel l
 export class Stream {
   constructor(engine, group, mat, budget) {
     this.budget = budget;   // temps de construction partagé avec la végétation (js/perf.js)
-    this.engine = engine; this.group = group; this.mat = mat; this.T = tier(engine.Q, TABLE, LIGHT, PAINTED);
+    this.engine = engine; this.group = group; this.mat = mat; this.T = tier(engine.Q, TABLE, LIGHT, PAINTED, { batiments: ['k', 'far'] });
     this.chunks = []; this.job = null; this.at = new THREE.Vector3(1e9, 0, 0); this._g = new Geo(1 << 16);
     engine.csm.onCascade.push((i) => { for (const c of this.chunks) if (c.cast !== false && c.mesh.visible) { const g = c.mesh.geometry.boundingSphere; c.mesh.castShadow = !g || (engine.csm.mask(c.x + g.center.x, c.y + g.center.y, c.z + g.center.z, g.radius) >> i & 1) === 1; } });
   }

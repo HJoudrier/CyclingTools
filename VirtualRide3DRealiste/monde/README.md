@@ -166,6 +166,12 @@ Les textures du sol et de la route font 1024² dans les trois qualités. Changer
 
 Si le monde n'arrive pas au bout de son chargement (carte graphique reprise par l'appareil, page tuée faute de mémoire), la **qualité baisse toute seule** : `portable`, puis `mobile` (`openTry`, `js/quality.js`). Choisir une qualité dans les réglages lève cette limite.
 
+### Réglages détaillés
+
+Le joueur peut changer un réglage à la fois (Réglages, Affichage, « Réglages graphiques détaillés ») ; les cinq qualités sont alors des préréglages. Le **catalogue** est `Commun/js/jeu/graphismes.js`, lu par les menus et par le monde : choix possibles, valeur de chaque préréglage, moteur nécessaire. Seuls les écarts sont gardés (`pyr.realiste.details`). Dans le monde, `settings(nom, …, own)` applique ce qui touche le moteur (pixels, échantillons, cadence, ombres, relief) et `tier(Q, …, picks)` prend, système par système, les champs du palier choisi : `{ herbe: ['R', 'd0'] }` dit quels champs de la table de l'herbe suivent le réglage « herbe ». Un nouveau réglage : une ligne dans `ITEMS`, sa lecture dans le système, sa traduction dans `en.js` (`tests/graphismes.test.js` vérifie qu'il est lu).
+
+Une adresse avec `q=` ignore ces réglages. Un chargement mort avec des réglages détaillés les met de côté et repart d'un préréglage plus léger ; changer une valeur ou choisir « Personnalisée » les reprend.
+
 La **résolution adaptative** (case du menu ⚙️) vise 60 images par seconde en choisissant parmi six paliers, de 100 à 50 % de la résolution de la qualité, d'après le temps de la carte graphique (Chrome, Edge) ou, à défaut, l'intervalle entre les images. C'est une cible, pas une garantie.
 
 ## Chargement

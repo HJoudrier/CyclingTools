@@ -23,6 +23,9 @@ const MACRO = [{ size: 128, layers: 110 }, { size: 256, layers: 168 }, { size: 2
 /** Paliers légers : mailles par côté de tuile (les tuiles proches de la route gardent leurs 2 m), carte de relief, ombre portée par le sol. */
 const LIGHT = [{ seg: [64, 32, 48], size: 128, layers: 64, cast: false }, { seg: [64, 48, 64], size: 128, layers: 110, cast: true }];
 
+/** Couches qu'il faut à un relief choisi à part (réglages détaillés) : plus il va loin, plus il a de tuiles. */
+const LAYERS = [64, 110, 110, 168, 250];
+
 const TERRAIN_VERT_PARS = /* glsl */`
 attribute vec4 aW0;
 attribute vec4 aW1;
@@ -85,7 +88,7 @@ export class Terrain {
     const L = world.landscape;
     const C = (h) => new THREE.Color(h);
     // cartes de relief : un tableau de textures, dont les couches sont prêtées aux tuiles
-    const gl = this.engine.gl, mc = F || MACRO[this.Q.level], n = Math.min(mc.layers, gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS));
+    const gl = this.engine.gl, mc = F || MACRO[this.Q.level], own = this.Q.own || {}, n = Math.min(Math.max(mc.layers, LAYERS[own.relief] || 0), gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS));
     this.macro = new THREE.DataArrayTexture(new Uint8Array(mc.size * mc.size * 4 * n), mc.size, mc.size, n);
     Object.assign(this.macro, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 4, needsUpdate: true });
     this.macroSize = mc.size;

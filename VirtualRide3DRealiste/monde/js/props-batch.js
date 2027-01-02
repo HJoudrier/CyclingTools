@@ -27,7 +27,7 @@ const WHITE = [1, 1, 1];
 
 export class PropBatch {
   constructor(engine, mat, signs) {
-    this.engine = engine; this.mat = mat; this.signs = signs; this.items = []; this.k = tier(engine.Q, K, LIGHT, PAINTED); this.mesh = null;
+    this.engine = engine; this.mat = mat; this.signs = signs; this.items = []; this.k = tier(engine.Q, K, LIGHT, PAINTED, { batiments: true }); this.mesh = null;
   }
 
   /** Objet : { t (nom de pièce), x, y, z, yaw, pitch (rad, le nez monte), roll, c (rang de couleur) }. */

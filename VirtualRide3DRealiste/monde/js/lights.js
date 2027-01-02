@@ -154,7 +154,7 @@ export class Lights {
   constructor(world) {
     this.world = world;
     const E = this.engine = world.engine;
-    this.S = tier(E.Q, SETTINGS, LIGHT, PAINTED);
+    this.S = tier(E.Q, SETTINGS, LIGHT, PAINTED, { lampes: ['per', 'max'] });
     this.list = new Set();
     this.lux = 1;
     // données des lumières, profils et masques

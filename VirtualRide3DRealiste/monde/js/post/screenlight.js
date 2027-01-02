@@ -52,7 +52,7 @@ function patchOpaque() {
 export class ScreenLight {
   /** composite(chunk, uniformes, constantes) : fabrique la passe de composition (engine.js) avec la remontée de cet éclairage. */
   constructor(engine, composite) {
-    const E = this.engine = engine, T = this.T = TABLE[E.Q.level], S = E.shared;
+    const E = this.engine = engine, T = this.T = TABLE[E.Q.own && E.Q.own.ecran ? E.Q.own.ecran - 1 : E.Q.level], S = E.shared;
     this.on = !!E.Q.ao;
     if (!this.on) return;
     S.tHiZ = { value: null }; S.uHiZMax = { value: 0 };

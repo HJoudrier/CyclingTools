@@ -10,7 +10,7 @@
   'use strict';
 
   const JEU = 'paceyourride.jeu3dr.v1', PISTE = 'paceyourride.piste.v1';
-  const KEYS = { quality: 'pyr.realiste.qualite', limit: 'pyr.realiste.plafond', scale: 'pyr.realiste.resolution', stats: 'pyr.realiste.images', creatures: 'pyr.realiste.creatures', voices: 'pyr.realiste.commentaires', coach: 'pyr.realiste.entrainement', shake: 'pyr.realiste.sensations',
+  const KEYS = { quality: 'pyr.realiste.qualite', limit: 'pyr.realiste.plafond', details: 'pyr.realiste.details', scale: 'pyr.realiste.resolution', stats: 'pyr.realiste.images', creatures: 'pyr.realiste.creatures', voices: 'pyr.realiste.commentaires', coach: 'pyr.realiste.entrainement', shake: 'pyr.realiste.sensations',
     mute: 'pyr.view3d.muet', tilt: 'pyr.inclinaison', camRoute: 'pyr.camera.route', camPiste: 'pyr.camera.piste' };
 
   /** Éléments du HUD qu'on peut masquer, dans l'ordre du menu. court : nom sur une pastille ; off : masqué d'office (store.js, ui.hud3d). */
@@ -76,14 +76,62 @@
     if (raw) PYR.kv.setItem(JEU, raw);
   }
 
+  /* ---------- la qualité du monde 3D, et ses réglages détaillés (graphismes.js) ---------- */
+
+  let phone = null;
+  /** Ce que cet appareil prend de lui-même. Le nom de la carte graphique ne sert qu'aux consoles portables, à écran tactile : inutile d'ouvrir un contexte ailleurs. */
+  function device() {
+    if (phone) return phone;
+    const N = globalThis.navigator || {}, d = { ua: N.userAgent || '', touch: N.maxTouchPoints || 0, gpu: '' };
+    if (d.touch > 1 && globalThis.document) try {
+      const gl = document.createElement('canvas').getContext('webgl2'), x = gl && gl.getExtension('WEBGL_debug_renderer_info');
+      if (gl) d.gpu = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || '');
+      const lose = gl && gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
+    } catch (e) { /* nom masqué */ }
+    return phone = PYR.graphismes.autoQuality(d);
+  }
+
+  /** o : { style, piste, vr }. custom : des réglages détaillés en service ; aside : mis de côté après un chargement qui n'a pas abouti ; kept : il y en a, en service ou non. */
+  function graphics(o) {
+    const Gr = PYR.graphismes, saved = text(KEYS.quality) || '', limit = text(KEYS.limit), d = Gr.read(text(KEYS.details)), known = Gr.RANKS.includes(saved) ? saved : device();
+    const c = Gr.context({ quality: known, style: o.style, piste: o.piste, vr: o.vr });
+    return { saved, c, d, custom: d.on && !limit, aside: d.on && !!limit, kept: Object.keys(d.own).length > 0 };
+  }
+  const details = (on, own) => { keep(KEYS.details, Object.keys(own).length ? JSON.stringify({ on, own }) : null); keep(KEYS.limit, null); };
+
+  function quality(o) {
+    const g = graphics(o), name = (QUALITY.find(([id]) => id === g.saved) || QUALITY[0])[1];
+    return { sec: 'affichage', id: 'qualite', kind: 'choix', graph: true, name: trad('Qualité graphique'), value: g.custom ? 'perso' : g.saved, list: g.kept ? QUALITY.concat([['perso', trad('Personnalisée')]]) : QUALITY,
+      say: g.aside ? trad('Tes réglages détaillés sont de côté : le dernier chargement n’a pas abouti. Allège-les, ou choisis « Personnalisée » pour réessayer.') : g.custom ? trad`Tes réglages détaillés, à partir de : ${name}.`
+        : trad('Mobile et Portable pour un téléphone ou une console ; les autres pour une carte graphique.'),
+      set(v) { if (v !== 'perso') keep(KEYS.quality, v || null); details(v === 'perso', g.d.own); } };
+  }
+
+  /** Les réglages détaillés : un titre par groupe, puis une ligne par réglage. En changer un part de la qualité en cours, sauf si des réglages personnels sont déjà en service. */
+  function graphicsList(o) {
+    const Gr = PYR.graphismes, g = graphics(o), L = [], own = g.custom || g.aside ? g.d.own : {};
+    const WHY = { leger: trad('Seulement avec le moteur léger : Mobile, Portable ou style Animé.'), complet: trad('Demande le style Réaliste et au moins la qualité Moyenne.'), haute: trad('Demande le style Réaliste et au moins la qualité Haute.') };
+    for (const [gid, label] of Gr.GROUPS) {
+      const items = Gr.ITEMS.filter((it) => it.g === gid && Gr.shown(it, g.c));
+      if (items.length) L.push({ sec: 'affichage', graph: true, head: label });
+      for (const it of items) {
+        const lacks = Gr.lacks(it, g.c), list = Gr.choices(it, g.c), base = Gr.preset(it, g.c), mine = own[it.id], cost = trad`Demande surtout : ${[...it.cost].map((k) => Gr.COST[k]).join(', ')}.`;
+        L.push({ sec: 'affichage', graph: true, id: 'g-' + it.id, kind: 'choix', name: it.name, say: lacks ? WHY[lacks] : it.say ? `${it.say} ${cost}` : cost, list, value: lacks ? null : list.some(([v]) => v === mine) ? mine : base, off: lacks ? () => true : undefined,
+          set(v) { const next = Object.assign({}, own); if (v === base) delete next[it.id]; else next[it.id] = v; details(true, next); } });
+      }
+    }
+    return L;
+  }
+
   /* ---------- la liste ---------- */
 
   /**
-   * Les réglages, avant la course et pendant. o : { piste (vélodrome), phone (écran de téléphone), touch (écran tactile), vibrate (l'appareil vibre), trainer (home trainer) }.
+   * Les réglages, avant la course et pendant. o : { details (les réglages graphiques détaillés, à la place des autres), style, vr, piste (vélodrome), phone (écran de téléphone), touch (écran tactile), vibrate (l'appareil vibre), trainer (home trainer) }.
    * Chacun : { sec: 'affichage' | 'pilotage' | 'temps' | 'son', id, name, say, kind: 'oui' (value, set(bool)) | 'choix' (list: [[id, nom]], value, set(id))
    * | 'cases' (list: [[id, nom, actif]], set(id, bool)) }, ou un titre { sec, head }.
    */
   function list(o) {
+    if (o.details) return [quality(o), ...graphicsList(o)];
     const L = [], piste = !!o.piste, road = !piste;
     const oui = (sec, id, name, say, value, f) => L.push({ sec, id, kind: 'oui', name, say, value: !!value, set: f });
     const choix = (sec, id, name, say, value, opts, f) => L.push({ sec, id, kind: 'choix', name, say, value, list: opts, set: f });
@@ -92,7 +140,7 @@
     const cases = (sec, id, name, items) => L.push({ sec, id, kind: 'cases', name, list: items.map((w) => [w.id, w.court, !!get('ui.hud3d.' + w.id, !w.off)]), set: (k, v) => set('ui.hud3d.' + k, !!v) });
 
     // affichage
-    choix('affichage', 'qualite', trad('Qualité graphique'), trad('Mobile et Portable pour un téléphone ou une console portable ; les autres pour une carte graphique.'), text(KEYS.quality) || '', QUALITY, (v) => { keep(KEYS.quality, v || null); keep(KEYS.limit, null); });
+    L.push(quality(o));
     box('affichage', 'resolution', trad('Résolution adaptative'), trad('Baisse un peu la finesse quand l’image ralentit'), KEYS.scale, true);
     box('affichage', 'images', trad('Images par seconde'), trad('Affichées dans un coin de la vue'), KEYS.stats, false);
     if (road) box('affichage', 'creatures', trad('Créatures fantastiques'), trad('Dinosaures, licornes, dragon'), KEYS.creatures, true);

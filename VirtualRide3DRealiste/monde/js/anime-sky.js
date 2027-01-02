@@ -99,7 +99,7 @@ export class AnimeSky {
   /** engine : moteur léger ; u : uniformes de l'atmosphère (soleil, lune, rotation du ciel). */
   constructor(engine, u) {
     this.engine = engine;
-    const big = engine.Q.detail > 1, opt = { wrapS: THREE.RepeatWrapping, type: THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
+    const own = engine.Q.own || {}, big = own.nuages === undefined ? engine.Q.detail > 1 : own.nuages > 2, opt = { wrapS: THREE.RepeatWrapping, type: THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
     this.rt = [0, 1].map(() => engine.target(big ? 4096 : 2048, big ? 1536 : 1024, opt));
     this.drift = 0; this.tile = -1; this.fade = 0;
     this.sun = new THREE.Vector3(); this.have = null;

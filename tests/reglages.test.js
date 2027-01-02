@@ -12,6 +12,7 @@ const { PYR } = require('./helpers.js');
 const ROOT = path.join(__dirname, '..'), read = (f) => sansTrad(fs.readFileSync(path.join(ROOT, f), 'utf8'));
 const imp = (f) => import('file://' + path.join(ROOT, 'VirtualRide3DRealiste/monde/js', f));
 require(path.join(ROOT, 'Commun/js/engine/slowdown.js'));
+require(path.join(ROOT, 'Commun/js/jeu/graphismes.js'));
 require(path.join(ROOT, 'Commun/js/jeu/reglages.js'));
 const R = PYR.reglages, ALL = { phone: true, touch: true, vibrate: true };
 const one = (id, o) => R.list(Object.assign({}, ALL, o)).find((x) => x.id === id);
@@ -78,6 +79,30 @@ test('réglages : au vélodrome, rien de ce qui n\'existe que sur la route', () 
   one('vitesse', { piste: true }).set(5); one('ralentir', { piste: true }).set(false);
   assert.deepEqual(JSON.parse(mem.get(R.PISTE)), { seen: [3], speed: 5, calm: 0 });
   assert.match(read('Commun/js/jeu/piste-jeu.js'), /KEY = 'paceyourride\.piste\.v1'/); assert.match(read('Commun/js/jeu/piste-jeu.js'), /SPEEDS\.includes\(memo\.speed\)\) G\.base = memo\.speed/);
+});
+
+test('réglages graphiques détaillés : une ligne changée fait une qualité « Personnalisée », un préréglage remet tout, et l\'une comme l\'autre se reprennent', () => {
+  mem.clear(); const K = R.KEYS, O = { details: true, style: 'realiste' }, q = () => one('qualite', O), g = (id) => one('g-' + id, O);
+  q().set('mobile'); assert.equal(g('sol').value, 512); assert.equal(g('ombreLoin').value, 90); assert.ok(!q().list.some(([id]) => id === 'perso'), 'rien de personnel encore');
+  g('sol').set(1024); g('herbe').set(3);
+  assert.equal(q().value, 'perso'); assert.match(q().say, /Mobile/); assert.equal(g('sol').value, 1024); assert.equal(mem.get(K.quality), 'mobile');
+  q().set('haute'); assert.equal(q().value, 'haute'); assert.equal(g('sol').value, 1024); assert.equal(g('ombreLoin').value, 800); assert.equal(g('herbe').value, 3);
+  q().set('portable'); assert.equal(g('herbe').value, 1); q().set('perso'); assert.equal(g('herbe').value, 3);
+  g('herbe').set(1); assert.ok(!('herbe' in JSON.parse(mem.get(K.details)).own), 'revenue au préréglage');
+});
+
+test('réglages graphiques détaillés : mis de côté après un chargement mort, ils restent affichés et se reprennent', () => {
+  mem.clear(); const K = R.KEYS, O = { details: true, style: 'realiste' };
+  mem.set(K.quality, 'mobile'); mem.set(K.details, '{"on":true,"own":{"sol":1024,"relief":4}}'); mem.set(K.limit, 'mobile');
+  assert.equal(one('qualite', O).value, 'mobile'); assert.match(one('qualite', O).say, /de côté/); assert.equal(one('g-relief', O).value, 4);
+  one('g-relief', O).set(1); assert.deepEqual(JSON.parse(mem.get(K.details)), { on: true, own: { sol: 1024, relief: 1 } }); assert.ok(!mem.has(K.limit)); assert.equal(one('qualite', O).value, 'perso');
+});
+
+test('réglages graphiques détaillés : sans qualité choisie, celle de l\'appareil sert de départ ; ce que le moteur ne sait pas faire est grisé, et dit pourquoi', () => {
+  mem.clear(); const O = { details: true, style: 'anime' };
+  assert.equal(one('g-ombreLoin', O).value, 260, 'un ordinateur : Haute'); one('g-sol', O).set(512); assert.equal(one('qualite', O).value, 'perso'); assert.ok(!mem.has(R.KEYS.quality));
+  const e = one('g-ecran', O); assert.ok(e.off(0)); assert.match(e.say, /Réaliste/); assert.ok(!one('g-sol', O).off);
+  assert.equal(one('g-herbe', { details: true, piste: true }), undefined);
 });
 
 test('réglages : la course qui se ferme rend ses derniers changements, même pas encore enregistrés', () => {

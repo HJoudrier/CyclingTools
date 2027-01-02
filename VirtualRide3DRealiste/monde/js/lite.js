@@ -179,15 +179,13 @@ function portableContext(canvas) {
 }
 
 export class LiteEngine extends Engine {
-  constructor(canvas, name) {
-    super(portableContext(canvas), name);
+  constructor(canvas, name, own) {
+    super(portableContext(canvas), name, own);
     this.fast = 0;                                                 // traits de vitesse du style animé, 0 à 1 (js/feel.js)
     this.stereo = null;                                            // casque : voir setStereo
     this.dynres.gov = new ScaleGovernor(1000 / this.Q.fps, 0.59);   // plus bas, feuillages et rayons scintillent trop
     // un processeur graphique de téléphone paie chaque changement de cible : l'atlas des ombres est posé d'emblée, la cible de la scène
     // ne l'est qu'une fois les ombres dessinées (three.js revient d'ordinaire à la scène entre les deux)
-    // filtrage anisotrope : huit lectures par accès sur ordinateur, deux au plus sur un téléphone
-    if (this.Q.lite === 1) { const C = this.renderer.capabilities, most = Math.min(2, C.getMaxAnisotropy()); C.getMaxAnisotropy = () => most; }
     const S = this.renderer.shadowMap, shadows = S.render;
     S.render = (lights, scene, camera) => {
       shadows.call(S, lights, scene, camera);
@@ -476,8 +474,8 @@ export class LiteEngine extends Engine {
   }
 }
 
-/** Le moteur de cette qualité. */
-export function createEngine(canvas, name) {
+/** Le moteur de cette qualité ; own : les réglages détaillés du joueur, ou rien. */
+export function createEngine(canvas, name, own) {
   const q = settings(name);
-  return q && q.lite ? new LiteEngine(canvas, name) : new Engine(canvas, name);
+  return q && q.lite ? new LiteEngine(canvas, name, own) : new Engine(canvas, name, own);
 }

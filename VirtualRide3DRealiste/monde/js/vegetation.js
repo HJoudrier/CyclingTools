@@ -17,7 +17,7 @@ import { bakeImpostors, makeImpostorMaterial, ImpostorCell } from './impostor.js
 import { rockGeometry, hayGeometry, makeRockMaterial } from './veg-rocks.js';
 import { Scatter } from './scatter.js';
 import { rng, cellSeed, hash2, patch, treeKind, understory, bloom, colony, ling } from './veg-rules.js';
-import { tier } from './quality.js';
+import { mine, rising, tier } from './quality.js';
 import { ANIME } from './style.js';
 
 /** Réglages par qualité : distances des niveaux (m), distance où un rocher perd ses détails, pixels de l'atlas et des imposteurs, densification, début des bosquets. */
@@ -37,6 +37,17 @@ export const PAINTED = [
   { lod: [22, 70, 160], imp: 176, impN: 96, far: [1350, 1620], fine: 390 },
   { lod: [32, 100, 210], imp: 192, impN: 112, far: [1750, 2100], fine: 490, shrubs: 1 },
 ];
+/** Réglages de la végétation : ceux de la qualité, et ceux que le joueur a choisis à part. */
+export function vegLevel(Q, anime = ANIME) {
+  const base = tier(Q, VQ, LIGHT), Z = anime ? Object.assign({}, base, PAINTED[Q.paint > 1 ? 3 : Q.detail > 1 ? 2 : Q.lite - 1]) : base;
+  if (!Q.own) return Z;
+  const real = [...LIGHT, ...VQ], rows = anime ? [0, 1, 2, 2, 3].map((p, i) => Object.assign({}, LIGHT[Math.min(1, i)], PAINTED[p])) : real;
+  const out = Object.assign({}, mine(Q, mine(Q, Z, rows, { feuillages: ['atlas', 'imp', 'impN'], moyens: ['rock'], lointains: ['fine'] }), real, { arbres: ['fill', 'shrubs'] }));
+  const far = ['proches', 'moyens', 'lointains'].map((id, i) => (Q.own[id] === undefined ? null : rows[Q.own[id]].lod[i]));
+  // distances choisies : plus de budget de triangles, qui les raccourcirait
+  if (far.some((d) => d !== null)) { out.lod = rising(Z.lod.map((d, i) => (far[i] === null ? d : far[i]))); delete out.tris; }
+  return out;
+}
 /** Portée des modèles (1 : celle du palier) après une image à `tris` triangles d'arbres pour `max` permis : elle rentre vite, ressort doucement. */
 export const reach = (k, tris, max) => (!max ? 1 : tris > max ? Math.max(0.45, k * 0.95) : tris < 0.78 * max ? Math.min(1, k * 1.015) : k);
 const STRIDE = 10, CELL = 32;
@@ -65,7 +76,7 @@ export class TileReader {
 export class Vegetation {
   constructor(world) {
     this.world = world;
-    const E = this.engine = world.engine, Q = this.Q = ANIME ? Object.assign({}, tier(world.Q, VQ, LIGHT), PAINTED[world.Q.paint > 1 ? 3 : world.Q.detail > 1 ? 2 : world.Q.lite - 1]) : tier(world.Q, VQ, LIGHT), u = this.u = world.atmo.u, L = this.landscape = world.landscape;
+    const E = this.engine = world.engine, Q = this.Q = vegLevel(world.Q), u = this.u = world.atmo.u, L = this.landscape = world.landscape;
     // saison : feuilles colorées, arbres nus
     u.uAutumn = u.uAutumn || { value: world.season.autumn };
     u.uBare = u.uBare || { value: world.season.bare * 0.95 };

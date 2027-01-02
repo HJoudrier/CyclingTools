@@ -6,7 +6,7 @@
   'use strict';
 
   const ROOT = new URL('../..', document.currentScript.src).href;
-  const NEED = [['kv', 'core/kv.js'], ['util', 'core/util.js'], ['dom', 'core/dom.js'], ['plein', 'core/plein.js'], ['library', 'core/library.js'], ['cloud', 'core/cloud.js'], ['stockage', 'core/stockage.js'], ['slowdown', 'engine/slowdown.js'], ['handling', 'engine/handling.js'], ['partie', 'jeu/partie.js'], ['reglages', 'jeu/reglages.js'], ['reglagesVue', 'jeu/reglages-vue.js']];
+  const NEED = [['kv', 'core/kv.js'], ['util', 'core/util.js'], ['dom', 'core/dom.js'], ['plein', 'core/plein.js'], ['library', 'core/library.js'], ['cloud', 'core/cloud.js'], ['stockage', 'core/stockage.js'], ['slowdown', 'engine/slowdown.js'], ['handling', 'engine/handling.js'], ['partie', 'jeu/partie.js'], ['graphismes', 'jeu/graphismes.js'], ['reglages', 'jeu/reglages.js'], ['reglagesVue', 'jeu/reglages-vue.js']];
   const S = { ready: null, box: null, sub: 'affichage', vrOk: null, refus: '' };
 
   const add = (tag, attrs) => new Promise((ok, no) => { const e = Object.assign(document.createElement(tag), attrs); e.onload = ok; e.onerror = () => { e.remove(); no(new Error(trad('fichier absent'))); }; document.head.append(e); });
@@ -38,8 +38,8 @@
   function render() {
     const box = S.box;
     if (!box || !box.open) return;
-    const { h, $, $$, clear } = PYR.dom, { sub, views, list } = S.vue.view(S.sub), old = $('.regs', box), top = old && old.dataset.vue === sub ? old.scrollTop : 0, act = document.activeElement, keep = box.contains(act) ? act.dataset.o : '';
-    const regs = h('div', { class: 'regs', 'data-vue': sub }, sub === 'partie' ? links() : list.map((it) => (it.head ? h('h3', null, it.head) : S.vue.row(it))));
+    const { h, $, $$, clear } = PYR.dom, { sub, page, views, list } = S.vue.view(S.sub), old = $('.regs', box), top = old && old.dataset.vue === page ? old.scrollTop : 0, act = document.activeElement, keep = box.contains(act) ? act.dataset.o : '';
+    const regs = h('div', { class: 'regs', 'data-vue': page }, sub === 'partie' ? links() : list.map((it) => (it.head ? h('h3', null, it.head) : S.vue.row(it))));
     clear(box);
     box.append(h('header', null, h('h2', { id: 'reglages-titre' }, trad('Réglages')), h('button', { type: 'button', class: 'fermer', 'aria-label': trad('Fermer'), title: trad('Fermer'), 'data-o': 'fermer', onclick: () => box.close() }, icon('M6 6l12 12M18 6 6 18'))),
       h('p', { class: 'dit' + (S.refus ? ' refus' : ''), role: 'status' }, S.refus || (sub === 'donnees' ? trad('Ce que Wattlas garde sur cet appareil et dans ton cloud.') : trad('Ceux du jeu, gardés sur cet appareil. Les mêmes que dans le menu de la course.'))),
