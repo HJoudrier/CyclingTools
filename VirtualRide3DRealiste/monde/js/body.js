@@ -95,7 +95,7 @@ export function fitPelvisToLegs(P, crank, BB, morph, opts = {}, maxExt = 0.985) 
 
 /** Articulations du cycliste pour une pose : pelvis (le milieu des hanches), poitrine (milieu du dos), base du cou, tête, épaules,
  *  coudes, poignets, mains, hanches, genoux, chevilles, pointes de pied.
- *  P : plan de position {pelvis, shoulder (le milieu des épaules), hands[2], elbows?} ; crank : angle du pédalier ; morph :
+ *  P : plan de position {pelvis, shoulder (le milieu des épaules), hands[2]} ; crank : angle du pédalier ; morph :
  *  morphologie ; opts : {look (la tête tourne), roll (bascule du bassin, rad : la hanche de la jambe qui pousse descend), stand
  *  (0 à 1, en danseuse : talon plus haut), round (dos plus ou moins rond), shRoll, shYaw (les épaules roulent et tournent, rad),
  *  upright (rad : angle du vélo que le corps ne suit pas, la tête reste à l'aplomb), kneeOut [gauche, droite] (genou écarté, 0 à 1)} ; P.bends : côté où chaque coude fléchit (sinon vers le bas : elbowPole, rider-arm.js). */
@@ -131,17 +131,21 @@ export function joints(P, crank, BB, morph, opts = {}) {
     if (free > 0) {
       // l'épaule n'est pas fixe : l'omoplate monte et se rapproche du cou quand le bras se lève, recule quand il s'écarte (elle est
       // alors au milieu de l'épaisseur du buste, plus en avant comme sur le guidon), avance quand il croise le buste
-      const u = (P.elbows ? P.elbows[i] : ik(sh, P.hands[i], morph.upperArm, morph.foreArm, pole)).clone().sub(sh).normalize(), e = u.dot(tdir), cross = ss(0, 0.5, -sx * u.x), rise = ss(-0.35, 0.95, e);
+      const u = ik(sh, P.hands[i], morph.upperArm, morph.foreArm, pole).sub(sh).normalize(), e = u.dot(tdir), cross = ss(0, 0.5, -sx * u.x), rise = ss(-0.35, 0.95, e);
       sh.addScaledVector(tdir, free * (0.058 * rise - 0.012 * ss(0.4, 1, -e))).addScaledVector(LAT, -sx * free * (0.02 * rise + 0.014 * cross))
         .addScaledVector(dorsal, free * (0.028 * (1 - clamp(-u.dot(dorsal), 0, 1)) - 0.03 * cross));
-      const hand = P.hands[i], el = P.elbows ? P.elbows[i] : ik(sh, hand, morph.upperArm, morph.foreArm, pole), f = hand.clone().sub(el).normalize();
+      const hand = P.hands[i], el = ik(sh, hand, morph.upperArm, morph.foreArm, pole), f = hand.clone().sub(el).normalize();
       W = hand.clone().addScaledVector(f, -WRIST);
       const y = V(sx, 0, 0).addScaledVector(f, -sx * f.x).normalize();
       q = new THREE.Quaternion().setFromRotationMatrix(_m.makeBasis(y.clone().cross(f), y, f));
     }
     if (free < 1) { W = W ? G.W.clone().lerp(W, free) : G.W.clone(); q = q ? G.q.clone().slerp(q, free) : G.q; }
+    // le bras ne s'allonge jamais : hors de portée, l'épaule avance vers le guidon, ou la main libre s'arrête avant ; J.far : ce qui manquait (m)
+    const arm = W.clone().sub(sh), dist = arm.length(), far = dist - (morph.upperArm + morph.foreArm - WRIST) * 0.997;
+    (J.far = J.far || [null, null])[i] = far > 0 ? arm.multiplyScalar(far / dist) : null;
+    if (far > 0) { sh.addScaledVector(arm, 1 - free); W.addScaledVector(arm, -free); }
     J['sh' + s] = sh; J['wr' + s] = W; J['hd' + s] = V(0, 0, WRIST + 0.03).applyQuaternion(q).add(W);
-    J['el' + s] = P.elbows ? P.elbows[i].clone() : ik(sh, W, morph.upperArm, morph.foreArm - WRIST, pole);
+    J['el' + s] = ik(sh, W, morph.upperArm, morph.foreArm - WRIST, pole);
     J['hx' + s] = V(1, 0, 0).applyQuaternion(q); J.grip = G ? G.k : null;
   }
   for (const [s, sx] of [['L', -1], ['R', 1]]) {
