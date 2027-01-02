@@ -129,7 +129,7 @@ test('choix du parcours : un carrousel partout, les étapes dans leur épreuve, 
 
 test('éditeur : une page à part, ouverte depuis l’accueil et le menu du site ; le jeu ne crée et ne modifie rien', () => {
   const boot = read('Commun/js/boot.js'), page = read('Editeur/index.html'), E = read('Editeur/editeur.js'), game = ['Jouer/jouer', 'Jouer/jouer-parcours', 'Jouer/jouer-reglages', 'Commun/js/ui/athletes'].map((f) => read(`${f}.js`)).join('');
-  assert.match(boot, /'Commun\/js\/engine\/forge\.js', 'Editeur\/editeur-valeurs\.js', 'Editeur\/editeur-courbes\.js', 'Editeur\/editeur-athlete\.js', 'Commun\/js\/ui\/route-draft\.js', 'Editeur\/editeur\.js'/);
+  assert.match(boot, /'Commun\/js\/engine\/forge\.js', 'Editeur\/editeur-valeurs\.js', 'Editeur\/editeur-courbes\.js', 'Editeur\/editeur-athlete\.js', 'Commun\/js\/ui\/route-draft\.js', 'Editeur\/editeur-rayons\.js', 'Editeur\/editeur\.js'/);
   assert.match(boot, /trace: \{.*'Commun\/js\/ui\/route-draft\.js', \.\.\.TRACE\]/); assert.match(boot, /\n +\.\.\.TRACE, 'PaceYourRide\/js\/rider-physio\.js'/); assert.match(E, /PYR\.routeDraft\.begin\(/);      // une seule page trace les parcours
   const trace = read('PaceYourRide/parcours.html'); assert.match(trace, /atelier\.css[\s\S]*parcours-editeur\.css/); assert.match(trace, /class="nav-editeur"[\s\S]*id="grade-legend"[\s\S]*id="draft-foot"/);      // avec l'habillage de l'Éditeur
   for (const r of read('Commun/css/parcours-editeur.css').replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/^([^@{}\n][^{}]*)\{/gm)) assert.match(r[1], /par-editeur|-editeur\b|legende-pente|question-trace|pop-menu/, 'Pace Your Ride garde le sien : ' + r[1]);
@@ -205,6 +205,16 @@ test('coureurs : un pistard se choisit pour la route, et celui qui court les deu
 
 test('World Tour : les côtes gardent leur nom jusqu\'à la maquette', () => {
   assert.match(read('Commun/js/jeu/world-tour.js'), /type: 'kom', name: c\[0\]/);
+});
+
+test('éditeur : parcours et athlètes se voient ensemble dès l’ouverture, sans onglet à trouver', () => {
+  const E = read('Editeur/editeur.js'), R = read('Editeur/editeur-rayons.js'), css = read('Editeur/editeur.css');
+  assert.doesNotMatch(read('Editeur/index.html'), /id="onglets"/);
+  assert.match(E, /Object\.keys\(VIEWS\)\.map\(\(v\) => shelf\(v, shelves\[v\]\)\)/, 'une rangée par sorte, parcours et athlètes');
+  assert.match(R, /class: 'go neuf'/); assert.match(R, /aria-pressed/); assert.match(R, /prefers-reduced-motion/);
+  assert.match(E, /if \(route\(v\)\) return PYR\.partie\.demos\(\)/, 'des modèles tant qu’on n’a rien à soi');
+  assert.match(css, /@media \(orientation: portrait\) \{ \.accueil \{ grid-template: [^}]*\/ minmax\(0, 1fr\)/, 'écran debout : l’aperçu, puis les deux rangées l’une sous l’autre');
+  assert.match(css, /"titre bande" auto "neuf bande"[^}]*"voir bande"/, 'téléphone couché : le titre et les boutons à côté des cartes');
 });
 
 test('éditeur : les profils des parcours portent leurs sprints et leurs côtes, dans la liste comme en grand', () => {
