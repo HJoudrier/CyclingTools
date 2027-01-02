@@ -20,9 +20,11 @@ export function armForms(sh, el, wr, sx, bend, M) {
   // coude : l'olécrane en pointe douce au bout du triceps
   L.push(cone(on(0.7, -0.014), el.clone().addScaledVector(bend, -0.0155).addScaledVector(dU, 0.002), 0.018, 0.0145, 0.024));
   L.push(cone(el, wr, r * 0.72, 0.0245, 0.012));
-  // avant-bras : un fuseau qui descend presque jusqu'au poignet (plus court, il y laisse un creux) ; le long supinateur le relie au bras par-dessus
-  // le pli du coude
-  L.push(elp(ell(low(0.32, 0.001), dF, X, r * 0.82, LF * 0.62, r * 0.78), 0.024));
+  L.push(cone(el.clone().addScaledVector(X, -0.008), el.clone().addScaledVector(X, 0.008), r * 0.62, r * 0.62, 0.02));      // plus large que profond : les deux épicondyles
+  // avant-bras : deux fuseaux, qui commencent au coude (plus longs, ils ressortent derrière le bras dès que le coude plie) : le gros des muscles
+  // au premier quart, puis un plus mince presque jusqu'au poignet (plus court, il y laisse un creux) ; le long supinateur les relie au bras
+  L.push(elp(ell(low(0.24, 0.001), dF, X, r * 0.75, LF * 0.3, r * 0.72), 0.024));
+  L.push(elp(ell(low(0.5, 0.001), dF, X, r * 0.69, LF * 0.55, r * 0.67), 0.024));
   L.push(cone(on(0.84, 0.006, 0.01), low(0.3, 0.006, 0.009), 0.0165, 0.017, 0.03));
   return L;
 }

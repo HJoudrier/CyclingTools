@@ -465,6 +465,18 @@ test('bras : coude dans l\'axe du cintre et plié vers le bas, un profil sans re
   }
 });
 
+test('coude : plié, il reste dans la ligne du bras ; l’avant-bras ne ressort pas derrière, dans toutes les positions', async () => {
+  const { armForms } = await imp('rider-arm.js'), B = await imp('body.js'), K = await imp('bike.js'), { evalGroup } = await imp('rider-sdf.js');
+  for (const frame of ['aero', 'tt']) for (const sex of ['m', 'f']) for (const pos of ['hoods', 'drops', 'tops', 'aero', 'neutral', 'forearms', 'tt', 'tt_pro']) {
+    const L = K.frameLayout(frame), M = B.morphology(sex), { shR: sh, elR: el, wrR: wr } = B.joints(K.plan(L, pos, false, M), 0, L.BB, M);
+    const dU = el.clone().sub(sh).normalize(), dF = wr.clone().sub(el).normalize(), bend = dF.clone().addScaledVector(dU, -dF.dot(dU)).normalize(), F = armForms(sh, el, wr, 1, bend, M);
+    // recul (mm) de la peau derrière l'axe du bras, à s mètres du coude : lu de l'extérieur vers l'axe, une bosse détachée compterait aussi
+    const back = (s) => { const o = el.clone().addScaledVector(dU, s); let r = 0.12; while (r > 0 && evalGroup(F, o.x - bend.x * r, o.y - bend.y * r, o.z - bend.z * r) > 0) r -= 0.0005; return r * 1000; };
+    const arm = back(-0.1), at = [-0.08, -0.06, -0.05, -0.04, -0.03, -0.02, -0.01, 0, 0.01, 0.02].map(back);
+    assert.ok(Math.max(...at) < arm + 2, `${frame} ${sex} ${pos} : bras ${arm.toFixed(0)} mm, puis vers le coude ${at.map((x) => x.toFixed(0)).join(' ')}`);
+  }
+});
+
 test('vélo lointain et son ombre : le cadre, la fourche, le guidon et la selle restent entre les roues', async () => {
   const src = require('fs').readFileSync(path.join(MONDE, 'riders.js'), 'utf8');
   assert.doesNotMatch(src, /simplify\(far\.static, [^,()]+\)|far\.static = /, 'jamais allégé à l\'aveugle, sans dire quoi garder : ses roues prendraient tous les triangles');

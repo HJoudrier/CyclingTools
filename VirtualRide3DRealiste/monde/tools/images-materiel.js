@@ -10,7 +10,7 @@ const fs = require('fs'), path = require('path'), http = require('http');
 const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '..', '..', '..'), A = {};
 process.argv.slice(2).forEach((a, i, L) => { if (a.startsWith('--')) A[a.slice(2)] = L[i + 1]; });
-for (const f of ['core/util', 'engine/physics', 'engine/catalog', 'engine/gear-kit', 'ui/gear-art']) require(path.join(ROOT, 'Commun/js', f + '.js'));
+for (const f of ['core/langue', 'core/util', 'engine/physics', 'engine/catalog', 'engine/gear-kit', 'ui/gear-art']) require(path.join(ROOT, 'Commun/js', f + '.js'));
 const { gearKit: Kit, gearArt: Art } = globalThis.PYR;
 const OUT = path.resolve(A.out || path.join(ROOT, 'Commun/img/materiel')), SIZE = [480, 360];
 
