@@ -75,7 +75,7 @@ test('partie : réglages recopiés vers le jeu, et repris de la page de réglage
 
 test('partie : tenue et vélo choisis sur l\'écran de jeu, recopiés vers la course, repris des réglages, et remis d\'aplomb', () => {
   reset();
-  const gear = { items: { frame: 'tt', helmet: 'aero' }, jersey: '#2F9E58', paint: '#d62839', bike: '', outfit: 'none' };
+  const gear = { items: { frame: 'tt', helmet: 'aero' }, jersey: '#2F9E58', maillot: '', paint: '#d62839', bike: '', outfit: 'none' };
   const p = P.write(P.choose(P.read(), { gear })), g = { pick: { athlete: 'x' } };
   assert.equal(p.gear.jersey, '#2f9e58');
   assert.deepEqual(P.read().gear, p.gear, 'relue telle quelle');
@@ -84,7 +84,7 @@ test('partie : tenue et vélo choisis sur l\'écran de jeu, recopiés vers la co
   g.gearEdit.frame = 'climber';
   assert.equal(p.gear.items.frame, 'tt', 'la course a sa propre copie');
   assert.equal(P.capture(P.read(), g).gear.items.frame, 'climber');
-  assert.deepEqual(P.normalize({ gear: { items: { frame: 3, wheels: 'low' }, jersey: 'rouge', paint: 7 } }).gear, { items: { wheels: 'low' }, jersey: '', paint: '', bike: '', outfit: '' });
+  assert.deepEqual(P.normalize({ gear: { items: { frame: 3, wheels: 'low' }, jersey: 'rouge', paint: 7 } }).gear, { items: { wheels: 'low' }, jersey: '', maillot: '', paint: '', bike: '', outfit: '' });
   assert.deepEqual(P.normalize({ gear: 'cassé' }).gear, P.DEFAULTS.gear);
 });
 
@@ -168,6 +168,15 @@ test('maillot : un coureur du World Tour porte celui de son équipe, sauf autre 
   assert.equal(P.capture(p, P.applyTo({}, p)).gear.jersey, '', 'laissé tel quel, il reste celui de l\'équipe');
   assert.equal(P.capture(p, Object.assign(P.applyTo({}, p), { jersey: '' })).gear.jersey, '#eb6834', 'l\'orange choisi à la place');
   assert.equal(P.jersey(P.normalize({ athlete: it.id, gear: { jersey: '#2f9e58' } })), '#2f9e58');
+});
+
+test('maillot : celui d\'une équipe d\'hier, choisi sur l\'écran de jeu, va jusqu\'à la course et en revient', () => {
+  const P = PYR.partie, Ma = PYR.maillots, p = P.normalize({ gear: { jersey: '#2f9e58', maillot: 'MOLTENI' } }), g = P.applyTo({}, p);
+  assert.equal(P.jersey(p), Ma.color('MOLTENI')); assert.deepEqual([g.jersey, g.maillot], [Ma.color('MOLTENI'), 'MOLTENI']);
+  assert.deepEqual([P.capture(p, g).gear.maillot, P.capture(p, g).gear.jersey], ['MOLTENI', '#2f9e58'], 'la couleur choisie avant est gardée dessous');
+  assert.deepEqual([P.capture(p, Object.assign({}, g, { jersey: '#1d9ab0' })).gear.maillot, P.capture(p, Object.assign({}, g, { jersey: '#1d9ab0' })).gear.jersey], ['', '#1d9ab0']);
+  assert.equal(P.normalize({ gear: { maillot: 'INCONNU' } }).gear.maillot, '');
+  assert.equal(P.pisteMe(P.normalize({ piste: { event: 'keirin' }, gear: { maillot: 'SUNWEB' } })).maillot, 'SUNWEB', 'sur piste aussi');
 });
 
 test('partie : le peloton (femmes, hommes, mixte) passe aux réglages du jeu et en revient, en solo comme en équipe', () => {

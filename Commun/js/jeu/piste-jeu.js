@@ -62,7 +62,7 @@
   /** Nouveau tirage : les engagés, l'enchaînement. */
   function setup() {
     const q = G.p.piste, me = P.pisteMe(G.p);
-    G.sex = P.pisteSex(G.p);
+    G.sex = P.pisteSex(G.p); G.kit = me.maillot || '';
     const f = Q.field({ event: q.event, sex: G.sex, level: q.level, n: q.n, seed: G.seed, me });
     G.field = { list: f.list, me: f.list[0], k: f.k };
     G.M = Q.concours({ event: q.event, length: q.length, sex: G.sex, list: f.list, k: f.k, seed: G.seed });
@@ -196,7 +196,7 @@
       G.sentAt = now;
       // sorti de la piste (éliminé) : on suit la tête de la course
       const seen = r.gone ? Y.lead(race) || race.riders.find((x) => !x.gone) || r : r;
-      W.frame = Y.frame({ race, part: G.acc / C.DT, k: s.now, run: !G.paused, me: seen.id, title: G.M.title, intro: G.intro > 1.5, cel: G.cel && G.cel.i, excite: Y.excite(race, r) });
+      W.frame = Y.frame({ race, part: G.acc / C.DT, k: s.now, run: !G.paused, me: seen.id, title: G.M.title, intro: G.intro > 1.5, cel: G.cel && G.cel.i, kit: G.kit, excite: Y.excite(race, r) });
       const note = vrNote(); if (note) W.frame.note = note;
       post(W.frame);
     }

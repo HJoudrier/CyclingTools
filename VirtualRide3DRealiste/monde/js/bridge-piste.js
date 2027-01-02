@@ -72,7 +72,7 @@ export class TrackBridge extends Bridge {
       c.down = 0; c.downSide = 1;
       c.P = num(o.P, c.v > 1 ? 200 : 0); c.w = o.w; c.hr = o.hr; c.dr = num(o.dr, 0);
       c.pos = c.po = POSES.includes(o.po) ? o.po : 'drops'; c.standing = c.pos === 'stand'; c.tuck = false;
-      c.name = String(o.name || trad('Coureur')).slice(0, 40); c.color = HEX.test(o.color) ? o.color : '#6f6d66'; c.bikeColor = HEX.test(o.bc) ? o.bc : undefined;
+      c.name = String(o.name || trad('Coureur')).slice(0, 40); c.color = HEX.test(o.color) ? o.color : '#6f6d66'; c.bikeColor = HEX.test(o.bc) ? o.bc : undefined; c.kit = typeof o.kit === 'string' ? o.kit : '';
       c.nat = o.kind === 'derny' ? 'DER' : o.nat || ''; c.tone = o.tone; c.num = o.num;
       c.kind = o.kind; c.sex = o.sex; c.fin = !!o.fin; c.st = !!o.st; c.pl = o.fin ? num(o.pl, 0) : 0; c.ally = !!o.al;
       c.toLine = o.fin ? -1 : 1e9;       // la célébration part à la ligne (js/rider-anim.js) ; avant, chacun roule

@@ -5,6 +5,7 @@
      devant et dos : x de gauche à droite pour qui regarde (0 au milieu), v en hauteur depuis l'ourlet (0,3 la poitrine, 0,5 les épaules) ;
      manche : x autour du bras (0 à l'extérieur), v de -0,24 (l'épaule) à 0 (l'ourlet) ; cuissard : de même, v de -0,32 à 0. */
 import * as THREE from 'three';
+import { retroKits } from './team-kits-retro.js';
 
 /** Mètres couverts par le côté d'une planche ; haut du buste ; manches et cuissards plus bas ; tour de bras et de cuisse. */
 export const KIT = { SPAN: 0.88, TOP: 0.55, LOW: 0.64, ARM: 0.36, LEG: 0.5, SWATCH: 0.965 };
@@ -152,6 +153,9 @@ Object.assign(KITS, {
     torso(b) { b.grad([[0, '#7a121d'], [0.25, '#b01e2c'], [0.55, '#b8232f']]); b.waves(0, 0.5, 0.022, 0.0016, '#8a142088', 0.01, 0.14); b.side(0.14, '#161c38', -1, 0.26); },
     sleeve(b) { b.fill('#b01e2c'); b.band(-0.035, 0.02, '#161c38'); b.text('ROLAND', -0.11, 0.021, WHITE, { max: 0.11 }); } },
 });
+
+/** Équipes d'hier : seul le joueur peut les porter (Commun/js/engine/maillots.js). */
+Object.assign(KITS, retroKits({ names, WHITE, BLACK }));
 
 /** Maillot national d'une course sur piste, rangé dans KITS sous « N:FRA » : c = [nom, dominante, détail, troisième couleur]. */
 export function addNation(code, c) {

@@ -30,7 +30,8 @@
     style: 'anime', vr: false, source: 'avatar',
     wx: 'course',                                    // 'course' : la météo du parcours s'il en a une (écrite sur la page Parcours, ou relevée le jour d'une épreuve World Tour) ; ou 'jeu' (celle des réglages du jeu)
     // tenue et vélo : articles choisis (gear-kit.js ; catégorie → article), couleurs du maillot et du cadre ('' : celles d'origine), vélo et tenue de la bibliothèque
-    gear: { items: {}, jersey: '', paint: '', bike: '', outfit: '' },
+    // maillot : celui d'une équipe d'hier ou d'aujourd'hui (engine/maillots.js), à la place de la couleur
+    gear: { items: {}, jersey: '', maillot: '', paint: '', bike: '', outfit: '' },
     piste: null,                                     // vélodrome, à la place d'un parcours : { event, length, sex, level, n, rider } (engine/piste-concours.js, pistards.js)
     seance: null,                                    // séance d'entraînement jouée à la place d'un parcours : { w (engine/seance.js), seed, erg, plan (date dans le plan) }
   };
@@ -69,7 +70,7 @@
   const hexOf = (c) => (/^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : '');
   function gearOf(g) {
     const r = g && typeof g === 'object' ? g : {}, it = r.items && typeof r.items === 'object' && !Array.isArray(r.items) ? r.items : {}, s = (x) => (typeof x === 'string' ? x : '');
-    return { items: Object.fromEntries(Object.entries(it).filter(([, v]) => typeof v === 'string' && v)), jersey: hexOf(r.jersey), paint: hexOf(r.paint), bike: s(r.bike), outfit: s(r.outfit) };
+    return { items: Object.fromEntries(Object.entries(it).filter(([, v]) => typeof v === 'string' && v)), jersey: hexOf(r.jersey), maillot: PYR.maillots ? PYR.maillots.valid(r.maillot) : s(r.maillot), paint: hexOf(r.paint), bike: s(r.bike), outfit: s(r.outfit) };
   }
   /** Partie vérifiée : toujours complète, le casque VR seulement avec un style qui l'accepte. */
   function normalize(raw) {
@@ -92,7 +93,7 @@
   function gearSeed() {
     try {
       const g = (JSON.parse(PYR.kv.getItem('paceyourride.jeu3dr.v1')) || {}).game, pick = g.pick || {};
-      return gearOf({ items: g.gearEdit, jersey: g.jersey, paint: g.paint, bike: pick.bike, outfit: pick.outfit });
+      return gearOf({ items: g.gearEdit, jersey: g.jersey, maillot: g.maillot, paint: g.paint, bike: pick.bike, outfit: pick.outfit });
     } catch (e) { return gearOf(null); }
   }
   /** Première ouverture de l'écran de jeu chez quelqu'un qui jouait déjà : ses adversaires, son équipe et ses pédales d'avant, y compris dans les anciens
@@ -166,22 +167,24 @@
 
   /** Couleur de l'équipe du coureur choisi s'il court au World Tour, sinon ''. En 3D, cette couleur lui donne le vrai maillot de son équipe. */
   function teamColor(p) { const a = athlete(p); return (a && a.pro && PYR.pros && PYR.pros.TEAM_COLORS[a.pro.team] || '').toLowerCase(); }
-  /** Couleur du maillot : celle choisie, sinon celle de son équipe ('' : l'orange du joueur). */
-  const jersey = (p) => p.gear.jersey || teamColor(p);
+  /** Maillot d'équipe choisi pour le joueur : son code ('' : aucun). */
+  const maillot = (p) => (PYR.maillots ? p.gear.maillot : '');
+  /** Couleur du maillot : celle du maillot d'équipe ou de la couleur choisis, sinon celle de son équipe ('' : l'orange du joueur). */
+  const jersey = (p) => (maillot(p) && PYR.maillots.color(maillot(p))) || p.gear.jersey || teamColor(p);
 
   function applyTo(game, p) {
     game.bots = p.bots; game.botLevel = p.level; game.field = p.field; game.source = p.source;
     game.team = Object.assign({}, game.team, JSON.parse(JSON.stringify(p.team)));
     const g = p.gear;
-    game.gearEdit = Object.assign({}, g.items); game.jersey = jersey(p); game.paint = g.paint;
+    game.gearEdit = Object.assign({}, g.items); game.jersey = jersey(p); game.maillot = maillot(p); game.paint = g.paint;
     game.pick = Object.assign({}, game.pick, { bike: g.bike, outfit: g.outfit });
     return game;
   }
   /** Ce que la page de réglages d'un jeu a changé revient dans la partie. */
   function capture(p, game) {
     // un maillot d'équipe laissé tel quel reste « Son équipe » ; l'orange, choisi à sa place, est écrit en toutes lettres
-    const own = teamColor(p), worn = own && !p.gear.jersey && game.jersey === own ? '' : game.jersey || (own ? PYR.gearKit.JERSEYS[0][0] : '');
-    const pick = game.pick || {}, gear = { items: game.gearEdit, jersey: worn, paint: game.paint, bike: pick.bike, outfit: pick.outfit };
+    const own = teamColor(p), team = game.maillot && PYR.maillots && PYR.maillots.color(game.maillot) === game.jersey ? game.maillot : '', worn = team ? p.gear.jersey : own && !p.gear.jersey && game.jersey === own ? '' : game.jersey || (own ? PYR.gearKit.JERSEYS[0][0] : '');
+    const pick = game.pick || {}, gear = { items: game.gearEdit, jersey: worn, maillot: team, paint: game.paint, bike: pick.bike, outfit: pick.outfit };
     return normalize(Object.assign({}, p, { gear, bots: game.bots, level: game.botLevel, field: (game.team && game.team.on ? game.team.field : game.field) || '', source: game.source, team: game.team ? JSON.parse(JSON.stringify(game.team)) : p.team }));
   }
 
@@ -195,7 +198,7 @@
     const it = pisteRider(p), measured = p.source === 'trainer';
     if (it) return { id: 'me', name: it.name, nat: it.pro.nat, color: PYR.pistards.NATIONS[it.pro.nat][1], rider: it.data.rider, type: it.pro.type, piste: it.id, sex: it.pro.sex, measured };
     const a = athlete(p), r = kit(p).rider;
-    return { id: 'me', name: (a && a.name.replace(/ · (?:projet en cours|current project)$/, '')) || r.name || trad('Toi'), nat: '', color: jersey(p) || PYR.gearKit.JERSEYS[0][0], rider: r, type: '', piste: '', sex: r.sex === 'f' ? 'f' : 'm', measured };
+    return { id: 'me', name: (a && a.name.replace(/ · (?:projet en cours|current project)$/, '')) || r.name || trad('Toi'), nat: '', color: jersey(p) || PYR.gearKit.JERSEYS[0][0], maillot: maillot(p), rider: r, type: '', piste: '', sex: r.sex === 'f' ? 'f' : 'm', measured };
   }
   /** Vélo et tenue de piste pour la vue 3D : donnés par l'épreuve. */
   const PISTE_GEAR = { frame: 'piste', wheels: 'piste', tire: 'race', position: 'drops', helmet: 'aero', clothing: 'skinsuit', glasses: 'sport', socks: 'aero', shoes: 'aero' };
@@ -214,5 +217,5 @@
     try { return typeof window !== 'undefined' && window.parent !== window && window.parent.PYR && window.parent.PYR.jouer || null; } catch (e) { return null; }
   }
 
-  PYR.partie = { host, KEY, STYLE_KEY, STYLES, LEVELS, MAX_BOTS, DEFAULTS, normalize, read, write, known, choose, demo, demos, routeId, route, athleteId, athlete, kit, applyTo, jersey, teamColor, capture, game, page, pisteMe, pisteRider, pisteGear, pisteSex };
+  PYR.partie = { host, KEY, STYLE_KEY, STYLES, LEVELS, MAX_BOTS, DEFAULTS, normalize, read, write, known, choose, demo, demos, routeId, route, athleteId, athlete, kit, applyTo, jersey, maillot, teamColor, capture, game, page, pisteMe, pisteRider, pisteGear, pisteSex };
 })(globalThis.PYR = globalThis.PYR || {});

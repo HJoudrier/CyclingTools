@@ -34,6 +34,7 @@ export const REGION = { SKIN: 0, JERSEY: 1, SHORTS: 2, SOCK: 3, SHOE: 4, HELMET:
 
 const NB = BONES.length;
 /** Rayon (m), autour de l'épaule, de la part du buste qui suit l'omoplate. */
+const HEM_FRONT = 0.15;          // m des hanches à l'ourlet du maillot, devant (tenue près du corps)
 const GIRDLE = 0.08;
 /** Portée (m) de la distance au bord d'une zone de la tenue, portée par les poids des zones (aRegW). */
 export const EDGE = 0.028;
@@ -296,6 +297,13 @@ function makeTrunk(J, M, taut = 1) {
   return { d, coord, at, tangent, L, fH, f, uc, W, DV, DD };
 }
 
+/** Hauteur (m, pose de référence) du milieu de l'inscription de la poitrine, la même pour toutes les tenues : les motifs du maillot se calent sur elle,
+ *  sinon une bande à hauteur fixe passerait au-dessus du nom chez une coureuse, ou en position basse (rider-shading.js, jerseyColor). */
+export function chestMark(J, M) {
+  const T = makeTrunk(J, M), u = clamp(T.fH + (HEM_FRONT + 0.313) / T.L, 0, 1), t = T.tangent(u);
+  return T.at(u).y - T.DV(u) * t.z - 0.02;      // (la poitrine et le tissu tendu, devant ce profil)
+}
+
 /* ---------------------------------------------------------------- le corps : buste, bras, jambes */
 
 /** Maillot selon la tenue. taut : tension du tissu (0 : il suit chaque relief du corps, 1 : il passe tout droit de l'un à l'autre) ;
@@ -464,7 +472,7 @@ function bodyModel(J, M, gear, detail, fingers) {
   const nd = J.head.clone().sub(J.neck).normalize(), nv = V(0, nd.z, -nd.y).normalize().multiplyScalar(-1);
   const cn = nd.clone().addScaledVector(nv, 0.24).normalize(), col = J.neck.clone().addScaledVector(nd, 0.052);
   const tc = { s: 0, lx: 0, ld: 0, la: 0, u: 0 };
-  const hemBack = T.fH * T.L + (loose ? 0.02 : 0.065), hemFront = T.fH * T.L + (loose ? 0.06 : 0.15);
+  const hemBack = T.fH * T.L + (loose ? 0.02 : 0.065), hemFront = T.fH * T.L + (loose ? 0.06 : HEM_FRONT);
   // jonction du maillot et du cuissard, plus haute devant ; combinaison : empiècement sombre du bassin, qui remonte en pointe sur les flancs
   const hemAt = (q) => hemFront + (hemBack - hemFront) * ss(-0.05, 0.05, q.ld) + (suit ? 0.075 * ss(0.05, 0.125, Math.abs(q.lx)) : 0);
   // m au-dessus de cette jonction ; le bord du maillot passe du buste au pli de l'aine sans marche : il s'arrête à mesure que l'on
@@ -511,7 +519,10 @@ function bodyModel(J, M, gear, detail, fingers) {
       if (headish(x, y, z)) { const [u, f] = HF.uf(y, z); o[0] = (x - HF.H.x) / hs; o[1] = u; o[2] = f; o[3] = 1; return; }
       T.coord(x, y, z, tc);
       const w = T.W(tc.u), r = tc.ld > 0 ? T.DD(tc.u) : T.DV(tc.u);
-      o[0] = tc.s - hemAt(tc); o[1] = Math.atan2(tc.lx / w, tc.ld / r) * Math.sqrt((w * w + r * r) / 2); o[2] = tc.ld; o[3] = suit ? 8 : 0;
+      o[0] = tc.s - hemAt(tc);
+      // maillot ample : son ourlet est plus bas, pas son dessin ni ses inscriptions ; la différence se répartit entre les poches et la poitrine
+      if (loose) o[0] -= (0.09 - 0.045 * ss(-0.05, 0.05, tc.ld)) * clamp((o[0] - 0.14) / 0.21, 0, 1);
+      o[1] = Math.atan2(tc.lx / w, tc.ld / r) * Math.sqrt((w * w + r * r) / 2); o[2] = tc.ld; o[3] = suit ? 8 : 0;
       return;
     }
     if (g <= 2) {
@@ -615,10 +626,11 @@ function bodyModel(J, M, gear, detail, fingers) {
     const b = buttock(g, x, y, z);
     return (0.034 + 0.058 * wide(g, x, y, z)) * (1 - b) + 0.075 * b;
   }
-  // zones affinées du modèle vu de près : la tête (au-dessus d'un plan en travers du cou) et les deux mains (au-delà du poignet) sont
+  // zones affinées du modèle vu de près : la tête et le cou (au-dessus d'un plan parallèle au col) et les deux mains (au-delà du poignet) sont
   // extraites à part, d'une grille plus fine ; > 0 dans la zone. Loin des articulations : elles suivent un seul os.
-  const hz = nd.clone().addScaledVector(nv, 0.35), zones = [];
-  zones.push({ key: 'head', center: HF.at(0, 0.0, 0.01), half: V(0.115, 0.15, 0.155), d: (x, y, z) => (x - J.neck.x) * hz.x + (y - J.neck.y) * hz.y + (z - J.neck.z) * hz.z - 0.076 });
+  const zones = [], collar = (x, y, z) => (x - col.x) * cn.x + (y - col.y) * cn.y + (z - col.z) * cn.z;
+  // (le raccord de la tête passe 3 cm sous le col, dans le tissu uni : au bord du col, il l'entaillerait)
+  zones.push({ key: 'head', center: HF.at(0, -0.03, 0.01), half: V(0.14, 0.19, 0.17), d: (x, y, z) => collar(x, y, z) + 0.032 });
   for (const A of arms) zones.push({ key: 'hand', center: A.H.at(0.008, 0.052, -0.022), half: V(0.09, 0.115, 0.115), d: (x, y, z) => (x - A.wr.x) * A.H.f.x + (y - A.wr.y) * A.H.f.y + (z - A.wr.z) * A.H.f.z });
   /** Surface cachée (le crâne sous le casque, le pied dans la chaussure) : elle n'est pas dessinée. */
   const hidden = (g, x, y, z) => {
@@ -627,7 +639,7 @@ function bodyModel(J, M, gear, detail, fingers) {
     const G = legs[g - 3], fw = G.path[3].clone().sub(G.an).normalize();
     return (y - G.an.y) * fw.z - (z - G.an.z) * fw.y < -0.018 && (y - G.an.y) * fw.y + (z - G.an.z) * fw.z > -0.03;
   };
-  return { sdf, region, groupOf, boneOf, blend, matter, armhole, ease, zones, hidden, HF };
+  return { sdf, region, groupOf, boneOf, blend, matter, armhole, ease, zones, hidden, HF, collar };
 }
 
 /* ---------------------------------------------------------------- extraction du maillage (surface nets) */
@@ -890,8 +902,9 @@ export function buildBody(J, gear, h, fine, net = h) {
           fx[q + 1] = clamp((x1 + x0 + y1 + y0 + z1 + z0 - 6 * f(x, y, z)) / (e * e) / 2 / 90, 0, 1);
         }
         if (lo[3] === 1) {
-          // mâchoire : ce qui descend quand la bouche s'ouvre (sous la ligne des lèvres, en avant de l'oreille)
-          fx[q + 2] = ss(-0.0698, -0.0726, lo[1]) * ss(-0.035, 0.03, lo[2]);
+          // mâchoire : ce qui descend quand la bouche s'ouvre (sous la ligne des lèvres, en avant de l'oreille). Rien au bord du col : il ne
+          // suit pas la bouche, sinon il se déchire sous le menton
+          fx[q + 2] = ss(-0.0698, -0.0726, lo[1]) * ss(-0.035, 0.03, lo[2]) * ss(0.004, 0.034, body.collar(x, y, z));
         } else if (g <= 2 && lo[3] !== 3 && lo[3] !== 4) fx[q + 2] = body.armhole(x, y, z);
         fx[q + 3] = body.ease(g, x, y, z);
       } else {

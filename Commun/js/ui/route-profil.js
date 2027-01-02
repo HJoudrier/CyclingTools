@@ -25,12 +25,12 @@
   }
   const box = (kids) => PYR.dom.svg('svg', { viewBox: '0 0 160 60', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, ...kids);
 
-  /** Le profil entier, ou null sans altitudes ; from (0 à 1) : ce qui est avant ne se court pas, en gris ; ms : ses sprints et ses côtes [{ kind, x }], une pastille chacun, reliée à sa place. */
-  function trace(a, color, from, ms) {
+  /** Le profil entier, ou null sans altitudes ; from (0 à 1) : ce qui est avant ne se court pas, en gris ; ms : ses sprints et ses côtes [{ kind, x }], une pastille chacun, reliée à sa place ; gap : l'écart laissé entre elles, en part de la largeur (un grand dessin en demande moins). */
+  function trace(a, color, from, ms, gap = GAP) {
     const { h, svg } = PYR.dom;
     if (!a || a.length < 2) return null;
     if (ms && ms.length) {
-      const low = a.map((v) => v * SOUS), at = spread(ms.map((m) => m.x), GAP), past = (m) => (m.x < from ? ' passe' : ''), n = a.length - 1;
+      const low = a.map((v) => v * SOUS), at = spread(ms.map((m) => m.x), gap), past = (m) => (m.x < from ? ' passe' : ''), n = a.length - 1;
       const y = (x) => { const i = Math.min(n - 1, Math.floor(x * n)); return 57 - 51 * (low[i] + (low[i + 1] - low[i]) * (x * n - i)); };
       const v = trace(low, color, from);
       ms.forEach((m, i) => v.append(svg('path', { d: `M${(160 * at[i]).toFixed(1)} 9L${(160 * m.x).toFixed(1)} ${y(m.x).toFixed(1)}`, class: 'tige' + past(m) })));
@@ -39,10 +39,10 @@
     return box([from > 0 ? svg('path', { d: area(a, 0, from, 160, 60), class: 'passe' }) : null, svg('path', { d: area(a, from || 0, 1, 160, 60), fill: color }), from > 0 ? svg('path', { d: `M${160 * from} 0V60`, class: 'coupe' }) : null].filter(Boolean));
   }
 
-  /** Les altitudes d'un profil en 64 hauteurs de 0 à 1 ; un parcours presque plat reste bas. */
-  function heights(pr) {
-    if (!pr) return null;
-    const n = 64, a = Array.from({ length: n }, (_, i) => pr.ele[Math.round(i * (pr.n - 1) / (n - 1))]), lo = Math.min(...a), k = Math.max(Math.max(...a) - lo, 60);
+  /** Les altitudes d'un profil en n hauteurs de 0 à 1 (64 d'habitude) ; un parcours presque plat reste bas. */
+  function heights(pr, n = 64) {
+    if (!pr || !pr.ele) return null;
+    const a = Array.from({ length: n }, (_, i) => pr.ele[Math.round(i * (pr.n - 1) / (n - 1))]), lo = Math.min(...a), k = Math.max(Math.max(...a) - lo, 60);
     return a.map((e) => (e - lo) / k);
   }
   /** Sprints et côtes d'un parcours : ceux qu'on y a placés ; sans côte placée, celles que le jeu trouve dans son profil, comme sur la maquette. */

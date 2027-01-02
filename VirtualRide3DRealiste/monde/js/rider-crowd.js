@@ -171,7 +171,7 @@ export class Crowd {
     c.tall = (f ? 0.93 : 0.985) + 0.075 * (r(3) - 0.5) - (r(11) > 0.93 ? 0.22 : 0); c.wide = c.tall * (0.96 + 0.13 * r(17));
     const top = COLORS[(h >>> 4) % COLORS.length], low = TROUSERS[(h >>> 13) % TROUSERS.length], sk = S[(h >>> 7) % S.length];
     c.phase = r(9) * 20;
-    c.vals = { aTint: [packTint(top), packTint(low), packTint([r(6), r(12), r(15)]), packTint(sk)], aWho: [this.rows.first + row, 1, f ? 10 : 0] };
+    c.vals = { aTint: [packTint(top), packTint(low), packTint([r(6), r(12), r(15)]), packTint(sk)], aWho: [this.rows.first + row, 1, f ? 10 : 0, 1.25] };
     c.flag = ACTS[row] === 'drapeau' ? FLAGS[(h >>> 10) % FLAGS.length] : null;
   }
 

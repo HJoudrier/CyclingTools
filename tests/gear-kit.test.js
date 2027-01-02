@@ -37,8 +37,9 @@ test('matériel : couleurs du maillot et du cadre valides et toutes différentes
 });
 
 test('matériel : la peinture du cadre va jusqu\'au monde 3D, pour le joueur seulement', () => {
-  const m = PYR.view3d.frameMessage({ me: { id: 'me', bc: '#d62839', color: '#2f9e58' }, others: [{ id: 'b1' }] });
-  assert.deepEqual(m.riders.map((r) => r.bc), ['#d62839', undefined]);
+  const m = PYR.view3d.frameMessage({ me: { id: 'me', bc: '#d62839', kit: 'MOLTENI', color: '#2f9e58' }, others: [{ id: 'b1' }] });
+  assert.deepEqual(m.riders.map((r) => r.bc), ['#d62839', undefined]); assert.deepEqual(m.riders.map((r) => r.kit), ['MOLTENI', undefined]);
+  for (const f of ['bridge.js', 'bridge-piste.js']) assert.match(read('VirtualRide3DRealiste/monde/js/' + f), /c\.kit = typeof o\.kit === 'string'/);
   assert.match(read('VirtualRide3DRealiste/monde/js/bridge.js'), /c\.bikeColor = [^;]*o\.bc/);
   assert.match(read('VirtualRide3DRealiste/monde/js/vitrine.js'), /ME\.bikeColor = S\.bikeColor/);
 });

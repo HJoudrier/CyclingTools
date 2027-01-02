@@ -74,6 +74,7 @@
       fx: true,                // animations météo sur la carte (pluie, battement des manches à air)
       pick: { route: '', athlete: '', bike: '', outfit: '' },   // jeux : éléments de la bibliothèque choisis (identifiants ; '' : réglages par défaut, ou le premier proposé)
       jersey: '', paint: '',   // couleurs du maillot et du cadre du joueur ('' : celles d'origine)
+      maillot: '',             // maillot d'équipe porté par le joueur (engine/maillots.js ; '' : une couleur unie)
       gearEdit: {},            // matériel modifié sur la vue 3D (catégorie du catalogue, ou 'position' → article), repris après chaque choix (gear-edit.js)
       weatherMode: 'random',   // jeux : météo 'random' (aléatoire évolutive) ou 'date' (celle d'un jour et d'une heure)
       weatherSeed: 0,          // jeux : graine du temps aléatoire

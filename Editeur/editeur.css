@@ -15,12 +15,13 @@ main, .gauche, .droite, .liste, .bilan-athlete { min-height: 0; }
 .ligne:hover { background: rgba(60, 50, 100, .9); } .ligne b { display: block; font-weight: 800; font-size: 17px; line-height: 1.15; } .ligne small { display: block; font-size: 14px; line-height: 1.2; margin-top: 2px; }
 .ligne .im { height: 46px; border-radius: 8px; overflow: hidden; background: #181428 50% 20% / cover; } .ligne .im svg { width: 100%; height: 100%; display: block; }
 .ligne.tete { grid-template-columns: 46px 1fr; } .ligne.tete .im, .fiche-tete .im { display: grid; place-items: center; font-family: var(--titre); font-weight: 800; font-size: 15px; color: #fff; }
+.ligne.coupee { grid-template-columns: 1fr; gap: 7px; contain-intrinsic-size: auto 118px; } .ligne.coupee > span:last-child { order: -1; padding: 0 2px; } .ligne.coupee .im { height: 58px; background: #181428; }      /* un parcours : son profil sur toute la largeur, avec ses sprints et ses côtes */
 .ligne[aria-pressed=true] { background: var(--feu); color: var(--encre); }
 .droite { position: relative; display: flex; flex-direction: column; gap: 12px; } .droite h1 { font-size: clamp(26px, 3vw, 46px); overflow-wrap: break-word; } .droite p { margin: 0; font-size: 17px; line-height: 1.35; max-width: 64ch; }
 .vide { justify-content: center; align-items: flex-start; }
 .retour { display: none; align-items: center; gap: 8px; min-height: 44px; font-weight: 700; } .actions { display: flex; flex-wrap: wrap; gap: 8px; } .actions .go { min-height: 50px; font-size: 19px; padding: 0 24px; } .actions .filtre { min-height: 50px; }
 .vue { position: relative; flex: 1; min-height: 120px; border-radius: 20px; overflow: hidden; background: radial-gradient(90% 80% at 50% 40%, #6d86a6, #3c4a68 60%, #262a45); }
-.coupe { flex: none; height: 74px; border-radius: 12px; overflow: hidden; background: #181428; } .coupe svg { width: 100%; height: 100%; display: block; }
+.coupe { flex: none; height: 92px; border-radius: 12px; overflow: hidden; background: #181428; } .coupe svg { width: 100%; height: 100%; display: block; }
 .fiche-tete { display: flex; gap: 18px; align-items: center; } .fiche-tete .im { flex: none; width: 96px; aspect-ratio: 1; border-radius: 18px; background: #4a4270 50% 20% / cover; font-size: 30px; }
 .fiche-corps { flex: 1; min-height: 0; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .5) transparent; } .fiche-corps:focus-visible { outline: 3px solid var(--feu); outline-offset: 2px; border-radius: 12px; }
 .bilan-athlete { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(170px, 1fr); gap: 26px; align-items: center; max-width: 900px; } .bilan-athlete > svg { width: 100%; height: min(380px, 44vh); display: block; overflow: visible; }
@@ -29,8 +30,8 @@ main, .gauche, .droite, .liste, .bilan-athlete { min-height: 0; }
 .nombres { display: grid; gap: 12px; } .nombres b { display: block; font-size: 28px; font-weight: 800; line-height: 1.05; }
 @media (max-height: 520px) {
   .ecran { gap: 6px; padding-block: calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-bottom)); } .deux { grid-template-columns: 300px minmax(0, 1fr); gap: 18px; }
-  .gauche { gap: 6px; } .tri-liste { grid-auto-flow: column; grid-template-columns: auto; grid-auto-columns: minmax(0, 1fr); gap: 6px; } .tri-liste > .cherche:only-child { grid-column: 1; } .gauche .go { min-height: 44px; font-size: 17px; } .ligne { min-height: 54px; padding: 5px 8px; } .ligne .im { height: 42px; } .ligne.tete { grid-template-columns: 42px 1fr; } .ligne b { font-size: 15.5px; } .ligne small { font-size: 13px; }
-  .droite { gap: 7px; } .droite h1 { font-size: 21px; } .droite p { font-size: 14px; } .coupe { height: 40px; } .actions .go, .actions .filtre { min-height: 44px; font-size: 15px; } .fiche-tete { gap: 12px; } .fiche-tete .im { width: 52px; font-size: 18px; border-radius: 12px; }
+  .gauche { gap: 6px; } .tri-liste { grid-auto-flow: column; grid-template-columns: auto; grid-auto-columns: minmax(0, 1fr); gap: 6px; } .tri-liste > .cherche:only-child { grid-column: 1; } .gauche .go { min-height: 44px; font-size: 17px; } .ligne { min-height: 54px; padding: 5px 8px; } .ligne .im { height: 42px; } .ligne.tete { grid-template-columns: 42px 1fr; } .ligne.coupee { gap: 4px; } .ligne.coupee .im { height: 46px; } .ligne b { font-size: 15.5px; } .ligne small { font-size: 13px; }
+  .droite { gap: 7px; } .droite h1 { font-size: 21px; } .droite p { font-size: 14px; } .coupe { height: 52px; } .actions .go, .actions .filtre { min-height: 44px; font-size: 15px; } .fiche-tete { gap: 12px; } .fiche-tete .im { width: 52px; font-size: 18px; border-radius: 12px; }
   .nombres { grid-template-columns: 1fr 1fr; gap: 6px; font-size: 13px; } .nombres b { font-size: 19px; } .bilan-athlete { gap: 12px; } .bilan-athlete > svg { height: 150px; } .tout { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px 22px; } .tout dl div { font-size: 14px; }
 }
 /* téléphone debout : la liste, puis ce qu'on a choisi à sa place */

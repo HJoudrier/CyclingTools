@@ -134,7 +134,7 @@
 
   /* ---------- tenue et vélo ---------- */
 
-  const Kit = PYR.gearKit, SHOWROOM = ROOT + 'VirtualRide3DRealiste/monde/vitrine.html?nu=1', STUDIO = '#4a5568';
+  const Kit = PYR.gearKit, Ma = PYR.maillots, SHOWROOM = ROOT + 'VirtualRide3DRealiste/monde/vitrine.html?nu=1', STUDIO = '#4a5568';
   /** La vue 3D : frame, son cadre ; box, l'image de l'article choisi, à sa place tant qu'elle se prépare ; late, elle n'a pas encore monté le dernier choix. */
   const V3 = { frame: null, ready: false, sent: '', box: null, still: null, wait: null, timer: 0, late: 0 };
   const thumb = (cat, id, st) => PYR.gearArt.thumb(cat, id, { style: S.p.style, sex: team() ? team().sex : st.rider.sex });
@@ -142,8 +142,15 @@
   /** Couleurs du maillot : en équipe, celles de l'équipe ; un coureur du World Tour porte le maillot de la sienne, sauf autre choix. */
   function colors(kind) {
     const g = S.p.gear, own = kind === 'jersey' && !team() ? P.teamColor(S.p) : '';
-    const list = kind === 'jersey' ? Kit.JERSEYS : Kit.PAINTS, now = (g[kind] || own || list[0][0]).toLowerCase(), first = own || list[0][0];
-    return (own ? [[own, trad('Son équipe')]] : []).concat(list).map(([hex, name], i) => ({ id: `${kind}-${i}`, name, say: '', color: hex, on: hex === now, act: () => setGear({ [kind]: hex === first ? '' : hex }) }));
+    const worn = kind === 'jersey' && !team() ? Ma.find(P.maillot(S.p)) : null;      // le maillot d'équipe porté, en tête de liste
+    const list = kind === 'jersey' ? Kit.JERSEYS : Kit.PAINTS, now = worn ? '' : (g[kind] || own || list[0][0]).toLowerCase(), first = own || list[0][0];
+    return (worn ? [{ id: 'porte', name: worn.name, say: worn.years, img: Ma.image(worn.code), on: true, act: () => { S.part = 'equipes'; render(); } }] : [])
+      .concat((own ? [[own, trad('Son équipe')]] : []).concat(list).map(([hex, name], i) => ({ id: `${kind}-${i}`, name, say: '', color: hex, on: hex === now, act: () => setGear(Object.assign({ [kind]: hex === first ? '' : hex }, kind === 'jersey' ? { maillot: '' } : {})) })));
+  }
+  /** Maillots d'équipe, d'aujourd'hui et d'hier (engine/maillots.js) : en toucher un le met, le toucher encore l'enlève. */
+  function maillots() {
+    const worn = P.maillot(S.p), row = (x) => ({ id: 'm-' + x.code, name: x.name, say: x.years, img: Ma.image(x.code), on: x.code === worn, act: () => setGear({ maillot: x.code === worn ? '' : x.code }) });
+    return [{ head: trad('Équipes d’aujourd’hui') }].concat(Ma.list(false).map(row), [{ head: trad('Équipes d’hier') }], Ma.list(true).map(row));
   }
   /** Les vélos ou les tenues rangés dans Pace Your Ride. En choisir un repart de lui, sans les articles changés ici. */
   function fromLibrary(kind) {
@@ -155,16 +162,16 @@
   function gearTabs(of) {
     const kind = of === 'velo' ? 'bike' : 'outfit', parts = Kit.PARTS.filter((x) => x.of === of).map((x) => ({ id: x.id, label: x.id === 'clothing' ? trad('Coupe') : x.label, part: x }));
     if (of === 'tenue') parts.sort((a, b) => (a.id === 'clothing' ? -1 : b.id === 'clothing' ? 1 : a.id === 'position' ? 1 : b.id === 'position' ? -1 : 0));
-    return [{ id: 'couleur', label: trad('Couleur') }].concat(parts, C.items(kind).length ? [{ id: 'biblio', label: of === 'velo' ? trad('Mes vélos') : trad('Mes tenues') }] : []);
+    return [{ id: 'couleur', label: trad('Couleur') }].concat(of === 'tenue' ? [{ id: 'equipes', label: trad('Équipes') }] : [], parts, C.items(kind).length ? [{ id: 'biblio', label: of === 'velo' ? trad('Mes vélos') : trad('Mes tenues') }] : []);
   }
   const gearName = (st, id) => { const o = Kit.options(Kit.PARTS.find((x) => x.id === id)).find((x) => Kit.isOn(st, x)); return o ? o.name : trad('Réglage à toi'); };
   function panelMateriel() {
     if (Pi.on()) return Pi.panelMateriel();
     const of = S.sub === 'velo' ? 'velo' : 'tenue', tabs = gearTabs(of), tab = tabs.find((t) => t.id === S.part) || tabs[0], st = P.kit(S.p), t = team();
-    const locked = tab.id === 'couleur' && of === 'tenue' && t;
-    const opts = locked ? [] : tab.id === 'couleur' ? colors(of === 'velo' ? 'paint' : 'jersey') : tab.id === 'biblio' ? fromLibrary(of === 'velo' ? 'bike' : 'outfit')
+    const teams = tab.id === 'equipes', locked = (tab.id === 'couleur' || teams) && of === 'tenue' && t;
+    const opts = locked ? [] : teams ? maillots() : tab.id === 'couleur' ? colors(of === 'velo' ? 'paint' : 'jersey') : tab.id === 'biblio' ? fromLibrary(of === 'velo' ? 'bike' : 'outfit')
       : Kit.options(tab.part).map((o) => ({ id: `${o.cat}-${o.id}`, name: o.name, say: [o.desc, o.mass ? `${trad.virgule(o.mass)} kg` : ''].filter(Boolean).join(' '), img: thumb(o.cat, o.id, st), on: Kit.isOn(st, o), act: () => setGear({ items: Kit.withItem(S.p.gear.items, o) }) }));
-    return { title: trad('Ta tenue et ton vélo'), say: trad`${gearName(st, 'clothing')}, ${gearName(st, 'frame')}. Le matériel change ta masse, ton aérodynamisme et ton roulement.`, bg: 'heros', opts, kind: tab.id === 'couleur' ? 'teintes' : tab.part ? 'articles' : 'sobre',
+    return { title: trad('Ta tenue et ton vélo'), say: trad`${gearName(st, 'clothing')}, ${gearName(st, 'frame')}. Le matériel change ta masse, ton aérodynamisme et ton roulement.`, bg: 'heros', opts, kind: tab.id === 'couleur' ? 'teintes' : teams ? 'articles maillots' : tab.part ? 'articles' : 'sobre',
       empty: locked ? trad`En équipe, tes coureurs portent le maillot de ${t.name}. Tu peux choisir la coupe, le casque et le reste.` : '',
       extra: () => h('div', { class: 'rangs' }, segments([[trad('Tenue'), of === 'tenue', () => open('materiel', 'tenue')], [trad('Vélo'), of === 'velo', () => open('materiel', 'velo')]]),
         h('div', { class: 'puces', role: 'group', 'aria-label': trad('Partie à changer') }, tabs.map((x) => h('button', { type: 'button', 'aria-pressed': String(x === tab), onclick: () => { S.part = x.id; render(); } }, x.label)))) };
@@ -214,9 +221,9 @@
     const st = P.kit(S.p), t = team(), tall = innerWidth <= 700 && innerHeight > 520;
     // le visage du coureur choisi (ou du premier de l'équipe) : la vitrine le reconnaît à son nom
     const first = t && C.find('athlete', S.p.team.riders[0] || TG.defaultSelection(t.id)[0]), who = first && first.name ? first.name : st.rider.name || '';
-    const msg = { pyr3d: 1, type: 'gear', name: String(who), gear: PYR.gearArt.gear3d({ rider: Object.assign({}, st.rider, t ? { sex: t.sex } : {}), bike: st.bike, picks: st.shop }), color: t ? t.color : P.jersey(S.p) || Kit.JERSEYS[0][0], bikeColor: S.p.gear.paint, bg: STUDIO, dark: true,
+    const msg = { pyr3d: 1, type: 'gear', name: String(who), gear: PYR.gearArt.gear3d({ rider: Object.assign({}, st.rider, t ? { sex: t.sex } : {}), bike: st.bike, picks: st.shop }), color: t ? t.color : P.jersey(S.p) || Kit.JERSEYS[0][0], bikeColor: S.p.gear.paint, kit: t ? '' : P.maillot(S.p), bg: STUDIO, dark: true,
       shift: tall ? [0, 0.32] : innerHeight <= 520 ? [0.22, 0.09] : [0.2, 0.05], dist: tall ? 10 : 4.3 };
-    if (Pi.on()) { const me = P.pisteMe(S.p); Object.assign(msg, { name: me.name, gear: P.pisteGear(S.p), color: me.color, bikeColor: '' }); }
+    if (Pi.on()) { const me = P.pisteMe(S.p); Object.assign(msg, { name: me.name, gear: P.pisteGear(S.p), color: me.color, bikeColor: '', kit: me.maillot || '' }); }
     const key = JSON.stringify(msg);
     if (key !== V3.sent) { V3.sent = key; lateness(true); V3.frame.contentWindow.postMessage(msg, '*'); }
   }
