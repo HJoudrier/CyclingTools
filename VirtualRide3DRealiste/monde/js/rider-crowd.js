@@ -1,7 +1,7 @@
 /* Virtual Ride 3D Réaliste — le public au bord de la route : hommes et femmes, en short ou en pantalon, qui attendent, applaudissent,
    lèvent les bras, crient, agitent un drapeau ou une cloche, filment, sautent. Seize poses animées (une ligne chacune dans la texture des
    os), calculées une fois par image pour tout le public : chaque spectateur suit l'une d'elles, tiré de son rang (déterministe). Mêmes
-   maillages et même matériau que les coureurs (riders.js), trois niveaux de détail ; seuls ceux qui sont dans le champ sont dessinés, et leur
+   maillages et même matériau que les coureurs (riders.js), quatre niveaux de détail ; seuls ceux qui sont dans le champ sont dessinés, et leur
    ombre ne va que dans les cascades où elle peut se voir (js/shadows.js). */
 import * as THREE from 'three';
 import { restInverse, boneEnds, boneFrame, armSkin, B, BONES } from './body.js';
@@ -15,7 +15,8 @@ import { rising, tier } from './quality.js';
 export { standing, LIGHT_BODY };
 
 export const CROWD_ROWS = 16;
-const REACH = [[9, 30, 260], [18, 48, 260], [18, 60, 260]], LIGHT = [[3, 10, 95], [7, 22, 200]];   // m, par qualité : corps détaillé, simplifié, puis silhouette (quelques pixels par membre)
+const REACH = [[8, 26, 60, 300], [13, 36, 76, 320], [17, 50, 100, 340]], LIGHT = [[3, 6, 18, 150], [7, 22, 70, 230]];   // m, par qualité : corps détaillé, simplifié, silhouette, puis au loin (quelques pixels)
+const FOULE = [1500, 1900, 2400], FOULE_LIGHT = [240, 700], FOULE_PAINTED = [1300, 1900];   // spectateurs à la fois, au plus : au-delà, ceux du fond s'éclaircissent
 const PAINTED = REACH.slice(1);     // style animé, Haute et Ultra : aussi loin qu'en réaliste, les corps à facettes sont légers
 const ACTS = ['attend', 'applaudit', 'drapeau', 'leve', 'attend', 'crie', 'filme', 'applaudit', 'cloche', 'saute', 'attend', 'applaudit', 'drapeau', 'leve', 'filme', 'crie'];
 const UP = [3, 9, 13, 5, 2, 12, 15, 1], CALM = [0, 1, 4, 6, 7, 8, 10, 11, 14, 12];   // poses des plus et des moins démonstratifs
@@ -88,10 +89,10 @@ export class Crowd {
     this.models = [];
     const Q = world.engine.Q;
     for (const recipe of crowdRecipes(Q.lite)) {
-      const [near, far, tiny] = take(recipe);
-      const M = { near: make(near, 24), far: make(far, 200), tiny: make(tiny, 700) };
-      // ombre : le maillage simplifié dans la première cascade (moteur léger : déjà la silhouette), la silhouette ensuite
-      M.shade = make.casters(Q.lite ? M.tiny : M.far, M.tiny, 400); M.near.mesh.castShadow = M.far.mesh.castShadow = false;
+      const [near, far, tiny, dot] = take(recipe);
+      const M = { near: make(near, 48), far: make(far, 260), tiny: make(tiny, 500), dot: make(dot, 900) };
+      // ombre : la silhouette dans la première cascade, le modèle lointain ensuite (téléphone : partout)
+      M.shade = make.casters(Q.lite === 1 ? M.dot : M.tiny, M.dot, 700); for (const k of ['near', 'far', 'tiny', 'dot']) M[k].mesh.castShadow = false;
       this.models.push(M);
     }
     this.flags = new Flags(world.engine, group, U, 160, rows.prev);
@@ -128,14 +129,17 @@ export class Crowd {
     const T = this.world.terrain;
     for (const M of this.models) for (const k in M) M[k].begin();
     this.flags.begin();
-    const [near2, mid2, far2] = rising(tier(E.Q, REACH, LIGHT, PAINTED, { proches: [0], moyens: [1], public: [2] })).map((d) => d * d), few2 = Math.max(far2, 130 * 130);      // un petit groupe isolé se voit de plus loin
-    const tel = E.Q.lite === 1, thin = tel ? 25 * 25 : Infinity;   // téléphone : un spectateur sur deux au-delà de 25 m dans la foule (tous, dans un petit groupe), et des ombres seulement près du sujet
+    const [near2, mid2, tiny2, far2] = rising(tier(E.Q, REACH, LIGHT, PAINTED, { proches: [0], moyens: [1], public: [2, 3] })).map((d) => d * d), tel = E.Q.lite === 1;      // téléphone : des ombres seulement près du sujet
+    // au-delà de la limite de l'appareil, le fond de la foule s'éclaircit ; toujours les mêmes, par paliers, pour que personne ne clignote
+    const all = E.Q.own && E.Q.own.foule > 100 ? 1e9 : tier(E.Q, FOULE, FOULE_LIGHT, FOULE_PAINTED, { public: true }), full2 = tel ? 400 : 1600; let close = 0, back = 0;
+    for (const c of this.list) { const d2 = (c.x - cam.x) ** 2 + (c.z - cam.z) ** 2; if (d2 < full2) close++; else if (d2 < far2) back++; }
+    const want = Math.min(1, Math.max(0.1, (all - close) / Math.max(1, back))); if (this.keep === undefined || want < this.keep || want > this.keep + 0.12) this.keep = want >= 1 ? 1 : want * 0.94;
     let near = 0, n = 0, wait = false;
     for (let i = 0; i < this.list.length; i++) {
       const c = this.list[i], dx = c.x - cam.x, dz = c.z - cam.z, d2 = dx * dx + dz * dz;
-      if (d2 > (c.few ? few2 : far2)) continue;
+      if (d2 > far2) continue;
       if (d2 < 1600) near++;
-      if (d2 > thin && !c.few && hash(i) & 1) continue;
+      if (d2 > full2 && this.keep < 1 && hash(i) / 4294967296 > this.keep) continue;
       // pieds au sol : hauteur du terrain à l'endroit exact, relue tant que la tuile fine n'est pas là ; un peu enfoncé
       // dans une pente (le corps ne s'y plie pas). « gy » fourni : trottoir, déjà connu.
       if (c.gy === undefined || c.foot) {
@@ -150,7 +154,7 @@ export class Crowd {
       n++;
       if (!sun && !see) continue;
       if (!c.vals) this._cast(c, i);
-      const M = this.models[c.model], L = d2 < near2 && M.near.n < M.near.cap ? M.near : d2 < mid2 && M.far.n < M.far.cap ? M.far : M.tiny;
+      const M = this.models[c.model], L = d2 < near2 && M.near.n < M.near.cap ? M.near : d2 < mid2 && M.far.n < M.far.cap ? M.far : d2 < tiny2 && M.tiny.n < M.tiny.cap ? M.tiny : M.dot;
       _q.setFromAxisAngle(_up, c.yaw);
       _m.compose(_p.set(c.x, c.gy, c.z), _q, _s.set(c.wide, c.tall, c.wide));
       if (see) L.push(_m, c.vals);

@@ -33,6 +33,7 @@ test('figures : réunir des géométries donne le même résultat que three.js',
 test('figures : l\'aller-retour en tableaux garde chaque nombre, les bornes et la hauteur des arbres', async () => {
   const { cook, crowdRecipes, TREES } = await imp('figures.js'), { fromArrays, toArrays } = await imp('geo-pack.js'), { buildModels } = await imp('foliage.js');
   const [a] = cook(crowdRecipes(1)[0]);
+  for (const lite of [0, 1, 2]) { const n = cook(crowdRecipes(lite)[1]).map((g) => g.index.count / 3); assert.equal(n.length, 4); assert.ok(n[0] > n[1] && n[1] > n[2] && n[2] > 2 * n[3] && n[3] <= 210, n.join(' ')); }
   same(fromArrays(structuredClone(toArrays(a))), a);
   const trees = cook(TREES), M = buildModels(trees), N = buildModels(trees.map((g) => fromArrays(structuredClone(toArrays(g)))));
   for (const k in M) M[k].forEach((m, v) => {

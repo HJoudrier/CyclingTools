@@ -213,6 +213,7 @@ Les fichiers sont dans `js/`, sauf mention contraire.
 | `foliage.js`, `vegetation.js`, `grass.js`, `scatter.js`, `impostor.js` | modèles d'arbres ; instances ; herbe ; couverture du sol ; imposteurs |
 | `veg-atlas.js`, `veg-ground.js`, `veg-material.js`, `veg-rocks.js`, `veg-rules.js` | feuillages ; ce que l'herbe sait du sol ; matériau ; rochers ; règles de répartition |
 | `roadside.js`, `village-plan.js`, `village-build.js` | bord de route ; plan et construction des villages |
+| `roadside-crowd.js` | où se tient le public : rangs derrière les barrières, sommets, campagne ; part demandée dans les réglages |
 | `anneau.js` | vélodrome en plein air de l'arrivée de Paris – Roubaix : piste, tribune, public (forme : `Commun/js/monde/anneau.js`) |
 | `village-real.js` | villes et rues d'un paysage réel (Paris – Roubaix ; `Commun/js/monde/reel.js`) |
 | `build-kit.js`, `build-house.js`, `build-church.js`, `build-lines.js`, `build-material.js`, `build-textures.js`, `build-stream.js` | décor construit : pièces, maisons, église, ouvrages en ligne, matériau, textures, chargement par îlots |

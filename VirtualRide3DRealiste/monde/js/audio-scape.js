@@ -138,8 +138,8 @@ export class Scape {
   }
 
   _public(dt, ear) {
-    const c = this.fans, amb = cheer(this.crowd, clamp(c.n / 24 + this.excite * (c.n > 0.5 ? 0.6 : 0.25), 0, 1), dt), h = this.h, p = this._c || (this._c = {});
-    this.folk.update(dt, this.close, amb, clamp(c.n / 14, 0, 1), this.lv, this.spare);
+    const c = this.fans, amb = cheer(this.crowd, clamp(c.n / 60 + this.excite * (c.n > 0.5 ? 0.6 : 0.25), 0, 1), dt), h = this.h, p = this._c || (this._c = {});
+    this.folk.update(dt, this.close, amb, clamp(c.n / 30, 0, 1), this.lv, this.spare);
     if (c.n < 0.05) { this.pub.cry.set(0, 0.8); this.pub.clap.set(0, 0.8); return; }
     p.x = c.x / c.n; p.y = c.y / c.n + 1.5; p.z = c.z / c.n; hear(ear, p, 7, 1.1, 0, h);
     this.pub.cry.set((0.25 * amb + 1.0 * amb * amb) * h.gain, 0.4, 0, 0, h.pan); this.pub.clap.set(0.45 * amb * h.gain, 0.5, 0, 0, h.pan);

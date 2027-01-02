@@ -160,9 +160,9 @@ export function planVillage(site, v) {
     if (r < 0.28) g('pots', x, 0.42, { c: Math.floor(rnd() * 5), sd: Math.floor(rnd() * 3) }); else if (r < 0.40) g('bikeLean', x * 0.8, 0.30, { dyaw: Math.PI / 2, c: Math.floor(rnd() * 6) }); else if (r < 0.50) g('bench', x * 0.6, 0.5); else if (r < 0.58) g('binWheel', x, 0.5, { c: Math.floor(rnd() * 2) }); else if (r < 0.66) g('mailbox', x, 0.12);
   }
   // public : au bord du trottoir, serré au cœur du village et sur la place
-  const n = Math.round((s1 - s0) * 0.26);
+  const n = Math.round((s1 - s0) * 0.95);
   for (let k = 0; k < n; k++) {
-    const t = rnd() + rnd() - 1, s = sc + t * (s1 - s0) * 0.48, side = rnd() < 0.5 ? -1 : 1, core = Math.abs(s - sc) < coreR, p = site.at(s, side * (site.halfAt(s) + 0.75 + rnd() * rnd() * (core ? 1.2 : 1.5)));
+    const t = rnd() + rnd() - 1, s = sc + t * (s1 - s0) * 0.48, side = rnd() < 0.5 ? -1 : 1, core = Math.abs(s - sc) < coreR, p = site.at(s, side * (site.halfAt(s) + 0.75 + rnd() * rnd() * (core ? 1.5 : 1.9)));
     if (P.lamps.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 0.6)) continue;
     P.crowd.push({ x: p.x, y: p.y, z: p.z, gy: core ? p.y + 0.14 : undefined, yaw: Math.atan2(p.nx, p.nz) + (rnd() - 0.5) * 0.8, up: rnd() < 0.28 });
   }
