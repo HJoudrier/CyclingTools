@@ -190,7 +190,7 @@ export function advance(a, o, dt, c) {
 
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _v = new THREE.Vector3(), _ax = new THREE.Vector3(), _one = new THREE.Vector3(1, 1, 1);
 const lerpP = (p, q, t) => p.clone().lerp(q, t);
-const _skin = { clav: new THREE.Matrix4(), uarm: new THREE.Matrix4(), farm: new THREE.Matrix4() };
+const _skin = { clav: new THREE.Matrix4(), trap: new THREE.Matrix4(), uarm: new THREE.Matrix4(), farm: new THREE.Matrix4() };
 const DOWN = -0.3;
 /** Sprint : hauteur (m) des épaules au-dessus du cintre. */
 const SPRINT_H = 0.24;
@@ -378,7 +378,7 @@ export function poseRider(M, a, D, base, dt) {
   for (const i of [0, 1]) {
     const s = i ? 'R' : 'L';
     armSkin(J, i, M.restInv.arms[i], _m, _m2.fromArray(D, base + B['hand' + s] * 16), _skin);
-    _skin.clav.toArray(D, base + B['clav' + s] * 16); _skin.uarm.toArray(D, base + B['uarm' + s] * 16); _skin.farm.toArray(D, base + B['farm' + s] * 16);
+    _skin.clav.toArray(D, base + B['clav' + s] * 16); _skin.trap.toArray(D, base + B['trap' + s] * 16); _skin.uarm.toArray(D, base + B['uarm' + s] * 16); _skin.farm.toArray(D, base + B['farm' + s] * 16);
   }
   let n = NB;
   if (M.hair) {

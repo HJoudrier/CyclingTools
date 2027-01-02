@@ -75,7 +75,7 @@ export function crowdJoints(k, t) {
   return J;
 }
 
-const _chest = new THREE.Matrix4(), _skin = { clav: new THREE.Matrix4(), uarm: new THREE.Matrix4(), farm: new THREE.Matrix4() };
+const _chest = new THREE.Matrix4(), _skin = { clav: new THREE.Matrix4(), trap: new THREE.Matrix4(), uarm: new THREE.Matrix4(), farm: new THREE.Matrix4() };
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _f = new THREE.Frustum(), _b = new THREE.Sphere();
 const hash = (i) => { let h = Math.imul(i + 1, 2654435761) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; return (h ^ (h >>> 13)) >>> 0; };
 
@@ -114,7 +114,7 @@ export class Crowd {
         if (this.posed) D.copyWithin(base + P, base, base + NB);
         const J = crowdJoints(k, this.t), ends = boneEnds(J);
         for (let b = 0; b < BONES.length; b++) boneFrame(ends[b][0], ends[b][1], ends[b][2], _m).multiply(this.inv[b]).toArray(D, base + b * 16);
-        for (const i of [0, 1]) { const s = i ? 'R' : 'L'; armSkin(J, i, this.inv.arms[i], _chest.fromArray(D, base + B.chest * 16), _m.fromArray(D, base + B['hand' + s] * 16), _skin); for (const [b, m] of [['clav', _skin.clav], ['uarm', _skin.uarm], ['farm', _skin.farm]]) m.toArray(D, base + B[b + s] * 16); }
+        for (const i of [0, 1]) { const s = i ? 'R' : 'L'; armSkin(J, i, this.inv.arms[i], _chest.fromArray(D, base + B.chest * 16), _m.fromArray(D, base + B['hand' + s] * 16), _skin); for (const [b, m] of [['clav', _skin.clav], ['trap', _skin.trap], ['uarm', _skin.uarm], ['farm', _skin.farm]]) m.toArray(D, base + B[b + s] * 16); }
         if (!this.posed) D.copyWithin(base + P, base, base + NB);
       }
       this.posed = true;
