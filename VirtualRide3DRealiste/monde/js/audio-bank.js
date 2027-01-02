@@ -3,7 +3,7 @@
    sans Web Audio : testé sous Node. */
 import { rng } from './audio-dsp.js';
 
-const TAU = Math.PI * 2;
+const TAU = Math.PI * 2, clamp01 = (x) => Math.max(0, Math.min(1, x));
 
 function norm(d, peak) { let m = 0; for (let i = 0; i < d.length; i++) m = Math.max(m, Math.abs(d[i])); const k = m > 0 ? peak / m : 1; for (let i = 0; i < d.length; i++) d[i] *= k; return d; }
 /** Raccorde la fin au début d'une boucle (fondu de `f` échantillons). */
@@ -91,6 +91,77 @@ export function claps(rate, hands, seed) {
     }
   }
   return norm(d, 0.85);
+}
+
+/** Un spectateur qui bat des mains, 2 à 3 s : ses paumes (creuses ou plates), son allure, parfois un rythme (« ta, ta, ta-ta-ta »). */
+export function hands(rate, seed) {
+  const R = rng(seed), sec = 2 + R(), d = new Float32Array(Math.floor(rate * (sec + 0.2))), per = 0.19 + 0.11 * R(), f = 750 + 1150 * R(), dec = 90 + 130 * R(), q = 0.93 + 0.045 * R(), song = seed % 3 === 0;
+  let beat = 0;
+  for (let t0 = 0.01; t0 < sec; beat++) {
+    const a = (0.6 + 0.4 * R()) * (song && beat % 5 === 0 ? 1.1 : 1) * Math.min(1, (sec - t0) * 2.2), i0 = Math.floor(t0 * rate), fk = f * (0.94 + 0.12 * R()), c = 2 * q * Math.cos(TAU * fk / rate); let y1 = 0, y2 = 0, lp = 0;
+    for (let i = 0; i < rate * 0.07 && i0 + i < d.length; i++) {
+      // deux chocs à 3 ms d'écart (les doigts, puis la paume), l'air enfermé qui résonne
+      const t = i / rate, hit = Math.exp(-t * 1400) + 0.7 * (t > 0.003 ? Math.exp(-(t - 0.003) * 900) : 0), x = (R() * 2 - 1) * hit, y = x + c * y1 - q * q * y2; y2 = y1; y1 = y; lp += 0.5 * (x - lp);
+      d[i0 + i] += a * (0.22 * y * Math.exp(-t * dec) + 0.5 * lp);
+    }
+    t0 += song ? per * [2, 2, 1, 1, 2.2][beat % 5] : per * (0.9 + 0.2 * R());
+  }
+  return norm(d, 0.9);
+}
+
+/** Sifflet dans les doigts : 0 : un trait qui monte puis retombe ; 1 : deux notes ; 2 : trois coups brefs ; 3 : un long trait tremblé. */
+export function whistle(rate, kind, seed) {
+  const SH = [[[0, 0.75, 1700, 3000, 1900]], [[0, 0.32, 1900, 2900, 3000], [0.42, 0.6, 2700, 2500, 1500]], [[0, 0.16, 2200, 2700, 2600], [0.24, 0.16, 2200, 2750, 2600], [0.48, 0.34, 2200, 2900, 2300]], [[0, 1.3, 2000, 2750, 2600]]][kind];
+  const last = SH[SH.length - 1], d = new Float32Array(Math.floor(rate * (last[0] + last[1] + 0.05))), R = rng(seed);
+  for (const [t0, len, f0, f1, f2] of SH) {
+    let ph = 0, bp = 0, lo = 0; const i0 = Math.floor(t0 * rate), n = Math.floor(len * rate);
+    for (let i = 0; i < n; i++) {
+      const u = i / n, f = (u < 0.35 ? f0 + (f1 - f0) * Math.sin(u / 0.35 * Math.PI / 2) : f1 + (f2 - f1) * Math.pow((u - 0.35) / 0.65, 2)) * (1 + (kind === 3 ? 0.03 * Math.sin(TAU * 13 * i / rate) : 0)), k = TAU * f / rate;
+      ph += k; const w = R() * 2 - 1; lo += k * bp; bp += k * (0.35 * (w - bp) - lo);      // le souffle, autour de la note
+      d[i0 + i] += Math.min(1, u * 14, (1 - u) * 9) * (Math.sin(ph) + 0.10 * Math.sin(2 * ph) + 0.35 * bp);
+    }
+  }
+  return norm(d, 0.8);
+}
+
+/** Cloche de supporter, secouée 1,5 à 2,5 s. */
+export function shake(rate, pitch, seed) {
+  const R = rng(seed), sec = 1.5 + R(), one = cowbell(rate, pitch, seed), d = new Float32Array(Math.floor(rate * (sec + 0.9))), per = 0.13 + 0.05 * R();
+  for (let t = 0, k = 0; t < sec; t += per * (0.85 + 0.3 * R()), k++) { const i0 = Math.floor(t * rate), a = (k % 2 ? 0.55 : 1) * (0.7 + 0.3 * R()); for (let i = 0; i < one.length && i0 + i < d.length; i++) d[i0 + i] += a * one[i]; }
+  return norm(d, 0.85);
+}
+
+/** Coups rythmés. freq 360 : bâtons gonflables ; 95 : grosse caisse. beat : durées entre les coups, en temps. */
+export function beats(rate, freq, beat, per, seed) {
+  const R = rng(seed), sec = beat.reduce((a, b) => a + b, 0) * per, d = new Float32Array(Math.floor(rate * (sec + 0.5))), deep = freq < 200; let t0 = 0;
+  for (const b of beat) {
+    const i0 = Math.floor(t0 * rate), a = 0.75 + 0.25 * R(), f = freq * (0.97 + 0.06 * R()); let ph = 0, lp = 0;
+    for (let i = 0; i < rate * (deep ? 0.45 : 0.12) && i0 + i < d.length; i++) { const t = i / rate; ph += TAU * f * (1 + (deep ? 0.6 : 0.25) * Math.exp(-t * 45)) / rate; lp += 0.35 * ((R() * 2 - 1) - lp); d[i0 + i] += a * (Math.exp(-t * (deep ? 9 : 38)) * (Math.sin(ph) + 0.3 * Math.sin(1.59 * ph)) + 0.5 * lp * Math.exp(-t * 150)); }
+    t0 += b * per;
+  }
+  return norm(d, 0.9);
+}
+
+/**
+ * Corne de brume à gaz : une membrane qui bat, donc un son dur, riche jusqu'aux aigus, qui accroche par en dessous et s'effondre quand le gaz manque.
+ * freqs : notes (une ou deux trompes) ; blasts : [[début, durée]] (s).
+ */
+export function horn(rate, freqs, blasts, seed) {
+  const R = rng(seed), last = blasts[blasts.length - 1], d = new Float32Array(Math.floor(rate * (last[0] + last[1] + 0.25))), N = 2048;
+  for (const f of freqs) {
+    // une période, calculée une fois : harmoniques portées par le pavillon (bosses vers 1,1 et 2,7 kHz)
+    const w = new Float32Array(N + 1); for (let k = 1; k * f < Math.min(9500, rate * 0.42); k++) { const h = k * f, a = (1 / Math.pow(k, 0.75)) * (0.5 + 1.3 * Math.exp(-Math.pow((h - 1100) / 520, 2)) + 1.0 * Math.exp(-Math.pow((h - 2700) / 700, 2))), p = TAU * R(); for (let i = 0; i <= N; i++) w[i] += a * Math.sin(TAU * k * i / N + p); }
+    for (const [t0, len] of blasts) {
+      const i0 = Math.floor(t0 * rate), n = Math.floor((len + 0.12) * rate); let ph = R(), j = 0;
+      for (let i = 0; i < n && i0 + i < d.length; i++) {
+        const t = i / rate, out = clamp01((t - len) / 0.12); j += 0.004 * ((R() * 2 - 1) - j);
+        ph += f * (1 - 0.13 * Math.exp(-t * 42) - 0.02 * Math.pow(t / len, 3) - 0.18 * out) * (1 + 0.25 * j) / rate; ph -= Math.floor(ph);
+        const x = ph * N, q = Math.floor(x), s = w[q] + (w[q + 1] - w[q]) * (x - q);
+        d[i0 + i] += Math.min(1, t * 38) * (1 - out) * (s * (1 + 1.5 * j) + 0.25 * (R() * 2 - 1));
+      }
+    }
+  }
+  return norm(d, 0.9);
 }
 
 /** Ruisseau : nappe de bruit et milliers de bulles (sinus courts dont la hauteur monte). Boucle de 5 s. */

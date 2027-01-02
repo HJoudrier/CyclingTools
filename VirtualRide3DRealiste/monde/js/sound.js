@@ -1,7 +1,7 @@
 /* Virtual Ride 3D Réaliste — sons (Web Audio). Ce module joue ce que le coureur produit et ressent : le vent aux oreilles selon la vitesse, le vent et
    l'abri des roues ; la roue libre (cliquets à la cadence exacte de la roue) ; les freins ; les pavés et le gravier, sur ces secteurs seulement ; les
    battements de son cœur à haute intensité ; la pluie ; plus les sons brefs demandés par js/feel.js (event). Autour : js/audio-scape.js (peloton,
-   public, nature, dans l'espace), js/commentary.js (commentateurs), js/audio-core.js (bus, boucles à la demande, réverbération, limiteur),
+   nature, dans l'espace), js/audio-crowd.js (public), js/commentary.js (commentateurs), js/audio-core.js (bus, boucles à la demande, réverbération, limiteur),
    js/audio-bank.js (sons calculés une fois, au démarrage, puis joués comme des enregistrements), js/audio-files.js (sons enregistrés), js/audio-dsp.js (réglages).
    Le son est allumé d'office dans une partie ; le navigateur ne le laisse sortir qu'après un geste (« C'est parti » compte, sauf sur Safari). */
 import { trad } from './langue.js';
@@ -23,6 +23,13 @@ const TASKS = [
   ['rain', RATE, () => BANK.rain(RATE, 9)],
   ['splash', RATE, () => BANK.splash(RATE, 10)], ['bottle', RATE, () => BANK.bottle(RATE, 11)], ['stream', RATE, () => BANK.stream(RATE, 14)],
   ['bells.0', RATE, () => BANK.cowbell(RATE, 520, 16)], ['bells.1', RATE, () => BANK.cowbell(RATE, 690, 17)], ['bells.2', RATE, () => BANK.cowbell(RATE, 880, 18)],
+  ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => [`hands.${i}`, RATE, () => BANK.hands(RATE, 31 + i)]), ...[0, 1, 2, 3].map((i) => [`whistle.${i}`, RATE, () => BANK.whistle(RATE, i, 41 + i)]),
+  ['shake.0', RATE, () => BANK.shake(RATE, 610, 46)], ['shake.1', RATE, () => BANK.shake(RATE, 830, 47)], ['shake.2', RATE, () => BANK.shake(RATE, 1040, 48)],
+  ['sticks.0', RATE, () => BANK.beats(RATE, 360, [1, 1, 0.5, 0.5, 1], 0.36, 49)], ['sticks.1', RATE, () => BANK.beats(RATE, 410, [1, 1, 1, 1, 1, 1], 0.24, 50)], ['sticks.2', RATE, () => BANK.beats(RATE, 330, [1, 0.5, 0.5, 1, 0.5, 0.5, 1], 0.33, 51)],
+  ['drum.0', RATE, () => BANK.beats(RATE, 92, [1, 1, 0.5, 0.5, 1], 0.42, 52)], ['drum.1', RATE, () => BANK.beats(RATE, 104, [0.75, 0.75, 0.5, 1, 1], 0.4, 53)],
+  // cornes de brume : une petite bombe aiguë, deux trompes, une grosse de bateau ; un coup long, ou des appels
+  ['horn.0', RATE, () => BANK.horn(RATE, [438], [[0, 1.5]], 54)], ['horn.1', RATE, () => BANK.horn(RATE, [392, 494], [[0, 0.28], [0.42, 0.28], [0.84, 1.2]], 55)], ['horn.2', RATE, () => BANK.horn(RATE, [233], [[0, 2.1]], 56)],
+  ['horn.3', RATE, () => BANK.horn(RATE, [465], [[0, 0.2], [0.3, 0.2], [0.6, 0.2], [0.9, 0.55]], 57)], ['horn.4', RATE, () => BANK.horn(RATE, [311, 370], [[0, 0.9], [1.15, 0.9]], 58)],
   ['thunder.0', RATE, () => BANK.thunder(RATE, 1, 23)], ['thunder.1', RATE, () => BANK.thunder(RATE, 3, 24)],
   ['thud', RATE, () => BANK.thud(RATE, 25)], ['roar.0', RATE, () => BANK.roar(RATE, 62, 0.15, 26)], ['roar.1', RATE, () => BANK.roar(RATE, 88, 0.55, 27)],
 ];
@@ -123,6 +130,8 @@ export class Sound {
     const rec = await files;
     Object.assign(B, rec);
     await make(SPARE.filter(([n]) => { const k = n.split('.')[0]; return !rec[k] || rec[k].length === 0; }));
+    // le public : nappes prises dans toutes les clameurs, et chacun de ceux que l'on distingue (js/audio-crowd.js)
+    B.cheers = [B.crowd, B.crowd2].filter(Boolean); B.fans = { hands: B.hands, cry: [B.bravo, B.crowd, B.crowd2].filter(Boolean), whistle: B.whistle, shake: B.shake, sticks: B.sticks, drum: B.drum, toot: B.toot, horn: B.horn };
     this.talk = this.talker(mx);
     const L = (buf, bus, type, freq, q) => new Loop(mx, buf, bus, { type, freq, q });
     this.wind = L(B.pink, 'velo', 'lowpass', 500, 0.5); this.free = L(B.freewheel, 'velo', 'highpass', 900, 0.5); this.brake = L(B.pink, 'velo', 'bandpass', 3400, 2.2);
@@ -198,6 +207,6 @@ export class Sound {
       this.talk.creature(b, act);
     }
     else if (name === 'sommet') { if (this.scape) this.scape.excite = Math.max(this.scape.excite, 0.5 * a); }
-    else if (name === 'public' || name === 'arrivee') { if (this.scape) this.scape.excite = 1; mx.shot(B.bravo || B.crowd, 'public', { gain: name === 'arrivee' ? 0.6 : 0.3, send: 0.4 }).stop(this.ctx.currentTime + 5); }
+    else if (name === 'public' || name === 'arrivee') { if (this.scape) { this.scape.excite = 1; this.scape.folk.burst(name === 'arrivee' ? 1 : 0.5); } mx.shot(B.bravo || B.crowd, 'public', { gain: name === 'arrivee' ? 0.5 : 0.22, rate: 0.92 + 0.16 * Math.random(), send: 0.4 }).stop(this.ctx.currentTime + 5); }
   }
 }

@@ -274,7 +274,8 @@ Fichiers dans /home/user/CyclingTools/VirtualRide3DRealiste/monde/js/ sauf menti
 | Occlusion / obstruction | fait | relief seulement (8 sondages) : atténuation et passe-bas ; les bâtiments ne masquent pas |
 | Zones de réverbération, convolution | fait | 4 réponses synthétisées : vallée, village, forêt, pont ; rien en terrain ouvert, un seul convolueur ailleurs |
 | Ambisonie | non fait | le lit d'ambiance (feuillage, insectes) est mono ; quatre sources spatialisées coûtaient plus qu'elles n'apportaient |
-| Audio procédural | fait | `audio-bank.js` : vélo, cœur, vent, pluie, eau, sonnailles, tonnerre |
+| Audio procédural | fait | `audio-bank.js` : vélo, cœur, vent, pluie, eau, sonnailles, tonnerre, supporters (mains, sifflets, cornes de brume) |
+| Ambiance sans boucle (synthèse par grains) | fait | `audio-crowd.js` : passages de 2 à 6 s tirés au hasard dans plusieurs prises, fondus l'un dans l'autre ; ressemblance maximale avec soi-même sur une minute : 2 %, contre 88 % pour les boucles |
 | Sons enregistrés | fait | `audio-files.js` : public, animaux, insectes, 29 fichiers (0,6 Mo) ; public, oiseaux et grillons sont calculés si le chargement échoue |
 | Commentaires de la course | fait | `commentary*.js` : 2 747 répliques (dont 350 au féminin, pour les courses de femmes : `commentaires/feminin.md`), trois voix de synthèse (38 Mo, chargées à la demande : quelques dizaines de ko par intervention) ; l'ambiance baisse d'un tiers pendant qu'elles parlent, pas pendant leur chargement |
 | Description du parcours | fait | `commentary-course.js` : profil au pas de 25 m, 621 lieux reconnus à leurs coordonnées, pentes, régularité et virages mesurés sur le tracé ; calcul unique à l'ouverture (moins de 30 ms par étape) |

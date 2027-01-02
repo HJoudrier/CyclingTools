@@ -227,6 +227,7 @@ Les fichiers sont dans `js/`, sauf mention contraire.
 | `vfx.js`, `vfx-presets.js`, `vfx-shader.js`, `vfx-fluid.js`, `vfx-debris.js`, `vfx-cover.js` | particules, fumée, bidons |
 | `feel.js`, `feel-core.js`, `input.js` | sensations (secousses, vibrations) ; manette |
 | `sound.js`, `audio-core.js`, `audio-bank.js`, `audio-files.js`, `audio-scape.js`, `audio-dsp.js` | sons calculés et enregistrés, mixage |
+| `audio-crowd.js` | public : nappes sans boucle, et chaque supporter que l'on distingue (mains, cris, sifflets, cloches, cornes de brume) |
 | `commentary.js`, `commentary-core.js`, `commentary-course.js`, `commentary-lines.js`, `commentary-places.js` | commentateurs : jeu des voix, lecture de la course, lecture du parcours, chargement des textes, lieux du savant |
 | `commentaires/` | textes des commentateurs et tableaux des lieux connus |
 | `sons/` | enregistrements : public, animaux, commentateurs (`voix/`) ; origine et licences dans `CREDITS.md` |

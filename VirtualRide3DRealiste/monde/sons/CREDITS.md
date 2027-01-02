@@ -23,8 +23,10 @@ Tous sous [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (domaine
 | `chien-2` | [Toupie1](https://freesound.org/people/Pierre%20Grandjean/sounds/203128/) | Pierre Grandjean |
 | `oiseau-1` | [Song thrush](https://freesound.org/people/urupin/sounds/122616/) (grive musicienne) | urupin |
 | `oiseau-2` | [binaural-birds-06-05-2013](https://freesound.org/people/dwareing/sounds/187769/) | dwareing |
-| `applaudissements`, `mouton-1`, `chevre-1`, `cheval-1`, `oiseau-3`, `oiseau-4`, `oiseau-5` | paquet npm [game-sound-effects](https://www.npmjs.com/package/game-sound-effects) 0.2.6 (série OpenGameArt) | auteurs d'[OpenGameArt](https://opengameart.org) |
-| `poule-1`, `poule-2`, `canard-1`, `loup-1`, `sanglier-1`, `chouette-1` | même paquet (série Freesound, jeu FSD50K) | auteurs de [Freesound](https://freesound.org) |
+| `applaudissements`, `clameur-2`, `klaxon-1`, `mouton-1`, `chevre-1`, `cheval-1`, `oiseau-3`, `oiseau-4`, `oiseau-5` | paquet npm [game-sound-effects](https://www.npmjs.com/package/game-sound-effects) 0.2.6 (série OpenGameArt) | auteurs d'[OpenGameArt](https://opengameart.org) |
+| `trompette-1`, `poule-1`, `poule-2`, `canard-1`, `loup-1`, `sanglier-1`, `chouette-1` | même paquet (série Freesound, jeu FSD50K) | auteurs de [Freesound](https://freesound.org) |
+
+Les mains que l'on distingue dans la foule, les sifflets, les cloches de supporters, les bâtons gonflables, les tambours et les cornes de brume ne sont pas des enregistrements : `js/audio-bank.js` les calcule.
 
 ## Commentateurs (`voix/`)
 
